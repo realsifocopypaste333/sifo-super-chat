@@ -150,16 +150,38 @@ def hapus_voice_profile(voice_id):
     return True
 
 def _voice_profile(voice_id=None, language="id"):
+    """Resolve one installed voice and never silently cross language/profile."""
     profiles = daftar_voice()
-    item = next((v for v in profiles if v["id"] == voice_id), None) if voice_id else None
-    if item is None and not voice_id:
-        item = next((v for v in profiles if v["id"] == language), None)
+    if not bahasa_voice_valid(language):
+        raise ValueError("Kode bahasa TTS tidak valid.")
+
+    if voice_id:
+        item = next((v for v in profiles if v["id"] == voice_id), None)
+        if item is None:
+            raise ValueError("Profil voice tidak dikenal. Muat ulang katalog suara.")
+        if item["language"] != language:
+            raise ValueError(
+                f"Voice '{item['label']}' menggunakan bahasa {item['language']}, "
+                f"bukan {language}. Pilih voice yang sesuai dengan bahasa TTS."
+            )
+    else:
+        item = next(
+            (v for v in profiles if v["id"] == language and v["language"] == language and v["available"]),
+            None,
+        )
         if item is None:
             item = next((v for v in profiles if v["language"] == language and v["available"]), None)
-    if item is None:
-        raise ValueError("Voice tidak dikenal. Muat ulang daftar voice.")
+        if item is None:
+            raise RuntimeError(
+                f"Belum ada model Piper yang tersedia untuk bahasa '{language}'. "
+                "Pasang model .onnx beserta file .onnx.json di folder models/."
+            )
+
     if not item["available"]:
-        raise RuntimeError("File model voice belum tersedia di folder models/.")
+        raise RuntimeError(
+            f"Model voice '{item['label']}' belum tersedia. "
+            "Periksa file .onnx dan .onnx.json di folder models/."
+        )
     return item
 
 
@@ -378,107 +400,98 @@ def _muat_voice(voice_id=None, bahasa="id"):
     return _voice_cache[cache_key]
 
 
+def _pecah_segment_dengan_offset(teks, maks_kata=7):
+    """Return karaoke chunks with exact source character offsets."""
+    import re
+
+    tokens = list(re.finditer(r"\\S+", teks))
+    chunks = []
+    current = []
+    for token in tokens:
+        current.append(token)
+        is_sentence_end = bool(re.search(r"[.!?…][\\\"'”’)]*$", token.group()))
+        if len(current) >= maks_kata or is_sentence_end:
+            chunks.append((teks[current[0].start():current[-1].end()], current[0].start(), current[-1].end()))
+            current = []
+    if current:
+        chunks.append((teks[current[0].start():current[-1].end()], current[0].start(), current[-1].end()))
+    return chunks
+
+
+def _sintesis_piper(voice, teks):
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as wav_file:
+        voice.synthesize_wav(teks, wav_file)
+    return buf.getvalue()
+
+
 def karaoke_wav(teks, bahasa="id", voice_id=None):
-    """Sintesis per segmen + gabung jadi 1 WAV + timeline karaoke."""
-    segmen = _pecah_segment(teks)
+    """Create a WAV and a sentence/phrase timeline using the selected Piper voice."""
+    if not isinstance(teks, str) or not teks.strip():
+        raise ValueError("Teks karaoke kosong.")
+    teks = teks.strip()
+    if len(teks) > 12000:
+        raise ValueError("Teks karaoke maksimal 12.000 karakter.")
+
     voice = _muat_voice(voice_id, bahasa)
-    semua_frame, params, timeline, offset = b"", None, [], 0.0
-    char_cursor = 0
-    for seg in segmen:
-        char_start = teks.find(seg, char_cursor)
-        if char_start < 0:
-            char_start = char_cursor
-        char_end = char_start + len(seg)
-        char_cursor = char_end
-        buf = io.BytesIO()
-        with wave.Wave_write(buf) as w:
-            voice.synthesize_wav(seg, w)
-        buf.seek(0)
-        with wave.open(buf) as r:
+    frames = []
+    params = None
+    timeline = []
+    offset = 0.0
+
+    for segment, char_start, char_end in _pecah_segment_dengan_offset(teks):
+        audio = _sintesis_piper(voice, segment)
+        with wave.open(io.BytesIO(audio), "rb") as wav_file:
+            current_params = (
+                wav_file.getnchannels(),
+                wav_file.getsampwidth(),
+                wav_file.getframerate(),
+                wav_file.getcomptype(),
+            )
             if params is None:
-                params = (r.getnchannels(), r.getsampwidth(), r.getframerate())
-            data = r.readframes(r.getnframes())
-            durasi = r.getnframes() / float(r.getframerate())
-        timeline.append({"teks": seg, "mulai": round(offset, 2), "selesai": round(offset + durasi, 2), "indeks_mulai": char_start, "indeks_selesai": char_end})
-        offset += durasi
-        semua_frame += data
-    out = io.BytesIO()
-    with wave.Wave_write(out) as w:
-        w.setnchannels(params[0])
-        w.setsampwidth(params[1])
-        w.setframerate(params[2])
-        w.writeframes(semua_frame)
-    return out.getvalue(), timeline
+                params = current_params
+            elif current_params != params:
+                raise RuntimeError("Format audio antarsegmen TTS tidak konsisten.")
+            raw_frames = wav_file.readframes(wav_file.getnframes())
+            duration = wav_file.getnframes() / float(wav_file.getframerate())
+        if not raw_frames or duration <= 0:
+            raise RuntimeError("Mesin Piper menghasilkan segmen audio kosong.")
+        frames.append(raw_frames)
+        timeline.append({
+            "teks": segment,
+            "mulai": round(offset, 3),
+            "selesai": round(offset + duration, 3),
+            "indeks_mulai": char_start,
+            "indeks_selesai": char_end,
+        })
+        offset += duration
+
+    if not params or not frames:
+        raise RuntimeError("Mesin Piper tidak menghasilkan audio.")
+
+    output = io.BytesIO()
+    with wave.open(output, "wb") as wav_file:
+        wav_file.setnchannels(params[0])
+        wav_file.setsampwidth(params[1])
+        wav_file.setframerate(params[2])
+        wav_file.setcomptype(params[3], "not compressed")
+        wav_file.writeframes(b"".join(frames))
+    return output.getvalue(), timeline
 
 
 def tts_ke_wav(teks, bahasa="id", voice_id=None):
-    teks = (teks or "").strip()[:1000]
-    if not teks:
-        raise ValueError("Teks kosong.")
+    """Synthesize up to the API's 12,000-character limit without silent truncation."""
+    if not isinstance(teks, str) or not teks.strip():
+        raise ValueError("Teks TTS kosong.")
+    teks = teks.strip()
+    if len(teks) > 12000:
+        raise ValueError("Teks TTS maksimal 12.000 karakter.")
     voice = _muat_voice(voice_id, bahasa)
-    buf = io.BytesIO()
-    with wave.Wave_write(buf) as w:
-        voice.synthesize_wav(teks, w)
-    return buf.getvalue()
-
-def _pecah_segment(teks, maks_kata=7):
-    """Pecah teks jadi segmen karaoke: per kalimat, potong per maks_kata kata."""
-    import re as _re
-    bagian = _re.split(r"(?<=[.!?])\s+", (teks or "").strip())
-    hasil = []
-    for b in bagian:
-        kata = b.split()
-        if not kata:
-            continue
-        for i in range(0, len(kata), maks_kata):
-            potongan = " ".join(kata[i:i + maks_kata])
-            if potongan:
-                hasil.append(potongan)
-    return hasil or [teks.strip()]
-
-
-def karaoke_wav(teks, bahasa="id"):
-    """Sintesis per segmen + gabung jadi 1 WAV + timeline [{teks, mulai, selesai}]."""
-    segmen = _pecah_segment(teks)
-    voice = _muat_voice(bahasa)
-
-    semua_frame, params, timeline, offset = b"", None, [], 0.0
-    for seg in segmen:
-        buf = io.BytesIO()
-        with wave.Wave_write(buf) as w:
-            voice.synthesize_wav(seg, w)
-        buf.seek(0)
-        with wave.open(buf) as r:
-            if params is None:
-                params = (r.getnchannels(), r.getsampwidth(), r.getframerate())
-            data = r.readframes(r.getnframes())
-            durasi = r.getnframes() / float(r.getframerate())
-        timeline.append({
-            "teks": seg,
-            "mulai": round(offset, 2),
-            "selesai": round(offset + durasi, 2),
-        })
-        offset += durasi
-        semua_frame += data
-
-    out = io.BytesIO()
-    with wave.Wave_write(out) as w:
-        w.setnchannels(params[0])
-        w.setsampwidth(params[1])
-        w.setframerate(params[2])
-        w.writeframes(semua_frame)
-    return out.getvalue(), timeline
-
-
-def tts_ke_wav(teks, bahasa="id"):
-    teks = (teks or "").strip()[:1000]
-    if not teks:
-        raise ValueError("Teks kosong.")
-    voice = _muat_voice(bahasa)
-    buf = io.BytesIO()
-    with wave.Wave_write(buf) as w:
-        voice.synthesize_wav(teks, w)
-    return buf.getvalue()
+    audio = _sintesis_piper(voice, teks)
+    with wave.open(io.BytesIO(audio), "rb") as wav_file:
+        if wav_file.getnframes() <= 0 or wav_file.getframerate() <= 0:
+            raise RuntimeError("Mesin Piper menghasilkan file WAV kosong atau tidak valid.")
+    return audio
 
 
 # ==========================================
