@@ -48,8 +48,17 @@ echo "[STEP 3] Ollama..."
 if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi
 
 echo ""
-echo "[STEP 4] Config Aman..."
-python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode aman -b "$LC"
+echo "[STEP 4] Deteksi Mesa Vulkan / CPU..."
+BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
+printf '%s\\n' "$BACKEND_INFO"
+if printf '%s\\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
+  SIFO_PROFILE="sifo-laptop-4gb"
+  echo "Mesa Vulkan terdeteksi; backend GPU Vulkan diprioritaskan."
+else
+  SIFO_PROFILE="sifo-default"
+  echo "Mesa Vulkan tidak terdeteksi; memakai CPU. CUDA dan ROCm tidak digunakan."
+fi
+python3 sistem_tool.py terapkan --profil "$SIFO_PROFILE" --mode aman -b "$LC"
 
 # Keep private runtime configuration outside Git. Never overwrite an existing .env.
 if [ ! -f .env ]; then
