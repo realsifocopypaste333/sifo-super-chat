@@ -16,6 +16,21 @@ duplicates = sorted({value for value in ids if ids.count(value) > 1})
 if duplicates:
     raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
 id_set = set(ids)
+tts_ui_contract = [
+    'id="audio-seek"',
+    "let lang=$('tts-language').value||'id'",
+    "let voiceId=$('tts-voice').value||''",
+    "function stopKaraokePlayback(",
+    "audioRequestId",
+    "URL.revokeObjectURL(audioObjectUrl)",
+    "a.currentTime",
+    "voiceCatalog.filter(v=>v.language===lang)",
+]
+missing_tts_ui = [item for item in tts_ui_contract if item not in html and item not in js]
+if missing_tts_ui:
+    raise SystemExit("TTS UI contract missing: " + ", ".join(missing_tts_ui))
+if "subtitle-speed" in html:
+    raise SystemExit("Remove independent subtitle speed: karaoke must follow actual audio time.")
 refs = set(re.findall(r"""\$\(['"]([^'"]+)['"]\)""", js))
 missing = sorted(refs - id_set)
 if missing:
