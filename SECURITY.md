@@ -4,7 +4,7 @@
 
 SIFO can be exposed on a trusted private LAN through the Gunicorn service
 installed by `install.sh`. The service binds to `0.0.0.0:7779`, while
-Ollama and LiteLLM remain bound to loopback. Access to the web UI and every
+Ollama and LiteLLM are configured on loopback (`127.0.0.1`) by the shipped profiles and service configuration. Verify the actual listener with `ss -ltnp` after applying a profile; do not expose either service to LAN clients. Access to the web UI and every
 `api_*` endpoint requires an authenticated Django account.
 
 The installer asks for the server's LAN IP address or hostname and writes
