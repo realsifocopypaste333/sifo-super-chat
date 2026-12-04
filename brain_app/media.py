@@ -404,12 +404,12 @@ def _pecah_segment_dengan_offset(teks, maks_kata=7):
     """Return karaoke chunks with exact source character offsets."""
     import re
 
-    tokens = list(re.finditer(r"\\S+", teks))
+    tokens = list(re.finditer(r"\S+", teks))
     chunks = []
     current = []
     for token in tokens:
         current.append(token)
-        is_sentence_end = bool(re.search(r"[.!?…][\\\"'”’)]*$", token.group()))
+        is_sentence_end = bool(re.search(r"[.!?…][\"'”’)]*$", token.group()))
         if len(current) >= maks_kata or is_sentence_end:
             chunks.append((teks[current[0].start():current[-1].end()], current[0].start(), current[-1].end()))
             current = []
