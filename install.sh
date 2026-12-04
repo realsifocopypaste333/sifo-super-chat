@@ -1,5 +1,8 @@
 #!/bin/bash
 set -Eeuo pipefail
+LC="id"
+SIFO_LANG="${SIFO_LANG-id}"
+NO_COLOR="${NO_COLOR-}"
 # Accessible terminal theme. Respect redirected output and NO_COLOR.
 if [ -t 1 ] && [ -z "$NO_COLOR" ]; then
   C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
@@ -87,6 +90,8 @@ printf '%b\n' "$C_CYAN$C_BOLD   🦉 SIFO SUPER CHAT$C_RESET" "$C_DIM  LOCAL AI 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
 
 LC="$SIFO_LANG"
+# Apply an explicit language flag before any further installer diagnostics.
+for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
 SKIP_VOICE_DOWNLOAD=0
 SKIP_OLLAMA_INSTALL=0
 for arg in "$@"; do
