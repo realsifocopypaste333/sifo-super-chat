@@ -27,6 +27,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("PURGE=0", source)
         self.assertIn("--keep-data", source)
         self.assertIn("tar -czf", source)
+        self.assertIn("90-sifo-backend.conf", source)
         self.assertLess(source.index("tar -czf"), source.index('rm -rf -- "$DIR"'))
 
     def test_compatibility_uninstall_entrypoint_delegates(self):
