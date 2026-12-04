@@ -79,3 +79,17 @@ python manage.py sifo_orchestrator status
 - Rechecked template JavaScript syntax after Django placeholder substitution: PASS.
 - GitHub Actions previously reported 30 Django tests passing; the Vulkan test stage failed due to the malformed mixed-driver test fixture. A rerun is pending/in progress for the follow-up changes; do not mark CI green until the current head completes.
 - Browser-level visual testing, real Ollama/provider integration, Debian Testing runtime checks and multi-user load tests remain outstanding.
+
+
+## Custom AI API and provider UI — 2026-12-05
+
+- Added a staff-only Settings panel for arbitrary OpenAI Chat Completions-compatible endpoints: display name, Base URL, exact model ID, optional API key, save-and-activate, and explicit connection probe.
+- Custom endpoint supports OpenAI-compatible services such as vLLM, LM Studio, llama.cpp server, LocalAI, and hosted gateways. This does not automatically add support for non-OpenAI native protocols.
+- Public endpoints require HTTPS; plain HTTP is restricted to localhost or private/loopback IP addresses. URLs with embedded credentials, query strings, fragments, invalid ports, or whitespace are rejected.
+- API keys are never returned by GET configuration responses. They are persisted in `.env` using atomic replacement and file mode `0600`; keys are not encrypted at rest.
+- Local custom endpoints may omit API authentication; empty Authorization headers are not sent.
+- Provider selector disables built-in cloud models whose API key is not configured. Custom endpoint and local LiteLLM may be used without a key where the server is configured that way.
+- Added tests for endpoint validation, key file permissions, non-disclosure, local no-key configuration, and the connection-probe request contract.
+- Audited all 39 URL routes against view definitions and scanned literal UI API calls; no missing view registrations were found. Two URL matches contain query-string suffixes and correctly map to the registered base routes.
+- JavaScript syntax check after substituting Django's staff placeholder: PASS.
+- Full CI for the latest code is still running; browser end-to-end tests and real provider connectivity tests require a deployed SIFO instance and valid endpoint credentials.
