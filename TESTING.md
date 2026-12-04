@@ -10,6 +10,7 @@ python3 -m compileall -q .
 python3 manage.py check
 python3 manage.py test brain_app --verbosity 2
 python3 -m unittest discover -s tests -p 'test_*.py' -v
+node --check /tmp/sifo-ui.js  # optional: extract the inline script and replace Django template placeholders first
 bash -n install.sh
 bash -n sifo-ctl.sh
 bash -n sifo-desktop.sh
@@ -29,6 +30,7 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 - Unit tests for the Mesa Vulkan driver preflight, including RADV, ANV, NVK,
   missing `vulkaninfo`, failed Vulkan queries, and fallback when a non-Mesa
   or mixed driver set is reported.
+- Profile regression tests that ensure Ollama binds to loopback and does not enable wildcard CORS.
 - Python source compilation.
 
 The GitHub Actions workflow runs these checks on pushes, pull requests, and
