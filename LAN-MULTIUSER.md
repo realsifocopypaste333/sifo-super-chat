@@ -4,9 +4,9 @@
 
 The current installer can configure SIFO for a trusted LAN:
 
-- Gunicorn WSGI server, listening on `0.0.0.0:7779`.
+- Gunicorn WSGI server, listening on `127.0.0.1:7779` by default; it listens on `0.0.0.0:7779` only when an optional LAN hostname/IP is supplied.
 - One Gunicorn worker with eight threads (modest concurrent request capacity; a single worker keeps Ollama pull-progress state consistent).
-- Explicit Django allowed-host and CSRF origin lists for the LAN IP/hostname.
+- Django allowed-host and CSRF origin lists default to localhost; optional LAN hosts are added only when supplied.
 - A persistent Django secret key and `DEBUG=0`.
 - Session-based login for the UI and all API endpoints.
 - Django staff-only checks for privileged administration actions.
@@ -22,10 +22,11 @@ Run the installer on the Debian server:
 sudo ./install.sh
 ```
 
-When prompted, enter the server's LAN IPv4 address or hostname, for example
-`192.168.1.20` or `sifo.home`. Enter the LAN subnet in CIDR notation if
-you want the installer to add a UFW allow rule, for example
-`192.168.1.0/24`.
+The LAN IP/hostname prompt is optional. Press Enter to use local-only mode at
+`http://127.0.0.1:7779`; no IP address is required. To enable access from other
+devices, enter the server LAN IPv4 address or hostname (for example
+`192.168.1.20` or `sifo.home`). The LAN subnet prompt is also optional; enter a
+CIDR such as `192.168.1.0/24` only if you want the installer to add a UFW rule.
 
 The installer creates the first administrator account interactively if no
 Django staff account exists.
@@ -33,7 +34,7 @@ Django staff account exists.
 After installation, open:
 
 - Local: `http://127.0.0.1:7779`
-- LAN: `http://SERVER-LAN-IP:7779`
+- LAN (only if configured during installation): `http://SERVER-LAN-IP:7779`
 - User administration: `http://SERVER-LAN-IP:7779/admin/`
 
 Sign in with the administrator account. In Django Admin, add users and set
