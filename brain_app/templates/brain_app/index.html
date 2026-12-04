@@ -51,7 +51,14 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .nav button.active{background:color-mix(in srgb,var(--accent) 13%,var(--surface-2));border-color:color-mix(in srgb,var(--accent) 26%,var(--line));color:var(--accent)}
 .nav button.active:before{content:"";position:absolute;left:-13px;top:9px;bottom:9px;width:3px;border-radius:0 4px 4px 0;background:var(--accent)}
 .nav .tag{margin-left:auto;padding:2px 7px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:9px}
-.chat-history{display:grid;grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;gap:9px;min-height:150px;max-height:42vh;overflow:hidden;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+.chat-history{display:grid;grid-template-rows:auto minmax(0,1fr);flex:0 1 auto;gap:9px;min-height:120px;max-height:min(42vh,420px);overflow:hidden;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2);transition:min-height var(--motion-duration) ease,padding var(--motion-duration) ease}
+.chat-history.is-collapsed{grid-template-rows:auto;flex:0 0 auto;min-height:0;max-height:none;padding:8px 10px}
+.chat-history.is-collapsed .chat-history-list{display:none}
+.chat-history-count{display:inline-grid;place-items:center;min-width:19px;height:19px;margin-left:5px;padding:0 5px;border:1px solid var(--line);border-radius:20px;background:var(--surface);color:var(--muted);font-size:9px;letter-spacing:0}
+.chat-history-toggle{display:grid;place-items:center;width:27px;height:27px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:13px;transition:transform var(--motion-duration) ease,border-color .15s,color .15s}
+.chat-history-toggle:hover{border-color:var(--accent);color:var(--accent)}
+.chat-history.is-collapsed .chat-history-toggle{transform:rotate(-90deg)}
+body.sidebar-collapsed .chat-history{display:none}
 .chat-history-actions{display:flex;gap:5px}
 .chat-history-actions button{width:27px;height:27px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
 .chat-history-actions button:hover{border-color:var(--accent);color:var(--accent)}
@@ -219,8 +226,8 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
   <button data-page="mindmap"><span class="ico">⌘</span><span class="nav-text">Mind Map</span></button>
   <button data-page="debate"><span class="ico">⚖</span><span class="nav-text">Debat Multi-AI</span></button>
  </nav>
- <section class="chat-history" aria-label="Riwayat percakapan">
-  <div class="chat-history-heading"><span>Riwayat Chat</span><div class="chat-history-actions"><button id="sidebar-new-chat" type="button" title="Chat baru" aria-label="Chat baru">＋</button><button id="chat-history-refresh" type="button" title="Segarkan riwayat" aria-label="Segarkan riwayat">↻</button></div></div>
+ <section class="chat-history" id="chat-history" aria-label="Riwayat percakapan">
+  <div class="chat-history-heading"><span>Riwayat Chat <span class="chat-history-count" id="chat-history-count" aria-label="Jumlah percakapan">0</span></span><div class="chat-history-actions"><button id="sidebar-new-chat" type="button" title="Chat baru" aria-label="Chat baru">＋</button><button id="chat-history-refresh" type="button" title="Segarkan riwayat" aria-label="Segarkan riwayat">↻</button><button class="chat-history-toggle" id="chat-history-toggle" type="button" aria-controls="chat-history-list" aria-expanded="true" title="Sembunyikan riwayat chat" aria-label="Sembunyikan daftar riwayat chat">⌃</button></div></div>
   <div class="chat-history-list" id="chat-history-list"><div class="chat-history-empty">Memuat riwayat…</div></div>
  </section>
  <div class="nav-label">Studio & Tools</div>
@@ -310,7 +317,7 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
 $('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed))}});
 
 const prefsKey='sifo-ui-preferences';
-const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',motion:'system',sidebarWidth:264,messageWidth:82,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
+const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryCollapsed:false,motion:'system',sidebarWidth:264,messageWidth:82,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
 function readPrefs(){try{const value=JSON.parse(localStorage.getItem(prefsKey)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(_){return {}}}
 let prefs={...defaults,...readPrefs()};
 const custom=$('customizer'),backdrop=$('drawer-backdrop'),customTrigger=$('customize-btn'),reopenButton=$('customizer-reopen');
@@ -322,6 +329,7 @@ function applyPrefs(p){
  root.dataset.accent=['violet','blue','emerald','rose','amber'].includes(p.accent)?p.accent:'violet';
  root.dataset.density=['compact','comfortable'].includes(p.density)?p.density:'comfortable';
  document.body.classList.toggle('sidebar-collapsed',p.sidebar==='collapsed');
+ const historyPanel=$('chat-history');if(historyPanel){const collapsed=p.chatHistoryCollapsed===true;historyPanel.classList.toggle('is-collapsed',collapsed);const toggle=$('chat-history-toggle');if(toggle){toggle.setAttribute('aria-expanded',String(!collapsed));toggle.setAttribute('aria-label',collapsed?'Tampilkan daftar riwayat chat':'Sembunyikan daftar riwayat chat');toggle.title=collapsed?'Tampilkan riwayat chat':'Sembunyikan riwayat chat';toggle.textContent=collapsed?'⌄':'⌃'}}
  root.style.setProperty('--sidebar-width',clamp(p.sidebarWidth,200,360)+'px');
  root.style.setProperty('--message-width',clamp(p.messageWidth,60,100)+'%');
  root.style.setProperty('--chat-font-size',clamp(p.chatFontSize,12,18)+'px');
@@ -676,7 +684,7 @@ document.addEventListener('keydown',e=>{
 
 function addMessage(text,role,fileName){$('welcome')?.remove();const row=document.createElement('div');row.className='msg-row '+role;const bubble=document.createElement('div');bubble.className='bubble';if(fileName){const tag=document.createElement('span');tag.className='file-tag';tag.textContent='＋ '+fileName;bubble.append(tag)}const c=document.createElement('span');c.textContent=String(text??'');c.className='message-content';bubble.append(c);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.append(bubble,meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c}}
 function renderChatHistory(items){
- const root=$('chat-history-list');if(!root)return;root.replaceChildren();
+ const root=$('chat-history-list');if(!root)return;root.replaceChildren();const count=$('chat-history-count');if(count){count.textContent=String(items.length);count.setAttribute('aria-label',items.length+' percakapan tersimpan')}
  if(!items.length){const empty=document.createElement('div');empty.className='chat-history-empty';empty.textContent='Belum ada percakapan tersimpan.';root.append(empty);return}
  items.forEach(item=>{
   const row=document.createElement('div');row.className='chat-history-item'+(item.id===conversationId?' active':'');
@@ -726,6 +734,8 @@ async function deleteChatConversation(id){
   await refreshChatHistory();status('Riwayat chat dihapus. Data Knowledge Base tetap tersimpan.');
  }catch(e){status('Gagal menghapus chat: '+e.message)}
 }
+function setChatHistoryCollapsed(collapsed){prefs.chatHistoryCollapsed=!!collapsed;persistPrefs();applyPrefs(prefs)}
+$('chat-history-toggle').addEventListener('click',()=>setChatHistoryCollapsed(!prefs.chatHistoryCollapsed));
 $('chat-history-refresh').onclick=refreshChatHistory;
 $('sidebar-new-chat').onclick=()=>{resetChatView('Chat baru siap');status('Percakapan baru dimulai. Riwayat lama tetap tersimpan.')};
 async function send(){const message=$('msg-input').value.trim();if(!message&&!selectedFile)return;const f=selectedFile;addMessage(message,'user',f?.name);const previous=[...history];history.push({role:'user',content:message});const data=new FormData();data.append('message',message);data.append('riwayat',JSON.stringify(previous));if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);$('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';$('karaoke-display').innerHTML='<span class="karaoke-placeholder">Menunggu jawaban AI…</span>';$('subtitle-live-state').textContent='Waiting for AI answer';$('audio-play').disabled=true;const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;status('Menghubungi model AI…');try{const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';if(d.conversation_id)conversationId=d.conversation_id;pending.content.textContent=answer;history.push({role:'assistant',content:String(answer)});tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));$('subtitle-text').value=String(answer);activeSubtitle=String(answer);$('karaoke-display').textContent=String(answer);$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;const b=document.createElement('div');b.className='bubble-actions';const speak=document.createElement('button');speak.textContent='♫ Dengarkan';speak.onclick=()=>playKaraoke(String(answer),pending.content);b.append(speak);pending.bubble.append(b);await refreshChatHistory();status('')}catch(e){pending.content.textContent='Gagal: '+e.message;status('Permintaan gagal. Periksa layanan model.')}finally{$('send-btn').disabled=false;$('msg-input').focus()}}
