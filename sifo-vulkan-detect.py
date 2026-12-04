@@ -32,11 +32,19 @@ def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
     drivers = sorted(set(re.findall(
         r"(?im)^\s*driverName\s*=\s*([a-z0-9_-]+)\s*$", output
     )))
-    mesa = next((name for name in drivers if name.lower() in MESA_DRIVERS), None)
-    if mesa:
-        return {"backend": "vulkan", "reason": "mesa-driver-detected", "driver": mesa.lower()}
+    non_mesa = [name for name in drivers if name.lower() not in MESA_DRIVERS]
+    if non_mesa:
+        return {
+            "backend": "cpu",
+            "reason": "non-mesa-or-mixed-vulkan-drivers",
+            "driver": ",".join(drivers),
+        }
     if drivers:
-        return {"backend": "cpu", "reason": "non-mesa-vulkan-driver", "driver": drivers[0].lower()}
+        return {
+            "backend": "vulkan",
+            "reason": "mesa-drivers-only",
+            "driver": ",".join(drivers),
+        }
     return {"backend": "cpu", "reason": "mesa-driver-not-detected", "driver": None}
 
 
