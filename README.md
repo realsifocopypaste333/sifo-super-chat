@@ -218,7 +218,7 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 
 ## 8. Usage guide / Panduan penggunaan
 
-The current workspace has nine destinations in the sidebar:
+The current workspace has ten destinations in the sidebar:
 
 1. **Chat AI** — send text or one file with a request; conversation context is held in browser memory for the current page session. It is not a saved per-user conversation archive yet. Voice dictation uses the browser microphone and the configured STT service; answer playback can use karaoke TTS.
 2. **Overview** — shows knowledge counters, active provider and recent Git activity.
@@ -498,7 +498,7 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 
 ## 8. Panduan penggunaan
 
-Sembilan tujuan navigasi saat ini:
+Sepuluh tujuan navigasi saat ini:
 
 1. **Chat AI** — pesan teks atau satu berkas; konteks percakapan berada di memori browser selama sesi halaman dan belum menjadi arsip privat per pengguna. Dikte memakai mikrofon browser; jawaban dapat diputar dengan TTS karaoke.
 2. **Overview** — ringkasan counter pengetahuan, provider aktif, dan aktivitas Git.
