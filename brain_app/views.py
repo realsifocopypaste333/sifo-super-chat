@@ -485,3 +485,31 @@ def api_suara_karaoke(request):
         wav_bytes, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"))
         return JsonResponse({"audio_b64": base64.b64encode(wav_bytes).decode(), "timeline": timeline})
     except Exception as e: return _bad(str(e), status=503)
+
+import base64, mimetypes
+from django.conf import settings
+
+@require_POST
+@csrf_exempt
+def api_chat_upload(request):
+    pesan = request.POST.get("message", "")
+    berkas = request.FILES.get("file")
+    if berkas:
+        from .media import simpan_file
+        try:
+            hasil = simpan_file(berkas.name, berkas.read())
+            konteks = f"\n[SYSTEM: File '{berkas.name}' uploaded.]"
+            pesan = f"{pesan} {konteks}" if pesan else konteks
+        except: pass
+    from .services import proses_chat_ai
+    return JsonResponse(proses_chat_ai(pesan, request.POST.get("riwayat")))
+
+@require_POST
+@csrf_exempt
+def api_suara_karaoke(request):
+    data = _json_body(request)
+    if not data: return _bad("Error")
+    try:
+        wav, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"))
+        return JsonResponse({"audio_b64": base64.b64encode(wav).decode(), "timeline": timeline})
+    except: return _bad("TTS Error", 503)
