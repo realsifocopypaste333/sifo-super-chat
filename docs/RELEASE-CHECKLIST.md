@@ -43,7 +43,9 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 - [ ] Debate participant validation, live progress, transcript and history.
 - [ ] File upload, preview, download and rejected oversized file.
 - [ ] Ollama pull progress, details, select and delete permissions.
-- [ ] Voice TTS, microphone permission, STT, karaoke and missing-model states.
+- [ ] Voice Studio: add/update/remove custom Piper profile, preview selected profile, built-in protection, missing model and invalid path states.
+- [ ] Chat karaoke uses the selected voice and repeated phrases highlight the correct text offsets.
+- [ ] Microphone permission, STT, missing Whisper model and invalid audio states.
 - [ ] Staff and ordinary-user screens differ correctly.
 - [ ] No broken layout at 360 px, 768 px, 1024 px and wide desktop.
 - [ ] No XSS from user messages, file names, skill names or provider labels.
@@ -64,6 +66,11 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Python, Ollama, browser and model versions.
 
 - [ ] Fresh install and upgrade path.
+- [ ] Installer --help without TTY; --skip-voice and --skip-ollama-install behavior.
+- [ ] Existing .env backup and virtualenv preservation; existing service-unit backup.
+- [ ] Port 7779 occupied by an unrelated process: installer must not kill it.
+- [ ] Uninstaller default and --yes preserve project data; --purge creates a complete protected backup first.
+- [ ] Uninstaller restores/removes only SIFO-owned Ollama backend drop-in and leaves Ollama/model store installed.
 - [ ] Existing configuration backup and restore.
 - [ ] systemd service start/stop/restart and journal logs.
 - [ ] Ollama and LiteLLM listen only on loopback.
