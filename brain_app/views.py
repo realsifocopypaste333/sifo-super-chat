@@ -4,6 +4,7 @@
 # Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
 import json
+import logging
 import uuid
 import os
 import signal
@@ -28,6 +29,8 @@ from . import skills as skill_engine
 from . import media as media_engine
 from . import debat as debat_engine
 from . import ollama_manager
+
+logger = logging.getLogger(__name__)
 
 
 @login_required(login_url="/accounts/login/")
@@ -581,6 +584,9 @@ def api_suara_karaoke(request):
         return _bad(str(e), status=503)
     except ValueError as e:
         return _bad(str(e))
+    except Exception as e:
+        logger.exception("Piper karaoke synthesis failed")
+        return _bad(f"Gagal membuat audio karaoke: {e}", status=503)
     import base64
     return JsonResponse({
         "audio_b64": base64.b64encode(wav).decode(),
@@ -695,6 +701,9 @@ def api_suara_tts(request):
         return _bad(str(e), status=503)
     except ValueError as e:
         return _bad(str(e))
+    except Exception as e:
+        logger.exception("Piper TTS synthesis failed")
+        return _bad(f"Gagal membuat audio TTS: {e}", status=503)
     resp = HttpResponse(wav, content_type="audio/wav")
     resp["Content-Disposition"] = 'inline; filename="tts.wav"'
     return resp
