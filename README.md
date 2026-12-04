@@ -88,7 +88,7 @@ Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed 
 | 🎧 Voice | Offline STT (mic button), offline TTS with **karaoke subtitles** (play/pause/stop, per-segment highlighting) |
 | 🧩 Skills | 4 skill types (shell/python/prompt/pipeline), Git-versioned JSON files, run history in SQLite, example skills |
 | ⌨️ Terminal | Real GNU/Linux commands from the browser, restricted single-command allowlist |
-| 📁 Files | Drag-and-drop upload/download/preview/delete, up to 200 MB, auto Git commit |
+| 📁 Files | File picker upload, text preview and download, up to 200 MB default, auto Git commit |
 | 🗺️ Mind Map | Knowledge concepts and relation data; current page renders a concept list and relation count (spatial graph UI is pending) |
 | 🎨 UI | Responsive sidebar workspace, **dark/light theme**, accent colors, compact/comfortable density, sidebar layout and reduced-motion preferences; UI copy is primarily Indonesian |
 | ⚙️ Ops | One-command installer for all major distros, systemd services, Ollama override tuned for low-RAM iGPU machines |
@@ -498,14 +498,19 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 
 ## 8. Panduan penggunaan
 
-Enam tab:
+Sembilan tujuan navigasi saat ini:
 
-1. **💬 Chat** — ketik pertanyaan; AI memeriksa memori lokal dulu, lalu web bila perlu. Di bawah jawaban: otak mana yang menjawab, alat apa yang dipakai, dan status belajar (otomatis ke SQLite + Git + Mind Map). 🎤 bicara langsung (transkripsi offline); 🔊 dengarkan jawaban sebagai karaoke.
-2. **🗺️ Mind Map** — klik node untuk membaca catatan; "Sync Multi-Git" memindai semua repo di `vaults/`.
-3. **🧩 Skills** — kelola skill agen (bagian 11).
-4. **🤝 Debat AI** — debat multi-AI (bagian 10).
-5. **📁 Berkas** — unggah/unduh/hapus (bagian 13).
-6. **⌨️ Terminal** — perintah shell (bagian 12).
+1. **Chat AI** — pesan teks atau satu berkas; konteks percakapan berada di memori browser selama sesi halaman dan belum menjadi arsip privat per pengguna. Dikte memakai mikrofon browser; jawaban dapat diputar dengan TTS karaoke.
+2. **Overview** — ringkasan counter pengetahuan, provider aktif, dan aktivitas Git.
+3. **Mind Map** — saat ini menampilkan daftar konsep dan jumlah relasi; visualisasi graf spasial interaktif belum diterapkan.
+4. **Debat Multi-AI** — pilih minimal dua model, jumlah ronde, pantau progres, dan buka transkrip arsip.
+5. **Agent Skills** — lihat dan jalankan skill; editor visual lengkap untuk membuat/mengubah skill belum tersedia.
+6. **Knowledge & Files** — daftar, unggah, preview teks, dan unduh berkas bersama.
+7. **Terminal** — fasilitas khusus administrator, dibatasi `CLI_MODE`; pertahankan mode restricted.
+8. **Ollama Model Center** — lihat, tarik, pilih, detail, dan hapus model Ollama lokal; tindakan istimewa hanya untuk administrator.
+9. **Voice Studio** — cek status mesin suara dan buat/putar TTS.
+
+Pemilih ID/EN pada top bar mengatur **bahasa suara/dikte**, bukan terjemahan UI. UI Customizer mengatur tema gelap/terang, warna aksen, kepadatan, lebar sidebar, dan reduced motion. Preferensi tersimpan di browser saat ini, bukan di akun pengguna.
 
 ## 9. Suara: STT, TTS, Karaoke
 
