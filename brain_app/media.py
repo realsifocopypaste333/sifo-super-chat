@@ -36,6 +36,11 @@ _BUILTIN_VOICES = {
 }
 
 
+def bahasa_voice_valid(language):
+    import re
+    return isinstance(language, str) and re.fullmatch(r"[a-z]{2,3}(?:-[A-Z]{2})?", language) is not None
+
+
 def _voice_path(relative_path):
     if not isinstance(relative_path, str) or not relative_path.strip():
         raise ValueError("Path model suara wajib diisi.")
@@ -70,7 +75,7 @@ def daftar_voice():
                 available = False
             profiles[key] = {
                 "id": key, "label": str(value.get("label") or key)[:60],
-                "language": value.get("language") if value.get("language") in {"id", "en"} else "id",
+                "language": value.get("language") if bahasa_voice_valid(value.get("language")) else "id",
                 "path": safe_path, "builtin": False, "available": available,
             }
     for value in profiles.values():
@@ -88,8 +93,8 @@ def simpan_voice_profile(label, language, relative_path):
     language = str(language or "").strip()
     if not label or len(label) > 60 or any(ord(ch) < 32 for ch in label):
         raise ValueError("Nama voice wajib diisi (maksimal 60 karakter).")
-    if language not in {"id", "en"}:
-        raise ValueError("Bahasa voice harus id atau en.")
+    if not bahasa_voice_valid(language):
+        raise ValueError("Kode bahasa tidak valid. Gunakan kode seperti id, en, ja atau en-US.")
     path = _voice_path(relative_path)
     import re
     slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:36]
