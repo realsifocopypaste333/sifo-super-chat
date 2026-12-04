@@ -110,8 +110,25 @@ def status_debat(debat_id):
             "sintesis": row[3] or "", "progres": "Selesai (dari arsip)."}
 
 
+def _ubah_sesi(debat_id, **changes):
+    with DEBAT_LOCK:
+        sesi = DEBAT.get(debat_id)
+        if sesi is not None:
+            sesi.update(changes)
+            return copy.deepcopy(sesi)
+        return None
+
+
+def _tambah_transkrip(debat_id, item):
+    with DEBAT_LOCK:
+        sesi = DEBAT.get(debat_id)
+        if sesi is not None:
+            sesi["transkrip"].append(item)
+            return copy.deepcopy(sesi["transkrip"])
+        return []
+
+
 def _jalankan(debat_id, topik, peserta, ronde):
-    d = DEBAT[debat_id]
     try:
         pesan = [
             {"role": "system", "content": (
@@ -127,45 +144,49 @@ def _jalankan(debat_id, topik, peserta, ronde):
         for ronde_i in range(1, ronde + 1):
             for p in peserta:
                 nama = _nama_otak(p)
-                d["progres"] = f"Ronde {ronde_i}/{ronde}: {nama} sedang berpikir..."
+                _ubah_sesi(debat_id, progres=f"Ronde {ronde_i}/{ronde}: {nama} sedang berpikir...")
                 resp = chat_llm(pesan, otak=_pesan_otak(p))
                 teks = (resp.get("content") or "(tanpa jawaban)").strip()
-                d["transkrip"].append({"nama": nama, "ronde": ronde_i, "teks": teks})
+                transcript = _tambah_transkrip(
+                    debat_id, {"nama": nama, "ronde": ronde_i, "teks": teks}
+                )
                 pesan.append({"role": "assistant", "content": f"[{nama}, ronde {ronde_i}]: {teks}"})
 
-        d["progres"] = "Menyusun sintesis akhir..."
+        _ubah_sesi(debat_id, progres="Menyusun sintesis akhir...")
         pesan.append({"role": "user", "content": (
             "Rangkum keseluruhan diskusi di atas menjadi kesimpulan bersama "
             "(maksimal 150 kata): titik persetujuan, perbedaan pandangan, dan rekomendasi."
         )})
         resp = chat_llm(pesan, otak=_pesan_otak(peserta[0]))
-        d["sintesis"] = (resp.get("content") or "").strip()
+        sintesis = (resp.get("content") or "").strip()
+        transcript = status_debat(debat_id).get("transkrip", [])
 
         garis = [f"# Debat Multi-AI: {topik}", ""]
-        for t in d["transkrip"]:
-            garis.append(f"## [{t['nama']} — ronde {t['ronde']}]")
-            garis.append(t["teks"])
-            garis.append("")
-        garis.append("## SINTESIS AKHIR")
-        garis.append(d["sintesis"])
+        for item in transcript:
+            garis.extend([f"## [{item['nama']} — ronde {item['ronde']}]", item["teks"], ""])
+        garis.extend(["## SINTESIS AKHIR", sintesis])
 
         simpan_markdown_ke_repo("debat", f"Debat: {topik[:60]}", "\n".join(garis))
-        belajar_dari_interaksi(topik, d["sintesis"], "\n".join(t["teks"] for t in d["transkrip"])[:2000])
+        belajar_dari_interaksi(topik, sintesis, "\n".join(t["teks"] for t in transcript)[:2000])
 
         db = get_db()
-        db.execute(
-            "INSERT OR REPLACE INTO debat (id, topik, peserta, transkrip, sintesis) VALUES (?, ?, ?, ?, ?)",
-            (debat_id, topik, json.dumps(peserta), json.dumps(d["transkrip"]), d["sintesis"]),
-        )
-        db.commit()
-        db.close()
+        try:
+            db.execute(
+                "INSERT OR REPLACE INTO debat (id, topik, peserta, transkrip, sintesis) VALUES (?, ?, ?, ?, ?)",
+                (debat_id, topik, json.dumps(peserta), json.dumps(transcript), sintesis),
+            )
+            db.commit()
+        finally:
+            db.close()
         commit_sqlite_dan_mindmap_ke_git(f"Simpan arsip debat: {debat_id}")
-
-        d["progres"] = "Selesai. Transkrip → Git, pembelajaran → SQLite + Mind Map."
-        d["status"] = "selesai"
-    except Exception as e:
-        d["status"] = "gagal"
-        d["error"] = str(e)
+        _ubah_sesi(
+            debat_id,
+            sintesis=sintesis,
+            progres="Selesai. Transkrip → Git, pembelajaran → SQLite + Mind Map.",
+            status="selesai",
+        )
+    except Exception as exc:
+        _ubah_sesi(debat_id, status="gagal", error=str(exc), progres="Debat gagal.")
 
 
 def riwayat_debat(limit=10):
