@@ -382,6 +382,9 @@ Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
 Environment=SIFO_ALLOW_SHUTDOWN=1
+# When the main SIFO web unit is stopped directly via systemctl, also stop
+# LiteLLM/Ollama. The root-owned helper accepts only this fixed mode.
+ExecStopPost=/usr/bin/sudo -n /usr/local/sbin/sifo-system-stop --dependencies-only
 ExecStart=$DIR/venv/bin/gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 180 --bind "$WEB_BIND_HOST:7779" --access-logfile - --error-logfile - core_project.wsgi:application
 Restart=on-failure
 RestartSec=5
