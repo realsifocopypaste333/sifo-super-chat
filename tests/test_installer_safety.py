@@ -103,6 +103,22 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("layoutPresets", source)
         self.assertIn("defaultLayoutOrder", source)
 
+    def test_customizer_is_dockable_draggable_resizable_and_reorderable(self):
+        source = (ROOT / "brain_app/templates/brain_app/index.html").read_text(encoding="utf-8")
+        for feature in (
+            "customizer-reopen", "customizer-position", "customizer-width",
+            "customizer-floating", "customizer-left", "customizer-drag-handle",
+            "customizer-section-grip", "customizerSectionOrder",
+            "customizerCollapsed", "customizer-reset-position",
+        ):
+            self.assertIn(feature, source)
+        self.assertIn("pointerdown", source)
+        self.assertIn("pointermove", source)
+        self.assertIn("pointerup", source)
+        self.assertIn("dragstart", source)
+        self.assertIn("dragover", source)
+        self.assertIn("setCustomizerPosition", source)
+
     def test_compatibility_uninstall_entrypoint_delegates(self):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
