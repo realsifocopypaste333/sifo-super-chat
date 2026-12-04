@@ -66,6 +66,21 @@ class CustomProviderTests(SimpleTestCase):
             with patch.dict(providers.PROVIDERS["custom_openai"], {"models": ["local-model"], "base_url": "http://127.0.0.1:1234/v1"}):
                 self.assertEqual(providers._api_key("custom_openai"), "")
 
+    @patch("brain_app.providers.requests.post")
+    def test_connection_probe_uses_saved_openai_compatible_endpoint(self, post):
+        response = post.return_value
+        response.status_code = 200
+        response.json.return_value = {"choices": [{"message": {"content": "OK"}}]}
+        with patch.dict(os.environ, {
+            "SIFO_CUSTOM_API_LABEL": "Local API",
+            "SIFO_CUSTOM_API_BASE_URL": "http://127.0.0.1:1234/v1",
+            "SIFO_CUSTOM_API_MODEL": "local-model",
+        }, clear=True), patch.dict(providers.PROVIDERS["custom_openai"], {"base_url": "http://127.0.0.1:1234/v1"}):
+            result = providers.uji_custom_provider()
+        self.assertTrue(result["ok"])
+        self.assertEqual(post.call_args.args[0], "http://127.0.0.1:1234/v1/chat/completions")
+        self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
+
 
 class DebateValidationTests(SimpleTestCase):
     @patch.object(debat, "daftar_otak_tersedia", return_value=["ollama::one", "ollama::two"])
