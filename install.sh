@@ -142,33 +142,31 @@ fi
 if [ "$(id -un)" != "$RUN_USER" ]; then chown "$RUN_USER:$RUN_GROUP" .env; fi
 chmod 600 .env
 
-# Configure explicit LAN hostnames/IPs; never use ALLOWED_HOSTS="*" by default.
+# LAN hostnames/IPs are optional. Empty input keeps the secure local defaults.
 echo ""
-echo "[LAN] Masukkan IP/hostname server yang akan dipakai klien di jaringan lokal."
-read -r -p "Contoh 192.168.1.10 atau sifo.home (pisahkan koma): " LAN_HOSTS
-if [ -z "${LAN_HOSTS//[[:space:]]/}" ]; then
-  echo "IP/hostname LAN wajib diisi agar akses jaringan dapat dikonfigurasi."
-  exit 1
-fi
+echo "[LAN] Akses lokal otomatis aktif: http://127.0.0.1:7779"
+echo "Opsional: isi IP/hostname LAN hanya jika aplikasi akan diakses dari perangkat lain."
+read -r -p "IP/hostname LAN (contoh 192.168.1.10 atau sifo.home, kosong = lokal saja): " LAN_HOSTS
 SIFO_LAN_HOSTS="$LAN_HOSTS" python3 - <<'PYLAN'
 import os, re, secrets
 from pathlib import Path
 env_path = Path(".env")
-hosts = [item.strip() for item in os.environ["SIFO_LAN_HOSTS"].split(",") if item.strip()]
-if not hosts or any(not re.fullmatch(r"[A-Za-z0-9.-]+", host) for host in hosts):
+raw_hosts = os.environ.get("SIFO_LAN_HOSTS", "").strip()
+hosts = [item.strip() for item in raw_hosts.split(",") if item.strip()]
+if any(not re.fullmatch(r"[A-Za-z0-9.-]+", host) for host in hosts):
     raise SystemExit("Host tidak valid. Gunakan IP IPv4 atau hostname tanpa skema/port.")
 values = {}
 for line in env_path.read_text(encoding="utf-8").splitlines():
     if "=" in line and not line.lstrip().startswith("#"):
         key, value = line.split("=", 1)
         values[key.strip()] = value.strip()
-allowed = [x for x in values.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if x]
-trusted = [x for x in values.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if x]
+allowed = [x.strip() for x in values.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if x.strip()]
+trusted = [x.strip() for x in values.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if x.strip()]
 for host in hosts:
     if host not in allowed: allowed.append(host)
     origin = f"http://{host}:7779"
     if origin not in trusted: trusted.append(origin)
-values["DJANGO_ALLOWED_HOSTS"] = ",".join(allowed)
+values["DJANGO_ALLOWED_HOSTS"] = ",".join(allowed or ["127.0.0.1", "localhost"])
 values["DJANGO_CSRF_TRUSTED_ORIGINS"] = ",".join(trusted)
 values["DJANGO_DEBUG"] = "0"
 if not values.get("DJANGO_SECRET_KEY"):
@@ -181,7 +179,7 @@ lines += [f"{key}={values[key]}" for key in (
     "DJANGO_ALLOWED_HOSTS","DJANGO_CSRF_TRUSTED_ORIGINS","DJANGO_DEBUG","DJANGO_SECRET_KEY"
 )]
 env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-print("LAN host allowlist and persistent Django secret configured.")
+print("Localhost defaults configured; optional LAN hosts added." if hosts else "Local-only mode configured; no LAN IP required.")
 PYLAN
 chmod 600 .env
 
