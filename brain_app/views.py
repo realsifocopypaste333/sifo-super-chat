@@ -500,8 +500,10 @@ def api_suara_karaoke(request):
         return _bad("Teks wajib diisi.")
     if len(data["teks"]) > 12000:
         return _bad("Teks karaoke maksimal 12.000 karakter.", status=413)
-    if data.get("bahasa", "id") not in {"id", "en"}:
-        return _bad("Bahasa suara harus id atau en.")
+    language = data.get("bahasa", "id")
+    allowed_languages = {item["language"] for item in media_engine.daftar_voice()}
+    if not media_engine.bahasa_voice_valid(language) or language not in allowed_languages:
+        return _bad("Bahasa harus sesuai dengan profil voice yang terdaftar.")
     try:
         wav, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"), data.get("voice_id"))
     except RuntimeError as e:
@@ -612,8 +614,10 @@ def api_suara_tts(request):
         return _bad("Teks wajib diisi.")
     if len(data["teks"]) > 12000:
         return _bad("Teks TTS maksimal 12.000 karakter.", status=413)
-    if data.get("bahasa", "id") not in {"id", "en"}:
-        return _bad("Bahasa suara harus id atau en.")
+    language = data.get("bahasa", "id")
+    allowed_languages = {item["language"] for item in media_engine.daftar_voice()}
+    if not media_engine.bahasa_voice_valid(language) or language not in allowed_languages:
+        return _bad("Bahasa harus sesuai dengan profil voice yang terdaftar.")
     try:
         wav = media_engine.tts_ke_wav(data["teks"], data.get("bahasa", "id"), data.get("voice_id"))
     except RuntimeError as e:
