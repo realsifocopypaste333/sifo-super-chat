@@ -63,6 +63,9 @@ except Exception as e: print(f'⚠️ {e}')
 fi
 
 # 8. Finalize
+# Auto-Kill Process Lama di Port 7779
+echo "[CHECK] Membersihkan process lama di port 7779..."
+sudo fuser -k 7779/tcp 2>/dev/null || true
 python3 manage.py migrate
 python3 manage.py shell -c "from brain_app.skills import buat_skill_contoh; buat_skill_contoh()"
 

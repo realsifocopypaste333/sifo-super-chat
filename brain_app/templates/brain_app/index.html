@@ -2,54 +2,82 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>SIFO Super Chat</title>
     <style>
-        body { font-family: sans-serif; background: #f0f2f5; display: flex; justify-content: center; height: 100vh; margin: 0; }
-        #chat-container { width: 100%; max-width: 800px; background: white; display: flex; flex-direction: column; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
-        #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
-        .msg { padding: 10px 15px; border-radius: 15px; max-width: 70%; word-wrap: break-word; }
-        .user { background: #dcf8c6; align-self: flex-end; }
-        .ai { background: #fff; border: 1px solid #ddd; align-self: flex-start; }
-        #input-area { padding: 10px; border-top: 1px solid #ddd; display: flex; gap: 10px; align-items: center; background: #eee; }
-        input[type="text"] { flex: 1; padding: 10px; border-radius: 20px; border: 1px solid #ccc; outline: none; }
-        button { padding: 10px 15px; border: none; border-radius: 50%; cursor: pointer; background: #007bff; color: white; }
-        .file-preview { font-size: 0.8em; color: #555; margin-left: 10px; }
+        :root { --bg: #f0f2f5; --chat-bg: #fff; --user-msg: #dcf8c6; --ai-msg: #fff; --primary: #007bff; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; justify-content: center; height: 100vh; }
+        #app { width: 100%; max-width: 900px; background: var(--chat-bg); display: flex; flex-direction: column; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+        
+        /* Header */
+        header { padding: 15px; background: var(--primary); color: white; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+        
+        /* Chat Area */
+        #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 15px; background: #e5ddd5; }
+        .msg-row { display: flex; flex-direction: column; max-width: 80%; }
+        .msg-row.user { align-self: flex-end; align-items: flex-end; }
+        .msg-row.ai { align-self: flex-start; align-items: flex-start; }
+        .bubble { padding: 10px 15px; border-radius: 12px; position: relative; word-wrap: break-word; line-height: 1.5; }
+        .user .bubble { background: var(--user-msg); border-bottom-right-radius: 2px; }
+        .ai .bubble { background: var(--ai-msg); border: 1px solid #ddd; border-bottom-left-radius: 2px; }
+        
+        /* File Preview in Chat */
+        .file-tag { background: rgba(0,0,0,0.05); padding: 5px 10px; border-radius: 5px; font-size: 0.85em; margin-bottom: 5px; display: inline-block; }
+
+        /* Input Area */
+        #input-area { padding: 15px; background: #f0f0f0; display: flex; gap: 10px; align-items: center; border-top: 1px solid #ddd; }
+        #msg-input { flex: 1; padding: 12px; border-radius: 25px; border: 1px solid #ccc; outline: none; transition: 0.3s; }
+        #msg-input:focus { border-color: var(--primary); }
+        .btn-icon { background: none; border: none; font-size: 1.5em; cursor: pointer; color: #555; transition: 0.2s; }
+        .btn-icon:hover { color: var(--primary); transform: scale(1.1); }
+        #send-btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 25px; cursor: pointer; font-weight: bold; }
+
+        /* TTS Karaoke Highlight */
+        .highlight { background-color: #ffeb3b; color: black; padding: 0 2px; border-radius: 3px; transition: 0.2s; }
+        
+        /* Loading */
+        .typing { font-style: italic; color: #888; font-size: 0.9em; margin-left: 10px; display: none; }
     </style>
 </head>
 <body>
-    <div id="chat-container">
+    <div id="app">
+        <header>🦉 SIFO Super Chat <span style="font-size:0.8em; opacity:0.8">(Local AI + Voice)</span></header>
         <div id="messages"></div>
+        <div class="typing" id="typing-indicator">SIFO sedang berpikir...</div>
         <div id="input-area">
-            <button onclick="document.getElementById('file-input').click()">📎</button>
-            <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(this)">
-            <span id="file-name" class="file-preview"></span>
-            <input type="text" id="msg-input" placeholder="Ketik pesan atau drop file di sini..." onkeypress="if(event.key==='Enter') sendMsg()">
-            <button onclick="sendMsg()">➤</button>
+            <input type="file" id="file-input" style="display:none" onchange="handleFile(this)">
+            <button class="btn-icon" onclick="document.getElementById('file-input').click()" title="Upload File">📎</button>
+            <span id="file-name" style="font-size:0.8em; color:#666; max-width:100px; overflow:hidden; white-space:nowrap;"></span>
+            <input type="text" id="msg-input" placeholder="Ketik pesan atau drop file..." onkeypress="if(event.key==='Enter') send()">
+            <button id="send-btn" onclick="send()">Kirim</button>
         </div>
     </div>
 
     <script>
         let selectedFile = null;
+        let currentAudio = null;
 
-        function handleFileSelect(input) {
-            if (input.files && input.files[0]) {
+        function handleFile(input) {
+            if (input.files[0]) {
                 selectedFile = input.files[0];
                 document.getElementById('file-name').innerText = `📄 ${selectedFile.name}`;
             }
         }
 
-        async function sendMsg() {
+        async function send() {
             const input = document.getElementById('msg-input');
             const msg = input.value;
             if (!msg && !selectedFile) return;
 
-            // Tampilkan pesan user
+            // UI User Message
             const msgDiv = document.createElement('div');
-            msgDiv.className = 'msg user';
-            msgDiv.innerText = msg + (selectedFile ? `\n[Mengunggah: ${selectedFile.name}]` : '');
+            msgDiv.className = 'msg-row user';
+            let contentHtml = msg;
+            if (selectedFile) contentHtml += `<div class="file-tag">📎 ${selectedFile.name}</div>`;
+            msgDiv.innerHTML = `<div class="bubble">${contentHtml}</div>`;
             document.getElementById('messages').appendChild(msgDiv);
             
-            // Siapkan FormData
+            // Prepare Data
             const formData = new FormData();
             formData.append('message', msg);
             if (selectedFile) {
@@ -60,37 +88,62 @@
             input.value = '';
             const tempFile = selectedFile;
             selectedFile = null;
+            document.getElementById('typing-indicator').style.display = 'block';
 
-            // Kirim ke Backend
             try {
                 const res = await fetch('/api/chat/upload/', { method: 'POST', body: formData });
                 const data = await res.json();
                 
+                // UI AI Message
                 const aiDiv = document.createElement('div');
-                aiDiv.className = 'msg ai';
-                aiDiv.innerHTML = data.jawaban.replace(/\n/g, '<br>');
+                aiDiv.className = 'msg-row ai';
+                aiDiv.innerHTML = `<div class="bubble" id="ai-bubble-${Date.now()}">${data.jawaban.replace(/\n/g, '<br>')}</div>`;
                 document.getElementById('messages').appendChild(aiDiv);
 
-                // Tombol TTS
+                // TTS Button
                 const ttsBtn = document.createElement('button');
+                ttsBtn.className = 'btn-icon';
                 ttsBtn.innerText = '🔊';
-                ttsBtn.style.marginTop = '5px';
-                ttsBtn.onclick = () => playTTS(data.jawaban);
+                ttsBtn.title = "Dengarkan Jawaban";
+                ttsBtn.onclick = () => playKaraoke(data.jawaban, aiDiv.querySelector('.bubble'));
                 aiDiv.appendChild(ttsBtn);
 
+                document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
             } catch (e) { console.error(e); }
+            finally { document.getElementById('typing-indicator').style.display = 'none'; }
         }
 
-        async function playTTS(text) {
+        async function playKaraoke(text, bubbleElement) {
+            if (currentAudio) { currentAudio.pause(); currentAudio = null; }
+            
             const res = await fetch('/api/suara/karaoke/', {
                 method: 'POST',
                 headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({teks: text, bahasa: 'id'})
             });
             const data = await res.json();
+            
             if (data.audio_b64) {
-                const audio = new Audio("data:audio/wav;base64," + data.audio_b64);
-                audio.play();
+                currentAudio = new Audio("data:audio/wav;base64," + data.audio_b64);
+                currentAudio.play();
+                
+                // Karaoke Logic
+                const timeline = data.timeline;
+                let originalText = text; 
+                
+                currentAudio.addEventListener('timeupdate', () => {
+                    const t = currentAudio.currentTime;
+                    const seg = timeline.find(s => t >= s.mulai && t <= s.selesai);
+                    
+                    // Reset all highlights
+                    bubbleElement.innerHTML = originalText.replace(/\n/g, '<br>');
+                    
+                    if (seg) {
+                        // Simple highlight replacement (for demo purpose)
+                        const highlighted = originalText.replace(seg.teks, `<span class="highlight">${seg.teks}</span>`);
+                        bubbleElement.innerHTML = highlighted.replace(/\n/g, '<br>');
+                    }
+                });
             }
         }
     </script>
