@@ -188,6 +188,30 @@ def simpan_custom_provider(label, base_url, model, api_key=None):
             "key_ada": bool(os.environ.get("SIFO_CUSTOM_API_KEY"))}
 
 
+def uji_custom_provider():
+    """Make an explicit, low-token chat-completions probe using saved settings."""
+    custom = status_custom_provider()
+    if not custom["base_url"] or not custom["model"]:
+        raise RuntimeError("Simpan Base URL dan Model ID terlebih dahulu.")
+    key = _api_key("custom_openai")
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
+    try:
+        response = requests.post(
+            f"{custom['base_url']}/chat/completions",
+            json={"model": custom["model"], "messages": [{"role": "user", "content": "Reply only OK."}], "max_tokens": 8, "stream": False},
+            headers=headers, timeout=(5, 25),
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"Endpoint menolak permintaan (HTTP {response.status_code}). Periksa URL, model, dan API key.")
+        data = response.json()
+        if not data.get("choices") or not isinstance(data["choices"], list):
+            raise RuntimeError("Endpoint merespons, tetapi formatnya bukan OpenAI Chat Completions.")
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Tidak dapat terhubung ke endpoint: {exc.__class__.__name__}. Periksa alamat dan jaringan.") from exc
+    except (ValueError, KeyError, TypeError) as exc:
+        raise RuntimeError("Respons endpoint tidak valid atau bukan format OpenAI-compatible.") from exc
+    return {"ok": True, "model": custom["model"], "label": custom["label"], "http_status": response.status_code}
+
 def status_custom_provider():
     return {"label": os.environ.get("SIFO_CUSTOM_API_LABEL", "Custom OpenAI-Compatible"),
             "base_url": _custom_base_url(), "model": _custom_model(),
