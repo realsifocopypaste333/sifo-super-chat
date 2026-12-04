@@ -48,7 +48,7 @@ class CustomProviderTests(SimpleTestCase):
             providers._valid_custom_base_url("https://user:secret@example.com/v1")
 
     def test_saves_custom_provider_secret_with_restricted_permissions(self):
-        with tempfile.TemporaryDirectory() as temp, patch.object(providers.settings, "BASE_DIR", Path(temp)), patch.dict(os.environ, {}, clear=True):
+        with tempfile.TemporaryDirectory() as temp, patch.object(providers.settings, "BASE_DIR", Path(temp)), patch.dict(os.environ, {}, clear=True), patch.dict(providers.PROVIDERS["custom_openai"]):
             result = providers.simpan_custom_provider(
                 "Test Gateway", "https://api.example.com/v1", "model-x", "test-secret"
             )
@@ -63,9 +63,8 @@ class CustomProviderTests(SimpleTestCase):
             "SIFO_CUSTOM_API_BASE_URL": "http://127.0.0.1:1234/v1",
             "SIFO_CUSTOM_API_MODEL": "local-model",
         }, clear=True):
-            providers.PROVIDERS["custom_openai"]["models"] = ["local-model"]
-            providers.PROVIDERS["custom_openai"]["base_url"] = "http://127.0.0.1:1234/v1"
-            self.assertEqual(providers._api_key("custom_openai"), "")
+            with patch.dict(providers.PROVIDERS["custom_openai"], {"models": ["local-model"], "base_url": "http://127.0.0.1:1234/v1"}):
+                self.assertEqual(providers._api_key("custom_openai"), "")
 
 
 class DebateValidationTests(SimpleTestCase):
