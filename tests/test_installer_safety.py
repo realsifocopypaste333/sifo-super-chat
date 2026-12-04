@@ -90,6 +90,19 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("visibility-show-all", source)
         self.assertIn(".ui-hidden{display:none!important}", source)
 
+    def test_layout_studio_supports_drag_resize_and_named_presets(self):
+        source = (ROOT / "brain_app/templates/brain_app/index.html").read_text(encoding="utf-8")
+        self.assertIn("Layout Studio", source)
+        self.assertIn("layout-edit-toggle", source)
+        self.assertIn("resize:both", source)
+        self.assertIn("dragstart", source)
+        self.assertIn("dragover", source)
+        self.assertIn("layout-save-preset", source)
+        self.assertIn("layout-apply-preset", source)
+        self.assertIn("layout-delete-preset", source)
+        self.assertIn("layoutPresets", source)
+        self.assertIn("defaultLayoutOrder", source)
+
     def test_compatibility_uninstall_entrypoint_delegates(self):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
