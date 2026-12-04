@@ -4,10 +4,12 @@
 # Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
 from django.urls import path, include
+from django.contrib import admin
 
 from brain_app import views
 
 urlpatterns = [
+    path("admin/", admin.site.urls),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", views.index, name="index"),
     path("api/chat/", views.api_chat, name="api_chat"),
