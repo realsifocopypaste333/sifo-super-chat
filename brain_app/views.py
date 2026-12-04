@@ -650,54 +650,36 @@ def api_suara_stt(request):
 @_authenticated_api_required
 @require_POST
 def api_shutdown(request):
-    """(bilingual) Matikan semua layanan SIFO lewat sifo-ctl.sh stop.
-    Hanya aktif jika env SIFO_ALLOW_SHUTDOWN=1 (di-set oleh sifo-ctl.sh
-    dan unit systemd). / Shut down all SIFO services via sifo-ctl.sh stop.
-    Only active when env SIFO_ALLOW_SHUTDOWN=1 (set by sifo-ctl.sh and
-    the systemd unit)."""
-    if os.environ.get("SIFO_ALLOW_SHUTDOWN") != "1":
-        return JsonResponse(
-            {
-                "ok": False,
-                "detail": "Dinonaktifkan. Matikan via: bash sifo-ctl.sh stop (atau systemd). / "
-                          "Disabled. Stop via: bash sifo-ctl.sh stop (or systemd).",
-            },
-            status=403,
+    """Queue a privileged, allow-listed systemd shutdown helper.
+
+    The helper is installed root-owned with a sudoers rule for this exact
+    executable only. It stops SIFO web/LiteLLM, standalone LiteLLM and Ollama;
+    it escalates a stuck unit and verifies each unit is inactive.
+    """
+    helper = "/usr/local/sbin/sifo-system-stop"
+    if not os.path.isfile(helper) or not os.access(helper, os.X_OK):
+        return _bad(
+            "Helper systemd belum terpasang. Jalankan ulang installer SIFO sebagai root.",
+            status=503,
         )
-    ctl = os.path.join(
-        os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sifo-ctl.sh"
-    )
     try:
-        result = subprocess.run(["bash", ctl, "stop"], capture_output=True, text=True,
-                                timeout=60, check=False)
-        if result.returncode != 0:
-            detail = (result.stderr or result.stdout or "unknown error").strip()
-            return JsonResponse({"ok": False, "detail": f"sifo-ctl.sh gagal: {detail}"}, status=500)
-    except Exception as exc:
-        return JsonResponse(
-            {
-                "ok": False,
-                "detail": "Gagal menjalankan sifo-ctl.sh stop: {} / "
-                          "Failed to run sifo-ctl.sh stop: {}".format(exc),
-            },
-            status=500,
+        subprocess.Popen(
+            ["sudo", "-n", helper],
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            start_new_session=True,
+            close_fds=True,
         )
-
-    def _matikan():
-        try:
-            os.kill(os.getpid(), signal.SIGTERM)
-        except Exception:
-            os._exit(0)
-
-    threading.Timer(1.0, _matikan).start()
-    threading.Timer(3.0, os._exit, args=(0,)).start()
-    return JsonResponse(
-        {
-            "ok": True,
-            "detail": "Semua layanan SIFO dimatikan. Sampai jumpa! / "
-                      "All SIFO services stopped. See you!",
-        }
-    )
+    except Exception as exc:
+        return _bad(f"Gagal menjadwalkan shutdown systemd: {exc}", status=500)
+    return JsonResponse({
+        "ok": True,
+        "detail": (
+            "Perintah shutdown dikirim. Helper akan menghentikan SIFO, "
+            "LiteLLM, dan Ollama; layanan yang macet akan dipaksa berhenti."
+        ),
+    })
 
 
 @require_GET
