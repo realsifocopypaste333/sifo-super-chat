@@ -38,3 +38,7 @@ vaults/catatan-pribadi/
 vaults/catatan-pribadi/self-learning/
 vaults/core-brain/brain.sqlite3
 install.sh.backup
+
+# SQLite shared-memory files use a random suffix before -shm/-wal
+vaults/core-brain/.brain.sqlite3.*-shm
+vaults/core-brain/.brain.sqlite3.*-wal
