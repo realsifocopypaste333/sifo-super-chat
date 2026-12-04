@@ -357,7 +357,13 @@ def karaoke_wav(teks, bahasa="id", voice_id=None):
     segmen = _pecah_segment(teks)
     voice = _muat_voice(voice_id, bahasa)
     semua_frame, params, timeline, offset = b"", None, [], 0.0
+    char_cursor = 0
     for seg in segmen:
+        char_start = teks.find(seg, char_cursor)
+        if char_start < 0:
+            char_start = char_cursor
+        char_end = char_start + len(seg)
+        char_cursor = char_end
         buf = io.BytesIO()
         with wave.Wave_write(buf) as w:
             voice.synthesize_wav(seg, w)
@@ -367,7 +373,7 @@ def karaoke_wav(teks, bahasa="id", voice_id=None):
                 params = (r.getnchannels(), r.getsampwidth(), r.getframerate())
             data = r.readframes(r.getnframes())
             durasi = r.getnframes() / float(r.getframerate())
-        timeline.append({"teks": seg, "mulai": round(offset, 2), "selesai": round(offset + durasi, 2)})
+        timeline.append({"teks": seg, "mulai": round(offset, 2), "selesai": round(offset + durasi, 2), "indeks_mulai": char_start, "indeks_selesai": char_end})
         offset += durasi
         semua_frame += data
     out = io.BytesIO()
