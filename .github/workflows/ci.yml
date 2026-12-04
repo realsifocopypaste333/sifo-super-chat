@@ -46,6 +46,9 @@ jobs:
           bash -n sifo-desktop.sh
           bash uninstall.sh --help
 
+      - name: Validate UI JavaScript and DOM/API contracts
+        run: python tests/check_ui_js.py
+
       - name: Compile Python sources
         run: python -m compileall -q .
 
