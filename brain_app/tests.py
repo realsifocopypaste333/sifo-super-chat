@@ -32,6 +32,12 @@ class ModelApiTests(TestCase):
         )
         self.assertEqual(response.status_code, 400)
 
+    @patch("brain_app.views.daftar_provider", return_value=[])
+    @patch("brain_app.views.konfig_aktif", return_value=("ollama", "qwen2.5:3b"))
+    def test_provider_config_rejects_unsupported_http_method(self, _active, _providers):
+        response = self.client.put(reverse("api_konfig"), data="{}", content_type="application/json")
+        self.assertEqual(response.status_code, 405)
+
     @patch("brain_app.views.simpan_konfig", return_value={"provider": "ollama", "model": "qwen2.5:3b"})
     def test_set_model_saves_selection(self, save_config):
         response = self.client.post(
