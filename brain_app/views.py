@@ -14,7 +14,7 @@ from django.shortcuts import render
 from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
-from django.views.decorators.http import require_GET, require_POST
+from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.utils.http import content_disposition_header
 
 from .services import (
@@ -206,6 +206,7 @@ def api_catatan(request):
     })
 
 
+@require_http_methods(["GET", "POST"])
 @_authenticated_api_required
 def api_konfig(request):
     if request.method == "POST":
