@@ -1,0 +1,63 @@
+# Testing and Verification
+
+This project is developed for GNU/Linux. Run checks in a clean virtual
+environment before installing or upgrading a SIFO instance.
+
+## Fast source checks
+
+```bash
+python3 -m compileall -q .
+python3 manage.py check
+python3 manage.py test brain_app --verbosity 2
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+bash -n install.sh
+bash -n sifo-ctl.sh
+bash -n sifo-desktop.sh
+```
+
+Set a non-production test secret when running Django checks in CI:
+
+```bash
+DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py check
+```
+
+## What the automated checks cover
+
+- Django application system checks.
+- Tests discovered by Django under `brain_app`, including the Ollama
+  model-manager helper and the local-or-staff API access guard.
+- Unit tests for the Mesa Vulkan driver preflight, including RADV, ANV, NVK,
+  missing `vulkaninfo`, failed Vulkan queries, and fallback when a non-Mesa
+  or mixed driver set is reported.
+- Python source compilation.
+
+The GitHub Actions workflow runs these checks on pushes, pull requests, and
+manual dispatches. See the Actions tab for the commit-specific result.
+
+## Runtime checks still required on Debian
+
+Automated CI does not prove that the application works with the host's
+hardware, systemd, audio stack, GPU driver, Ollama installation, or local
+model files. On the target Debian machine, additionally verify:
+
+1. Install and start the application using the documented installer.
+2. Run `systemctl --no-pager --full status ollama sifo-litellm sifo-super-chat`.
+3. Run `curl -fsS http://127.0.0.1:7779/` and exercise the UI in a browser.
+4. Pull a small model and embedding model; test chat and semantic memory.
+5. Confirm Ollama logs and runtime process information for the actual
+   inference backend. `vulkaninfo` detecting a Mesa driver alone is not proof
+   that Ollama used Vulkan.
+6. Test CPU fallback on a machine without a supported Mesa Vulkan driver.
+7. Exercise TTS, STT, file upload/download, backup/restore, and service control.
+8. Verify that remote API requests are denied unless the caller is an
+   authenticated Django staff user, and that loopback UI requests work.
+9. Review service logs and confirm no API keys, credentials, or private
+   document contents are exposed.
+
+## Release gate
+
+Do not call a release production-ready until source checks pass, the
+commit-specific CI run is green, the Debian runtime checklist has been
+completed, and the security review has covered every exposed route and
+privileged operation. Record the hardware, Debian version, Python version,
+Ollama version, model names, and test outcomes with the release.
