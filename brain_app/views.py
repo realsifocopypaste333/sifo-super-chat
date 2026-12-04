@@ -21,7 +21,7 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
-from .providers import daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, status_custom_provider
+from .providers import daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, status_custom_provider, uji_custom_provider
 from .services import safe_filename
 from . import skills as skill_engine
 from . import media as media_engine
@@ -232,6 +232,16 @@ def api_konfig(request):
 
     provider, model = konfig_aktif()
     return JsonResponse({"aktif": {"provider": provider, "model": model}, "providers": daftar_provider(), "custom": status_custom_provider()})
+
+
+@_staff_api_required
+@_authenticated_api_required
+@require_POST
+def api_provider_test(request):
+    try:
+        return JsonResponse(uji_custom_provider())
+    except RuntimeError as exc:
+        return _bad(str(exc), status=502)
 
 
 @require_GET
