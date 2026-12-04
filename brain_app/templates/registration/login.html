@@ -21,9 +21,9 @@
   <h1>🦉 SIFO Super Chat</h1>
   <p>Masuk dengan akun SIFO yang dibuat administrator server.</p>
   {% if form.errors %}<div class="error">Nama pengguna atau kata sandi salah. Silakan coba lagi.</div>{% endif %}
-  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
   <form method="post">
     {% csrf_token %}
+    {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
     <label for="id_username">Nama pengguna</label>
     <input id="id_username" name="username" type="text" autocomplete="username" required autofocus>
     <label for="id_password">Kata sandi</label>
