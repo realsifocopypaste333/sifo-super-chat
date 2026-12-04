@@ -41,7 +41,7 @@ case "$action" in
     fi
     ;;
   kill)
-    unit="$4"
+    unit="$3"
     grep -vx "$unit" "$FAKE_STATE" > "$FAKE_STATE.tmp" || true
     mv "$FAKE_STATE.tmp" "$FAKE_STATE"
     ;;
