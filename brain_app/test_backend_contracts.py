@@ -1,3 +1,4 @@
+import inspect
 import io
 import os
 import wave
@@ -147,6 +148,10 @@ class VoiceProfileTests(SimpleTestCase):
 
 
 class VoiceSynthesisTests(SimpleTestCase):
+    def test_public_synthesis_functions_keep_voice_id_parameter(self):
+        self.assertIn("voice_id", inspect.signature(media.karaoke_wav).parameters)
+        self.assertIn("voice_id", inspect.signature(media.tts_ke_wav).parameters)
+
     class FakeVoice:
         def __init__(self):
             self.calls = []
