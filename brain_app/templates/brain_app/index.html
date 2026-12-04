@@ -90,6 +90,12 @@ body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr)}body.sideba
  <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
  <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
  </div>
+ <div class="card" style="margin-top:14px" id="system-service-card">
+  <h3 class="section-title">Kontrol Layanan Sistem</h3>
+  <p class="muted">Matikan layanan systemd SIFO, LiteLLM (termasuk unit <code>litellm.service</code>) dan Ollama. Jika LiteLLM macet, helper akan mengirim SIGKILL setelah batas tunggu. Tindakan ini akan mematikan aplikasi dan semua pengguna akan terputus.</p>
+  <button class="btn danger" id="shutdown-all-services" type="button">⏻ Matikan Semua Layanan</button>
+  <div class="status" id="shutdown-status" role="status" aria-live="polite"></div>
+ </div>
  <div class="card" style="margin-top:14px"><h3 class="section-title">Administrasi</h3><p class="muted">Pengelolaan akun dan hak akses tersedia melalui Django Admin untuk administrator.</p><a class="btn" href="/admin/" style="display:inline-block;text-decoration:none">Buka Admin ↗</a></div></section>
 </main></div>
 <div class="backdrop" id="drawer-backdrop"></div><aside id="customizer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="UI Customizer" inert><div class="drawer-head"><div><div class="eyebrow">Personalize SIFO</div><h2>UI Customizer</h2></div><button class="icon-btn" id="customizer-close" aria-label="Tutup">×</button></div>
@@ -215,7 +221,14 @@ $('tts-play').onclick=async()=>{const b=$('tts-play');b.disabled=true;try{const 
 async function playKaraoke(text,content){try{if(audioNow){audioNow.pause();audioNow=null}const lang=$('lang-select').value;const voiceId=localStorage.getItem('sifo-tts-voice-'+lang)||lang;const d=await json('/api/suara/karaoke/',{teks:text,bahasa:lang,voice_id:voiceId});if(!d.audio_b64)throw Error('Audio tidak tersedia');const a=new Audio('data:audio/wav;base64,'+d.audio_b64);audioNow=a;const timeline=d.timeline||[];a.ontimeupdate=()=>{const s=timeline.find(x=>a.currentTime>=x.mulai&&a.currentTime<=x.selesai);content.textContent=text;if(s){const i=Number.isInteger(s.indeks_mulai)?s.indeks_mulai:text.indexOf(s.teks);const end=Number.isInteger(s.indeks_selesai)?s.indeks_selesai:i+s.teks.length;if(i>=0){const mark=document.createElement('mark');mark.textContent=text.slice(i,end);content.replaceChildren(document.createTextNode(text.slice(0,i)),mark,document.createTextNode(text.slice(end)))}}};a.onended=()=>{content.textContent=text;audioNow=null};await a.play()}catch(e){status('TTS: '+e.message)}}
 $('mic-btn').onclick=async()=>{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){status('Mikrofon membutuhkan HTTPS atau localhost.');return}if(recorder?.state==='recording'){recorder.stop();$('mic-btn').textContent='🎙';return}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const fd=new FormData();fd.append('audio',new Blob(chunks,{type:recorder.mimeType||'audio/webm'}),'voice.webm');fd.append('bahasa',$('lang-select').value);try{const d=await(await api('/api/suara/stt/',{method:'POST',body:fd})).json();$('msg-input').value=d.teks||d.text||'';go('chat');$('msg-input').focus();status('Transkripsi selesai.')}catch(e){status(e.message)}};recorder.start();$('mic-btn').textContent='■';status('Merekam… tekan lagi untuk berhenti.')}catch(e){status('Mikrofon: '+e.message)}};
 $('lang-select').onchange=e=>localStorage.setItem('sifo-voice-language',e.target.value);
-if(!IS_STAFF){$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadOverview();setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
+$('shutdown-all-services').onclick=async()=>{
+ if(!IS_STAFF)return;
+ if(!confirm('Matikan SIFO, semua layanan LiteLLM, dan Ollama melalui systemd? Aplikasi dan semua sesi pengguna akan terputus.'))return;
+ const b=$('shutdown-all-services');b.disabled=true;$('shutdown-status').textContent='Mengirim perintah shutdown…';
+ try{const d=await json('/api/shutdown/',{});$('shutdown-status').textContent=d.detail||'Perintah shutdown dikirim.';b.textContent='⏳ Shutdown berjalan';}
+ catch(e){$('shutdown-status').textContent='Shutdown gagal: '+e.message;b.disabled=false}
+};
+if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadOverview();setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
 })();
 </script>
 </body></html>
