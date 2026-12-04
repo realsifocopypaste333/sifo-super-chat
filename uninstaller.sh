@@ -90,7 +90,24 @@ for unit in sifo-super-chat.service sifo-litellm.service; do
     info "Not installed: $unit"
   fi
 done
-$SUDO systemctl daemon-reload
+# Remove only the SIFO-owned Ollama backend drop-in. Restore the most recent
+# pre-existing copy when the installer backed one up; never remove Ollama itself.
+OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
+OLLAMA_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
+if $SUDO test -f "$OLLAMA_DROPIN"; then
+  backups=()
+  while IFS= read -r -d '' item; do backups+=("$item"); done < <($SUDO find "$OLLAMA_DROPIN_DIR" -maxdepth 1 -type f -name '90-sifo-backend.conf.backup.*' -print0 2>/dev/null || true)
+  if [ "${#backups[@]}" -gt 0 ]; then
+    latest="$(printf '%s\n' "${backups[@]}" | sort | tail -n 1)"
+    $SUDO cp -a "$latest" "$OLLAMA_DROPIN"
+    ok "Restored previous Ollama drop-in from backup."
+  else
+    $SUDO rm -f "$OLLAMA_DROPIN"
+    info "Removed SIFO-owned Ollama backend drop-in."
+  fi
+  $SUDO systemctl daemon-reload
+  info "Ollama will read the restored setting on its next restart; it was not stopped."
+fi
 
 if [ -f "$DIR/sifo-desktop.sh" ]; then
   SIFO_LANG="$LANG" bash "$DIR/sifo-desktop.sh" --remove || info "Desktop shortcut cleanup reported a warning."
