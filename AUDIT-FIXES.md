@@ -44,8 +44,8 @@ Audit date: 2026-12-04
 
 ## Remaining deployment/security work
 
-- The app still has no user login/authorization layer. Keep it bound to `127.0.0.1`; do not expose it to a LAN or public internet until authentication, HTTPS, and access controls are added.
-- `CLI_MODE=open` intentionally allows arbitrary executable commands and Python execution as the service account (without shell operators). Do not enable it on an exposed service.
+- Django login and staff/user API guards are now present, and the installer supports authenticated LAN access. This is still a shared workspace: notes, files, provider/model settings and service resources are not isolated per account. Do not treat it as a private multi-tenant service.
+- `CLI_MODE=open` intentionally allows arbitrary executable commands and Python execution as the service account. Keep it disabled unless every administrator and skill definition is trusted.
 - Python skill execution is blocked in `restricted` mode; enable `open` only when you fully trust all skill definitions.
 - The project uses SQLite + sqlite-vec and external AI providers. End-to-end chat, vector search, Ollama, Piper, and Whisper behavior must be tested on a host with the dependencies/models installed.
 - For deployments, set a long random `DJANGO_SECRET_KEY` in `.env`; if omitted, SIFO creates and persists `.secret_key` locally with restrictive permissions.
@@ -65,3 +65,17 @@ python manage.py sifo_orchestrator check
 python manage.py sifo_orchestrator sync
 python manage.py sifo_orchestrator status
 ```
+
+
+## Follow-up deep audit — 2026-12-05
+
+- Fixed the mixed Mesa/vendor Vulkan test fixture: it now supplies two actual output lines instead of a single string containing literal backslash-n characters.
+- Restricted `api_konfig` to GET and POST and return HTTP 503 when the selected provider is unavailable or not configured.
+- Hardened skill, CLI and TTS/Karaoke API inputs against non-string values and oversized requests.
+- Changed provider failures in the chat engine to propagate to the HTTP boundary, so the UI receives an error status instead of displaying a provider failure as a successful assistant answer.
+- Added live debate progress polling and transcript rendering in the UI; archived debates can be opened from the history list.
+- Corrected customizer restoration for reduced-motion preference and improved drawer accessibility (dialog semantics, inert state, focus return, Escape close).
+- Kept model/skills read-only pages visible to regular users while disabling staff-only actions; the terminal navigation is hidden for regular users.
+- Rechecked template JavaScript syntax after Django placeholder substitution: PASS.
+- GitHub Actions previously reported 30 Django tests passing; the Vulkan test stage failed due to the malformed mixed-driver test fixture. A rerun is pending/in progress for the follow-up changes; do not mark CI green until the current head completes.
+- Browser-level visual testing, real Ollama/provider integration, Debian Testing runtime checks and multi-user load tests remain outstanding.
