@@ -90,16 +90,42 @@ def _baca_konfig():
 
 
 def simpan_konfig(provider, model):
-    if provider not in PROVIDERS:
-        raise ValueError(f"Provider tidak dikenal: {provider}")
-    tersedia = PROVIDERS[provider]["models"]
-    if provider == "ollama":
+    """Persist only a configured provider and an explicitly available model."""
+    if not isinstance(provider, str) or provider not in PROVIDERS:
+        raise ValueError("Provider tidak dikenal.")
+    if not isinstance(model, str) or not model.strip():
+        raise ValueError("Nama model wajib diisi.")
+    model = model.strip()
+    info = PROVIDERS[provider]
+
+    if info["type"] == "ollama":
         tersedia = ollama_models()
-    if tersedia and model not in tersedia:
-        model = tersedia[0]
-    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
-        json.dump({"provider": provider, "model": model}, f)
-    return {"provider": provider, "model": model}
+        if not tersedia:
+            raise RuntimeError("Ollama tidak tersedia atau belum memiliki model lokal.")
+    else:
+        # LiteLLM can intentionally run without a master key on a trusted local setup.
+        if provider != "litellm" and not os.environ.get(info.get("env", "")):
+            raise RuntimeError(f"API key untuk provider {info['label']} belum dikonfigurasi.")
+        tersedia = list(info["models"])
+
+    if model not in tersedia:
+        raise ValueError(f"Model '{model}' tidak tersedia untuk provider '{provider}'.")
+    config = {"provider": provider, "model": model}
+    os.makedirs(os.path.dirname(CONFIG_PATH), exist_ok=True)
+    temp_path = CONFIG_PATH + ".tmp"
+    try:
+        with open(temp_path, "w", encoding="utf-8") as stream:
+            json.dump(config, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_path, CONFIG_PATH)
+    finally:
+        try:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+        except OSError:
+            pass
+    return config
 
 
 def konfig_aktif():
