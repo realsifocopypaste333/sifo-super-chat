@@ -58,13 +58,21 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\\\n", source)
         self.assertIn("invalid-backup.", source)
 
-    def test_lan_ip_is_optional_and_localhost_is_default(self):
+    def test_lan_access_is_automatic_and_dhcp_ip_is_not_required(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn("kosong = lokal saja", source)
-        self.assertIn('WEB_BIND_HOST="127.0.0.1"', source)
-        self.assertIn('if [ -n "${LAN_HOSTS//[[:space:]]/}" ]; then WEB_BIND_HOST="0.0.0.0"; fi', source)
+        self.assertIn('WEB_BIND_HOST="0.0.0.0"', source)
         self.assertIn('--bind "$WEB_BIND_HOST:7779"', source)
-        self.assertNotIn("IP/hostname LAN wajib diisi", source)
+        self.assertIn("no fixed IP/hostname required", source)
+        self.assertNotIn("read -r -p \"IP/hostname LAN", source)
+        self.assertIn("DJANGO_ALLOWED_HOSTS=*", source)
+
+    def test_django_restricts_wildcard_hosts_to_private_lan(self):
+        settings = (ROOT / "core_project/settings.py").read_text(encoding="utf-8")
+        middleware = (ROOT / "core_project/middleware.py").read_text(encoding="utf-8")
+        self.assertIn('ALLOWED_HOSTS = ["*"]', settings)
+        self.assertIn("core_project.middleware.LanHostValidationMiddleware", settings)
+        self.assertIn("address.is_loopback or address.is_private", middleware)
+        self.assertIn('".local", ".lan", ".home", ".home.arpa"', middleware)
 
     def test_compatibility_uninstall_entrypoint_delegates(self):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
