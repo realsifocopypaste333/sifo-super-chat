@@ -350,7 +350,7 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 
 **EN** — Installer and removal scripts use explicit, conservative behavior:
 
-- **Installer** — sudo bash install.sh asks for language and LAN hostnames, backs up an existing .env, preserves an existing virtualenv, and asks before reinstalling Ollama or downloading optional voice models. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
+- **Installer** — sudo bash install.sh asks for language; LAN hostnames are optional and localhost is the default, backs up an existing .env, preserves an existing virtualenv, and asks before reinstalling Ollama or downloading optional voice models. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
 - **Service control** — sifo-ctl.sh start|stop|restart|status|foreground|open. Review service ownership before using foreground mode.
 - **Desktop shortcut** — sifo-desktop.sh installs a freedesktop menu entry and SVG/optional PNG icons for the current user. Use --remove or --status.
 - **Safe uninstaller** — uninstaller.sh removes only SIFO-owned systemd units and shortcuts. Project files, .env, databases, vaults and voice models are preserved by default. --yes is non-interactive and still keeps data. --purge explicitly requests removal of the project folder after creating a protected backup archive. uninstall.sh is a compatibility alias. Ollama and its model store are never removed.
@@ -365,7 +365,7 @@ bash uninstaller.sh --yes --purge   # back up then remove project folder
 ```
 **ID** — Skrip instalasi dan pencopotan memakai perilaku konservatif:
 
-- **Installer** — sudo bash install.sh menanyakan bahasa dan host LAN, membuat backup .env lama, mempertahankan virtualenv, serta meminta persetujuan sebelum memasang ulang Ollama atau mengunduh model suara opsional. Opsi: --help, --lang=id|en, --skip-voice, --skip-ollama-install. Installer hanya menghentikan layanan milik SIFO dan tidak membunuh proses asing di port 7779.
+- **Installer** — sudo bash install.sh menanyakan bahasa; host LAN bersifat opsional dan default-nya localhost, membuat backup .env lama, mempertahankan virtualenv, serta meminta persetujuan sebelum memasang ulang Ollama atau mengunduh model suara opsional. Opsi: --help, --lang=id|en, --skip-voice, --skip-ollama-install. Installer hanya menghentikan layanan milik SIFO dan tidak membunuh proses asing di port 7779.
 - **Kendali layanan** — sifo-ctl.sh start|stop|restart|status|foreground|open. Periksa skrip dan kepemilikan proses sebelum memakai mode foreground.
 - **Shortcut desktop** — sifo-desktop.sh memasang menu freedesktop dan ikon SVG/PNG opsional untuk pengguna saat ini. Gunakan --remove atau --status.
 - **Uninstaller aman** — uninstaller.sh hanya menghapus unit systemd dan shortcut milik SIFO. Folder proyek, .env, database, vaults dan model suara dipertahankan secara default. --yes tanpa prompt tetap mempertahankan data. --purge meminta penghapusan folder proyek setelah membuat arsip backup terlindungi. uninstall.sh adalah alias kompatibilitas. Ollama dan modelnya tidak pernah dihapus.
