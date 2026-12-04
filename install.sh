@@ -1,5 +1,6 @@
 #!/bin/bash
-set -e
+set -Eeuo pipefail
+trap 'code=$?; echo "[ERROR] Installer berhenti pada baris $LINENO (exit $code). Periksa pesan di atas; konfigurasi/data lama tidak sengaja dihapus." >&2; exit "$code"' ERR
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 RUN_GROUP="$(id -gn "$RUN_USER" 2>/dev/null || id -gn)"
@@ -10,7 +11,22 @@ run_as_app_user() {
 }
 cd "$DIR"
 
-echo "🦉 SIFO SUPER CHAT - SMART INSTALLER (Anti-Zombie Edition)"
+# Installer requires an interactive terminal because it configures LAN access and
+# creates the first administrator account. Fail clearly instead of hanging in CI.
+if [ ! -t 0 ]; then
+  echo "Installer membutuhkan terminal interaktif. Jalankan: sudo bash install.sh" >&2
+  exit 2
+fi
+if [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then
+  echo "Jalankan sebagai root atau pasang sudo terlebih dahulu." >&2
+  exit 2
+fi
+if ! command -v apt-get >/dev/null 2>&1; then
+  echo "Installer ini ditujukan untuk Debian/Ubuntu berbasis APT." >&2
+  exit 2
+fi
+
+echo "🦉 SIFO SUPER CHAT — SAFE INTERACTIVE INSTALLER"
 echo "=========================================================="
 
 # Language Setup
@@ -85,6 +101,9 @@ fi
 if [ ! -f .env ]; then
   cp .env.example .env
   chmod 600 .env
+else
+  cp -a .env ".env.backup.$(date +%Y%m%d-%H%M%S)"
+  echo "Backup .env lama dibuat sebelum konfigurasi diperbarui."
 fi
 if [ "$(id -un)" != "$RUN_USER" ]; then chown "$RUN_USER:$RUN_GROUP" .env; fi
 chmod 600 .env
@@ -166,7 +185,12 @@ fi
 
 echo ""
 echo "[STEP 5] Python Env..."
-if [ "$SKIP_VENV" = "n" ]; then rm -rf venv; python3 -m venv venv; fi
+if [ ! -x "venv/bin/python3" ]; then
+  python3 -m venv venv
+else
+  echo "Virtualenv ditemukan; dipertahankan dan dependency akan diperbarui."
+  python3 -m venv --upgrade venv
+fi
 source venv/bin/activate
 pip install --upgrade pip && pip install -r requirements.txt
 
@@ -197,38 +221,23 @@ print("Voice assets ready")
 PYVOICE
 fi
 
-echo ""
-echo "[STEP 6] Voice Models..."
-if [ ! -f "models/faster-whisper-small/model.bin" ]; then
-    if [ "$LC" = "id" ]; then read -p "Download model suara? (y/n): " DL; else read -p "Download voice models? (y/n): " DL; fi
-    if [ "$DL" = "y" ]; then
-        python3 -c "
-import os, time
-from huggingface_hub import hf_hub_download, snapshot_download
-os.makedirs('models', exist_ok=True)
-def robust(func, *a, **k):
-    for i in range(5):
-        try: return func(*a, **k)
-        except: time.sleep(5)
-try:
-    if not os.path.exists('models/id_ID-news_tts-medium.onnx'):
-        robust(hf_hub_download, 'rhasspy/piper-voices', 'id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx', local_dir='models')
-        robust(hf_hub_download, 'rhasspy/piper-voices', 'id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx.json', local_dir='models')
-    if not os.path.exists('models/faster-whisper-small/model.bin'):
-        robust(snapshot_download, 'Systran/faster-whisper-small', local_dir='models/faster-whisper-small')
-    print('✅ Models Ready!')
-except Exception as e: print(f'⚠️ {e}')
-"
-    fi
-fi
+# Voice assets are handled by the single optional download step above.
+# The app remains usable without TTS/STT models; install additional voices later
+# by placing Piper ONNX + ONNX JSON pairs under models/ and registering them in Voice Studio.
 
-# Finalize & Anti-Zombie Logic
+# Finalize safely: stop only SIFO-owned units. Never kill an unknown process
+# bound to port 7779 and never stop Ollama just to install the web application.
 echo ""
-echo "[FINAL] Cleaning Zombies & Starting Services..."
-# Kill old processes brutally
-$SUDO fuser -k 7779/tcp 2>/dev/null || true
-$SUDO systemctl stop sifo-super-chat sifo-litellm ollama 2>/dev/null || true
-sleep 2
+echo "[FINAL] Preparing SIFO services..."
+$SUDO systemctl stop sifo-super-chat.service sifo-litellm.service 2>/dev/null || true
+sleep 1
+
+# Back up existing SIFO-owned unit files before replacing them.
+for unit in sifo-litellm.service sifo-super-chat.service; do
+  if $SUDO test -f "/etc/systemd/system/$unit"; then
+    $SUDO cp -a "/etc/systemd/system/$unit" "/etc/systemd/system/$unit.backup.$(date +%Y%m%d-%H%M%S)"
+  fi
+done
 
 # Create Clean Services
 $SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
@@ -308,6 +317,7 @@ echo "Buat akun pengguna tambahan melalui /admin/ setelah login administrator."
 fi
 
 # Shortcut
+$SUDO test ! -f /usr/share/applications/sifo-super-chat.desktop || $SUDO cp -a /usr/share/applications/sifo-super-chat.desktop "/usr/share/applications/sifo-super-chat.desktop.backup.$(date +%Y%m%d-%H%M%S)"
 $SUDO tee /usr/share/applications/sifo-super-chat.desktop > /dev/null <<DEOF
 [Desktop Entry]
 Type=Application
