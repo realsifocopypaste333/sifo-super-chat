@@ -2,42 +2,63 @@ from django.contrib.auth.models import AnonymousUser
 from django.http import JsonResponse
 from django.test import RequestFactory, SimpleTestCase
 
-from brain_app.views import _local_or_staff_required
+from brain_app.views import _authenticated_api_required, _staff_api_required
 
 
-class LocalOrStaffAccessGuardTests(SimpleTestCase):
+class AuthenticatedApiGuardTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
-        self.protected = _local_or_staff_required(
+        self.protected = _authenticated_api_required(
             lambda request: JsonResponse({"ok": True})
         )
 
-    def test_loopback_client_is_allowed(self):
+    def test_anonymous_loopback_client_is_denied(self):
         request = self.factory.get("/")
         request.META["REMOTE_ADDR"] = "127.0.0.1"
         request.user = AnonymousUser()
+        self.assertEqual(self.protected(request).status_code, 401)
+
+    def test_anonymous_lan_client_is_denied(self):
+        request = self.factory.get("/")
+        request.META["REMOTE_ADDR"] = "192.168.1.20"
+        request.user = AnonymousUser()
+        self.assertEqual(self.protected(request).status_code, 401)
+
+    def test_authenticated_lan_user_is_allowed(self):
+        request = self.factory.get("/")
+        request.META["REMOTE_ADDR"] = "192.168.1.20"
+
+        class User:
+            is_authenticated = True
+            is_staff = False
+
+        request.user = User()
         self.assertEqual(self.protected(request).status_code, 200)
 
-    def test_remote_anonymous_client_is_denied(self):
-        request = self.factory.get("/")
-        request.META["REMOTE_ADDR"] = "192.0.2.10"
-        request.user = AnonymousUser()
-        response = self.protected(request)
-        self.assertEqual(response.status_code, 403)
 
-    def test_remote_staff_user_is_allowed(self):
-        request = self.factory.get("/")
-        request.META["REMOTE_ADDR"] = "192.0.2.10"
+class StaffApiGuardTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+        self.protected = _staff_api_required(
+            lambda request: JsonResponse({"ok": True})
+        )
 
-        class StaffUser:
+    def test_regular_authenticated_user_is_denied(self):
+        request = self.factory.get("/")
+
+        class User:
+            is_authenticated = True
+            is_staff = False
+
+        request.user = User()
+        self.assertEqual(self.protected(request).status_code, 403)
+
+    def test_staff_user_is_allowed(self):
+        request = self.factory.get("/")
+
+        class User:
             is_authenticated = True
             is_staff = True
 
-        request.user = StaffUser()
+        request.user = User()
         self.assertEqual(self.protected(request).status_code, 200)
-
-    def test_invalid_remote_address_is_denied(self):
-        request = self.factory.get("/")
-        request.META["REMOTE_ADDR"] = "not-an-ip"
-        request.user = AnonymousUser()
-        self.assertEqual(self.protected(request).status_code, 403)
