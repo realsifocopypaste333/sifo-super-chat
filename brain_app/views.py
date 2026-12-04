@@ -46,7 +46,7 @@ def _json_body(request):
         return None
 
 
-def _ollama_access_required(view):
+def _local_or_staff_required(view):
     """Keep local model administration local; remote access requires a staff user."""
     @wraps(view)
     def wrapped(request, *args, **kwargs):
@@ -118,6 +118,7 @@ def api_peta(request):
     return JsonResponse({"nodes": list(nodes.values()), "edges": edges})
 
 
+@_local_or_staff_required
 @require_POST
 def api_sync(request):
     try:
@@ -133,6 +134,7 @@ def api_sync(request):
     return JsonResponse(hasil)
 
 
+@_local_or_staff_required
 @require_POST
 def api_tambah(request):
     data = _json_body(request)
@@ -245,6 +247,7 @@ def api_skill(request):
     })
 
 
+@_local_or_staff_required
 @require_POST
 def api_skill_simpan(request):
     data = _json_body(request)
@@ -260,6 +263,7 @@ def api_skill_simpan(request):
     return JsonResponse({"status": "ok", "nama": slug})
 
 
+@_local_or_staff_required
 @require_POST
 def api_skill_hapus(request):
     data = _json_body(request)
@@ -269,6 +273,7 @@ def api_skill_hapus(request):
     return JsonResponse({"status": "ok"})
 
 
+@_local_or_staff_required
 @require_POST
 def api_skill_run(request):
     data = _json_body(request)
@@ -278,6 +283,7 @@ def api_skill_run(request):
     return JsonResponse(hasil)
 
 
+@_local_or_staff_required
 @require_POST
 def api_skill_sync(request):
     total = skill_engine.sinkronkan_skills_dari_git()
@@ -291,6 +297,7 @@ def api_skill_log(request):
     return JsonResponse({"runs": skill_engine.riwayat_run(request.GET.get("nama"))})
 
 
+@_local_or_staff_required
 @require_POST
 def api_skill_contoh(request):
     total = skill_engine.buat_skill_contoh()
@@ -331,12 +338,12 @@ def api_debat_riwayat(request):
 
 # ===================== OLLAMA MODEL MANAGER =====================
 
-@_ollama_access_required
+@_local_or_staff_required
 @require_GET
 def api_ollama_manager(request):
     return JsonResponse(ollama_manager.model_summary())
 
-@_ollama_access_required
+@_local_or_staff_required
 @require_POST
 def api_ollama_pull(request):
     data = _json_body(request)
@@ -352,12 +359,12 @@ def api_ollama_pull(request):
         return _bad(f"Gagal memulai unduhan model: {exc}", status=502)
     return JsonResponse(result, status=202)
 
-@_ollama_access_required
+@_local_or_staff_required
 @require_GET
 def api_ollama_pull_status(request):
     return JsonResponse(ollama_manager.pull_status())
 
-@_ollama_access_required
+@_local_or_staff_required
 @require_POST
 def api_ollama_delete(request):
     data = _json_body(request)
@@ -371,7 +378,7 @@ def api_ollama_delete(request):
         return _bad(f"Gagal menghapus model: {exc}", status=502)
     return JsonResponse({"status": "ok", **result})
 
-@_ollama_access_required
+@_local_or_staff_required
 @require_POST
 def api_ollama_show(request):
     data = _json_body(request)
@@ -408,6 +415,7 @@ def api_suara_karaoke(request):
 
 # ===================== TERMINAL CLI =====================
 
+@_local_or_staff_required
 @require_POST
 def api_cli(request):
     data = _json_body(request)
@@ -423,6 +431,7 @@ def api_file(request):
     return JsonResponse({"files": media_engine.daftar_file()})
 
 
+@_local_or_staff_required
 @require_POST
 def api_file_upload(request):
     berkas = request.FILES.get("file")
@@ -464,6 +473,7 @@ def api_file_preview(request):
     return JsonResponse({"nama": hasil[0], "teks": hasil[1]})
 
 
+@_local_or_staff_required
 @require_POST
 def api_file_hapus(request):
     data = _json_body(request)
@@ -512,6 +522,7 @@ def api_suara_stt(request):
     return JsonResponse(hasil)
 
 
+@_local_or_staff_required
 @require_POST
 def api_shutdown(request):
     """(bilingual) Matikan semua layanan SIFO lewat sifo-ctl.sh stop.
