@@ -344,8 +344,20 @@ sleep 3
 # Embedding model is mandatory for the Git/SQLite semantic memory pipeline.
 run_as_app_user ollama pull nomic-embed-text || { echo "GAGAL mengunduh nomic-embed-text; vector memory belum siap."; }
 # Pull the currently selected local model if configured; failure does not block web startup.
+ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
 SELECTED_MODEL="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("model", ""))' 2>/dev/null || true)"
-if [ -n "$SELECTED_MODEL" ]; then run_as_app_user ollama pull "$SELECTED_MODEL" || true; fi
+if [ "$ACTIVE_PROVIDER" = "ollama" ] && [ -n "$SELECTED_MODEL" ]; then
+  echo "Provider aktif Ollama; memeriksa model lokal: $SELECTED_MODEL"
+  if ! run_as_app_user ollama show "$SELECTED_MODEL" >/dev/null 2>&1; then
+    run_as_app_user ollama pull "$SELECTED_MODEL" || echo "PERINGATAN: model Ollama '$SELECTED_MODEL' gagal diunduh. Periksa nama/tag model dan koneksi registry."
+  else
+    echo "Model aktif sudah tersedia secara lokal."
+  fi
+elif [ "$ACTIVE_PROVIDER" = "litellm" ]; then
+  echo "Provider aktif LiteLLM; alias '$SELECTED_MODEL' tidak di-pull langsung oleh Ollama."
+else
+  echo "Provider aktif '$ACTIVE_PROVIDER'; langkah pull model Ollama dilewati."
+fi
 
 # Initialize Django and SIFO's raw SQLite/Git storage as the service account.
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" migrate --noinput
