@@ -16,6 +16,7 @@ bash -n uninstall.sh
 bash uninstall.sh --help
 bash -n sifo-ctl.sh
 bash -n sifo-desktop.sh
+python tests/check_ui_js.py  # requires Node.js for JavaScript syntax validation
 ```
 
 Set a non-production test secret when running Django checks in CI:
