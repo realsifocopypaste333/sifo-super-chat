@@ -150,8 +150,12 @@ def hapus_voice_profile(voice_id):
     return True
 
 def _voice_profile(voice_id=None, language="id"):
-    selected = voice_id or language
-    item = next((v for v in daftar_voice() if v["id"] == selected), None)
+    profiles = daftar_voice()
+    item = next((v for v in profiles if v["id"] == voice_id), None) if voice_id else None
+    if item is None and not voice_id:
+        item = next((v for v in profiles if v["id"] == language), None)
+        if item is None:
+            item = next((v for v in profiles if v["language"] == language and v["available"]), None)
     if item is None:
         raise ValueError("Voice tidak dikenal. Muat ulang daftar voice.")
     if not item["available"]:
