@@ -38,7 +38,13 @@ jobs:
           pip install -r requirements.txt
 
       - name: Validate installer shell syntax
-        run: bash -n install.sh
+        run: |
+          bash -n install.sh
+          bash -n uninstaller.sh
+          bash -n uninstall.sh
+          bash -n sifo-ctl.sh
+          bash -n sifo-desktop.sh
+          bash uninstall.sh --help
 
       - name: Compile Python sources
         run: python -m compileall -q .
