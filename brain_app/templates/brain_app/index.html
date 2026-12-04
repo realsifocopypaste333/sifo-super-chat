@@ -702,6 +702,8 @@ function resetChatView(message='Chat baru siap'){
 }
 async function openChatConversation(id){
  try{
+  if(audioNow){audioNow.pause();audioNow=null}
+  $('audio-play').disabled=true;$('audio-pause').disabled=true;
   const d=await(await api('/api/chat/history/'+encodeURIComponent(id)+'/')).json();
   conversationId=d.id;history=[];$('chat-container').replaceChildren();$('subtitle-text').value='';$('karaoke-display').innerHTML='<span class="karaoke-placeholder">Jawaban AI akan muncul di sini. Tekan Dengarkan untuk memulai karaoke.</span>';$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
   (d.messages||[]).forEach(item=>{
