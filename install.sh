@@ -1,6 +1,49 @@
 #!/bin/bash
 set -Eeuo pipefail
-trap 'code=$?; echo "[ERROR] Installer berhenti pada baris $LINENO (exit $code). Periksa pesan di atas; konfigurasi/data lama tidak sengaja dihapus." >&2; exit "$code"' ERR
+SIFO_LANG="${SIFO_LANG-}"
+LC="${SIFO_LANG:-id}"
+NO_COLOR="${NO_COLOR:-}"
+# Accessible terminal theme. Respect redirected output and NO_COLOR.
+if [ -t 1 ] && [ -z "$NO_COLOR" ]; then
+  C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
+  C_CYAN=$'\033[1;36m'; C_BLUE=$'\033[1;34m'; C_PURPLE=$'\033[1;35m'
+  C_GREEN=$'\033[1;32m'; C_YELLOW=$'\033[1;33m'; C_RED=$'\033[1;31m'
+else
+  C_RESET=''; C_BOLD=''; C_DIM=''; C_CYAN=''; C_BLUE=''; C_PURPLE=''
+  C_GREEN=''; C_YELLOW=''; C_RED=''
+fi
+say() {
+  local id_text="$1" en_text="$2"; shift 2
+  if [ "$LC" = "id" ]; then printf "$id_text\n" "$@"; else printf "$en_text\n" "$@"; fi
+}
+emit() {
+  local color="$1" label="$2" id_text="$3" en_text="$4"; shift 4
+  printf '%b[%s]%b ' "$color$C_BOLD" "$label" "$C_RESET"
+  if [ "$LC" = "id" ]; then printf "$id_text\n" "$@"; else printf "$en_text\n" "$@"; fi
+}
+info()    { emit "$C_CYAN" INFO "$@"; }
+success() { emit "$C_GREEN" "  OK  " "$@"; }
+warning() { emit "$C_YELLOW" WARN "$@"; }
+error()   { emit "$C_RED" ERROR "$@" >&2; }
+step() {
+  local number="$1" id_text="$2" en_text="$3" title
+  if [ "$LC" = "id" ]; then title="$id_text"; else title="$en_text"; fi
+  printf '\n%b[ STEP %s / 06 ]%b %s\n' "$C_BLUE$C_BOLD" "$number" "$C_RESET" "$title"
+}
+prompt() {
+  if [ "$LC" = "id" ]; then printf '%b' "$C_PURPLE$1$C_RESET"; else printf '%b' "$C_PURPLE$2$C_RESET"; fi
+}
+animate_intro() {
+  local frame label
+  if [ ! -t 1 ]; then say "Menyiapkan ruang kerja AI lokal..." "Preparing your local AI workspace..."; return; fi
+  if [ "$LC" = "id" ]; then label="Menyiapkan ruang kerja AI lokal"; else label="Preparing your local AI workspace"; fi
+  for frame in '◐' '◓' '◑' '◒'; do
+    printf '\r%b%s%b  %s...' "$C_CYAN$C_BOLD" "$frame" "$C_RESET" "$label"
+    sleep 0.10
+  done
+  printf '\r%b✓%b  %s.                              \n' "$C_GREEN$C_BOLD" "$C_RESET" "$label"
+}
+trap 'code=$?; error "Installer berhenti pada baris %s (kode keluar %s). Periksa pesan di atas. Konfigurasi dan data lama tidak sengaja dihapus." "Installation stopped at line %s (exit code %s). Review the output above. Existing configuration and data have not been intentionally removed." "$LINENO" "$code"; exit "$code"' ERR
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 RUN_GROUP="$(id -gn "$RUN_USER" 2>/dev/null || id -gn)"
@@ -10,11 +53,13 @@ run_as_app_user() {
   if [ "$(id -un)" = "$RUN_USER" ]; then "$@"; else sudo -u "$RUN_USER" -- "$@"; fi
 }
 cd "$DIR"
+# Honor an explicit language flag even for early validation errors.
+for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
 
 for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
-    echo "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
-    echo "Interactive setup for Debian/Ubuntu. Existing .env and virtualenv are preserved."
+    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
+    say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
     exit 0
   fi
 done
@@ -22,11 +67,11 @@ done
 # Installer requires an interactive terminal because it configures LAN access and
 # creates the first administrator account. Fail clearly instead of hanging in CI.
 if [ ! -t 0 ]; then
-  echo "Installer membutuhkan terminal interaktif. Jalankan: sudo bash install.sh" >&2
+  error "Installer membutuhkan terminal interaktif. Jalankan: sudo bash install.sh" "An interactive terminal is required. Run: sudo bash install.sh"
   exit 2
 fi
 if [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then
-  echo "Jalankan sebagai root atau pasang sudo terlebih dahulu." >&2
+  error "Jalankan sebagai root atau pasang sudo terlebih dahulu." "Run as root or install sudo first."
   exit 2
 fi
 # Repair only the SIFO-owned sudoers fragment left by older broken installers.
@@ -36,77 +81,85 @@ if $SUDO test -f "$SUDOERS_FILE"; then
   if ! $SUDO visudo -cf "$SUDOERS_FILE" >/dev/null 2>&1; then
     $SUDO cp -a "$SUDOERS_FILE" "$SUDOERS_FILE.invalid-backup.$(date +%Y%m%d-%H%M%S)"
     $SUDO rm -f "$SUDOERS_FILE"
-    echo "Aturan sudoers SIFO lama rusak dipindahkan ke backup; akan dibuat ulang dengan validasi."
+    warning "Fragmen sudoers SIFO sebelumnya tidak valid dan sudah dicadangkan. Pengganti akan dibuat dan divalidasi." "The previous SIFO sudoers fragment was invalid and has been backed up. A validated replacement will be created."
   fi
 fi
 if ! command -v apt-get >/dev/null 2>&1; then
-  echo "Installer ini ditujukan untuk Debian/Ubuntu berbasis APT." >&2
+  error "Installer ini mendukung Debian dan Ubuntu yang menggunakan APT." "This installer supports Debian and Ubuntu systems using APT."
   exit 2
 fi
 
-echo "🦉 SIFO SUPER CHAT — SAFE INTERACTIVE INSTALLER"
-echo "=========================================================="
-
-LC="\${SIFO_LANG:-}"
+LC="$SIFO_LANG"
+# Apply an explicit language flag before any further installer diagnostics.
+for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
 SKIP_VOICE_DOWNLOAD=0
 SKIP_OLLAMA_INSTALL=0
 for arg in "$@"; do
   case "$arg" in
-    --lang=id) LC=id ;;
-    --lang=en) LC=en ;;
+    --lang=id) LC="id" ;;
+    --lang=en) LC="en" ;;
     --skip-voice) SKIP_VOICE_DOWNLOAD=1 ;;
     --skip-ollama-install) SKIP_OLLAMA_INSTALL=1 ;;
     --help|-h)
-      echo "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
-      echo "Interactive setup; existing .env and virtualenv are preserved."
+      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
+      printf '%s\n' "Choose Bahasa Indonesia or English. All installer messages follow your selection."
       exit 0 ;;
-    *) echo "Opsi tidak dikenal: $arg" >&2; exit 2 ;;
+    *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
   esac
 done
 if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
-  echo "[1] Pilih bahasa / Select language:"
-  echo "    1. Bahasa Indonesia"
-  echo "    2. English"
-  read -r -p "Pilihan / Choice [1/2]: " LNUM
-  if [ "\${LNUM:-1}" = "2" ]; then LC=en; else LC=id; fi
+  printf '%b\n' "$C_CYAN$C_BOLD  SELECT LANGUAGE / PILIH BAHASA$C_RESET"
+  printf '  %b1%b  Bahasa Indonesia\n' "$C_GREEN" "$C_RESET"
+  printf '  %b2%b  English\n' "$C_BLUE" "$C_RESET"
+  prompt "Pilihan [1/2] (default 1): " "Choice [1/2] (default 2): "
+  read -r LNUM
+  [ -n "$LNUM" ] || LNUM=1
+  if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
-if [ "$LC" = "id" ]; then M_DEPS="Menginstal dependency..."; M_DONE="SELESAI!"; else M_DEPS="Installing dependencies..."; M_DONE="COMPLETE!"; fi
+if [ "$LC" = "id" ]; then
+  M_DEPS="Memasang dependensi sistem..."; M_DONE="INSTALASI SELESAI!"
+  TAGLINE="RUANG KERJA AI LOKAL  •  INSTALASI AMAN"
+else
+  M_DEPS="Installing system dependencies..."; M_DONE="INSTALLATION COMPLETE!"
+  TAGLINE="LOCAL AI WORKSPACE  •  SAFE INSTALLER"
+fi
+printf '%b\n' "$C_CYAN$C_BOLD   🦉 SIFO SUPER CHAT$C_RESET" "$C_DIM  $TAGLINE$C_RESET"
+printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
+export SIFO_LANG="$LC"
+animate_intro
 
 # Smart Detection
 echo ""
-echo "[STEP 1] System Scan..."
+step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component detection"
 SKIP_OLLAMA="n"
 command -v ollama >/dev/null 2>&1 && SKIP_OLLAMA="y"
 if [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
-  command -v ollama >/dev/null 2>&1 || { echo "Ollama tidak ditemukan; hapus --skip-ollama-install atau pasang Ollama terlebih dahulu." >&2; exit 2; }
+  command -v ollama >/dev/null 2>&1 || { error "Ollama tidak ditemukan. Hapus --skip-ollama-install atau pasang Ollama terlebih dahulu." "Ollama was not found. Remove --skip-ollama-install or install Ollama before continuing."; exit 2; }
   SKIP_OLLAMA="y"
 fi
-if [ "$LC" = "id" ]; then
-  read -r -p "Ollama terdeteksi. Instal ulang Ollama? [y/N]: " FULL
-else
-  read -r -p "Ollama detected. Reinstall Ollama? [y/N]: " FULL
-fi
+prompt "Ollama sudah terpasang. Instal ulang? [y/N]: " "Ollama is already installed. Reinstall it? [y/N]: "
+read -r FULL
 [[ "\${FULL:-n}" =~ ^[Yy]$ ]] && SKIP_OLLAMA="n"
 
 # Execution
 echo ""
-echo "[STEP 2] $M_DEPS"
+step "02" "$M_DEPS" "$M_DEPS"
 $SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev
 
 echo ""
-echo "[STEP 3] Ollama..."
+step "03" "Runtime Ollama" "Ollama runtime"
 if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi
 
 echo ""
-echo "[STEP 4] Deteksi Mesa Vulkan / CPU..."
+step "04" "Deteksi akselerasi perangkat keras" "Hardware acceleration detection"
 BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
 printf '%s\n' "$BACKEND_INFO"
 if printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
   SIFO_PROFILE="sifo-laptop-4gb"
-  echo "Mesa Vulkan terdeteksi; backend GPU Vulkan diprioritaskan."
+  success "Mesa Vulkan terdeteksi. Backend GPU Vulkan akan diprioritaskan." "Mesa Vulkan detected. The Vulkan GPU backend will be preferred."
 else
   SIFO_PROFILE="sifo-default"
-  echo "Mesa Vulkan tidak terdeteksi; memakai CPU. CUDA dan ROCm tidak digunakan."
+  info "Mesa Vulkan tidak terdeteksi. Mode CPU akan digunakan; CUDA dan ROCm tidak diaktifkan." "Mesa Vulkan was not detected. CPU mode will be used; CUDA and ROCm are not enabled."
 fi
 python3 sistem_tool.py terapkan --profil "$SIFO_PROFILE" --mode aman -b "$LC"
 # Apply only SIFO's backend selection in a dedicated drop-in. Preserve other
@@ -126,9 +179,9 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
-  echo "Backend Ollama SIFO diterapkan; override lain tetap dipertahankan."
+  success "Pengaturan backend Ollama SIFO diterapkan. Override systemd lainnya tetap dipertahankan." "SIFO Ollama backend settings applied. Other systemd overrides were preserved."
 else
-  echo "systemd/Ollama service tidak terdeteksi; backend perlu dikonfigurasi manual."
+  warning "Layanan systemd Ollama tidak ditemukan. Backend mungkin perlu dikonfigurasi secara manual." "The Ollama systemd service was not detected. Backend settings may require manual configuration."
 fi
 
 # Keep private runtime configuration outside Git. Never overwrite an existing .env.
@@ -137,7 +190,7 @@ if [ ! -f .env ]; then
   chmod 600 .env
 else
   cp -a .env ".env.backup.$(date +%Y%m%d-%H%M%S)"
-  echo "Backup .env lama dibuat sebelum konfigurasi diperbarui."
+  success "Cadangan bertanggal dari berkas .env yang sudah ada telah dibuat." "A timestamped backup of the existing .env file was created."
 fi
 if [ "$(id -un)" != "$RUN_USER" ]; then chown "$RUN_USER:$RUN_GROUP" .env; fi
 chmod 600 .env
@@ -145,9 +198,9 @@ chmod 600 .env
 # DHCP-safe LAN mode: listen on all interfaces and let Django's
 # LanHostValidationMiddleware accept only localhost/private LAN hosts.
 echo ""
-echo "[LAN] Akses LAN otomatis aktif di semua interface: port 7779."
-echo "IP server tidak perlu diisi; perangkat lain memakai IP LAN server yang sedang aktif."
-python3 - <<'PYLAN'
+info "Akses LAN akan tersedia pada semua antarmuka jaringan melalui port 7779." "LAN access will listen on all network interfaces on port 7779."
+info "IP server statis tidak diperlukan. Perangkat lain dapat memakai alamat LAN server yang sedang aktif." "No static server IP is required. Other devices can connect using the server's current LAN address."
+SIFO_LANG="$LC" python3 - <<'PYLAN'
 import secrets
 from pathlib import Path
 
@@ -174,13 +227,14 @@ kept.extend([
     "DJANGO_SECRET_KEY=" + (values.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(64)),
 ])
 env_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
-print("DHCP-safe LAN mode configured; no fixed IP/hostname required.")
+print("Mode LAN aman untuk DHCP telah dikonfigurasi; tidak memerlukan IP/hostname tetap." if os.environ.get("SIFO_LANG") == "id" else "DHCP-safe LAN mode configured; no fixed IP/hostname required.")
 PYLAN
 chmod 600 .env
 
 WEB_BIND_HOST="0.0.0.0"
 
-read -r -p "Subnet LAN untuk membatasi firewall (mis. 192.168.1.0/24, kosong untuk lewati): " LAN_CIDR
+prompt "Subnet LAN untuk membatasi firewall (contoh 192.168.1.0/24; kosongkan untuk melewati): " "Optional LAN subnet for firewall access (for example 192.168.1.0/24; leave blank to skip): "
+read -r LAN_CIDR
 if [ -n "$LAN_CIDR" ]; then
   SIFO_LAN_CIDR="$LAN_CIDR" python3 - <<'PYCIDR'
 import ipaddress, os
@@ -188,9 +242,9 @@ ipaddress.ip_network(os.environ["SIFO_LAN_CIDR"], strict=False)
 PYCIDR
   if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
     $SUDO ufw allow from "$LAN_CIDR" to any port 7779 proto tcp
-    echo "Firewall UFW: port 7779 hanya dibuka untuk $LAN_CIDR."
+    success "Firewall UFW: port 7779 hanya diizinkan dari %s." "UFW firewall: port 7779 is allowed only from %s." "$LAN_CIDR"
   else
-    echo "Firewall tidak dikelola UFW aktif. Terapkan aturan LAN: ufw allow from $LAN_CIDR to any port 7779 proto tcp"
+    warning "UFW tidak aktif. Jika diperlukan, terapkan aturan ini secara manual: ufw allow from %s to any port 7779 proto tcp" "UFW is not active. If needed, apply this rule manually: ufw allow from %s to any port 7779 proto tcp" "$LAN_CIDR"
   fi
 fi
 
@@ -213,11 +267,11 @@ if ! grep -q '^LITELLM_API_KEY=.' .env; then
 fi
 
 echo ""
-echo "[STEP 5] Python Env..."
+step "05" "Lingkungan Python dan dependensi aplikasi" "Python environment and application dependencies"
 if [ ! -x "venv/bin/python3" ]; then
   python3 -m venv venv
 else
-  echo "Virtualenv ditemukan; dipertahankan dan dependency akan diperbarui."
+  info "Virtualenv yang sudah ada dipertahankan; dependensinya akan diperbarui." "Existing virtual environment found. It will be preserved and its dependencies updated."
   python3 -m venv --upgrade venv
 fi
 source venv/bin/activate
@@ -226,10 +280,11 @@ pip install --upgrade pip && pip install -r requirements.txt
 # Optional offline voice assets; Whisper small is a large download.
 DL_VOICE="n"
 if [ "$SKIP_VOICE_DOWNLOAD" = "0" ]; then
-  read -r -p "Unduh model Piper ID/EN + Whisper small (sekitar 500 MB)? [y/N] " DL_VOICE || DL_VOICE="n"
+  prompt "Unduh model suara Piper Indonesia/Inggris dan Whisper Small (sekitar 500 MB)? [y/N]: " "Download Piper Indonesian/English voice models plus Whisper Small (approximately 500 MB)? [y/N]: "
+read -r DL_VOICE || DL_VOICE="n"
 fi
 if [[ "$DL_VOICE" =~ ^[Yy]$ ]]; then
-  run_as_app_user "$DIR/venv/bin/python3" - <<'PYVOICE' || echo "Unduhan voice gagal; TTS/STT dapat dipasang ulang nanti."
+  run_as_app_user "$DIR/venv/bin/python3" - <<'PYVOICE' || warning "Unduhan model suara gagal. Aset TTS/STT dapat dipasang nanti." "Voice model download failed. TTS/STT assets can be installed later."
 import os
 from huggingface_hub import hf_hub_download, snapshot_download
 root = os.path.join(os.getcwd(), "models")
@@ -260,7 +315,7 @@ fi
 # Finalize safely: stop only SIFO-owned units. Never kill an unknown process
 # bound to port 7779 and never stop Ollama just to install the web application.
 echo ""
-echo "[FINAL] Preparing SIFO services..."
+step "06" "Menyiapkan layanan sistem dan konfigurasi awal" "Preparing system services and first-run setup"
 $SUDO systemctl stop sifo-super-chat.service sifo-litellm.service 2>/dev/null || true
 sleep 1
 
@@ -277,7 +332,7 @@ done
 $SUDO install -o root -g root -m 0755 "$DIR/sifo-system-stop.sh" /usr/local/sbin/sifo-system-stop
 SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"
 if ! command -v visudo >/dev/null 2>&1; then
-  echo "visudo tidak tersedia; tidak dapat memvalidasi aturan sudoers." >&2
+  error "visudo tidak tersedia; aturan sudoers tidak dapat divalidasi dengan aman." "visudo is unavailable; the sudoers rule cannot be validated safely."
   exit 1
 fi
 SUDOERS_TMP="$(mktemp)"
@@ -286,7 +341,7 @@ printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/sifo-system-stop\n' "$RUN_USER" 
 chmod 0440 "$SUDOERS_TMP"
 # Validate the candidate before replacing any working sudoers configuration.
 if ! $SUDO visudo -cf "$SUDOERS_TMP" >/dev/null; then
-  echo "Aturan sudoers SIFO tidak valid; konfigurasi sebelumnya dipertahankan." >&2
+  error "Aturan sudoers SIFO yang diajukan tidak valid. Konfigurasi sebelumnya tetap dipertahankan." "The proposed SIFO sudoers rule is invalid. The existing configuration has been preserved."
   exit 1
 fi
 $SUDO install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"
@@ -342,31 +397,31 @@ $SUDO systemctl enable ollama sifo-litellm sifo-super-chat
 $SUDO systemctl restart ollama
 sleep 3
 # Embedding model is mandatory for the Git/SQLite semantic memory pipeline.
-run_as_app_user ollama pull nomic-embed-text || { echo "GAGAL mengunduh nomic-embed-text; vector memory belum siap."; }
+run_as_app_user ollama pull nomic-embed-text || { warning "Gagal mengunduh nomic-embed-text. Memori vektor belum siap." "Could not download nomic-embed-text. Semantic vector memory is not ready yet."; }
 # Pull the currently selected local model if configured; failure does not block web startup.
 ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
 SELECTED_MODEL="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("model", ""))' 2>/dev/null || true)"
 if [ "$ACTIVE_PROVIDER" = "ollama" ] && [ -n "$SELECTED_MODEL" ]; then
-  echo "Provider aktif Ollama; memeriksa model lokal: $SELECTED_MODEL"
+  info "Provider aktif Ollama. Memeriksa model lokal: %s" "Ollama is the active provider. Checking local model: %s" "$SELECTED_MODEL"
   if ! run_as_app_user ollama show "$SELECTED_MODEL" >/dev/null 2>&1; then
-    run_as_app_user ollama pull "$SELECTED_MODEL" || echo "PERINGATAN: model Ollama '$SELECTED_MODEL' gagal diunduh. Periksa nama/tag model dan koneksi registry."
+    run_as_app_user ollama pull "$SELECTED_MODEL" || warning "Model Ollama '%s' gagal diunduh. Periksa nama/tag model dan koneksi registry." "Ollama model '%s' could not be downloaded. Check the model name/tag and registry connection." "$SELECTED_MODEL"
   else
-    echo "Model aktif sudah tersedia secara lokal."
+    success "Model yang dipilih sudah tersedia secara lokal." "The selected model is already available locally."
   fi
 elif [ "$ACTIVE_PROVIDER" = "litellm" ]; then
-  echo "Provider aktif LiteLLM; alias '$SELECTED_MODEL' tidak di-pull langsung oleh Ollama."
+  info "LiteLLM aktif. Alias '%s' tidak diunduh langsung melalui Ollama." "LiteLLM is active. The '%s' alias is not pulled directly by Ollama." "$SELECTED_MODEL"
 else
-  echo "Provider aktif '$ACTIVE_PROVIDER'; langkah pull model Ollama dilewati."
+  info "Provider '%s' aktif. Langkah unduh model Ollama dilewati." "Provider '%s' is active. The Ollama model download step is skipped." "$ACTIVE_PROVIDER"
 fi
 
 # Initialize Django and SIFO's raw SQLite/Git storage as the service account.
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" migrate --noinput
 HAS_STAFF="$(run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from django.contrib.auth import get_user_model; print('yes' if get_user_model().objects.filter(is_staff=True).exists() else 'no')" | tail -n 1)"
 if [ "$HAS_STAFF" != "yes" ]; then
-  echo "Buat akun administrator SIFO. Akun ini dapat membuat akun pengguna LAN lain."
+  info "Buat akun administrator SIFO. Akun ini dapat mengelola akun pengguna LAN lainnya." "Create the SIFO administrator account. This account can manage additional LAN users."
   run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" createsuperuser
 fi
-run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print('skill contoh:', buat_skill_contoh())"
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print(('Contoh skill: ' if '$LC' == 'id' else 'Sample skill: ') + str(buat_skill_contoh()))"
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator check
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 
@@ -375,11 +430,11 @@ $SUDO systemctl restart sifo-super-chat
 sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
 if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
-  echo "Web UI belum merespons. Periksa: $SUDO journalctl -u sifo-super-chat -n 100 --no-pager"
+  error "Web UI belum merespons. Periksa log dengan: %s" "The web interface is not responding. Inspect logs with: %s" "$SUDO journalctl -u sifo-super-chat -n 100 --no-pager"
 else
-  echo "SIFO Web UI merespons (HTTP $HTTP_STATUS)."
-echo "Akses LAN: http://<IP-SERVER-LAN>:7779 (login wajib)."
-echo "Buat akun pengguna tambahan melalui /admin/ setelah login administrator."
+  success "SIFO Web UI merespons (HTTP %s)." "SIFO Web UI is responding (HTTP %s)." "$HTTP_STATUS"
+info "Akses LAN: http://<IP-SERVER-LAN>:7779 (wajib login)." "LAN access: http://<SERVER-LAN-IP>:7779 (authentication required)."
+info "Buat akun pengguna tambahan melalui /admin/ setelah login sebagai administrator." "Create additional user accounts at /admin/ after signing in as administrator."
 fi
 
 # Shortcut
@@ -394,10 +449,10 @@ Terminal=false
 Categories=Utility;
 DEOF
 
-echo "=========================================================="
-echo "🎉 $M_DONE"
-echo "Local access: http://127.0.0.1:7779"
-echo "LAN access: http://<IP-SERVER-LAN>:7779"
-echo "Create/manage users at: http://<IP-SERVER-LAN>:7779/admin/"
-echo "To stop everything safely: $SUDO systemctl stop sifo-super-chat"
-echo "=========================================================="
+printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
+success "$M_DONE" "$M_DONE"
+info "Akses lokal: http://127.0.0.1:7779" "Local access: http://127.0.0.1:7779"
+info "Akses LAN: http://<IP-SERVER-LAN>:7779" "LAN access: http://<SERVER-LAN-IP>:7779"
+info "Kelola pengguna: http://<IP-SERVER-LAN>:7779/admin/" "Manage users: http://<SERVER-LAN-IP>:7779/admin/"
+info "Untuk menghentikan SIFO dengan aman: %s" "To stop SIFO safely: %s" "$SUDO systemctl stop sifo-super-chat"
+printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
