@@ -32,6 +32,11 @@
 </head>
 <body>
 <header><div class="brand">🦉 SIFO Super Chat</div><div class="controls">
+  <span id="signed-in-user" aria-label="Status akun">Sesi masuk</span>
+  <form method="post" action="/accounts/logout/" style="display:inline">
+    {% csrf_token %}
+    <button class="icon-btn" type="submit" title="Keluar dari akun">Keluar</button>
+  </form>
   <select id="lang-select" aria-label="Bahasa"><option value="id">🇮🇩 Indonesia</option><option value="en">🇬🇧 English</option></select>
   <select id="model-select" aria-label="Model AI"><option value="">Memuat model…</option></select>
   <button class="icon-btn" id="theme-toggle" type="button" title="Ganti tema" aria-label="Ganti tema">◐</button>
