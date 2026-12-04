@@ -3,11 +3,12 @@
 # Lisensi kode teks & komentar / License for text & comments: CC BY-SA 4.0 (lihat / see LICENSE.md)
 # Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
-from django.urls import path
+from django.urls import path, include
 
 from brain_app import views
 
 urlpatterns = [
+    path("accounts/", include("django.contrib.auth.urls")),
     path("", views.index, name="index"),
     path("api/chat/", views.api_chat, name="api_chat"),
     path("api/peta/", views.api_peta, name="api_peta"),
