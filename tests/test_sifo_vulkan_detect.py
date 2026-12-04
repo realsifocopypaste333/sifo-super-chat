@@ -36,6 +36,11 @@ class MesaVulkanDetectionTests(unittest.TestCase):
         self.assertEqual(result["backend"], "cpu")
         self.assertEqual(result["reason"], "non-mesa-vulkan-driver")
 
+    def test_mixed_mesa_and_vendor_drivers_falls_back_to_cpu(self):
+        result = self.run_with_output("driverName = radv\\ndriverName = nvidia\\n")
+        self.assertEqual(result["backend"], "cpu")
+        self.assertEqual(result["reason"], "non-mesa-or-mixed-vulkan-drivers")
+
     def test_cuda_or_rocm_text_does_not_enable_vulkan(self):
         result = self.run_with_output("CUDA available\nROCm available\n")
         self.assertEqual(result["backend"], "cpu")
