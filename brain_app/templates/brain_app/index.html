@@ -61,7 +61,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .chat-history-list{display:grid;align-content:start;gap:5px;min-height:0;max-height:none;overflow:auto;overscroll-behavior:contain}
 .chat-history-empty{padding:8px 10px;color:var(--muted);font-size:11px}
 .chat-history-item{display:grid;grid-template-columns:minmax(0,1fr) 30px;align-items:center;gap:4px;padding:3px;border:1px solid transparent;border-radius:10px}
-.chat-history-item.active{background:var(--surface-2);border-color:var(--line)}
+.chat-history-item{transition:background .16s ease,border-color .16s ease,transform .16s ease}
+.chat-history-item:hover{background:var(--surface);border-color:var(--line);transform:translateX(2px)}
+.chat-history-item.active{background:var(--surface-2);border-color:var(--accent)}
 .chat-history-open{min-width:0;overflow:hidden;padding:8px;border:0;background:transparent;color:var(--text);font-size:12px;text-align:left;text-overflow:ellipsis;white-space:nowrap}
 .chat-history-delete{width:28px;height:28px;border:1px solid transparent;border-radius:8px;background:transparent;color:var(--muted);font-size:17px}
 .chat-history-delete:hover{border-color:var(--danger);color:var(--danger);background:var(--surface-2)}
@@ -122,7 +124,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .subtitle-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:12px}
 .subtitle-head>div{display:grid;gap:3px}
 .subtitle-live{padding:4px 9px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:10px}
-.karaoke-display{display:flex;align-items:center;justify-content:center;min-height:58px;margin-bottom:9px;padding:12px 15px;border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface-2));font-size:15px;font-weight:650;line-height:1.65;text-align:center;overflow-wrap:anywhere}
+.karaoke-display{display:flex;align-items:center;justify-content:center;min-height:58px;margin-bottom:9px;padding:12px 15px;border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface-2));font-size:15px;font-weight:650;line-height:1.65;text-align:center;overflow-wrap:anywhere;animation:subtitle-arrive .24s ease-out}
+@keyframes subtitle-arrive{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .karaoke-placeholder{color:var(--muted);font-size:12px;font-weight:450}
 .karaoke-display mark{padding:1px 3px;border-radius:5px;background:var(--accent);color:white;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 28%,transparent)}
 .subtitle-panel textarea{min-height:38px;font-size:12px}
@@ -190,7 +193,7 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
  #customizer.customizer-floating{inset:72px 3vw auto;width:94vw!important;height:min(78dvh,760px);max-width:94vw}
  #customizer-reopen{right:12px;bottom:12px}
 }
-@media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
+@media(prefers-reduced-motion:reduce){.karaoke-display,.chat-history-item{animation:none!important;transition:none!important}*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
 
 @media(max-width:680px){body.sidebar-collapsed .app{grid-template-columns:1fr}}
