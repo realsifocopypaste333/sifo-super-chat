@@ -30,6 +30,23 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("90-sifo-backend.conf", source)
         self.assertLess(source.index("tar -czf"), source.index('rm -rf -- "$DIR"'))
 
+    def test_system_shutdown_helper_is_allowlisted_and_escalates_stuck_units(self):
+        source = (ROOT / "sifo-system-stop.sh").read_text(encoding="utf-8")
+        for unit in ("sifo-super-chat.service", "sifo-litellm.service",
+                     "litellm.service", "ollama.service"):
+            self.assertIn(unit, source)
+        self.assertIn("--no-block", source)
+        self.assertIn("--signal=SIGKILL", source)
+        self.assertIn("is-active", source)
+        self.assertNotIn('systemctl "$@"', source)
+
+    def test_installer_and_uninstaller_manage_narrow_shutdown_privilege(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        uninstaller = (ROOT / "uninstaller.sh").read_text(encoding="utf-8")
+        self.assertIn("/usr/local/sbin/sifo-system-stop", installer)
+        self.assertIn("visudo -cf", installer)
+        self.assertIn("/etc/sudoers.d/sifo-system-stop", uninstaller)
+
     def test_compatibility_uninstall_entrypoint_delegates(self):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
