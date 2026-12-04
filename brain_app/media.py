@@ -393,9 +393,15 @@ def _muat_voice(voice_id=None, bahasa="id"):
     with _lock:
         if cache_key not in _voice_cache:
             try:
-                from piper_tts import PiperVoice
-            except ImportError:
-                from piper import PiperVoice
+                try:
+                    from piper import PiperVoice
+                except ImportError:
+                    from piper_tts import PiperVoice
+            except ImportError as exc:
+                raise RuntimeError(
+                    "Piper TTS belum terpasang pada environment Python layanan SIFO. "
+                    "Jalankan ulang installer agar requirements.txt dipasang."
+                ) from exc
             _voice_cache[cache_key] = PiperVoice.load(path)
     return _voice_cache[cache_key]
 
