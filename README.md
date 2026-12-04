@@ -86,7 +86,7 @@ Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed 
 |------|--------------|
 | 💬 Chat | Multi-provider (Ollama, LiteLLM proxy, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, one custom OpenAI-compatible endpoint), in-page multi-turn context, automatic web search tool, self-learning to SQLite+Git |
 | 🤝 Debat AI | 2–N models debate in rounds, live progress, transcript → Git, synthesis → memory + Mind Map |
-| 🎧 Voice | Offline STT (mic button), offline TTS with **karaoke subtitles** (play/pause/stop, per-segment highlighting) |
+| 🎧 Voice | Offline-capable STT/TTS when local model assets are installed; karaoke speech highlighting |
 | 🧩 Skills | 4 skill types (shell/python/prompt/pipeline), Git-versioned JSON files, run history in SQLite, example skills |
 | ⌨️ Terminal | Real GNU/Linux commands from the browser, restricted single-command allowlist |
 | 📁 Files | File picker upload, text preview and download, up to 200 MB default, auto Git commit |
@@ -228,9 +228,10 @@ The current workspace has ten destinations in the sidebar:
 4. **Debat Multi-AI** — choose at least two available models, set rounds, watch progress and open archived transcripts.
 5. **Agent Skills** — list and run available skills. Skill editing/authoring is not yet exposed as a complete visual editor.
 6. **Knowledge & Files** — list, upload, preview and download shared files.
-7. **Terminal** — staff-only command surface, governed by \`CLI_MODE\`; keep it restricted.
+7. **Terminal** — staff-only command surface, governed by CLI_MODE; keep it restricted.
 8. **Ollama Model Center** — inspect, pull, choose and delete local Ollama models (privileged actions are staff-only).
 9. **Voice Studio** — check voice service status and generate/play TTS audio.
+10. **Pengaturan** — UI Customizer, one custom OpenAI-compatible endpoint (staff only) and Django Admin link.
 
 The top bar language control selects **voice/dictation language (ID/EN)**, not interface translation. Use the UI Customizer for dark/light theme, accent color, density, sidebar width and reduced motion. Preferences are stored in the current browser, not in the user account.
 ## 9. Voice: STT, TTS, Karaoke / Suara
@@ -267,12 +268,11 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 ## 13. Files / Berkas
 
 **EN** — choose a file to upload up to `MAX_UPLOAD_MB` (200 MB default). The current UI lists, text-previews and downloads shared files stored under `vaults/berkas/` with automatic Git commits; drag-and-drop and delete controls are not currently exposed in this page.
-**ID** — seret-letakkan (atau klik) untuk mengunggah berkas apa pun hingga `MAX_UPLOAD_MB` (default 200 MB). Berkas disimpan di repo Git `vaults/berkas/` dengan commit otomatis, diindeks SQLite, bisa dipratinjau (teks), diunduh, dan dihapus.
+**ID** — pilih berkas untuk mengunggah hingga `MAX_UPLOAD_MB` (default 200 MB). UI saat ini menampilkan daftar, preview teks, dan unduh; drag-and-drop serta tombol hapus belum tersedia pada halaman ini. Berkas disimpan di repo Git `vaults/berkas/` dengan commit otomatis dan diindeks SQLite.
 
 ## 14. Ollama & LiteLLM services / Layanan
 
-The installer writes exactly this Ollama override (tuned for 4 GB-class iGPU machines):
-`OLLAMA_HOST=127.0.0.1:11434`, `OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_CONTEXT_LENGTH=262144`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KEEP_ALIVE=-1`, `OLLAMA_LOAD_TIMEOUT=5m`, plus kernel memory guards (`MemoryHigh=3300M`, `MemoryMax=6500M`, `MemorySwapMax=6144M`, `OOMScoreAdjust=500`) — file: `/etc/systemd/system/ollama.service.d/override.conf`.
+The selected profile writes the Ollama systemd override to `/etc/systemd/system/ollama.service.d/override.conf`. Both shipped profiles bind Ollama to `127.0.0.1:11434`; `sifo-default` disables Vulkan and uses context 32768, while `sifo-laptop-4gb` enables Vulkan, context 262144 and systemd memory guards. Check the profile JSON for exact values before applying.
 
 `deploy/litellm_config.yaml` defines the aliases `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` with a **full sequential failover chain** between them.
 
