@@ -3,9 +3,6 @@ set -Eeuo pipefail
 LC="id"
 SIFO_LANG="${SIFO_LANG:-id}"
 NO_COLOR="${NO_COLOR:-}"
-LC="id"
-SIFO_LANG="${SIFO_LANG-id}"
-NO_COLOR="${NO_COLOR-}"
 # Accessible terminal theme. Respect redirected output and NO_COLOR.
 if [ -t 1 ] && [ -z "$NO_COLOR" ]; then
   C_RESET=$'\033[0m'; C_BOLD=$'\033[1m'; C_DIM=$'\033[2m'
@@ -417,7 +414,7 @@ if [ "$HAS_STAFF" != "yes" ]; then
   info "Buat akun administrator SIFO. Akun ini dapat mengelola akun pengguna LAN lainnya." "Create the SIFO administrator account. This account can manage additional LAN users."
   run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" createsuperuser
 fi
-SIFO_LANG="$LC" run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "import os; from brain_app.skills import buat_skill_contoh; print(('Contoh skill: ' if os.environ.get('SIFO_LANG') == 'id' else 'Sample skill: ') + str(buat_skill_contoh()))"
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print(('Contoh skill: ' if '$LC' == 'id' else 'Sample skill: ') + str(buat_skill_contoh()))"
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator check
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 
