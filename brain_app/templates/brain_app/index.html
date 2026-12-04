@@ -1,886 +1,98 @@
-<!--
-  SIFO Super Chat - Web UI (Django template)
-  Lisensi teks UI & komentar: CC BY-SA 4.0 (lihat LICENSE.md).
-  Komponen pihak ketiga (vis-network, dll.) mempertahankan lisensinya sendiri:
-  lihat THIRD-PARTY-NOTICES.md.
-  License for UI text & comments: CC BY-SA 4.0 (see LICENSE.md).
-  Third-party components (vis-network, etc.) keep their own licenses:
-  see THIRD-PARTY-NOTICES.md.
--->
 <!DOCTYPE html>
-<html lang="id" data-theme="dark">
+<html lang="id">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>SIFO Super Chat — Debat Multi-AI • Karaoke TTS • STT • Skills • CLI • MindMap</title>
-    <script src="https://unpkg.com/vis-network/standalone/umd/vis-network.min.js"></script>
+    <title>SIFO Super Chat</title>
     <style>
-        :root {
-            --bg: #0b1220; --panel: #151f32; --panel2: #1c2a44; --line: #2c3d5c;
-            --biru: #3b82f6; --biru2: #2563eb; --teks: #f1f5f9; --redup: #94a3b8;
-            --hijau: #10b981; --merah: #ef4444; --kuning: #f59e0b; --cyan: #38bdf8;
-        }
-        /* ===== LIGHT THEME (html[data-theme="light"]) ===== */
-        html[data-theme="light"] {
-            --bg: #eef2f7; --panel: #ffffff; --panel2: #e2e8f0; --line: #cbd5e1;
-            --biru: #2563eb; --biru2: #1d4ed8; --teks: #0f172a; --redup: #52627a;
-            --hijau: #059669; --merah: #dc2626; --kuning: #b45309; --cyan: #0e7490;
-        }
-        html[data-theme="light"] #mindmap-canvas,
-        html[data-theme="light"] #mindmap-canvas-besar,
-        html[data-theme="light"] #kar-sub,
-        html[data-theme="light"] pre.out,
-        html[data-theme="light"] #terminal-out { background: #ffffff; }
-        html[data-theme="light"] pre.out,
-        html[data-theme="light"] #terminal-out { color: #065f46; }
-        html[data-theme="light"] .bubble.ai { background: #f8fafc; }
-        html[data-theme="light"] .bubble-debat { background: #f1f5f9; }
-        html[data-theme="light"] #drop-zone { border-color: #94a3b8; background: #f8fafc; }
-        html[data-theme="light"] #karaoke { box-shadow: 0 12px 40px rgba(15,23,42,.25); }
-        html[data-theme="light"] select option { background: #ffffff; color: #0f172a; }
-        * { box-sizing: border-box; }
-        body { font-family: system-ui, sans-serif; margin: 0; height: 100vh; display: flex; flex-direction: column; background: var(--bg); color: var(--teks); }
-        header { display: flex; align-items: center; gap: 12px; padding: 10px 16px; background: var(--panel); border-bottom: 1px solid var(--line); }
-        header h1 { font-size: 1rem; margin: 0; }
-        header .badge { font-size: 0.68rem; padding: 2px 8px; border-radius: 20px; border: 1px solid var(--line); color: var(--redup); }
-        header .badge.on { color: #6ee7b7; border-color: #065f46; }
-        nav { display: flex; gap: 4px; padding: 8px 16px 0; background: var(--panel); }
-        nav button { background: none; border: none; color: var(--redup); padding: 8px 14px; border-radius: 8px 8px 0 0; font-weight: 600; cursor: pointer; }
-        nav button.aktif { background: var(--bg); color: var(--teks); border: 1px solid var(--line); border-bottom: none; }
-        main { flex: 1; overflow: hidden; }
-        .tab { display: none; height: 100%; }
-        .tab.aktif { display: flex; }
-        select, input, textarea { background: var(--bg); border: 1px solid #44546b; color: var(--teks); padding: 8px 10px; border-radius: 8px; font-family: inherit; font-size: 0.88rem; }
-        button.aksi { background: var(--biru2); color: white; border: none; padding: 8px 14px; border-radius: 8px; cursor: pointer; font-weight: 600; }
-        button.aksi:hover { background: #1e40af; }
-        button.aksi:disabled { opacity: 0.5; cursor: wait; }
-        button.mini { background: var(--panel2); color: var(--teks); border: 1px solid var(--line); padding: 4px 10px; border-radius: 6px; cursor: pointer; font-size: 0.78rem; }
-        button.mini:hover { border-color: var(--biru); }
-        button.mini.bahaya { color: #fca5a5; border-color: #7f1d1d; }
-        /* CHAT */
-        #tab-chat { flex-direction: row; }
-        .kolom-chat { width: 55%; display: flex; flex-direction: column; border-right: 1px solid var(--line); }
-        #chat-box { flex: 1; padding: 16px; overflow-y: auto; display: flex; flex-direction: column; gap: 10px; }
-        .bubble { padding: 10px 14px; border-radius: 12px; max-width: 88%; line-height: 1.55; font-size: 0.92rem; white-space: pre-wrap; word-break: break-word; }
-        .user { background: var(--biru2); align-self: flex-end; border-bottom-right-radius: 3px; }
-        .ai { background: var(--panel); border: 1px solid var(--line); align-self: flex-start; border-bottom-left-radius: 3px; }
-        .jejak { font-size: 0.72rem; color: var(--cyan); margin-top: 6px; border-top: 1px solid var(--line); padding-top: 4px; }
-        .belajar-ok { color: #6ee7b7; } .belajar-skip { color: var(--redup); }
-        .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--cyan); animation: kedip 1s infinite; margin-right: 6px; }
-        @keyframes kedip { 50% { opacity: 0.2; } }
-        .input-bar { display: flex; gap: 6px; padding: 10px; background: var(--panel); border-top: 1px solid var(--line); }
-        .input-bar input[type=text] { flex: 1; }
-        .mic-btn { background: #7c2d12; border: none; color: white; border-radius: 8px; padding: 8px 12px; cursor: pointer; font-size: 1rem; }
-        .mic-btn.rekam { background: var(--merah); animation: kedip 1s infinite; }
-        .kolom-info { width: 45%; display: flex; flex-direction: column; padding: 12px; gap: 8px; }
-        #mindmap-canvas { flex: 1; background: #060b16; border: 1px solid var(--line); border-radius: 10px; }
-        #isi-catatan { max-height: 200px; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 0.8rem; display: none; white-space: pre-wrap; }
-        /* PANEL GENERIK */
-        .panel { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 12px; }
-        .kartu { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 12px; }
-        .kartu h3 { margin: 0 0 8px; font-size: 0.9rem; color: var(--cyan); }
-        table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
-        th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
-        th { color: var(--redup); font-weight: 600; }
-        .chip { display: inline-block; padding: 1px 8px; border-radius: 12px; font-size: 0.7rem; border: 1px solid var(--line); color: var(--redup); }
-        .chip.shell { color: #fbbf24; } .chip.python { color: #6ee7b7; } .chip.prompt { color: var(--cyan); } .chip.pipeline { color: #c084fc; }
-        .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-        pre.out { background: #060b16; border: 1px solid var(--line); border-radius: 8px; padding: 10px; font-size: 0.78rem; white-space: pre-wrap; max-height: 300px; overflow-y: auto; color: #a7f3d0; }
-        #drop-zone { border: 2px dashed #44546b; border-radius: 10px; padding: 26px; text-align: center; color: var(--redup); cursor: pointer; }
-        #drop-zone.over { border-color: var(--biru); background: rgba(59,130,246,0.08); }
-        #terminal-out { flex: 1; overflow-y: auto; background: #060b16; border: 1px solid var(--line); border-radius: 10px; padding: 12px; font-family: ui-monospace, monospace; font-size: 0.8rem; color: #a7f3d0; white-space: pre-wrap; }
-        .baris-term { margin-bottom: 8px; }
-        .baris-term .cmd { color: var(--cyan); }
-        .baris-term .st-gagal { color: #fca5a5; } .baris-term .st-blocked { color: #fbbf24; }
-        .kar-line { color: #64748b; transition: color .15s; margin: 0 4px; }
-        .kar-line.aktif { color: #38bdf8; font-weight: 700; text-shadow: 0 0 12px rgba(56,189,248,.5); }
-        .kar-line.selesai { color: #e2e8f0; }
-        .debat-otak { display:flex; align-items:center; gap:5px; background:var(--bg); border:1px solid var(--line); padding:4px 9px; border-radius:14px; font-size:0.76rem; cursor:pointer; }
-        .debat-otak.dipilih { border-color: var(--biru); color: #93c5fd; }
-        .bubble-debat { background: var(--panel2); border-left: 3px solid var(--cyan); align-self: flex-start; max-width: 92%; }
-        .bubble-debat b { color: var(--cyan); }
+        body { font-family: sans-serif; background: #f0f2f5; display: flex; justify-content: center; height: 100vh; margin: 0; }
+        #chat-container { width: 100%; max-width: 800px; background: white; display: flex; flex-direction: column; box-shadow: 0 0 10px rgba(0,0,0,0.1); }
+        #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .msg { padding: 10px 15px; border-radius: 15px; max-width: 70%; word-wrap: break-word; }
+        .user { background: #dcf8c6; align-self: flex-end; }
+        .ai { background: #fff; border: 1px solid #ddd; align-self: flex-start; }
+        #input-area { padding: 10px; border-top: 1px solid #ddd; display: flex; gap: 10px; align-items: center; background: #eee; }
+        input[type="text"] { flex: 1; padding: 10px; border-radius: 20px; border: 1px solid #ccc; outline: none; }
+        button { padding: 10px 15px; border: none; border-radius: 50%; cursor: pointer; background: #007bff; color: white; }
+        .file-preview { font-size: 0.8em; color: #555; margin-left: 10px; }
     </style>
 </head>
 <body>
-
-<header>
-    <h1>🦉 SIFO Super Chat</h1>
-    <select id="pilih-otak" style="max-width:260px; font-size:0.8rem;" onchange="simpanKonfig()" title="Otak AI"></select>
-    <span class="badge" id="badge-suara">🎧 suara: cek...</span>
-    <span style="flex:1"></span>
-    <button class="mini" id="btn-bahasa" onclick="toggleBahasa()" title="Language / Bahasa">🌐 ID</button>
-    <button class="mini" id="btn-tema" onclick="toggleTema()" title="Dark / Light theme">☀️</button>
-    <button class="mini" id="btn-shutdown" onclick="matikanSemua()" title="Stop all SIFO services / Matikan semua layanan SIFO" data-i18n-title="umum.shutdown">⏻</button>
-    <span class="badge" id="badge-stats"></span>
-</header>
-
-<nav>
-    <button data-tab="tab-chat" class="aktif" onclick="bukaTab('tab-chat', this)">💬 <span data-i18n="nav.chat">Chat</span></button>
-    <button data-tab="tab-peta" onclick="bukaTab('tab-peta', this)">🗺️ <span data-i18n="nav.peta">Peta Pikiran</span></button>
-    <button data-tab="tab-skill" onclick="bukaTab('tab-skill', this)">🧩 <span data-i18n="nav.skill">Skills</span></button>
-    <button data-tab="tab-debat" onclick="bukaTab('tab-debat', this)">🤝 <span data-i18n="nav.debat">Debat AI</span></button>
-    <button data-tab="tab-berkas" onclick="bukaTab('tab-berkas', this)">📁 <span data-i18n="nav.berkas">Berkas</span></button>
-    <button data-tab="tab-terminal" onclick="bukaTab('tab-terminal', this)">⌨️ <span data-i18n="nav.terminal">Terminal</span></button>
-    <button data-tab="tab-help" onclick="bukaTab('tab-help', this)">❓ <span data-i18n="nav.help">Bantuan</span></button>
-</nav>
-
-<main>
-<!-- ================= CHAT ================= -->
-<section id="tab-chat" class="tab aktif">
-    <div class="kolom-chat">
-        <div id="chat-box"></div>
-        <div class="input-bar">
-            <button class="mic-btn" id="btn-mic" onclick="toggleRekam()" title="Rekam suara (STT offline)">🎤</button>
-            <input type="text" id="pesan" data-i18n-ph="chat.placeholder" placeholder="Tanya apa saja, atau tahan 🎤 untuk bicara..." onkeypress="if(event.key==='Enter') kirim()">
-            <button class="aksi" onclick="kirim()" id="btn-kirim" data-i18n="chat.kirim">Kirim</button>
+    <div id="chat-container">
+        <div id="messages"></div>
+        <div id="input-area">
+            <button onclick="document.getElementById('file-input').click()">📎</button>
+            <input type="file" id="file-input" style="display:none" onchange="handleFileSelect(this)">
+            <span id="file-name" class="file-preview"></span>
+            <input type="text" id="msg-input" placeholder="Ketik pesan atau drop file di sini..." onkeypress="if(event.key==='Enter') sendMsg()">
+            <button onclick="sendMsg()">➤</button>
         </div>
     </div>
-    <div class="kolom-info">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong style="font-size:0.9rem;">🗺️ <span data-i18n="chat.petakecil">Mind Map Langsung</span></strong>
-            <button class="mini" onclick="muatPeta()" data-i18n="umum.refresh">Refresh</button>
-        </div>
-        <div id="mindmap-canvas"></div>
-        <div id="isi-catatan"></div>
-    </div>
-</section>
 
-<!-- ================= PETA ================= -->
-<section id="tab-peta" class="tab">
-    <div class="panel">
-        <div style="display:flex; justify-content:space-between; align-items:center;">
-            <strong>🧠 Self-Evolving Mind Map (SQLite + Git)</strong>
-            <div>
-                <button class="mini" onclick="syncMultiGit()">🔄 Sync Multi-Git</button>
-                <button class="mini" onclick="muatPeta()" data-i18n="umum.refresh">Refresh</button>
-            </div>
-        </div>
-        <div id="mindmap-canvas-besar" style="flex:1; background:#060b16; border:1px solid var(--line); border-radius:10px;"></div>
-        <div style="font-size:0.75rem; color:var(--redup);" data-i18n="peta.hint">Klik node untuk membaca catatannya • ukuran node = bobot relasi</div>
-    </div>
-</section>
+    <script>
+        let selectedFile = null;
 
-<!-- ================= SKILLS ================= -->
-<section id="tab-skill" class="tab">
-    <div class="panel">
-        <div class="kartu">
-            <h3>🧩 Kelola Skill (tersimpan di Git + SQLite, ala agent)</h3>
-            <div class="grid2">
-                <div style="display:flex; gap:6px;">
-                    <input type="text" id="skill-nama" placeholder="nama-skill" style="width:40%">
-                    <select id="skill-tipe" style="width:30%">
-                        <option value="shell">shell</option>
-                        <option value="python">python</option>
-                        <option value="prompt">prompt (LLM)</option>
-                        <option value="pipeline">pipeline (orkestrasi)</option>
-                    </select>
-                    <input type="text" id="skill-desk" placeholder="Deskripsi singkat" style="width:30%">
-                </div>
-                <textarea id="skill-def" rows="3" placeholder="Definisi: perintah shell / kode python / prompt LLM / array JSON pipeline. Placeholder: {{input}} dan {{prev}}"></textarea>
-            </div>
-            <div style="display:flex; gap:6px; margin-top:8px;">
-                <button class="aksi" onclick="simpanSkill()">💾 <span data-i18n="skill.simpan">Simpan (auto Git commit)</span></button>
-                <button class="mini" onclick="syncSkills()">🔄 Sync dari Git</button>
-                <button class="mini" onclick="buatContoh()">✨ Tambah skill contoh</button>
-            </div>
-        </div>
-        <div class="grid2">
-            <div class="kartu">
-                <h3>📋 Daftar Skill</h3>
-                <div id="daftar-skill">Memuat...</div>
-            </div>
-            <div class="kartu">
-                <h3>▶️ Jalankan Skill / Orkestrasi</h3>
-                <div style="display:flex; gap:6px; margin-bottom:8px;">
-                    <input type="text" id="run-nama" placeholder="nama-skill" style="width:40%">
-                    <input type="text" id="run-input" placeholder="Input (opsional)" style="flex:1">
-                    <button class="aksi" onclick="jalankanSkill()" data-i18n="skill.jalankan">Jalankan</button>
-                </div>
-                <pre class="out" id="run-out">Output akan muncul di sini...</pre>
-            </div>
-        </div>
-        <div class="kartu">
-            <h3>📜 Riwayat Eksekusi (SQLite)</h3>
-            <div id="log-skill" style="font-size:0.78rem; max-height:200px; overflow-y:auto;">Memuat...</div>
-        </div>
-    </div>
-</section>
-
-<!-- ================= DEBAT MULTI-AI ================= -->
-<section id="tab-debat" class="tab">
-    <div class="panel">
-        <div class="kartu">
-            <h3>🤝 Debat Multi-AI — beberapa otak berdiskusi, hasilnya masuk Git + SQLite + Mind Map</h3>
-            <div style="display:flex; gap:6px; margin-bottom:8px;">
-                <input type="text" id="debat-topik" style="flex:1" placeholder="Topik diskusi (misal: Apakah AI lokal lebih baik daripada AI cloud?)">
-                <select id="debat-ronde" style="width:110px">
-                    <option value="1">1 ronde</option>
-                    <option value="2" selected>2 ronde</option>
-                    <option value="3">3 ronde</option>
-                </select>
-                <button class="aksi" onclick="mulaiDebat()">🚀 <span data-i18n="debat.mulai">Mulai Debat</span></button>
-            </div>
-            <div id="debat-peserta" style="display:flex; flex-wrap:wrap; gap:6px; max-height:120px; overflow-y:auto;"></div>
-            <div id="debat-progres" style="margin-top:8px; font-size:0.85rem; color:var(--cyan);"></div>
-        </div>
-        <div class="kartu" id="debat-transkrip-box" style="display:none">
-            <h3>📜 Transkrip Debat</h3>
-            <div id="debat-transkrip"></div>
-        </div>
-        <div class="kartu">
-            <h3>🗃️ Riwayat Debat (SQLite + vaults/debat di Git)</h3>
-            <div id="debat-riwayat" style="font-size:0.82rem; color:var(--redup);">Memuat...</div>
-        </div>
-    </div>
-</section>
-
-<!-- ================= BERKAS ================= -->
-<section id="tab-berkas" class="tab">
-    <div class="panel">
-        <div id="drop-zone" onclick="document.getElementById('file-input').click()">
-            📤 Seret & letakkan berkas di sini, atau klik untuk memilih<br>
-            <small>Audio • Video • Gambar • Dokumen • Kode — maks 200 MB, otomatis di-commit ke Git</small>
-        </div>
-        <input type="file" id="file-input" multiple style="display:none" onchange="unggah(this.files)">
-        <div class="kartu">
-            <h3>📁 Berkas (repo Git vaults/berkas)</h3>
-            <table><thead><tr><th>Nama</th><th>Ukuran</th><th>Waktu</th><th>Aksi</th></tr></thead>
-            <tbody id="daftar-berkas"></tbody></table>
-        </div>
-        <div class="kartu" id="preview-box" style="display:none">
-            <h3 id="preview-judul"></h3>
-            <pre class="out" id="preview-teks" style="color:var(--teks)"></pre>
-        </div>
-    </div>
-</section>
-
-<!-- ================= TERMINAL ================= -->
-<section id="tab-terminal" class="tab">
-    <div class="panel">
-        <div class="kartu" style="display:flex; gap:8px; align-items:center;">
-            <strong>⌨️ Terminal GNU/Linux</strong>
-            <span class="chip" id="mode-cli"></span>
-            <span style="flex:1"></span>
-            <small style="color:var(--redup)">Mode restricted memblokir perintah destruktif (rm -rf /, mkfs, dd, dsb)</small>
-        </div>
-        <div id="terminal-out">$ Terminal siap. Ketik perintah di bawah.</div>
-        <div style="display:flex; gap:6px;">
-            <input type="text" id="cli-input" style="flex:1; font-family:ui-monospace,monospace;" placeholder="misal: uname -a  •  ls -la  •  df -h" onkeypress="if(event.key==='Enter') jalankanCli()">
-            <button class="aksi" onclick="jalankanCli()">Enter</button>
-        </div>
-    </div>
-</section>
-
-<!-- ================= BANTUAN / HELP ================= -->
-<section id="tab-help" class="tab">
-    <div class="panel" style="overflow-y:auto;">
-        <div class="kartu">
-            <h3>ℹ️ SIFO Super Chat — Quick Guide / Panduan Singkat</h3>
-            <p style="font-size:0.85rem; color:var(--redup);" data-i18n="help.intro">
-                Semua fitur berjalan lokal di 127.0.0.1:7779. Panduan lengkap ada di README.md dan HELP.md.
-            </p>
-        </div>
-        <div class="grid2">
-            <div class="kartu">
-                <h3>🎬 English</h3>
-                <ul style="font-size:0.83rem; line-height:1.7; padding-left:18px; margin:0;">
-                    <li><b>Chat</b>: ask anything; the AI can use local memory (SQLite), web search, and read pages. Answers may auto-learn into Git + Mind Map.</li>
-                    <li><b>Mic</b>: click 🎤 to record — speech-to-text runs fully offline (faster-whisper).</li>
-                    <li><b>Karaoke TTS</b>: answers are read aloud with a subtitle box (play / pause / stop).</li>
-                    <li><b>Mind Map</b>: click a node to read its note; the map grows as the AI learns.</li>
-                    <li><b>Skills</b>: shell/python/prompt/pipeline skills, versioned in Git, logged in SQLite.</li>
-                    <li><b>AI Debate</b>: pick 2+ brains and a topic; they debate in rounds, then a moderator synthesizes.</li>
-                    <li><b>Files</b>: drag &amp; drop upload (audio/video/docs), download or preview anytime.</li>
-                    <li><b>Terminal</b>: run GNU/Linux commands from the browser (restricted mode blocks destructive ones).</li>
-                    <li><b>Language</b>: 🌐 switches EN/ID instantly; ☀️/🌙 switches dark/light theme.</li>
-                </ul>
-            </div>
-            <div class="kartu">
-                <h3>🇮🇩 Bahasa Indonesia</h3>
-                <ul style="font-size:0.83rem; line-height:1.7; padding-left:18px; margin:0;">
-                    <li><b>Chat</b>: tanya apa saja; AI bisa memakai memori lokal (SQLite), pencarian web, dan membaca halaman. Jawaban bisa otomatis dipelajari ke Git + Mind Map.</li>
-                    <li><b>Mikrofon</b>: klik 🎤 untuk merekam — speech-to-text berjalan penuh offline (faster-whisper).</li>
-                    <li><b>Karaoke TTS</b>: jawaban dibacakan dengan kotak subtitle (put / jeda / berhenti).</li>
-                    <li><b>Mind Map</b>: klik node untuk membaca catatannya; peta bertambah saat AI belajar.</li>
-                    <li><b>Skills</b>: skill shell/python/prompt/pipeline, terversioning di Git, tercatat di SQLite.</li>
-                    <li><b>Debat AI</b>: pilih 2+ otak dan topik; mereka berdebat per ronde lalu disintesis moderator.</li>
-                    <li><b>Berkas</b>: seret &amp; letakkan unggahan (audio/video/dokumen), unduh atau pratinjau kapan saja.</li>
-                    <li><b>Terminal</b>: jalankan perintah GNU/Linux dari browser (mode restricted memblokir perintah destruktif).</li>
-                    <li><b>Bahasa</b>: tombol 🌐 mengganti ID/EN langsung; ☀️/🌙 mengganti tema gelap/terang.</li>
-                </ul>
-            </div>
-        </div>
-        <div class="kartu">
-            <h3>❓ FAQ / Tanya Jawab</h3>
-            <div style="font-size:0.82rem; line-height:1.7;">
-                <p><b>EN:</b> No voice? Check the 🎧 badge — voice models live in <code>models/</code>. CLI blocked? Set <code>CLI_MODE</code> in <code>.env</code>. Ollama empty in the dropdown? Make sure Ollama runs on port <code>11434</code>.<br>
-                <b>ID:</b> Tidak ada suara? Cek badge 🎧 — model suara ada di <code>models/</code>. CLI diblokir? Atur <code>CLI_MODE</code> di <code>.env</code>. Dropdown Ollama kosong? Pastikan Ollama jalan di port <code>11434</code>.</p>
-                <p style="color:var(--redup);">Dokumentasi lengkap / full docs: <code>README.md</code>, <code>HELP.md</code> • Lisensi / License: <code>LICENSE.md</code> (CC BY-SA 4.0), <code>THIRD-PARTY-NOTICES.md</code></p>
-            </div>
-        </div>
-    </div>
-</section>
-</main>
-
-<script>
-/* ================= UTIL ================= */
-const $ = id => document.getElementById(id);
-const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const fmtUkuran = b => b > 1048576 ? (b/1048576).toFixed(1)+" MB" : b > 1024 ? (b/1024).toFixed(1)+" KB" : b+" B";
-
-function bukaTab(id, btn) {
-    document.querySelectorAll(".tab").forEach(t => t.classList.remove("aktif"));
-    document.querySelectorAll("nav button").forEach(b => b.classList.remove("aktif"));
-    $(id).classList.add("aktif");
-    btn.classList.add("aktif");
-    if (id === "tab-peta" && !networkBesar) muatPeta();
-    if (id === "tab-skill") muatSkill();
-    if (id === "tab-debat") muatDebat();
-    if (id === "tab-berkas") muatFile();
-}
-
-/* ================= KONFIG OTAK ================= */
-async function muatKonfig() {
-    try {
-        const data = await (await fetch("/api/konfig/")).json();
-        const sel = $("pilih-otak");
-        sel.innerHTML = "";
-        for (const p of data.providers) {
-            const g = document.createElement("optgroup");
-            g.label = p.label + (p.key_ada ? "" : " (key belum diisi)");
-            if (p.id === "ollama" && !p.models.length) {
-                const o = document.createElement("option");
-                o.value = "ollama::qwen2.5:3b"; o.textContent = "Ollama offline / belum pull model";
-                g.appendChild(o);
+        function handleFileSelect(input) {
+            if (input.files && input.files[0]) {
+                selectedFile = input.files[0];
+                document.getElementById('file-name').innerText = `📄 ${selectedFile.name}`;
             }
-            for (const m of p.models) {
-                const o = document.createElement("option");
-                o.value = `${p.id}::${m}`; o.textContent = `${p.label} — ${m}`;
-                if (!p.key_ada) o.disabled = true;
-                if (p.id === data.aktif.provider && m === data.aktif.model) o.selected = true;
-                g.appendChild(o);
-            }
-            sel.appendChild(g);
         }
-    } catch (e) { console.error(e); }
-}
-async function simpanKonfig() {
-    const v = $("pilih-otak").value.split("::");
-    await fetch("/api/konfig/", { method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({ provider: v[0], model: v[1] }) });
-}
 
-/* ================= CHAT + VOICE ================= */
-let riwayat = [];
+        async function sendMsg() {
+            const input = document.getElementById('msg-input');
+            const msg = input.value;
+            if (!msg && !selectedFile) return;
 
-async function kirim() {
-    const teks = $("pesan").value.trim();
-    if (!teks) return;
-    $("pesan").value = "";
-    await kirimTeks(teks);
-}
+            // Tampilkan pesan user
+            const msgDiv = document.createElement('div');
+            msgDiv.className = 'msg user';
+            msgDiv.innerText = msg + (selectedFile ? `\n[Mengunggah: ${selectedFile.name}]` : '');
+            document.getElementById('messages').appendChild(msgDiv);
+            
+            // Siapkan FormData
+            const formData = new FormData();
+            formData.append('message', msg);
+            if (selectedFile) {
+                formData.append('file', selectedFile);
+                document.getElementById('file-name').innerText = '';
+            }
 
-async function kirimTeks(teks) {
-    tambahBubble(esc(teks), "user");
-    const idLoad = tambahBubble('<span class="dot"></span>Berpikir (memori • web • belajar)...', "ai");
-    $("btn-kirim").disabled = true;
-    try {
-        const res = await fetch("/api/chat/", { method: "POST", headers: {"Content-Type":"application/json"},
-            body: JSON.stringify({ message: teks, riwayat }) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "Server error");
-        const belajar = data.belajar || {};
-        const teksBelajar = belajar.ok
-            ? `🧠 Belajar: "${belajar.judul}" → disimpan + Git commit`
-            : `🧠 Tidak ada fakta baru (${belajar.alasan || "-"})`;
-        $(idLoad).innerHTML =
-            `<div>${esc(data.jawaban)}</div>
-             <div class="jejak">🧠 ${esc(data.otak || "-")} • ${data.jejak.map(esc).join(" • ")}
-               <button class="mini" style="margin-left:6px" onclick="speak(this)" data-teks="${esc(data.jawaban).replace(/"/g,"&quot;")}">🔊 Dengarkan</button></div>
-             <div class="jejak ${belajar.ok ? "belajar-ok" : "belajar-skip"}">${esc(teksBelajar)}</div>`;
-        riwayat.push({ role: "user", content: teks }, { role: "assistant", content: data.jawaban });
-        riwayat = riwayat.slice(-8);
-    } catch (e) {
-        $(idLoad).innerHTML = `<div>⚠️ ${esc(e.message)}</div>`;
-    } finally {
-        $("btn-kirim").disabled = false;
-        muatPeta();
-    }
-}
+            input.value = '';
+            const tempFile = selectedFile;
+            selectedFile = null;
 
-function tambahBubble(html, cls) {
-    const box = $("chat-box"), div = document.createElement("div");
-    div.className = `bubble ${cls}`; div.innerHTML = html;
-    box.appendChild(div); box.scrollTop = box.scrollHeight;
-    return div;
-}
-
-async function speak(btn) {
-    const teks = btn.dataset.teks;
-    btn.disabled = true; btn.textContent = "⏳...";
-    try {
-        const res = await fetch("/api/suara/tts/", { method: "POST", headers: {"Content-Type":"application/json"},
-            body: JSON.stringify({ teks, bahasa: "id" }) });
-        if (!res.ok) throw new Error((await res.json()).error || "TTS gagal");
-        new Audio(URL.createObjectURL(await res.blob())).play();
-    } catch (e) { alert("TTS: " + e.message); }
-    btn.disabled = false; btn.textContent = "🔊 Dengarkan";
-}
-
-/* --- Rekam suara -> STT --- */
-let mediaRek = null, chunks = [];
-async function toggleRekam() {
-    const btn = $("btn-mic");
-    if (mediaRek && mediaRek.state === "recording") {
-        mediaRek.stop(); return;
-    }
-    try {
-        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-        chunks = [];
-        mediaRek = new MediaRecorder(stream);
-        mediaRek.ondataavailable = e => chunks.push(e.data);
-        mediaRek.onstop = async () => {
-            btn.classList.remove("rekam"); btn.textContent = "🎤";
-            stream.getTracks().forEach(t => t.stop());
-            btn.disabled = true; btn.textContent = "⏳";
+            // Kirim ke Backend
             try {
-                const fd = new FormData();
-                fd.append("audio", new Blob(chunks), "rekaman.webm");
-                fd.append("bahasa", "id");
-                const res = await fetch("/api/suara/stt/", { method: "POST", body: fd });
+                const res = await fetch('/api/chat/upload/', { method: 'POST', body: formData });
                 const data = await res.json();
-                if (!res.ok) throw new Error(data.error || "STT gagal");
-                $("pesan").value = data.teks || "";
-                if (data.teks) kirim();
-                else alert("Tidak ada suara terdeteksi.");
-            } catch (e) { alert("STT: " + e.message); }
-            btn.disabled = false; btn.textContent = "🎤";
-        };
-        mediaRek.start();
-        btn.classList.add("rekam"); btn.textContent = "⏺ rekam...";
-    } catch (e) {
-        alert("Tidak bisa mengakses mikrofon: " + e.message);
-    }
-}
+                
+                const aiDiv = document.createElement('div');
+                aiDiv.className = 'msg ai';
+                aiDiv.innerHTML = data.jawaban.replace(/\n/g, '<br>');
+                document.getElementById('messages').appendChild(aiDiv);
 
-/* ================= MIND MAP ================= */
-let networkKecil = null, networkBesar = null;
+                // Tombol TTS
+                const ttsBtn = document.createElement('button');
+                ttsBtn.innerText = '🔊';
+                ttsBtn.style.marginTop = '5px';
+                ttsBtn.onclick = () => playTTS(data.jawaban);
+                aiDiv.appendChild(ttsBtn);
 
-function warnaTema() {
-    if (document.documentElement.dataset.theme === "light") {
-        return { utama: "#1d4ed8", sub: "#0e7490", font: "#0f172a", edge: "#94a3b8", fontEdge: "#64748b" };
-    }
-    return { utama: "#3b82f6", sub: "#0891b2", font: "#f1f5f9", edge: "#64748b", fontEdge: "#94a3b8" };
-}
-
-async function muatPeta() {
-    try {
-        const [peta, stats] = await Promise.all([
-            fetch("/api/peta/").then(r => r.json()),
-            fetch("/api/stats/").then(r => r.json())
-        ]);
-        const t = warnaTema();
-        const nodes = peta.nodes.map(n => ({ ...n, color: n.group === "sub" ? t.sub : t.utama }));
-        const cfg = {
-            nodes: { shape: "dot", font: { color: t.font, size: 13 } },
-            edges: { arrows: "to", color: t.edge, font: { color: t.fontEdge, size: 10, align: "middle" } },
-            physics: { stabilization: true }
-        };
-        const buat = (el, existing) => {
-            if (existing) existing.setData({ nodes: new vis.DataSet(nodes), edges: new vis.DataSet(peta.edges) });
-            else {
-                const n = new vis.Network(el, { nodes: new vis.DataSet(nodes), edges: new vis.DataSet(peta.edges) }, cfg);
-                n.on("click", p => { if (p.nodes.length) bukaCatatan(p.nodes[0]); });
-                return n;
-            }
-            return existing;
-        };
-        networkKecil = buat($("mindmap-canvas"), networkKecil);
-        if ($("mindmap-canvas-besar")) networkBesar = buat($("mindmap-canvas-besar"), networkBesar);
-        $("badge-stats").textContent = `${stats.catatan} catatan • ${stats.relasi} relasi • ${stats.repos.length} repo`;
-    } catch (e) { console.error(e); }
-}
-
-async function bukaCatatan(judul) {
-    const res = await fetch("/api/catatan/?judul=" + encodeURIComponent(judul));
-    const data = await res.json();
-    if (!res.ok) return;
-    $("isi-catatan").style.display = "block";
-    $("isi-catatan").innerHTML = `<b style="color:var(--cyan)">${esc(data.judul)}</b>
-        <span style="color:var(--redup)"> — repo ${esc(data.repo)} • diakses ${data.skor_akses}x</span>\n${esc(data.teks)}`;
-}
-
-async function syncMultiGit() {
-    try {
-        const data = await (await fetch("/api/sync/", { method: "POST" })).json();
-        alert(`Sync selesai: ${data.total} baru/berubah, ${data.dilewati} dilewati, ${data.gagal} gagal.`);
-    } catch (e) { alert("Sync gagal: " + e.message); }
-    muatPeta();
-}
-
-/* ================= SKILLS ================= */
-async function muatSkill() {
-    try {
-        const [data, log] = await Promise.all([
-            fetch("/api/skill/").then(r => r.json()),
-            fetch("/api/skill/log/").then(r => r.json())
-        ]);
-        $("daftar-skill").innerHTML = data.skills.length ? "<table><thead><tr><th>Nama</th><th>Tipe</th><th>Run</th><th>Aksi</th></tr></thead><tbody>" +
-            data.skills.map(s => `<tr>
-                <td><b>${esc(s.nama)}</b><br><small style="color:var(--redup)">${esc(s.deskripsi)}</small></td>
-                <td><span class="chip ${esc(s.tipe)}">${esc(s.tipe)}</span></td>
-                <td>${s.total_run}×</td>
-                <td><button class="mini" onclick="isiRun('${esc(s.nama)}')">▶</button>
-                    <button class="mini bahaya" onclick="hapusSkill('${esc(s.nama)}')">🗑</button></td>
-            </tr>`).join("") + "</tbody></table>"
-            : "<small style='color:var(--redup)'>Belum ada skill. Klik \"Tambah skill contoh\".</small>";
-        $("log-skill").innerHTML = log.runs.length ? log.runs.map(r =>
-            `<div style="margin-bottom:6px; border-bottom:1px solid var(--line); padding-bottom:4px;">
-                <b>${esc(r.skill)}</b> <span class="chip ${r.status.startsWith("ok") ? "python" : r.status === "blocked" ? "shell" : "prompt"}">${esc(r.status)}</span> ${r.durasi_ms} ms • ${esc(r.created_at)}<br>
-                <small style="color:var(--redup)">in: ${esc((r.input||"").slice(0,80))}</small><br>
-                <small>out: ${esc((r.output||"").slice(0,160))}</small></div>`).join("")
-            : "Belum ada riwayat.";
-    } catch (e) { console.error(e); }
-}
-
-function isiRun(nama) { $("run-nama").value = nama; $("run-input").focus(); }
-
-async function simpanSkill() {
-    const body = { nama: $("skill-nama").value, tipe: $("skill-tipe").value,
-                   deskripsi: $("skill-desk").value, definisi: $("skill-def").value };
-    const res = await fetch("/api/skill/simpan/", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify(body) });
-    const data = await res.json();
-    if (!res.ok) return alert("Gagal: " + data.error);
-    $("skill-nama").value = ""; $("skill-def").value = ""; $("skill-desk").value = "";
-    muatSkill();
-}
-
-async function hapusSkill(nama) {
-    if (!confirm("Hapus skill " + nama + "?")) return;
-    await fetch("/api/skill/hapus/", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ nama }) });
-    muatSkill();
-}
-
-async function jalankanSkill() {
-    const nama = $("run-nama").value.trim();
-    if (!nama) return alert("Isi nama skill dulu.");
-    $("run-out").textContent = "⏳ Menjalankan...";
-    try {
-        const res = await fetch("/api/skill/run/", { method: "POST", headers: {"Content-Type":"application/json"},
-            body: JSON.stringify({ nama, input: $("run-input").value }) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "gagal");
-        $("run-out").textContent = `[${data.status}] ${data.durasi_ms} ms\n\n${data.output}`;
-    } catch (e) { $("run-out").textContent = "⚠️ " + e.message; }
-    muatSkill();
-}
-
-async function syncSkills() {
-    const data = await (await fetch("/api/skill/sync/", { method: "POST" })).json();
-    alert(`${data.total} skill disinkronkan dari repo Git.`);
-    muatSkill();
-}
-
-async function buatContoh() {
-    await fetch("/api/skill/contoh/", { method: "POST" });
-    muatSkill();
-}
-
-/* ================= BERKAS ================= */
-const dz = $("drop-zone");
-["dragover", "dragenter"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.add("over"); }));
-["dragleave", "drop"].forEach(ev => dz.addEventListener(ev, e => { e.preventDefault(); dz.classList.remove("over"); }));
-dz.addEventListener("drop", e => unggah(e.dataTransfer.files));
-
-async function unggah(files) {
-    for (const f of files) {
-        const fd = new FormData();
-        fd.append("file", f);
-        const res = await fetch("/api/file/upload/", { method: "POST", body: fd });
-        if (!res.ok) alert(`Gagal unggah ${f.name}: ${(await res.json()).error}`);
-    }
-    muatFile();
-}
-
-async function muatFile() {
-    const data = await (await fetch("/api/file/")).json();
-    $("daftar-berkas").innerHTML = data.files.length ? data.files.map(f => `<tr>
-        <td>${esc(f.nama)}</td><td>${fmtUkuran(f.ukuran)}</td><td><small>${esc(f.uploaded_at)}</small></td>
-        <td><button class="mini" onclick="previewFile(${f.id})">👁</button>
-            <a href="/api/file/download/?id=${f.id}" style="text-decoration:none"><button class="mini">⬇</button></a>
-            <button class="mini bahaya" onclick="hapusFile(${f.id})">🗑</button></td></tr>`).join("")
-        : "<tr><td colspan=4 style='color:var(--redup)'>Belum ada berkas.</td></tr>";
-}
-
-async function previewFile(id) {
-    const res = await fetch("/api/file/preview/?id=" + id);
-    const data = await res.json();
-    if (!res.ok) return alert(data.error);
-    $("preview-box").style.display = "block";
-    $("preview-judul").textContent = "👁 " + data.nama;
-    $("preview-teks").textContent = data.teks;
-}
-
-async function hapusFile(id) {
-    if (!confirm("Hapus berkas ini?")) return;
-    await fetch("/api/file/hapus/", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ id }) });
-    muatFile();
-}
-
-/* ================= TERMINAL ================= */
-async function jalankanCli() {
-    const input = $("cli-input");
-    const cmd = input.value.trim();
-    if (!cmd) return;
-    input.value = "";
-    $("terminal-out").innerHTML += `\n<div class="baris-term"><span class="cmd">$ ${esc(cmd)}</span>\n<span id="term-load">⏳ menjalankan...</span></div>`;
-    $("terminal-out").scrollTop = $("terminal-out").scrollHeight;
-    try {
-        const res = await fetch("/api/cli/", { method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({ perintah: cmd }) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "gagal");
-        $("terminal-out").innerHTML = $("terminal-out").innerHTML.replace('<span id="term-load">⏳ menjalankan...</span>', "");
-        $("terminal-out").innerHTML += `<div class="baris-term"><span class="st-${esc(data.status)}">[${esc(data.status)}]</span> ${esc(data.output)}</div>`;
-    } catch (e) {
-        $("terminal-out").innerHTML += `<div class="baris-term st-gagal">⚠️ ${esc(e.message)}</div>`;
-    }
-    $("terminal-out").scrollTop = $("terminal-out").scrollHeight;
-}
-
-/* ================= DEBAT MULTI-AI ================= */
-let otakDipilih = new Set();
-
-async function muatDebat() {
-    const data = await (await fetch("/api/debat/otak/")).json();
-    const wadah = $("debat-peserta");
-    wadah.innerHTML = "";
-    data.otak.forEach(o => {
-        const el = document.createElement("label");
-        el.className = "debat-otak";
-        el.innerHTML = `<input type="checkbox" value="${esc(o)}" ${otakDipilih.has(o) ? "checked" : ""}> ${esc(o)}`;
-        el.querySelector("input").onchange = e => {
-            e.target.checked ? otakDipilih.add(o) : otakDipilih.delete(o);
-            el.classList.toggle("dipilih", e.target.checked);
-        };
-        wadah.appendChild(el);
-    });
-    if (!data.otak.length) wadah.innerHTML = "<small style='color:var(--redup)'>Tidak ada otak AI tersedia. Jalankan Ollama atau isi API key.</small>";
-    const riw = await (await fetch("/api/debat/riwayat/")).json();
-    $("debat-riwayat").innerHTML = riw.debat.length ? riw.debat.map(d =>
-        `<div>• <b>${esc(d.topik)}</b> — <small>${esc(d.created_at)}</small> <button class="mini" onclick="bukaDebat('${esc(d.id)}')">lihat</button></div>`).join("")
-        : "Belum ada debat.";
-}
-
-async function mulaiDebat() {
-    const topik = $("debat-topik").value.trim();
-    if (!topik) return alert("Isi topik debat dulu.");
-    if (otakDipilih.size < 2) return alert("Pilih minimal 2 otak AI.");
-    const res = await fetch("/api/debat/mulai/", { method: "POST", headers: {"Content-Type":"application/json"},
-        body: JSON.stringify({ topik, peserta: [...otakDipilih], ronde: parseInt($("debat-ronde").value) }) });
-    const data = await res.json();
-    if (!res.ok) return alert("Gagal: " + data.error);
-    pollingDebat(data.id);
-}
-
-function pollingDebat(id) {
-    $("debat-progres").textContent = "⏳ Memulai...";
-    const timer = setInterval(async () => {
-        const d = await (await fetch("/api/debat/status/?id=" + id)).json();
-        $("debat-progres").textContent = "⏳ " + (d.progres || d.status);
-        if (d.transkrip && d.transkrip.length) renderTranskrip(d);
-        if (d.status !== "jalan") {
-            clearInterval(timer);
-            if (d.status === "gagal") { $("debat-progres").textContent = "❌ Gagal: " + (d.error || "?"); return; }
-            $("debat-progres").textContent = "✅ Selesai! Transkrip → Git, sintesis → memori + Mind Map.";
-            muatPeta(); muatDebat();
+            } catch (e) { console.error(e); }
         }
-    }, 2500);
-}
 
-function renderTranskrip(d) {
-    $("debat-transkrip-box").style.display = "block";
-    $("debat-transkrip").innerHTML = `<div style="margin-bottom:8px;"><b>${esc(d.topik)}</b></div>` +
-        (d.transkrip || []).map(t => `<div class="bubble bubble-debat" style="margin-bottom:6px;"><b>[${esc(t.nama)} — ronde ${t.ronde}]</b><br>${esc(t.teks)}</div>`).join("") +
-        (d.sintesis ? `<div class="bubble" style="border:1px solid var(--biru); margin-top:8px;"><b>🧬 SINTESIS AKHIR</b><br>${esc(d.sintesis)}</div>` : "");
-}
-
-async function bukaDebat(id) {
-    bukaTab("tab-debat", document.querySelector('[data-tab="tab-debat"]'));
-    renderTranskrip(await (await fetch("/api/debat/status/?id=" + id)).json());
-}
-
-/* ================= KARAOKE TTS ================= */
-let karAudio = null;
-
-async function speak(btn) {
-    const teks = btn.dataset.teks;
-    btn.disabled = true; btn.textContent = "⏳...";
-    try {
-        const res = await fetch("/api/suara/karaoke/", { method: "POST", headers: {"Content-Type":"application/json"},
-            body: JSON.stringify({ teks, bahasa: "id" }) });
-        const data = await res.json();
-        if (!res.ok) throw new Error(data.error || "TTS gagal");
-        tampilkanKaraoke(data);
-    } catch (e) { alert("Karaoke TTS: " + e.message); }
-    btn.disabled = false; btn.textContent = "🔊 Dengarkan";
-}
-
-function tampilkanKaraoke({ audio_b64, timeline }) {
-    const kar = $("karaoke");
-    kar.style.display = "block";
-    $("kar-sub").innerHTML = timeline.map((t, i) => `<span class="kar-line" id="kl-${i}">${esc(t.teks)}</span>`).join(" ");
-    karStop();
-    karAudio = $("kar-audio");
-    karAudio.src = "data:audio/wav;base64," + audio_b64;
-    karAudio.ontimeupdate = () => {
-        const t = karAudio.currentTime;
-        let aktif = -1;
-        timeline.forEach((seg, i) => {
-            const el = $("kl-" + i);
-            if (t >= seg.mulai && t < seg.selesai) { el.className = "kar-line aktif"; aktif = i; }
-            else if (t >= seg.selesai) el.className = "kar-line selesai";
-            else el.className = "kar-line";
-        });
-        $("kar-bar").style.width = (t / (timeline[timeline.length - 1].selesai || 1) * 100) + "%";
-        const akt = aktif >= 0 ? $("kl-" + aktif) : null;
-        if (akt) akt.scrollIntoView({ block: "nearest", behavior: "smooth" });
-    };
-    karAudio.play().catch(() => {});
-}
-
-function karPlay() { if (karAudio) { if (!karAudio.src) return; karAudio.play(); } }
-function karPause() { if (karAudio) karAudio.pause(); }
-function karStop() {
-    if (karAudio) { karAudio.pause(); karAudio.currentTime = 0; }
-    document.querySelectorAll(".kar-line").forEach(el => el.className = "kar-line");
-    $("kar-bar").style.width = "0%";
-}
-function karTutup() { karStop(); $("karaoke").style.display = "none"; }
-
-/* ================= I18N & TEMA ================= */
-const SIFO_I18N = {
-    en: {
-        "nav.chat": "Chat", "nav.peta": "Mind Map", "nav.skill": "Skills",
-        "nav.debat": "AI Debate", "nav.berkas": "Files", "nav.terminal": "Terminal", "nav.help": "Help",
-        "chat.kirim": "Send", "chat.placeholder": "Ask anything, or hold \U0001F3A4 to speak...",
-        "chat.petakecil": "Live Mind Map", "umum.refresh": "Refresh",
-        "peta.hint": "Click a node to read its note \u2022 node size = relation weight",
-        "skill.simpan": "Save (auto Git commit)", "skill.jalankan": "Run",
-        "debat.mulai": "Start Debate",
-        "umum.shutdown": "Stop all SIFO services (web + LiteLLM + SIFO-launched Ollama)",
-        "help.intro": "Everything runs locally at 127.0.0.1:7779. Full guide: README.md and HELP.md."
-    },
-    id: {
-        "nav.chat": "Chat", "nav.peta": "Peta Pikiran", "nav.skill": "Skills",
-        "nav.debat": "Debat AI", "nav.berkas": "Berkas", "nav.terminal": "Terminal", "nav.help": "Bantuan",
-        "chat.kirim": "Kirim", "chat.placeholder": "Tanya apa saja, atau tahan \U0001F3A4 untuk bicara...",
-        "chat.petakecil": "Mind Map Langsung", "umum.refresh": "Refresh",
-        "peta.hint": "Klik node untuk membaca catatannya \u2022 ukuran node = bobot relasi",
-        "skill.simpan": "Simpan (auto Git commit)", "skill.jalankan": "Jalankan",
-        "debat.mulai": "Mulai Debat",
-        "umum.shutdown": "Matikan semua layanan SIFO (web + LiteLLM + Ollama milik SIFO)",
-        "help.intro": "Semua fitur berjalan lokal di 127.0.0.1:7779. Panduan lengkap ada di README.md dan HELP.md."
-    }
-};
-
-function bahasaAktif() {
-    return localStorage.getItem("sifo_lang") || "id";
-}
-
-function terapkanBahasa() {
-    const lang = bahasaAktif();
-    const dict = SIFO_I18N[lang] || SIFO_I18N.id;
-    document.querySelectorAll("[data-i18n]").forEach(el => {
-        const k = el.getAttribute("data-i18n");
-        if (dict[k] !== undefined) el.textContent = dict[k];
-    });
-    document.querySelectorAll("[data-i18n-ph]").forEach(el => {
-        const k = el.getAttribute("data-i18n-ph");
-        if (dict[k] !== undefined) el.placeholder = dict[k];
-    });
-    document.querySelectorAll("[data-i18n-title]").forEach(el => {
-        const k = el.getAttribute("data-i18n-title");
-        if (dict[k] !== undefined) el.title = dict[k];
-    });
-    const b = $("btn-bahasa");
-    if (b) b.textContent = lang === "id" ? "\U0001F310 ID" : "\U0001F310 EN";
-    document.documentElement.lang = (lang === "id") ? "id" : "en";
-}
-
-function toggleBahasa() {
-    localStorage.setItem("sifo_lang", bahasaAktif() === "id" ? "en" : "id");
-    terapkanBahasa();
-}
-
-function toggleTema() {
-    const skrg = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    document.documentElement.dataset.theme = skrg;
-    localStorage.setItem("sifo_theme", skrg);
-    const b = $("btn-tema");
-    if (b) b.textContent = skrg === "light" ? "\U0001F319" : "\u2600\uFE0F";
-    networkKecil = null; networkBesar = null;
-    muatPeta();
-}
-
-async function matikanSemua() {
-    const id = bahasaAktif() === "id";
-    const tanya = id
-        ? "Matikan SEMUA layanan SIFO (web, LiteLLM, dan Ollama milik SIFO)?\nHalaman akan mati juga. / Stop ALL SIFO services? This page will stop too."
-        : "Stop ALL SIFO services (web, LiteLLM, and SIFO-owned Ollama)?\nThis page will stop too. / Matikan semua layanan SIFO? Halaman ini ikut mati.";
-    if (!confirm(tanya)) return;
-    let pesan = id ? "Server dimatikan. / Server stopped." : "Server stopped. / Server dimatikan.";
-    try {
-        const r = await fetch("/api/shutdown/", { method: "POST" });
-        const d = await r.json().catch(() => ({}));
-        if (d && d.detail) pesan = d.detail;
-    } catch (e) {
-        pesan = id
-            ? "Server dimatikan. / Server stopped."
-            : "Server stopped. / Server dimatikan.";
-    }
-    alert(pesan);
-}
-
-(function initTemaBahasa() {
-    const tema = localStorage.getItem("sifo_theme") || "dark";
-    document.documentElement.dataset.theme = tema;
-    const b = $("btn-tema");
-    if (b) b.textContent = tema === "light" ? "\U0001F319" : "\u2600\uFE0F";
-    terapkanBahasa();
-})();
-
-/* ================= INIT ================= */
-(async function initBadge() {
-    try {
-        const s = await (await fetch("/api/suara/status/")).json();
-        const ttsOk = Object.values(s.tts || {}).some(Boolean);
-        $("badge-suara").textContent = `🎧 suara ${s.mode} | TTS ${ttsOk ? "✓" : "✗"} | STT ${s.stt ? "✓" : "✗"}`;
-        $("badge-suara").classList.toggle("on", ttsOk && s.stt);
-    } catch (e) {}
-    try {
-        const s = await (await fetch("/api/skill/")).json();
-        $("mode-cli").textContent = "mode CLI: " + (s.cli_mode || "restricted");
-    } catch (e) {}
-})();
-
-muatKonfig();
-muatPeta();
-</script>
-
-<div id="karaoke" style="display:none; position:fixed; left:50%; transform:translateX(-50%); bottom:18px; width:640px; max-width:92vw; background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:14px; box-shadow:0 12px 40px rgba(0,0,0,.6); z-index:99;">
-    <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
-        <b style="font-size:0.85rem;">🎵 Karaoke TTS</b>
-        <span style="flex:1"></span>
-        <button class="mini" id="kar-play" onclick="karPlay()">▶</button>
-        <button class="mini" id="kar-pause" onclick="karPause()">⏸</button>
-        <button class="mini" id="kar-stop" onclick="karStop()">⏹</button>
-        <button class="mini" onclick="karTutup()">✕</button>
-    </div>
-    <div id="kar-sub" style="background:#060b16; border:1px solid var(--line); border-radius:10px; padding:12px; font-size:1.05rem; line-height:1.9; text-align:center; max-height:130px; overflow-y:auto;"></div>
-    <div style="margin-top:6px; height:4px; background:var(--line); border-radius:2px;">
-        <div id="kar-bar" style="height:100%; width:0%; background:var(--cyan); border-radius:2px;"></div>
-    </div>
-</div>
-<audio id="kar-audio"></audio>
+        async function playTTS(text) {
+            const res = await fetch('/api/suara/karaoke/', {
+                method: 'POST',
+                headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({teks: text, bahasa: 'id'})
+            });
+            const data = await res.json();
+            if (data.audio_b64) {
+                const audio = new Audio("data:audio/wav;base64," + data.audio_b64);
+                audio.play();
+            }
+        }
+    </script>
 </body>
 </html>

@@ -4,28 +4,27 @@ Package manager: apt
 Hit:1 http://deb.debian.org/debian forky InRelease
 Hit:2 http://deb.xanmod.org forky InRelease
 Hit:3 http://deb.debian.org/debian forky-updates InRelease
-Ign:4 https://pkgs.tailscale.com/stable/debian forky InRelease
-Hit:5 http://security.debian.org/debian-security forky-security/updates InRelease
-Hit:6 http://deb-multimedia.org forky InRelease
-Hit:7 https://xlibre-deb.github.io/debian forky InRelease
-Hit:8 http://ppa.launchpad.net/kxstudio-debian/libs/ubuntu focal InRelease
-Hit:9 https://liquorix.net/debian forky InRelease
+Hit:4 http://security.debian.org/debian-security forky-security/updates InRelease
+Hit:5 https://liquorix.net/debian forky InRelease
+Hit:6 https://pkgs.netbird.io/debian stable InRelease
+Hit:7 http://ppa.launchpad.net/kxstudio-debian/libs/ubuntu focal InRelease
+Hit:8 https://xlibre-deb.github.io/debian forky InRelease
+Get:9 https://pkgs.tailscale.com/stable/debian forky InRelease
 Hit:10 http://ppa.launchpad.net/kxstudio-debian/plugins/ubuntu focal InRelease
 Hit:11 https://repo.sparkylinux.org core InRelease
-Hit:12 https://pkgs.netbird.io/debian stable InRelease
-Hit:13 http://ppa.launchpad.net/kxstudio-debian/apps/ubuntu focal InRelease
+Hit:12 http://ppa.launchpad.net/kxstudio-debian/apps/ubuntu focal InRelease
+Hit:13 http://deb-multimedia.org forky InRelease
 Hit:14 https://repo.sparkylinux.org tiamat InRelease
-Get:15 https://ppa.launchpadcontent.net/apt-fast/stable/ubuntu focal InRelease [18.3 kB]
-Hit:16 http://ppa.launchpad.net/kxstudio-debian/kxstudio/ubuntu focal InRelease
-Hit:17 https://wayscriber.com/apt stable InRelease
-Hit:18 http://ppa.launchpad.net/kxstudio-debian/libs/ubuntu bionic InRelease
-Get:4 https://pkgs.tailscale.com/stable/debian forky InRelease
-Hit:19 http://ppa.launchpad.net/kxstudio-debian/music/ubuntu bionic InRelease
-Hit:20 http://ppa.launchpad.net/kxstudio-debian/plugins/ubuntu bionic InRelease
-Get:21 https://mega.nz/linux/repo/Debian_13 ./ InRelease [2,959 B]
+Hit:15 https://wayscriber.com/apt stable InRelease
+Get:16 https://ppa.launchpadcontent.net/apt-fast/stable/ubuntu focal InRelease [18.3 kB]
+Get:17 https://mega.nz/linux/repo/Debian_13 ./ InRelease [2,959 B]
+Hit:18 http://ppa.launchpad.net/kxstudio-debian/kxstudio/ubuntu focal InRelease
+Hit:19 http://ppa.launchpad.net/kxstudio-debian/libs/ubuntu bionic InRelease
+Hit:20 http://ppa.launchpad.net/kxstudio-debian/music/ubuntu bionic InRelease
+Hit:21 http://ppa.launchpad.net/kxstudio-debian/plugins/ubuntu bionic InRelease
 Hit:22 http://ppa.launchpad.net/kxstudio-debian/apps/ubuntu bionic InRelease
 Hit:23 http://ppa.launchpad.net/kxstudio-debian/kxstudio/ubuntu bionic InRelease
-Fetched 27.9 kB in 3s (9,310 B/s)
+Fetched 27.9 kB in 4s (6,752 B/s)
 Reading package lists...
 Reading package lists...
 Building dependency tree...
@@ -47,7 +46,7 @@ build-essential is already the newest version (12.12).
 python3-dev is already the newest version (3.14.8-1).
 ca-certificates is already the newest version (20261123).
 Solving dependencies...
-0 upgraded, 0 newly installed, 0 to remove and 88 not upgraded.
+0 upgraded, 0 newly installed, 0 to remove and 87 not upgraded.
 [OK] base packages installed
 [2/9] Ollama runtime
 [OK] Ollama already installed: ollama version is 0.40.18
@@ -78,13 +77,7 @@ Backup & restore / cadangkan & pulihkan: python3 sistem_tool.py backup | restore
 [4/9] Virtual environment & Python libraries
 [OK] venv + libraries ready
 [5/9] Ollama models (unavailable ones are skipped)
-[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
-pulling 3793e1e6e226: 100% ▕██████████████████▏ 1.1 GB                         [K
-pulling 4d28ca14dedc: 100% ▕██████████████████▏  10 KB                         [K
-pulling 98188204c6f2: 100% ▕██████████████████▏   81 B                         [K
-pulling 81e72b4beedc: 100% ▕██████████████████▏  217 B                         [K
-verifying sha256 digest [K
-writing manifest ⠋ [K[?25h[?2026l[?2026h[?25l[A[A[A[A[A[A[1Gpulling manifest [K
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
 pulling 3793e1e6e226: 100% ▕██████████████████▏ 1.1 GB                         [K
 pulling 4d28ca14dedc: 100% ▕██████████████████▏  10 KB                         [K
 pulling 98188204c6f2: 100% ▕██████████████████▏   81 B                         [K
@@ -94,13 +87,13 @@ writing manifest [K
 removing unused layers [K
 success [K[?25h[?2026l
 [OK] lfm3:latest
-[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K[?25h[?2026l
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K[?25h[?2026l
 Error: pull model manifest: file does not exist
   (skipping lfm3-fast:latest)
-[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K[?25h[?2026l
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K[?25h[?2026l
 Error: pull model manifest: file does not exist
   (skipping lfm3-nothink:latest)
-[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
 pulling 116827017575: 100% ▕██████████████████▏ 1.6 GB                         [K
 pulling 0a951549a731: 100% ▕██████████████████▏ 7.1 KB                         [K
 pulling 8dec0717e5ab: 100% ▕██████████████████▏   93 B                         [K
@@ -141,7 +134,7 @@ writing manifest [K
 removing unused layers [K
 success [K[?25h[?2026l
 [OK] hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS
-[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
 pulling 970aa74c0a90: 100% ▕██████████████████▏ 274 MB                         [K
 pulling c71d239df917: 100% ▕██████████████████▏  11 KB                         [K
 pulling ce4a164fc046: 100% ▕██████████████████▏   17 B                         [K
@@ -158,4 +151,33 @@ success [K[?25h[?2026l
 SyntaxError: invalid syntax
 [!!] voice model download partially failed (see install.log) — TTS/STT can be re-downloaded later
 [7/9] LiteLLM proxy (multi-model failover)
-ERROR: Operation cancelled by user
+[OK] litellm installed
+[8/9] Systemd services (web & litellm)
+Creating sifo-super-chat.service...
+Creating sifo-litellm.service...
+[OK] systemd services ready (sifo-super-chat & sifo-litellm)
+[9/9] DB migration, sample skills, desktop shortcut
+12 objects imported automatically (use -v 2 for details).
+
+skill contoh: 5
+[OK] database migrated & sample skills created
+   ____  ___ ___________   ____  ____  __    ___  ____
+  / ___|/ _ \__  / ____| |  _ \|  _ \/  \  / _ \/ ___|
+  \___ \ (_) |/ /|  _|   | |_) | |_) / _ \ | | | \___ \
+   ___) \__, / / | |___  |  _ <|  __/ ___ \| |_| |___) |
+  |____/  /_//_/ |_____| |_| \_\_| /_/   \_\___/|____/
+        Desktop Shortcut  •  /root/.local/share/applications/sifo-super-chat.desktop
+
+[SIFO] Installing SIFO Super Chat desktop shortcut...
+[OK] SVG icon: /root/.local/share/icons/hicolor/scalable/apps/sifo-super-chat.svg
+[OK] PNG icons 16-256px generated (when a converter is available)
+[OK] shortcut: /root/.local/share/applications/sifo-super-chat.desktop
+[OK] menu & icon caches refreshed
+
+[OK] Shortcut installed: find "SIFO Super Chat" in your application menu
+[SIFO] (KDE/GNOME/MATE/Cinnamon/XFCE/LXQt/Budgie — freedesktop standard)
+[OK] "SIFO Super Chat" shortcut is in your application menu
+==============================================================
+ SIFO SUPER CHAT IS READY! / SIFO SUPER CHAT SIAP!
+Membuat shortcut aplikasi...
+Shortcut berhasil dibuat!
