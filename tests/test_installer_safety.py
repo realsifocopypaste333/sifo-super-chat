@@ -131,6 +131,25 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
 
+    def test_installer_forces_vulkan_igpu_and_requested_memory_limits(self):
+        required = [
+            'Environment="OLLAMA_VULKAN=1"',
+            'Environment="OLLAMA_IGPU_ENABLE=1"',
+            'Environment="GGML_VK_VISIBLE_DEVICES="',
+            'Environment="OLLAMA_HOST=0.0.0.0:11434"',
+            'Environment="OLLAMA_CONTEXT_LENGTH=262144"',
+            'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"',
+            'Environment="OLLAMA_FLASH_ATTENTION=1"',
+            "MemoryHigh=3300M",
+            "MemoryMax=6500M",
+            "MemorySwapMax=6144M",
+            "OOMScoreAdjust=500",
+        ]
+        for item in required:
+            with self.subTest(item=item):
+                self.assertIn(item, source)
+        self.assertNotIn('Environment="OLLAMA_VULKAN=0"', source)
+
 
 if __name__ == "__main__":
     unittest.main()
