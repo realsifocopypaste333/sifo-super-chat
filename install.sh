@@ -1,7 +1,7 @@
 #!/bin/bash
 set -Eeuo pipefail
-LC="id"
 SIFO_LANG="${SIFO_LANG-}"
+LC="${SIFO_LANG:-id}"
 NO_COLOR="${NO_COLOR:-}"
 # Accessible terminal theme. Respect redirected output and NO_COLOR.
 if [ -t 1 ] && [ -z "$NO_COLOR" ]; then
@@ -125,6 +125,7 @@ else
 fi
 printf '%b\n' "$C_CYAN$C_BOLD   🦉 SIFO SUPER CHAT$C_RESET" "$C_DIM  $TAGLINE$C_RESET"
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
+export SIFO_LANG="$LC"
 animate_intro
 
 # Smart Detection
