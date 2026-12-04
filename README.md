@@ -234,7 +234,7 @@ The current workspace has ten destinations in the sidebar:
 9. **Voice Studio** — check voice service status and generate/play TTS audio.
 10. **Pengaturan** — UI Customizer, one custom OpenAI-compatible endpoint (staff only) and Django Admin link.
 
-The top bar language control selects **voice/dictation language (ID/EN)**, not interface translation. Use the UI Customizer for dark/light theme, accent color, density, sidebar width and reduced motion. Preferences are stored in the current browser, not in the user account.
+The top bar language control selects **voice/dictation language (ID/EN)**, not interface translation. Use the UI Customizer for dark/light theme, accent color, density, sidebar layout and reduced motion. **Advanced Layout & Visibility** lets you hide/show individual buttons, input fields, panels, cards and navigation items, with search and a show-all action. Preferences are stored in the current browser, not in the user account.
 ## 9. Voice: STT, TTS, Karaoke / Suara
 
 - **STT (offline-capable)** — click 🎤, speak, stop; the recording is transcribed by faster-whisper (Indonesian/English) and sent as your message. Local model assets and dependencies must be installed.
