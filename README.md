@@ -31,7 +31,7 @@ sudo systemctl start sifo-super-chat
 Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis ke database selama pemulihan.  Git lokal bukan backup off-site. Backup seluruh direktori `vaults/` atau push repository vault ke remote privat secara terpisah. Instalasi manual harus mengisi `LITELLM_API_KEY` di `.env`; installer otomatis membuat key privat dan mengonfigurasi `sifo-litellm.service`.
 
 
-**Self-Improving Local-First Super Chat** — a local AI platform: multi-AI debates, karaoke TTS subtitles, offline STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a self-evolving mind map, and a responsive dark/light web UI with Indonesian/English voice input and speech output.
+**Self-Improving Local-First Super Chat** — a local AI platform: multi-AI debates, Piper TTS with configurable voice profiles, faster-whisper STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a growing knowledge map, and a responsive dark/light web UI.
 
 > 📄 Documentation license: **CC BY-SA 4.0** (see [LICENSE.md](LICENSE.md)). Third-party components keep their own licenses ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
@@ -74,7 +74,7 @@ SIFO Super Chat is a **local-first AI platform** that runs on your own GNU/Linux
 
 - an **Ollama**-powered chat assistant with long-term memory (SQLite + sqlite-vec) and web search,
 - **multi-AI debates** where several models argue a topic and the conclusions are saved as new knowledge,
-- **offline-capable voice** (when local models are installed): speech-to-text (faster-whisper) and text-to-speech (Piper) in **Indonesian and English**, with a **karaoke-style subtitle player**,
+- **offline-capable voice** (when local models are installed): Piper TTS with multiple configurable voice profiles and faster-whisper STT; additional Piper language codes can be registered,
 - an **agent-style skill engine** stored in Git and SQLite with pipeline orchestration,
 - a **GNU/Linux terminal** inside the web UI,
 - versioned **file management**, and a **self-evolving mind map** of everything it learns.
@@ -380,7 +380,7 @@ SIFO Super Chat adalah **platform AI yang berjalan sepenuhnya di mesin lokal (lo
 
 - asisten chat berbasis **Ollama** dengan memori jangka panjang (SQLite + sqlite-vec) dan pencarian web,
 - **debat multi-AI** — beberapa model berdebat satu topik, kesimpulannya disimpan sebagai pengetahuan baru,
-- **suara yang dapat berjalan offline jika model lokal tersedia**: speech-to-text (faster-whisper) dan text-to-speech (Piper) dalam **bahasa Indonesia dan Inggris**, lengkap dengan **pemutar subtitle gaya karaoke**,
+- **suara offline-capable** jika model lokal tersedia: Piper TTS dengan beberapa profil suara yang dapat dikustomisasi dan faster-whisper STT; kode bahasa Piper tambahan dapat didaftarkan,
 - **mesin skill bergaya agen** yang tersimpan di Git dan SQLite dengan orkestrasi pipeline,
 - **terminal GNU/Linux** di dalam web UI,
 - **manajemen berkas** berversi, dan **peta pikiran (mind map) yang berkembang sendiri** dari semua yang dipelajari.
@@ -393,7 +393,7 @@ Semua yang dipelajari di-commit ke **repositori Git** (`vaults/`) dan diindeks d
 |------|-----------|
 | 💬 Chat | Multi-provider (Ollama, proxy LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, satu endpoint OpenAI-compatible custom), konteks multi-giliran selama sesi halaman, alat pencarian web otomatis, self-learning ke SQLite+Git |
 | 🤝 Debat AI | 2–N model berdebat per ronde, progres langsung, transkrip → Git, sintesis → memori + Mind Map |
-| 🎧 Suara | STT offline (tombol mikrofon), TTS offline dengan **subtitle karaoke** (play/pause/stop, sorot per segmen) |
+| 🎧 Suara | Piper TTS dengan katalog profil kustom, preview dan sorotan karaoke; faster-whisper STT dengan pengaturan model/device/precision melalui .env |
 | 🧩 Skill | 4 tipe skill (shell/python/prompt/pipeline), file JSON berversi Git, riwayat eksekusi di SQLite, skill contoh |
 | ⌨️ Terminal | Perintah GNU/Linux sungguhan dari browser, pengaman perintah destruktif (mode restricted) |
 | 📁 Berkas | Pilih berkas untuk unggah, pratinjau teks dan unduh; default hingga 200 MB, commit Git otomatis |
@@ -605,7 +605,7 @@ Lihat ringkasan skrip di atas. Installer menerima --lang=id|en; uninstaller mene
 Ringkasan cepat:
 
 ```bash
-bash install.sh                    # pilih bahasa di awal, penuh animasi, log ke install.log
+sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]
 bash sifo-ctl.sh start|stop|restart|status|foreground|open
 bash sifo-ctl.sh foreground        # web ditutup (Ctrl+C) -> SEMUA layanan ikut mati
 bash sifo-desktop.sh               # pasang shortcut menu aplikasi (--remove / --status)
