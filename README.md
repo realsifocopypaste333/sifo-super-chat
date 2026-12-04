@@ -559,7 +559,7 @@ Installer menulis override Ollama persis ini (dioptimalkan untuk mesin iGPU kela
 
 ## 16. Keamanan & privasi
 
-Berjalan hanya di `127.0.0.1` secara default. Provider cloud hanya menerima teks yang dikirim ke mereka; embedding dan suara berjalan lokal. Terminal permukaan berisiko tertinggi: biarkan `CLI_MODE=restricted`. Jangan paparkan ke internet publik tanpa autentikasi + HTTPS.
+Akses web dilindungi login Django; installer dapat mengonfigurasi akses LAN. Namun ini masih workspace bersama: knowledge base, berkas, provider/model aktif, dan proses layanan belum dipisahkan per akun. Gunakan hanya pada jaringan tepercaya dan pasang reverse proxy HTTPS (misalnya Nginx) sebelum dipakai melalui Wi-Fi yang tidak tepercaya atau internet. Provider cloud menerima teks yang dikirim ke layanan mereka; embedding dan suara tetap lokal. Terminal adalah permukaan berisiko tinggi: biarkan `CLI_MODE=restricted`.
 
 ## 17. Lisensi
 
@@ -606,3 +606,16 @@ bash uninstaller.sh [--ya]         # copot HANYA SIFO — Ollama & LiteLLM tetap
 - `sifo-ctl.sh stop` **tidak pernah** menghentikan Ollama milik systemd/kamu — hanya yang diluncurkan SIFO sendiri.
 - Shortcut "SIFO Super Chat" muncul di menu aplikasi KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, dan Budgie, lengkap dengan aksi **Matikan Semua Layanan** dan **Status Layanan**.
 - `uninstaller.sh` menghapus unit `sifo-super-chat.service` & `sifo-litellm.service`, shortcut + ikon, lalu (setelah konfirmasi) folder proyek. Ollama & LiteLLM tidak disentuh sama sekali.
+
+
+## 20. Menambahkan AI API lain dari Web UI
+
+Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). SIFO mendukung endpoint **OpenAI Chat Completions-compatible**, sehingga dapat dipakai dengan layanan seperti vLLM, LM Studio, llama.cpp server, LocalAI, gateway internal, dan layanan hosted yang menyediakan format API tersebut.
+
+1. Isi nama layanan untuk label di UI.
+2. Masukkan Base URL, misalnya `https://api.example.com/v1` atau `http://127.0.0.1:1234/v1`.
+3. Masukkan Model ID persis seperti yang dikenali server.
+4. Masukkan API key jika diperlukan. Kosongkan untuk mempertahankan key yang sudah tersimpan atau untuk server lokal tanpa autentikasi.
+5. Klik **Simpan & aktifkan API**, lalu **Tes koneksi**. Tes mengirim satu prompt sangat singkat ke model yang dipilih.
+
+API key disimpan di file `.env` dengan izin `0600`; endpoint GET tidak pernah mengembalikan key. Gunakan HTTPS untuk endpoint publik. HTTP hanya diizinkan untuk localhost atau alamat IP private/loopback. Endpoint harus mendukung `POST /chat/completions`; protokol native yang tidak kompatibel dengan OpenAI tidak otomatis didukung oleh konfigurasi custom ini. Provider bawaan Anthropic dan Gemini tetap menggunakan adapter native masing-masing.
