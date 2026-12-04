@@ -93,3 +93,18 @@ python manage.py sifo_orchestrator status
 - Audited all 39 URL routes against view definitions and scanned literal UI API calls; no missing view registrations were found. Two URL matches contain query-string suffixes and correctly map to the registered base routes.
 - JavaScript syntax check after substituting Django's staff placeholder: PASS.
 - Full CI for the latest code is still running; browser end-to-end tests and real provider connectivity tests require a deployed SIFO instance and valid endpoint credentials.
+
+
+## Documentation, UX and deployment consistency — 2026-12-05
+
+- Rewrote `HELP.md` to describe the actual Django workspace, current navigation and current control behavior rather than prototype-only controls.
+- Added `docs/UI-UX-GUIDE.md` with the current design system, navigation, keyboard behavior, accessibility baseline and explicitly unfinished UX milestones.
+- Added `docs/PROVIDER-CONFIGURATION.md`, `docs/RELEASE-CHECKLIST.md` and an Nginx HTTPS example.
+- Corrected README claims: the ID/EN selector controls voice language, not UI translation; chat history is page-session memory rather than a saved per-user archive; the current Mind Map page is a concept list rather than a spatial graph; skills page is browse/run, not a full visual editor; file page does not expose drag-and-drop or delete controls; only one custom endpoint can be configured.
+- Fixed custom provider `.env` serialization to write actual newline-separated entries and strengthened the regression test to reject literal backslash-n serialization.
+- Added optional secure session/CSRF cookie settings for a trusted HTTPS reverse proxy. The proxy must overwrite `X-Forwarded-Proto`; documented `SIFO_HTTPS_COOKIES`, `SIFO_TRUST_PROXY_HTTPS`, CSRF origin configuration and Nginx sample.
+- Changed both shipped Ollama profiles to bind `127.0.0.1:11434` and removed wildcard `OLLAMA_ORIGINS=*`. Changed the client default to explicit IPv4 loopback. Added profile regression tests.
+- Corrected LAN worker documentation to match installer: one Gunicorn worker with eight request threads.
+- Improved UI accessibility: navigation control semantics, current-page announcement, Escape close for mobile navigation, and keyboard focus containment in the customizer.
+- Static audit on the current UI: 88 unique HTML IDs with no duplicates; 76 static JavaScript ID references with no missing targets; JavaScript syntax PASS after Django placeholder substitution; 39 URL patterns resolve to defined views; 27 literal UI API paths match registered routes.
+- README relative-link check: PASS. These static checks do not replace browser end-to-end, screen-reader, Debian host, provider and security tests.
