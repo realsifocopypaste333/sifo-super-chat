@@ -67,6 +67,7 @@ def _local_or_staff_required(view):
 
 
 @require_POST
+@_local_or_staff_required
 def api_chat(request):
     data = _json_body(request)
     if data is None:
@@ -91,6 +92,7 @@ def api_chat(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_peta(request):
     db = get_db()
     try:
@@ -157,6 +159,7 @@ def api_tambah(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_git_log(request):
     try:
         res = subprocess.run(
@@ -170,6 +173,7 @@ def api_git_log(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_catatan(request):
     judul = (request.GET.get("judul") or "").strip()
     if not judul:
@@ -195,6 +199,7 @@ def api_catatan(request):
     })
 
 
+@_local_or_staff_required
 def api_konfig(request):
     if request.method == "POST":
         data = _json_body(request)
@@ -211,6 +216,7 @@ def api_konfig(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_models(request):
     """Daftar provider/model untuk dropdown UI."""
     provider, model = konfig_aktif()
@@ -221,6 +227,7 @@ def api_models(request):
 
 
 @require_POST
+@_local_or_staff_required
 def api_set_model(request):
     data = _json_body(request)
     if data is None:
@@ -239,6 +246,7 @@ def api_set_model(request):
 # ===================== SKILLS & ORKESTRASI =====================
 
 @require_GET
+@_local_or_staff_required
 def api_skill(request):
     return JsonResponse({
         "skills": skill_engine.daftar_skill(),
@@ -293,6 +301,7 @@ def api_skill_sync(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_skill_log(request):
     return JsonResponse({"runs": skill_engine.riwayat_run(request.GET.get("nama"))})
 
@@ -307,11 +316,13 @@ def api_skill_contoh(request):
 # ===================== DEBAT MULTI-AI =====================
 
 @require_GET
+@_local_or_staff_required
 def api_debat_otak(request):
     return JsonResponse({"otak": debat_engine.daftar_otak_tersedia()})
 
 
 @require_POST
+@_local_or_staff_required
 def api_debat_mulai(request):
     data = _json_body(request)
     if data is None:
@@ -327,11 +338,13 @@ def api_debat_mulai(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_debat_status(request):
     return JsonResponse(debat_engine.status_debat(request.GET.get("id", "")))
 
 
 @require_GET
+@_local_or_staff_required
 def api_debat_riwayat(request):
     return JsonResponse({"debat": debat_engine.riwayat_debat()})
 
@@ -395,6 +408,7 @@ def api_ollama_show(request):
 # ===================== KARAOKE TTS =====================
 
 @require_POST
+@_local_or_staff_required
 def api_suara_karaoke(request):
     data = _json_body(request)
     if data is None or not (data.get("teks") or "").strip():
@@ -427,6 +441,7 @@ def api_cli(request):
 # ===================== BERKAS =====================
 
 @require_GET
+@_local_or_staff_required
 def api_file(request):
     return JsonResponse({"files": media_engine.daftar_file()})
 
@@ -447,6 +462,7 @@ def api_file_upload(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_file_download(request):
     try:
         id_berkas = int(request.GET.get("id", "0"))
@@ -462,6 +478,7 @@ def api_file_download(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_file_preview(request):
     try:
         id_berkas = int(request.GET.get("id", "0"))
@@ -486,11 +503,13 @@ def api_file_hapus(request):
 # ===================== SUARA (STT/TTS OFFLINE) =====================
 
 @require_GET
+@_local_or_staff_required
 def api_suara_status(request):
     return JsonResponse(media_engine.status_suara())
 
 
 @require_POST
+@_local_or_staff_required
 def api_suara_tts(request):
     data = _json_body(request)
     if data is None or not (data.get("teks") or "").strip():
@@ -507,6 +526,7 @@ def api_suara_tts(request):
 
 
 @require_POST
+@_local_or_staff_required
 def api_suara_stt(request):
     audio = request.FILES.get("audio")
     if not audio:
@@ -576,6 +596,7 @@ def api_shutdown(request):
 
 
 @require_GET
+@_local_or_staff_required
 def api_stats(request):
     db = get_db()
     try:
@@ -587,6 +608,7 @@ def api_stats(request):
     return JsonResponse({"catatan": catatan, "relasi": relasi, "repos": repos})
 
 @require_POST
+@_local_or_staff_required
 def api_chat_upload(request):
     """Terima pesan + file opsional, lalu teruskan riwayat terstruktur ke chat engine."""
     pesan = (request.POST.get("message") or "").strip()
