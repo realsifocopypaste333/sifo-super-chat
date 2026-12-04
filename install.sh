@@ -1,6 +1,9 @@
 #!/bin/bash
 set -Eeuo pipefail
 LC="id"
+SIFO_LANG="${SIFO_LANG:-id}"
+NO_COLOR="${NO_COLOR:-}"
+LC="id"
 SIFO_LANG="${SIFO_LANG-id}"
 NO_COLOR="${NO_COLOR-}"
 # Accessible terminal theme. Respect redirected output and NO_COLOR.
@@ -52,6 +55,8 @@ run_as_app_user() {
   if [ "$(id -un)" = "$RUN_USER" ]; then "$@"; else sudo -u "$RUN_USER" -- "$@"; fi
 }
 cd "$DIR"
+# Honor an explicit language flag even for early validation errors.
+for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
 
 for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
