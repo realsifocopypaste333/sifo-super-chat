@@ -18,6 +18,8 @@ if duplicates:
 id_set = set(ids)
 tts_ui_contract = [
     'id="audio-seek"',
+    'id="subtitle-text" type="hidden"',
+    'Menampilkan frasa yang sedang diucapkan saja',
     "let lang=$('tts-language').value||'id'",
     "let voiceId=$('tts-voice').value||''",
     "function stopKaraokePlayback(",
@@ -29,6 +31,8 @@ tts_ui_contract = [
 missing_tts_ui = [item for item in tts_ui_contract if item not in html and item not in js]
 if missing_tts_ui:
     raise SystemExit("TTS UI contract missing: " + ", ".join(missing_tts_ui))
+if '<textarea id="subtitle-text"' in html:
+    raise SystemExit("Full AI answer must not be exposed as an editable subtitle field.")
 if "subtitle-speed" in html:
     raise SystemExit("Remove independent subtitle speed: karaoke must follow actual audio time.")
 history_hide_contract = [
@@ -50,6 +54,7 @@ karaoke_single_line_contract = [
     "function renderKaraokeLine(",
     "display.clientWidth-30",
     "renderKaraokeLine(display,String(subtitleTimeline[index].teks||''),true)",
+    "renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.')",
     "subtitleTimeline.findIndex",
 ]
 missing_karaoke_single_line = [item for item in karaoke_single_line_contract if item not in html]
