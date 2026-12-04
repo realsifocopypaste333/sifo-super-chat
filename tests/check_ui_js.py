@@ -18,8 +18,8 @@ if duplicates:
 id_set = set(ids)
 tts_ui_contract = [
     'id="audio-seek"',
-    "const lang=$('tts-language').value||'id'",
-    "const voiceId=$('tts-voice').value||''",
+    "let lang=$('tts-language').value||'id'",
+    "let voiceId=$('tts-voice').value||''",
     "function stopKaraokePlayback(",
     "audioRequestId",
     "URL.revokeObjectURL(audioObjectUrl)",
