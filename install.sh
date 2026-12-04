@@ -43,11 +43,11 @@ done
 # Installer requires an interactive terminal because it configures LAN access and
 # creates the first administrator account. Fail clearly instead of hanging in CI.
 if [ ! -t 0 ]; then
-  echo "An interactive terminal is required. Run: sudo bash install.sh" >&2
+  error "An interactive terminal is required. Run: sudo bash install.sh"
   exit 2
 fi
 if [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then
-  echo "Run as root or install sudo first." >&2
+  error "Run as root or install sudo first."
   exit 2
 fi
 # Repair only the SIFO-owned sudoers fragment left by older broken installers.
@@ -57,11 +57,11 @@ if $SUDO test -f "$SUDOERS_FILE"; then
   if ! $SUDO visudo -cf "$SUDOERS_FILE" >/dev/null 2>&1; then
     $SUDO cp -a "$SUDOERS_FILE" "$SUDOERS_FILE.invalid-backup.$(date +%Y%m%d-%H%M%S)"
     $SUDO rm -f "$SUDOERS_FILE"
-    echo "The previous SIFO sudoers fragment was invalid and has been backed up. A validated replacement will be created."
+    warning "The previous SIFO sudoers fragment was invalid and has been backed up. A validated replacement will be created."
   fi
 fi
 if ! command -v apt-get >/dev/null 2>&1; then
-  echo "This installer supports Debian and Ubuntu systems using APT." >&2
+  error "This installer supports Debian and Ubuntu systems using APT."
   exit 2
 fi
 
@@ -93,14 +93,10 @@ step "01/06" "System scan and component detection"
 SKIP_OLLAMA="n"
 command -v ollama >/dev/null 2>&1 && SKIP_OLLAMA="y"
 if [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
-  command -v ollama >/dev/null 2>&1 || { echo "Ollama was not found. Remove --skip-ollama-install or install Ollama before continuing." >&2; exit 2; }
+  command -v ollama >/dev/null 2>&1 || { error "Ollama was not found. Remove --skip-ollama-install or install Ollama before continuing."; exit 2; }
   SKIP_OLLAMA="y"
 fi
-if [ "$LC" = "id" ]; then
-  read -r -p "Ollama is already installed. Reinstall it? [y/N]: " FULL
-else
-  printf '%b' "$C_PURPLE Ollama is already installed. Reinstall it? [y/N]: $C_RESET"; read -r FULL
-fi
+printf '%b' "$C_PURPLE Ollama is already installed. Reinstall it? [y/N]: $C_RESET"; read -r FULL
 [[ "${FULL:-n}" =~ ^[Yy]$ ]] && SKIP_OLLAMA="n"
 
 # Execution
@@ -244,7 +240,7 @@ if [ "$SKIP_VOICE_DOWNLOAD" = "0" ]; then
   printf '%b' "$C_PURPLE Download Piper voice models (Indonesian and English) plus Whisper Small (approximately 500 MB)? [y/N]: $C_RESET"; read -r DL_VOICE || DL_VOICE="n"
 fi
 if [[ "$DL_VOICE" =~ ^[Yy]$ ]]; then
-  run_as_app_user "$DIR/venv/bin/python3" - <<'PYVOICE' || echo "Voice model download failed. TTS/STT assets can be installed later."
+  run_as_app_user "$DIR/venv/bin/python3" - <<'PYVOICE' || warning "Voice model download failed. TTS/STT assets can be installed later."
 import os
 from huggingface_hub import hf_hub_download, snapshot_download
 root = os.path.join(os.getcwd(), "models")
