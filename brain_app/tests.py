@@ -3,14 +3,21 @@ import sqlite3
 import tempfile
 from pathlib import Path
 
-from django.test import Client, SimpleTestCase
+from django.contrib.auth import get_user_model
+from django.test import Client, TestCase, SimpleTestCase
 from django.urls import reverse
 
 from brain_app.skills import perintah_izinkan
 from brain_app.orchestrator import ensure_repo, atomic_write, commit_repo, create_sqlite_snapshot, run_git
 
 
-class ModelApiTests(SimpleTestCase):
+class ModelApiTests(TestCase):
+    def setUp(self):
+        user = get_user_model().objects.create_user(
+            username="api-admin", password="test-password-strong", is_staff=True
+        )
+        self.client.force_login(user)
+
     @patch("brain_app.views.konfig_aktif", return_value=("ollama", "qwen2.5:3b"))
     @patch("brain_app.views.daftar_provider", return_value=[{"id": "ollama", "label": "Ollama", "models": ["qwen2.5:3b"]}])
     def test_models_endpoint(self, _providers, _active):
@@ -38,6 +45,7 @@ class ModelApiTests(SimpleTestCase):
     @patch("brain_app.views.simpan_konfig", return_value={"provider": "ollama", "model": "qwen2.5:3b"})
     def test_set_model_requires_csrf(self, save_config):
         client = Client(enforce_csrf_checks=True)
+        client.force_login(get_user_model().objects.get(username="api-admin"))
         client.get(reverse("index"))
         response = client.post(
             reverse("api_set_model"),
