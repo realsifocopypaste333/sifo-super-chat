@@ -452,6 +452,44 @@ def api_ollama_show(request):
         return _bad(f"Gagal membaca detail model: {exc}", status=502)
     return JsonResponse(result)
 
+# ===================== VOICE PROFILE MANAGEMENT =====================
+
+@require_GET
+@_authenticated_api_required
+def api_suara_voices(request):
+    return JsonResponse({"voices": media_engine.daftar_voice(), "status": media_engine.status_suara()})
+
+
+@_staff_api_required
+@_authenticated_api_required
+@require_POST
+def api_suara_voice_save(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        voice = media_engine.simpan_voice_profile(data.get("label"), data.get("language"), data.get("path"))
+    except ValueError as exc:
+        return _bad(str(exc))
+    except RuntimeError as exc:
+        return _bad(str(exc), status=409)
+    return JsonResponse({"status": "ok", "voice": voice})
+
+
+@_staff_api_required
+@_authenticated_api_required
+@require_POST
+def api_suara_voice_delete(request):
+    data = _json_body(request)
+    if data is None or not isinstance(data.get("voice_id"), str):
+        return _bad("ID voice wajib diisi.")
+    try:
+        deleted = media_engine.hapus_voice_profile(data["voice_id"])
+    except ValueError as exc:
+        return _bad(str(exc))
+    return JsonResponse({"status": "ok" if deleted else "not_found"})
+
+
 # ===================== KARAOKE TTS =====================
 
 @require_POST
@@ -465,7 +503,7 @@ def api_suara_karaoke(request):
     if data.get("bahasa", "id") not in {"id", "en"}:
         return _bad("Bahasa suara harus id atau en.")
     try:
-        wav, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"))
+        wav, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"), data.get("voice_id"))
     except RuntimeError as e:
         return _bad(str(e), status=503)
     except ValueError as e:
@@ -577,7 +615,7 @@ def api_suara_tts(request):
     if data.get("bahasa", "id") not in {"id", "en"}:
         return _bad("Bahasa suara harus id atau en.")
     try:
-        wav = media_engine.tts_ke_wav(data["teks"], data.get("bahasa", "id"))
+        wav = media_engine.tts_ke_wav(data["teks"], data.get("bahasa", "id"), data.get("voice_id"))
     except RuntimeError as e:
         return _bad(str(e), status=503)
     except ValueError as e:
