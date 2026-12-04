@@ -56,9 +56,9 @@ class CustomProviderTests(SimpleTestCase):
             self.assertEqual(result["provider"], "custom_openai")
             self.assertEqual(stat.S_IMODE(env_file.stat().st_mode), 0o600)
             saved = env_file.read_text()
-            self.assertIn("SIFO_CUSTOM_API_KEY=test-secret\\n", saved)
-            self.assertTrue(saved.endswith("\\n"))
-            self.assertNotIn("\\\\nSIFO_CUSTOM_API", saved)
+            self.assertIn("SIFO_CUSTOM_API_KEY=test-secret\n", saved)
+            self.assertTrue(saved.endswith("\n"))
+            self.assertNotIn("\\nSIFO_CUSTOM_API", saved)
             self.assertNotIn("test-secret", str(providers.status_custom_provider()))
 
     def test_custom_provider_is_available_for_model_selection_without_api_key(self):
