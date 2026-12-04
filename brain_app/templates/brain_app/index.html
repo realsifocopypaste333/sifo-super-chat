@@ -144,7 +144,7 @@ function visibilityLabel(el){
  const id=el.id||'';
  if(id){const label=document.querySelector('label[for="'+CSS.escape(id)+'"]');if(label?.textContent.trim())return label.textContent.trim()}
  const aria=el.getAttribute('aria-label')||el.getAttribute('title');if(aria)return aria;
- const text=(el.innerText||el.textContent||'').trim().replace(/\\s+/g,' ').slice(0,70);if(text)return text;
+ const text=(el.innerText||el.textContent||'').trim().replace(/\s+/g,' ').slice(0,70);if(text)return text;
  if(el.matches('input,textarea,select'))return el.placeholder||el.name||el.type||el.tagName.toLowerCase();
  return el.classList.contains('card')?'Panel / kartu':el.classList.contains('field')?'Kolom / field':el.classList.contains('nav-label')?'Judul navigasi':el.className||el.tagName.toLowerCase();
 }
