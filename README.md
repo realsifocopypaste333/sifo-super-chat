@@ -140,7 +140,7 @@ cd sifo-super-chat
 sudo bash install.sh
 ```
 
-This repository branch is an active development branch; validate the release checklist before production use. The installer: detects your package manager → installs python3/git/curl → installs Ollama if missing → writes the **Ollama systemd override** (VULKAN, flash-attention, 256k context, memory guards) → creates the venv + Python deps → pulls the recommended Ollama models → downloads offline voice models (Piper ID/EN + Whisper small) → installs LiteLLM → creates and starts **`sifo-super-chat.service` (port 7779)** and **`sifo-litellm.service` (port 4000)** → runs migrations and seeds example skills.
+This branch is under active development; complete the release checklist before production use. The installer targets Debian/Ubuntu with APT, checks prerequisites, optionally installs Ollama and voice assets, preserves an existing .env and virtualenv, configures the LAN allowlist, creates SIFO systemd units, runs migrations and checks the web endpoint. It does not kill unknown processes bound to port 7779. Run sudo bash install.sh --help for options.
 
 Then open: **http://127.0.0.1:7779**
 
@@ -238,7 +238,15 @@ The top bar language control selects **voice/dictation language (ID/EN)**, not i
 
 - **STT (offline-capable)** — click 🎤, speak, stop; the recording is transcribed by faster-whisper (Indonesian/English) and sent as your message. Local model assets and dependencies must be installed.
 - **TTS (offline-capable)** — click **Dengarkan** on an AI answer. The text is synthesized with Piper and played; the currently spoken phrase is highlighted inside the chat response. This page does not currently provide a separate karaoke transport panel with play/pause/stop controls.
-- **Models** live in `models/` (gitignored). Remove them and the voice endpoints answer with clear "model missing" messages instead of crashing.
+- **Voice Studio** — administrators can add, update or remove named Piper voice profiles without editing Python. Copy a Piper .onnx file and its .onnx.json companion into models/, then register its relative path in Voice Studio. Removing a profile does not delete model files. Built-in Indonesian/English profiles cannot be deleted.
+- **STT** currently uses one faster-whisper model at models/faster-whisper-small; managing multiple STT model profiles is not implemented yet.
+- Missing voice assets are reported in Voice Studio; they are not silently downloaded on each request.
+
+## 9.1 Voice Studio: custom Piper profiles / Profil suara Piper kustom
+
+Administrators can register multiple Piper ONNX voices in Voice Studio. Copy the ONNX model and its .onnx.json companion into models/, then enter its relative path, display label and language. Save the same label again to update its profile. Removing a profile does not delete the model files. Built-in ID/EN profiles are protected. STT still uses one faster-whisper model; multiple STT model selection is not available yet.
+
+Admin API: GET /api/suara/voices/, POST /api/suara/voices/save/ and POST /api/suara/voices/delete/. Write actions require staff access and CSRF.
 
 ## 10. Multi-AI debate / Debat multi-AI
 
@@ -339,34 +347,27 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 
 ## 19. Service lifecycle, desktop shortcuts & uninstaller / Siklus layanan, shortcut desktop & uninstaller
 
-**EN** — Version 7 adds full service lifecycle control, all bilingual (ID/EN) with animated spinners and progress bars:
+**EN** — Installer and removal scripts use explicit, conservative behavior:
 
-- **Animated bilingual installer** — `bash install.sh` starts by asking your language (`[1] Bahasa Indonesia` / `[2] English`, or force it with `SIFO_LANG=en bash install.sh`), then shows an ASCII banner, spinners, and a `[####----]` progress bar while detailed output goes to `install.log`.
-- **`sifo-ctl.sh` service control** — `start | stop | restart | status | foreground | open`. Golden rule: `stop` only stops services **launched by SIFO itself** (flagged in `run/*.kita`); an Ollama owned by systemd or started by you is **never touched**.
-- **"Close web = everything stops"** — three ways:
-  1. `bash sifo-ctl.sh foreground` — web runs in front; the moment it exits (Ctrl+C), LiteLLM and SIFO-launched Ollama stop with it;
-  2. the **⏻ button** in the web UI header calls `POST /api/shutdown/`, which runs `sifo-ctl.sh stop` and then kills the web server (the endpoint only works when `SIFO_ALLOW_SHUTDOWN=1`, set by `sifo-ctl.sh` and the systemd units — safe by default);
-  3. the systemd web unit uses `--noreload` + `ExecStop=sifo-ctl.sh stop-deps` so stopping the web service takes the other services down with it.
-- **Desktop shortcuts** — `bash sifo-desktop.sh` installs a freedesktop-standard menu entry (`~/.local/share/applications/sifo-super-chat.desktop`) plus a gradient SVG icon and PNGs 16–256 px. Works on **KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, Budgie**. Includes desktop actions **Stop All Services** and **Service Status**. Remove with `--remove`, check with `--status`.
-- **Safe uninstaller** — `bash uninstaller.sh` (or `--ya` for non-interactive) removes **only SIFO**: the two `sifo-*.service` units, the desktop shortcut + icons, and (last step, with confirmation) the project folder. **Ollama and LiteLLM are never uninstalled** — the script only prints manual removal hints without running them.
+- **Installer** — sudo bash install.sh asks for language and LAN hostnames, backs up an existing .env, preserves an existing virtualenv, and asks before reinstalling Ollama or downloading optional voice models. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
+- **Service control** — sifo-ctl.sh start|stop|restart|status|foreground|open. Review service ownership before using foreground mode.
+- **Desktop shortcut** — sifo-desktop.sh installs a freedesktop menu entry and SVG/optional PNG icons for the current user. Use --remove or --status.
+- **Safe uninstaller** — uninstaller.sh removes only SIFO-owned systemd units and shortcuts. Project files, .env, databases, vaults and voice models are preserved by default. --yes is non-interactive and still keeps data. --purge explicitly requests removal of the project folder after creating a protected backup archive. uninstall.sh is a compatibility alias. Ollama and its model store are never removed.
 
 ```bash
-bash install.sh                    # bilingual, animated, logs to install.log
+sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]
 bash sifo-ctl.sh start|stop|restart|status|foreground|open
-bash sifo-desktop.sh               # install shortcut (--remove / --status)
-bash uninstaller.sh [--ya]         # remove SIFO only, keep Ollama & LiteLLM
+bash sifo-desktop.sh [--remove|--status]
+bash uninstaller.sh                 # interactive, keep data by default
+bash uninstaller.sh --yes           # remove services, keep data
+bash uninstaller.sh --yes --purge   # back up then remove project folder
 ```
+**ID** — Skrip instalasi dan pencopotan memakai perilaku konservatif:
 
-**ID** — Versi 7 menambahkan kendali siklus layanan penuh, semuanya dua bahasa (ID/EN) dengan spinner dan progress bar beranimasi:
-
-- **Installer dua bahasa beranimasi** — `bash install.sh` di awal menanyakan bahasamu (`[1] Bahasa Indonesia` / `[2] English`, atau paksa dengan `SIFO_LANG=en bash install.sh`), lalu menampilkan banner ASCII, spinner, dan progress bar `[####----]`, sementara output detail masuk ke `install.log`.
-- **Kendali layanan `sifo-ctl.sh`** — `start | stop | restart | status | foreground | open`. Aturan emas: `stop` hanya menghentikan layanan yang **diluncurkan SIFO sendiri** (ditandai `run/*.kita`); Ollama milik systemd atau yang kamu nyalakan sendiri **tidak pernah disentuh**.
-- **"Web ditutup = semua mati"** — tiga cara:
-  1. `bash sifo-ctl.sh foreground` — web jalan di depan; begitu keluar (Ctrl+C), LiteLLM dan Ollama milik SIFO ikut mati;
-  2. **tombol ⏻** di header web UI memanggil `POST /api/shutdown/`, yang menjalankan `sifo-ctl.sh stop` lalu mematikan server web (endpoint hanya aktif saat `SIFO_ALLOW_SHUTDOWN=1`, di-set oleh `sifo-ctl.sh` dan unit systemd — aman secara default);
-  3. unit systemd web memakai `--noreload` + `ExecStop=sifo-ctl.sh stop-deps`, jadi menghentikan layanan web ikut menghentikan layanan lain.
-- **Shortcut desktop** — `bash sifo-desktop.sh` memasang entri menu standar freedesktop (`~/.local/share/applications/sifo-super-chat.desktop`) plus ikon SVG gradien dan PNG 16–256 px. Jalan di **KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, Budgie**. Termasuk aksi desktop **Matikan Semua Layanan** dan **Status Layanan**. Hapus dengan `--remove`, cek dengan `--status`.
-- **Uninstaller aman** — `bash uninstaller.sh` (atau `--ya` untuk non-interaktif) menghapus **hanya SIFO**: dua unit `sifo-*.service`, shortcut desktop + ikon, dan (langkah terakhir, dengan konfirmasi) folder proyek. **Ollama dan LiteLLM tidak pernah dicopot** — skrip hanya mencetak petunjuk penghapusan manual tanpa menjalankannya.
+- **Installer** — sudo bash install.sh menanyakan bahasa dan host LAN, membuat backup .env lama, mempertahankan virtualenv, serta meminta persetujuan sebelum memasang ulang Ollama atau mengunduh model suara opsional. Opsi: --help, --lang=id|en, --skip-voice, --skip-ollama-install. Installer hanya menghentikan layanan milik SIFO dan tidak membunuh proses asing di port 7779.
+- **Kendali layanan** — sifo-ctl.sh start|stop|restart|status|foreground|open. Periksa skrip dan kepemilikan proses sebelum memakai mode foreground.
+- **Shortcut desktop** — sifo-desktop.sh memasang menu freedesktop dan ikon SVG/PNG opsional untuk pengguna saat ini. Gunakan --remove atau --status.
+- **Uninstaller aman** — uninstaller.sh hanya menghapus unit systemd dan shortcut milik SIFO. Folder proyek, .env, database, vaults dan model suara dipertahankan secara default. --yes tanpa prompt tetap mempertahankan data. --purge meminta penghapusan folder proyek setelah membuat arsip backup terlindungi. uninstall.sh adalah alias kompatibilitas. Ollama dan modelnya tidak pernah dihapus.
 
 ---
 
@@ -598,7 +599,7 @@ Profil:
 
 ## 19. Siklus layanan, shortcut desktop & uninstaller
 
-Lihat **bagian 19 di PART A (English)** di atas — isinya sama persis, dan semua skrip v7 (`install.sh`, `sifo-ctl.sh`, `sifo-desktop.sh`, `uninstaller.sh`) otomatis dua bahasa: ikuti bahasa yang kamu pilih di awal installer, atau paksa dengan `SIFO_LANG=id` / `SIFO_LANG=en`.
+Lihat ringkasan skrip di atas. Installer menerima --lang=id|en; uninstaller menerima --lang=id|en dan menjaga data secara default.
 
 Ringkasan cepat:
 
@@ -607,13 +608,14 @@ bash install.sh                    # pilih bahasa di awal, penuh animasi, log ke
 bash sifo-ctl.sh start|stop|restart|status|foreground|open
 bash sifo-ctl.sh foreground        # web ditutup (Ctrl+C) -> SEMUA layanan ikut mati
 bash sifo-desktop.sh               # pasang shortcut menu aplikasi (--remove / --status)
-bash uninstaller.sh [--ya]         # copot HANYA SIFO — Ollama & LiteLLM tetap aman
+bash uninstaller.sh --yes          # copot layanan saja, data tetap ada
+bash uninstaller.sh --yes --purge  # backup lalu hapus folder proyek
 ```
 
 - Tombol **⏻** di header web UI mematikan semua layanan SIFO (hanya aktif saat web diluncurkan `sifo-ctl.sh`/systemd).
 - `sifo-ctl.sh stop` **tidak pernah** menghentikan Ollama milik systemd/kamu — hanya yang diluncurkan SIFO sendiri.
 - Shortcut "SIFO Super Chat" muncul di menu aplikasi KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, dan Budgie, lengkap dengan aksi **Matikan Semua Layanan** dan **Status Layanan**.
-- `uninstaller.sh` menghapus unit `sifo-super-chat.service` & `sifo-litellm.service`, shortcut + ikon, lalu (setelah konfirmasi) folder proyek. Ollama & LiteLLM tidak disentuh sama sekali.
+- `uninstaller.sh` menghapus unit SIFO dan shortcut; folder proyek tetap ada kecuali --purge diberikan. Sebelum purge, skrip membuat arsip backup. Ollama dan modelnya tidak disentuh.
 
 
 ## 20. Menambahkan AI API lain dari Web UI
