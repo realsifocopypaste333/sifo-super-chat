@@ -59,6 +59,27 @@ else
   echo "Mesa Vulkan tidak terdeteksi; memakai CPU. CUDA dan ROCm tidak digunakan."
 fi
 python3 sistem_tool.py terapkan --profil "$SIFO_PROFILE" --mode aman -b "$LC"
+# Apply only SIFO's backend selection in a dedicated drop-in. Preserve other
+# Ollama overrides and back them up before replacing this SIFO-owned file.
+if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
+  OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
+  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
+  $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
+  if $SUDO test -f "$OLLAMA_BACKEND_DROPIN"; then
+    $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
+  fi
+  if [ "$SIFO_PROFILE" = "sifo-laptop-4gb" ]; then
+    printf '[Service]\\nEnvironment="OLLAMA_VULKAN=1"\\nEnvironment="GGML_VK_VISIBLE_DEVICES="\\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+  else
+    printf '[Service]\\nEnvironment="OLLAMA_VULKAN=0"\\nEnvironment="GGML_VK_VISIBLE_DEVICES=-1"\\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+  fi
+  $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl restart ollama
+  echo "Backend Ollama SIFO diterapkan; override lain tetap dipertahankan."
+else
+  echo "systemd/Ollama service tidak terdeteksi; backend perlu dikonfigurasi manual."
+fi
 
 # Keep private runtime configuration outside Git. Never overwrite an existing .env.
 if [ ! -f .env ]; then
