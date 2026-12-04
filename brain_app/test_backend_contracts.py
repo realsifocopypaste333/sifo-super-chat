@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from brain_app import providers, debat
+from brain_app import providers, debat, media
 
 
 class ProviderConfigurationTests(SimpleTestCase):
@@ -83,6 +83,53 @@ class CustomProviderTests(SimpleTestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(post.call_args.args[0], "http://127.0.0.1:1234/v1/chat/completions")
         self.assertNotIn("Authorization", post.call_args.kwargs["headers"])
+
+
+class VoiceProfileTests(SimpleTestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.models = Path(self.temp.name) / "models"
+        self.models.mkdir()
+        self.config = self.models / "voice_profiles.json"
+        self.patches = [
+            patch.object(media, "MODELS_DIR", str(self.models)),
+            patch.object(media, "VOICE_CONFIG", str(self.config)),
+            patch.object(media, "_voice_cache", {}),
+        ]
+        for item in self.patches:
+            item.start()
+            self.addCleanup(item.stop)
+
+    def test_custom_voice_can_be_added_listed_and_removed(self):
+        (self.models / "id-custom.onnx").write_bytes(b"model")
+        (self.models / "id-custom.onnx.json").write_text('{"sample_rate":22050}')
+        saved = media.simpan_voice_profile("Suara Hangat", "id", "id-custom.onnx")
+        self.assertEqual(saved["id"], "custom-suara-hangat")
+        self.assertTrue(saved["available"])
+        self.assertEqual(media._voice_profile(saved["id"])["path"], "id-custom.onnx")
+        self.assertTrue(media.hapus_voice_profile(saved["id"]))
+        self.assertNotIn(saved["id"], [v["id"] for v in media.daftar_voice()])
+
+    def test_voice_model_path_cannot_escape_models_directory(self):
+        with self.assertRaises(ValueError):
+            media._voice_path("../outside.onnx")
+
+    def test_custom_voice_requires_model_and_config_pair(self):
+        (self.models / "missing-config.onnx").write_bytes(b"model")
+        with self.assertRaises(ValueError):
+            media.simpan_voice_profile("Missing", "id", "missing-config.onnx")
+
+    def test_builtin_voice_profiles_cannot_be_deleted(self):
+        with self.assertRaises(ValueError):
+            media.hapus_voice_profile("id")
+
+    def test_voice_config_is_private(self):
+        (self.models / "voice.onnx").write_bytes(b"model")
+        (self.models / "voice.onnx.json").write_text("{}")
+        media.simpan_voice_profile("Voice", "en", "voice.onnx")
+        self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+
 
 
 class DebateValidationTests(SimpleTestCase):
