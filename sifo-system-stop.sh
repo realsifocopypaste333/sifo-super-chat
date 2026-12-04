@@ -2,11 +2,17 @@
 # Root-owned, fixed-scope systemd shutdown helper for SIFO Super Chat.
 # No user-supplied unit names or arbitrary systemctl arguments are accepted.
 set -Eeuo pipefail
+if [ "$#" -ne 0 ]; then
+  echo "This helper accepts no arguments." >&2
+  exit 64
+fi
 if [ "$(id -u)" -ne 0 ]; then
   echo "This helper must run as root." >&2
   exit 77
 fi
 command -v systemctl >/dev/null 2>&1 || { echo "systemctl not found" >&2; exit 69; }
+# Let the HTTP response leave Gunicorn before stopping its own unit.
+sleep 2
 UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service ollama.service)
 log() { if command -v logger >/dev/null 2>&1; then logger -t sifo-system-stop -- "$*"; fi; printf '%s\n' "$*"; }
 
