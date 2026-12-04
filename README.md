@@ -62,6 +62,7 @@ Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis
 22. [Release verification checklist / Checklist verifikasi rilis](docs/RELEASE-CHECKLIST.md)
 23. [Contoh Nginx HTTPS](docs/nginx-https-example.conf)
 24. [Provider configuration / Konfigurasi provider](docs/PROVIDER-CONFIGURATION.md)
+25. [Voice Studio / Pengelolaan suara](docs/VOICE-STUDIO.md)
 
 ---
 
