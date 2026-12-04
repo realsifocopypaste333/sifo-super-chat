@@ -1,7 +1,7 @@
 #!/bin/bash
 set -Eeuo pipefail
 LC="id"
-SIFO_LANG="${SIFO_LANG:-id}"
+SIFO_LANG="${SIFO_LANG-}"
 NO_COLOR="${NO_COLOR:-}"
 # Accessible terminal theme. Respect redirected output and NO_COLOR.
 if [ -t 1 ] && [ -z "$NO_COLOR" ]; then
@@ -57,8 +57,8 @@ for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; e
 
 for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
-    printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
-    printf '%s\n' "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
+    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
+    say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
     exit 0
   fi
 done
@@ -66,11 +66,11 @@ done
 # Installer requires an interactive terminal because it configures LAN access and
 # creates the first administrator account. Fail clearly instead of hanging in CI.
 if [ ! -t 0 ]; then
-  printf '%s\n' "Installer membutuhkan terminal interaktif. Jalankan: sudo bash install.sh" >&2
+  error "Installer membutuhkan terminal interaktif. Jalankan: sudo bash install.sh" "An interactive terminal is required. Run: sudo bash install.sh"
   exit 2
 fi
 if [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then
-  printf '%s\n' "Run as root or install sudo first." >&2
+  error "Jalankan sebagai root atau pasang sudo terlebih dahulu." "Run as root or install sudo first."
   exit 2
 fi
 # Repair only the SIFO-owned sudoers fragment left by older broken installers.
@@ -80,11 +80,11 @@ if $SUDO test -f "$SUDOERS_FILE"; then
   if ! $SUDO visudo -cf "$SUDOERS_FILE" >/dev/null 2>&1; then
     $SUDO cp -a "$SUDOERS_FILE" "$SUDOERS_FILE.invalid-backup.$(date +%Y%m%d-%H%M%S)"
     $SUDO rm -f "$SUDOERS_FILE"
-    printf '%s\n' "The previous SIFO sudoers fragment was invalid and has been backed up. A validated replacement will be created."
+    warning "Fragmen sudoers SIFO sebelumnya tidak valid dan sudah dicadangkan. Pengganti akan dibuat dan divalidasi." "The previous SIFO sudoers fragment was invalid and has been backed up. A validated replacement will be created."
   fi
 fi
 if ! command -v apt-get >/dev/null 2>&1; then
-  printf '%s\n' "This installer supports Debian and Ubuntu systems using APT." >&2
+  error "Installer ini mendukung Debian dan Ubuntu yang menggunakan APT." "This installer supports Debian and Ubuntu systems using APT."
   exit 2
 fi
 
