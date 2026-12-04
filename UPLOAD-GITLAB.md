@@ -12,7 +12,7 @@ Lisensi berkas ini / License for this file: CC BY-SA 4.0 (lihat / see [LICENSE.m
    cd sifo-super-chat
    git init
    git add .
-   git commit -m "SIFO Super Chat v6 — rilis awal"
+   git commit -m "SIFO Super Chat — initial upload"
    git remote add origin git@gitlab.com:USERNAME/sifo-super-chat.git
    git push -u origin main
    ```
@@ -22,7 +22,7 @@ Lisensi berkas ini / License for this file: CC BY-SA 4.0 (lihat / see [LICENSE.m
    ```bash
    bash install.sh          # deteksi otomatis, tanya AMAN/PROFIL, backup sebelum menulis
    ```
-5. Yang sengaja **tidak** ikut dalam ZIP (dibuat saat instalasi): `venv/`, `models/` (~560 MB model suara), `brain.db`, `backup/`, `vaults/`, `__pycache__/`.
+5. Yang sengaja **tidak** ikut dalam ZIP (dibuat saat instalasi): `venv/`, `models/` (model suara), `.env`, `.secret_key`, `db.sqlite3`, `brain.db`, `backup/`, runtime data in `vaults/` (if intentionally excluded), and `__pycache__/`. Review `.gitignore` before pushing.
 
 ---
 
@@ -34,7 +34,7 @@ Lisensi berkas ini / License for this file: CC BY-SA 4.0 (lihat / see [LICENSE.m
    cd sifo-super-chat
    git init
    git add .
-   git commit -m "SIFO Super Chat v6 — initial release"
+   git commit -m "SIFO Super Chat — initial upload"
    git remote add origin git@gitlab.com:USERNAME/sifo-super-chat.git
    git push -u origin main
    ```
@@ -44,4 +44,4 @@ Lisensi berkas ini / License for this file: CC BY-SA 4.0 (lihat / see [LICENSE.m
    ```bash
    bash install.sh          # auto-detect, asks SAFE/PROFILE, backs up before writing
    ```
-5. Intentionally **not** included in the ZIP (created during installation): `venv/`, `models/` (~560 MB voice models), `brain.db`, `backup/`, `vaults/`, `__pycache__/`.
+5. Intentionally **not** included in the ZIP (created during installation): `venv/`, `models/` (voice models), `.env`, `.secret_key`, `db.sqlite3`, `brain.db`, `backup/`, runtime data in `vaults/` (if intentionally excluded), and `__pycache__/`. Review `.gitignore` before pushing.
