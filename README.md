@@ -237,7 +237,7 @@ The top bar language control selects **voice/dictation language (ID/EN)**, not i
 ## 9. Voice: STT, TTS, Karaoke / Suara
 
 - **STT (offline)** — click 🎤, speak, stop; the recording is transcribed by faster-whisper (Indonesian/English) and sent as your message. Works fully offline.
-- **TTS (offline)** — click 🔊 on any AI answer. The text is split into karaoke segments, synthesized per segment with Piper, merged into one WAV, and played with a **subtitle box**: the active segment glows, finished ones turn white, auto-scroll follows the audio, with **▶ play / ⏸ pause / ⏹ stop** controls.
+- **TTS (offline-capable)** — click **Dengarkan** on an AI answer. The text is synthesized with Piper and played; the currently spoken phrase is highlighted inside the chat response. This page does not currently provide a separate karaoke transport panel with play/pause/stop controls.
 - **Models** live in `models/` (gitignored). Remove them and the voice endpoints answer with clear "model missing" messages instead of crashing.
 
 ## 10. Multi-AI debate / Debat multi-AI
@@ -518,7 +518,7 @@ Pemilih ID/EN pada top bar mengatur **bahasa suara/dikte**, bukan terjemahan UI.
 ## 9. Suara: STT, TTS, Karaoke
 
 - **STT (offline-capable)** — klik 🎤, bicara, berhenti; rekaman ditranskripsi faster-whisper (Indonesia/Inggris) dan dikirim sebagai pesanmu. Memerlukan model lokal dan dependensi terpasang.
-- **TTS (offline-capable)** — klik 🔊 pada jawaban AI; memerlukan model lokal dan dependensi terpasang. Teks dipecah jadi segmen karaoke, disintesis per segmen dengan Piper, digabung jadi satu WAV, lalu diputar dengan **kotak subtitle**: segmen aktif menyala, yang selesai memutih, auto-scroll mengikuti audio, dengan tombol **▶ play / ⏸ pause / ⏹ stop**.
+- **TTS (offline-capable)** — klik **Dengarkan** pada jawaban AI; memerlukan model lokal dan dependensi terpasang. Teks disintesis dengan Piper dan diputar; frasa yang sedang dibacakan disorot di dalam jawaban chat. Halaman ini belum menyediakan panel kontrol karaoke terpisah dengan tombol play/pause/stop.
 - **Model** ada di `models/` (di-gitignore). Kalau dihapus, endpoint suara menjawab pesan "model belum ada" yang jelas, bukan crash.
 
 ## 10. Debat multi-AI
