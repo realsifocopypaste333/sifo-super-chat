@@ -107,6 +107,10 @@ def _valid_custom_base_url(value):
     parsed = urlsplit(value.strip())
     if parsed.scheme not in {"https", "http"} or not parsed.hostname:
         raise ValueError("Base URL harus diawali https:// atau http://.")
+    try:
+        parsed.port
+    except ValueError as exc:
+        raise ValueError("Port pada Base URL tidak valid.") from exc
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("Base URL tidak boleh berisi kredensial, query, atau fragment.")
     if parsed.scheme == "http":
@@ -419,7 +423,7 @@ def generate_llm(prompt, json_mode=False):
             payload["response_format"] = {"type": "json_object"}
         res = requests.post(
             f"{PROVIDERS[provider]['base_url']}/chat/completions", json=payload,
-            headers={"Authorization": f"Bearer {key}"}, timeout=180,
+            headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
         )
         res.raise_for_status()
         return res.json()["choices"][0]["message"]["content"] or ""
@@ -472,7 +476,7 @@ def _chat_openai(provider, model, messages, tools):
         payload["tools"] = tools
     res = requests.post(
         f"{PROVIDERS[provider]['base_url']}/chat/completions", json=payload,
-        headers={"Authorization": f"Bearer {key}"}, timeout=180,
+        headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
     )
     res.raise_for_status()
     msg = res.json()["choices"][0]["message"]
