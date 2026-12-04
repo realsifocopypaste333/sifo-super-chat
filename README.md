@@ -58,6 +58,8 @@ Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis
 18. [Auto-detect, profiles, backup & restore / Deteksi otomatis, profil, backup & restore](#18-auto-detect-profiles-backup--restore--deteksi-otomatis-profil-backup--restore)
 19. [Service lifecycle, desktop shortcuts & uninstaller / Siklus layanan, shortcut desktop & uninstaller](#19-service-lifecycle-desktop-shortcuts--uninstaller--siklus-layanan-shortcut-desktop--uninstaller)
 20. [LAN multi-user deployment / Akses LAN multi-pengguna](LAN-MULTIUSER.md)
+21. [UI/UX guide / Panduan UI/UX](docs/UI-UX-GUIDE.md)
+22. [Release verification checklist / Checklist verifikasi rilis](docs/RELEASE-CHECKLIST.md)
 
 ---
 
@@ -65,7 +67,7 @@ Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis
 
 ## 1. What is SIFO Super Chat? / Apa itu SIFO Super Chat?
 
-SIFO Super Chat is a **fully local-first AI platform** that runs on your own GNU/Linux machine. It combines:
+SIFO Super Chat is a **local-first AI platform** that runs on your own GNU/Linux machine. It combines:
 
 - an **Ollama**-powered chat assistant with long-term memory (SQLite + sqlite-vec) and web search,
 - **multi-AI debates** where several models argue a topic and the conclusions are saved as new knowledge,
@@ -74,20 +76,20 @@ SIFO Super Chat is a **fully local-first AI platform** that runs on your own GNU
 - a **GNU/Linux terminal** inside the web UI,
 - versioned **file management**, and a **self-evolving mind map** of everything it learns.
 
-Everything it learns is committed to **Git repositories** (`vaults/`) and indexed in **SQLite**, so the system literally gets smarter over time and every change is traceable.
+Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed in **SQLite**. This does not mean every chat transcript is retained: chat history currently lives in browser memory for the active page session.
 
 ## 2. Features / Fitur
 
 | Area | Capabilities |
 |------|--------------|
-| 💬 Chat | Multi-provider (Ollama, LiteLLM proxy, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together), multi-turn memory, automatic web search tool, self-learning to SQLite+Git |
+| 💬 Chat | Multi-provider (Ollama, LiteLLM proxy, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, one custom OpenAI-compatible endpoint), in-page multi-turn context, automatic web search tool, self-learning to SQLite+Git |
 | 🤝 Debat AI | 2–N models debate in rounds, live progress, transcript → Git, synthesis → memory + Mind Map |
 | 🎧 Voice | Offline STT (mic button), offline TTS with **karaoke subtitles** (play/pause/stop, per-segment highlighting) |
 | 🧩 Skills | 4 skill types (shell/python/prompt/pipeline), Git-versioned JSON files, run history in SQLite, example skills |
 | ⌨️ Terminal | Real GNU/Linux commands from the browser, restricted single-command allowlist |
 | 📁 Files | Drag-and-drop upload/download/preview/delete, up to 200 MB, auto Git commit |
-| 🗺️ Mind Map | Live graph of concepts and relations, grows with every learning event, clickable nodes |
-| 🎨 UI | Responsive sidebar workspace, **dark/light theme**, accent colors, compact/comfortable density, sidebar layout and reduced-motion preferences |
+| 🗺️ Mind Map | Knowledge concepts and relation data; current page renders a concept list and relation count (spatial graph UI is pending) |
+| 🎨 UI | Responsive sidebar workspace, **dark/light theme**, accent colors, compact/comfortable density, sidebar layout and reduced-motion preferences; UI copy is primarily Indonesian |
 | ⚙️ Ops | One-command installer for all major distros, systemd services, Ollama override tuned for low-RAM iGPU machines |
 
 ## 3. Architecture / Arsitektur
@@ -389,8 +391,8 @@ Semua yang dipelajari di-commit ke **repositori Git** (`vaults/`) dan diindeks d
 | 🧩 Skill | 4 tipe skill (shell/python/prompt/pipeline), file JSON berversi Git, riwayat eksekusi di SQLite, skill contoh |
 | ⌨️ Terminal | Perintah GNU/Linux sungguhan dari browser, pengaman perintah destruktif (mode restricted) |
 | 📁 Berkas | Drag-and-drop unggah/unduh/pratinjau/hapus, hingga 200 MB, commit Git otomatis |
-| 🗺️ Mind Map | Grafik langsung konsep & relasi, tumbuh setiap ada pembelajaran, node bisa diklik |
-| 🎨 UI | **Toggle dua bahasa EN/ID**, **tema gelap/terang**, tata letak bertab |
+| 🗺️ Mind Map | Data konsep dan relasi pengetahuan; halaman saat ini menampilkan daftar konsep dan jumlah relasi (graf spasial interaktif masih direncanakan) |
+| 🎨 UI | Workspace sidebar responsif, **tema gelap/terang**, warna aksen, kepadatan, tata letak sidebar, dan pengurangan animasi; teks UI terutama berbahasa Indonesia |
 | ⚙️ Operasional | Installer satu perintah untuk semua distro utama, layanan systemd, override Ollama untuk mesin iGPU RAM kecil |
 
 ## 3. Arsitektur
