@@ -692,7 +692,7 @@ async function refreshChatHistory(){
 function resetChatView(message='Chat baru siap'){
  if(audioNow){audioNow.pause();audioNow=null}
  conversationId=null;history=[];tokenUsage={prompt:0,output:0};$('chat-container').replaceChildren();
- const welcome=document.createElement('div');welcome.className='welcome';welcome.id='welcome';
+ const welcome=document.createElement('div');welcome.className='welcome';welcome.id = 'welcome';
  const mark=document.createElement('div');mark.className='welcome-mark';mark.textContent='✦';
  const heading=document.createElement('h2');heading.textContent=message;
  const description=document.createElement('p');description.textContent='Mulai percakapan baru. Riwayat sebelumnya tetap tersimpan sampai Anda menghapusnya.';
