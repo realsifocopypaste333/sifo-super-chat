@@ -31,7 +31,7 @@ The UI Customizer stores preferences in browser `localStorage`. These settings a
 | Knowledge & Files | List, upload, text preview and download shared files |
 | Terminal | Staff-only command UI; server policy is controlled by `CLI_MODE` |
 | Ollama Model Center | Ollama status, model listing, details, pull, select and delete |
-| Voice Studio | Voice-service status and standalone TTS generation/playback |
+| Voice Studio | Piper voice catalog, profile add/update/remove, voice preview, Whisper availability status |
 | Pengaturan | UI preferences, custom OpenAI-compatible endpoint setup and Django Admin link |
 
 ## Interaction and keyboard behavior
@@ -63,7 +63,8 @@ This is a baseline, not a formal WCAG conformance claim. Screen-reader testing, 
 5. **Provider catalog:** one custom OpenAI-compatible endpoint can be configured at a time. Multiple named endpoint profiles, per-endpoint model discovery, edit/delete and custom-provider failover are not implemented.
 6. **Interface translation:** most UI labels are Indonesian. The ID/EN selector controls voice language only; a complete English interface pack is not shipped.
 7. **Live status:** service health and model pull status refresh when the relevant page is loaded or refreshed; there is no global real-time system-health center.
-8. **Browser verification:** automated JavaScript syntax checks do not replace browser visual, responsive, keyboard, screen-reader and end-to-end tests.
+8. **Voice management:** multiple Piper voice profiles are now supported; STT still uses one Whisper model and has no model catalog.
+9. **Browser verification:** automated JavaScript syntax checks do not replace browser visual, responsive, keyboard, screen-reader and end-to-end tests.
 
 ## Recommended next UX milestones
 
@@ -72,6 +73,7 @@ This is a baseline, not a formal WCAG conformance claim. Screen-reader testing, 
 - Build a real graph visualization with keyboard-accessible node details and list fallback.
 - Add a complete skill editor with validation, diff preview and run history.
 - Replace the single custom provider slot with a multi-endpoint catalog and explicit test/activate controls.
+- Add a multi-model STT catalog and managed download/verification UI.
 - Add a complete translation dictionary and language switch for all interface strings.
 - Add browser automation for desktop/mobile flows and accessibility checks.
 
