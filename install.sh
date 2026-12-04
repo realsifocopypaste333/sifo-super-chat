@@ -264,7 +264,7 @@ Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
 Environment=SIFO_ALLOW_SHUTDOWN=1
-ExecStart=$DIR/venv/bin/gunicorn --workers 2 --worker-class gthread --threads 4 --timeout 180 --bind 0.0.0.0:7779 --access-logfile - --error-logfile - core_project.wsgi:application
+ExecStart=$DIR/venv/bin/gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 180 --bind 0.0.0.0:7779 --access-logfile - --error-logfile - core_project.wsgi:application
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal
