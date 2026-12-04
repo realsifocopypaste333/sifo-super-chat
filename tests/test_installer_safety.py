@@ -58,6 +58,14 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\\\n", source)
         self.assertIn("invalid-backup.", source)
 
+    def test_lan_ip_is_optional_and_localhost_is_default(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("kosong = lokal saja", source)
+        self.assertIn('WEB_BIND_HOST="127.0.0.1"', source)
+        self.assertIn('if [ -n "${LAN_HOSTS//[[:space:]]/}" ]; then WEB_BIND_HOST="0.0.0.0"; fi', source)
+        self.assertIn('--bind "$WEB_BIND_HOST:7779"', source)
+        self.assertNotIn("IP/hostname LAN wajib diisi", source)
+
     def test_compatibility_uninstall_entrypoint_delegates(self):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
