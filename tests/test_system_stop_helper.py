@@ -1,0 +1,83 @@
+from pathlib import Path
+import os
+import subprocess
+import tempfile
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+class SystemStopHelperTests(unittest.TestCase):
+    def _run_helper(self, stuck_litellm=False):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            fakebin = root / "bin"
+            fakebin.mkdir()
+            state = root / "active-units"
+            state.write_text("\n".join([
+                "sifo-super-chat.service",
+                "sifo-litellm.service",
+                "litellm.service",
+                "ollama.service",
+            ]) + "\n", encoding="utf-8")
+            log = root / "systemctl.log"
+            (fakebin / "id").write_text("#!/bin/sh\necho 0\n", encoding="utf-8")
+            (fakebin / "sleep").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            (fakebin / "logger").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+            systemctl = """#!/bin/sh
+echo "$*" >> "$FAKE_LOG"
+action="$1"; shift
+case "$action" in
+  is-active)
+    [ "$1" = "--quiet" ] && shift
+    grep -qx "$1" "$FAKE_STATE"
+    ;;
+  stop)
+    [ "$1" = "--no-block" ] && shift
+    unit="$1"
+    if [ "$unit" != "litellm.service" ] || [ "$FAKE_STUCK" != "1" ]; then
+      grep -vx "$unit" "$FAKE_STATE" > "$FAKE_STATE.tmp" || true
+      mv "$FAKE_STATE.tmp" "$FAKE_STATE"
+    fi
+    ;;
+  kill)
+    unit="$4"
+    grep -vx "$unit" "$FAKE_STATE" > "$FAKE_STATE.tmp" || true
+    mv "$FAKE_STATE.tmp" "$FAKE_STATE"
+    ;;
+  *) exit 2 ;;
+esac
+"""
+            (fakebin / "systemctl").write_text(systemctl, encoding="utf-8")
+            for executable in fakebin.iterdir():
+                executable.chmod(0o755)
+            env = os.environ.copy()
+            env.update({
+                "PATH": str(fakebin) + os.pathsep + env.get("PATH", ""),
+                "FAKE_STATE": str(state),
+                "FAKE_LOG": str(log),
+                "FAKE_STUCK": "1" if stuck_litellm else "0",
+            })
+            result = subprocess.run(
+                ["bash", str(ROOT / "sifo-system-stop.sh")],
+                env=env, text=True, capture_output=True, timeout=10,
+            )
+            return result, state.read_text(encoding="utf-8"), log.read_text(encoding="utf-8")
+
+    def test_stops_all_allowlisted_systemd_units(self):
+        result, remaining, log = self._run_helper()
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertEqual(remaining.strip(), "")
+        for unit in ("sifo-super-chat.service", "sifo-litellm.service",
+                     "litellm.service", "ollama.service"):
+            self.assertIn(unit, log)
+
+    def test_escalates_and_verifies_stuck_litellm_service(self):
+        result, remaining, log = self._run_helper(stuck_litellm=True)
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        self.assertEqual(remaining.strip(), "")
+        self.assertIn("--signal=SIGKILL litellm.service", log)
+
+
+if __name__ == "__main__":
+    unittest.main()
