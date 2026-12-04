@@ -88,6 +88,64 @@ if [ ! -f .env ]; then
 fi
 if [ "$(id -un)" != "$RUN_USER" ]; then chown "$RUN_USER:$RUN_GROUP" .env; fi
 chmod 600 .env
+
+# Configure explicit LAN hostnames/IPs; never use ALLOWED_HOSTS="*" by default.
+echo ""
+echo "[LAN] Masukkan IP/hostname server yang akan dipakai klien di jaringan lokal."
+read -r -p "Contoh 192.168.1.10 atau sifo.home (pisahkan koma): " LAN_HOSTS
+if [ -z "${LAN_HOSTS//[[:space:]]/}" ]; then
+  echo "IP/hostname LAN wajib diisi agar akses jaringan dapat dikonfigurasi."
+  exit 1
+fi
+SIFO_LAN_HOSTS="$LAN_HOSTS" python3 - <<'PYLAN'
+import os, re, secrets
+from pathlib import Path
+env_path = Path(".env")
+hosts = [item.strip() for item in os.environ["SIFO_LAN_HOSTS"].split(",") if item.strip()]
+if not hosts or any(not re.fullmatch(r"[A-Za-z0-9.-]+", host) for host in hosts):
+    raise SystemExit("Host tidak valid. Gunakan IP IPv4 atau hostname tanpa skema/port.")
+values = {}
+for line in env_path.read_text(encoding="utf-8").splitlines():
+    if "=" in line and not line.lstrip().startswith("#"):
+        key, value = line.split("=", 1)
+        values[key.strip()] = value.strip()
+allowed = [x for x in values.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if x]
+trusted = [x for x in values.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if x]
+for host in hosts:
+    if host not in allowed: allowed.append(host)
+    origin = f"http://{host}:7779"
+    if origin not in trusted: trusted.append(origin)
+values["DJANGO_ALLOWED_HOSTS"] = ",".join(allowed)
+values["DJANGO_CSRF_TRUSTED_ORIGINS"] = ",".join(trusted)
+values["DJANGO_DEBUG"] = "0"
+if not values.get("DJANGO_SECRET_KEY"):
+    values["DJANGO_SECRET_KEY"] = secrets.token_urlsafe(64)
+lines = [line for line in env_path.read_text(encoding="utf-8").splitlines()
+         if not (line.split("=",1)[0].strip() in {
+             "DJANGO_ALLOWED_HOSTS","DJANGO_CSRF_TRUSTED_ORIGINS","DJANGO_DEBUG","DJANGO_SECRET_KEY"
+         } and "=" in line and not line.lstrip().startswith("#"))]
+lines += [f"{key}={values[key]}" for key in (
+    "DJANGO_ALLOWED_HOSTS","DJANGO_CSRF_TRUSTED_ORIGINS","DJANGO_DEBUG","DJANGO_SECRET_KEY"
+)]
+env_path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+print("LAN host allowlist and persistent Django secret configured.")
+PYLAN
+chmod 600 .env
+
+read -r -p "Subnet LAN untuk membatasi firewall (mis. 192.168.1.0/24, kosong untuk lewati): " LAN_CIDR
+if [ -n "$LAN_CIDR" ]; then
+  SIFO_LAN_CIDR="$LAN_CIDR" python3 - <<'PYCIDR'
+import ipaddress, os
+ipaddress.ip_network(os.environ["SIFO_LAN_CIDR"], strict=False)
+PYCIDR
+  if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
+    $SUDO ufw allow from "$LAN_CIDR" to any port 7779 proto tcp
+    echo "Firewall UFW: port 7779 hanya dibuka untuk $LAN_CIDR."
+  else
+    echo "Firewall tidak dikelola UFW aktif. Terapkan aturan LAN: ufw allow from $LAN_CIDR to any port 7779 proto tcp"
+  fi
+fi
+
 mkdir -p vaults models run
 if [ "$(id -un)" != "$RUN_USER" ]; then
   chown "$RUN_USER:$RUN_GROUP" "$DIR"
@@ -206,7 +264,7 @@ Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
 Environment=SIFO_ALLOW_SHUTDOWN=1
-ExecStart=$DIR/venv/bin/python3 $DIR/manage.py runserver 127.0.0.1:7779 --noreload
+ExecStart=$DIR/venv/bin/gunicorn --workers 2 --worker-class gthread --threads 4 --timeout 180 --bind 0.0.0.0:7779 --access-logfile - --error-logfile - core_project.wsgi:application
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal
@@ -228,6 +286,11 @@ if [ -n "$SELECTED_MODEL" ]; then run_as_app_user ollama pull "$SELECTED_MODEL" 
 
 # Initialize Django and SIFO's raw SQLite/Git storage as the service account.
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" migrate --noinput
+HAS_STAFF="$(run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from django.contrib.auth import get_user_model; print('yes' if get_user_model().objects.filter(is_staff=True).exists() else 'no')" | tail -n 1)"
+if [ "$HAS_STAFF" != "yes" ]; then
+  echo "Buat akun administrator SIFO. Akun ini dapat membuat akun pengguna LAN lain."
+  run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" createsuperuser
+fi
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print('skill contoh:', buat_skill_contoh())"
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator check
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
@@ -235,10 +298,13 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
 sleep 3
-if ! curl -fsS http://127.0.0.1:7779/ >/dev/null; then
+HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
+if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
   echo "Web UI belum merespons. Periksa: $SUDO journalctl -u sifo-super-chat -n 100 --no-pager"
 else
-  echo "SIFO Web UI merespons di http://127.0.0.1:7779"
+  echo "SIFO Web UI merespons (HTTP $HTTP_STATUS)."
+echo "Akses LAN: http://<IP-SERVER-LAN>:7779 (login wajib)."
+echo "Buat akun pengguna tambahan melalui /admin/ setelah login administrator."
 fi
 
 # Shortcut
@@ -254,6 +320,8 @@ DEOF
 
 echo "=========================================================="
 echo "🎉 $M_DONE"
-echo "Access: http://127.0.0.1:7779"
+echo "Local access: http://127.0.0.1:7779"
+echo "LAN access: http://<IP-SERVER-LAN>:7779"
+echo "Create/manage users at: http://<IP-SERVER-LAN>:7779/admin/"
 echo "To stop everything safely: $SUDO systemctl stop sifo-super-chat"
 echo "=========================================================="
