@@ -16,6 +16,21 @@ duplicates = sorted({value for value in ids if ids.count(value) > 1})
 if duplicates:
     raise SystemExit("Duplicate HTML IDs: " + ", ".join(duplicates))
 id_set = set(ids)
+history_ui_contract = [
+    'id="chat-history"',
+    'id="chat-history-list"',
+    'id="chat-history-toggle"',
+    'id="chat-history-count"',
+    'chatHistoryCollapsed:false',
+    'prefs.chatHistoryCollapsed===true',
+    'setChatHistoryCollapsed(!prefs.chatHistoryCollapsed)',
+    'aria-expanded',
+    '.chat-history.is-collapsed .chat-history-list{display:none}',
+    'body.sidebar-collapsed .chat-history{display:none}',
+]
+missing_history_ui = [item for item in history_ui_contract if item not in html]
+if missing_history_ui:
+    raise SystemExit("Chat history collapse UX contract missing: " + ", ".join(missing_history_ui))
 refs = set(re.findall(r"""\$\(['"]([^'"]+)['"]\)""", js))
 missing = sorted(refs - id_set)
 if missing:
