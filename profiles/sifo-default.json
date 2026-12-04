@@ -1,8 +1,8 @@
 {
   "nama": "sifo-default",
   "deskripsi": {
-    "id": "Profil default netral: tanpa VULKAN/guard memori khusus (cocok GPU NVIDIA/AMD umum atau CPU saja), context 32768, model & failover LiteLLM sama dengan profil referensi.",
-    "en": "Neutral default profile: no VULKAN/memory guards (fits generic NVIDIA/AMD GPUs or CPU-only), 32768 context, same LiteLLM models & failover as the reference profile."
+    "id": "Profil default netral: CPU-only tanpa backend GPU vendor atau Vulkan, context 32768, model & failover LiteLLM sama dengan profil referensi.",
+    "en": "Neutral default profile: CPU-only without vendor GPU or Vulkan backends, 32768 context, same LiteLLM models & failover as the reference profile."
   },
   "systemd_override": [
     "[Service]",
