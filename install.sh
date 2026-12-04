@@ -171,11 +171,9 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
-  if [ "$SIFO_PROFILE" = "sifo-laptop-4gb" ]; then
-    printf '[Service]\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
-  else
-    printf '[Service]\nEnvironment="OLLAMA_VULKAN=0"\nEnvironment="GGML_VK_VISIBLE_DEVICES=-1"\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
-  fi
+  # Force Ollama's Vulkan backend and expose every Vulkan adapter, including iGPU.
+  # An empty GGML_VK_VISIBLE_DEVICES means no device is filtered out.
+  printf '[Service]\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\nEnvironment="OLLAMA_ORIGINS=*"\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\nEnvironment="OLLAMA_FLASH_ATTENTION=1"\nEnvironment="OLLAMA_KV_CACHE_TYPE=q4_0"\nEnvironment="OLLAMA_CONTEXT_LENGTH=262144"\nEnvironment="OLLAMA_MAX_LOADED_MODELS=1"\nEnvironment="OLLAMA_NUM_PARALLEL=1"\nEnvironment="OLLAMA_GPU_OVERHEAD=0"\nEnvironment="OLLAMA_KEEP_ALIVE=-1"\nEnvironment="OLLAMA_LOAD_TIMEOUT=5m"\nMemoryHigh=3300M\nMemoryMax=6500M\nMemorySwapMax=6144M\nOOMScoreAdjust=500\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
