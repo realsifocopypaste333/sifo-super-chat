@@ -134,7 +134,7 @@ def simpan_custom_provider(label, base_url, model, api_key=None):
     if not model or len(model) > 160 or any(ch.isspace() for ch in model):
         raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 160 karakter).")
     base_url = _valid_custom_base_url(base_url)
-    if api_key is not None and (not isinstance(api_key, str) or len(api_key) > 4096 or "\\n" in api_key or "\\r" in api_key):
+    if api_key is not None and (not isinstance(api_key, str) or len(api_key) > 4096 or "\\n" in api_key or "\\r" in api_key or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key)):
         raise ValueError("API key tidak valid.")
     env_path = os.path.join(settings.BASE_DIR, ".env")
     existing = {}
