@@ -219,6 +219,8 @@ def api_konfig(request):
             hasil = simpan_konfig(data.get("provider", ""), data.get("model", ""))
         except ValueError as e:
             return _bad(str(e))
+        except RuntimeError as e:
+            return _bad(str(e), status=503)
         return JsonResponse({"status": "ok", **hasil})
 
     provider, model = konfig_aktif()
@@ -290,9 +292,12 @@ def api_skill_simpan(request):
 @require_POST
 def api_skill_hapus(request):
     data = _json_body(request)
-    if data is None or not (data.get("nama") or "").strip():
+    if data is None or not isinstance(data.get("nama"), str) or not data["nama"].strip():
         return _bad("Nama skill wajib diisi.")
-    skill_engine.hapus_skill(data["nama"])
+    try:
+        skill_engine.hapus_skill(data["nama"])
+    except ValueError as exc:
+        return _bad(str(exc))
     return JsonResponse({"status": "ok"})
 
 
@@ -301,9 +306,14 @@ def api_skill_hapus(request):
 @require_POST
 def api_skill_run(request):
     data = _json_body(request)
-    if data is None or not (data.get("nama") or "").strip():
+    if data is None or not isinstance(data.get("nama"), str) or not data["nama"].strip():
         return _bad("Nama skill wajib diisi.")
-    hasil = skill_engine.jalankan_skill(data["nama"], data.get("input", ""))
+    skill_input = data.get("input", "")
+    if not isinstance(skill_input, str):
+        return _bad("Input skill harus berupa teks.")
+    if len(skill_input) > 20000:
+        return _bad("Input skill maksimal 20.000 karakter.", status=413)
+    hasil = skill_engine.jalankan_skill(data["nama"], skill_input)
     return JsonResponse(hasil)
 
 
@@ -431,8 +441,12 @@ def api_ollama_show(request):
 @_authenticated_api_required
 def api_suara_karaoke(request):
     data = _json_body(request)
-    if data is None or not (data.get("teks") or "").strip():
+    if data is None or not isinstance(data.get("teks"), str) or not data["teks"].strip():
         return _bad("Teks wajib diisi.")
+    if len(data["teks"]) > 12000:
+        return _bad("Teks karaoke maksimal 12.000 karakter.", status=413)
+    if data.get("bahasa", "id") not in {"id", "en"}:
+        return _bad("Bahasa suara harus id atau en.")
     try:
         wav, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"))
     except RuntimeError as e:
@@ -456,7 +470,12 @@ def api_cli(request):
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
-    return JsonResponse(skill_engine.jalankan_cli(data.get("perintah", "")))
+    command = data.get("perintah", "")
+    if not isinstance(command, str):
+        return _bad("Perintah harus berupa teks.")
+    if len(command) > 1000:
+        return _bad("Perintah terlalu panjang.", status=413)
+    return JsonResponse(skill_engine.jalankan_cli(command))
 
 
 # ===================== BERKAS =====================
@@ -534,8 +553,12 @@ def api_suara_status(request):
 @_authenticated_api_required
 def api_suara_tts(request):
     data = _json_body(request)
-    if data is None or not (data.get("teks") or "").strip():
+    if data is None or not isinstance(data.get("teks"), str) or not data["teks"].strip():
         return _bad("Teks wajib diisi.")
+    if len(data["teks"]) > 12000:
+        return _bad("Teks TTS maksimal 12.000 karakter.", status=413)
+    if data.get("bahasa", "id") not in {"id", "en"}:
+        return _bad("Bahasa suara harus id atau en.")
     try:
         wav = media_engine.tts_ke_wav(data["teks"], data.get("bahasa", "id"))
     except RuntimeError as e:
