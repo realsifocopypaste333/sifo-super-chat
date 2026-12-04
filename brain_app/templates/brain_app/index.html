@@ -172,6 +172,8 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 }
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{scroll-behavior:auto!important;transition:none!important;animation:none!important}}
 
+
+@media(max-width:680px){body.sidebar-collapsed .app{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -607,6 +609,12 @@ if(prefs.customizerPosition==='floating'&&Number.isFinite(prefs.customizerX)&&Nu
  custom.style.left=prefs.customizerX+'px';custom.style.top=prefs.customizerY+'px';custom.style.right='auto';custom.style.bottom='auto';
 }
 initVisibilityTargets();applyPrefs(prefs);
+$('nav-toggle').addEventListener('click',()=>{
+ if(innerWidth>680){
+  prefs.sidebar=document.body.classList.contains('sidebar-collapsed')?'collapsed':'expanded';
+  $('sidebar-choice').value=prefs.sidebar;persistPrefs();
+ }
+});
 const visibilityObserver=new MutationObserver(records=>{
  let changed=false;
  records.forEach(record=>record.addedNodes.forEach(node=>{
