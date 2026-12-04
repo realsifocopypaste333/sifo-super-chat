@@ -102,8 +102,8 @@ def _custom_base_url():
 
 
 def _valid_custom_base_url(value):
-    if not isinstance(value, str) or len(value) > 500:
-        raise ValueError("Base URL harus berupa URL HTTP(S) yang valid.")
+    if not isinstance(value, str) or len(value) > 500 or value != value.strip() or any(ch.isspace() for ch in value):
+        raise ValueError("Base URL harus berupa URL HTTP(S) yang valid tanpa spasi.")
     parsed = urlsplit(value.strip())
     if parsed.scheme not in {"https", "http"} or not parsed.hostname:
         raise ValueError("Base URL harus diawali https:// atau http://.")
@@ -208,7 +208,7 @@ def uji_custom_provider():
         if response.status_code >= 400:
             raise RuntimeError(f"Endpoint menolak permintaan (HTTP {response.status_code}). Periksa URL, model, dan API key.")
         data = response.json()
-        if not data.get("choices") or not isinstance(data["choices"], list):
+        if not isinstance(data, dict) or not isinstance(data.get("choices"), list) or not data["choices"]:
             raise RuntimeError("Endpoint merespons, tetapi formatnya bukan OpenAI Chat Completions.")
     except requests.RequestException as exc:
         raise RuntimeError(f"Tidak dapat terhubung ke endpoint: {exc.__class__.__name__}. Periksa alamat dan jaringan.") from exc
