@@ -74,12 +74,16 @@ if [ "$PURGE" -eq 1 ]; then
   mkdir -p "$BACKUP_ROOT"
   chmod 700 "$BACKUP_ROOT"
   STAMP="$(date +%Y%m%d-%H%M%S)"
-  ARCHIVE="$BACKUP_ROOT/sifo-data-$STAMP-$.tar.gz"
-  tar -czf "$ARCHIVE" -C "$DIR" --ignore-failed-read \
-    .env brain_config.json db.sqlite3 brain.db brain.db-wal brain.db-shm vaults models 2>/dev/null || {
-      rm -f "$ARCHIVE"
-      fail "Backup gagal. Folder proyek tidak dihapus."
-    }
+  ARCHIVE="$BACKUP_ROOT/sifo-data-$STAMP-$$.tar.gz"
+  backup_items=()
+  for item in .env brain_config.json db.sqlite3 brain.db brain.db-wal brain.db-shm vaults models; do
+    [ -e "$DIR/$item" ] && backup_items+=("$item")
+  done
+  [ "\${#backup_items[@]}" -gt 0 ] || fail "Tidak ada data proyek yang ditemukan untuk dicadangkan."
+  tar -czf "$ARCHIVE" -C "$DIR" "\${backup_items[@]}" || {
+    rm -f "$ARCHIVE"
+    fail "Backup gagal. Folder proyek tidak dihapus."
+  }
   chmod 600 "$ARCHIVE"
   ok "Backup dibuat: $ARCHIVE"
 fi
