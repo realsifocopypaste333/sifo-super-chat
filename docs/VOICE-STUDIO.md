@@ -26,7 +26,7 @@ Use Hapus beside a custom profile. This removes only its registry entry and in-m
 
 ## Chat playback
 
-Voice Studio stores the selected voice ID in the current browser's local storage, separately for Indonesian and English. Chat karaoke playback uses that selection. The selection is browser-local, not a shared server preference.
+Voice Studio stores the selected voice ID in the current browser's local storage, separately for each installed language code. Chat karaoke playback uses that selection. The selection is browser-local, not a shared server preference.
 
 ## STT status and limitations
 
