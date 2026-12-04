@@ -156,7 +156,7 @@ class VoiceSynthesisTests(SimpleTestCase):
             wav_file.setnchannels(1)
             wav_file.setsampwidth(2)
             wav_file.setframerate(22050)
-            wav_file.writeframes(b"\\x00\\x00" * 2205)
+            wav_file.writeframes(b"\x00\x00" * 2205)
 
     def test_karaoke_accepts_voice_id_and_preserves_exact_text_offsets(self):
         voice = self.FakeVoice()
@@ -165,7 +165,7 @@ class VoiceSynthesisTests(SimpleTestCase):
             audio, timeline = media.karaoke_wav(text, "id", "custom-id")
         load.assert_called_once_with("custom-id", "id")
         self.assertTrue(audio.startswith(b"RIFF"))
-        self.assertEqual("".join(item["teks"] for item in timeline).replace(" ", ""), text.replace(" ", "").replace("\\n", ""))
+        self.assertTrue(all(text[item["indeks_mulai"]:item["indeks_selesai"]] == item["teks"] for item in timeline))
         self.assertEqual(timeline[0]["indeks_mulai"], 0)
         self.assertEqual(timeline[-1]["indeks_selesai"], len(text.strip()))
         self.assertTrue(all(item["selesai"] > item["mulai"] for item in timeline))
