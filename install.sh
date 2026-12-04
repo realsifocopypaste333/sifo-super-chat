@@ -201,6 +201,7 @@ echo ""
 info "Akses LAN akan tersedia pada semua antarmuka jaringan melalui port 7779." "LAN access will listen on all network interfaces on port 7779."
 info "IP server statis tidak diperlukan. Perangkat lain dapat memakai alamat LAN server yang sedang aktif." "No static server IP is required. Other devices can connect using the server's current LAN address."
 SIFO_LANG="$LC" python3 - <<'PYLAN'
+import os
 import secrets
 from pathlib import Path
 
