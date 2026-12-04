@@ -83,8 +83,8 @@ Files and knowledge are shared across authenticated accounts in this release; th
 - The top-bar ID/EN selector chooses speech language for dictation and karaoke.
 - **Voice Studio** reports the voice service status and can generate/play TTS.
 - Offline STT/TTS requires the relevant model assets and dependencies to be installed locally.
-- Administrators can add custom Piper voices: copy the .onnx model and matching .onnx.json file into models/, then register the relative path, label and language in Voice Studio. Saving an existing label updates its profile. Deleting a profile never deletes the model files.
-- Built-in Indonesian and English voices cannot be deleted. STT currently has one faster-whisper model; custom STT model profiles are not supported yet. Microphone access requires localhost or HTTPS.
+- Administrators can add custom Piper voices: copy the .onnx model and matching .onnx.json file into models/, then register the relative path, label and language code (such as id, en, ja or en-US) in Voice Studio. Saving an existing label updates its profile. Deleting a profile never deletes the model files.
+- Built-in Indonesian and English voices cannot be deleted. STT currently has one faster-whisper model; its path, CPU/CUDA device, precision and beam size can be tuned in the server .env using SIFO_WHISPER_MODEL_DIR, SIFO_WHISPER_DEVICE, SIFO_WHISPER_COMPUTE_TYPE and SIFO_WHISPER_BEAM_SIZE. Multiple STT model profiles are not supported yet. Microphone access requires localhost or HTTPS.
 - If a voice model is missing, download the optional assets using the installer or follow the setup steps in [README.md](README.md).
 
 ## 9. UI Customizer and accessibility
