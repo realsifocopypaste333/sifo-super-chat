@@ -1,58 +1,77 @@
 # Security Policy
 
-## Supported deployment boundary
+## LAN deployment model
 
-The installer currently binds the Django development server to
-`127.0.0.1:7779`. Treat this loopback-only deployment as the supported
-default. Do not expose the Django development server directly to a LAN,
-the public internet, or an untrusted reverse proxy.
+SIFO can be exposed on a trusted private LAN through the Gunicorn service
+installed by `install.sh`. The service binds to `0.0.0.0:7779`, while
+Ollama and LiteLLM remain bound to loopback. Access to the web UI and every
+`api_*` endpoint requires an authenticated Django account.
 
-The application contains powerful local features (model management, CLI
-integration, skills, file operations, and service controls). A browser-accessible
-application with those capabilities must be treated as a privileged local
-administration surface.
+The installer asks for the server's LAN IP address or hostname and writes
+explicit values to `DJANGO_ALLOWED_HOSTS` and
+`DJANGO_CSRF_TRUSTED_ORIGINS`. It does not set `ALLOWED_HOSTS=*`.
+It can add a UFW rule restricted to the supplied LAN CIDR when UFW is active.
 
-## Access checks in the application
+## Accounts and roles
 
-The shared `_local_or_staff_required` view guard allows requests originating
-from a loopback address. Non-loopback requests require an authenticated Django
-staff account. The guard is applied to selected write, CLI, system-control,
-skill-management, file-management, and Ollama model-management endpoints.
+- The installer creates the first Django staff account with
+  `manage.py createsuperuser` when no staff account exists.
+- Staff users can create and manage other accounts through `/admin/`.
+- Ordinary authenticated users can use chat, read the shared knowledge
+  features, and use permitted user features.
+- Privileged operations (CLI, shutdown, model pull/delete, model/provider
+  configuration changes, skill execution/management, repository sync,
+  and destructive file actions) require a staff account.
+- Anonymous users, including requests from localhost, are not implicitly trusted.
 
-This guard is defense in depth, not a complete network authentication system.
-It does not replace Django authentication, CSRF protection, a properly
-configured reverse proxy, firewall rules, or an application-wide authorization
-review. Read-only endpoints and chat endpoints must not be assumed private
-if the application is deliberately exposed.
+## Important shared-data limitation
 
-## Deployment requirements before network exposure
+This release uses a shared SQLite knowledge database, shared file storage,
+shared model/provider configuration, and shared service processes. Multiple
+signed-in users can use the service concurrently, but their knowledge,
+uploaded files, and some application settings are not yet isolated by user.
+Treat this as a trusted household/team shared workspace, not as a multi-tenant
+service for mutually untrusted customers. Do not store confidential personal
+documents until per-user data ownership and access control are implemented.
 
-Before making SIFO reachable from another machine:
+The Gunicorn default is two worker processes with four threads each. This
+provides a modest concurrent request capacity; it is not a guarantee of a
+specific number of simultaneous AI generations. Actual capacity depends on
+CPU, RAM, GPU memory, model size, and upstream provider limits. Ollama may
+serialize or queue inference depending on hardware and configuration.
 
-1. Deploy behind a maintained production WSGI/ASGI server, not
-   `manage.py runserver`.
-2. Configure HTTPS, `DJANGO_ALLOWED_HOSTS`, and
-   `CSRF_TRUSTED_ORIGINS` for the exact hostnames.
-3. Require login for every user-facing endpoint and apply explicit
-   per-view permissions. Keep staff-only permissions for administrative actions.
-4. Keep Ollama and LiteLLM bound to loopback or a private isolated network.
-5. Configure firewall rules and rate limits; limit upload size and request time.
-6. Set a persistent, high-entropy `DJANGO_SECRET_KEY`; keep `.env` private
-   with restrictive filesystem permissions.
-7. Review every command/skill capability. Never enable unrestricted CLI mode
-   for a network-accessible service.
-8. Review logs for secrets and personal data before sharing diagnostic output.
+## Transport security
+
+The built-in LAN listener currently uses HTTP on port 7779. HTTP does not
+encrypt passwords, session cookies, prompts, or uploaded files in transit.
+Use it only on a trusted isolated LAN. For shared Wi-Fi, guest networks,
+untrusted networks, or any internet exposure, place SIFO behind an HTTPS
+reverse proxy (for example Nginx with a certificate trusted by client devices)
+and firewall the Gunicorn port so only the proxy can reach it. Do not expose
+port 7779 directly to the public internet.
+
+## Required operational safeguards
+
+1. Keep `.env` private with mode 0600 and use a persistent high-entropy
+   `DJANGO_SECRET_KEY`.
+2. Keep `DJANGO_DEBUG=0`; use exact allowed hostnames/IPs.
+3. Keep Ollama and LiteLLM on loopback/private interfaces; never publish their
+   ports directly to the LAN.
+4. Use a firewall allow rule for the LAN CIDR only.
+5. Keep `CLI_MODE=restricted`; never enable unrestricted CLI for network use.
+6. Back up SQLite databases, vaults, uploaded files, and model configuration.
+7. Review logs for credentials and personal data before sharing them.
+8. Apply updates and review every new endpoint for authentication and role
+   checks.
 
 ## Reporting a vulnerability
 
-Please do not publish credentials, API keys, private model files, or exploitable
+Do not publish credentials, API keys, private model files, or exploitable
 details in public issues. Report security concerns privately to the repository
-maintainer and include the affected commit, impact, and a minimal reproduction.
+maintainer with the affected commit, impact, and a minimal reproduction.
 
-## Current verification status
+## Verification status
 
-The repository includes automated tests for selected access-control and
-Ollama-manager behavior, plus a GitHub Actions workflow. Passing those tests
-would not constitute a full security audit. The project still requires a
-runtime review on its target Debian system and a complete endpoint/permission
-audit before any network-exposed production deployment.
+Automated tests cover selected authentication and role guards. CI and the
+Debian LAN runtime still need to pass before this deployment is considered
+verified. This document is not a claim of a completed penetration test.
