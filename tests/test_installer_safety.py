@@ -74,6 +74,22 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("address.is_loopback or address.is_private", middleware)
         self.assertIn('".local", ".lan", ".home", ".home.arpa"', middleware)
 
+    def test_installer_only_pulls_selected_model_when_provider_is_ollama(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('get("provider", "ollama")', source)
+        self.assertIn('[ "$ACTIVE_PROVIDER" = "ollama" ]', source)
+        self.assertIn('[ "$ACTIVE_PROVIDER" = "litellm" ]', source)
+        self.assertIn("alias", source)
+        self.assertIn('ollama show "$SELECTED_MODEL"', source)
+
+    def test_ui_customizer_can_hide_and_restore_controls_and_panels(self):
+        source = (ROOT / "brain_app/templates/brain_app/index.html").read_text(encoding="utf-8")
+        self.assertIn("Advanced Layout & Visibility", source)
+        self.assertIn(".app button,.app input:not([type=hidden]),.app select,.app textarea", source)
+        self.assertIn("hiddenElements", source)
+        self.assertIn("visibility-show-all", source)
+        self.assertIn(".ui-hidden{display:none!important}", source)
+
     def test_compatibility_uninstall_entrypoint_delegates(self):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
