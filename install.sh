@@ -3,28 +3,18 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
+echo "🦉 SIFO SUPER CHAT - SMART INSTALLER (Anti-Zombie Edition)"
+echo "=========================================================="
+
 # Language Setup
-echo "=========================================================="
-echo "   🦉 SIFO SUPER CHAT - SMART INSTALLER"
-echo "=========================================================="
 echo "[1] Select Language:"
 echo "    1. Bahasa Indonesia"
 echo "    2. English"
 read -p "Choice [1/2]: " LNUM
 if [ "$LNUM" = "1" ]; then 
-    LC="id"; 
-    M_DEPS="Menginstal dependency sistem..."; 
-    M_OLLAMA="Memeriksa Ollama..."; 
-    M_VENV="Menyiapkan Python Environment..."; 
-    M_MODEL="Download Model Suara..."; 
-    M_DONE="INSTALASI SELESAI!";
+    LC="id"; M_DEPS="Menginstal dependency..."; M_DONE="SELESAI!";
 else 
-    LC="en"; 
-    M_DEPS="Installing system dependencies..."; 
-    M_OLLAMA="Checking Ollama..."; 
-    M_VENV="Setting up Python Environment..."; 
-    M_MODEL="Downloading Voice Models..."; 
-    M_DONE="INSTALLATION COMPLETE!";
+    LC="en"; M_DEPS="Installing dependencies..."; M_DONE="COMPLETE!";
 fi
 
 # Smart Detection
@@ -35,7 +25,7 @@ command -v ollama &>/dev/null && SKIP_OLLAMA="y"
 [ -d "venv" ] && SKIP_VENV="y"
 
 if [ "$LC" = "id" ]; then
-    read -p "Ada komponen terdeteksi. Install ulang semua (y) atau lanjutkan yang kurang saja (n)? [y/n]: " FULL
+    read -p "Komponen terdeteksi. Install ulang semua (y) atau lanjutkan yang kurang (n)? [y/n]: " FULL
 else
     read -p "Components detected. Reinstall all (y) or skip existing (n)? [y/n]: " FULL
 fi
@@ -47,27 +37,23 @@ echo "[STEP 2] $M_DEPS"
 sudo apt update && sudo apt install -y python3-venv python3-pip git curl libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev
 
 echo ""
-echo "[STEP 3] $M_OLLAMA"
-if [ "$SKIP_OLLAMA" = "n" ]; then
-    curl -fsSL https://ollama.com/install.sh | sh
-else
-    echo "✅ Ollama skipped (already installed)."
-fi
+echo "[STEP 3] Ollama..."
+if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi
 
 echo ""
-echo "[STEP 4] Configuration (Safe Mode)..."
+echo "[STEP 4] Config Aman..."
 python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode aman -b $LC
 
 echo ""
-echo "[STEP 5] $M_VENV"
+echo "[STEP 5] Python Env..."
 if [ "$SKIP_VENV" = "n" ]; then rm -rf venv; python3 -m venv venv; fi
 source venv/bin/activate
 pip install --upgrade pip && pip install -r requirements.txt
 
 echo ""
-echo "[STEP 6] $M_MODEL"
+echo "[STEP 6] Voice Models..."
 if [ ! -f "models/faster-whisper-small/model.bin" ]; then
-    if [ "$LC" = "id" ]; then read -p "Download model suara sekarang? (y/n): " DL; else read -p "Download voice models now? (y/n): " DL; fi
+    if [ "$LC" = "id" ]; then read -p "Download model suara? (y/n): " DL; else read -p "Download voice models? (y/n): " DL; fi
     if [ "$DL" = "y" ]; then
         python3 -c "
 import os, time
@@ -87,22 +73,23 @@ try:
 except Exception as e: print(f'⚠️ {e}')
 "
     fi
-else
-    echo "✅ Voice models already complete."
 fi
 
-# Finalize & Auto-Kill Old Process
+# Finalize & Anti-Zombie Logic
 echo ""
-echo "[FINAL] Cleaning up & Starting Services..."
-sudo fuser -k 7779/tcp 2>/dev/null || true # Kill old process
-python3 manage.py migrate
-python3 manage.py shell -c "from brain_app.skills import buat_skill_contoh; buat_skill_contoh()"
+echo "[FINAL] Cleaning Zombies & Starting Services..."
+# Kill old processes brutally
+sudo fuser -k 7779/tcp 2>/dev/null || true
+sudo systemctl stop sifo-super-chat sifo-litellm ollama 2>/dev/null || true
+sleep 2
 
+# Create Clean Services
 sudo tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
 After=network.target ollama.service sifo-litellm.service
 Requires=ollama.service sifo-litellm.service
+StopWhenUnneeded=yes
 
 [Service]
 Type=simple
@@ -110,14 +97,17 @@ User=$USER
 WorkingDirectory=$DIR
 ExecStart=$DIR/venv/bin/python3 manage.py runserver 127.0.0.1:7779
 Restart=on-failure
+StandardOutput=journal
+StandardError=journal
 
 [Install]
 WantedBy=multi-user.target
 SEOF
 
 sudo systemctl daemon-reload
-sudo systemctl enable --now sifo-super-chat
+sudo systemctl enable --now sifo-super-chat ollama
 
+# Shortcut
 sudo tee /usr/share/applications/sifo-super-chat.desktop > /dev/null <<DEOF
 [Desktop Entry]
 Type=Application
@@ -131,4 +121,5 @@ DEOF
 echo "=========================================================="
 echo "🎉 $M_DONE"
 echo "Access: http://127.0.0.1:7779"
+echo "To stop everything safely: sudo systemctl stop sifo-super-chat"
 echo "=========================================================="

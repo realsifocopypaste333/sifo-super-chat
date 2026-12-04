@@ -3,64 +3,169 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SIFO Super Chat</title>
+    <title>SIFO Super Chat Pro</title>
     <style>
-        :root { --bg: #f0f2f5; --chat-bg: #fff; --user-msg: #dcf8c6; --ai-msg: #fff; --primary: #007bff; }
-        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; display: flex; justify-content: center; height: 100vh; }
-        #app { width: 100%; max-width: 900px; background: var(--chat-bg); display: flex; flex-direction: column; box-shadow: 0 0 20px rgba(0,0,0,0.1); }
+        :root { 
+            --bg-app: #f0f2f5; --bg-chat: #efeae2; --header-bg: #005c4b; --header-text: #fff;
+            --msg-user: #d9fdd3; --msg-ai: #ffffff; --input-bg: #ffffff;
+            --text-primary: #111b21; --text-secondary: #54656f; --accent: #00a884;
+        }
+        [data-theme="dark"] {
+            --bg-app: #111b21; --bg-chat: #0b141a; --header-bg: #202c33; --header-text: #aebac1;
+            --msg-user: #005c4b; --msg-ai: #202c33; --input-bg: #2a3942;
+            --text-primary: #e9edef; --text-secondary: #8696a0; --accent: #00a884;
+        }
         
-        /* Header */
-        header { padding: 15px; background: var(--primary); color: white; font-weight: bold; display: flex; align-items: center; gap: 10px; }
-        
-        /* Chat Area */
-        #messages { flex: 1; overflow-y: auto; padding: 20px; display: flex; flex-direction: column; gap: 15px; background: #e5ddd5; }
-        .msg-row { display: flex; flex-direction: column; max-width: 80%; }
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; }
+        body { background: var(--bg-app); height: 100vh; display: flex; flex-direction: column; overflow: hidden; transition: 0.3s; }
+
+        /* HEADER LENGKAP */
+        header { 
+            background: var(--header-bg); color: var(--header-text); padding: 10px 20px; 
+            display: flex; align-items: center; justify-content: space-between; height: 60px; z-index: 10;
+        }
+        .brand { font-size: 1.2em; font-weight: bold; display: flex; align-items: center; gap: 10px; }
+        .controls { display: flex; gap: 10px; align-items: center; }
+        select, button.icon-btn { 
+            background: rgba(255,255,255,0.1); border: none; color: inherit; 
+            padding: 5px 10px; border-radius: 5px; cursor: pointer; outline: none; font-size: 0.9em;
+        }
+        select option { background: var(--bg-app); color: var(--text-primary); }
+        button.icon-btn:hover { background: rgba(255,255,255,0.2); }
+
+        /* CHAT AREA */
+        #chat-container { 
+            flex: 1; overflow-y: auto; padding: 20px; background: var(--bg-chat); 
+            display: flex; flex-direction: column; gap: 10px; background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSI0MDAiIGhlaWdodD0iNDAwIiBvcGFjaXR5PSIwLjA1Ij48Y2lyY2xlIGN4PSIyMDAiIGN5PSIyMDAiIHI9IjIiIGZpbGw9IiMwMDAiLz48L3N2Zz4=');
+        }
+        .msg-row { display: flex; flex-direction: column; max-width: 75%; animation: fadeIn 0.3s ease; }
         .msg-row.user { align-self: flex-end; align-items: flex-end; }
         .msg-row.ai { align-self: flex-start; align-items: flex-start; }
-        .bubble { padding: 10px 15px; border-radius: 12px; position: relative; word-wrap: break-word; line-height: 1.5; }
-        .user .bubble { background: var(--user-msg); border-bottom-right-radius: 2px; }
-        .ai .bubble { background: var(--ai-msg); border: 1px solid #ddd; border-bottom-left-radius: 2px; }
+        .bubble { 
+            padding: 8px 12px; border-radius: 8px; position: relative; word-wrap: break-word; 
+            line-height: 1.5; font-size: 0.95em; color: var(--text-primary); box-shadow: 0 1px 1px rgba(0,0,0,0.1);
+        }
+        .user .bubble { background: var(--msg-user); border-top-right-radius: 0; }
+        .ai .bubble { background: var(--msg-ai); border-top-left-radius: 0; }
+        .meta { font-size: 0.7em; color: var(--text-secondary); margin-top: 2px; text-align: right; }
         
-        /* File Preview in Chat */
-        .file-tag { background: rgba(0,0,0,0.05); padding: 5px 10px; border-radius: 5px; font-size: 0.85em; margin-bottom: 5px; display: inline-block; }
+        /* FILE TAG */
+        .file-tag { 
+            background: rgba(0,0,0,0.05); padding: 5px 10px; border-radius: 5px; 
+            font-size: 0.85em; margin-bottom: 5px; display: inline-flex; align-items: center; gap: 5px;
+        }
 
-        /* Input Area */
-        #input-area { padding: 15px; background: #f0f0f0; display: flex; gap: 10px; align-items: center; border-top: 1px solid #ddd; }
-        #msg-input { flex: 1; padding: 12px; border-radius: 25px; border: 1px solid #ccc; outline: none; transition: 0.3s; }
-        #msg-input:focus { border-color: var(--primary); }
-        .btn-icon { background: none; border: none; font-size: 1.5em; cursor: pointer; color: #555; transition: 0.2s; }
-        .btn-icon:hover { color: var(--primary); transform: scale(1.1); }
-        #send-btn { background: var(--primary); color: white; border: none; padding: 10px 20px; border-radius: 25px; cursor: pointer; font-weight: bold; }
+        /* INPUT AREA */
+        #input-area { 
+            background: var(--header-bg); padding: 10px 20px; display: flex; gap: 10px; 
+            align-items: center; min-height: 60px;
+        }
+        #msg-input { 
+            flex: 1; padding: 12px; border-radius: 8px; border: none; outline: none; 
+            background: var(--input-bg); color: var(--text-primary); font-size: 1em;
+        }
+        .btn-send { 
+            background: var(--accent); color: white; border: none; padding: 10px 20px; 
+            border-radius: 8px; cursor: pointer; font-weight: bold; transition: 0.2s;
+        }
+        .btn-send:hover { opacity: 0.9; transform: scale(1.02); }
+        .btn-icon { 
+            background: none; border: none; font-size: 1.4em; cursor: pointer; 
+            color: var(--header-text); opacity: 0.8; transition: 0.2s; padding: 5px;
+        }
+        .btn-icon:hover { opacity: 1; transform: scale(1.1); }
 
-        /* TTS Karaoke Highlight */
-        .highlight { background-color: #ffeb3b; color: black; padding: 0 2px; border-radius: 3px; transition: 0.2s; }
-        
-        /* Loading */
-        .typing { font-style: italic; color: #888; font-size: 0.9em; margin-left: 10px; display: none; }
+        /* TTS HIGHLIGHT */
+        .highlight { background-color: #ffeb3b; color: black; padding: 0 2px; border-radius: 2px; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
     </style>
 </head>
 <body>
-    <div id="app">
-        <header>🦉 SIFO Super Chat <span style="font-size:0.8em; opacity:0.8">(Local AI + Voice)</span></header>
-        <div id="messages"></div>
-        <div class="typing" id="typing-indicator">SIFO sedang berpikir...</div>
-        <div id="input-area">
-            <input type="file" id="file-input" style="display:none" onchange="handleFile(this)">
-            <button class="btn-icon" onclick="document.getElementById('file-input').click()" title="Upload File">📎</button>
-            <span id="file-name" style="font-size:0.8em; color:#666; max-width:100px; overflow:hidden; white-space:nowrap;"></span>
-            <input type="text" id="msg-input" placeholder="Ketik pesan atau drop file..." onkeypress="if(event.key==='Enter') send()">
-            <button id="send-btn" onclick="send()">Kirim</button>
+    <!-- HEADER LENGKAP -->
+    <header>
+        <div class="brand">🦉 SIFO Super Chat</div>
+        <div class="controls">
+            <select id="lang-select" onchange="setLang(this.value)">
+                <option value="id">🇮🇩 Indonesia</option>
+                <option value="en">🇺🇸 English</option>
+            </select>
+            <select id="model-select" onchange="setModel(this.value)">
+                <option>Loading models...</option>
+            </select>
+            <button class="icon-btn" onclick="toggleTheme()" title="Toggle Theme">🌓</button>
         </div>
+    </header>
+
+    <!-- CHAT AREA -->
+    <div id="chat-container">
+        <div class="msg-row ai">
+            <div class="bubble">Halo! Saya SIFO. Silakan pilih model AI di atas dan mulai chatting. Anda juga bisa upload file via ikon 📎.</div>
+        </div>
+    </div>
+
+    <!-- INPUT AREA -->
+    <div id="input-area">
+        <input type="file" id="file-input" style="display:none" onchange="handleFile(this)">
+        <button class="btn-icon" onclick="document.getElementById('file-input').click()" title="Upload File">📎</button>
+        <button class="btn-icon" onclick="startSTT()" title="Voice Input">🎤</button>
+        <span id="file-name" style="color:var(--header-text); font-size:0.8em; max-width:150px; overflow:hidden; white-space:nowrap;"></span>
+        <input type="text" id="msg-input" placeholder="Ketik pesan..." onkeypress="if(event.key==='Enter') send()">
+        <button class="btn-send" onclick="send()">Kirim</button>
     </div>
 
     <script>
         let selectedFile = null;
         let currentAudio = null;
+        let chatHistory = [];
+
+        // Load Models on Start
+        window.onload = async () => {
+            try {
+                const res = await fetch('/api/models/');
+                const data = await res.json();
+                const sel = document.getElementById('model-select');
+                sel.innerHTML = '';
+                
+                // Group providers
+                data.providers.forEach(p => {
+                    if(p.models.length > 0) {
+                        const optGroup = document.createElement('optgroup');
+                        optGroup.label = p.label;
+                        p.models.forEach(m => {
+                            const opt = document.createElement('option');
+                            opt.value = `${p.id}::${m}`;
+                            opt.innerText = m;
+                            if(data.active.provider === p.id && data.active.model === m) opt.selected = true;
+                            optGroup.appendChild(opt);
+                        });
+                        sel.appendChild(optGroup);
+                    }
+                });
+            } catch(e) { console.error("Gagal load model", e); }
+        };
+
+        function setModel(val) {
+            const [prov, mod] = val.split('::');
+            fetch('/api/set-model/', {
+                method: 'POST', headers: {'Content-Type': 'application/json'},
+                body: JSON.stringify({provider: prov, model: mod})
+            });
+        }
+
+        function setLang(val) {
+            document.documentElement.lang = val;
+            // Bisa tambahkan logika ganti teks UI di sini
+        }
+
+        function toggleTheme() {
+            const isDark = document.body.getAttribute('data-theme') === 'dark';
+            document.body.setAttribute('data-theme', isDark ? 'light' : 'dark');
+        }
 
         function handleFile(input) {
             if (input.files[0]) {
                 selectedFile = input.files[0];
-                document.getElementById('file-name').innerText = `📄 ${selectedFile.name}`;
+                document.getElementById('file-name').innerText = `📎 ${selectedFile.name}`;
             }
         }
 
@@ -69,15 +174,9 @@
             const msg = input.value;
             if (!msg && !selectedFile) return;
 
-            // UI User Message
-            const msgDiv = document.createElement('div');
-            msgDiv.className = 'msg-row user';
-            let contentHtml = msg;
-            if (selectedFile) contentHtml += `<div class="file-tag">📎 ${selectedFile.name}</div>`;
-            msgDiv.innerHTML = `<div class="bubble">${contentHtml}</div>`;
-            document.getElementById('messages').appendChild(msgDiv);
+            // UI User
+            addMessage(msg, 'user', selectedFile ? selectedFile.name : null);
             
-            // Prepare Data
             const formData = new FormData();
             formData.append('message', msg);
             if (selectedFile) {
@@ -88,37 +187,54 @@
             input.value = '';
             const tempFile = selectedFile;
             selectedFile = null;
-            document.getElementById('typing-indicator').style.display = 'block';
+
+            // Loading State
+            const loadingId = addMessage("Sedang berpikir...", 'ai', null, true);
 
             try {
                 const res = await fetch('/api/chat/upload/', { method: 'POST', body: formData });
                 const data = await res.json();
                 
-                // UI AI Message
-                const aiDiv = document.createElement('div');
-                aiDiv.className = 'msg-row ai';
-                aiDiv.innerHTML = `<div class="bubble" id="ai-bubble-${Date.now()}">${data.jawaban.replace(/\n/g, '<br>')}</div>`;
-                document.getElementById('messages').appendChild(aiDiv);
-
-                // TTS Button
+                // Remove loading, Add AI Response
+                document.getElementById(loadingId).remove();
+                const aiBubble = addMessage(data.jawaban, 'ai', null, false, true);
+                
+                // Add TTS Button
                 const ttsBtn = document.createElement('button');
                 ttsBtn.className = 'btn-icon';
+                ttsBtn.style.fontSize = '1em';
                 ttsBtn.innerText = '🔊';
-                ttsBtn.title = "Dengarkan Jawaban";
-                ttsBtn.onclick = () => playKaraoke(data.jawaban, aiDiv.querySelector('.bubble'));
-                aiDiv.appendChild(ttsBtn);
+                ttsBtn.onclick = () => playKaraoke(data.jawaban, aiBubble);
+                aiBubble.appendChild(ttsBtn);
 
-                document.getElementById('messages').scrollTop = document.getElementById('messages').scrollHeight;
-            } catch (e) { console.error(e); }
-            finally { document.getElementById('typing-indicator').style.display = 'none'; }
+            } catch (e) { 
+                document.getElementById(loadingId).innerHTML = "❌ Error: " + e.message; 
+            }
+        }
+
+        function addMessage(text, type, fileName=null, isLoading=false, enableHighlight=false) {
+            const container = document.getElementById('chat-container');
+            const row = document.createElement('div');
+            row.className = `msg-row ${type}`;
+            const id = 'msg-' + Date.now();
+            row.id = id;
+
+            let content = text.replace(/\n/g, '<br>');
+            if (fileName) content = `<div class="file-tag">📄 ${fileName}</div>` + content;
+            if (isLoading) content = `<i>${text}</i>`;
+
+            row.innerHTML = `<div class="bubble">${content}</div><div class="meta">${new Date().toLocaleTimeString([], {hour: '2-digit', minute:'2-digit'})}</div>`;
+            container.appendChild(row);
+            container.scrollTop = container.scrollHeight;
+            
+            return enableHighlight ? row.querySelector('.bubble') : null;
         }
 
         async function playKaraoke(text, bubbleElement) {
             if (currentAudio) { currentAudio.pause(); currentAudio = null; }
             
             const res = await fetch('/api/suara/karaoke/', {
-                method: 'POST',
-                headers: {'Content-Type': 'application/json'},
+                method: 'POST', headers: {'Content-Type': 'application/json'},
                 body: JSON.stringify({teks: text, bahasa: 'id'})
             });
             const data = await res.json();
@@ -127,24 +243,28 @@
                 currentAudio = new Audio("data:audio/wav;base64," + data.audio_b64);
                 currentAudio.play();
                 
-                // Karaoke Logic
                 const timeline = data.timeline;
-                let originalText = text; 
+                let originalHTML = bubbleElement.innerHTML; // Save original to reset
                 
                 currentAudio.addEventListener('timeupdate', () => {
                     const t = currentAudio.currentTime;
                     const seg = timeline.find(s => t >= s.mulai && t <= s.selesai);
                     
-                    // Reset all highlights
-                    bubbleElement.innerHTML = originalText.replace(/\n/g, '<br>');
-                    
                     if (seg) {
-                        // Simple highlight replacement (for demo purpose)
-                        const highlighted = originalText.replace(seg.teks, `<span class="highlight">${seg.teks}</span>`);
-                        bubbleElement.innerHTML = highlighted.replace(/\n/g, '<br>');
+                        // Simple highlight logic (replace text with span)
+                        // Note: For complex HTML, this needs robust DOM manipulation. 
+                        // This is a basic implementation.
+                        const safeText = text.replace(seg.teks, `<span class="highlight">${seg.teks}</span>`);
+                        bubbleElement.innerHTML = safeText.replace(/\n/g, '<br>');
+                    } else {
+                         bubbleElement.innerHTML = originalHTML;
                     }
                 });
             }
+        }
+
+        function startSTT() {
+            alert("Fitur STT (Speech-to-Text) memerlukan izin mikrofon browser. (Implementasi lanjutan)");
         }
     </script>
 </body>
