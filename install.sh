@@ -266,6 +266,20 @@ for unit in sifo-litellm.service sifo-super-chat.service; do
   fi
 done
 
+# Install a narrowly-scoped root helper for the administrator's
+# "stop all services" button. The web service account may execute this
+# one fixed helper only; no arbitrary systemctl command is granted.
+$SUDO install -o root -g root -m 0755 "$DIR/sifo-system-stop.sh" /usr/local/sbin/sifo-system-stop
+SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"
+printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/sifo-system-stop\\n' "$RUN_USER" | $SUDO tee "$SUDOERS_FILE" >/dev/null
+$SUDO chmod 0440 "$SUDOERS_FILE"
+if command -v visudo >/dev/null 2>&1; then
+  $SUDO visudo -cf "$SUDOERS_FILE" >/dev/null
+else
+  echo "visudo tidak tersedia; tidak dapat memvalidasi aturan sudoers." >&2
+  exit 1
+fi
+
 # Create Clean Services
 $SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
 [Unit]
