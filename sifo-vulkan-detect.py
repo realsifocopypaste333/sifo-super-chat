@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Detect supported Mesa Vulkan drivers for SIFO; otherwise select CPU.
+"""Detect Mesa Vulkan drivers for SIFO; otherwise select CPU.
 
-This detector deliberately does not treat CUDA, ROCm, or non-Mesa Vulkan
-implementations as eligible GPU backends.
+This is a driver-presence preflight, not proof that the installed Ollama build
+can execute inference through Vulkan. SIFO must verify the actual Ollama
+backend separately after startup.
 """
 import argparse
 import re
@@ -28,7 +29,9 @@ def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
         return {"backend": "cpu", "reason": "vulkan-query-failed", "driver": None}
 
     output = (result.stdout or "") + "\n" + (result.stderr or "")
-    drivers = sorted(set(re.findall(r"(?im)^\\s*driverName\\s*=\\s*([a-z0-9_-]+)\\s*$", output)))
+    drivers = sorted(set(re.findall(
+        r"(?im)^\s*driverName\s*=\s*([a-z0-9_-]+)\s*$", output
+    )))
     mesa = next((name for name in drivers if name.lower() in MESA_DRIVERS), None)
     if mesa:
         return {"backend": "vulkan", "reason": "mesa-driver-detected", "driver": mesa.lower()}
