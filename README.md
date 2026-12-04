@@ -31,7 +31,7 @@ sudo systemctl start sifo-super-chat
 Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis ke database selama pemulihan.  Git lokal bukan backup off-site. Backup seluruh direktori `vaults/` atau push repository vault ke remote privat secara terpisah. Instalasi manual harus mengisi `LITELLM_API_KEY` di `.env`; installer otomatis membuat key privat dan mengonfigurasi `sifo-litellm.service`.
 
 
-**Self-Improving Fully-Offline Super Chat** — a local AI platform: multi-AI debates, karaoke TTS subtitles, offline STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a self-evolving mind map, and a responsive dark/light web UI with Indonesian/English voice input and speech output.
+**Self-Improving Local-First Super Chat** — a local AI platform: multi-AI debates, karaoke TTS subtitles, offline STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a self-evolving mind map, and a responsive dark/light web UI with Indonesian/English voice input and speech output.
 
 > 📄 Documentation license: **CC BY-SA 4.0** (see [LICENSE.md](LICENSE.md)). Third-party components keep their own licenses ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
@@ -59,7 +59,6 @@ Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis
 19. [Service lifecycle, desktop shortcuts & uninstaller / Siklus layanan, shortcut desktop & uninstaller](#19-service-lifecycle-desktop-shortcuts--uninstaller--siklus-layanan-shortcut-desktop--uninstaller)
 20. [LAN multi-user deployment / Akses LAN multi-pengguna](LAN-MULTIUSER.md)
 21. [UI/UX guide / Panduan UI/UX](docs/UI-UX-GUIDE.md)
-24. [Contoh Nginx HTTPS](docs/nginx-https-example.conf)
 22. [Release verification checklist / Checklist verifikasi rilis](docs/RELEASE-CHECKLIST.md)
 23. [Contoh Nginx HTTPS](docs/nginx-https-example.conf)
 24. [Provider configuration / Konfigurasi provider](docs/PROVIDER-CONFIGURATION.md)
@@ -512,13 +511,14 @@ Sepuluh tujuan navigasi saat ini:
 7. **Terminal** — fasilitas khusus administrator, dibatasi `CLI_MODE`; pertahankan mode restricted.
 8. **Ollama Model Center** — lihat, tarik, pilih, detail, dan hapus model Ollama lokal; tindakan istimewa hanya untuk administrator.
 9. **Voice Studio** — cek status mesin suara dan buat/putar TTS.
+10. **Pengaturan** — Customizer, pengaturan satu Custom AI API, dan tautan Django Admin.
 
 Pemilih ID/EN pada top bar mengatur **bahasa suara/dikte**, bukan terjemahan UI. UI Customizer mengatur tema gelap/terang, warna aksen, kepadatan, lebar sidebar, dan reduced motion. Preferensi tersimpan di browser saat ini, bukan di akun pengguna.
 
 ## 9. Suara: STT, TTS, Karaoke
 
-- **STT (offline)** — klik 🎤, bicara, berhenti; rekaman ditranskripsi faster-whisper (Indonesia/Inggris) dan dikirim sebagai pesanmu. Sepenuhnya offline.
-- **TTS (offline)** — klik 🔊 pada jawaban AI. Teks dipecah jadi segmen karaoke, disintesis per segmen dengan Piper, digabung jadi satu WAV, lalu diputar dengan **kotak subtitle**: segmen aktif menyala, yang selesai memutih, auto-scroll mengikuti audio, dengan tombol **▶ play / ⏸ pause / ⏹ stop**.
+- **STT (offline-capable)** — klik 🎤, bicara, berhenti; rekaman ditranskripsi faster-whisper (Indonesia/Inggris) dan dikirim sebagai pesanmu. Memerlukan model lokal dan dependensi terpasang.
+- **TTS (offline-capable)** — klik 🔊 pada jawaban AI; memerlukan model lokal dan dependensi terpasang. Teks dipecah jadi segmen karaoke, disintesis per segmen dengan Piper, digabung jadi satu WAV, lalu diputar dengan **kotak subtitle**: segmen aktif menyala, yang selesai memutih, auto-scroll mengikuti audio, dengan tombol **▶ play / ⏸ pause / ⏹ stop**.
 - **Model** ada di `models/` (di-gitignore). Kalau dihapus, endpoint suara menjawab pesan "model belum ada" yang jelas, bukan crash.
 
 ## 10. Debat multi-AI
@@ -544,7 +544,7 @@ Perintah sungguhan, output ditampilkan setelah perintah selesai, semua eksekusi 
 
 ## 13. Berkas
 
-Seret-letakkan (atau klik) untuk mengunggah berkas apa pun hingga `MAX_UPLOAD_MB` (default 200 MB). Berkas disimpan di repo Git `vaults/berkas/` dengan commit otomatis, diindeks SQLite, bisa dipratinjau (teks), diunduh, dan dihapus.
+Pilih berkas untuk mengunggah hingga `MAX_UPLOAD_MB` (default 200 MB). UI saat ini menampilkan daftar, preview teks, dan unduh; drag-and-drop serta tombol hapus belum tersedia pada halaman ini. Berkas disimpan di repo Git `vaults/berkas/` dengan commit otomatis dan diindeks SQLite.
 
 ## 14. Layanan Ollama & LiteLLM
 
@@ -567,7 +567,7 @@ Profil terpilih menulis override Ollama ke `/etc/systemd/system/ollama.service.d
 
 ## 16. Keamanan & privasi
 
-Akses web dilindungi login Django; installer dapat mengonfigurasi akses LAN. Namun ini masih workspace bersama: knowledge base, berkas, provider/model aktif, dan proses layanan belum dipisahkan per akun. Gunakan hanya pada jaringan tepercaya dan pasang reverse proxy HTTPS (misalnya Nginx) sebelum dipakai melalui Wi-Fi yang tidak tepercaya atau internet. Provider cloud menerima teks yang dikirim ke layanan mereka; embedding dan suara tetap lokal. Terminal adalah permukaan berisiko tinggi: biarkan `CLI_MODE=restricted`.
+Akses web dilindungi login Django. Gunakan hanya pada jaringan tepercaya; sebelum memakai Wi-Fi tak tepercaya atau internet, pasang reverse proxy HTTPS dan aktifkan `SIFO_HTTPS_COOKIES=1` serta `SIFO_TRUST_PROXY_HTTPS=1` hanya bila proxy tepercaya menimpa `X-Forwarded-Proto` (lihat contoh Nginx). Knowledge base, berkas, provider/model aktif, dan proses layanan masih dipakai bersama oleh semua akun. Provider cloud menerima teks yang dikirim ke layanan mereka; voice hanya offline bila model lokal tersedia. Terminal adalah permukaan berisiko tinggi: biarkan `CLI_MODE=restricted`.
 
 ## 17. Lisensi
 
