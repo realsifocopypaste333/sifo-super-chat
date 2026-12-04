@@ -59,6 +59,7 @@ Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis
 19. [Service lifecycle, desktop shortcuts & uninstaller / Siklus layanan, shortcut desktop & uninstaller](#19-service-lifecycle-desktop-shortcuts--uninstaller--siklus-layanan-shortcut-desktop--uninstaller)
 20. [LAN multi-user deployment / Akses LAN multi-pengguna](LAN-MULTIUSER.md)
 21. [UI/UX guide / Panduan UI/UX](docs/UI-UX-GUIDE.md)
+24. [Contoh Nginx HTTPS](docs/nginx-https-example.conf)
 22. [Release verification checklist / Checklist verifikasi rilis](docs/RELEASE-CHECKLIST.md)
 
 ---
@@ -209,6 +210,8 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 | `DJANGO_SECRET_KEY` | Persistent Django secret; set a long random value for deployments |
 | `DJANGO_DEBUG` | `0` by default; set `1` only for local development |
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated host allowlist (default localhost) |
+| `SIFO_HTTPS_COOKIES` | Set `1` behind HTTPS to mark session and CSRF cookies Secure |
+| `SIFO_TRUST_PROXY_HTTPS` | Set `1` only behind a trusted proxy that overwrites `X-Forwarded-Proto` |
 | `OLLAMA_URL`, `EMBED_MODEL` | Ollama address / embedding model |
 
 **In-UI settings**: the model dropdown switches the globally active provider/model; the top language selector chooses the language used for voice dictation and karaoke TTS (it does not translate the interface); the theme button switches dark/light. Theme, accent, density, sidebar and motion preferences persist in the current browser. The interface copy is primarily Indonesian; a complete EN/ID interface translation is not implemented.
