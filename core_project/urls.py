@@ -40,6 +40,11 @@ urlpatterns = [
     path("api/stats/", views.api_stats, name="api_stats"),
     path("api/shutdown/", views.api_shutdown, name="api_shutdown"),
     path("api/chat/upload/", views.api_chat_upload, name="api_chat_upload"),
+    path("api/ollama/manager/", views.api_ollama_manager, name="api_ollama_manager"),
+    path("api/ollama/pull/", views.api_ollama_pull, name="api_ollama_pull"),
+    path("api/ollama/pull/status/", views.api_ollama_pull_status, name="api_ollama_pull_status"),
+    path("api/ollama/delete/", views.api_ollama_delete, name="api_ollama_delete"),
+    path("api/ollama/show/", views.api_ollama_show, name="api_ollama_show"),
     path("api/models/", views.api_models, name="api_models"),
     path("api/set-model/", views.api_set_model, name="api_set_model"),
 ]
