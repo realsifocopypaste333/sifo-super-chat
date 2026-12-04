@@ -142,7 +142,7 @@ def simpan_custom_provider(label, base_url, model, api_key=None):
         with open(env_path, "r", encoding="utf-8") as stream:
             for line in stream:
                 if "=" in line and not line.lstrip().startswith("#"):
-                    k, v = line.rstrip("\\n").split("=", 1)
+                    k, v = line.rstrip("\n").split("=", 1)
                     existing[k.strip()] = v
     except FileNotFoundError:
         pass
@@ -159,15 +159,15 @@ def simpan_custom_provider(label, base_url, model, api_key=None):
             for line in stream:
                 key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else ""
                 if key in existing:
-                    lines.append(f"{key}={existing[key]}\\n")
+                    lines.append(f"{key}={existing[key]}\n")
                     seen.add(key)
                 else:
-                    lines.append(line if line.endswith("\\n") else line + "\\n")
+                    lines.append(line if line.endswith("\n") else line + "\n")
     except FileNotFoundError:
         pass
     for key in ("SIFO_CUSTOM_API_LABEL", "SIFO_CUSTOM_API_BASE_URL", "SIFO_CUSTOM_API_MODEL", "SIFO_CUSTOM_API_KEY"):
         if key in existing and key not in seen:
-            lines.append(f"{key}={existing[key]}\\n")
+            lines.append(f"{key}={existing[key]}\n")
     fd, temp_path = tempfile.mkstemp(prefix=".sifo-env-", dir=settings.BASE_DIR, text=True)
     try:
         os.fchmod(fd, 0o600)
