@@ -39,7 +39,7 @@ The UI Customizer stores preferences in browser `localStorage`. These settings a
 - **Chat:** Enter sends; Shift+Enter inserts a newline. The composer grows up to its configured height.
 - **Navigation:** the top-left button collapses the desktop sidebar or opens/closes mobile navigation.
 - **Customizer:** open from the top bar or Settings; Escape closes it; Tab and Shift+Tab stay inside the drawer; focus returns to the trigger after closing.
-- **Voice:** the top-bar ID/EN selector controls dictation and karaoke speech language. It does not translate the UI.
+- **Voice:** the top-bar voice-language selector is populated from installed Piper profiles and controls dictation/karaoke speech language. It does not translate the UI.
 - **Model selection:** changing the model updates the global provider/model setting. It is not a private per-user preference.
 - **Privileged actions:** staff-only controls are disabled or hidden for ordinary authenticated users. Backend authorization remains authoritative.
 
@@ -61,7 +61,7 @@ This is a baseline, not a formal WCAG conformance claim. Screen-reader testing, 
 3. **Mind Map visualization:** the current page renders concept rows and counts, not an interactive spatial node/edge graph.
 4. **Skills authoring:** API capabilities exist, but the UI is currently a browser/runner rather than a full create/edit/version editor.
 5. **Provider catalog:** one custom OpenAI-compatible endpoint can be configured at a time. Multiple named endpoint profiles, per-endpoint model discovery, edit/delete and custom-provider failover are not implemented.
-6. **Interface translation:** most UI labels are Indonesian. The ID/EN selector controls voice language only; a complete English interface pack is not shipped.
+6. **Interface translation:** most UI labels are Indonesian. The voice-language selector controls speech language only; a complete English interface pack is not shipped.
 7. **Live status:** service health and model pull status refresh when the relevant page is loaded or refreshed; there is no global real-time system-health center.
 8. **Voice management:** multiple Piper voice profiles are now supported; STT still uses one Whisper model and has no model catalog.
 9. **Browser verification:** automated JavaScript syntax checks do not replace browser visual, responsive, keyboard, screen-reader and end-to-end tests.
