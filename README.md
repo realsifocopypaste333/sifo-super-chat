@@ -74,7 +74,7 @@ SIFO Super Chat is a **local-first AI platform** that runs on your own GNU/Linux
 
 - an **Ollama**-powered chat assistant with long-term memory (SQLite + sqlite-vec) and web search,
 - **multi-AI debates** where several models argue a topic and the conclusions are saved as new knowledge,
-- **fully offline voice**: speech-to-text (faster-whisper) and text-to-speech (Piper) in **Indonesian and English**, with a **karaoke-style subtitle player**,
+- **offline-capable voice** (when local models are installed): speech-to-text (faster-whisper) and text-to-speech (Piper) in **Indonesian and English**, with a **karaoke-style subtitle player**,
 - an **agent-style skill engine** stored in Git and SQLite with pipeline orchestration,
 - a **GNU/Linux terminal** inside the web UI,
 - versioned **file management**, and a **self-evolving mind map** of everything it learns.
@@ -291,8 +291,7 @@ The installer writes exactly this Ollama override (tuned for 4 GB-class iGPU mac
 
 ## 16. Security & privacy / Keamanan & privasi
 
-**EN** — Runs on `127.0.0.1` only by default. Cloud providers receive only the text you send to them; embeddings and voice run locally. The terminal is the highest-risk surface: keep `CLI_MODE=restricted`. Do not expose this app to the public internet without adding authentication and HTTPS.
-**ID** — Berjalan hanya di `127.0.0.1` secara default. Provider cloud hanya menerima teks yang kamu kirim ke mereka; embedding dan suara berjalan lokal. Terminal adalah permukaan berisiko tertinggi: biarkan `CLI_MODE=restricted`. Jangan paparkan aplikasi ini ke internet publik tanpa menambah autentikasi dan HTTPS.
+The Django web UI requires login. The installer binds Gunicorn to `0.0.0.0:7779` for LAN access; Ollama and LiteLLM must remain on loopback. Knowledge data, uploads and provider/model selection are shared by all accounts; chat transcripts are not stored as private per-user archives. Use a trusted network only, keep `CLI_MODE=restricted`, and place an HTTPS reverse proxy in front before using untrusted Wi-Fi or internet access. Set `SIFO_HTTPS_COOKIES=1` and `SIFO_TRUST_PROXY_HTTPS=1` only when a trusted proxy overwrites `X-Forwarded-Proto`; see [Nginx example](docs/nginx-https-example.conf). Cloud providers receive the text sent to them. Voice is offline-capable only when required models and dependencies are installed locally.
 
 ## 17. License / Lisensi
 
@@ -379,7 +378,7 @@ SIFO Super Chat adalah **platform AI yang berjalan sepenuhnya di mesin lokal (lo
 
 - asisten chat berbasis **Ollama** dengan memori jangka panjang (SQLite + sqlite-vec) dan pencarian web,
 - **debat multi-AI** — beberapa model berdebat satu topik, kesimpulannya disimpan sebagai pengetahuan baru,
-- **suara offline penuh**: speech-to-text (faster-whisper) dan text-to-speech (Piper) dalam **bahasa Indonesia dan Inggris**, lengkap dengan **pemutar subtitle gaya karaoke**,
+- **suara yang dapat berjalan offline jika model lokal tersedia**: speech-to-text (faster-whisper) dan text-to-speech (Piper) dalam **bahasa Indonesia dan Inggris**, lengkap dengan **pemutar subtitle gaya karaoke**,
 - **mesin skill bergaya agen** yang tersimpan di Git dan SQLite dengan orkestrasi pipeline,
 - **terminal GNU/Linux** di dalam web UI,
 - **manajemen berkas** berversi, dan **peta pikiran (mind map) yang berkembang sendiri** dari semua yang dipelajari.
