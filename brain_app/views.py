@@ -32,7 +32,7 @@ from . import ollama_manager
 @login_required(login_url="/accounts/login/")
 @ensure_csrf_cookie
 def index(request):
-    return render(request, "brain_app/index.html")
+    return render(request, "brain_app/index.html", {"is_staff": request.user.is_staff})
 
 
 def _bad(pesan, status=400):
