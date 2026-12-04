@@ -374,6 +374,8 @@ $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 Description=SIFO Super Chat AI
 After=network.target ollama.service sifo-litellm.service
 Requires=ollama.service sifo-litellm.service
+# A direct stop/restart of the SIFO web unit propagates to every AI runtime.
+PropagatesStopTo=sifo-litellm.service litellm.service ollama.service
 
 [Service]
 Type=simple
@@ -382,9 +384,6 @@ Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
 Environment=SIFO_ALLOW_SHUTDOWN=1
-# When the main SIFO web unit is stopped directly via systemctl, also stop
-# LiteLLM/Ollama. The root-owned helper accepts only this fixed mode.
-ExecStopPost=/usr/bin/sudo -n /usr/local/sbin/sifo-system-stop --dependencies-only
 ExecStart=$DIR/venv/bin/gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 180 --bind "$WEB_BIND_HOST:7779" --access-logfile - --error-logfile - core_project.wsgi:application
 Restart=on-failure
 RestartSec=5
