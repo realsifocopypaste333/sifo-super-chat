@@ -10,7 +10,6 @@ python3 -m compileall -q .
 python3 manage.py check
 python3 manage.py test brain_app --verbosity 2
 python3 -m unittest discover -s tests -p 'test_*.py' -v
-node --check /tmp/sifo-ui.js  # optional: extract the inline script and replace Django template placeholders first
 bash -n install.sh
 bash -n sifo-ctl.sh
 bash -n sifo-desktop.sh
@@ -34,7 +33,7 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 - Python source compilation.
 
 The GitHub Actions workflow runs these checks on pushes, pull requests, and
-manual dispatches. See the Actions tab for the commit-specific result.
+manual dispatches. The inline UI JavaScript has also been syntax-checked separately after replacing Django template placeholders; that check is not currently part of CI. See the Actions tab for the commit-specific result.
 
 ## Runtime checks still required on Debian
 
