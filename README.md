@@ -31,7 +31,7 @@ sudo systemctl start sifo-super-chat
 Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis ke database selama pemulihan.  Git lokal bukan backup off-site. Backup seluruh direktori `vaults/` atau push repository vault ke remote privat secara terpisah. Instalasi manual harus mengisi `LITELLM_API_KEY` di `.env`; installer otomatis membuat key privat dan mengonfigurasi `sifo-litellm.service`.
 
 
-**Self-Improving Fully-Offline Super Chat** — a local AI platform: multi-AI debates, karaoke TTS subtitles, offline STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a self-evolving mind map, and a **bilingual (EN/ID) + dark/light UI**.
+**Self-Improving Fully-Offline Super Chat** — a local AI platform: multi-AI debates, karaoke TTS subtitles, offline STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a self-evolving mind map, and a responsive dark/light web UI with Indonesian/English voice input and speech output.
 
 > 📄 Documentation license: **CC BY-SA 4.0** (see [LICENSE.md](LICENSE.md)). Third-party components keep their own licenses ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
@@ -87,13 +87,13 @@ Everything it learns is committed to **Git repositories** (`vaults/`) and indexe
 | ⌨️ Terminal | Real GNU/Linux commands from the browser, restricted single-command allowlist |
 | 📁 Files | Drag-and-drop upload/download/preview/delete, up to 200 MB, auto Git commit |
 | 🗺️ Mind Map | Live graph of concepts and relations, grows with every learning event, clickable nodes |
-| 🎨 UI | **Bilingual EN/ID toggle**, **dark/light theme**, tabbed layout |
+| 🎨 UI | Responsive sidebar workspace, **dark/light theme**, accent colors, compact/comfortable density, sidebar layout and reduced-motion preferences |
 | ⚙️ Ops | One-command installer for all major distros, systemd services, Ollama override tuned for low-RAM iGPU machines |
 
 ## 3. Architecture / Arsitektur
 
 ```
-Browser (EN/ID, dark/light)
+Browser (Indonesian UI, dark/light, responsive layout)
    │  http://127.0.0.1:7779
    ▼
 Django "SIFO Super Chat" (brain_app)
@@ -209,28 +209,23 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated host allowlist (default localhost) |
 | `OLLAMA_URL`, `EMBED_MODEL` | Ollama address / embedding model |
 
-**In-UI settings**: the model dropdown switches the active brain; the language dropdown updates the chat UI language; the theme button switches dark/light. Language and theme preferences persist in your browser. Some backend responses and skill/debate panels may remain Indonesian.
+**In-UI settings**: the model dropdown switches the globally active provider/model; the top language selector chooses the language used for voice dictation and karaoke TTS (it does not translate the interface); the theme button switches dark/light. Theme, accent, density, sidebar and motion preferences persist in the current browser. The interface copy is primarily Indonesian; a complete EN/ID interface translation is not implemented.
 
 ## 8. Usage guide / Panduan penggunaan
 
-**EN** — Six tabs:
+The current workspace has nine destinations in the sidebar:
 
-1. **💬 Chat** — type a question; the AI checks local memory first, then web search if needed. Under each answer you see which brain responded, which tools ran, and whether it learned something new (auto-saved to SQLite + Git + Mind Map). The 🎤 button records your voice and transcribes it offline; 🔊 plays the answer as karaoke TTS.
-2. **🗺️ Mind Map** — live graph of all learned concepts; click a node to read its note; "Sync Multi-Git" rescans all Git repos in `vaults/` and imports new/changed notes.
-3. **🧩 Skills** — create, edit, run and audit agent skills (see section 11).
-4. **🤝 Debat AI** — multi-AI debates (see section 10).
-5. **📁 Berkas/Files** — upload, preview, download, delete (see section 13).
-6. **⌨️ Terminal** — real shell commands (see section 12).
+1. **Chat AI** — send text or one file with a request; conversation context is held in browser memory for the current page session. It is not a saved per-user conversation archive yet. Voice dictation uses the browser microphone and the configured STT service; answer playback can use karaoke TTS.
+2. **Overview** — shows knowledge counters, active provider and recent Git activity.
+3. **Mind Map** — currently presents a list of returned concepts and relation counts; a spatial interactive graph is not yet implemented in this page.
+4. **Debat Multi-AI** — choose at least two available models, set rounds, watch progress and open archived transcripts.
+5. **Agent Skills** — list and run available skills. Skill editing/authoring is not yet exposed as a complete visual editor.
+6. **Knowledge & Files** — list, upload, preview and download shared files.
+7. **Terminal** — staff-only command surface, governed by \`CLI_MODE\`; keep it restricted.
+8. **Ollama Model Center** — inspect, pull, choose and delete local Ollama models (privileged actions are staff-only).
+9. **Voice Studio** — check voice service status and generate/play TTS audio.
 
-**ID** — Enam tab:
-
-1. **💬 Chat** — ajukan pertanyaan; AI memeriksa memori lokal dulu, lalu web bila perlu. Di bawah jawaban terlihat otak mana yang menjawab, alat apa yang dipakai, dan apakah ada pembelajaran baru (tersimpan otomatis ke SQLite + Git + Mind Map). Tombol 🎤 merekam suaramu dan mentranskripsinya offline; 🔊 memutarnya sebagai karaoke TTS.
-2. **🗺️ Mind Map** — grafik langsung seluruh konsep yang dipelajari; klik node untuk membaca catatannya; "Sync Multi-Git" memindai ulang semua repo Git di `vaults/` dan mengimpor catatan baru/berubah.
-3. **🧩 Skills** — buat, ubah, jalankan, dan audit skill agen (bagian 11).
-4. **🤝 Debat AI** — debat multi-AI (bagian 10).
-5. **📁 Berkas** — unggah, pratinjau, unduh, hapus (bagian 13).
-6. **⌨️ Terminal** — perintah shell sungguhan (bagian 12).
-
+The top bar language control selects **voice/dictation language (ID/EN)**, not interface translation. Use the UI Customizer for dark/light theme, accent color, density, sidebar width and reduced motion. Preferences are stored in the current browser, not in the user account.
 ## 9. Voice: STT, TTS, Karaoke / Suara
 
 - **STT (offline)** — click 🎤, speak, stop; the recording is transcribed by faster-whisper (Indonesian/English) and sent as your message. Works fully offline.
@@ -610,7 +605,7 @@ bash uninstaller.sh [--ya]         # copot HANYA SIFO — Ollama & LiteLLM tetap
 
 ## 20. Menambahkan AI API lain dari Web UI
 
-Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). SIFO mendukung endpoint **OpenAI Chat Completions-compatible**, sehingga dapat dipakai dengan layanan seperti vLLM, LM Studio, llama.cpp server, LocalAI, gateway internal, dan layanan hosted yang menyediakan format API tersebut.
+Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). Hanya **satu endpoint custom aktif** yang dapat dikonfigurasi saat ini; katalog multi-endpoint, pengeditan/hapus banyak koneksi, dan fallback lintas custom provider belum tersedia. SIFO mendukung endpoint **OpenAI Chat Completions-compatible**, sehingga dapat dipakai dengan layanan seperti vLLM, LM Studio, llama.cpp server, LocalAI, gateway internal, dan layanan hosted yang menyediakan format API tersebut.
 
 1. Isi nama layanan untuk label di UI.
 2. Masukkan Base URL, misalnya `https://api.example.com/v1` atau `http://127.0.0.1:1234/v1`.
