@@ -20,7 +20,7 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_voice_download_is_single_optional_step(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("--skip-voice", source)
-        self.assertEqual(source.count("Unduh model Piper ID/EN + Whisper small"), 1)
+        self.assertEqual(source.count("Unduh model suara Piper Indonesia/Inggris dan Whisper Small"), 1)
 
     def test_uninstaller_preserves_data_by_default_and_backs_up_before_purge(self):
         source = (ROOT / "uninstaller.sh").read_text(encoding="utf-8")
