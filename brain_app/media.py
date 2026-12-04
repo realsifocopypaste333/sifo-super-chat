@@ -25,7 +25,17 @@ TTS_VOICES = {
     "id": os.path.join(MODELS_DIR, "id_ID-news_tts-medium.onnx"),
     "en": os.path.join(MODELS_DIR, "en_US-lessac-medium.onnx"),
 }
-WHISPER_DIR = os.path.join(MODELS_DIR, "faster-whisper-small")
+WHISPER_DIR = os.path.abspath(os.environ.get("SIFO_WHISPER_MODEL_DIR", os.path.join(MODELS_DIR, "faster-whisper-small")))
+WHISPER_DEVICE = os.environ.get("SIFO_WHISPER_DEVICE", "cpu").strip().lower()
+if WHISPER_DEVICE not in {"cpu", "cuda", "auto"}:
+    WHISPER_DEVICE = "cpu"
+WHISPER_COMPUTE_TYPE = os.environ.get("SIFO_WHISPER_COMPUTE_TYPE", "int8").strip().lower()
+if WHISPER_COMPUTE_TYPE not in {"int8", "float16", "float32", "int8_float16", "int8_float32"}:
+    WHISPER_COMPUTE_TYPE = "int8"
+try:
+    WHISPER_BEAM_SIZE = max(1, min(int(os.environ.get("SIFO_WHISPER_BEAM_SIZE", "5")), 10))
+except ValueError:
+    WHISPER_BEAM_SIZE = 5
 
 
 VOICE_CONFIG = os.path.join(MODELS_DIR, "voice_profiles.json")
@@ -343,6 +353,9 @@ def status_suara():
         "tts": {item["id"]: item["available"] for item in profiles},
         "stt": os.path.isdir(WHISPER_DIR) and os.path.exists(os.path.join(WHISPER_DIR, "model.bin")),
         "stt_model": os.path.basename(WHISPER_DIR),
+        "stt_device": WHISPER_DEVICE,
+        "stt_compute_type": WHISPER_COMPUTE_TYPE,
+        "stt_beam_size": WHISPER_BEAM_SIZE,
         "mode": "offline",
     }
 
@@ -478,7 +491,9 @@ def _muat_whisper():
                     "snapshot_download('Systran/faster-whisper-small', local_dir='models/faster-whisper-small')\""
                 )
             from faster_whisper import WhisperModel
-            _whisper = WhisperModel(WHISPER_DIR, device="cpu", compute_type="int8")
+            _whisper = WhisperModel(
+                WHISPER_DIR, device=WHISPER_DEVICE, compute_type=WHISPER_COMPUTE_TYPE
+            )
     return _whisper
 
 
@@ -494,6 +509,9 @@ def stt_dari_audio(konten: bytes, bahasa="id"):
     jeda = np.zeros(int(16000 * 0.25), dtype=audio.dtype)
     audio = np.concatenate([jeda, audio, jeda])
 
-    segmen, info = model.transcribe(audio, language=bahasa if bahasa in ("id", "en") else None)
+    segmen, info = model.transcribe(
+        audio, language=bahasa if bahasa in ("id", "en") else None,
+        beam_size=WHISPER_BEAM_SIZE,
+    )
     teks = " ".join(s.text for s in segmen).strip()
     return {"teks": teks, "bahasa_terdeteksi": info.language, "durasi": round(info.duration, 2)}
