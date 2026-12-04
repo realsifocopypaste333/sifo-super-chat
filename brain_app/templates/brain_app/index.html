@@ -31,11 +31,11 @@ body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr)}body.sideba
 <body>
 <div class="app">
 <header class="topbar">
- <button class="icon-btn" id="nav-toggle" aria-label="Buka navigasi" title="Navigasi">☰</button>
+ <button class="icon-btn" id="nav-toggle" aria-label="Buka navigasi" title="Navigasi" aria-expanded="false">☰</button>
  <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">SIFO Super Chat<small>Ultimate AI workspace</small></div></div>
  <div class="top-title" id="top-title">Chat Workspace</div><div class="top-spacer"></div>
  <div class="top-actions">
-  <select class="select" id="lang-select" aria-label="Bahasa suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🇮🇩 Indonesia</option><option value="en">🇬🇧 English</option></select>
+  <select class="select" id="lang-select" aria-label="Bahasa dikte dan suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🎙 ID</option><option value="en">🎙 EN</option></select>
   <button class="icon-btn" id="theme-toggle" title="Tema terang/gelap" aria-label="Ganti tema">◐</button>
   <button class="icon-btn" id="customize-btn" title="Kustomisasi tampilan" aria-label="Buka kustomisasi">⚙</button>
   <form method="post" action="/accounts/logout/">{% csrf_token %}<button class="icon-btn" title="Keluar" aria-label="Keluar">⇥</button></form>
@@ -109,11 +109,20 @@ const json=async(url,body)=>{const r=await api(url,{method:'POST',headers:{'Cont
 const status=m=>{if($('status'))$('status').textContent=m||''};
 let selectedFile=null,history=[],audioNow=null,recorder=null;
 const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Ollama Model Center',voice:'Voice Studio',settings:'Pengaturan'};
-function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('.nav [data-page]').forEach(b=>b.classList.toggle('active',b.dataset.page===page));$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='debate')loadDebate();if(page==='voice')loadVoiceStatus();}
+function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='debate')loadDebate();if(page==='voice')loadVoiceStatus();}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
-$('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680)document.body.classList.toggle('mobile-nav-open');else document.body.classList.toggle('sidebar-collapsed')});
+$('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else document.body.classList.toggle('sidebar-collapsed')});
 const custom=$('customizer'),backdrop=$('drawer-backdrop'),customTrigger=$('customize-btn');function openCustom(){custom.inert=false;custom.setAttribute('aria-hidden','false');custom.classList.add('open');backdrop.classList.add('show');customTrigger.setAttribute('aria-expanded','true');$('customizer-close').focus()}function closeCustom(){custom.classList.remove('open');backdrop.classList.remove('show');custom.inert=true;custom.setAttribute('aria-hidden','true');customTrigger.setAttribute('aria-expanded','false');customTrigger.focus()}
-$('customize-btn').onclick=openCustom;$('settings-customize').onclick=openCustom;$('customizer-close').onclick=closeCustom;$('customizer-done').onclick=closeCustom;backdrop.onclick=closeCustom;document.addEventListener('keydown',e=>{if(e.key==='Escape'&&custom.classList.contains('open'))closeCustom()});
+$('customize-btn').onclick=openCustom;$('settings-customize').onclick=openCustom;$('customizer-close').onclick=closeCustom;$('customizer-done').onclick=closeCustom;backdrop.onclick=closeCustom;document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&custom.classList.contains('open')){closeCustom();return}
+ if(e.key==='Tab'&&custom.classList.contains('open')){
+  const focusable=[...custom.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href]')].filter(x=>!x.hidden);
+  if(!focusable.length)return;
+  const first=focusable[0],last=focusable[focusable.length-1];
+  if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus()}
+  else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
+ }
+});
 const prefsKey='sifo-ui-preferences';function readPrefs(){try{return JSON.parse(localStorage.getItem(prefsKey)||'{}')}catch(e){return {}}}
 function applyPrefs(p){const root=document.documentElement;root.dataset.theme=p.theme||'dark';root.dataset.accent=p.accent||'violet';root.dataset.density=p.density||'comfortable';document.body.classList.toggle('sidebar-collapsed',p.sidebar==='collapsed');$('theme-choice').value=root.dataset.theme;$('density-choice').value=root.dataset.density;$('sidebar-choice').value=p.sidebar||'expanded';$('motion-choice').value=p.motion||'system';$('theme-toggle').textContent=root.dataset.theme==='dark'?'☼':'◐';document.querySelectorAll('[data-accent]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.accent===root.dataset.accent)));if(p.motion==='reduced')root.style.setProperty('--motion-duration','0s');else root.style.removeProperty('--motion-duration')}
 let prefs={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',motion:'system',...readPrefs()};applyPrefs(prefs);
