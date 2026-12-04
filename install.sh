@@ -374,6 +374,8 @@ $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 Description=SIFO Super Chat AI
 After=network.target ollama.service sifo-litellm.service
 Requires=ollama.service sifo-litellm.service
+# A direct stop/restart of the SIFO web unit propagates to every AI runtime.
+PropagatesStopTo=sifo-litellm.service litellm.service ollama.service
 
 [Service]
 Type=simple

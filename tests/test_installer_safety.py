@@ -39,6 +39,14 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("--signal=SIGKILL", source)
         self.assertIn("is-active", source)
         self.assertNotIn('systemctl "$@"', source)
+    
+    def test_systemd_web_stop_propagates_to_all_ai_services(self):
+        installer = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn(
+            "PropagatesStopTo=sifo-litellm.service litellm.service ollama.service",
+            installer,
+        )
+        self.assertNotIn("ExecStopPost=", installer)
 
     def test_installer_and_uninstaller_manage_narrow_shutdown_privilege(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
