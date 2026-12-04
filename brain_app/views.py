@@ -8,6 +8,8 @@ import os
 import signal
 import subprocess
 import threading
+import ipaddress
+from functools import wraps
 
 from django.shortcuts import render
 from django.http import HttpResponse, JsonResponse
@@ -42,6 +44,26 @@ def _json_body(request):
         return data if isinstance(data, dict) else None
     except json.JSONDecodeError:
         return None
+
+
+def _ollama_access_required(view):
+    """Keep local model administration local; remote access requires a staff user."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        remote_addr = request.META.get("REMOTE_ADDR", "")
+        try:
+            is_loopback = ipaddress.ip_address(remote_addr).is_loopback
+        except ValueError:
+            is_loopback = False
+        user = getattr(request, "user", None)
+        is_staff = bool(user and user.is_authenticated and user.is_staff)
+        if not (is_loopback or is_staff):
+            return _bad(
+                "Akses pengelolaan Ollama hanya dari mesin lokal atau akun staf.",
+                status=403,
+            )
+        return view(request, *args, **kwargs)
+    return wrapped
 
 
 @require_POST
@@ -309,10 +331,12 @@ def api_debat_riwayat(request):
 
 # ===================== OLLAMA MODEL MANAGER =====================
 
+@_ollama_access_required
 @require_GET
 def api_ollama_manager(request):
     return JsonResponse(ollama_manager.model_summary())
 
+@_ollama_access_required
 @require_POST
 def api_ollama_pull(request):
     data = _json_body(request)
@@ -328,10 +352,12 @@ def api_ollama_pull(request):
         return _bad(f"Gagal memulai unduhan model: {exc}", status=502)
     return JsonResponse(result, status=202)
 
+@_ollama_access_required
 @require_GET
 def api_ollama_pull_status(request):
     return JsonResponse(ollama_manager.pull_status())
 
+@_ollama_access_required
 @require_POST
 def api_ollama_delete(request):
     data = _json_body(request)
@@ -345,6 +371,7 @@ def api_ollama_delete(request):
         return _bad(f"Gagal menghapus model: {exc}", status=502)
     return JsonResponse({"status": "ok", **result})
 
+@_ollama_access_required
 @require_POST
 def api_ollama_show(request):
     data = _json_body(request)
