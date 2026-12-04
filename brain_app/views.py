@@ -209,6 +209,8 @@ def api_catatan(request):
 @_authenticated_api_required
 def api_konfig(request):
     if request.method == "POST":
+        if not request.user.is_staff:
+            return _bad("Mengubah konfigurasi provider hanya untuk administrator.", status=403)
         data = _json_body(request)
         if data is None:
             return _bad("Body JSON tidak valid.")
