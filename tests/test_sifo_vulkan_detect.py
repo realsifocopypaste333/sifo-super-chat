@@ -34,7 +34,7 @@ class MesaVulkanDetectionTests(unittest.TestCase):
     def test_non_mesa_driver_falls_back_to_cpu(self):
         result = self.run_with_output("driverName = nvidia\n")
         self.assertEqual(result["backend"], "cpu")
-        self.assertEqual(result["reason"], "non-mesa-vulkan-driver")
+        self.assertEqual(result["reason"], "non-mesa-or-mixed-vulkan-drivers")
 
     def test_mixed_mesa_and_vendor_drivers_falls_back_to_cpu(self):
         result = self.run_with_output("driverName = radv\\ndriverName = nvidia\\n")
