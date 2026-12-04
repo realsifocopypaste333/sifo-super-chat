@@ -31,6 +31,29 @@ if missing_tts_ui:
     raise SystemExit("TTS UI contract missing: " + ", ".join(missing_tts_ui))
 if "subtitle-speed" in html:
     raise SystemExit("Remove independent subtitle speed: karaoke must follow actual audio time.")
+history_hide_contract = [
+    'id="history-toggle"',
+    'id="chat-history"',
+    'chatHistoryHidden:false',
+    "p.chatHistoryHidden===true",
+    "prefs.chatHistoryHidden=!(prefs.chatHistoryHidden===true)",
+    'body.history-hidden #chat-history{display:none!important}',
+    "aria-pressed",
+]
+missing_history_hide = [item for item in history_hide_contract if item not in html]
+if missing_history_hide:
+    raise SystemExit("Chat history hard-hide contract missing: " + ", ".join(missing_history_hide))
+
+karaoke_horizontal_contract = [
+    ".karaoke-track{display:flex",
+    ".karaoke-segment.active",
+    "display.scrollTo({left:Math.max(0,left),behavior:'smooth'})",
+    "subtitleTimeline.findIndex",
+]
+missing_karaoke_horizontal = [item for item in karaoke_horizontal_contract if item not in html]
+if missing_karaoke_horizontal:
+    raise SystemExit("Horizontal karaoke contract missing: " + ", ".join(missing_karaoke_horizontal))
+
 refs = set(re.findall(r"""\$\(['"]([^'"]+)['"]\)""", js))
 missing = sorted(refs - id_set)
 if missing:
