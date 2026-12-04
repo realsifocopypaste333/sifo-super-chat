@@ -1,15 +1,14 @@
 {
   "nama": "sifo-laptop-4gb",
   "deskripsi": {
-    "id": "Profil laptop RAM 4 GB (VULKAN iGPU, flash-attention, context 262144, guard memori systemd: MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500). Ini konfigurasi referensi SIFO.",
-    "en": "4 GB RAM laptop profile (VULKAN iGPU, flash-attention, 262144 context, systemd memory guards: MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500). This is the SIFO reference config."
+    "id": "Profil laptop RAM 4 GB (Mesa Vulkan (RADV/ANV/NVK), flash-attention, context 262144, guard memori systemd: MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500). Ini konfigurasi referensi SIFO.",
+    "en": "4 GB RAM laptop profile (Mesa Vulkan (RADV/ANV/NVK), flash-attention, 262144 context, systemd memory guards: MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500). This is the SIFO reference config."
   },
   "systemd_override": [
     "[Service]",
     "Environment=\"OLLAMA_HOST=0.0.0.0:11434\"",
     "Environment=\"OLLAMA_ORIGINS=*\"",
     "Environment=\"OLLAMA_VULKAN=1\"",
-    "Environment=\"OLLAMA_IGPU_ENABLE=1\"",
     "Environment=\"OLLAMA_FLASH_ATTENTION=1\"",
     "Environment=\"OLLAMA_KV_CACHE_TYPE=q4_0\"",
     "Environment=\"OLLAMA_CONTEXT_LENGTH=262144\"",
