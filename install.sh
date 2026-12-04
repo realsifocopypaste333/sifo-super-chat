@@ -29,30 +29,46 @@ fi
 echo "🦉 SIFO SUPER CHAT — SAFE INTERACTIVE INSTALLER"
 echo "=========================================================="
 
-# Language Setup
-echo "[1] Select Language:"
-echo "    1. Bahasa Indonesia"
-echo "    2. English"
-read -p "Choice [1/2]: " LNUM
-if [ "$LNUM" = "1" ]; then 
-    LC="id"; M_DEPS="Menginstal dependency..."; M_DONE="SELESAI!";
-else 
-    LC="en"; M_DEPS="Installing dependencies..."; M_DONE="COMPLETE!";
+LC="\${SIFO_LANG:-}"
+SKIP_VOICE_DOWNLOAD=0
+SKIP_OLLAMA_INSTALL=0
+for arg in "$@"; do
+  case "$arg" in
+    --lang=id) LC=id ;;
+    --lang=en) LC=en ;;
+    --skip-voice) SKIP_VOICE_DOWNLOAD=1 ;;
+    --skip-ollama-install) SKIP_OLLAMA_INSTALL=1 ;;
+    --help|-h)
+      echo "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
+      echo "Interactive setup; existing .env and virtualenv are preserved."
+      exit 0 ;;
+    *) echo "Opsi tidak dikenal: $arg" >&2; exit 2 ;;
+  esac
+done
+if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
+  echo "[1] Pilih bahasa / Select language:"
+  echo "    1. Bahasa Indonesia"
+  echo "    2. English"
+  read -r -p "Pilihan / Choice [1/2]: " LNUM
+  if [ "\${LNUM:-1}" = "2" ]; then LC=en; else LC=id; fi
 fi
+if [ "$LC" = "id" ]; then M_DEPS="Menginstal dependency..."; M_DONE="SELESAI!"; else M_DEPS="Installing dependencies..."; M_DONE="COMPLETE!"; fi
 
 # Smart Detection
 echo ""
 echo "[STEP 1] System Scan..."
-SKIP_OLLAMA="n"; SKIP_VENV="n"
-command -v ollama &>/dev/null && SKIP_OLLAMA="y"
-[ -d "venv" ] && SKIP_VENV="y"
-
-if [ "$LC" = "id" ]; then
-    read -p "Komponen terdeteksi. Install ulang semua (y) atau lanjutkan yang kurang (n)? [y/n]: " FULL
-else
-    read -p "Components detected. Reinstall all (y) or skip existing (n)? [y/n]: " FULL
+SKIP_OLLAMA="n"
+command -v ollama >/dev/null 2>&1 && SKIP_OLLAMA="y"
+if [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
+  command -v ollama >/dev/null 2>&1 || { echo "Ollama tidak ditemukan; hapus --skip-ollama-install atau pasang Ollama terlebih dahulu." >&2; exit 2; }
+  SKIP_OLLAMA="y"
 fi
-[ "$FULL" = "y" ] && SKIP_OLLAMA="n" && SKIP_VENV="n"
+if [ "$LC" = "id" ]; then
+  read -r -p "Ollama terdeteksi. Instal ulang Ollama? [y/N]: " FULL
+else
+  read -r -p "Ollama detected. Reinstall Ollama? [y/N]: " FULL
+fi
+[[ "\${FULL:-n}" =~ ^[Yy]$ ]] && SKIP_OLLAMA="n"
 
 # Execution
 echo ""
@@ -195,7 +211,10 @@ source venv/bin/activate
 pip install --upgrade pip && pip install -r requirements.txt
 
 # Optional offline voice assets; Whisper small is a large download.
-read -r -p "Unduh model suara offline Piper ID/EN + Whisper small (~500 MB)? [y/N] " DL_VOICE || DL_VOICE="n"
+DL_VOICE="n"
+if [ "$SKIP_VOICE_DOWNLOAD" = "0" ]; then
+  read -r -p "Unduh model Piper ID/EN + Whisper small (sekitar 500 MB)? [y/N] " DL_VOICE || DL_VOICE="n"
+fi
 if [[ "$DL_VOICE" =~ ^[Yy]$ ]]; then
   run_as_app_user "$DIR/venv/bin/python3" - <<'PYVOICE' || echo "Unduhan voice gagal; TTS/STT dapat dipasang ulang nanti."
 import os
