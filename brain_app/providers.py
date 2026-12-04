@@ -109,8 +109,6 @@ def _valid_custom_base_url(value):
         raise ValueError("Base URL harus diawali https:// atau http://.")
     if parsed.username or parsed.password or parsed.query or parsed.fragment:
         raise ValueError("Base URL tidak boleh berisi kredensial, query, atau fragment.")
-    if parsed.path not in {"", "/"}:
-        raise ValueError("Masukkan base URL API tanpa path endpoint; contoh https://host/v1 diperbolehkan.")
     if parsed.scheme == "http":
         host = parsed.hostname.lower()
         local_http = host == "localhost" or host.endswith(".localhost")
@@ -214,7 +212,7 @@ def simpan_konfig(provider, model):
             raise RuntimeError("Ollama tidak tersedia atau belum memiliki model lokal.")
     else:
         # LiteLLM can intentionally run without a master key on a trusted local setup.
-        if provider != "litellm" and not os.environ.get(info.get("env", "")):
+        if provider not in {"litellm", "custom_openai"} and not os.environ.get(info.get("env", "")):
             raise RuntimeError(f"API key untuk provider {info['label']} belum dikonfigurasi.")
         tersedia = list(info["models"])
 
