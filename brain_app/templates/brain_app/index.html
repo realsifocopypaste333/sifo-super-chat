@@ -52,6 +52,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .nav button.active:before{content:"";position:absolute;left:-13px;top:9px;bottom:9px;width:3px;border-radius:0 4px 4px 0;background:var(--accent)}
 .nav .tag{margin-left:auto;padding:2px 7px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:9px}
 .chat-history{display:grid;grid-template-rows:auto minmax(0,1fr);flex:1 1 auto;gap:9px;min-height:150px;max-height:42vh;overflow:hidden;padding:10px;border:1px solid var(--line);border-radius:14px;background:var(--surface-2)}
+body.history-hidden #chat-history{display:none!important}
+#history-toggle[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
 .chat-history-actions{display:flex;gap:5px}
 .chat-history-actions button{width:27px;height:27px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
 .chat-history-actions button:hover{border-color:var(--accent);color:var(--accent)}
@@ -124,7 +126,12 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .subtitle-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:8px;font-size:12px}
 .subtitle-head>div{display:grid;gap:3px}
 .subtitle-live{padding:4px 9px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:10px}
-.karaoke-display{display:flex;align-items:center;justify-content:center;min-height:58px;margin-bottom:9px;padding:12px 15px;border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface-2));font-size:15px;font-weight:650;line-height:1.65;text-align:center;overflow-wrap:anywhere;animation:subtitle-arrive .24s ease-out}
+.karaoke-display{display:block;min-height:62px;height:62px;margin-bottom:9px;padding:0 15px;border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line));border-radius:12px;background:color-mix(in srgb,var(--accent) 6%,var(--surface-2));font-size:15px;font-weight:650;line-height:60px;text-align:left;white-space:nowrap;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;animation:subtitle-arrive .24s ease-out}
+.karaoke-display::-webkit-scrollbar{display:none}
+.karaoke-track{display:flex;align-items:center;gap:.55em;width:max-content;min-width:100%;height:100%;padding:0 2px}
+.karaoke-segment{display:inline-block;flex:0 0 auto;padding:0 3px;border-radius:7px;color:var(--muted);white-space:pre}
+.karaoke-segment.active{color:var(--text);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
+.karaoke-segment.active mark{padding:2px 5px;border-radius:6px;background:var(--accent);color:white;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 28%,transparent)}
 @keyframes subtitle-arrive{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .karaoke-placeholder{color:var(--muted);font-size:12px;font-weight:450}
 .karaoke-display mark{padding:1px 3px;border-radius:5px;background:var(--accent);color:white;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 28%,transparent)}
@@ -203,6 +210,7 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 <div class="app">
 <header class="topbar">
  <button class="icon-btn" id="nav-toggle" aria-controls="main-sidebar" aria-label="Buka navigasi" title="Navigasi" aria-expanded="false">☰</button>
+ <button class="icon-btn" id="history-toggle" type="button" aria-controls="chat-history" aria-pressed="false" title="Sembunyikan panel riwayat chat" aria-label="Sembunyikan panel riwayat chat">▤</button>
  <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">SIFO Super Chat<small>Ultimate AI workspace</small></div></div>
  <div class="top-title" id="top-title">Chat Workspace</div><div class="top-spacer"></div>
  <div class="top-actions">
@@ -219,7 +227,7 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
   <button data-page="mindmap"><span class="ico">⌘</span><span class="nav-text">Mind Map</span></button>
   <button data-page="debate"><span class="ico">⚖</span><span class="nav-text">Debat Multi-AI</span></button>
  </nav>
- <section class="chat-history" aria-label="Riwayat percakapan">
+ <section class="chat-history" id="chat-history" aria-label="Riwayat percakapan">
   <div class="chat-history-heading"><span>Riwayat Chat</span><div class="chat-history-actions"><button id="sidebar-new-chat" type="button" title="Chat baru" aria-label="Chat baru">＋</button><button id="chat-history-refresh" type="button" title="Segarkan riwayat" aria-label="Segarkan riwayat">↻</button></div></div>
   <div class="chat-history-list" id="chat-history-list"><div class="chat-history-empty">Memuat riwayat…</div></div>
  </section>
@@ -310,7 +318,7 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
 $('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed))}});
 
 const prefsKey='sifo-ui-preferences';
-const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',motion:'system',sidebarWidth:264,messageWidth:82,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
+const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryHidden:false,motion:'system',sidebarWidth:264,messageWidth:82,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
 function readPrefs(){try{const value=JSON.parse(localStorage.getItem(prefsKey)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(_){return {}}}
 let prefs={...defaults,...readPrefs()};
 const custom=$('customizer'),backdrop=$('drawer-backdrop'),customTrigger=$('customize-btn'),reopenButton=$('customizer-reopen');
@@ -322,6 +330,8 @@ function applyPrefs(p){
  root.dataset.accent=['violet','blue','emerald','rose','amber'].includes(p.accent)?p.accent:'violet';
  root.dataset.density=['compact','comfortable'].includes(p.density)?p.density:'comfortable';
  document.body.classList.toggle('sidebar-collapsed',p.sidebar==='collapsed');
+ document.body.classList.toggle('history-hidden',p.chatHistoryHidden===true);
+ const historyToggle=$('history-toggle');if(historyToggle){const hidden=p.chatHistoryHidden===true;historyToggle.setAttribute('aria-pressed',String(hidden));historyToggle.setAttribute('aria-label',hidden?'Tampilkan panel riwayat chat':'Sembunyikan panel riwayat chat');historyToggle.title=hidden?'Tampilkan panel riwayat chat':'Sembunyikan panel riwayat chat'}
  root.style.setProperty('--sidebar-width',clamp(p.sidebarWidth,200,360)+'px');
  root.style.setProperty('--message-width',clamp(p.messageWidth,60,100)+'%');
  root.style.setProperty('--chat-font-size',clamp(p.chatFontSize,12,18)+'px');
@@ -337,6 +347,7 @@ function applyPrefs(p){
  const hidden=new Set(Array.isArray(p.hiddenElements)?p.hiddenElements:[]);
  document.querySelectorAll('[data-ui-custom-key]').forEach(el=>el.classList.toggle('ui-hidden',hidden.has(el.dataset.uiCustomKey)));
 }
+$('history-toggle').addEventListener('click',()=>{prefs.chatHistoryHidden=!(prefs.chatHistoryHidden===true);persistPrefs();applyPrefs(prefs)});
 function setCustomizerPosition(mode,save=true){
  mode=['right','left','floating'].includes(mode)?mode:'right';
  custom.classList.remove('customizer-left','customizer-floating');
@@ -835,7 +846,7 @@ function stopKaraokePlayback(resetDisplay=true){
  audioNow=null;releaseKaraokeUrl();audioSeeking=false;
  $('audio-play').disabled=!(($('subtitle-text')?.value||activeSubtitle||'').trim());
  $('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;$('audio-seek').value='0';$('audio-time').textContent='00:00 / 00:00';
- if(resetDisplay){$('karaoke-display').textContent=$('subtitle-text').value||activeSubtitle||'';$('subtitle-live-state').textContent='Stopped'}
+ if(resetDisplay){$('karaoke-display').textContent=$('subtitle-text').value||activeSubtitle||'';$('karaoke-display').scrollLeft=0;$('subtitle-live-state').textContent='Stopped'}
 }
 async function playKaraoke(text,content){
  const cleanText=String(text||'').trim();
@@ -859,16 +870,25 @@ async function playKaraoke(text,content){
   const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
   a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
   const display=$('karaoke-display');
+  const track=document.createElement('div');track.className='karaoke-track';
+  const segmentNodes=subtitleTimeline.map((segment,index)=>{
+   const item=document.createElement('span');item.className='karaoke-segment';item.textContent=String(segment.teks||'');item.dataset.segment=String(index);track.append(item);return item;
+  });
+  display.replaceChildren(track);
+  let activeSegment=-1;
   const paint=()=>{
-   const t=a.currentTime;
-   const seg=subtitleTimeline.find(x=>t>=Number(x.mulai)&&t<Number(x.selesai));
-   content.textContent=cleanText;display.replaceChildren();
-   if(seg){
-    const i=Number.isInteger(seg.indeks_mulai)?seg.indeks_mulai:cleanText.indexOf(seg.teks);
-    const end=Number.isInteger(seg.indeks_selesai)?seg.indeks_selesai:i+seg.teks.length;
-    if(i>=0&&end>=i){display.append(document.createTextNode(cleanText.slice(0,i)));const mark=document.createElement('mark');mark.textContent=cleanText.slice(i,end);display.append(mark,document.createTextNode(cleanText.slice(end)));}
-    else display.textContent=cleanText;
-   }else display.textContent=cleanText;
+   const time=a.currentTime;
+   const index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
+   content.textContent=cleanText;
+   if(index!==activeSegment){
+    segmentNodes.forEach((node,i)=>{
+     node.classList.toggle('active',i===index);
+     if(i===index){const mark=document.createElement('mark');mark.textContent=String(subtitleTimeline[i].teks||'');node.replaceChildren(mark)}
+     else node.textContent=String(subtitleTimeline[i].teks||'');
+    });
+    activeSegment=index;
+    if(index>=0){const target=segmentNodes[index];const left=target.offsetLeft-(display.clientWidth-target.offsetWidth)/2;display.scrollTo({left:Math.max(0,left),behavior:'smooth'})}
+   }
    $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
   };
   a.ontimeupdate=paint;
