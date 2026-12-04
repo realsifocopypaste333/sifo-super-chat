@@ -131,6 +131,15 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
 
+    def test_existing_ollama_is_never_reinstalled(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("if command -v ollama >/dev/null 2>&1; then", source)
+        self.assertIn("Existing Ollama installation will be preserved", source)
+        self.assertNotIn("Ollama is already installed. Reinstall it?", source)
+        self.assertIn('if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi', source)
+        self.assertIn('systemctl show -p User --value ollama.service', source)
+        self.assertIn('usermod -aG "$GPU_GROUP" "$OLLAMA_SERVICE_USER"', source)
+
     def test_installer_forces_vulkan_igpu_and_requested_memory_limits(self):
         required = [
             'Environment="OLLAMA_VULKAN=1"',
