@@ -5,7 +5,7 @@
 The current installer can configure SIFO for a trusted LAN:
 
 - Gunicorn WSGI server, listening on `0.0.0.0:7779`.
-- Two Gunicorn workers with four threads each (modest concurrent request capacity).
+- One Gunicorn worker with eight threads (modest concurrent request capacity; a single worker keeps Ollama pull-progress state consistent).
 - Explicit Django allowed-host and CSRF origin lists for the LAN IP/hostname.
 - A persistent Django secret key and `DEBUG=0`.
 - Session-based login for the UI and all API endpoints.
