@@ -281,7 +281,7 @@ def _api_key(provider):
     env = PROVIDERS[provider].get("env", "")
     key = os.environ.get(env, "")
     if not key:
-        if provider == "litellm":
+        if provider in {"litellm", "custom_openai"}:
             return ""  # LiteLLM lokal boleh tanpa key (master key opsional)
         raise RuntimeError(
             f"API key {env} belum diatur. Salin .env.example menjadi .env lalu isi key-nya."
