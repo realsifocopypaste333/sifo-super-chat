@@ -39,16 +39,14 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("--signal=SIGKILL", source)
         self.assertIn("is-active", source)
         self.assertNotIn('systemctl "$@"', source)
-        self.assertIn('MODE="${1:-all}"', source)
-        self.assertIn('MODE" = "--dependencies-only"', source)
-        self.assertIn('UNITS=(sifo-litellm.service litellm.service ollama.service)', source)
-
-    def test_systemd_web_stop_also_stops_ai_dependencies(self):
+    
+    def test_systemd_web_stop_propagates_to_all_ai_services(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn(
-            "ExecStopPost=/usr/bin/sudo -n /usr/local/sbin/sifo-system-stop --dependencies-only",
+            "PropagatesStopTo=sifo-litellm.service litellm.service ollama.service",
             installer,
         )
+        self.assertNotIn("ExecStopPost=", installer)
 
     def test_installer_and_uninstaller_manage_narrow_shutdown_privilege(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
