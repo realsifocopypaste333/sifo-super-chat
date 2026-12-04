@@ -265,7 +265,7 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 ## 14. Ollama & LiteLLM services / Layanan
 
 The installer writes exactly this Ollama override (tuned for 4 GB-class iGPU machines):
-`OLLAMA_HOST=0.0.0.0:11434`, `OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_CONTEXT_LENGTH=262144`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KEEP_ALIVE=-1`, `OLLAMA_LOAD_TIMEOUT=5m`, plus kernel memory guards (`MemoryHigh=3300M`, `MemoryMax=6500M`, `MemorySwapMax=6144M`, `OOMScoreAdjust=500`) — file: `/etc/systemd/system/ollama.service.d/override.conf`.
+`OLLAMA_HOST=127.0.0.1:11434`, `OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_CONTEXT_LENGTH=262144`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KEEP_ALIVE=-1`, `OLLAMA_LOAD_TIMEOUT=5m`, plus kernel memory guards (`MemoryHigh=3300M`, `MemoryMax=6500M`, `MemorySwapMax=6144M`, `OOMScoreAdjust=500`) — file: `/etc/systemd/system/ollama.service.d/override.conf`.
 
 `deploy/litellm_config.yaml` defines the aliases `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` with a **full sequential failover chain** between them.
 
@@ -383,7 +383,7 @@ Semua yang dipelajari di-commit ke **repositori Git** (`vaults/`) dan diindeks d
 
 | Area | Kemampuan |
 |------|-----------|
-| 💬 Chat | Multi-provider (Ollama, proxy LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together), memori multi-giliran, alat pencarian web otomatis, self-learning ke SQLite+Git |
+| 💬 Chat | Multi-provider (Ollama, proxy LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, satu endpoint OpenAI-compatible custom), konteks multi-giliran selama sesi halaman, alat pencarian web otomatis, self-learning ke SQLite+Git |
 | 🤝 Debat AI | 2–N model berdebat per ronde, progres langsung, transkrip → Git, sintesis → memori + Mind Map |
 | 🎧 Suara | STT offline (tombol mikrofon), TTS offline dengan **subtitle karaoke** (play/pause/stop, sorot per segmen) |
 | 🧩 Skill | 4 tipe skill (shell/python/prompt/pipeline), file JSON berversi Git, riwayat eksekusi di SQLite, skill contoh |
@@ -489,7 +489,7 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 | `DJANGO_ALLOWED_HOSTS` | Daftar host dipisahkan koma (default localhost) |
 | `OLLAMA_URL`, `EMBED_MODEL` | Alamat Ollama / model embedding |
 
-**Pengaturan di UI**: dropdown model memilih otak aktif; dropdown bahasa mengganti bahasa elemen chat; tombol tema mengganti mode gelap/terang. Preferensi bahasa dan tema tersimpan di browser. Sebagian respons backend dan panel skill/debat mungkin tetap berbahasa Indonesia.
+**Pengaturan di UI**: dropdown model mengubah provider/model aktif secara global; dropdown bahasa atas memilih bahasa dikte dan TTS karaoke (bukan bahasa antarmuka); tombol tema mengubah mode gelap/terang. Tema, aksen, kepadatan, sidebar, dan preferensi motion tersimpan di browser ini. Antarmuka saat ini terutama berbahasa Indonesia; terjemahan EN/ID penuh belum tersedia.
 
 ## 8. Panduan penggunaan
 
