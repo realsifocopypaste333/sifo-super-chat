@@ -148,6 +148,26 @@ def get_db():
             bobot INTEGER DEFAULT 1,
             UNIQUE(induk, hubungan, cabang, repo)
         );
+        CREATE TABLE IF NOT EXISTS chat_sessions (
+            id TEXT PRIMARY KEY,
+            owner_id INTEGER NOT NULL,
+            title TEXT NOT NULL DEFAULT 'Percakapan baru',
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        );
+        CREATE TABLE IF NOT EXISTS chat_messages (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            conversation_id TEXT NOT NULL,
+            role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+            content TEXT NOT NULL DEFAULT '',
+            attachment_name TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
+        );
+        CREATE INDEX IF NOT EXISTS idx_chat_sessions_owner_updated
+            ON chat_sessions(owner_id, updated_at DESC);
+        CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation
+            ON chat_messages(conversation_id, id);
         CREATE TABLE IF NOT EXISTS skills (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
             nama TEXT UNIQUE, tipe TEXT, deskripsi TEXT DEFAULT '',

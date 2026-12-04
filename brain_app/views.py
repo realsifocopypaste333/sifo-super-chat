@@ -4,6 +4,7 @@
 # Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
 import json
+import uuid
 import os
 import signal
 import subprocess
@@ -69,6 +70,76 @@ def _staff_api_required(view):
             return _bad("Fitur ini khusus administrator SIFO.", status=403)
         return view(request, *args, **kwargs)
     return wrapped
+
+
+@require_GET
+@_authenticated_api_required
+def api_chat_history(request):
+    """Daftar percakapan milik pengguna yang sedang login."""
+    db = get_db()
+    try:
+        rows = db.execute(
+            """SELECT s.id, s.title, s.created_at, s.updated_at,
+                      (SELECT content FROM chat_messages m
+                       WHERE m.conversation_id=s.id ORDER BY m.id DESC LIMIT 1) AS preview,
+                      (SELECT COUNT(*) FROM chat_messages m
+                       WHERE m.conversation_id=s.id) AS message_count
+               FROM chat_sessions s WHERE s.owner_id=?
+               ORDER BY s.updated_at DESC, s.created_at DESC""",
+            (request.user.id,),
+        ).fetchall()
+    finally:
+        db.close()
+    return JsonResponse({"conversations": [
+        {"id": r[0], "title": r[1], "created_at": r[2], "updated_at": r[3],
+         "preview": r[4] or "", "message_count": r[5]} for r in rows
+    ]})
+
+
+@require_GET
+@_authenticated_api_required
+def api_chat_conversation_detail(request, conversation_id):
+    db = get_db()
+    try:
+        session = db.execute(
+            "SELECT id, title FROM chat_sessions WHERE id=? AND owner_id=?",
+            (conversation_id, request.user.id),
+        ).fetchone()
+        if not session:
+            return _bad("Percakapan tidak ditemukan.", status=404)
+        rows = db.execute(
+            """SELECT role, content, attachment_name, created_at
+               FROM chat_messages WHERE conversation_id=? ORDER BY id""",
+            (conversation_id,),
+        ).fetchall()
+    finally:
+        db.close()
+    return JsonResponse({
+        "id": session[0], "title": session[1],
+        "messages": [{"role": r[0], "content": r[1],
+                      "attachment_name": r[2], "created_at": r[3]} for r in rows],
+    })
+
+
+@require_http_methods(["DELETE"])
+@_authenticated_api_required
+def api_chat_conversation_delete(request, conversation_id):
+    """Hapus hanya sesi dan pesan chat; tabel Knowledge Base tidak disentuh."""
+    db = get_db()
+    try:
+        cur = db.execute(
+            "DELETE FROM chat_sessions WHERE id=? AND owner_id=?",
+            (conversation_id, request.user.id),
+        )
+        if cur.rowcount == 0:
+            db.rollback()
+            return _bad("Percakapan tidak ditemukan.", status=404)
+        db.execute("DELETE FROM chat_messages WHERE conversation_id=?", (conversation_id,))
+        db.commit()
+    finally:
+        db.close()
+    return JsonResponse({"status": "ok", "deleted": conversation_id,
+                         "knowledge_base_untouched": True})
 
 
 @require_POST
@@ -697,13 +768,30 @@ def api_stats(request):
 @require_POST
 @_authenticated_api_required
 def api_chat_upload(request):
-    """Terima pesan + file opsional, lalu teruskan riwayat terstruktur ke chat engine."""
+    """Proses pesan chat dan simpan transkrip secara terpisah dari Knowledge Base."""
     pesan = (request.POST.get("message") or "").strip()
+    original_message = pesan
+    conversation_id = (request.POST.get("conversation_id") or "").strip()
+    is_new_conversation = not bool(conversation_id)
     berkas = request.FILES.get("file")
     if not pesan and not berkas:
         return _bad("Pesan atau berkas wajib diisi.")
     if len(pesan) > 20000:
         return _bad("Pesan terlalu panjang (maksimum 20.000 karakter).", status=413)
+
+    if conversation_id:
+        db = get_db()
+        try:
+            owned = db.execute(
+                "SELECT id FROM chat_sessions WHERE id=? AND owner_id=?",
+                (conversation_id, request.user.id),
+            ).fetchone()
+            if not owned:
+                return _bad("Percakapan tidak ditemukan.", status=404)
+        finally:
+            db.close()
+    else:
+        conversation_id = uuid.uuid4().hex
 
     if berkas:
         if berkas.size > media_engine.MAX_UPLOAD:
@@ -730,5 +818,45 @@ def api_chat_upload(request):
         hasil = proses_chat_ai(pesan, riwayat)
     except Exception as exc:
         return _bad(f"Chat gagal diproses: {exc}", status=502)
+
+    answer = hasil.get("jawaban") or hasil.get("response") or ""
+    if not isinstance(answer, str):
+        answer = str(answer)
+    stored_user_message = original_message or (f"Lampiran: {berkas.name}" if berkas else "")
+    db = get_db()
+    try:
+        if is_new_conversation:
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
+                (conversation_id, request.user.id, "Percakapan baru"),
+            )
+        db.execute(
+            """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
+               VALUES(?, 'user', ?, ?)""",
+            (conversation_id, stored_user_message, berkas.name if berkas else None),
+        )
+        db.execute(
+            "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
+            (conversation_id, answer),
+        )
+        title_row = db.execute(
+            "SELECT title FROM chat_sessions WHERE id=? AND owner_id=?",
+            (conversation_id, request.user.id),
+        ).fetchone()
+        if title_row and title_row[0] == "Percakapan baru":
+            title = (stored_user_message or "Percakapan dengan lampiran").replace("\n", " ").strip()[:72]
+            db.execute(
+                "UPDATE chat_sessions SET title=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
+                (title or "Percakapan baru", conversation_id, request.user.id),
+            )
+        else:
+            db.execute(
+                "UPDATE chat_sessions SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
+                (conversation_id, request.user.id),
+            )
+        db.commit()
+    finally:
+        db.close()
+    hasil["conversation_id"] = conversation_id
     return JsonResponse(hasil)
 
