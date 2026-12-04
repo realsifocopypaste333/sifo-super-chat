@@ -1,5 +1,7 @@
 # 🦉 SIFO Super Chat
 
+> **LAN multi-user:** Installer kini mendukung Gunicorn, login per akun, pengelolaan akun melalui Django Admin, dan pembatasan operasi administrator. Baca [LAN-MULTIUSER.md](LAN-MULTIUSER.md) dan [SECURITY.md](SECURITY.md) sebelum membuka akses jaringan. Data pengetahuan dan berkas saat ini masih berupa ruang kerja bersama, belum terisolasi per pengguna.
+
 ## Git + SQLite Unified Orchestrator (perbaikan)
 
 Dokumentasi operasional lengkap ada di [`ORCHESTRATOR.md`](ORCHESTRATOR.md). Setelah instalasi dan Ollama embedding siap, jalankan:
@@ -55,6 +57,7 @@ Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis
 17. [License / Lisensi](#17-license--lisensi)
 18. [Auto-detect, profiles, backup & restore / Deteksi otomatis, profil, backup & restore](#18-auto-detect-profiles-backup--restore--deteksi-otomatis-profil-backup--restore)
 19. [Service lifecycle, desktop shortcuts & uninstaller / Siklus layanan, shortcut desktop & uninstaller](#19-service-lifecycle-desktop-shortcuts--uninstaller--siklus-layanan-shortcut-desktop--uninstaller)
+20. [LAN multi-user deployment / Akses LAN multi-pengguna](LAN-MULTIUSER.md)
 
 ---
 
