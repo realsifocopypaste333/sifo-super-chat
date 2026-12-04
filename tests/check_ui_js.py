@@ -44,15 +44,17 @@ missing_history_hide = [item for item in history_hide_contract if item not in ht
 if missing_history_hide:
     raise SystemExit("Chat history hard-hide contract missing: " + ", ".join(missing_history_hide))
 
-karaoke_horizontal_contract = [
-    ".karaoke-track{display:flex",
-    ".karaoke-segment.active",
-    "display.scrollTo({left:Math.max(0,left),behavior:'smooth'})",
+karaoke_single_line_contract = [
+    ".karaoke-display{display:flex",
+    ".karaoke-line{display:block",
+    "function renderKaraokeLine(",
+    "display.clientWidth-30",
+    "renderKaraokeLine(display,String(subtitleTimeline[index].teks||''),true)",
     "subtitleTimeline.findIndex",
 ]
-missing_karaoke_horizontal = [item for item in karaoke_horizontal_contract if item not in html]
-if missing_karaoke_horizontal:
-    raise SystemExit("Horizontal karaoke contract missing: " + ", ".join(missing_karaoke_horizontal))
+missing_karaoke_single_line = [item for item in karaoke_single_line_contract if item not in html]
+if missing_karaoke_single_line:
+    raise SystemExit("Single-line proportional karaoke contract missing: " + ", ".join(missing_karaoke_single_line))
 
 refs = set(re.findall(r"""\$\(['"]([^'"]+)['"]\)""", js))
 missing = sorted(refs - id_set)
