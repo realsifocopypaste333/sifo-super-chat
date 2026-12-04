@@ -50,8 +50,8 @@ if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh;
 echo ""
 echo "[STEP 4] Deteksi Mesa Vulkan / CPU..."
 BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
-printf '%s\\n' "$BACKEND_INFO"
-if printf '%s\\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
+printf '%s\n' "$BACKEND_INFO"
+if printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
   SIFO_PROFILE="sifo-laptop-4gb"
   echo "Mesa Vulkan terdeteksi; backend GPU Vulkan diprioritaskan."
 else
