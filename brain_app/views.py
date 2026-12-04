@@ -21,7 +21,7 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
-from .providers import daftar_provider, konfig_aktif, simpan_konfig
+from .providers import daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, status_custom_provider
 from .services import safe_filename
 from . import skills as skill_engine
 from . import media as media_engine
@@ -216,7 +216,14 @@ def api_konfig(request):
         if data is None:
             return _bad("Body JSON tidak valid.")
         try:
-            hasil = simpan_konfig(data.get("provider", ""), data.get("model", ""))
+            if data.get("provider") == "custom_openai":
+                hasil = simpan_custom_provider(
+                    data.get("label", ""), data.get("base_url", ""),
+                    data.get("model", ""), data.get("api_key"),
+                )
+                simpan_konfig("custom_openai", hasil["model"])
+            else:
+                hasil = simpan_konfig(data.get("provider", ""), data.get("model", ""))
         except ValueError as e:
             return _bad(str(e))
         except RuntimeError as e:
@@ -224,7 +231,7 @@ def api_konfig(request):
         return JsonResponse({"status": "ok", **hasil})
 
     provider, model = konfig_aktif()
-    return JsonResponse({"aktif": {"provider": provider, "model": model}, "providers": daftar_provider()})
+    return JsonResponse({"aktif": {"provider": provider, "model": model}, "providers": daftar_provider(), "custom": status_custom_provider()})
 
 
 @require_GET
