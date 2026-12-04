@@ -35,6 +35,7 @@ prompt() {
 }
 animate_intro() {
   local frame label
+  if [ ! -t 1 ]; then say "Menyiapkan ruang kerja AI lokal..." "Preparing your local AI workspace..."; return; fi
   if [ "$LC" = "id" ]; then label="Menyiapkan ruang kerja AI lokal"; else label="Preparing your local AI workspace"; fi
   for frame in '◐' '◓' '◑' '◒'; do
     printf '\r%b%s%b  %s...' "$C_CYAN$C_BOLD" "$frame" "$C_RESET" "$label"
@@ -88,9 +89,6 @@ if ! command -v apt-get >/dev/null 2>&1; then
   exit 2
 fi
 
-printf '%b\n' "$C_CYAN$C_BOLD   🦉 SIFO SUPER CHAT$C_RESET" "$C_DIM  LOCAL AI WORKSPACE  •  SAFE INSTALLER$C_RESET"
-printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
-
 LC="$SIFO_LANG"
 # Apply an explicit language flag before any further installer diagnostics.
 for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
@@ -118,7 +116,15 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   [ -n "$LNUM" ] || LNUM=1
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
-if [ "$LC" = "id" ]; then M_DEPS="Memasang dependensi sistem..."; M_DONE="INSTALASI SELESAI!"; else M_DEPS="Installing system dependencies..."; M_DONE="INSTALLATION COMPLETE!"; fi
+if [ "$LC" = "id" ]; then
+  M_DEPS="Memasang dependensi sistem..."; M_DONE="INSTALASI SELESAI!"
+  TAGLINE="RUANG KERJA AI LOKAL  •  INSTALASI AMAN"
+else
+  M_DEPS="Installing system dependencies..."; M_DONE="INSTALLATION COMPLETE!"
+  TAGLINE="LOCAL AI WORKSPACE  •  SAFE INSTALLER"
+fi
+printf '%b\n' "$C_CYAN$C_BOLD   🦉 SIFO SUPER CHAT$C_RESET" "$C_DIM  $TAGLINE$C_RESET"
+printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
 animate_intro
 
 # Smart Detection
