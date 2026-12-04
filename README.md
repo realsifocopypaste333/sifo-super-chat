@@ -236,7 +236,7 @@ The current workspace has ten destinations in the sidebar:
 The top bar language control selects **voice/dictation language (ID/EN)**, not interface translation. Use the UI Customizer for dark/light theme, accent color, density, sidebar width and reduced motion. Preferences are stored in the current browser, not in the user account.
 ## 9. Voice: STT, TTS, Karaoke / Suara
 
-- **STT (offline)** — click 🎤, speak, stop; the recording is transcribed by faster-whisper (Indonesian/English) and sent as your message. Works fully offline.
+- **STT (offline-capable)** — click 🎤, speak, stop; the recording is transcribed by faster-whisper (Indonesian/English) and sent as your message. Local model assets and dependencies must be installed.
 - **TTS (offline-capable)** — click **Dengarkan** on an AI answer. The text is synthesized with Piper and played; the currently spoken phrase is highlighted inside the chat response. This page does not currently provide a separate karaoke transport panel with play/pause/stop controls.
 - **Models** live in `models/` (gitignored). Remove them and the voice endpoints answer with clear "model missing" messages instead of crashing.
 
