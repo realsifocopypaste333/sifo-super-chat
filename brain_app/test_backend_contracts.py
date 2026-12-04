@@ -1,4 +1,7 @@
+import os
+import stat
 import tempfile
+from pathlib import Path
 from unittest.mock import patch
 
 from django.test import SimpleTestCase
@@ -29,6 +32,40 @@ class ProviderConfigurationTests(SimpleTestCase):
     def test_cloud_provider_rejects_unknown_model(self):
         with self.assertRaises(ValueError):
             providers.simpan_konfig("openai", "made-up-model")
+
+
+class CustomProviderTests(SimpleTestCase):
+    def test_rejects_plain_http_public_endpoint(self):
+        with self.assertRaises(ValueError):
+            providers._valid_custom_base_url("http://api.example.com/v1")
+
+    def test_accepts_https_and_local_http_endpoint(self):
+        self.assertEqual(providers._valid_custom_base_url("https://api.example.com/v1"), "https://api.example.com/v1")
+        self.assertEqual(providers._valid_custom_base_url("http://127.0.0.1:1234/v1"), "http://127.0.0.1:1234/v1")
+
+    def test_rejects_url_with_embedded_credentials(self):
+        with self.assertRaises(ValueError):
+            providers._valid_custom_base_url("https://user:secret@example.com/v1")
+
+    def test_saves_custom_provider_secret_with_restricted_permissions(self):
+        with tempfile.TemporaryDirectory() as temp, patch.object(providers.settings, "BASE_DIR", Path(temp)), patch.dict(os.environ, {}, clear=True):
+            result = providers.simpan_custom_provider(
+                "Test Gateway", "https://api.example.com/v1", "model-x", "test-secret"
+            )
+            env_file = Path(temp) / ".env"
+            self.assertEqual(result["provider"], "custom_openai")
+            self.assertEqual(stat.S_IMODE(env_file.stat().st_mode), 0o600)
+            self.assertIn("SIFO_CUSTOM_API_KEY=test-secret", env_file.read_text())
+            self.assertNotIn("test-secret", str(providers.status_custom_provider()))
+
+    def test_custom_provider_is_available_for_model_selection_without_api_key(self):
+        with patch.dict(os.environ, {
+            "SIFO_CUSTOM_API_BASE_URL": "http://127.0.0.1:1234/v1",
+            "SIFO_CUSTOM_API_MODEL": "local-model",
+        }, clear=True):
+            providers.PROVIDERS["custom_openai"]["models"] = ["local-model"]
+            providers.PROVIDERS["custom_openai"]["base_url"] = "http://127.0.0.1:1234/v1"
+            self.assertEqual(providers._api_key("custom_openai"), "")
 
 
 class DebateValidationTests(SimpleTestCase):
