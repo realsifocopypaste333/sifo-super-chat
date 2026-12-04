@@ -244,6 +244,7 @@ function renderVisibilityList(query=''){
 $('visibility-search').oninput=e=>renderVisibilityList(e.target.value);
 $('visibility-show-all').onclick=()=>{prefs.hiddenElements=[];localStorage.setItem(prefsKey,JSON.stringify(prefs));applyPrefs(prefs);renderVisibilityList($('visibility-search').value)};
 initVisibilityTargets();
+applyPrefs(prefs); // Apply saved visibility only after stable element keys exist.
 
 // Layout Studio: reorderable/resizable panels with named local presets.
 const layoutContainers=[...document.querySelectorAll('.page,.chat-layout,.split,.grid.stats')];
