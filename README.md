@@ -61,6 +61,8 @@ Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis
 21. [UI/UX guide / Panduan UI/UX](docs/UI-UX-GUIDE.md)
 24. [Contoh Nginx HTTPS](docs/nginx-https-example.conf)
 22. [Release verification checklist / Checklist verifikasi rilis](docs/RELEASE-CHECKLIST.md)
+23. [Contoh Nginx HTTPS](docs/nginx-https-example.conf)
+24. [Provider configuration / Konfigurasi provider](docs/PROVIDER-CONFIGURATION.md)
 
 ---
 
