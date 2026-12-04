@@ -31,7 +31,7 @@ body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr)}body.sideba
 <body>
 <div class="app">
 <header class="topbar">
- <button class="icon-btn" id="nav-toggle" aria-label="Buka navigasi" title="Navigasi" aria-expanded="false">☰</button>
+ <button class="icon-btn" id="nav-toggle" aria-controls="main-sidebar" aria-label="Buka navigasi" title="Navigasi" aria-expanded="false">☰</button>
  <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">SIFO Super Chat<small>Ultimate AI workspace</small></div></div>
  <div class="top-title" id="top-title">Chat Workspace</div><div class="top-spacer"></div>
  <div class="top-actions">
@@ -41,7 +41,7 @@ body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr)}body.sideba
   <form method="post" action="/accounts/logout/">{% csrf_token %}<button class="icon-btn" title="Keluar" aria-label="Keluar">⇥</button></form>
  </div>
 </header>
-<aside class="sidebar">
+<aside class="sidebar" id="main-sidebar">
  <div class="nav-label">Workspace</div>
  <nav class="nav" aria-label="Navigasi utama">
   <button class="active" data-page="chat"><span class="ico">✧</span><span class="nav-text">Chat AI</span></button>
@@ -111,10 +111,11 @@ let selectedFile=null,history=[],audioNow=null,recorder=null;
 const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Ollama Model Center',voice:'Voice Studio',settings:'Pengaturan'};
 function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='debate')loadDebate();if(page==='voice')loadVoiceStatus();}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
-$('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else document.body.classList.toggle('sidebar-collapsed')});
+$('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed))}});
 const custom=$('customizer'),backdrop=$('drawer-backdrop'),customTrigger=$('customize-btn');function openCustom(){custom.inert=false;custom.setAttribute('aria-hidden','false');custom.classList.add('open');backdrop.classList.add('show');customTrigger.setAttribute('aria-expanded','true');$('customizer-close').focus()}function closeCustom(){custom.classList.remove('open');backdrop.classList.remove('show');custom.inert=true;custom.setAttribute('aria-hidden','true');customTrigger.setAttribute('aria-expanded','false');customTrigger.focus()}
 $('customize-btn').onclick=openCustom;$('settings-customize').onclick=openCustom;$('customizer-close').onclick=closeCustom;$('customizer-done').onclick=closeCustom;backdrop.onclick=closeCustom;document.addEventListener('keydown',e=>{
  if(e.key==='Escape'&&custom.classList.contains('open')){closeCustom();return}
+ if(e.key==='Escape'&&document.body.classList.contains('mobile-nav-open')){document.body.classList.remove('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded','false');$('nav-toggle').focus();return}
  if(e.key==='Tab'&&custom.classList.contains('open')){
   const focusable=[...custom.querySelectorAll('button:not(:disabled),select:not(:disabled),input:not(:disabled),a[href]')].filter(x=>!x.hidden);
   if(!focusable.length)return;
