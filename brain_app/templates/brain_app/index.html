@@ -87,7 +87,7 @@ body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr)}body.sideba
 <aside class="sidebar" id="main-sidebar">
  <div class="nav-label">Workspace</div>
  <nav class="nav" aria-label="Navigasi utama">
-  <button class="active" data-page="chat"><span class="ico">✧</span><span class="nav-text">Chat AI</span></button>
+  <button class="active" data-page="chat" data-ui-key="nav:chat"><span class="ico">✧</span><span class="nav-text">Chat AI</span></button>
   <button data-page="mindmap"><span class="ico">⌘</span><span class="nav-text">Mind Map</span></button>
   <button data-page="debate"><span class="ico">⚖</span><span class="nav-text">Debat Multi-AI</span></button>
  </nav>
@@ -143,7 +143,7 @@ body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr)}body.sideba
  </div>
  <div class="card" style="margin-top:14px"><h3 class="section-title">Administrasi</h3><p class="muted">Pengelolaan akun dan hak akses tersedia melalui Django Admin untuk administrator.</p><a class="btn" href="/admin/" style="display:inline-block;text-decoration:none">Buka Admin ↗</a></div></section>
 </main></div>
-<div class="backdrop" id="drawer-backdrop"></div><aside id="customizer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="UI Customizer" inert><div class="drawer-head" id="customizer-drag-handle"><div><div class="eyebrow">Personalize SIFO · drag header to move</div><h2>UI Customizer 2.0</h2></div><button class="icon-btn" id="customizer-close" aria-label="Tutup panel">×</button></div><div class="customizer-tools"><label for="customizer-position">Posisi</label><select class="select" id="customizer-position"><option value="right">Kanan</option><option value="left">Kiri</option><option value="floating">Mengambang</option></select><label for="customizer-width">Lebar</label><input id="customizer-width" type="range" min="300" max="720" step="10" value="390"><button class="btn" id="customizer-reset-position" type="button">Reset posisi</button></div>
+<div class="backdrop" id="drawer-backdrop"></div><aside id="customizer" role="dialog" aria-modal="true" aria-hidden="true" aria-label="UI Customizer" inert><div class="drawer-head" id="customizer-drag-handle"><div><div class="eyebrow">Personalize SIFO · drag header to move</div><h2>UI Customizer 2.0</h2></div><button class="icon-btn" id="customizer-close" title="Sembunyikan menu kanan" aria-label="Sembunyikan menu kanan">×</button></div><div class="customizer-tools"><label for="customizer-position">Posisi</label><select class="select" id="customizer-position"><option value="right">Kanan</option><option value="left">Kiri</option><option value="floating">Mengambang</option></select><label for="customizer-width">Lebar</label><input id="customizer-width" type="range" min="300" max="720" step="10" value="390"><button class="btn" id="customizer-reset-position" type="button">Reset posisi</button></div>
  <div class="custom-row"><label for="theme-choice">Mode tampilan</label><select class="select" id="theme-choice"><option value="dark">Dark</option><option value="light">Light</option></select></div>
  <div style="padding:15px 0;border-bottom:1px solid var(--line)"><div style="font-weight:650;margin-bottom:12px">Warna aksen</div><div class="swatches"><button class="swatch" data-accent="violet" style="background:#9380ff" aria-label="Violet"></button><button class="swatch" data-accent="blue" style="background:#6299ff" aria-label="Blue"></button><button class="swatch" data-accent="emerald" style="background:#43c9a0" aria-label="Emerald"></button><button class="swatch" data-accent="rose" style="background:#f27fa4" aria-label="Rose"></button><button class="swatch" data-accent="amber" style="background:#e8ad59" aria-label="Amber"></button></div></div>
  <div class="custom-row"><label for="density-choice">Kepadatan UI</label><select class="select" id="density-choice"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>
@@ -162,7 +162,7 @@ body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr)}body.sideba
  </div>
  <div class="visibility-tools"><strong>Advanced Layout & Visibility</strong><p class="muted" style="font-size:11px;margin:5px 0">Sembunyikan atau tampilkan tombol, kolom input, panel, kartu, dan navigasi. Pengaturan berlaku di browser ini.</p><input id="visibility-search" type="search" placeholder="Cari tombol, kolom, panel…"><div id="visibility-list" class="visibility-list"><div class="empty">Memuat elemen UI…</div></div><button class="btn" id="visibility-show-all" type="button" style="margin-top:10px">Tampilkan semua elemen</button></div>
  <div class="actions" style="margin-top:20px"><button class="btn" id="customizer-reset">Reset default</button><button class="btn primary" id="customizer-done">Simpan preferensi</button></div><p class="muted" style="font-size:11px;margin-top:14px">Preferensi tersimpan di browser ini dan tidak mengubah konfigurasi server atau pengguna lain.</p>
-</aside><button id="customizer-reopen" type="button" aria-controls="customizer" aria-expanded="false">⚙ Kustomisasi</button>
+</aside><button id="customizer-reopen" type="button" aria-controls="customizer" aria-expanded="false">⚙ Tampilkan menu kanan</button>
 <script>
 (()=>{'use strict';
 const IS_STAFF={{ is_staff|yesno:"true,false" }};
@@ -207,10 +207,21 @@ function visibilityLabel(el){
  if(el.matches('input,textarea,select'))return el.placeholder||el.name||el.type||el.tagName.toLowerCase();
  return el.classList.contains('card')?'Panel / kartu':el.classList.contains('field')?'Kolom / field':el.classList.contains('nav-label')?'Judul navigasi':el.className||el.tagName.toLowerCase();
 }
+function stableUiKey(el,index=0){
+ if(el.dataset.uiKey)return el.dataset.uiKey;
+ if(el.id)return 'id:'+el.id;
+ if(el.dataset.page)return 'nav:'+el.dataset.page;
+ const page=el.closest('.page')?.id?.replace('page-','')||(el.closest('.sidebar')?'Navigasi':'Header');
+ const classes=[...el.classList].filter(c=>c!=='ui-hidden').sort().join('.');
+ const signature=el.tagName.toLowerCase()+':'+(classes||'plain');
+ const siblings=el.parentElement?[...el.parentElement.children].filter(x=>x.tagName===el.tagName&&[...x.classList].filter(c=>c!=='ui-hidden').sort().join('.')===classes):[];
+ const position=Math.max(0,siblings.indexOf(el));
+ return 'ui:'+page+':'+signature+':'+position;
+}
 function initVisibilityTargets(){
  const selector='.app button,.app input:not([type=hidden]),.app select,.app textarea,.app .card,.app .field,.app .split > *, .app .grid.stats > *, .app .nav-label,.app .server-card,.app .chat-toolbar,.app .composer';
  document.querySelectorAll(selector).forEach((el,i)=>{
-  const key=el.id?'id:'+el.id:'node:'+el.tagName.toLowerCase()+':'+i;
+  const key=stableUiKey(el,i);
   el.dataset.uiCustomKey=key;
   const page=el.closest('.page')?.id?.replace('page-','')|| (el.closest('.sidebar')?'Navigasi':'Header');
   visibilityTargets.push({key,label:visibilityLabel(el),group:page,element:el});
@@ -261,7 +272,7 @@ $('layout-reset-page').onclick=()=>{const page=document.querySelector('.page.act
 refreshPresetSelect();
 document.querySelectorAll('.page').forEach(page=>{const observer=new MutationObserver(()=>{refreshLayoutTargets()});observer.observe(page,{childList:true,subtree:true})});
 
-const visibilityObserver=new MutationObserver(()=>{let added=false;document.querySelectorAll('.app button,.app input:not([type=hidden]),.app select,.app textarea,.app .card,.app .field,.app .chat-toolbar,.app .composer').forEach((el,i)=>{if(el.dataset.uiCustomKey)return;const key=el.id?'id:'+el.id:'dynamic:'+el.tagName.toLowerCase()+':'+visibilityTargets.length;el.dataset.uiCustomKey=key;const group=el.closest('.page')?.id?.replace('page-','')||(el.closest('.sidebar')?'Navigasi':'Header');visibilityTargets.push({key,label:visibilityLabel(el),group,element:el});const hidden=new Set(prefs.hiddenElements||[]);el.classList.toggle('ui-hidden',hidden.has(key));added=true});if(added)renderVisibilityList($('visibility-search').value)});visibilityObserver.observe(document.querySelector('.app'),{childList:true,subtree:true});
+const visibilityObserver=new MutationObserver(()=>{let added=false;document.querySelectorAll('.app button,.app input:not([type=hidden]),.app select,.app textarea,.app .card,.app .field,.app .chat-toolbar,.app .composer').forEach((el,i)=>{if(el.dataset.uiCustomKey)return;const key=stableUiKey(el,visibilityTargets.length);el.dataset.uiCustomKey=key;const group=el.closest('.page')?.id?.replace('page-','')||(el.closest('.sidebar')?'Navigasi':'Header');visibilityTargets.push({key,label:visibilityLabel(el),group,element:el});const hidden=new Set(prefs.hiddenElements||[]);el.classList.toggle('ui-hidden',hidden.has(key));added=true});if(added)renderVisibilityList($('visibility-search').value)});visibilityObserver.observe(document.querySelector('.app'),{childList:true,subtree:true});
 function addMessage(text,role,fileName){$('welcome')?.remove();const row=document.createElement('div');row.className='msg-row '+role;const bubble=document.createElement('div');bubble.className='bubble';if(fileName){const tag=document.createElement('span');tag.className='file-tag';tag.textContent='＋ '+fileName;bubble.append(tag)}const c=document.createElement('span');c.textContent=String(text??'');c.className='message-content';bubble.append(c);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.append(bubble,meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c}}
 async function send(){const message=$('msg-input').value.trim();if(!message&&!selectedFile)return;const f=selectedFile;addMessage(message,'user',f?.name);const previous=[...history];history.push({role:'user',content:message});const data=new FormData();data.append('message',message);data.append('riwayat',JSON.stringify(previous));if(f)data.append('file',f);$('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;status('Menghubungi model AI…');try{const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';pending.content.textContent=answer;history.push({role:'assistant',content:String(answer)});tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));$('subtitle-text').value=String(answer);activeSubtitle=String(answer);const b=document.createElement('div');b.className='bubble-actions';const speak=document.createElement('button');speak.textContent='♫ Dengarkan';speak.onclick=()=>playKaraoke(String(answer),pending.content);b.append(speak);pending.bubble.append(b);status('')}catch(e){pending.content.textContent='Gagal: '+e.message;status('Permintaan gagal. Periksa layanan model.')}finally{$('send-btn').disabled=false;$('msg-input').focus()}}
 $('send-btn').onclick=send;$('msg-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});$('msg-input').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,160)+'px'});$('attach-btn').onclick=()=>$('file-input').click();$('file-input').onchange=e=>{selectedFile=e.target.files?.[0]||null;status(selectedFile?'Berkas terlampir: '+selectedFile.name:'')};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('msg-input').value=b.dataset.prompt;$('msg-input').focus()});
