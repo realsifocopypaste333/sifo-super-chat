@@ -25,6 +25,7 @@
 16. [Security & privacy / Keamanan & privasi](#16-security--privacy--keamanan--privasi)
 17. [License / Lisensi](#17-license--lisensi)
 18. [Auto-detect, profiles, backup & restore / Deteksi otomatis, profil, backup & restore](#18-auto-detect-profiles-backup--restore--deteksi-otomatis-profil-backup--restore)
+19. [Service lifecycle, desktop shortcuts & uninstaller / Siklus layanan, shortcut desktop & uninstaller](#19-service-lifecycle-desktop-shortcuts--uninstaller--siklus-layanan-shortcut-desktop--uninstaller)
 
 ---
 
@@ -300,6 +301,37 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 **EN** — `install.sh` uses the same tool: it first checks your existing configuration, asks `SAFE` (default) vs `PROFILE`, and always backs up before writing. Backups live in `backup/<timestamp>/` with a `manifest.json` (paths + SHA-256), so you can verify and restore exactly.
 **ID** — `install.sh` memakai alat yang sama: dia cek dulu konfigurasi yang sudah ada, menanyakan `AMAN` (default) vs `PROFIL`, dan selalu backup sebelum menulis. Backup tersimpan di `backup/<timestamp>/` lengkap dengan `manifest.json` (jalur + SHA-256), jadi kamu bisa memverifikasi dan mengembalikannya persis.
 
+## 19. Service lifecycle, desktop shortcuts & uninstaller / Siklus layanan, shortcut desktop & uninstaller
+
+**EN** — Version 7 adds full service lifecycle control, all bilingual (ID/EN) with animated spinners and progress bars:
+
+- **Animated bilingual installer** — `bash install.sh` starts by asking your language (`[1] Bahasa Indonesia` / `[2] English`, or force it with `SIFO_LANG=en bash install.sh`), then shows an ASCII banner, spinners, and a `[####----]` progress bar while detailed output goes to `install.log`.
+- **`sifo-ctl.sh` service control** — `start | stop | restart | status | foreground | open`. Golden rule: `stop` only stops services **launched by SIFO itself** (flagged in `run/*.kita`); an Ollama owned by systemd or started by you is **never touched**.
+- **"Close web = everything stops"** — three ways:
+  1. `bash sifo-ctl.sh foreground` — web runs in front; the moment it exits (Ctrl+C), LiteLLM and SIFO-launched Ollama stop with it;
+  2. the **⏻ button** in the web UI header calls `POST /api/shutdown/`, which runs `sifo-ctl.sh stop` and then kills the web server (the endpoint only works when `SIFO_ALLOW_SHUTDOWN=1`, set by `sifo-ctl.sh` and the systemd units — safe by default);
+  3. the systemd web unit uses `--noreload` + `ExecStop=sifo-ctl.sh stop-deps` so stopping the web service takes the other services down with it.
+- **Desktop shortcuts** — `bash sifo-desktop.sh` installs a freedesktop-standard menu entry (`~/.local/share/applications/sifo-super-chat.desktop`) plus a gradient SVG icon and PNGs 16–256 px. Works on **KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, Budgie**. Includes desktop actions **Stop All Services** and **Service Status**. Remove with `--remove`, check with `--status`.
+- **Safe uninstaller** — `bash uninstaller.sh` (or `--ya` for non-interactive) removes **only SIFO**: the two `sifo-*.service` units, the desktop shortcut + icons, and (last step, with confirmation) the project folder. **Ollama and LiteLLM are never uninstalled** — the script only prints manual removal hints without running them.
+
+```bash
+bash install.sh                    # bilingual, animated, logs to install.log
+bash sifo-ctl.sh start|stop|restart|status|foreground|open
+bash sifo-desktop.sh               # install shortcut (--remove / --status)
+bash uninstaller.sh [--ya]         # remove SIFO only, keep Ollama & LiteLLM
+```
+
+**ID** — Versi 7 menambahkan kendali siklus layanan penuh, semuanya dua bahasa (ID/EN) dengan spinner dan progress bar beranimasi:
+
+- **Installer dua bahasa beranimasi** — `bash install.sh` di awal menanyakan bahasamu (`[1] Bahasa Indonesia` / `[2] English`, atau paksa dengan `SIFO_LANG=en bash install.sh`), lalu menampilkan banner ASCII, spinner, dan progress bar `[####----]`, sementara output detail masuk ke `install.log`.
+- **Kendali layanan `sifo-ctl.sh`** — `start | stop | restart | status | foreground | open`. Aturan emas: `stop` hanya menghentikan layanan yang **diluncurkan SIFO sendiri** (ditandai `run/*.kita`); Ollama milik systemd atau yang kamu nyalakan sendiri **tidak pernah disentuh**.
+- **"Web ditutup = semua mati"** — tiga cara:
+  1. `bash sifo-ctl.sh foreground` — web jalan di depan; begitu keluar (Ctrl+C), LiteLLM dan Ollama milik SIFO ikut mati;
+  2. **tombol ⏻** di header web UI memanggil `POST /api/shutdown/`, yang menjalankan `sifo-ctl.sh stop` lalu mematikan server web (endpoint hanya aktif saat `SIFO_ALLOW_SHUTDOWN=1`, di-set oleh `sifo-ctl.sh` dan unit systemd — aman secara default);
+  3. unit systemd web memakai `--noreload` + `ExecStop=sifo-ctl.sh stop-deps`, jadi menghentikan layanan web ikut menghentikan layanan lain.
+- **Shortcut desktop** — `bash sifo-desktop.sh` memasang entri menu standar freedesktop (`~/.local/share/applications/sifo-super-chat.desktop`) plus ikon SVG gradien dan PNG 16–256 px. Jalan di **KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, Budgie**. Termasuk aksi desktop **Matikan Semua Layanan** dan **Status Layanan**. Hapus dengan `--remove`, cek dengan `--status`.
+- **Uninstaller aman** — `bash uninstaller.sh` (atau `--ya` untuk non-interaktif) menghapus **hanya SIFO**: dua unit `sifo-*.service`, shortcut desktop + ikon, dan (langkah terakhir, dengan konfirmasi) folder proyek. **Ollama dan LiteLLM tidak pernah dicopot** — skrip hanya mencetak petunjuk penghapusan manual tanpa menjalankannya.
+
 ---
 
 # PART B — BAHASA INDONESIA
@@ -517,3 +549,22 @@ Profil:
 - `sifo-default` — GPU umum atau hanya CPU: tanpa VULKAN/guard memori, context 32768, model LiteLLM sama.
 
 `install.sh` memakai alat yang sama: dia cek dulu konfigurasi yang sudah ada, menanyakan `AMAN` (default) vs `PROFIL`, dan selalu backup sebelum menulis. Backup tersimpan di `backup/<timestamp>/` lengkap dengan `manifest.json` (jalur + SHA-256) — verifikasi dan restore persis kapan saja.
+
+## 19. Siklus layanan, shortcut desktop & uninstaller
+
+Lihat **bagian 19 di PART A (English)** di atas — isinya sama persis, dan semua skrip v7 (`install.sh`, `sifo-ctl.sh`, `sifo-desktop.sh`, `uninstaller.sh`) otomatis dua bahasa: ikuti bahasa yang kamu pilih di awal installer, atau paksa dengan `SIFO_LANG=id` / `SIFO_LANG=en`.
+
+Ringkasan cepat:
+
+```bash
+bash install.sh                    # pilih bahasa di awal, penuh animasi, log ke install.log
+bash sifo-ctl.sh start|stop|restart|status|foreground|open
+bash sifo-ctl.sh foreground        # web ditutup (Ctrl+C) -> SEMUA layanan ikut mati
+bash sifo-desktop.sh               # pasang shortcut menu aplikasi (--remove / --status)
+bash uninstaller.sh [--ya]         # copot HANYA SIFO — Ollama & LiteLLM tetap aman
+```
+
+- Tombol **⏻** di header web UI mematikan semua layanan SIFO (hanya aktif saat web diluncurkan `sifo-ctl.sh`/systemd).
+- `sifo-ctl.sh stop` **tidak pernah** menghentikan Ollama milik systemd/kamu — hanya yang diluncurkan SIFO sendiri.
+- Shortcut "SIFO Super Chat" muncul di menu aplikasi KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, dan Budgie, lengkap dengan aksi **Matikan Semua Layanan** dan **Status Layanan**.
+- `uninstaller.sh` menghapus unit `sifo-super-chat.service` & `sifo-litellm.service`, shortcut + ikon, lalu (setelah konfirmasi) folder proyek. Ollama & LiteLLM tidak disentuh sama sekali.

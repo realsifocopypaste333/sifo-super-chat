@@ -38,4 +38,5 @@ urlpatterns = [
     path("api/debat/status/", views.api_debat_status, name="api_debat_status"),
     path("api/debat/riwayat/", views.api_debat_riwayat, name="api_debat_riwayat"),
     path("api/stats/", views.api_stats, name="api_stats"),
+    path("api/shutdown/", views.api_shutdown, name="api_shutdown"),
 ]

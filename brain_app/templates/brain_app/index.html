@@ -110,6 +110,7 @@
     <span style="flex:1"></span>
     <button class="mini" id="btn-bahasa" onclick="toggleBahasa()" title="Language / Bahasa">🌐 ID</button>
     <button class="mini" id="btn-tema" onclick="toggleTema()" title="Dark / Light theme">☀️</button>
+    <button class="mini" id="btn-shutdown" onclick="matikanSemua()" title="Stop all SIFO services / Matikan semua layanan SIFO" data-i18n-title="umum.shutdown">⏻</button>
     <span class="badge" id="badge-stats"></span>
 </header>
 
@@ -766,6 +767,7 @@ const SIFO_I18N = {
         "peta.hint": "Click a node to read its note \u2022 node size = relation weight",
         "skill.simpan": "Save (auto Git commit)", "skill.jalankan": "Run",
         "debat.mulai": "Start Debate",
+        "umum.shutdown": "Stop all SIFO services (web + LiteLLM + SIFO-launched Ollama)",
         "help.intro": "Everything runs locally at 127.0.0.1:7779. Full guide: README.md and HELP.md."
     },
     id: {
@@ -776,6 +778,7 @@ const SIFO_I18N = {
         "peta.hint": "Klik node untuk membaca catatannya \u2022 ukuran node = bobot relasi",
         "skill.simpan": "Simpan (auto Git commit)", "skill.jalankan": "Jalankan",
         "debat.mulai": "Mulai Debat",
+        "umum.shutdown": "Matikan semua layanan SIFO (web + LiteLLM + Ollama milik SIFO)",
         "help.intro": "Semua fitur berjalan lokal di 127.0.0.1:7779. Panduan lengkap ada di README.md dan HELP.md."
     }
 };
@@ -795,6 +798,10 @@ function terapkanBahasa() {
         const k = el.getAttribute("data-i18n-ph");
         if (dict[k] !== undefined) el.placeholder = dict[k];
     });
+    document.querySelectorAll("[data-i18n-title]").forEach(el => {
+        const k = el.getAttribute("data-i18n-title");
+        if (dict[k] !== undefined) el.title = dict[k];
+    });
     const b = $("btn-bahasa");
     if (b) b.textContent = lang === "id" ? "\U0001F310 ID" : "\U0001F310 EN";
     document.documentElement.lang = (lang === "id") ? "id" : "en";
@@ -813,6 +820,25 @@ function toggleTema() {
     if (b) b.textContent = skrg === "light" ? "\U0001F319" : "\u2600\uFE0F";
     networkKecil = null; networkBesar = null;
     muatPeta();
+}
+
+async function matikanSemua() {
+    const id = bahasaAktif() === "id";
+    const tanya = id
+        ? "Matikan SEMUA layanan SIFO (web, LiteLLM, dan Ollama milik SIFO)?\nHalaman akan mati juga. / Stop ALL SIFO services? This page will stop too."
+        : "Stop ALL SIFO services (web, LiteLLM, and SIFO-owned Ollama)?\nThis page will stop too. / Matikan semua layanan SIFO? Halaman ini ikut mati.";
+    if (!confirm(tanya)) return;
+    let pesan = id ? "Server dimatikan. / Server stopped." : "Server stopped. / Server dimatikan.";
+    try {
+        const r = await fetch("/api/shutdown/", { method: "POST" });
+        const d = await r.json().catch(() => ({}));
+        if (d && d.detail) pesan = d.detail;
+    } catch (e) {
+        pesan = id
+            ? "Server dimatikan. / Server stopped."
+            : "Server stopped. / Server dimatikan.";
+    }
+    alert(pesan);
 }
 
 (function initTemaBahasa() {
