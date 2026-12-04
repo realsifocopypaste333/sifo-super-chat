@@ -29,6 +29,7 @@ WHISPER_DIR = os.path.join(MODELS_DIR, "faster-whisper-small")
 
 
 VOICE_CONFIG = os.path.join(MODELS_DIR, "voice_profiles.json")
+_voice_config_lock = threading.RLock()
 _BUILTIN_VOICES = {
     "id": {"id": "id", "label": "Bahasa Indonesia · Piper", "language": "id", "path": "id_ID-news_tts-medium.onnx", "builtin": True},
     "en": {"id": "en", "label": "English · Piper", "language": "en", "path": "en_US-lessac-medium.onnx", "builtin": True},
@@ -95,43 +96,43 @@ def simpan_voice_profile(label, language, relative_path):
     if not slug:
         raise ValueError("Nama voice tidak menghasilkan ID yang valid.")
     voice_id = "custom-" + slug
-    try:
-        raw = json.loads(Path(VOICE_CONFIG).read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
+    with _voice_config_lock:
+        try:
+            raw = json.loads(Path(VOICE_CONFIG).read_text(encoding="utf-8"))
+            if not isinstance(raw, dict):
+                raw = {}
+        except FileNotFoundError:
             raw = {}
-    except FileNotFoundError:
-        raw = {}
-    except (OSError, json.JSONDecodeError):
-        raise RuntimeError("voice_profiles.json rusak; cadangkan dan perbaiki sebelum mengubah voice.")
-    raw[voice_id] = {"label": label, "language": language, "path": str(path.relative_to(Path(MODELS_DIR).resolve()))}
-    os.makedirs(MODELS_DIR, exist_ok=True)
-    tmp = VOICE_CONFIG + ".tmp"
-    Path(tmp).write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, VOICE_CONFIG)
+        except (OSError, json.JSONDecodeError):
+            raise RuntimeError("voice_profiles.json rusak; cadangkan dan perbaiki sebelum mengubah voice.")
+        raw[voice_id] = {"label": label, "language": language, "path": str(path.relative_to(Path(MODELS_DIR).resolve()))}
+        os.makedirs(MODELS_DIR, exist_ok=True)
+        tmp = VOICE_CONFIG + ".tmp"
+        Path(tmp).write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, VOICE_CONFIG)
     with _lock:
         _voice_cache.pop(voice_id, None)
     return next(item for item in daftar_voice() if item["id"] == voice_id)
 
-
 def hapus_voice_profile(voice_id):
     if not isinstance(voice_id, str) or not voice_id.startswith("custom-"):
         raise ValueError("Voice bawaan tidak dapat dihapus.")
-    try:
-        raw = json.loads(Path(VOICE_CONFIG).read_text(encoding="utf-8"))
-    except FileNotFoundError:
-        return False
-    if not isinstance(raw, dict) or voice_id not in raw:
-        return False
-    raw.pop(voice_id)
-    tmp = VOICE_CONFIG + ".tmp"
-    Path(tmp).write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-    os.chmod(tmp, 0o600)
-    os.replace(tmp, VOICE_CONFIG)
+    with _voice_config_lock:
+        try:
+            raw = json.loads(Path(VOICE_CONFIG).read_text(encoding="utf-8"))
+        except FileNotFoundError:
+            return False
+        if not isinstance(raw, dict) or voice_id not in raw:
+            return False
+        raw.pop(voice_id)
+        tmp = VOICE_CONFIG + ".tmp"
+        Path(tmp).write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+        os.chmod(tmp, 0o600)
+        os.replace(tmp, VOICE_CONFIG)
     with _lock:
         _voice_cache.pop(voice_id, None)
     return True
-
 
 def _voice_profile(voice_id=None, language="id"):
     selected = voice_id or language
