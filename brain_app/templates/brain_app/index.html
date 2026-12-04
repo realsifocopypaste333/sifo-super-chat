@@ -815,7 +815,7 @@ $('voice-refresh').onclick=loadVoiceStatus;$('voice-refresh-list').onclick=loadV
 $('tts-language').onchange=()=>{localStorage.setItem('sifo-tts-language',$('tts-language').value);renderTtsVoiceOptions()};
 $('tts-voice').onchange=()=>localStorage.setItem('sifo-tts-voice-'+$('tts-language').value,$('tts-voice').value);
 $('voice-save').onclick=async()=>{if(!IS_STAFF)return;const b=$('voice-save');b.disabled=true;try{await json('/api/suara/voices/save/',{label:$('voice-label').value,language:$('voice-language').value,path:$('voice-path').value.trim()});$('voice-label').value='';$('voice-path').value='';$('voice-status').textContent='Profil suara berhasil disimpan.';await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}finally{b.disabled=false}};
-$('tts-play').onclick=async()=>{const b=$('tts-play'),audio=$('tts-audio');b.disabled=true;$('voice-status').textContent='Membuat audio Piper…';try{const r=await api('/api/suara/tts/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({teks:$('tts-text').value,bahasa:$('tts-language').value,voice_id:$('tts-voice').value})});if(ttsStudioObjectUrl)URL.revokeObjectURL(ttsStudioObjectUrl);const blob=await r.blob();ttsStudioObjectUrl=URL.createObjectURL(blob);audio.pause();audio.src=ttsStudioObjectUrl;audio.load();try{await audio.play();$('voice-status').textContent='Audio berhasil dibuat dan sedang diputar.'}catch(playError){$('voice-status').textContent='Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.'}}catch(e){$('voice-status').textContent='TTS gagal: '+e.message}finally{b.disabled=false}};
+$('tts-play').onclick=async()=>{const b=$('tts-play'),audio=$('tts-audio');b.disabled=true;$('voice-status').textContent='Membuat audio Piper…';try{if(!$('tts-voice').value)await loadVoiceStatus();const voiceId=$('tts-voice').value;if(!voiceId)throw Error('Tidak ada model Piper yang siap untuk bahasa ini. Periksa katalog suara dan file model.');const r=await api('/api/suara/tts/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({teks:$('tts-text').value,bahasa:$('tts-language').value,voice_id:voiceId})});if(ttsStudioObjectUrl)URL.revokeObjectURL(ttsStudioObjectUrl);const blob=await r.blob();ttsStudioObjectUrl=URL.createObjectURL(blob);audio.pause();audio.src=ttsStudioObjectUrl;audio.load();try{await audio.play();$('voice-status').textContent='Audio berhasil dibuat dan sedang diputar.'}catch(playError){$('voice-status').textContent='Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.'}}catch(e){$('voice-status').textContent='TTS gagal: '+e.message}finally{b.disabled=false}};
 function fmtTime(n){n=Math.max(0,Math.floor(Number(n)||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 function estimateTokens(value){return Math.max(0,Math.ceil(String(value||'').length/4))}
 function updateTokenMeter(promptText='',outputText=''){if(promptText||outputText){$('prompt-token-count').textContent=tokenUsage.prompt.toLocaleString('id-ID');$('output-token-count').textContent=tokenUsage.output.toLocaleString('id-ID');$('total-token-count').textContent=(tokenUsage.prompt+tokenUsage.output).toLocaleString('id-ID')}$('token-model-label').textContent='Model: '+($('model-select').selectedOptions[0]?.textContent||'—')}
@@ -845,9 +845,10 @@ async function playKaraoke(text,content){
  releaseKaraokeUrl();
  try{
   $('karaoke-display').textContent=cleanText;$('subtitle-text').value=cleanText;activeSubtitle=cleanText;
-  $('subtitle-live-state').textContent='Menyiapkan audio…';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;
-  const lang=$('tts-language').value||'id';
-  const voiceId=$('tts-voice').value||'';
+  $('subtitle-live-state').textContent='Menyiapkan audio…';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
+  let lang=$('tts-language').value||'id';
+  let voiceId=$('tts-voice').value||'';
+  if(!voiceId){await loadVoiceStatus();if(requestId!==audioRequestId)return;lang=$('tts-language').value||'id';voiceId=$('tts-voice').value||''}
   if(!voiceId)throw Error('Tidak ada model suara yang siap untuk bahasa '+lang+'. Buka Voice Studio dan periksa katalog model.');
   const d=await json('/api/suara/karaoke/',{teks:cleanText,bahasa:lang,voice_id:voiceId});
   if(requestId!==audioRequestId)return;
