@@ -1,0 +1,6 @@
+{
+  "nama": "tes-py",
+  "tipe": "python",
+  "deskripsi": "",
+  "definisi": "print('panjang input:', len(input))"
+}

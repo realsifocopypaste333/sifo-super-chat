@@ -1,0 +1,10 @@
+venv/
+__pycache__/
+*.pyc
+brain.db
+brain.db-wal
+brain.db-shm
+db.sqlite3
+.DS_Store
+models/
+*.onnx

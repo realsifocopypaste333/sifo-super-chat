@@ -1,0 +1,6 @@
+{
+  "nama": "tes-echo",
+  "tipe": "shell",
+  "deskripsi": "",
+  "definisi": "echo 'HASIL: {{input}}'"
+}

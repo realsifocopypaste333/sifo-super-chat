@@ -1,0 +1,6 @@
+{
+  "nama": "step-a",
+  "tipe": "shell",
+  "deskripsi": "",
+  "definisi": "echo 'A({{input}})'"
+}

@@ -1,0 +1,39 @@
+{
+  "nama": "sifo-default",
+  "deskripsi": {
+    "id": "Profil default netral: tanpa VULKAN/guard memori khusus (cocok GPU NVIDIA/AMD umum atau CPU saja), context 32768, model & failover LiteLLM sama dengan profil referensi.",
+    "en": "Neutral default profile: no VULKAN/memory guards (fits generic NVIDIA/AMD GPUs or CPU-only), 32768 context, same LiteLLM models & failover as the reference profile."
+  },
+  "systemd_override": [
+    "[Service]",
+    "Environment=\"OLLAMA_HOST=0.0.0.0:11434\"",
+    "Environment=\"OLLAMA_ORIGINS=*\"",
+    "Environment=\"OLLAMA_FLASH_ATTENTION=1\"",
+    "Environment=\"OLLAMA_KV_CACHE_TYPE=q4_0\"",
+    "Environment=\"OLLAMA_CONTEXT_LENGTH=32768\"",
+    "Environment=\"OLLAMA_KEEP_ALIVE=-1\""
+  ],
+  "ollama_models": [
+    "lfm3:latest",
+    "lfm3-fast:latest",
+    "nomic-embed-text"
+  ],
+  "litellm_template": "deploy/litellm_config.yaml",
+  "litellm_models": [
+    "lfm3-agent",
+    "lfm3-code",
+    "lfm3-fast",
+    "lfm3-nothink",
+    "granite-agent",
+    "qwen-agent",
+    "ministral-agent"
+  ],
+  "litellm_failover": true,
+  "env": {
+    "OLLAMA_URL": "http://127.0.0.1:11434",
+    "EMBED_MODEL": "nomic-embed-text",
+    "CLI_MODE": "restricted",
+    "LITELLM_URL": "http://127.0.0.1:4000"
+  },
+  "lisensi": "CC BY-SA 4.0 (teks profil) / profile text: see LICENSE.md; komponen yang dirujuk memakai lisensinya masing-masing / referenced components keep their own licenses: see THIRD-PARTY-NOTICES.md"
+}

@@ -1,0 +1,519 @@
+# 🦉 SIFO Super Chat
+
+**Self-Improving Fully-Offline Super Chat** — a local AI platform: multi-AI debates, karaoke TTS subtitles, offline STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a self-evolving mind map, and a **bilingual (EN/ID) + dark/light UI**.
+
+> 📄 Documentation license: **CC BY-SA 4.0** (see [LICENSE.md](LICENSE.md)). Third-party components keep their own licenses ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
+
+---
+
+# 📖 TABLE OF CONTENTS / DAFTAR ISI
+1. [What is SIFO Super Chat? / Apa itu SIFO Super Chat?](#1-what-is-sifo-super-chat--apa-itu-sifo-super-chat)
+2. [Features / Fitur](#2-features--fitur)
+3. [Architecture / Arsitektur](#3-architecture--arsitektur)
+4. [Requirements / Kebutuhan](#4-requirements--kebutuhan)
+5. [Quick install (automatic) / Instalasi cepat (otomatis)](#5-quick-install-automatic--instalasi-cepat-otomatis)
+6. [Manual install (GNU/Linux) / Instalasi manual](#6-manual-install-gnulinux--instalasi-manual)
+7. [Configuration / Konfigurasi](#7-configuration--konfigurasi)
+8. [Usage guide / Panduan penggunaan](#8-usage-guide--panduan-penggunaan)
+9. [Voice: STT, TTS, Karaoke / Suara](#9-voice-stt-tts-karaoke--suara)
+10. [Multi-AI debate / Debat multi-AI](#10-multi-ai-debate--debat-multi-ai)
+11. [Skills & orchestration / Skill & orkestrasi](#11-skills--orchestration--skill--orkestrasi)
+12. [CLI terminal / Terminal](#12-cli-terminal--terminal)
+13. [Files / Berkas](#13-files--berkas)
+14. [Ollama & LiteLLM services / Layanan](#14-ollama--litellm-services--layanan)
+15. [Troubleshooting / Pemecahan masalah](#15-troubleshooting--pemecahan-masalah)
+16. [Security & privacy / Keamanan & privasi](#16-security--privacy--keamanan--privasi)
+17. [License / Lisensi](#17-license--lisensi)
+18. [Auto-detect, profiles, backup & restore / Deteksi otomatis, profil, backup & restore](#18-auto-detect-profiles-backup--restore--deteksi-otomatis-profil-backup--restore)
+
+---
+
+# PART A — ENGLISH
+
+## 1. What is SIFO Super Chat? / Apa itu SIFO Super Chat?
+
+SIFO Super Chat is a **fully local-first AI platform** that runs on your own GNU/Linux machine. It combines:
+
+- an **Ollama**-powered chat assistant with long-term memory (SQLite + sqlite-vec) and web search,
+- **multi-AI debates** where several models argue a topic and the conclusions are saved as new knowledge,
+- **fully offline voice**: speech-to-text (faster-whisper) and text-to-speech (Piper) in **Indonesian and English**, with a **karaoke-style subtitle player**,
+- an **agent-style skill engine** stored in Git and SQLite with pipeline orchestration,
+- a **GNU/Linux terminal** inside the web UI,
+- versioned **file management**, and a **self-evolving mind map** of everything it learns.
+
+Everything it learns is committed to **Git repositories** (`vaults/`) and indexed in **SQLite**, so the system literally gets smarter over time and every change is traceable.
+
+## 2. Features / Fitur
+
+| Area | Capabilities |
+|------|--------------|
+| 💬 Chat | Multi-provider (Ollama, LiteLLM proxy, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together), multi-turn memory, automatic web search tool, self-learning to SQLite+Git |
+| 🤝 Debat AI | 2–N models debate in rounds, live progress, transcript → Git, synthesis → memory + Mind Map |
+| 🎧 Voice | Offline STT (mic button), offline TTS with **karaoke subtitles** (play/pause/stop, per-segment highlighting) |
+| 🧩 Skills | 4 skill types (shell/python/prompt/pipeline), Git-versioned JSON files, run history in SQLite, example skills |
+| ⌨️ Terminal | Real GNU/Linux commands from the browser, destructive-command guard (restricted mode) |
+| 📁 Files | Drag-and-drop upload/download/preview/delete, up to 200 MB, auto Git commit |
+| 🗺️ Mind Map | Live graph of concepts and relations, grows with every learning event, clickable nodes |
+| 🎨 UI | **Bilingual EN/ID toggle**, **dark/light theme**, tabbed layout |
+| ⚙️ Ops | One-command installer for all major distros, systemd services, Ollama override tuned for low-RAM iGPU machines |
+
+## 3. Architecture / Arsitektur
+
+```
+Browser (EN/ID, dark/light)
+   │  http://127.0.0.1:7779
+   ▼
+Django "SIFO Super Chat" (brain_app)
+ ├── services.py   → chat loop, tools, self-learning, sqlite-vec, FTS5, git dumps
+ ├── providers.py  → unified LLM router (Ollama / LiteLLM / OpenAI / Anthropic / Gemini / …)
+ ├── debat.py      → multi-AI debate orchestrator (threads + transcripts)
+ ├── skills.py     → skill engine + pipeline orchestration + CLI guard
+ ├── media.py      → Piper TTS (+karaoke timeline), faster-whisper STT, file manager
+ └── views.py/urls.py → REST API (/api/…)
+        │
+        ├── brain.db (SQLite: catatan, memori vektor, FTS5, mind_map, skills, skill_runs, berkas, debat)
+        ├── vaults/core-brain   (git: knowledge_dump.sql + MINDMAP.md)
+        ├── vaults/debat        (git: debate transcripts)
+        ├── vaults/skills       (git: skill definitions)
+        ├── vaults/berkas       (git: uploaded files)
+        ├── vaults/<other repos> (git: your notes, synced by "Sync Multi-Git")
+        └── models/             (Piper voices + faster-whisper, offline)
+                    │
+     ┌──────────────┴───────────────┐
+     ▼                              ▼
+Ollama :11434                LiteLLM :4000 (optional)
+(local models, /api/tags)    (aliases + failover chain)
+```
+
+## 4. Requirements / Kebutuhan
+
+- **GNU/Linux** (Debian/Ubuntu, Fedora/RHEL, Arch, openSUSE, Alpine — installer auto-detects)
+- **Python 3.10+**, **Git**, **curl** (installer installs these)
+- **Ollama** (installer installs it) — for local LLMs and the `nomic-embed-text` embedding model
+- RAM: ≥ 4 GB works with the recommended 1–2 GB models; disk: ~3 GB for voice models + DB, plus your LLMs
+- **Optional**: a GPU/iGPU (Ollama override enables Vulkan) — CPU-only works fine
+- **Optional API keys** for cloud brains (OpenAI/Anthropic/Gemini/Groq/DeepSeek/OpenRouter/Mistral/Together) — the system is fully usable with Ollama only
+- A modern browser (Chrome/Firefox/Edge). Mic access requires `localhost` or HTTPS — `127.0.0.1` is fine.
+
+## 5. Quick install (automatic) / Instalasi cepat (otomatis)
+
+```bash
+git clone <your-repo-url> sifo-super-chat && cd sifo-super-chat
+sudo bash install.sh
+```
+
+The installer: detects your package manager → installs python3/git/curl → installs Ollama if missing → writes the **Ollama systemd override** (VULKAN, flash-attention, 256k context, memory guards) → creates the venv + Python deps → pulls the recommended Ollama models → downloads offline voice models (Piper ID/EN + Whisper small) → installs LiteLLM → creates and starts **`sifo-super-chat.service` (port 7779)** and **`sifo-litellm.service` (port 4000)** → runs migrations and seeds example skills.
+
+Then open: **http://127.0.0.1:7779**
+
+Useful service commands:
+```bash
+systemctl status sifo-super-chat sifo-litellm
+journalctl -u sifo-super-chat -f
+sudo systemctl restart sifo-super-chat
+```
+
+## 6. Manual install (GNU/Linux) / Instalasi manual
+
+```bash
+# 1) System packages (adjust for your distro)
+sudo apt install python3 python3-venv python3-pip git curl   # Debian/Ubuntu
+
+# 2) Project + venv
+cd sifo-super-chat
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+# 3) Ollama
+curl -fsSL https://ollama.com/install.sh | sh
+sudo systemctl enable --now ollama
+ollama pull nomic-embed-text
+ollama pull lfm3:latest            # or any small model you like
+
+# 4) Offline voice models (~560 MB, one-time)
+python3 - <<'PY'
+from huggingface_hub import hf_hub_download, snapshot_download
+import os
+def piper(f, out):
+    if not os.path.exists(out):
+        import shutil; shutil.copy(hf_hub_download("rhasspy/piper-voices", f), out)
+os.makedirs("models", exist_ok=True)
+piper("id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx", "models/id_ID-news_tts-medium.onnx")
+piper("id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx.json", "models/id_ID-news_tts-medium.onnx.json")
+piper("en/en_US/lessac/medium/en_US-lessac-medium.onnx", "models/en_US-lessac-medium.onnx")
+piper("en/en_US/lessac/medium/en_US-lessac-medium.onnx.json", "models/en_US-lessac-medium.onnx.json")
+snapshot_download("Systran/faster-whisper-small", local_dir="models/faster-whisper-small")
+PY
+
+# 5) Database + example skills
+python3 manage.py migrate
+python3 manage.py shell -c "from brain_app.skills import buat_skill_contoh; buat_skill_contoh()"
+
+# 6) Run (dev) — or use systemd as in section 5
+python3 manage.py runserver 127.0.0.1:7779
+```
+
+Optional LiteLLM proxy (model aliases + automatic failover):
+```bash
+pip install "litellm[proxy]"
+litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
+```
+
+## 7. Configuration / Konfigurasi
+
+`.env` (copy from `.env.example`) — all optional:
+
+| Variable | Meaning |
+|----------|---------|
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `TOGETHER_API_KEY` | Cloud brains; at least one only if you don't use Ollama |
+| `LITELLM_URL` | LiteLLM proxy base URL (default `http://127.0.0.1:4000/v1`) |
+| `CLI_MODE` | `off` \| `restricted` (default; blocks destructive commands) \| `open` |
+| `CLI_TIMEOUT` | Terminal command timeout seconds (default 60) |
+| `MAX_UPLOAD_MB` | Upload size limit (default 200) |
+| `OLLAMA_URL`, `EMBED_MODEL` | Ollama address / embedding model |
+
+**In-UI settings**: the header dropdown switches the active brain (all Ollama models are auto-detected; providers without keys are disabled); the 🌙/☀️ button toggles dark/light; the 🌐 button toggles English/Indonesia — both persist in your browser.
+
+## 8. Usage guide / Panduan penggunaan
+
+**EN** — Six tabs:
+
+1. **💬 Chat** — type a question; the AI checks local memory first, then web search if needed. Under each answer you see which brain responded, which tools ran, and whether it learned something new (auto-saved to SQLite + Git + Mind Map). The 🎤 button records your voice and transcribes it offline; 🔊 plays the answer as karaoke TTS.
+2. **🗺️ Mind Map** — live graph of all learned concepts; click a node to read its note; "Sync Multi-Git" rescans all Git repos in `vaults/` and imports new/changed notes.
+3. **🧩 Skills** — create, edit, run and audit agent skills (see section 11).
+4. **🤝 Debat AI** — multi-AI debates (see section 10).
+5. **📁 Berkas/Files** — upload, preview, download, delete (see section 13).
+6. **⌨️ Terminal** — real shell commands (see section 12).
+
+**ID** — Enam tab:
+
+1. **💬 Chat** — ajukan pertanyaan; AI memeriksa memori lokal dulu, lalu web bila perlu. Di bawah jawaban terlihat otak mana yang menjawab, alat apa yang dipakai, dan apakah ada pembelajaran baru (tersimpan otomatis ke SQLite + Git + Mind Map). Tombol 🎤 merekam suaramu dan mentranskripsinya offline; 🔊 memutarnya sebagai karaoke TTS.
+2. **🗺️ Mind Map** — grafik langsung seluruh konsep yang dipelajari; klik node untuk membaca catatannya; "Sync Multi-Git" memindai ulang semua repo Git di `vaults/` dan mengimpor catatan baru/berubah.
+3. **🧩 Skills** — buat, ubah, jalankan, dan audit skill agen (bagian 11).
+4. **🤝 Debat AI** — debat multi-AI (bagian 10).
+5. **📁 Berkas** — unggah, pratinjau, unduh, hapus (bagian 13).
+6. **⌨️ Terminal** — perintah shell sungguhan (bagian 12).
+
+## 9. Voice: STT, TTS, Karaoke / Suara
+
+- **STT (offline)** — click 🎤, speak, stop; the recording is transcribed by faster-whisper (Indonesian/English) and sent as your message. Works fully offline.
+- **TTS (offline)** — click 🔊 on any AI answer. The text is split into karaoke segments, synthesized per segment with Piper, merged into one WAV, and played with a **subtitle box**: the active segment glows, finished ones turn white, auto-scroll follows the audio, with **▶ play / ⏸ pause / ⏹ stop** controls.
+- **Models** live in `models/` (gitignored). Remove them and the voice endpoints answer with clear "model missing" messages instead of crashing.
+
+## 10. Multi-AI debate / Debat multi-AI
+
+**EN**: Open 🤝 Debat AI → write a topic → select 2+ brains → set rounds (1–3) → 🚀. Each brain sees the full transcript and must respond to the others by name. Progress streams live. When finished: the full transcript is committed to `vaults/debat/` (Git), the final synthesis is learned into SQLite + Mind Map, and the debate is archived in the `debat` table.
+
+**ID**: Buka 🤝 Debat AI → tulis topik → pilih 2+ otak → atur ronde (1–3) → 🚀. Setiap otak melihat seluruh transkrip dan wajib menanggapi otak lain dengan menyebut nama. Progres mengalir langsung. Saat selesai: transkrip penuh di-commit ke `vaults/debat/` (Git), sintesis akhir dipelajari ke SQLite + Mind Map, dan debat diarsipkan di tabel `debat`.
+
+## 11. Skills & orchestration / Skill & orkestrasi
+
+Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at runtime:
+
+| Type | Definition | Example |
+|------|-----------|---------|
+| `shell` | a shell command | `echo 'HASIL: {{input}}'` |
+| `python` | Python code with `input`/`prev` variables | `print('panjang:', len(input))` |
+| `prompt` | an LLM prompt | `Ringkas jadi 5 poin: {{input}}` |
+| `pipeline` | JSON array of steps | `[{"skill":"ringkas-teks","input":"{{input}}"},{"skill":"rekomendasi"}]` |
+
+**EN** — every save writes a JSON file to the Git repo `vaults/skills/` and commits; SQLite indexes them for fast lookup; every run is logged to `skill_runs` (input, output, status, duration). "Sync dari Git" re-imports everything from the repo — you can edit skills in any editor and sync.
+**ID** — setiap penyimpanan menulis file JSON ke repo Git `vaults/skills/` dan commit; SQLite mengindeksnya; setiap eksekusi dicatat di `skill_runs` (input, output, status, durasi). "Sync dari Git" mengimpor ulang semuanya — kamu bisa mengedit skill di editor mana pun lalu sync.
+
+## 12. CLI terminal / Terminal
+
+**EN** — real commands, output streamed to the panel, every invocation logged. Default `CLI_MODE=restricted` blocks destructive patterns (`rm -rf /`, `mkfs`, `dd if=`, fork bombs, `shutdown`, `curl | sh`, …). Set `CLI_MODE=open` at your own risk, or `off` to disable entirely.
+**ID** — perintah sungguhan, output mengalir ke panel, setiap eksekusi dicatat. Default `CLI_MODE=restricted` memblokir pola destruktif (`rm -rf /`, `mkfs`, `dd if=`, fork bomb, `shutdown`, `curl | sh`, …). Ubah ke `CLI_MODE=open` dengan risiko sendiri, atau `off` untuk mematikan total.
+
+## 13. Files / Berkas
+
+**EN** — drag-and-drop (or click) to upload any file type up to `MAX_UPLOAD_MB` (200 MB default). Files are stored in the Git repo `vaults/berkas/` with automatic commits, indexed in SQLite, previewable (text), downloadable, and deletable.
+**ID** — seret-letakkan (atau klik) untuk mengunggah berkas apa pun hingga `MAX_UPLOAD_MB` (default 200 MB). Berkas disimpan di repo Git `vaults/berkas/` dengan commit otomatis, diindeks SQLite, bisa dipratinjau (teks), diunduh, dan dihapus.
+
+## 14. Ollama & LiteLLM services / Layanan
+
+The installer writes exactly this Ollama override (tuned for 4 GB-class iGPU machines):
+`OLLAMA_HOST=0.0.0.0:11434`, `OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_CONTEXT_LENGTH=262144`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KEEP_ALIVE=-1`, `OLLAMA_LOAD_TIMEOUT=5m`, plus kernel memory guards (`MemoryHigh=3300M`, `MemoryMax=6500M`, `MemorySwapMax=6144M`, `OOMScoreAdjust=500`) — file: `/etc/systemd/system/ollama.service.d/override.conf`.
+
+`deploy/litellm_config.yaml` defines the aliases `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` with a **full sequential failover chain** between them.
+
+## 15. Troubleshooting / Pemecahan masalah
+
+| Symptom | Fix / Solusi |
+|---------|--------------|
+| "Ollama offline" / chat fails | `systemctl status ollama`; `ollama list`; ensure at least one model is pulled |
+| TTS says model missing | re-run the voice-model download (section 6 step 4) |
+| STT says model missing | `models/faster-whisper-small/model.bin` missing — re-download |
+| Mic not working | allow microphone for `127.0.0.1` in browser settings; use a Chromium/Firefox recent build |
+| CLI blocked | expected in `restricted` mode — see section 12 |
+| Port 7779 busy | `sudo ss -ltnp \| grep 7779`; change `PORT_WEB` in `install.sh` |
+| Skills missing after DB reset | click "Sync dari Git" — the repo is the source of truth |
+| Import error `sqlite_vec` | ensure venv is active: `source venv/bin/activate` |
+
+## 16. Security & privacy / Keamanan & privasi
+
+**EN** — Runs on `127.0.0.1` only by default. Cloud providers receive only the text you send to them; embeddings and voice run locally. The terminal is the highest-risk surface: keep `CLI_MODE=restricted`. Do not expose this app to the public internet without adding authentication and HTTPS.
+**ID** — Berjalan hanya di `127.0.0.1` secara default. Provider cloud hanya menerima teks yang kamu kirim ke mereka; embedding dan suara berjalan lokal. Terminal adalah permukaan berisiko tertinggi: biarkan `CLI_MODE=restricted`. Jangan paparkan aplikasi ini ke internet publik tanpa menambah autentikasi dan HTTPS.
+
+## 17. License / Lisensi
+
+**EN** — Documentation, comments, and UI texts: **CC BY-SA 4.0** ([LICENSE.md](LICENSE.md)). Every bundled third-party component keeps its own license — full list in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Note especially: **piper-tts = GPL-3.0-or-later** and **PyAV = LGPL-2.1-or-later**.
+**ID** — Dokumentasi, komentar, dan teks UI: **CC BY-SA 4.0** ([LICENSE.md](LICENSE.md)). Setiap komponen pihak ketiga mempertahankan lisensinya masing-masing — daftar lengkap di [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Perhatikan khususnya: **piper-tts = GPL-3.0-or-later** dan **PyAV = LGPL-2.1-or-later**.
+
+## 18. Auto-detect, profiles, backup & restore / Deteksi otomatis, profil, backup & restore
+
+**EN** — SIFO never overwrites your existing setup blindly. `sistem_tool.py` (standard-library only) detects what is already on your machine — Ollama, your Ollama models, the Ollama systemd override, the LiteLLM config, `.env`, the SIFO systemd units, offline voice models — and reports each component as `[SAME]`, `[DIFFERENT]`, or `[MISSING]`. If everything already matches, it just runs. If something differs, **you choose**: keep what you have, or align it with a profile (an automatic backup is taken first, so everything is restorable).
+
+**ID** — SIFO tidak pernah menimpa pengaturan yang sudah ada secara membabi buta. `sistem_tool.py` (hanya pustaka bawaan Python) mendeteksi apa yang sudah ada di mesinmu — Ollama, model Ollama, override systemd Ollama, konfig LiteLLM, `.env`, unit systemd SIFO, model suara offline — lalu melaporkan tiap komponen sebagai `[SAMA]`, `[BEDA]`, atau `[TIDAK ADA]`. Kalau semuanya sudah sama, tinggal jalan. Kalau ada yang beda, **kamu yang memilih**: pertahankan punyamu sendiri, atau samakan dengan profil (backup otomatis dibuat lebih dulu, jadi semuanya bisa di-restore).
+
+```bash
+# Check status (bilingual: -b id / -b en) — cek status
+python3 sistem_tool.py status -b id
+
+# Back up current config / backup konfigurasi sekarang
+python3 sistem_tool.py backup
+
+# Restore (pick from list; latest by default) / restore (pilih dari daftar; terbaru default)
+python3 sistem_tool.py restore
+
+# List available profiles / daftar profil tersedia
+python3 sistem_tool.py daftar-profil
+
+# Apply a profile:
+#   --mode aman          (default) keep existing, create missing — safe
+#   --mode pakai-profil  overwrite differing files with the profile (backup first)
+#   --mode interaktif    ask per component: [1] keep / [2] align
+#   --mode aman          (default) pertahankan yang ada, buat yang hilang — aman
+#   --mode pakai-profil  timpa yang beda dengan profil (backup dulu)
+#   --mode interaktif    tanya per komponen: [1] pertahankan / [2] samakan
+python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
+```
+
+**Profiles / Profil:**
+
+| Profile / Profil | Who is it for / Untuk siapa |
+|---|---|
+| `sifo-laptop-4gb` | 4 GB RAM laptop with VULKAN iGPU: VULKAN=1, flash-attention, context 262144, systemd memory guards (MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500), 7 LiteLLM models + full failover chain. / Laptop RAM 4 GB dengan iGPU VULKAN: VULKAN=1, flash-attention, context 262144, guard memori systemd, 7 model LiteLLM + rantai failover penuh. |
+| `sifo-default` | Generic GPU or CPU-only: no VULKAN/memory guards, context 32768, same LiteLLM models. / GPU umum atau hanya CPU: tanpa VULKAN/guard memori, context 32768, model LiteLLM sama. |
+
+**EN** — `install.sh` uses the same tool: it first checks your existing configuration, asks `SAFE` (default) vs `PROFILE`, and always backs up before writing. Backups live in `backup/<timestamp>/` with a `manifest.json` (paths + SHA-256), so you can verify and restore exactly.
+**ID** — `install.sh` memakai alat yang sama: dia cek dulu konfigurasi yang sudah ada, menanyakan `AMAN` (default) vs `PROFIL`, dan selalu backup sebelum menulis. Backup tersimpan di `backup/<timestamp>/` lengkap dengan `manifest.json` (jalur + SHA-256), jadi kamu bisa memverifikasi dan mengembalikannya persis.
+
+---
+
+# PART B — BAHASA INDONESIA
+
+## 1. Apa itu SIFO Super Chat?
+
+SIFO Super Chat adalah **platform AI yang berjalan sepenuhnya di mesin lokal (lokal-first)** milikmu sendiri di GNU/Linux. Gabungan dari:
+
+- asisten chat berbasis **Ollama** dengan memori jangka panjang (SQLite + sqlite-vec) dan pencarian web,
+- **debat multi-AI** — beberapa model berdebat satu topik, kesimpulannya disimpan sebagai pengetahuan baru,
+- **suara offline penuh**: speech-to-text (faster-whisper) dan text-to-speech (Piper) dalam **bahasa Indonesia dan Inggris**, lengkap dengan **pemutar subtitle gaya karaoke**,
+- **mesin skill bergaya agen** yang tersimpan di Git dan SQLite dengan orkestrasi pipeline,
+- **terminal GNU/Linux** di dalam web UI,
+- **manajemen berkas** berversi, dan **peta pikiran (mind map) yang berkembang sendiri** dari semua yang dipelajari.
+
+Semua yang dipelajari di-commit ke **repositori Git** (`vaults/`) dan diindeks di **SQLite** — sistem benar-benar makin pintar seiring waktu, dan setiap perubahan bisa dilacak.
+
+## 2. Fitur
+
+| Area | Kemampuan |
+|------|-----------|
+| 💬 Chat | Multi-provider (Ollama, proxy LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together), memori multi-giliran, alat pencarian web otomatis, self-learning ke SQLite+Git |
+| 🤝 Debat AI | 2–N model berdebat per ronde, progres langsung, transkrip → Git, sintesis → memori + Mind Map |
+| 🎧 Suara | STT offline (tombol mikrofon), TTS offline dengan **subtitle karaoke** (play/pause/stop, sorot per segmen) |
+| 🧩 Skill | 4 tipe skill (shell/python/prompt/pipeline), file JSON berversi Git, riwayat eksekusi di SQLite, skill contoh |
+| ⌨️ Terminal | Perintah GNU/Linux sungguhan dari browser, pengaman perintah destruktif (mode restricted) |
+| 📁 Berkas | Drag-and-drop unggah/unduh/pratinjau/hapus, hingga 200 MB, commit Git otomatis |
+| 🗺️ Mind Map | Grafik langsung konsep & relasi, tumbuh setiap ada pembelajaran, node bisa diklik |
+| 🎨 UI | **Toggle dua bahasa EN/ID**, **tema gelap/terang**, tata letak bertab |
+| ⚙️ Operasional | Installer satu perintah untuk semua distro utama, layanan systemd, override Ollama untuk mesin iGPU RAM kecil |
+
+## 3. Arsitektur
+
+(Sama seperti bagian EN — diagram di atas berlaku untuk kedua bahasa.)
+File inti: `services.py` (chat + memori + belajar), `providers.py` (router LLM), `debat.py` (orkestrator debat), `skills.py` (mesin skill + CLI), `media.py` (TTS/STT/berkas), `views.py` (REST API).
+
+## 4. Kebutuhan
+
+- **GNU/Linux** (Debian/Ubuntu, Fedora/RHEL, Arch, openSUSE, Alpine — terdeteksi otomatis)
+- **Python 3.10+**, **Git**, **curl** (dipasang oleh installer)
+- **Ollama** (dipasang installer) — untuk LLM lokal dan model embedding `nomic-embed-text`
+- RAM: ≥ 4 GB cukup untuk model 1–2 GB yang direkomendasikan; disk: ~3 GB untuk model suara + DB, ditambah LLM-mu
+- **Opsional**: GPU/iGPU (override Ollama mengaktifkan Vulkan) — tanpa GPU pun jalan mulus di CPU
+- **Opsional API key** untuk otak cloud — sistem tetap bisa dipakai penuh hanya dengan Ollama
+- Browser modern. Akses mikrofon butuh `localhost` atau HTTPS — `127.0.0.1` sudah cukup.
+
+## 5. Instalasi cepat (otomatis)
+
+```bash
+git clone <url-repo-kamu> sifo-super-chat && cd sifo-super-chat
+sudo bash install.sh
+```
+
+Installer akan: mendeteksi manajer paket → pasang python3/git/curl → pasang Ollama bila belum ada → menulis **override systemd Ollama** (VULKAN, flash-attention, konteks 256k, pengaman memori) → membuat venv + pustaka Python → menarik model Ollama rekomendasi → mengunduh model suara offline (Piper ID/EN + Whisper small) → memasang LiteLLM → membuat dan menyalakan **`sifo-super-chat.service` (port 7779)** dan **`sifo-litellm.service` (port 4000)** → migrasi database + skill contoh.
+
+Lalu buka: **http://127.0.0.1:7779**
+
+Perintah layanan yang berguna:
+```bash
+systemctl status sifo-super-chat sifo-litellm
+journalctl -u sifo-super-chat -f
+sudo systemctl restart sifo-super-chat
+```
+
+## 6. Instalasi manual (GNU/Linux)
+
+```bash
+# 1) Paket sistem (sesuaikan distro)
+sudo apt install python3 python3-venv python3-pip git curl   # Debian/Ubuntu
+
+# 2) Proyek + venv
+cd sifo-super-chat
+python3 -m venv venv
+source venv/bin/activate
+pip install -r requirements.txt
+
+# 3) Ollama
+curl -fsSL https://ollama.com/install.sh | sh
+sudo systemctl enable --now ollama
+ollama pull nomic-embed-text
+ollama pull lfm3:latest            # atau model kecil lain pilihanmu
+
+# 4) Model suara offline (~560 MB, sekali saja)
+python3 - <<'PY'
+from huggingface_hub import hf_hub_download, snapshot_download
+import os
+def piper(f, out):
+    if not os.path.exists(out):
+        import shutil; shutil.copy(hf_hub_download("rhasspy/piper-voices", f), out)
+os.makedirs("models", exist_ok=True)
+piper("id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx", "models/id_ID-news_tts-medium.onnx")
+piper("id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx.json", "models/id_ID-news_tts-medium.onnx.json")
+piper("en/en_US/lessac/medium/en_US-lessac-medium.onnx", "models/en_US-lessac-medium.onnx")
+piper("en/en_US/lessac/medium/en_US-lessac-medium.onnx.json", "models/en_US-lessac-medium.onnx.json")
+snapshot_download("Systran/faster-whisper-small", local_dir="models/faster-whisper-small")
+PY
+
+# 5) Database + skill contoh
+python3 manage.py migrate
+python3 manage.py shell -c "from brain_app.skills import buat_skill_contoh; buat_skill_contoh()"
+
+# 6) Jalankan (mode dev) — atau pakai systemd seperti bagian 5
+python3 manage.py runserver 127.0.0.1:7779
+```
+
+LiteLLM proxy opsional (alias model + failover otomatis):
+```bash
+pip install "litellm[proxy]"
+litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
+```
+
+## 7. Konfigurasi
+
+`.env` (salin dari `.env.example`) — semuanya opsional:
+
+| Variabel | Arti |
+|----------|------|
+| `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `TOGETHER_API_KEY` | Otak cloud; isi minimal satu hanya jika tidak pakai Ollama |
+| `LITELLM_URL` | Alamat proxy LiteLLM (default `http://127.0.0.1:4000/v1`) |
+| `CLI_MODE` | `off` \| `restricted` (default; blokir perintah destruktif) \| `open` |
+| `CLI_TIMEOUT` | Batas waktu perintah terminal detik (default 60) |
+| `MAX_UPLOAD_MB` | Batas ukuran unggahan (default 200) |
+| `OLLAMA_URL`, `EMBED_MODEL` | Alamat Ollama / model embedding |
+
+**Pengaturan di UI**: dropdown di header memilih otak aktif (semua model Ollama terdeteksi otomatis; provider tanpa key dinonaktifkan); tombol 🌙/☀️ ganti tema gelap/terang; tombol 🌐 ganti Bahasa Inggris/Indonesia — keduanya tersimpan di browser-mu.
+
+## 8. Panduan penggunaan
+
+Enam tab:
+
+1. **💬 Chat** — ketik pertanyaan; AI memeriksa memori lokal dulu, lalu web bila perlu. Di bawah jawaban: otak mana yang menjawab, alat apa yang dipakai, dan status belajar (otomatis ke SQLite + Git + Mind Map). 🎤 bicara langsung (transkripsi offline); 🔊 dengarkan jawaban sebagai karaoke.
+2. **🗺️ Mind Map** — klik node untuk membaca catatan; "Sync Multi-Git" memindai semua repo di `vaults/`.
+3. **🧩 Skills** — kelola skill agen (bagian 11).
+4. **🤝 Debat AI** — debat multi-AI (bagian 10).
+5. **📁 Berkas** — unggah/unduh/hapus (bagian 13).
+6. **⌨️ Terminal** — perintah shell (bagian 12).
+
+## 9. Suara: STT, TTS, Karaoke
+
+- **STT (offline)** — klik 🎤, bicara, berhenti; rekaman ditranskripsi faster-whisper (Indonesia/Inggris) dan dikirim sebagai pesanmu. Sepenuhnya offline.
+- **TTS (offline)** — klik 🔊 pada jawaban AI. Teks dipecah jadi segmen karaoke, disintesis per segmen dengan Piper, digabung jadi satu WAV, lalu diputar dengan **kotak subtitle**: segmen aktif menyala, yang selesai memutih, auto-scroll mengikuti audio, dengan tombol **▶ play / ⏸ pause / ⏹ stop**.
+- **Model** ada di `models/` (di-gitignore). Kalau dihapus, endpoint suara menjawab pesan "model belum ada" yang jelas, bukan crash.
+
+## 10. Debat multi-AI
+
+Buka 🤝 Debat AI → tulis topik → pilih minimal 2 otak → atur ronde (1–3) → 🚀. Setiap otak melihat seluruh transkrip dan wajib menanggapi otak lain dengan nama. Progres mengalir langsung. Saat selesai: transkrip penuh di-commit ke `vaults/debat/` (Git), sintesis akhir dipelajari ke SQLite + Mind Map, debat diarsipkan di tabel `debat`.
+
+## 11. Skill & orkestrasi
+
+Empat tipe skill — placeholder `{{input}}` dan `{{prev}}` diganti saat runtime:
+
+| Tipe | Definisi | Contoh |
+|------|----------|--------|
+| `shell` | perintah shell | `echo 'HASIL: {{input}}'` |
+| `python` | kode Python dengan variabel `input`/`prev` | `print('panjang:', len(input))` |
+| `prompt` | prompt untuk LLM | `Ringkas jadi 5 poin: {{input}}` |
+| `pipeline` | array JSON langkah-langkah | `[{"skill":"ringkas-teks","input":"{{input}}"},{"skill":"rekomendasi"}]` |
+
+Setiap penyimpanan menulis file JSON ke repo Git `vaults/skills/` + commit; SQLite mengindeks; setiap eksekusi dicatat di `skill_runs`. Tombol "Sync dari Git" mengimpor ulang semuanya — edit skill di editor mana pun, lalu sync.
+
+## 12. Terminal CLI
+
+Perintah sungguhan, output mengalir ke panel, semua eksekusi dicatat. Default `CLI_MODE=restricted` memblokir pola destruktif (`rm -rf /`, `mkfs`, `dd if=`, fork bomb, `shutdown`, `curl | sh`, …). `CLI_MODE=open` dengan risiko sendiri; `off` mematikan.
+
+## 13. Berkas
+
+Seret-letakkan (atau klik) untuk mengunggah berkas apa pun hingga `MAX_UPLOAD_MB` (default 200 MB). Berkas disimpan di repo Git `vaults/berkas/` dengan commit otomatis, diindeks SQLite, bisa dipratinjau (teks), diunduh, dan dihapus.
+
+## 14. Layanan Ollama & LiteLLM
+
+Installer menulis override Ollama persis ini (dioptimalkan untuk mesin iGPU kelas 4 GB): `OLLAMA_HOST=0.0.0.0:11434`, `OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_CONTEXT_LENGTH=262144`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KEEP_ALIVE=-1`, `OLLAMA_LOAD_TIMEOUT=5m`, plus pengaman memori kernel (`MemoryHigh=3300M`, `MemoryMax=6500M`, `MemorySwapMax=6144M`, `OOMScoreAdjust=500`) — file: `/etc/systemd/system/ollama.service.d/override.conf`.
+
+`deploy/litellm_config.yaml` mendefinisikan alias `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` dengan **rantai failover berurutan penuh** di antara mereka.
+
+## 15. Pemecahan masalah
+
+| Gejala | Solusi |
+|--------|--------|
+| "Ollama offline" / chat gagal | `systemctl status ollama`; `ollama list`; pastikan minimal satu model sudah ditarik |
+| TTS bilang model belum ada | jalankan ulang unduhan model suara (bagian 6 langkah 4) |
+| STT bilang model belum ada | `models/faster-whisper-small/model.bin` hilang — unduh ulang |
+| Mikrofon tidak jalan | izinkan mikrofon untuk `127.0.0.1` di pengaturan browser; pakai versi terbaru |
+| CLI diblokir | wajar di mode `restricted` — lihat bagian 12 |
+| Port 7779 terpakai | `sudo ss -ltnp \| grep 7779`; ubah `PORT_WEB` di `install.sh` |
+| Skill hilang setelah DB direset | klik "Sync dari Git" — repo adalah sumber kebenaran |
+| Error `sqlite_vec` | pastikan venv aktif: `source venv/bin/activate` |
+
+## 16. Keamanan & privasi
+
+Berjalan hanya di `127.0.0.1` secara default. Provider cloud hanya menerima teks yang dikirim ke mereka; embedding dan suara berjalan lokal. Terminal permukaan berisiko tertinggi: biarkan `CLI_MODE=restricted`. Jangan paparkan ke internet publik tanpa autentikasi + HTTPS.
+
+## 17. Lisensi
+
+Dokumentasi, komentar, dan teks UI: **CC BY-SA 4.0** ([LICENSE.md](LICENSE.md)). Setiap komponen pihak ketiga mempertahankan lisensinya masing-masing — daftar lengkap di [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Perhatikan: **piper-tts = GPL-3.0-or-later**, **PyAV = LGPL-2.1-or-later**.
+
+## 18. Deteksi otomatis, profil, backup & restore
+
+SIFO tidak pernah menimpa pengaturan yang sudah ada secara membabi buta. `sistem_tool.py` (hanya pustaka bawaan Python) mendeteksi apa yang sudah ada di mesinmu — Ollama, model Ollama, override systemd Ollama, konfig LiteLLM, `.env`, unit systemd SIFO, model suara offline — lalu melaporkan tiap komponen sebagai `[SAMA]`, `[BEDA]`, atau `[TIDAK ADA]`. Kalau semuanya sudah sama, tinggal jalan. Kalau ada yang beda, **kamu yang memilih**: pertahankan punyamu sendiri, atau samakan dengan profil (backup otomatis dibuat lebih dulu, jadi semuanya bisa di-restore).
+
+```bash
+python3 sistem_tool.py status -b id          # cek semua komponen (dua bahasa: -b id / -b en)
+python3 sistem_tool.py backup                # backup konfigurasi sekarang
+python3 sistem_tool.py restore               # pulihkan dari backup (pilih dari daftar)
+python3 sistem_tool.py daftar-profil         # daftar profil tersedia
+python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
+```
+
+Mode terapkan / apply:
+- `aman` (default) — yang sudah ada **tidak disentuh**, yang hilang dibuat. Paling aman.
+- `pakai-profil` — yang BEDA ditimpa isi profil, **backup otomatis dulu**.
+- `interaktif` — ditanya per komponen: `[1] pertahankan yang ada` / `[2] samakan dengan profil`.
+
+Profil:
+- `sifo-laptop-4gb` — laptop RAM 4 GB + iGPU VULKAN: VULKAN=1, flash-attention, context 262144, guard memori systemd (MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500), 7 model LiteLLM + rantai failover penuh.
+- `sifo-default` — GPU umum atau hanya CPU: tanpa VULKAN/guard memori, context 32768, model LiteLLM sama.
+
+`install.sh` memakai alat yang sama: dia cek dulu konfigurasi yang sudah ada, menanyakan `AMAN` (default) vs `PROFIL`, dan selalu backup sebelum menulis. Backup tersimpan di `backup/<timestamp>/` lengkap dengan `manifest.json` (jalur + SHA-256) — verifikasi dan restore persis kapan saja.

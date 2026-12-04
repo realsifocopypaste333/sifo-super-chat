@@ -1,0 +1,378 @@
+# -*- coding: utf-8 -*-
+# SIFO Super Chat (proyek: ai_otak_lokal) - brain_app/providers.py
+# Lisensi kode teks & komentar / License for text & comments: CC BY-SA 4.0 (lihat / see LICENSE.md)
+# Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
+# their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
+import json
+import os
+
+import requests
+from django.conf import settings
+
+OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+CONFIG_PATH = os.path.join(settings.BASE_DIR, "brain_config.json")
+
+
+def load_env():
+    env_path = os.path.join(settings.BASE_DIR, ".env")
+    if not os.path.exists(env_path):
+        return
+    with open(env_path, "r", encoding="utf-8") as f:
+        for line in f:
+            line = line.strip()
+            if not line or line.startswith("#") or "=" not in line:
+                continue
+            k, v = line.split("=", 1)
+            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+
+
+load_env()
+
+
+PROVIDERS = {
+    "ollama": {"label": "Ollama (Lokal)", "type": "ollama", "models": []},
+    "litellm": {
+        "label": "LiteLLM Proxy (Failover)", "type": "openai", "env": "LITELLM_API_KEY",
+        "base_url": os.environ.get("LITELLM_URL", "http://127.0.0.1:4000/v1"),
+        "models": ["lfm3-agent", "lfm3-code", "lfm3-fast", "lfm3-nothink",
+                   "granite-agent", "qwen-agent", "ministral-agent"],
+    },
+    "openai": {
+        "label": "OpenAI", "type": "openai", "env": "OPENAI_API_KEY",
+        "base_url": "https://api.openai.com/v1",
+        "models": ["gpt-4o-mini", "gpt-4o", "gpt-4.1-mini", "o4-mini"],
+    },
+    "anthropic": {
+        "label": "Anthropic Claude", "type": "anthropic", "env": "ANTHROPIC_API_KEY",
+        "models": ["claude-3-5-haiku-latest", "claude-3-5-sonnet-latest"],
+    },
+    "gemini": {
+        "label": "Google Gemini", "type": "gemini", "env": "GEMINI_API_KEY",
+        "models": ["gemini-2.0-flash", "gemini-1.5-flash"],
+    },
+    "groq": {
+        "label": "Groq (Cepat, Free Tier)", "type": "openai",
+        "env": "GROQ_API_KEY", "base_url": "https://api.groq.com/openai/v1",
+        "models": ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"],
+    },
+    "deepseek": {
+        "label": "DeepSeek", "type": "openai", "env": "DEEPSEEK_API_KEY",
+        "base_url": "https://api.deepseek.com/v1",
+        "models": ["deepseek-chat", "deepseek-reasoner"],
+    },
+    "openrouter": {
+        "label": "OpenRouter (Semua Model)", "type": "openai", "env": "OPENROUTER_API_KEY",
+        "base_url": "https://openrouter.ai/api/v1",
+        "models": ["meta-llama/llama-3.3-70b-instruct", "google/gemini-2.0-flash-001", "qwen/qwen-2.5-7b-instruct"],
+    },
+    "mistral": {
+        "label": "Mistral AI", "type": "openai", "env": "MISTRAL_API_KEY",
+        "base_url": "https://api.mistral.ai/v1",
+        "models": ["mistral-small-latest", "magistral-small-latest"],
+    },
+    "together": {
+        "label": "Together AI", "type": "openai", "env": "TOGETHER_API_KEY",
+        "base_url": "https://api.together.xyz/v1",
+        "models": ["meta-llama/Llama-3.3-70B-Instruct-Turbo", "Qwen/Qwen2.5-7B-Instruct-Turbo"],
+    },
+}
+
+
+def _baca_konfig():
+    try:
+        with open(CONFIG_PATH, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if isinstance(data, dict):
+            return data
+    except (OSError, json.JSONDecodeError):
+        pass
+    return {}
+
+
+def simpan_konfig(provider, model):
+    if provider not in PROVIDERS:
+        raise ValueError(f"Provider tidak dikenal: {provider}")
+    tersedia = PROVIDERS[provider]["models"]
+    if provider == "ollama":
+        tersedia = ollama_models()
+    if tersedia and model not in tersedia:
+        model = tersedia[0]
+    with open(CONFIG_PATH, "w", encoding="utf-8") as f:
+        json.dump({"provider": provider, "model": model}, f)
+    return {"provider": provider, "model": model}
+
+
+def konfig_aktif():
+    data = _baca_konfig()
+    provider = data.get("provider", "ollama")
+    if provider not in PROVIDERS:
+        provider = "ollama"
+    model = data.get("model") or (PROVIDERS[provider]["models"][0] if PROVIDERS[provider]["models"] else "qwen2.5:3b")
+    return provider, model
+
+
+def ollama_models():
+    try:
+        r = requests.get(f"{OLLAMA_URL}/api/tags", timeout=5)
+        r.raise_for_status()
+        return [m["name"] for m in r.json().get("models", [])]
+    except Exception:
+        return []
+
+
+def daftar_provider():
+    hasil = []
+    for pid, info in PROVIDERS.items():
+        if info["type"] == "ollama":
+            models = ollama_models()
+            key_ada = True
+        else:
+            models = list(info["models"])
+            key_ada = bool(os.environ.get(info.get("env", "")))
+        hasil.append({
+            "id": pid, "label": info["label"], "type": info["type"],
+            "key_ada": key_ada, "models": models,
+        })
+    return hasil
+
+
+def _api_key(provider):
+    env = PROVIDERS[provider].get("env", "")
+    key = os.environ.get(env, "")
+    if not key:
+        if provider == "litellm":
+            return ""  # LiteLLM lokal boleh tanpa key (master key opsional)
+        raise RuntimeError(
+            f"API key {env} belum diatur. Salin .env.example menjadi .env lalu isi key-nya."
+        )
+    return key
+
+
+# ==========================================
+# KONVERSI FORMAT PESAN (KANONIS -> WIRE)
+# ==========================================
+def _to_openai_messages(messages):
+    wire = []
+    for m in messages:
+        if m["role"] == "tool":
+            wire.append({"role": "tool", "tool_call_id": m.get("tool_call_id"), "content": m["content"]})
+        elif m["role"] == "assistant" and m.get("tool_calls"):
+            wire.append({
+                "role": "assistant",
+                "content": m.get("content") or None,
+                "tool_calls": [{
+                    "id": tc["id"], "type": "function",
+                    "function": {"name": tc["name"], "arguments": json.dumps(tc["arguments"] or {})},
+                } for tc in m["tool_calls"]],
+            })
+        else:
+            wire.append({"role": m["role"], "content": m["content"]})
+    return wire
+
+
+def _to_anthropic(messages):
+    system = "\n".join(m["content"] for m in messages if m["role"] == "system")
+    wire = []
+    for m in messages:
+        if m["role"] == "system":
+            continue
+        if m["role"] == "tool":
+            wire.append({"role": "user", "content": [{
+                "type": "tool_result", "tool_use_id": m.get("tool_call_id"), "content": m["content"],
+            }]})
+        elif m["role"] == "assistant" and m.get("tool_calls"):
+            blocks = []
+            if m.get("content"):
+                blocks.append({"type": "text", "text": m["content"]})
+            for tc in m["tool_calls"]:
+                blocks.append({"type": "tool_use", "id": tc["id"], "name": tc["name"], "input": tc["arguments"] or {}})
+            wire.append({"role": "assistant", "content": blocks})
+        else:
+            wire.append({"role": m["role"], "content": m["content"]})
+    return system, wire
+
+
+def _to_gemini(messages):
+    system = "\n".join(m["content"] for m in messages if m["role"] == "system")
+    contents = []
+    for m in messages:
+        if m["role"] == "system":
+            continue
+        parts = []
+        if m["role"] == "tool":
+            parts.append({"functionResponse": {
+                "name": m.get("name") or "tool",
+                "response": {"result": m["content"]},
+            }})
+            role = "user"
+        elif m["role"] == "assistant" and m.get("tool_calls"):
+            if m.get("content"):
+                parts.append({"text": m["content"]})
+            for tc in m["tool_calls"]:
+                parts.append({"functionCall": {"name": tc["name"], "args": tc["arguments"] or {}}})
+            role = "model"
+        else:
+            parts.append({"text": m["content"]})
+            role = "user" if m["role"] == "user" else "model"
+        contents.append({"role": role, "parts": parts})
+    return system, contents
+
+
+# ==========================================
+# ANTARMUKA TUNGGAL: chat_llm & generate_llm
+# ==========================================
+def chat_llm(messages, tools=None, otak=None):
+    provider, model = otak if otak else konfig_aktif()
+    tipe = PROVIDERS[provider]["type"]
+    if tipe == "ollama":
+        return _chat_ollama(model, messages, tools)
+    if tipe == "openai":
+        return _chat_openai(provider, model, messages, tools)
+    if tipe == "anthropic":
+        return _chat_anthropic(model, messages, tools)
+    if tipe == "gemini":
+        return _chat_gemini(model, messages, tools)
+    raise RuntimeError(f"Tipe provider tidak dikenal: {tipe}")
+
+
+def generate_llm(prompt, json_mode=False):
+    provider, model = konfig_aktif()
+    tipe = PROVIDERS[provider]["type"]
+
+    if tipe == "ollama":
+        payload = {"model": model, "prompt": prompt, "stream": False}
+        if json_mode:
+            payload["format"] = "json"
+        res = requests.post(f"{OLLAMA_URL}/api/generate", json=payload, timeout=180)
+        res.raise_for_status()
+        return res.json().get("response", "")
+
+    if tipe == "openai":
+        key = _api_key(provider)
+        payload = {"model": model, "messages": [{"role": "user", "content": prompt}]}
+        if json_mode:
+            payload["response_format"] = {"type": "json_object"}
+        res = requests.post(
+            f"{PROVIDERS[provider]['base_url']}/chat/completions", json=payload,
+            headers={"Authorization": f"Bearer {key}"}, timeout=180,
+        )
+        res.raise_for_status()
+        return res.json()["choices"][0]["message"]["content"] or ""
+
+    if tipe == "anthropic":
+        key = _api_key(provider)
+        res = requests.post(
+            "https://api.anthropic.com/v1/messages",
+            json={"model": model, "max_tokens": 2048, "messages": [{"role": "user", "content": prompt}]},
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=180,
+        )
+        res.raise_for_status()
+        return "".join(b["text"] for b in res.json().get("content", []) if b.get("type") == "text")
+
+    if tipe == "gemini":
+        key = _api_key(provider)
+        payload = {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
+        if json_mode:
+            payload["generationConfig"] = {"response_mime_type": "application/json"}
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+        res = requests.post(url, json=payload, timeout=180)
+        res.raise_for_status()
+        parts = res.json()["candidates"][0].get("content", {}).get("parts", [])
+        return "".join(p.get("text", "") for p in parts)
+
+    raise RuntimeError(f"Tipe provider tidak dikenal: {tipe}")
+
+
+# ==========================================
+# ADAPTER PER PROVIDER (CHAT + TOOL CALLING)
+# ==========================================
+def _chat_ollama(model, messages, tools):
+    payload = {"model": model, "messages": _to_openai_messages(messages), "stream": False}
+    if tools:
+        payload["tools"] = tools
+    res = requests.post(f"{OLLAMA_URL}/api/chat", json=payload, timeout=180)
+    res.raise_for_status()
+    msg = res.json().get("message", {})
+    tool_calls = [{
+        "id": f"call_{i}", "name": tc["function"]["name"],
+        "arguments": tc["function"].get("arguments") or {},
+    } for i, tc in enumerate(msg.get("tool_calls") or [])]
+    return {"content": msg.get("content", ""), "tool_calls": tool_calls}
+
+
+def _chat_openai(provider, model, messages, tools):
+    key = _api_key(provider)
+    payload = {"model": model, "messages": _to_openai_messages(messages)}
+    if tools:
+        payload["tools"] = tools
+    res = requests.post(
+        f"{PROVIDERS[provider]['base_url']}/chat/completions", json=payload,
+        headers={"Authorization": f"Bearer {key}"}, timeout=180,
+    )
+    res.raise_for_status()
+    msg = res.json()["choices"][0]["message"]
+    tool_calls = []
+    for tc in msg.get("tool_calls") or []:
+        args = tc["function"].get("arguments")
+        if isinstance(args, str):
+            try:
+                args = json.loads(args or "{}")
+            except json.JSONDecodeError:
+                args = {}
+        tool_calls.append({
+            "id": tc.get("id") or f"call_{len(tool_calls)}",
+            "name": tc["function"]["name"], "arguments": args or {},
+        })
+    return {"content": msg.get("content") or "", "tool_calls": tool_calls}
+
+
+def _chat_anthropic(model, messages, tools):
+    key = _api_key("anthropic")
+    system, wire = _to_anthropic(messages)
+    payload = {"model": model, "max_tokens": 2048, "messages": wire}
+    if system:
+        payload["system"] = system
+    if tools:
+        payload["tools"] = [{
+            "name": t["function"]["name"],
+            "description": t["function"]["description"],
+            "input_schema": t["function"]["parameters"],
+        } for t in tools]
+    res = requests.post(
+        "https://api.anthropic.com/v1/messages", json=payload,
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=180,
+    )
+    res.raise_for_status()
+    content, tool_calls = "", []
+    for block in res.json().get("content", []):
+        if block.get("type") == "text":
+            content += block["text"]
+        elif block.get("type") == "tool_use":
+            tool_calls.append({"id": block["id"], "name": block["name"], "arguments": block.get("input") or {}})
+    return {"content": content, "tool_calls": tool_calls}
+
+
+def _chat_gemini(model, messages, tools):
+    key = _api_key("gemini")
+    system, contents = _to_gemini(messages)
+    payload = {"contents": contents}
+    if system:
+        payload["systemInstruction"] = {"parts": [{"text": system}]}
+    if tools:
+        payload["tools"] = [{"functionDeclarations": [{
+            "name": t["function"]["name"],
+            "description": t["function"]["description"],
+            "parameters": t["function"]["parameters"],
+        } for t in tools]}]
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
+    res = requests.post(url, json=payload, timeout=180)
+    res.raise_for_status()
+    parts = res.json()["candidates"][0].get("content", {}).get("parts", [])
+    content, tool_calls = "", []
+    for part in parts:
+        if "text" in part:
+            content += part["text"]
+        elif "functionCall" in part:
+            fc = part["functionCall"]
+            tool_calls.append({"id": f"call_{len(tool_calls)}", "name": fc["name"], "arguments": fc.get("args") or {}})
+    return {"content": content, "tool_calls": tool_calls}
