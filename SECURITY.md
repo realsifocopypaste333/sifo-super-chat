@@ -34,9 +34,11 @@ Treat this as a trusted household/team shared workspace, not as a multi-tenant
 service for mutually untrusted customers. Do not store confidential personal
 documents until per-user data ownership and access control are implemented.
 
-The Gunicorn default is two worker processes with four threads each. This
-provides a modest concurrent request capacity; it is not a guarantee of a
-specific number of simultaneous AI generations. Actual capacity depends on
+The Gunicorn default is one worker process with eight request threads. A
+single worker is intentional because the current Ollama pull-progress state
+is held in process memory; multiple workers would show inconsistent progress.
+This provides modest concurrent request handling, not a guarantee of eight
+simultaneous AI generations. Actual capacity depends on
 CPU, RAM, GPU memory, model size, and upstream provider limits. Ollama may
 serialize or queue inference depending on hardware and configuration.
 
