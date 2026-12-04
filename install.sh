@@ -29,6 +29,16 @@ if [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then
   echo "Jalankan sebagai root atau pasang sudo terlebih dahulu." >&2
   exit 2
 fi
+# Repair only the SIFO-owned sudoers fragment left by older broken installers.
+# Keep a timestamped copy for diagnosis; never touch unrelated sudoers files.
+SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"
+if $SUDO test -f "$SUDOERS_FILE"; then
+  if ! $SUDO visudo -cf "$SUDOERS_FILE" >/dev/null 2>&1; then
+    $SUDO cp -a "$SUDOERS_FILE" "$SUDOERS_FILE.invalid-backup.$(date +%Y%m%d-%H%M%S)"
+    $SUDO rm -f "$SUDOERS_FILE"
+    echo "Aturan sudoers SIFO lama rusak dipindahkan ke backup; akan dibuat ulang dengan validasi."
+  fi
+fi
 if ! command -v apt-get >/dev/null 2>&1; then
   echo "Installer ini ditujukan untuk Debian/Ubuntu berbasis APT." >&2
   exit 2
@@ -109,9 +119,9 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
   if [ "$SIFO_PROFILE" = "sifo-laptop-4gb" ]; then
-    printf '[Service]\\nEnvironment="OLLAMA_VULKAN=1"\\nEnvironment="GGML_VK_VISIBLE_DEVICES="\\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+    printf '[Service]\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   else
-    printf '[Service]\\nEnvironment="OLLAMA_VULKAN=0"\\nEnvironment="GGML_VK_VISIBLE_DEVICES=-1"\\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+    printf '[Service]\nEnvironment="OLLAMA_VULKAN=0"\nEnvironment="GGML_VK_VISIBLE_DEVICES=-1"\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   fi
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
