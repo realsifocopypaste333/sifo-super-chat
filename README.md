@@ -264,7 +264,7 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 
 ## 13. Files / Berkas
 
-**EN** — drag-and-drop (or click) to upload any file type up to `MAX_UPLOAD_MB` (200 MB default). Files are stored in the Git repo `vaults/berkas/` with automatic commits, indexed in SQLite, previewable (text), downloadable, and deletable.
+**EN** — choose a file to upload up to `MAX_UPLOAD_MB` (200 MB default). The current UI lists, text-previews and downloads shared files stored under `vaults/berkas/` with automatic Git commits; drag-and-drop and delete controls are not currently exposed in this page.
 **ID** — seret-letakkan (atau klik) untuk mengunggah berkas apa pun hingga `MAX_UPLOAD_MB` (default 200 MB). Berkas disimpan di repo Git `vaults/berkas/` dengan commit otomatis, diindeks SQLite, bisa dipratinjau (teks), diunduh, dan dihapus.
 
 ## 14. Ollama & LiteLLM services / Layanan
@@ -393,7 +393,7 @@ Semua yang dipelajari di-commit ke **repositori Git** (`vaults/`) dan diindeks d
 | 🎧 Suara | STT offline (tombol mikrofon), TTS offline dengan **subtitle karaoke** (play/pause/stop, sorot per segmen) |
 | 🧩 Skill | 4 tipe skill (shell/python/prompt/pipeline), file JSON berversi Git, riwayat eksekusi di SQLite, skill contoh |
 | ⌨️ Terminal | Perintah GNU/Linux sungguhan dari browser, pengaman perintah destruktif (mode restricted) |
-| 📁 Berkas | Drag-and-drop unggah/unduh/pratinjau/hapus, hingga 200 MB, commit Git otomatis |
+| 📁 Berkas | Pilih berkas untuk unggah, pratinjau teks dan unduh; default hingga 200 MB, commit Git otomatis |
 | 🗺️ Mind Map | Data konsep dan relasi pengetahuan; halaman saat ini menampilkan daftar konsep dan jumlah relasi (graf spasial interaktif masih direncanakan) |
 | 🎨 UI | Workspace sidebar responsif, **tema gelap/terang**, warna aksen, kepadatan, tata letak sidebar, dan pengurangan animasi; teks UI terutama berbahasa Indonesia |
 | ⚙️ Operasional | Installer satu perintah untuk semua distro utama, layanan systemd, override Ollama untuk mesin iGPU RAM kecil |
@@ -545,7 +545,7 @@ Seret-letakkan (atau klik) untuk mengunggah berkas apa pun hingga `MAX_UPLOAD_MB
 
 ## 14. Layanan Ollama & LiteLLM
 
-Installer menulis override Ollama persis ini (dioptimalkan untuk mesin iGPU kelas 4 GB): `OLLAMA_HOST=0.0.0.0:11434`, `OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`, `OLLAMA_FLASH_ATTENTION=1`, `OLLAMA_KV_CACHE_TYPE=q4_0`, `OLLAMA_CONTEXT_LENGTH=262144`, `OLLAMA_MAX_LOADED_MODELS=1`, `OLLAMA_NUM_PARALLEL=1`, `OLLAMA_KEEP_ALIVE=-1`, `OLLAMA_LOAD_TIMEOUT=5m`, plus pengaman memori kernel (`MemoryHigh=3300M`, `MemoryMax=6500M`, `MemorySwapMax=6144M`, `OOMScoreAdjust=500`) — file: `/etc/systemd/system/ollama.service.d/override.conf`.
+Profil terpilih menulis override Ollama ke `/etc/systemd/system/ollama.service.d/override.conf`. Kedua profil mengikat Ollama ke `127.0.0.1:11434`; `sifo-default` mematikan Vulkan dan memakai context 32768, sedangkan `sifo-laptop-4gb` mengaktifkan Vulkan, context 262144, serta pengaman memori systemd. Periksa JSON profil sebelum menerapkannya.
 
 `deploy/litellm_config.yaml` mendefinisikan alias `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` dengan **rantai failover berurutan penuh** di antara mereka.
 
