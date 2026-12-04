@@ -3,44 +3,71 @@ set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
 
-echo "🦉 SIFO SUPER CHAT - SMART INTERACTIVE INSTALLER"
-echo "================================================="
+# Language Setup
+echo "=========================================================="
+echo "   🦉 SIFO SUPER CHAT - SMART INSTALLER"
+echo "=========================================================="
+echo "[1] Select Language:"
+echo "    1. Bahasa Indonesia"
+echo "    2. English"
+read -p "Choice [1/2]: " LNUM
+if [ "$LNUM" = "1" ]; then 
+    LC="id"; 
+    M_DEPS="Menginstal dependency sistem..."; 
+    M_OLLAMA="Memeriksa Ollama..."; 
+    M_VENV="Menyiapkan Python Environment..."; 
+    M_MODEL="Download Model Suara..."; 
+    M_DONE="INSTALASI SELESAI!";
+else 
+    LC="en"; 
+    M_DEPS="Installing system dependencies..."; 
+    M_OLLAMA="Checking Ollama..."; 
+    M_VENV="Setting up Python Environment..."; 
+    M_MODEL="Downloading Voice Models..."; 
+    M_DONE="INSTALLATION COMPLETE!";
+fi
 
-# 1. Language Selection
-echo "[1] Pilih Bahasa:"
-echo "  1. Indonesia | 2. English"
-read -p "Pilihan: " LNUM
-if [ "$LNUM" = "1" ]; then LC="id"; else LC="en"; fi
-
-# 2. Smart Detection
-echo "[2] Memindai sistem..."
+# Smart Detection
+echo ""
+echo "[STEP 1] System Scan..."
 SKIP_OLLAMA="n"; SKIP_VENV="n"
 command -v ollama &>/dev/null && SKIP_OLLAMA="y"
 [ -d "venv" ] && SKIP_VENV="y"
 
-read -p "Install Penuh (y) atau Lanjutkan yg kurang (n)? [y/n]: " FULL
+if [ "$LC" = "id" ]; then
+    read -p "Ada komponen terdeteksi. Install ulang semua (y) atau lanjutkan yang kurang saja (n)? [y/n]: " FULL
+else
+    read -p "Components detected. Reinstall all (y) or skip existing (n)? [y/n]: " FULL
+fi
 [ "$FULL" = "y" ] && SKIP_OLLAMA="n" && SKIP_VENV="n"
 
-# 3. System Deps
-echo "[3] Dependency Sistem..."
+# Execution
+echo ""
+echo "[STEP 2] $M_DEPS"
 sudo apt update && sudo apt install -y python3-venv python3-pip git curl libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev
 
-# 4. Ollama
-[ "$SKIP_OLLAMA" = "n" ] && curl -fsSL https://ollama.com/install.sh | sh
+echo ""
+echo "[STEP 3] $M_OLLAMA"
+if [ "$SKIP_OLLAMA" = "n" ]; then
+    curl -fsSL https://ollama.com/install.sh | sh
+else
+    echo "✅ Ollama skipped (already installed)."
+fi
 
-# 5. Config Aman
-echo "[4] Konfigurasi Aman..."
+echo ""
+echo "[STEP 4] Configuration (Safe Mode)..."
 python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode aman -b $LC
 
-# 6. Venv & Libs
+echo ""
+echo "[STEP 5] $M_VENV"
 if [ "$SKIP_VENV" = "n" ]; then rm -rf venv; python3 -m venv venv; fi
 source venv/bin/activate
 pip install --upgrade pip && pip install -r requirements.txt
 
-# 7. Models (Stable Retry)
-echo "[5] Model Suara..."
+echo ""
+echo "[STEP 6] $M_MODEL"
 if [ ! -f "models/faster-whisper-small/model.bin" ]; then
-    read -p "Download model suara? (y/n): " DL
+    if [ "$LC" = "id" ]; then read -p "Download model suara sekarang? (y/n): " DL; else read -p "Download voice models now? (y/n): " DL; fi
     if [ "$DL" = "y" ]; then
         python3 -c "
 import os, time
@@ -56,21 +83,21 @@ try:
         robust(hf_hub_download, 'rhasspy/piper-voices', 'id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx.json', local_dir='models')
     if not os.path.exists('models/faster-whisper-small/model.bin'):
         robust(snapshot_download, 'Systran/faster-whisper-small', local_dir='models/faster-whisper-small')
-    print('✅ Model Selesai!')
+    print('✅ Models Ready!')
 except Exception as e: print(f'⚠️ {e}')
 "
     fi
+else
+    echo "✅ Voice models already complete."
 fi
 
-# 8. Finalize
-# Auto-Kill Process Lama di Port 7779
-echo "[CHECK] Membersihkan process lama di port 7779..."
-sudo fuser -k 7779/tcp 2>/dev/null || true
+# Finalize & Auto-Kill Old Process
+echo ""
+echo "[FINAL] Cleaning up & Starting Services..."
+sudo fuser -k 7779/tcp 2>/dev/null || true # Kill old process
 python3 manage.py migrate
 python3 manage.py shell -c "from brain_app.skills import buat_skill_contoh; buat_skill_contoh()"
 
-# 9. Create Services with KILL-SWITCH (DependsOn)
-echo "[6] Membuat Service Systemd (Auto-Mati jika Ollama/LiteLLM mati)..."
 sudo tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
@@ -91,7 +118,6 @@ SEOF
 sudo systemctl daemon-reload
 sudo systemctl enable --now sifo-super-chat
 
-# 10. Shortcut
 sudo tee /usr/share/applications/sifo-super-chat.desktop > /dev/null <<DEOF
 [Desktop Entry]
 Type=Application
@@ -102,4 +128,7 @@ Terminal=false
 Categories=Utility;
 DEOF
 
-echo "🎉 SELESAI! Buka http://127.0.0.1:7779"
+echo "=========================================================="
+echo "🎉 $M_DONE"
+echo "Access: http://127.0.0.1:7779"
+echo "=========================================================="
