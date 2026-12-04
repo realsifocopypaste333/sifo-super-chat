@@ -120,6 +120,14 @@ class VoiceProfileTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             media.simpan_voice_profile("Missing", "id", "missing-config.onnx")
 
+    def test_custom_voice_accepts_additional_language_codes(self):
+        (self.models / "japanese.onnx").write_bytes(b"model")
+        (self.models / "japanese.onnx.json").write_text("{}")
+        saved = media.simpan_voice_profile("Japanese Voice", "ja", "japanese.onnx")
+        self.assertEqual(saved["language"], "ja")
+        self.assertTrue(media.bahasa_voice_valid("en-US"))
+        self.assertFalse(media.bahasa_voice_valid("../bad"))
+
     def test_builtin_voice_profiles_cannot_be_deleted(self):
         with self.assertRaises(ValueError):
             media.hapus_voice_profile("id")
