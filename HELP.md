@@ -9,7 +9,7 @@ This guide describes the current Django Web UI in `brain_app/templates/brain_app
 1. Open `http://127.0.0.1:7779` on the server, or `http://SERVER-LAN-IP:7779` from an allowed LAN client.
 2. Sign in with the Django account created during installation.
 3. Use the top model selector to choose an available provider/model. The active provider/model is global for this SIFO installation.
-4. Use the top ID/EN selector to choose voice dictation and karaoke TTS language. It does **not** translate the interface.
+4. Use the top voice-language selector to choose dictation and karaoke TTS language. Available languages are populated from installed Piper profiles. It does **not** translate the interface.
 5. Use the theme button or UI Customizer for visual preferences.
 
 User and staff roles are different. Staff-only controls are hidden or disabled for ordinary users. See [LAN-MULTIUSER.md](LAN-MULTIUSER.md) and [SECURITY.md](SECURITY.md).
@@ -80,7 +80,7 @@ Files and knowledge are shared across authenticated accounts in this release; th
 
 ## 8. Voice
 
-- The top-bar ID/EN selector chooses speech language for dictation and karaoke.
+- The top-bar voice-language selector is populated from available Piper profiles and chooses speech language for dictation and karaoke.
 - **Voice Studio** reports the voice service status and can generate/play TTS.
 - Offline STT/TTS requires the relevant model assets and dependencies to be installed locally.
 - Administrators can add custom Piper voices: copy the .onnx model and matching .onnx.json file into models/, then register the relative path, label and language code (such as id, en, ja or en-US) in Voice Studio. Saving an existing label updates its profile. Deleting a profile never deletes the model files.
