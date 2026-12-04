@@ -183,6 +183,10 @@ print("Localhost defaults configured; optional LAN hosts added." if hosts else "
 PYLAN
 chmod 600 .env
 
+# Bind loopback by default; expose on LAN only when an optional LAN host was supplied.
+WEB_BIND_HOST="127.0.0.1"
+if [ -n "${LAN_HOSTS//[[:space:]]/}" ]; then WEB_BIND_HOST="0.0.0.0"; fi
+
 read -r -p "Subnet LAN untuk membatasi firewall (mis. 192.168.1.0/24, kosong untuk lewati): " LAN_CIDR
 if [ -n "$LAN_CIDR" ]; then
   SIFO_LAN_CIDR="$LAN_CIDR" python3 - <<'PYCIDR'
@@ -330,7 +334,7 @@ Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
 Environment=SIFO_ALLOW_SHUTDOWN=1
-ExecStart=$DIR/venv/bin/gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 180 --bind 0.0.0.0:7779 --access-logfile - --error-logfile - core_project.wsgi:application
+ExecStart=$DIR/venv/bin/gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 180 --bind "$WEB_BIND_HOST:7779" --access-logfile - --error-logfile - core_project.wsgi:application
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal
