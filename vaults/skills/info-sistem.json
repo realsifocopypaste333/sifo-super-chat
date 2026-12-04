@@ -1,0 +1,6 @@
+{
+  "nama": "info-sistem",
+  "tipe": "shell",
+  "deskripsi": "Ringkasan sistem: uptime, memori, disk",
+  "definisi": "echo '=== UPTIME ==='; uptime; echo '=== MEMORI ==='; free -h 2>/dev/null || vmstat; echo '=== DISK ==='; df -h / 2>/dev/null"
+}

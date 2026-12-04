@@ -1,0 +1,6 @@
+{
+  "nama": "rekomendasi",
+  "tipe": "prompt",
+  "deskripsi": "Buat rekomendasi dari sebuah ringkasan",
+  "definisi": "{{input}}"
+}

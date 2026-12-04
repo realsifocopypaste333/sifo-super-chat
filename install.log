@@ -1,0 +1,161 @@
+language: en
+[1/9] Distro detection & base packages
+Package manager: apt
+Hit:1 http://deb.debian.org/debian forky InRelease
+Hit:2 http://deb.xanmod.org forky InRelease
+Hit:3 http://deb.debian.org/debian forky-updates InRelease
+Ign:4 https://pkgs.tailscale.com/stable/debian forky InRelease
+Hit:5 http://security.debian.org/debian-security forky-security/updates InRelease
+Hit:6 http://deb-multimedia.org forky InRelease
+Hit:7 https://xlibre-deb.github.io/debian forky InRelease
+Hit:8 http://ppa.launchpad.net/kxstudio-debian/libs/ubuntu focal InRelease
+Hit:9 https://liquorix.net/debian forky InRelease
+Hit:10 http://ppa.launchpad.net/kxstudio-debian/plugins/ubuntu focal InRelease
+Hit:11 https://repo.sparkylinux.org core InRelease
+Hit:12 https://pkgs.netbird.io/debian stable InRelease
+Hit:13 http://ppa.launchpad.net/kxstudio-debian/apps/ubuntu focal InRelease
+Hit:14 https://repo.sparkylinux.org tiamat InRelease
+Get:15 https://ppa.launchpadcontent.net/apt-fast/stable/ubuntu focal InRelease [18.3 kB]
+Hit:16 http://ppa.launchpad.net/kxstudio-debian/kxstudio/ubuntu focal InRelease
+Hit:17 https://wayscriber.com/apt stable InRelease
+Hit:18 http://ppa.launchpad.net/kxstudio-debian/libs/ubuntu bionic InRelease
+Get:4 https://pkgs.tailscale.com/stable/debian forky InRelease
+Hit:19 http://ppa.launchpad.net/kxstudio-debian/music/ubuntu bionic InRelease
+Hit:20 http://ppa.launchpad.net/kxstudio-debian/plugins/ubuntu bionic InRelease
+Get:21 https://mega.nz/linux/repo/Debian_13 ./ InRelease [2,959 B]
+Hit:22 http://ppa.launchpad.net/kxstudio-debian/apps/ubuntu bionic InRelease
+Hit:23 http://ppa.launchpad.net/kxstudio-debian/kxstudio/ubuntu bionic InRelease
+Fetched 27.9 kB in 3s (9,310 B/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+python3 is already the newest version (3.14.8-1).
+python3-venv is already the newest version (3.14.8-1).
+python3-pip is already the newest version (26.3+dfsg-1).
+git is already the newest version (1:2.53.0-1).
+curl is already the newest version (8.24.0~rc2-1).
+libavcodec-dev is already the newest version (10:9.1-dmo2).
+libavformat-dev is already the newest version (10:9.1-dmo2).
+libavutil-dev is already the newest version (10:9.1-dmo2).
+libswscale-dev is already the newest version (10:9.1-dmo2).
+libswresample-dev is already the newest version (10:9.1-dmo2).
+libavfilter-dev is already the newest version (10:9.1-dmo2).
+libavdevice-dev is already the newest version (10:9.1-dmo2).
+pkg-config is already the newest version (2.5.1-4).
+build-essential is already the newest version (12.12).
+python3-dev is already the newest version (3.14.8-1).
+ca-certificates is already the newest version (20261123).
+Solving dependencies...
+0 upgraded, 0 newly installed, 0 to remove and 88 not upgraded.
+[OK] base packages installed
+[2/9] Ollama runtime
+[OK] Ollama already installed: ollama version is 0.40.18
+[3/9] Check & adapt configuration (safe, with backup)
+==================================================================
+SIFO System Tool — check & adapt configuration | profil: sifo-laptop-4gb
+==================================================================
+✔ [SAME] Ollama installed
+⚠ [DIFFERENT] Ollama models
+✔ [SAME] Ollama systemd override
+✔ [SAME] LiteLLM config
+✘ [MISSING] SIFO systemd services
+✔ [SAME] .env file
+✔ [SAME] Offline voice models
+------------------------------------------------------------------
+Summary: python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif  (ask per component)
+Using profile: sifo-laptop-4gb (mode: aman)
+  override: ✔ content matches the profile
+  litellm: ✔ content matches the profile
+  .env: ✔ sudah ada / exists (tidak diubah / not touched)
+  unit systemd: MISSING (jalankan / run: sudo bash install.sh)
+Ollama models still missing — pull them with:
+  ollama pull nomic-embed-text
+------------------------------------------------------------------
+  env: ada / exists
+Backup & restore / cadangkan & pulihkan: python3 sistem_tool.py backup | restore
+[OK] configuration applied
+[4/9] Virtual environment & Python libraries
+[OK] venv + libraries ready
+[5/9] Ollama models (unavailable ones are skipped)
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
+pulling 3793e1e6e226: 100% ▕██████████████████▏ 1.1 GB                         [K
+pulling 4d28ca14dedc: 100% ▕██████████████████▏  10 KB                         [K
+pulling 98188204c6f2: 100% ▕██████████████████▏   81 B                         [K
+pulling 81e72b4beedc: 100% ▕██████████████████▏  217 B                         [K
+verifying sha256 digest [K
+writing manifest ⠋ [K[?25h[?2026l[?2026h[?25l[A[A[A[A[A[A[1Gpulling manifest [K
+pulling 3793e1e6e226: 100% ▕██████████████████▏ 1.1 GB                         [K
+pulling 4d28ca14dedc: 100% ▕██████████████████▏  10 KB                         [K
+pulling 98188204c6f2: 100% ▕██████████████████▏   81 B                         [K
+pulling 81e72b4beedc: 100% ▕██████████████████▏  217 B                         [K
+verifying sha256 digest [K
+writing manifest [K
+removing unused layers [K
+success [K[?25h[?2026l
+[OK] lfm3:latest
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K[?25h[?2026l
+Error: pull model manifest: file does not exist
+  (skipping lfm3-fast:latest)
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K[?25h[?2026l
+Error: pull model manifest: file does not exist
+  (skipping lfm3-nothink:latest)
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠴ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
+pulling 116827017575: 100% ▕██████████████████▏ 1.6 GB                         [K
+pulling 0a951549a731: 100% ▕██████████████████▏ 7.1 KB                         [K
+pulling 8dec0717e5ab: 100% ▕██████████████████▏   93 B                         [K
+pulling d35d97b38d09: 100% ▕██████████████████▏  556 B                         [K
+verifying sha256 digest [K
+writing manifest [K
+removing unused layers [K
+success [K[?25h[?2026l
+[OK] hf.co/unsloth/granite-4.0-micro-GGUF:Q3_K_S
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
+pulling ee3fac8444d2: 100% ▕██████████████████▏ 1.1 GB                         [K
+pulling e586365726c4: 100% ▕██████████████████▏  212 B                         [K
+pulling 985872cb2cca: 100% ▕██████████████████▏   85 B                         [K
+pulling 27cf2997a3a5: 100% ▕██████████████████▏  548 B                         [K
+verifying sha256 digest [K
+writing manifest [K
+removing unused layers [K
+success [K[?25h[?2026l
+[OK] hf.co/ReStranger/LFM3-1.7B-Claude-Code-Abliterated-GGUF:Q4_K_M
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
+pulling 0ce20058cc0e: 100% ▕██████████████████▏ 1.9 GB                         [K
+pulling 96078d3bc49c: 100% ▕██████████████████▏ 1.5 KB                         [K
+pulling ca914fd65e10: 100% ▕██████████████████▏  178 B                         [K
+pulling 73429dfcedd1: 100% ▕██████████████████▏  552 B                         [K
+verifying sha256 digest [K
+writing manifest [K
+removing unused layers [K
+success [K[?25h[?2026l
+[OK] hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q3_K_S
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
+pulling 33741fe04f13: 100% ▕██████████████████▏ 1.5 GB                         [K
+pulling 554f52849238: 100% ▕██████████████████▏  142 B                         [K
+pulling 2750766d53cb: 100% ▕██████████████████▏ 841 MB                         [K
+pulling 9ad09f3bb5fa: 100% ▕██████████████████▏   25 B                         [K
+pulling 30b60e0022af: 100% ▕██████████████████▏  635 B                         [K
+verifying sha256 digest [K
+writing manifest [K
+removing unused layers [K
+success [K[?25h[?2026l
+[OK] hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS
+[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠸ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠼ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠦ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠧ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠇ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠏ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠋ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠙ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest ⠹ [K[?25h[?2026l[?2026h[?25l[1Gpulling manifest [K
+pulling 970aa74c0a90: 100% ▕██████████████████▏ 274 MB                         [K
+pulling c71d239df917: 100% ▕██████████████████▏  11 KB                         [K
+pulling ce4a164fc046: 100% ▕██████████████████▏   17 B                         [K
+pulling 31df23ea7daa: 100% ▕██████████████████▏  420 B                         [K
+verifying sha256 digest [K
+writing manifest [K
+removing unused layers [K
+success [K[?25h[?2026l
+[OK] nomic-embed-text
+[6/9] Offline voice models (Piper ID/EN + Whisper STT)
+  File "<stdin>", line 6
+    [ ! -f "models/id_ID-news_tts-medium.onnx" ] && VOICE_MODELS_OK=false
+      ^
+SyntaxError: invalid syntax
+[!!] voice model download partially failed (see install.log) — TTS/STT can be re-downloaded later
+[7/9] LiteLLM proxy (multi-model failover)
+ERROR: Operation cancelled by user

@@ -147,10 +147,19 @@ pasang() {
 mulai_spin "$(m id "memasang paket dasar (python3, git, curl)..." && m en "installing base packages (python3, git, curl)...")"
 set +e
 case "$PKG" in
-  apt)     pasang python3 python3-venv python3-pip git curl ca-certificates ;;
-  dnf|yum) pasang python3 python3-pip git curl ;;
+  apt)     pasang python3 python3-venv python3-pip git curl \
+    libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+    libswresample-dev libavfilter-dev libavdevice-dev pkg-config \
+    build-essential python3-dev ca-certificates ;;
+  dnf|yum) pasang python3 python3-pip git curl \
+    libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+    libswresample-dev libavfilter-dev libavdevice-dev pkg-config \
+    build-essential python3-dev ;;
   pacman)  pasang python python-pip git curl ;;
-  zypper)  pasang python3 python3-pip git curl ;;
+  zypper)  pasang python3 python3-pip git curl \
+    libavcodec-dev libavformat-dev libavutil-dev libswscale-dev \
+    libswresample-dev libavfilter-dev libavdevice-dev pkg-config \
+    build-essential python3-dev ;;
   apk)     pasang python3 py3-pip git curl ;;
 esac
 rc_paket=$?
@@ -262,6 +271,12 @@ mulai_spin "$(m id "mengunduh model suara (ID + EN + Whisper small)..." && m en 
 if python3 - <<'PYEOF' >> "$LOG" 2>&1
 import os
 os.chdir(os.environ.get("SIFO_DIR", "."))
+
+# Optimasi: Cek Model Suara Sebelum Download
+VOICE_MODELS_OK=true
+[ ! -f "models/id_ID-news_tts-medium.onnx" ] && VOICE_MODELS_OK=false
+[ ! -f "models/faster-whisper-small/model.bin" ] && VOICE_MODELS_OK=false
+
 from huggingface_hub import hf_hub_download, snapshot_download
 
 def piper(repo, fname, out):
@@ -421,3 +436,27 @@ printf '%s' "$HIJAU"
 m id "   Selamat mencoba! Buka http://127.0.0.1:$PORT_WEB 🦉"
 m en "   Enjoy! Open http://127.0.0.1:$PORT_WEB 🦉"
 printf '%s' "$NOL"
+
+
+# ------------------------------------------------------------
+# FINAL: PEMBUATAN SHORTCUT DESKTOP
+# ------------------------------------------------------------
+log "Membuat shortcut aplikasi..."
+DESKTOP_FILE="/usr/share/applications/sifo-super-chat.desktop"
+INSTALL_DIR="$(cd "$(dirname "$0")" && pwd)"
+CURRENT_USER=$(whoami)
+
+cat > "$DESKTOP_FILE" <<EOF
+[Desktop Entry]
+Version=6.0
+Type=Application
+Name=SIFO Super Chat
+GenericName=Local AI Assistant
+Comment=Self-Improving Fully-Offline Super Chat
+Exec=bash -c 'cd $INSTALL_DIR && source venv/bin/activate && python3 manage.py runserver 127.0.0.1:7779'
+Icon=utilities-terminal
+Terminal=true
+Categories=Development;Utility;ArtificialIntelligence;
+EOF
+chmod +x "$DESKTOP_FILE"
+log "Shortcut berhasil dibuat!"

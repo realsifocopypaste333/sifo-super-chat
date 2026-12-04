@@ -454,3 +454,34 @@ def api_stats(request):
     finally:
         db.close()
     return JsonResponse({"catatan": catatan, "relasi": relasi, "repos": repos})
+
+import base64
+from django.conf import settings
+
+@require_POST
+@csrf_exempt
+def api_chat_upload(request):
+    pesan = request.POST.get("message", "")
+    berkas = request.FILES.get("file")
+    if berkas:
+        from .media import simpan_file
+        try:
+            hasil = simpan_file(berkas.name, berkas.read())
+            pesan += f"\n[SYSTEM: File '{berkas.name}' berhasil diunggah ke vaults.]"
+        except Exception as e:
+            pesan += f"\n[SYSTEM: Gagal upload file: {e}]"
+    
+    riwayat = request.POST.get("riwayat")
+    from .services import proses_chat_ai
+    hasil = proses_chat_ai(pesan, riwayat)
+    return JsonResponse(hasil)
+
+@require_POST
+@csrf_exempt
+def api_suara_karaoke(request):
+    data = _json_body(request)
+    if not data or not (data.get("teks") or "").strip(): return _bad("Teks kosong.")
+    try:
+        wav_bytes, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"))
+        return JsonResponse({"audio_b64": base64.b64encode(wav_bytes).decode(), "timeline": timeline})
+    except Exception as e: return _bad(str(e), status=503)

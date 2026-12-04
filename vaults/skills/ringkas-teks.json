@@ -1,0 +1,6 @@
+{
+  "nama": "ringkas-teks",
+  "tipe": "prompt",
+  "deskripsi": "Ringkas teks panjang menjadi poin-poin",
+  "definisi": "Ringkas teks berikut menjadi maksimal 5 poin penting dalam bahasa Indonesia:\n\n{{input}}"
+}
