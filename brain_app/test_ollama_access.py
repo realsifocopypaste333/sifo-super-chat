@@ -2,13 +2,13 @@ from django.contrib.auth.models import AnonymousUser
 from django.http import JsonResponse
 from django.test import RequestFactory, SimpleTestCase
 
-from brain_app.views import _ollama_access_required
+from brain_app.views import _local_or_staff_required
 
 
-class OllamaAccessGuardTests(SimpleTestCase):
+class LocalOrStaffAccessGuardTests(SimpleTestCase):
     def setUp(self):
         self.factory = RequestFactory()
-        self.protected = _ollama_access_required(
+        self.protected = _local_or_staff_required(
             lambda request: JsonResponse({"ok": True})
         )
 
