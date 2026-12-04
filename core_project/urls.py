@@ -47,7 +47,6 @@ urlpatterns = [
     path("api/stats/", views.api_stats, name="api_stats"),
     path("api/shutdown/", views.api_shutdown, name="api_shutdown"),
     path("api/chat/history/", views.api_chat_history, name="api_chat_history"),
-    path("api/chat/history/create/", views.api_chat_conversation_create, name="api_chat_conversation_create"),
     path("api/chat/history/<str:conversation_id>/", views.api_chat_conversation_detail, name="api_chat_conversation_detail"),
     path("api/chat/history/<str:conversation_id>/delete/", views.api_chat_conversation_delete, name="api_chat_conversation_delete"),
     path("api/chat/upload/", views.api_chat_upload, name="api_chat_upload"),
