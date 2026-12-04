@@ -129,8 +129,8 @@ def simpan_custom_provider(label, base_url, model, api_key=None):
     """Save one OpenAI-compatible endpoint; secret is stored only in a mode-0600 .env."""
     label = label.strip() if isinstance(label, str) else ""
     model = model.strip() if isinstance(model, str) else ""
-    if not label or len(label) > 60:
-        raise ValueError("Nama provider wajib diisi (maksimal 60 karakter).")
+    if not label or len(label) > 60 or "\n" in label or "\r" in label:
+        raise ValueError("Nama provider wajib diisi (maksimal 60 karakter, tanpa baris baru).")
     if not model or len(model) > 160 or any(ch.isspace() for ch in model):
         raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 160 karakter).")
     base_url = _valid_custom_base_url(base_url)
