@@ -873,11 +873,9 @@ def proses_chat_ai(pertanyaan, riwayat=None):
         try:
             resp = chat_llm(messages, tools=TOOLS)
         except Exception as e:
-            return {
-                "jawaban": f"⚠️ Gagal memanggil otak AI ({label_otak}): {e}",
-                "jejak": jejak_proses or [f"❌ {label_otak} tidak merespons"],
-                "belajar": {"ok": False, "alasan": "LLM tidak merespons"},
-            }
+            # Let the HTTP boundary return a real 502 so the UI can distinguish
+            # provider failure from a successful assistant answer.
+            raise RuntimeError(f"Provider {label_otak} tidak merespons: {e}") from e
 
         pesan_asisten = {"role": "assistant", "content": resp.get("content") or ""}
         tool_calls = resp.get("tool_calls") or []
