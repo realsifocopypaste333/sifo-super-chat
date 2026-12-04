@@ -1,4 +1,6 @@
+import io
 import os
+import wave
 import stat
 import tempfile
 from pathlib import Path
@@ -142,6 +144,54 @@ class VoiceProfileTests(SimpleTestCase):
         (self.models / "voice.onnx.json").write_text("{}")
         media.simpan_voice_profile("Voice", "en", "voice.onnx")
         self.assertEqual(stat.S_IMODE(self.config.stat().st_mode), 0o600)
+
+
+class VoiceSynthesisTests(SimpleTestCase):
+    class FakeVoice:
+        def __init__(self):
+            self.calls = []
+
+        def synthesize_wav(self, text, wav_file):
+            self.calls.append(text)
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(22050)
+            wav_file.writeframes(b"\\x00\\x00" * 2205)
+
+    def test_karaoke_accepts_voice_id_and_preserves_exact_text_offsets(self):
+        voice = self.FakeVoice()
+        text = "Halo,   dunia!\nIni tes karaoke."
+        with patch.object(media, "_muat_voice", return_value=voice) as load:
+            audio, timeline = media.karaoke_wav(text, "id", "custom-id")
+        load.assert_called_once_with("custom-id", "id")
+        self.assertTrue(audio.startswith(b"RIFF"))
+        self.assertEqual("".join(item["teks"] for item in timeline).replace(" ", ""), text.replace(" ", "").replace("\\n", ""))
+        self.assertEqual(timeline[0]["indeks_mulai"], 0)
+        self.assertEqual(timeline[-1]["indeks_selesai"], len(text.strip()))
+        self.assertTrue(all(item["selesai"] > item["mulai"] for item in timeline))
+
+    def test_tts_accepts_voice_id_and_does_not_silently_truncate_text(self):
+        voice = self.FakeVoice()
+        text = "kata " * 300
+        with patch.object(media, "_muat_voice", return_value=voice) as load:
+            audio = media.tts_ke_wav(text, "id", "custom-id")
+        load.assert_called_once_with("custom-id", "id")
+        self.assertEqual(voice.calls, [text.strip()])
+        self.assertTrue(audio.startswith(b"RIFF"))
+
+    def test_karaoke_rejects_empty_and_over_limit_text(self):
+        with self.assertRaises(ValueError):
+            media.karaoke_wav("   ")
+        with self.assertRaises(ValueError):
+            media.karaoke_wav("x" * 12001)
+
+    def test_tts_rejects_voice_from_a_different_language(self):
+        with patch.object(media, "daftar_voice", return_value=[
+            {"id": "id", "label": "Indonesian", "language": "id", "available": True},
+            {"id": "en", "label": "English", "language": "en", "available": True},
+        ]):
+            with self.assertRaisesRegex(ValueError, "bukan en"):
+                media._voice_profile("id", "en")
 
 
 
