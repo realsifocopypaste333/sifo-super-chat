@@ -24,6 +24,7 @@ from .services import safe_filename
 from . import skills as skill_engine
 from . import media as media_engine
 from . import debat as debat_engine
+from . import ollama_manager
 
 
 @ensure_csrf_cookie
@@ -305,6 +306,57 @@ def api_debat_status(request):
 def api_debat_riwayat(request):
     return JsonResponse({"debat": debat_engine.riwayat_debat()})
 
+
+# ===================== OLLAMA MODEL MANAGER =====================
+
+@require_GET
+def api_ollama_manager(request):
+    return JsonResponse(ollama_manager.model_summary())
+
+@require_POST
+def api_ollama_pull(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        result = ollama_manager.start_pull(data.get("model"))
+    except ValueError as exc:
+        return _bad(str(exc))
+    except RuntimeError as exc:
+        return _bad(str(exc), status=409)
+    except Exception as exc:
+        return _bad(f"Gagal memulai unduhan model: {exc}", status=502)
+    return JsonResponse(result, status=202)
+
+@require_GET
+def api_ollama_pull_status(request):
+    return JsonResponse(ollama_manager.pull_status())
+
+@require_POST
+def api_ollama_delete(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        result = ollama_manager.delete_model(data.get("model"))
+    except ValueError as exc:
+        return _bad(str(exc))
+    except Exception as exc:
+        return _bad(f"Gagal menghapus model: {exc}", status=502)
+    return JsonResponse({"status": "ok", **result})
+
+@require_POST
+def api_ollama_show(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        result = ollama_manager.show_model(data.get("model"))
+    except ValueError as exc:
+        return _bad(str(exc))
+    except Exception as exc:
+        return _bad(f"Gagal membaca detail model: {exc}", status=502)
+    return JsonResponse(result)
 
 # ===================== KARAOKE TTS =====================
 
