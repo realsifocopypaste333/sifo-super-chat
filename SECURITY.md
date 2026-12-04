@@ -49,8 +49,11 @@ encrypt passwords, session cookies, prompts, or uploaded files in transit.
 Use it only on a trusted isolated LAN. For shared Wi-Fi, guest networks,
 untrusted networks, or any internet exposure, place SIFO behind an HTTPS
 reverse proxy (for example Nginx with a certificate trusted by client devices)
-and firewall the Gunicorn port so only the proxy can reach it. Do not expose
-port 7779 directly to the public internet.
+and firewall the Gunicorn port so only the proxy can reach it. Set
+`SIFO_HTTPS_COOKIES=1` and `SIFO_TRUST_PROXY_HTTPS=1` in `.env` only when the
+trusted proxy overwrites `X-Forwarded-Proto` with `https`; add the public HTTPS
+origin to `DJANGO_CSRF_TRUSTED_ORIGINS`. See `docs/nginx-https-example.conf`.
+Do not expose port 7779 directly to the public internet.
 
 ## Required operational safeguards
 
