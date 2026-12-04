@@ -48,7 +48,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("SUDOERS_TMP=\\"$(mktemp)\\"", installer)
         self.assertIn('install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"', installer)
         self.assertIn('if ! $SUDO visudo -cf "$SUDOERS_TMP"', installer)
-        self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\\\n", installer)
+        self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\n", installer)
         self.assertIn("/etc/sudoers.d/sifo-system-stop", uninstaller)
 
     def test_compatibility_uninstall_entrypoint_delegates(self):
