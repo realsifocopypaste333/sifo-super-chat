@@ -1,11 +1,9 @@
 #!/usr/bin/env bash
 # Root-owned, fixed-scope systemd shutdown helper for SIFO Super Chat.
-# The only optional mode is a fixed dependency-only shutdown used by
-# sifo-super-chat.service ExecStopPost. No unit names are user-selectable.
+# No user-supplied unit names or arbitrary systemctl arguments are accepted.
 set -Eeuo pipefail
-MODE="${1:-all}"
-if [ "$#" -gt 1 ] || { [ "$MODE" != "all" ] && [ "$MODE" != "--dependencies-only" ]; }; then
-  echo "Usage: sifo-system-stop [--dependencies-only]" >&2
+if [ "$#" -ne 0 ]; then
+  echo "This helper accepts no arguments." >&2
   exit 64
 fi
 if [ "$(id -u)" -ne 0 ]; then
@@ -13,22 +11,17 @@ if [ "$(id -u)" -ne 0 ]; then
   exit 77
 fi
 command -v systemctl >/dev/null 2>&1 || { echo "systemctl not found" >&2; exit 69; }
-# Let the HTTP response leave Gunicorn before stopping its own unit when the
-# helper is launched by the web API. ExecStopPost uses dependency-only mode.
-if [ "$MODE" = "all" ]; then
-  sleep 2
-  UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service ollama.service)
-else
-  UNITS=(sifo-litellm.service litellm.service ollama.service)
-fi
+# Let the HTTP response leave Gunicorn before stopping its own unit.
+sleep 2
+UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service ollama.service)
 log() { if command -v logger >/dev/null 2>&1; then logger -t sifo-system-stop -- "$*"; fi; printf '%s\n' "$*"; }
 
 # Request all stops without serially waiting on a possibly wedged LiteLLM.
-# Stop is deliberately requested even for a unit already deactivating: systemd
-# coalesces the job and this also covers dependency units outside Requires=.
 for unit in "${UNITS[@]}"; do
-  log "Requesting stop: $unit"
-  systemctl stop --no-block "$unit" || true
+  if systemctl is-active --quiet "$unit" 2>/dev/null; then
+    log "Requesting stop: $unit"
+    systemctl stop --no-block "$unit" || true
+  fi
 done
 
 # Give normal graceful shutdown up to 20 seconds.
