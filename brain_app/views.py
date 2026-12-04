@@ -250,6 +250,8 @@ def api_set_model(request):
         active = simpan_konfig(provider, model)
     except ValueError as exc:
         return _bad(str(exc))
+    except RuntimeError as exc:
+        return _bad(str(exc), status=503)
     return JsonResponse({"status": "ok", "active": active})
 
 
