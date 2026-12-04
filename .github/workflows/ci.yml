@@ -37,6 +37,9 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Validate installer shell syntax
+        run: bash -n install.sh
+
       - name: Compile Python sources
         run: python -m compileall -q .
 
