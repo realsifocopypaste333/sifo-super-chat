@@ -14,6 +14,19 @@
     .bubble{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.6;padding:12px 15px;border-radius:14px;background:var(--ai);border:1px solid var(--border)}.user .bubble{background:var(--user)}.meta{font-size:.72rem;color:var(--muted)}
     .file-tag{display:block;font-size:.82rem;color:var(--muted);margin-bottom:6px}.bubble-actions{display:flex;gap:6px;margin-top:8px}.bubble-actions button{border:1px solid var(--border);background:transparent;color:var(--text);border-radius:7px;padding:4px 8px}
     .highlight{background:#ffe66d;color:#1c1c1c;border-radius:3px}.composer-wrap{background:var(--panel);border-top:1px solid var(--border);padding:12px}.composer{width:min(100%,1000px);margin:auto;display:flex;align-items:center;gap:8px}.composer input[type=text]{flex:1;min-width:0;padding:13px;border:1px solid var(--border);border-radius:12px;background:var(--bg);color:var(--text)}.send{background:var(--accent);color:white;border:0;border-radius:10px;padding:12px 18px;font-weight:650}.status{width:min(100%,1000px);margin:4px auto 0;color:var(--muted);font-size:.78rem;padding:0 4px;min-height:1em}
+
+    .model-center{width:min(100%,1000px);margin:10px auto 0;padding:0 clamp(12px,3vw,26px)}
+    .model-center details{border:1px solid var(--border);background:var(--panel);border-radius:12px;padding:10px 14px}
+    .model-center summary{cursor:pointer;font-weight:700}
+    .model-tools{padding-top:12px}.model-tools form{display:flex;gap:8px;align-items:end;flex-wrap:wrap}
+    .model-tools label{display:block;width:100%;font-size:.82rem;color:var(--muted)}
+    .model-tools input{min-width:220px;flex:1;padding:10px;border:1px solid var(--border);border-radius:9px;background:var(--bg);color:var(--text)}
+    #model-pull-progress{font-size:.84rem;color:var(--muted);padding:10px 0}
+    .model-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px}
+    .model-card{border:1px solid var(--border);border-radius:10px;padding:10px;min-width:0}
+    .model-card strong{overflow-wrap:anywhere}.model-card small{display:block;color:var(--muted);margin:5px 0}
+    .model-card button{border:1px solid var(--border);border-radius:7px;padding:6px 9px;background:transparent;color:var(--text);margin:3px 5px 0 0}
+
     @media(max-width:600px){header{align-items:flex-start;flex-direction:column}.controls{width:100%}.controls select{flex:1;min-width:0}.msg-row{max-width:94%}.composer{gap:6px}.send{padding:12px}.composer-wrap{padding:8px}}
   </style>
 </head>
@@ -23,6 +36,22 @@
   <select id="model-select" aria-label="Model AI"><option value="">Memuat model…</option></select>
   <button class="icon-btn" id="theme-toggle" type="button" title="Ganti tema" aria-label="Ganti tema">◐</button>
 </div></header>
+
+<section class="model-center" aria-labelledby="model-center-title">
+  <details id="ollama-manager">
+    <summary id="model-center-title">🧠 Ollama Model Center — Kelola model lokal</summary>
+    <div class="model-tools">
+      <form id="model-pull-form">
+        <label for="model-pull-name">Nama model Ollama</label>
+        <input id="model-pull-name" name="model" type="text" maxlength="200" placeholder="contoh: qwen3:4b" autocomplete="off" required>
+        <button class="send" type="submit" id="model-pull-button">Unduh model</button>
+      </form>
+      <div id="model-pull-progress" role="status" aria-live="polite">Memeriksa layanan Ollama…</div>
+      <div id="ollama-model-list" class="model-list"></div>
+    </div>
+  </details>
+</section>
+
 <main id="chat-container" aria-live="polite"><div class="msg-row ai"><div class="bubble">Halo! Saya SIFO. Pilih model AI, lalu mulai percakapan. Anda juga dapat melampirkan berkas atau menggunakan mikrofon.</div></div></main>
 <div class="composer-wrap"><div class="composer">
   <input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" type="button" title="Lampirkan berkas">📎</button>
@@ -125,6 +154,55 @@
       recorder.start();$('mic-btn').textContent='⏹️';setStatus('Merekam… tekan tombol mikrofon lagi untuk berhenti.');
     }catch(error){setStatus(`Mikrofon tidak dapat diakses: ${error.message}`);}
   }
+
+
+  const humanSize = bytes => {
+    if(!Number.isFinite(Number(bytes))) return 'ukuran tidak diketahui';
+    const units=['B','KB','MB','GB','TB'];let n=Number(bytes),i=0;
+    while(n>=1024&&i<units.length-1){n/=1024;i++;}
+    return n.toFixed(i?1:0)+' '+units[i];
+  };
+  async function refreshOllamaManager(){
+    const list=$('ollama-model-list'), status=$('model-pull-progress');
+    try{
+      const response=await fetch('/api/ollama/manager/');if(!response.ok)throw new Error(await escapeError(response));
+      const data=await response.json();
+      if(!data.ollama?.online){status.textContent='Ollama offline: '+(data.ollama?.error||'layanan tidak tersedia');list.replaceChildren();return;}
+      status.textContent='Ollama '+(data.ollama.version||'aktif')+' · '+(data.models||[]).length+' model terpasang';
+      list.replaceChildren();
+      (data.models||[]).forEach(model=>{
+        const card=document.createElement('article');card.className='model-card';
+        const name=document.createElement('strong');name.textContent=model.name||'Model';
+        const meta=document.createElement('small');meta.textContent=humanSize(model.size)+' · '+(model.details?.parameter_size||'parameter tidak diketahui')+' · '+(model.details?.quantization_level||'quantisasi tidak diketahui');
+        const run=document.createElement('button');run.type='button';run.textContent='Pilih untuk chat';run.addEventListener('click',async()=>{
+          const response=await apiFetch('/api/set-model/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({provider:'ollama',model:model.name})});
+          if(!response.ok){setStatus('Gagal memilih model: '+await escapeError(response));return;}
+          await loadModels();$('model-select').value='ollama::'+model.name;setStatus('Model aktif: '+model.name);
+        });
+        const detail=document.createElement('button');detail.type='button';detail.textContent='Detail';detail.addEventListener('click',async()=>{
+          try{const response=await apiFetch('/api/ollama/show/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model.name})});if(!response.ok)throw new Error(await escapeError(response));const info=await response.json();alert('Model: '+model.name+'\nFamily: '+(info.details?.family||'-')+'\nParameter: '+(info.details?.parameter_size||'-')+'\nQuantization: '+(info.details?.quantization_level||'-')+'\n\nLisensi model perlu diperiksa dari sumber pembuat model.');}catch(error){setStatus('Detail model: '+error.message);}
+        });
+        const del=document.createElement('button');del.type='button';del.textContent='Hapus';del.addEventListener('click',async()=>{
+          if(!window.confirm('Hapus model lokal '+model.name+'? Tindakan ini menghapus data model dari Ollama.'))return;
+          try{const response=await apiFetch('/api/ollama/delete/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model:model.name})});if(!response.ok)throw new Error(await escapeError(response));await refreshOllamaManager();await loadModels();}catch(error){setStatus('Hapus model gagal: '+error.message);}
+        });
+        card.append(name,meta,run,detail,del);list.appendChild(card);
+      });
+      const pull=data.pull||{};
+      if(pull.running){const pct=pull.total?Math.floor(100*pull.completed/pull.total):0;status.textContent='Unduh '+pull.model+': '+pull.status+' · '+(pull.total?pct+'% ('+humanSize(pull.completed)+' / '+humanSize(pull.total)+')':'menyiapkan…');}
+      else if(pull.status==='error')status.textContent='Unduhan gagal: '+(pull.error||'error tidak diketahui');
+      else if(pull.status==='success')status.textContent='Unduhan selesai: '+pull.model+' · '+(data.models||[]).length+' model tersedia';
+    }catch(error){status.textContent='Model Center: '+error.message;}
+  }
+  $('model-pull-form')?.addEventListener('submit',async event=>{
+    event.preventDefault();const model=$('model-pull-name').value.trim();if(!model)return;
+    $('model-pull-button').disabled=true;
+    try{const response=await apiFetch('/api/ollama/pull/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({model})});if(!response.ok)throw new Error(await escapeError(response));setStatus('Unduhan model dimulai: '+model);$('model-pull-name').value='';await refreshOllamaManager();}
+    catch(error){setStatus('Unduh model gagal: '+error.message);}
+    finally{$('model-pull-button').disabled=false;}
+  });
+  setInterval(()=>{if($('ollama-manager')?.open)refreshOllamaManager();},2000);
+  $('ollama-manager')?.addEventListener('toggle',()=>{if($('ollama-manager').open)refreshOllamaManager();});
 
   $('send-btn').addEventListener('click',send);$('msg-input').addEventListener('keydown',event=>{if(event.key==='Enter'&&!event.shiftKey){event.preventDefault();send();}});
   $('attach-btn').addEventListener('click',()=>$('file-input').click());$('file-input').addEventListener('change',event=>{selectedFile=event.target.files?.[0]||null;$('attach-btn').title=selectedFile?`Terlampir: ${selectedFile.name}`:'Lampirkan berkas';setStatus(selectedFile?`Berkas dipilih: ${selectedFile.name}`:'');});
