@@ -1,6 +1,6 @@
 # 🦉 SIFO Super Chat
 
-> **LAN multi-user:** Installer kini mendukung Gunicorn, login per akun, pengelolaan akun melalui Django Admin, dan pembatasan operasi administrator. Baca [LAN-MULTIUSER.md](LAN-MULTIUSER.md) dan [SECURITY.md](SECURITY.md) sebelum membuka akses jaringan. Data pengetahuan dan berkas saat ini masih berupa ruang kerja bersama, belum terisolasi per pengguna.
+> **Panduan pengguna:** lihat [HELP.md](HELP.md), [UI/UX guide](docs/UI-UX-GUIDE.md), [Provider configuration](docs/PROVIDER-CONFIGURATION.md) dan [Release checklist](docs/RELEASE-CHECKLIST.md). **LAN multi-user:** Installer kini mendukung Gunicorn, login per akun, pengelolaan akun melalui Django Admin, dan pembatasan operasi administrator. Baca [LAN-MULTIUSER.md](LAN-MULTIUSER.md) dan [SECURITY.md](SECURITY.md) sebelum membuka akses jaringan. Data pengetahuan dan berkas saat ini masih berupa ruang kerja bersama, belum terisolasi per pengguna.
 
 ## Git + SQLite Unified Orchestrator (perbaikan)
 
@@ -136,11 +136,12 @@ Ollama :11434                LiteLLM :4000 (optional)
 ## 5. Quick install (automatic) / Instalasi cepat (otomatis)
 
 ```bash
-git clone <your-repo-url> sifo-super-chat && cd sifo-super-chat
+git clone --branch ultimate-foundation --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
+cd sifo-super-chat
 sudo bash install.sh
 ```
 
-The installer: detects your package manager → installs python3/git/curl → installs Ollama if missing → writes the **Ollama systemd override** (VULKAN, flash-attention, 256k context, memory guards) → creates the venv + Python deps → pulls the recommended Ollama models → downloads offline voice models (Piper ID/EN + Whisper small) → installs LiteLLM → creates and starts **`sifo-super-chat.service` (port 7779)** and **`sifo-litellm.service` (port 4000)** → runs migrations and seeds example skills.
+This repository branch is an active development branch; validate the release checklist before production use. The installer: detects your package manager → installs python3/git/curl → installs Ollama if missing → writes the **Ollama systemd override** (VULKAN, flash-attention, 256k context, memory guards) → creates the venv + Python deps → pulls the recommended Ollama models → downloads offline voice models (Piper ID/EN + Whisper small) → installs LiteLLM → creates and starts **`sifo-super-chat.service` (port 7779)** and **`sifo-litellm.service` (port 4000)** → runs migrations and seeds example skills.
 
 Then open: **http://127.0.0.1:7779**
 
@@ -417,11 +418,12 @@ File inti: `services.py` (chat + memori + belajar), `providers.py` (router LLM),
 ## 5. Instalasi cepat (otomatis)
 
 ```bash
-git clone <url-repo-kamu> sifo-super-chat && cd sifo-super-chat
+git clone --branch ultimate-foundation --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
+cd sifo-super-chat
 sudo bash install.sh
 ```
 
-Installer akan: mendeteksi manajer paket → pasang python3/git/curl → pasang Ollama bila belum ada → menulis **override systemd Ollama** (VULKAN, flash-attention, konteks 256k, pengaman memori) → membuat venv + pustaka Python → menarik model Ollama rekomendasi → mengunduh model suara offline (Piper ID/EN + Whisper small) → memasang LiteLLM → membuat dan menyalakan **`sifo-super-chat.service` (port 7779)** dan **`sifo-litellm.service` (port 4000)** → migrasi database + skill contoh.
+Branch ini masih jalur pengembangan; selesaikan checklist verifikasi sebelum penggunaan produksi. Installer akan: mendeteksi manajer paket → pasang python3/git/curl → pasang Ollama bila belum ada → menulis **override systemd Ollama** (VULKAN, flash-attention, konteks 256k, pengaman memori) → membuat venv + pustaka Python → menarik model Ollama rekomendasi → mengunduh model suara offline (Piper ID/EN + Whisper small) → memasang LiteLLM → membuat dan menyalakan **`sifo-super-chat.service` (port 7779)** dan **`sifo-litellm.service` (port 4000)** → migrasi database + skill contoh.
 
 Lalu buka: **http://127.0.0.1:7779**
 
