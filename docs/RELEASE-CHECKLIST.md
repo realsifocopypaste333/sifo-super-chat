@@ -1,0 +1,89 @@
+# SIFO Super Chat — Release & Verification Checklist
+
+This checklist is the release gate for the `ultimate-foundation` branch. A green source CI is necessary but does not prove that a target Debian host, GPU, audio devices, or external provider works.
+
+## 1. Repository integrity
+
+- [ ] Confirm all work is on `ultimate-foundation`.
+- [ ] Confirm protected `master` has not been modified.
+- [ ] Review the branch diff and commit history.
+- [ ] Check for secrets, local databases, model weights, logs and generated uploads in the diff.
+- [ ] Confirm license and third-party notices for added dependencies/assets.
+
+## 2. Automated checks
+
+Run in a clean virtual environment:
+
+```bash
+python3 -m pip install -r requirements.txt
+bash -n install.sh
+bash -n sifo-ctl.sh
+bash -n sifo-desktop.sh
+python3 -m compileall -q .
+DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py check
+DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py test brain_app --verbosity 2
+python3 -m unittest discover -s tests -p 'test_*.py' -v
+```
+
+- [ ] Latest commit-specific GitHub Actions run is green.
+- [ ] No tests are skipped unexpectedly.
+- [ ] Provider tests cover valid/invalid URLs, secret persistence, key non-disclosure, missing keys, error status and OpenAI-compatible request format.
+- [ ] Django tests cover login, anonymous access, staff-only routes, CSRF, malformed JSON and size limits.
+- [ ] UI JavaScript syntax check passes after Django template substitution.
+- [ ] UI API route references resolve to registered views.
+
+## 3. Browser UI/UX
+
+- [ ] Login/logout and expired-session behavior.
+- [ ] All sidebar destinations open without console errors.
+- [ ] Desktop expanded/collapsed sidebar and mobile drawer.
+- [ ] Dark/light, all accent colors, density, reduced motion and reset preferences.
+- [ ] Customizer keyboard focus, Escape close, focus return and screen-reader labels.
+- [ ] Chat send, Shift+Enter, file attachment, errors and model switching.
+- [ ] Debate participant validation, live progress, transcript and history.
+- [ ] File upload, preview, download and rejected oversized file.
+- [ ] Ollama pull progress, details, select and delete permissions.
+- [ ] Voice TTS, microphone permission, STT, karaoke and missing-model states.
+- [ ] Staff and ordinary-user screens differ correctly.
+- [ ] No broken layout at 360 px, 768 px, 1024 px and wide desktop.
+- [ ] No XSS from user messages, file names, skill names or provider labels.
+- [ ] Keyboard-only and screen-reader smoke test.
+
+## 4. Provider integration
+
+- [ ] Ollama local chat and embedding.
+- [ ] LiteLLM authentication and configured model aliases.
+- [ ] Each cloud provider with a valid test key (never commit keys).
+- [ ] Custom endpoint: save, reload service, verify key still works, test connection, send chat, test wrong key/model and unreachable host.
+- [ ] Confirm custom endpoint uses HTTPS when public and only private/local HTTP where allowed.
+- [ ] Confirm the UI does not echo or return stored API keys.
+- [ ] Confirm no provider secret appears in browser storage, logs or Git.
+
+## 5. Debian host integration
+
+Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Python, Ollama, browser and model versions.
+
+- [ ] Fresh install and upgrade path.
+- [ ] Existing configuration backup and restore.
+- [ ] systemd service start/stop/restart and journal logs.
+- [ ] Ollama and LiteLLM listen only on loopback.
+- [ ] SIFO web listener is reachable only on intended LAN interfaces/subnet.
+- [ ] HTTPS reverse proxy and firewall; direct port 7779 blocked when proxy is used.
+- [ ] SQLite integrity, orchestrator check/sync, Git vault snapshot and restore.
+- [ ] TTS/STT with real audio hardware and downloaded models.
+- [ ] GPU inference validated from Ollama/runtime logs; Vulkan preflight alone is not proof of GPU inference.
+- [ ] CPU fallback tested.
+
+## 6. Security and privacy
+
+- [ ] Keep `DJANGO_DEBUG=0`, exact allowed hosts, persistent high-entropy secret and `.env` mode 0600.
+- [ ] Keep `CLI_MODE=restricted`.
+- [ ] Verify every API route has authentication and correct staff authorization.
+- [ ] Verify Ollama/LiteLLM are not exposed to LAN clients.
+- [ ] Verify reverse proxy TLS and secure cookie settings for HTTPS deployments.
+- [ ] Review shared workspace warning: knowledge, files and provider/model config are not isolated by account.
+- [ ] Do not expose this version to mutually untrusted tenants or public internet.
+
+## 7. Release decision
+
+A release may be called verified only when the latest CI is green, browser tests pass, target Debian runtime checks are recorded, provider integration is tested, and the security review is complete. Until then, describe the state as **development / integration pending**, not production-ready.
