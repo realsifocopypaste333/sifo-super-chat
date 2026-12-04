@@ -142,50 +142,43 @@ fi
 if [ "$(id -un)" != "$RUN_USER" ]; then chown "$RUN_USER:$RUN_GROUP" .env; fi
 chmod 600 .env
 
-# LAN hostnames/IPs are optional. Empty input keeps the secure local defaults.
+# DHCP-safe LAN mode: listen on all interfaces and let Django's
+# LanHostValidationMiddleware accept only localhost/private LAN hosts.
 echo ""
-echo "[LAN] Akses lokal otomatis aktif: http://127.0.0.1:7779"
-echo "Opsional: isi IP/hostname LAN hanya jika aplikasi akan diakses dari perangkat lain."
-read -r -p "IP/hostname LAN (contoh 192.168.1.10 atau sifo.home, kosong = lokal saja): " LAN_HOSTS
-SIFO_LAN_HOSTS="$LAN_HOSTS" python3 - <<'PYLAN'
-import os, re, secrets
+echo "[LAN] Akses LAN otomatis aktif di semua interface: port 7779."
+echo "IP server tidak perlu diisi; perangkat lain memakai IP LAN server yang sedang aktif."
+python3 - <<'PYLAN'
+import secrets
 from pathlib import Path
+
 env_path = Path(".env")
-raw_hosts = os.environ.get("SIFO_LAN_HOSTS", "").strip()
-hosts = [item.strip() for item in raw_hosts.split(",") if item.strip()]
-if any(not re.fullmatch(r"[A-Za-z0-9.-]+", host) for host in hosts):
-    raise SystemExit("Host tidak valid. Gunakan IP IPv4 atau hostname tanpa skema/port.")
+lines = env_path.read_text(encoding="utf-8").splitlines()
+managed = {
+    "DJANGO_ALLOWED_HOSTS", "DJANGO_CSRF_TRUSTED_ORIGINS",
+    "DJANGO_DEBUG", "DJANGO_SECRET_KEY",
+}
+kept = [
+    line for line in lines
+    if not ( "=" in line and not line.lstrip().startswith("#")
+             and line.split("=", 1)[0].strip() in managed )
+]
 values = {}
-for line in env_path.read_text(encoding="utf-8").splitlines():
+for line in lines:
     if "=" in line and not line.lstrip().startswith("#"):
         key, value = line.split("=", 1)
         values[key.strip()] = value.strip()
-allowed = [x.strip() for x in values.get("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost").split(",") if x.strip()]
-trusted = [x.strip() for x in values.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if x.strip()]
-for host in hosts:
-    if host not in allowed: allowed.append(host)
-    origin = f"http://{host}:7779"
-    if origin not in trusted: trusted.append(origin)
-values["DJANGO_ALLOWED_HOSTS"] = ",".join(allowed or ["127.0.0.1", "localhost"])
-values["DJANGO_CSRF_TRUSTED_ORIGINS"] = ",".join(trusted)
-values["DJANGO_DEBUG"] = "0"
-if not values.get("DJANGO_SECRET_KEY"):
-    values["DJANGO_SECRET_KEY"] = secrets.token_urlsafe(64)
-lines = [line for line in env_path.read_text(encoding="utf-8").splitlines()
-         if not (line.split("=",1)[0].strip() in {
-             "DJANGO_ALLOWED_HOSTS","DJANGO_CSRF_TRUSTED_ORIGINS","DJANGO_DEBUG","DJANGO_SECRET_KEY"
-         } and "=" in line and not line.lstrip().startswith("#"))]
-lines += [f"{key}={values[key]}" for key in (
-    "DJANGO_ALLOWED_HOSTS","DJANGO_CSRF_TRUSTED_ORIGINS","DJANGO_DEBUG","DJANGO_SECRET_KEY"
-)]
-env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
-print("Localhost defaults configured; optional LAN hosts added." if hosts else "Local-only mode configured; no LAN IP required.")
+kept.extend([
+    "DJANGO_ALLOWED_HOSTS=*",
+    "DJANGO_CSRF_TRUSTED_ORIGINS=",
+    "DJANGO_DEBUG=0",
+    "DJANGO_SECRET_KEY=" + (values.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(64)),
+])
+env_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
+print("DHCP-safe LAN mode configured; no fixed IP/hostname required.")
 PYLAN
 chmod 600 .env
 
-# Bind loopback by default; expose on LAN only when an optional LAN host was supplied.
-WEB_BIND_HOST="127.0.0.1"
-if [ -n "${LAN_HOSTS//[[:space:]]/}" ]; then WEB_BIND_HOST="0.0.0.0"; fi
+WEB_BIND_HOST="0.0.0.0"
 
 read -r -p "Subnet LAN untuk membatasi firewall (mis. 192.168.1.0/24, kosong untuk lewati): " LAN_CIDR
 if [ -n "$LAN_CIDR" ]; then
