@@ -59,15 +59,18 @@ def daftar_voice():
         for key, value in raw.items():
             if not isinstance(key, str) or not key.startswith("custom-") or not isinstance(value, dict):
                 continue
+            raw_path = str(value.get("path") or "")[:240]
             try:
-                path = _voice_path(value.get("path"))
-            except ValueError:
-                continue
+                path = _voice_path(raw_path)
+                safe_path = str(path.relative_to(Path(MODELS_DIR).resolve()))
+                available = True
+            except (ValueError, OSError):
+                safe_path = raw_path
+                available = False
             profiles[key] = {
                 "id": key, "label": str(value.get("label") or key)[:60],
                 "language": value.get("language") if value.get("language") in {"id", "en"} else "id",
-                "path": str(path.relative_to(Path(MODELS_DIR).resolve())),
-                "builtin": False, "available": True,
+                "path": safe_path, "builtin": False, "available": available,
             }
     for value in profiles.values():
         if "available" not in value:
