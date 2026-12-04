@@ -4,7 +4,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-MODULE_PATH = Path(__file__).with_name("sifo-vulkan-detect.py")
+MODULE_PATH = Path(__file__).resolve().parent.parent / "sifo-vulkan-detect.py"
 SPEC = importlib.util.spec_from_file_location("sifo_vulkan_detect", MODULE_PATH)
 detector = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(detector)
