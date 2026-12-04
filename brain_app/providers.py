@@ -5,6 +5,9 @@
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
 import json
 import os
+import ipaddress
+import tempfile
+from urllib.parse import urlsplit
 
 import requests
 from django.conf import settings
@@ -31,6 +34,7 @@ load_env()
 
 PROVIDERS = {
     "ollama": {"label": "Ollama (Lokal)", "type": "ollama", "models": []},
+    "custom_openai": {"label": "Custom OpenAI-Compatible", "type": "openai", "env": "SIFO_CUSTOM_API_KEY", "base_url": os.environ.get("SIFO_CUSTOM_API_BASE_URL", ""), "models": []},
     "litellm": {
         "label": "LiteLLM Proxy (Failover)", "type": "openai", "env": "LITELLM_API_KEY",
         "base_url": os.environ.get("LITELLM_URL", "http://127.0.0.1:4000/v1"),
@@ -89,6 +93,108 @@ def _baca_konfig():
     return {}
 
 
+def _custom_model():
+    return os.environ.get("SIFO_CUSTOM_API_MODEL", "").strip()
+
+
+def _custom_base_url():
+    return os.environ.get("SIFO_CUSTOM_API_BASE_URL", "").strip().rstrip("/")
+
+
+def _valid_custom_base_url(value):
+    if not isinstance(value, str) or len(value) > 500:
+        raise ValueError("Base URL harus berupa URL HTTP(S) yang valid.")
+    parsed = urlsplit(value.strip())
+    if parsed.scheme not in {"https", "http"} or not parsed.hostname:
+        raise ValueError("Base URL harus diawali https:// atau http://.")
+    if parsed.username or parsed.password or parsed.query or parsed.fragment:
+        raise ValueError("Base URL tidak boleh berisi kredensial, query, atau fragment.")
+    if parsed.path not in {"", "/"}:
+        raise ValueError("Masukkan base URL API tanpa path endpoint; contoh https://host/v1 diperbolehkan.")
+    if parsed.scheme == "http":
+        host = parsed.hostname.lower()
+        local_http = host == "localhost" or host.endswith(".localhost")
+        try:
+            local_http = local_http or ipaddress.ip_address(host).is_private or ipaddress.ip_address(host).is_loopback
+        except ValueError:
+            pass
+        if not local_http:
+            raise ValueError("Gunakan HTTPS untuk endpoint publik. HTTP hanya diizinkan untuk host lokal/private.")
+    return value.strip().rstrip("/")
+
+
+def simpan_custom_provider(label, base_url, model, api_key=None):
+    """Save one OpenAI-compatible endpoint; secret is stored only in a mode-0600 .env."""
+    label = label.strip() if isinstance(label, str) else ""
+    model = model.strip() if isinstance(model, str) else ""
+    if not label or len(label) > 60:
+        raise ValueError("Nama provider wajib diisi (maksimal 60 karakter).")
+    if not model or len(model) > 160 or any(ch.isspace() for ch in model):
+        raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 160 karakter).")
+    base_url = _valid_custom_base_url(base_url)
+    if api_key is not None and (not isinstance(api_key, str) or len(api_key) > 4096 or "\\n" in api_key or "\\r" in api_key):
+        raise ValueError("API key tidak valid.")
+    env_path = os.path.join(settings.BASE_DIR, ".env")
+    existing = {}
+    try:
+        with open(env_path, "r", encoding="utf-8") as stream:
+            for line in stream:
+                if "=" in line and not line.lstrip().startswith("#"):
+                    k, v = line.rstrip("\\n").split("=", 1)
+                    existing[k.strip()] = v
+    except FileNotFoundError:
+        pass
+    existing["SIFO_CUSTOM_API_LABEL"] = label
+    existing["SIFO_CUSTOM_API_BASE_URL"] = base_url
+    existing["SIFO_CUSTOM_API_MODEL"] = model
+    if api_key:
+        existing["SIFO_CUSTOM_API_KEY"] = api_key
+    # Empty key preserves an already saved secret; user can explicitly clear it.
+    lines = []
+    seen = set()
+    try:
+        with open(env_path, "r", encoding="utf-8") as stream:
+            for line in stream:
+                key = line.split("=", 1)[0].strip() if "=" in line and not line.lstrip().startswith("#") else ""
+                if key in existing:
+                    lines.append(f"{key}={existing[key]}\\n")
+                    seen.add(key)
+                else:
+                    lines.append(line if line.endswith("\\n") else line + "\\n")
+    except FileNotFoundError:
+        pass
+    for key in ("SIFO_CUSTOM_API_LABEL", "SIFO_CUSTOM_API_BASE_URL", "SIFO_CUSTOM_API_MODEL", "SIFO_CUSTOM_API_KEY"):
+        if key in existing and key not in seen:
+            lines.append(f"{key}={existing[key]}\\n")
+    fd, temp_path = tempfile.mkstemp(prefix=".sifo-env-", dir=settings.BASE_DIR, text=True)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.writelines(lines)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_path, env_path)
+        os.chmod(env_path, 0o600)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+    os.environ["SIFO_CUSTOM_API_LABEL"] = label
+    os.environ["SIFO_CUSTOM_API_BASE_URL"] = base_url
+    os.environ["SIFO_CUSTOM_API_MODEL"] = model
+    if api_key:
+        os.environ["SIFO_CUSTOM_API_KEY"] = api_key
+    PROVIDERS["custom_openai"]["label"] = label
+    PROVIDERS["custom_openai"]["base_url"] = base_url
+    PROVIDERS["custom_openai"]["models"] = [model]
+    return {"provider": "custom_openai", "model": model, "label": label, "base_url": base_url,
+            "key_ada": bool(os.environ.get("SIFO_CUSTOM_API_KEY"))}
+
+
+def status_custom_provider():
+    return {"label": os.environ.get("SIFO_CUSTOM_API_LABEL", "Custom OpenAI-Compatible"),
+            "base_url": _custom_base_url(), "model": _custom_model(),
+            "key_ada": bool(os.environ.get("SIFO_CUSTOM_API_KEY"))}
+
 def simpan_konfig(provider, model):
     """Persist only a configured provider and an explicitly available model."""
     if not isinstance(provider, str) or provider not in PROVIDERS:
@@ -97,8 +203,12 @@ def simpan_konfig(provider, model):
         raise ValueError("Nama model wajib diisi.")
     model = model.strip()
     info = PROVIDERS[provider]
-
-    if info["type"] == "ollama":
+    if provider == "custom_openai":
+        custom = status_custom_provider()
+        if not custom["base_url"] or not custom["model"] or model != custom["model"]:
+            raise RuntimeError("Konfigurasi Custom API belum lengkap. Simpan endpoint dan model terlebih dahulu.")
+        tersedia = [custom["model"]]
+    elif info["type"] == "ollama":
         tersedia = ollama_models()
         if not tersedia:
             raise RuntimeError("Ollama tidak tersedia atau belum memiliki model lokal.")
@@ -149,7 +259,14 @@ def ollama_models():
 def daftar_provider():
     hasil = []
     for pid, info in PROVIDERS.items():
-        if info["type"] == "ollama":
+        if pid == "custom_openai":
+            custom = status_custom_provider()
+            info["label"] = custom["label"]
+            info["base_url"] = custom["base_url"]
+            info["models"] = [custom["model"]] if custom["base_url"] and custom["model"] else []
+            models = list(info["models"])
+            key_ada = custom["key_ada"]
+        elif info["type"] == "ollama":
             models = ollama_models()
             key_ada = True
         else:
