@@ -374,6 +374,11 @@ bash uninstaller.sh --yes --purge   # back up then remove project folder
 
 # PART B — BAHASA INDONESIA
 
+
+### Stop all systemd services from the administrator UI
+
+Open **Pengaturan → Kontrol Layanan Sistem → Matikan Semua Layanan**. This administrator-only action stops the allow-listed units `sifo-super-chat.service`, `sifo-litellm.service`, `litellm.service`, and `ollama.service`. The installer installs a root-owned helper at `/usr/local/sbin/sifo-system-stop` and grants the SIFO service account permission to run only that fixed helper (validated with `visudo`); it does not grant arbitrary `systemctl` access. The helper requests graceful stops, waits up to 20 seconds, escalates remaining units with SIGKILL, and checks that all four units are inactive. A stuck LiteLLM process is therefore explicitly covered. The action disconnects every user and shuts down the web application. Check `journalctl -t sifo-system-stop` and `systemctl is-active sifo-super-chat sifo-litellm litellm ollama` afterward. The normal `bash sifo-ctl.sh stop` command intentionally retains its safer legacy behavior and does not stop system-managed Ollama.
+
 ## 1. Apa itu SIFO Super Chat?
 
 SIFO Super Chat adalah **platform AI yang berjalan sepenuhnya di mesin lokal (lokal-first)** milikmu sendiri di GNU/Linux. Gabungan dari:
