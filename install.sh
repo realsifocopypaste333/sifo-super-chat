@@ -131,15 +131,16 @@ animate_intro
 # Smart Detection
 echo ""
 step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component detection"
+# Never reinstall or replace an existing Ollama runtime. Reuse its binary,
+# service and model store; install only when the command is genuinely absent.
 SKIP_OLLAMA="n"
-command -v ollama >/dev/null 2>&1 && SKIP_OLLAMA="y"
-if [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
-  command -v ollama >/dev/null 2>&1 || { error "Ollama tidak ditemukan. Hapus --skip-ollama-install atau pasang Ollama terlebih dahulu." "Ollama was not found. Remove --skip-ollama-install or install Ollama before continuing."; exit 2; }
+if command -v ollama >/dev/null 2>&1; then
   SKIP_OLLAMA="y"
+  success "Ollama yang sudah terpasang akan dipertahankan; tidak ada instalasi ulang." "Existing Ollama installation will be preserved; no reinstall will be performed."
+elif [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
+  error "Ollama tidak ditemukan, sedangkan --skip-ollama-install aktif." "Ollama was not found while --skip-ollama-install is enabled."
+  exit 2
 fi
-prompt "Ollama sudah terpasang. Instal ulang? [y/N]: " "Ollama is already installed. Reinstall it? [y/N]: "
-read -r FULL
-[[ "\${FULL:-n}" =~ ^[Yy]$ ]] && SKIP_OLLAMA="n"
 
 # Execution
 echo ""
@@ -175,6 +176,15 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   # An empty GGML_VK_VISIBLE_DEVICES means no device is filtered out.
   printf '[Service]\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\nEnvironment="OLLAMA_ORIGINS=*"\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\nEnvironment="OLLAMA_FLASH_ATTENTION=1"\nEnvironment="OLLAMA_KV_CACHE_TYPE=q4_0"\nEnvironment="OLLAMA_CONTEXT_LENGTH=262144"\nEnvironment="OLLAMA_MAX_LOADED_MODELS=1"\nEnvironment="OLLAMA_NUM_PARALLEL=1"\nEnvironment="OLLAMA_GPU_OVERHEAD=0"\nEnvironment="OLLAMA_KEEP_ALIVE=-1"\nEnvironment="OLLAMA_LOAD_TIMEOUT=5m"\nMemoryHigh=3300M\nMemoryMax=6500M\nMemorySwapMax=6144M\nOOMScoreAdjust=500\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
+  # Grant the systemd service user access to DRM render/card nodes for Vulkan.
+  OLLAMA_SERVICE_USER="$(systemctl show -p User --value ollama.service 2>/dev/null || true)"
+  if [ -n "$OLLAMA_SERVICE_USER" ] && id "$OLLAMA_SERVICE_USER" >/dev/null 2>&1; then
+    for GPU_GROUP in render video; do
+      if getent group "$GPU_GROUP" >/dev/null 2>&1; then
+        $SUDO usermod -aG "$GPU_GROUP" "$OLLAMA_SERVICE_USER"
+      fi
+    done
+  fi
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
   success "Pengaturan backend Ollama SIFO diterapkan. Override systemd lainnya tetap dipertahankan." "SIFO Ollama backend settings applied. Other systemd overrides were preserved."
