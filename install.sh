@@ -11,6 +11,14 @@ run_as_app_user() {
 }
 cd "$DIR"
 
+for arg in "$@"; do
+  if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
+    echo "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
+    echo "Interactive setup for Debian/Ubuntu. Existing .env and virtualenv are preserved."
+    exit 0
+  fi
+done
+
 # Installer requires an interactive terminal because it configures LAN access and
 # creates the first administrator account. Fail clearly instead of hanging in CI.
 if [ ! -t 0 ]; then
