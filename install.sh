@@ -1,7 +1,7 @@
 #!/bin/bash
 set -Eeuo pipefail
 # Accessible terminal palette. Colors are disabled for redirected output and NO_COLOR.
-if [ -t 1 ] && [ -z "\${NO_COLOR:-}" ]; then
+if [ -t 1 ] && [ -z "${NO_COLOR:-}" ]; then
   C_RESET=$'\033[0m'
   C_BOLD=$'\033[1m'
   C_DIM=$'\033[2m'
@@ -21,7 +21,7 @@ info()    { printf '%b[INFO]%b %s\n' "$C_CYAN" "$C_RESET" "$*"; }
 success() { printf '%b[ OK ]%b %s\n' "$C_GREEN$C_BOLD" "$C_RESET" "$*"; }
 warning() { printf '%b[WARN]%b %s\n' "$C_YELLOW$C_BOLD" "$C_RESET" "$*"; }
 error()   { printf '%b[ERROR]%b %s\n' "$C_RED$C_BOLD" "$C_RESET" "$*" >&2; }
-trap 'code=$?; echo "[ERROR] Installation stopped at line $LINENO (exit code $code). Review the output above. Existing configuration and data have not been intentionally removed." >&2; exit "$code"' ERR
+trap 'code=$?; error "Installation stopped at line $LINENO (exit code $code). Review the output above. Existing configuration and data have not been intentionally removed."; exit "$code"' ERR
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 RUN_GROUP="$(id -gn "$RUN_USER" 2>/dev/null || id -gn)"
@@ -101,7 +101,7 @@ if [ "$LC" = "id" ]; then
 else
   printf '%b' "$C_PURPLE Ollama is already installed. Reinstall it? [y/N]: $C_RESET"; read -r FULL
 fi
-[[ "\${FULL:-n}" =~ ^[Yy]$ ]] && SKIP_OLLAMA="n"
+[[ "${FULL:-n}" =~ ^[Yy]$ ]] && SKIP_OLLAMA="n"
 
 # Execution
 echo ""
@@ -118,10 +118,10 @@ BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
 printf '%s\n' "$BACKEND_INFO"
 if printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
   SIFO_PROFILE="sifo-laptop-4gb"
-  echo "Mesa Vulkan detected. The Vulkan GPU backend will be preferred."
+  success "Mesa Vulkan detected. The Vulkan GPU backend will be preferred."
 else
   SIFO_PROFILE="sifo-default"
-  echo "Mesa Vulkan was not detected. CPU mode will be used; CUDA and ROCm are not enabled."
+  info "Mesa Vulkan was not detected. CPU mode will be used; CUDA and ROCm are not enabled."
 fi
 python3 sistem_tool.py terapkan --profil "$SIFO_PROFILE" --mode aman -b en
 # Apply only SIFO's backend selection in a dedicated drop-in. Preserve other
@@ -141,9 +141,9 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
-  echo "SIFO Ollama backend settings applied. Other systemd overrides were preserved."
+  success "SIFO Ollama backend settings applied. Other systemd overrides were preserved."
 else
-  echo "The Ollama systemd service was not detected. Backend settings may require manual configuration."
+  warning "The Ollama systemd service was not detected. Backend settings may require manual configuration."
 fi
 
 # Keep private runtime configuration outside Git. Never overwrite an existing .env.
@@ -152,7 +152,7 @@ if [ ! -f .env ]; then
   chmod 600 .env
 else
   cp -a .env ".env.backup.$(date +%Y%m%d-%H%M%S)"
-  echo "A timestamped backup of the existing .env file was created."
+  success "A timestamped backup of the existing .env file was created."
 fi
 if [ "$(id -un)" != "$RUN_USER" ]; then chown "$RUN_USER:$RUN_GROUP" .env; fi
 chmod 600 .env
@@ -160,8 +160,8 @@ chmod 600 .env
 # DHCP-safe LAN mode: listen on all interfaces and let Django's
 # LanHostValidationMiddleware accept only localhost/private LAN hosts.
 echo ""
-echo "[LAN] LAN access will listen on all network interfaces on port 7779."
-echo "No static server IP is required. Other devices can connect using the server's current LAN address."
+info "LAN access will listen on all network interfaces on port 7779."
+info "No static server IP is required. Other devices can connect using the server's current LAN address."
 python3 - <<'PYLAN'
 import secrets
 from pathlib import Path
@@ -195,7 +195,7 @@ chmod 600 .env
 
 WEB_BIND_HOST="0.0.0.0"
 
-read -r -p "Optional LAN subnet for firewall access (for example, 192.168.1.0/24; leave blank to skip): " LAN_CIDR
+printf '%b' "$C_PURPLE Optional LAN subnet for firewall access (for example, 192.168.1.0/24; leave blank to skip): $C_RESET"; read -r LAN_CIDR
 if [ -n "$LAN_CIDR" ]; then
   SIFO_LAN_CIDR="$LAN_CIDR" python3 - <<'PYCIDR'
 import ipaddress, os
@@ -203,9 +203,9 @@ ipaddress.ip_network(os.environ["SIFO_LAN_CIDR"], strict=False)
 PYCIDR
   if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
     $SUDO ufw allow from "$LAN_CIDR" to any port 7779 proto tcp
-    echo "UFW firewall: port 7779 is allowed only from $LAN_CIDR."
+    success "UFW firewall: port 7779 is allowed only from $LAN_CIDR."
   else
-    echo "UFW is not active. If needed, apply this rule manually: ufw allow from $LAN_CIDR to any port 7779 proto tcp"
+    warning "UFW is not active. If needed, apply this rule manually: ufw allow from $LAN_CIDR to any port 7779 proto tcp"
   fi
 fi
 
@@ -232,7 +232,7 @@ step "05/06" "Python environment and application dependencies"
 if [ ! -x "venv/bin/python3" ]; then
   python3 -m venv venv
 else
-  echo "Existing virtual environment found. It will be preserved and its dependencies updated."
+  info "Existing virtual environment found. It will be preserved and its dependencies updated."
   python3 -m venv --upgrade venv
 fi
 source venv/bin/activate
@@ -241,7 +241,7 @@ pip install --upgrade pip && pip install -r requirements.txt
 # Optional offline voice assets; Whisper small is a large download.
 DL_VOICE="n"
 if [ "$SKIP_VOICE_DOWNLOAD" = "0" ]; then
-  read -r -p "Download Piper voice models (Indonesian and English) plus Whisper Small (approximately 500 MB)? [y/N]: " DL_VOICE || DL_VOICE="n"
+  printf '%b' "$C_PURPLE Download Piper voice models (Indonesian and English) plus Whisper Small (approximately 500 MB)? [y/N]: $C_RESET"; read -r DL_VOICE || DL_VOICE="n"
 fi
 if [[ "$DL_VOICE" =~ ^[Yy]$ ]]; then
   run_as_app_user "$DIR/venv/bin/python3" - <<'PYVOICE' || echo "Voice model download failed. TTS/STT assets can be installed later."
@@ -292,7 +292,7 @@ done
 $SUDO install -o root -g root -m 0755 "$DIR/sifo-system-stop.sh" /usr/local/sbin/sifo-system-stop
 SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"
 if ! command -v visudo >/dev/null 2>&1; then
-  echo "visudo is unavailable; the sudoers rule cannot be validated safely." >&2
+  error "visudo is unavailable; the sudoers rule cannot be validated safely."
   exit 1
 fi
 SUDOERS_TMP="$(mktemp)"
@@ -301,7 +301,7 @@ printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/sifo-system-stop\n' "$RUN_USER" 
 chmod 0440 "$SUDOERS_TMP"
 # Validate the candidate before replacing any working sudoers configuration.
 if ! $SUDO visudo -cf "$SUDOERS_TMP" >/dev/null; then
-  echo "The proposed SIFO sudoers rule is invalid. The existing configuration has been preserved." >&2
+  error "The proposed SIFO sudoers rule is invalid. The existing configuration has been preserved."
   exit 1
 fi
 $SUDO install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"
@@ -357,28 +357,28 @@ $SUDO systemctl enable ollama sifo-litellm sifo-super-chat
 $SUDO systemctl restart ollama
 sleep 3
 # Embedding model is mandatory for the Git/SQLite semantic memory pipeline.
-run_as_app_user ollama pull nomic-embed-text || { echo "Could not download nomic-embed-text. Semantic vector memory is not ready yet."; }
+run_as_app_user ollama pull nomic-embed-text || { warning "Could not download nomic-embed-text. Semantic vector memory is not ready yet."; }
 # Pull the currently selected local model if configured; failure does not block web startup.
 ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
 SELECTED_MODEL="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("model", ""))' 2>/dev/null || true)"
 if [ "$ACTIVE_PROVIDER" = "ollama" ] && [ -n "$SELECTED_MODEL" ]; then
-  echo "Ollama is the active provider. Checking local model: $SELECTED_MODEL"
+  info "Ollama is the active provider. Checking local model: $SELECTED_MODEL"
   if ! run_as_app_user ollama show "$SELECTED_MODEL" >/dev/null 2>&1; then
-    run_as_app_user ollama pull "$SELECTED_MODEL" || echo "Ollama model '$SELECTED_MODEL' could not be downloaded. Check the model name/tag and registry connection."
+    run_as_app_user ollama pull "$SELECTED_MODEL" || warning "Ollama model '$SELECTED_MODEL' could not be downloaded. Check the model name/tag and registry connection."
   else
-    echo "The selected model is already available locally."
+    success "The selected model is already available locally."
   fi
 elif [ "$ACTIVE_PROVIDER" = "litellm" ]; then
-  echo "LiteLLM is active. The '$SELECTED_MODEL' alias is not pulled directly by Ollama."
+  info "LiteLLM is active. The '$SELECTED_MODEL' alias is not pulled directly by Ollama."
 else
-  echo "Provider '$ACTIVE_PROVIDER' is active. The Ollama model download step is skipped."
+  info "Provider '$ACTIVE_PROVIDER' is active. The Ollama model download step is skipped."
 fi
 
 # Initialize Django and SIFO's raw SQLite/Git storage as the service account.
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" migrate --noinput
 HAS_STAFF="$(run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from django.contrib.auth import get_user_model; print('yes' if get_user_model().objects.filter(is_staff=True).exists() else 'no')" | tail -n 1)"
 if [ "$HAS_STAFF" != "yes" ]; then
-  echo "Create the SIFO administrator account. This account can manage additional LAN users."
+  info "Create the SIFO administrator account. This account can manage additional LAN users."
   run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" createsuperuser
 fi
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print('Sample skill:', buat_skill_contoh())"
@@ -390,11 +390,11 @@ $SUDO systemctl restart sifo-super-chat
 sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
 if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
-  echo "The web interface is not responding. Inspect logs with: $SUDO journalctl -u sifo-super-chat -n 100 --no-pager"
+  error "The web interface is not responding. Inspect logs with: $SUDO journalctl -u sifo-super-chat -n 100 --no-pager"
 else
-  echo "SIFO Web UI is responding (HTTP $HTTP_STATUS)."
-echo "LAN access: http://<SERVER-LAN-IP>:7779 (authentication required)."
-echo "Create additional user accounts at /admin/ after signing in as administrator."
+  success "SIFO Web UI is responding (HTTP $HTTP_STATUS)."
+info "LAN access: http://<SERVER-LAN-IP>:7779 (authentication required)."
+info "Create additional user accounts at /admin/ after signing in as administrator."
 fi
 
 # Shortcut
@@ -415,4 +415,4 @@ printf '%b\n' "$C_WHITE  Local access:  http://127.0.0.1:7779$C_RESET"
 printf '%b\n' "$C_CYAN  LAN access:    http://<SERVER-LAN-IP>:7779$C_RESET"
 printf '%b\n' "$C_CYAN  User admin:    http://<SERVER-LAN-IP>:7779/admin/$C_RESET"
 printf '%b\n' "$C_DIM  To stop SIFO:   $SUDO systemctl stop sifo-super-chat$C_RESET"
-echo "=========================================================="
+printf '%b\\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
