@@ -12,6 +12,7 @@ import ipaddress
 from functools import wraps
 
 from django.shortcuts import render
+from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
@@ -29,6 +30,7 @@ from . import debat as debat_engine
 from . import ollama_manager
 
 
+@login_required(login_url="/accounts/login/")
 @ensure_csrf_cookie
 def index(request):
     return render(request, "brain_app/index.html")
@@ -46,28 +48,32 @@ def _json_body(request):
         return None
 
 
-def _local_or_staff_required(view):
-    """Restrict privileged local controls; remote access requires a Django staff user."""
+def _authenticated_api_required(view):
+    """Require a signed-in user for API access, including loopback requests."""
     @wraps(view)
     def wrapped(request, *args, **kwargs):
-        remote_addr = request.META.get("REMOTE_ADDR", "")
-        try:
-            is_loopback = ipaddress.ip_address(remote_addr).is_loopback
-        except ValueError:
-            is_loopback = False
         user = getattr(request, "user", None)
-        is_staff = bool(user and user.is_authenticated and user.is_staff)
-        if not (is_loopback or is_staff):
-            return _bad(
-                "Akses fitur administrasi hanya dari mesin lokal atau akun staf.",
-                status=403,
-            )
+        if not (user and user.is_authenticated):
+            return _bad("Login diperlukan untuk menggunakan SIFO.", status=401)
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+def _staff_api_required(view):
+    """Require a logged-in Django staff account for privileged API actions."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        user = getattr(request, "user", None)
+        if not (user and user.is_authenticated):
+            return _bad("Login diperlukan.", status=401)
+        if not user.is_staff:
+            return _bad("Fitur ini khusus administrator SIFO.", status=403)
         return view(request, *args, **kwargs)
     return wrapped
 
 
 @require_POST
-@_local_or_staff_required
+@_authenticated_api_required
 def api_chat(request):
     data = _json_body(request)
     if data is None:
@@ -92,7 +98,7 @@ def api_chat(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_peta(request):
     db = get_db()
     try:
@@ -120,7 +126,8 @@ def api_peta(request):
     return JsonResponse({"nodes": list(nodes.values()), "edges": edges})
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_sync(request):
     try:
@@ -136,7 +143,8 @@ def api_sync(request):
     return JsonResponse(hasil)
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_tambah(request):
     data = _json_body(request)
@@ -159,7 +167,7 @@ def api_tambah(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_git_log(request):
     try:
         res = subprocess.run(
@@ -173,7 +181,7 @@ def api_git_log(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_catatan(request):
     judul = (request.GET.get("judul") or "").strip()
     if not judul:
@@ -199,7 +207,7 @@ def api_catatan(request):
     })
 
 
-@_local_or_staff_required
+@_authenticated_api_required
 def api_konfig(request):
     if request.method == "POST":
         data = _json_body(request)
@@ -216,7 +224,7 @@ def api_konfig(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_models(request):
     """Daftar provider/model untuk dropdown UI."""
     provider, model = konfig_aktif()
@@ -226,8 +234,9 @@ def api_models(request):
     })
 
 
+@_staff_api_required
 @require_POST
-@_local_or_staff_required
+@_authenticated_api_required
 def api_set_model(request):
     data = _json_body(request)
     if data is None:
@@ -246,7 +255,7 @@ def api_set_model(request):
 # ===================== SKILLS & ORKESTRASI =====================
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_skill(request):
     return JsonResponse({
         "skills": skill_engine.daftar_skill(),
@@ -255,7 +264,8 @@ def api_skill(request):
     })
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_skill_simpan(request):
     data = _json_body(request)
@@ -271,7 +281,8 @@ def api_skill_simpan(request):
     return JsonResponse({"status": "ok", "nama": slug})
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_skill_hapus(request):
     data = _json_body(request)
@@ -281,7 +292,8 @@ def api_skill_hapus(request):
     return JsonResponse({"status": "ok"})
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_skill_run(request):
     data = _json_body(request)
@@ -291,7 +303,8 @@ def api_skill_run(request):
     return JsonResponse(hasil)
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_skill_sync(request):
     total = skill_engine.sinkronkan_skills_dari_git()
@@ -301,12 +314,13 @@ def api_skill_sync(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_skill_log(request):
     return JsonResponse({"runs": skill_engine.riwayat_run(request.GET.get("nama"))})
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_skill_contoh(request):
     total = skill_engine.buat_skill_contoh()
@@ -316,13 +330,13 @@ def api_skill_contoh(request):
 # ===================== DEBAT MULTI-AI =====================
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_debat_otak(request):
     return JsonResponse({"otak": debat_engine.daftar_otak_tersedia()})
 
 
 @require_POST
-@_local_or_staff_required
+@_authenticated_api_required
 def api_debat_mulai(request):
     data = _json_body(request)
     if data is None:
@@ -338,25 +352,26 @@ def api_debat_mulai(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_debat_status(request):
     return JsonResponse(debat_engine.status_debat(request.GET.get("id", "")))
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_debat_riwayat(request):
     return JsonResponse({"debat": debat_engine.riwayat_debat()})
 
 
 # ===================== OLLAMA MODEL MANAGER =====================
 
-@_local_or_staff_required
+@_authenticated_api_required
 @require_GET
 def api_ollama_manager(request):
     return JsonResponse(ollama_manager.model_summary())
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_ollama_pull(request):
     data = _json_body(request)
@@ -372,12 +387,13 @@ def api_ollama_pull(request):
         return _bad(f"Gagal memulai unduhan model: {exc}", status=502)
     return JsonResponse(result, status=202)
 
-@_local_or_staff_required
+@_authenticated_api_required
 @require_GET
 def api_ollama_pull_status(request):
     return JsonResponse(ollama_manager.pull_status())
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_ollama_delete(request):
     data = _json_body(request)
@@ -391,7 +407,7 @@ def api_ollama_delete(request):
         return _bad(f"Gagal menghapus model: {exc}", status=502)
     return JsonResponse({"status": "ok", **result})
 
-@_local_or_staff_required
+@_authenticated_api_required
 @require_POST
 def api_ollama_show(request):
     data = _json_body(request)
@@ -408,7 +424,7 @@ def api_ollama_show(request):
 # ===================== KARAOKE TTS =====================
 
 @require_POST
-@_local_or_staff_required
+@_authenticated_api_required
 def api_suara_karaoke(request):
     data = _json_body(request)
     if data is None or not (data.get("teks") or "").strip():
@@ -429,7 +445,8 @@ def api_suara_karaoke(request):
 
 # ===================== TERMINAL CLI =====================
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_cli(request):
     data = _json_body(request)
@@ -441,12 +458,12 @@ def api_cli(request):
 # ===================== BERKAS =====================
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_file(request):
     return JsonResponse({"files": media_engine.daftar_file()})
 
 
-@_local_or_staff_required
+@_authenticated_api_required
 @require_POST
 def api_file_upload(request):
     berkas = request.FILES.get("file")
@@ -462,7 +479,7 @@ def api_file_upload(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_file_download(request):
     try:
         id_berkas = int(request.GET.get("id", "0"))
@@ -478,7 +495,7 @@ def api_file_download(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_file_preview(request):
     try:
         id_berkas = int(request.GET.get("id", "0"))
@@ -490,7 +507,8 @@ def api_file_preview(request):
     return JsonResponse({"nama": hasil[0], "teks": hasil[1]})
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_file_hapus(request):
     data = _json_body(request)
@@ -503,13 +521,13 @@ def api_file_hapus(request):
 # ===================== SUARA (STT/TTS OFFLINE) =====================
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_suara_status(request):
     return JsonResponse(media_engine.status_suara())
 
 
 @require_POST
-@_local_or_staff_required
+@_authenticated_api_required
 def api_suara_tts(request):
     data = _json_body(request)
     if data is None or not (data.get("teks") or "").strip():
@@ -526,7 +544,7 @@ def api_suara_tts(request):
 
 
 @require_POST
-@_local_or_staff_required
+@_authenticated_api_required
 def api_suara_stt(request):
     audio = request.FILES.get("audio")
     if not audio:
@@ -542,7 +560,8 @@ def api_suara_stt(request):
     return JsonResponse(hasil)
 
 
-@_local_or_staff_required
+@_staff_api_required
+@_authenticated_api_required
 @require_POST
 def api_shutdown(request):
     """(bilingual) Matikan semua layanan SIFO lewat sifo-ctl.sh stop.
@@ -596,7 +615,7 @@ def api_shutdown(request):
 
 
 @require_GET
-@_local_or_staff_required
+@_authenticated_api_required
 def api_stats(request):
     db = get_db()
     try:
@@ -608,7 +627,7 @@ def api_stats(request):
     return JsonResponse({"catatan": catatan, "relasi": relasi, "repos": repos})
 
 @require_POST
-@_local_or_staff_required
+@_authenticated_api_required
 def api_chat_upload(request):
     """Terima pesan + file opsional, lalu teruskan riwayat terstruktur ke chat engine."""
     pesan = (request.POST.get("message") or "").strip()
