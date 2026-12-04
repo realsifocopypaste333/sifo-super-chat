@@ -47,7 +47,7 @@ def _json_body(request):
 
 
 def _local_or_staff_required(view):
-    """Keep local model administration local; remote access requires a staff user."""
+    """Restrict privileged local controls; remote access requires a Django staff user."""
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         remote_addr = request.META.get("REMOTE_ADDR", "")
@@ -59,7 +59,7 @@ def _local_or_staff_required(view):
         is_staff = bool(user and user.is_authenticated and user.is_staff)
         if not (is_loopback or is_staff):
             return _bad(
-                "Akses pengelolaan Ollama hanya dari mesin lokal atau akun staf.",
+                "Akses fitur administrasi hanya dari mesin lokal atau akun staf.",
                 status=403,
             )
         return view(request, *args, **kwargs)
