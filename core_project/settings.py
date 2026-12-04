@@ -46,6 +46,13 @@ SESSION_COOKIE_SAMESITE = "Lax"
 CSRF_COOKIE_SAMESITE = "Lax"
 SECURE_CONTENT_TYPE_NOSNIFF = True
 X_FRAME_OPTIONS = "DENY"
+# Enable only when SIFO is behind a trusted TLS-terminating reverse proxy.
+HTTPS_COOKIES = os.environ.get("SIFO_HTTPS_COOKIES", "0").lower() in {"1", "true", "yes", "on"}
+SESSION_COOKIE_SECURE = HTTPS_COOKIES
+CSRF_COOKIE_SECURE = HTTPS_COOKIES
+if os.environ.get("SIFO_TRUST_PROXY_HTTPS", "0").lower() in {"1", "true", "yes", "on"}:
+    # The reverse proxy MUST overwrite X-Forwarded-Proto, never pass client input through.
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 
 # Application definition
 
