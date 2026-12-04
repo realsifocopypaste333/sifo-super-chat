@@ -24,8 +24,8 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 ## What the automated checks cover
 
 - Django application system checks.
-- Tests discovered by Django under `brain_app`, including the Ollama
-  model-manager helper and the local-or-staff API access guard.
+- Tests discovered by Django under `brain_app`, including the Ollama model-manager helper, authenticated API guard, staff-only
+  action guard, and LAN login flow.
 - Unit tests for the Mesa Vulkan driver preflight, including RADV, ANV, NVK,
   missing `vulkaninfo`, failed Vulkan queries, and fallback when a non-Mesa
   or mixed driver set is reported.
@@ -42,7 +42,8 @@ model files. On the target Debian machine, additionally verify:
 
 1. Install and start the application using the documented installer.
 2. Run `systemctl --no-pager --full status ollama sifo-litellm sifo-super-chat`.
-3. Run `curl -fsS http://127.0.0.1:7779/` and exercise the UI in a browser.
+3. Run `curl -I http://127.0.0.1:7779/` (expect a login redirect) and exercise
+   login, logout, and the UI in a browser.
 4. Pull a small model and embedding model; test chat and semantic memory.
 5. Confirm Ollama logs and runtime process information for the actual
    inference backend. `vulkaninfo` detecting a Mesa driver alone is not proof
