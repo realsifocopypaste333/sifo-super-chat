@@ -12,7 +12,7 @@ The current installer can configure SIFO for a trusted LAN:
 - Django staff-only checks for privileged administration actions.
 - Optional UFW rule limited to the LAN CIDR.
 
-Ollama and LiteLLM are not exposed on the LAN.
+Ollama and LiteLLM must remain bound to loopback and are not intended to be exposed on the LAN.
 
 ## Install and configure
 
@@ -56,9 +56,9 @@ from untrusted networks.
 
 ## Concurrent usage and current limitations
 
-Gunicorn accepts concurrent web requests using two worker processes and four
-threads per worker. This does not guarantee eight simultaneous model
-inferences. Model inference is constrained by CPU, RAM, GPU VRAM, Ollama's
+Gunicorn is configured with one worker process and eight request threads.
+The single worker keeps in-memory Ollama pull-progress state consistent. This
+does not guarantee eight simultaneous model inferences. Model inference is constrained by CPU, RAM, GPU VRAM, Ollama's
 scheduler, and provider rate limits.
 
 The current application has shared knowledge memory, shared uploads, and
