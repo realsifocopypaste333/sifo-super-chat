@@ -28,6 +28,9 @@ if [ "$(id -u)" -eq 0 ]; then SUDO=""; else
   command -v sudo >/dev/null 2>&1 || { echo "sudo diperlukan untuk menghapus unit systemd." >&2; exit 2; }
   SUDO="sudo"
 fi
+APP_USER="${SUDO_USER:-$(id -un)}"
+APP_HOME="$(getent passwd "$APP_USER" | cut -d: -f6)"
+[ -n "$APP_HOME" ] || APP_HOME="$HOME"
 if [ "$PURGE" -eq 1 ] && [ "$ASSUME_YES" -eq 0 ] && [ ! -t 0 ]; then
   echo "--purge membutuhkan terminal interaktif atau --yes." >&2
   exit 2
@@ -110,7 +113,11 @@ if $SUDO test -f "$OLLAMA_DROPIN"; then
 fi
 
 if [ -f "$DIR/sifo-desktop.sh" ]; then
-  SIFO_LANG="$LANG" bash "$DIR/sifo-desktop.sh" --remove || info "Desktop shortcut cleanup reported a warning."
+  if [ "$(id -un)" = "$APP_USER" ]; then
+    HOME="$APP_HOME" SIFO_LANG="$LANG" bash "$DIR/sifo-desktop.sh" --remove || info "Desktop shortcut cleanup reported a warning."
+  else
+    $SUDO -u "$APP_USER" env HOME="$APP_HOME" SIFO_LANG="$LANG" bash "$DIR/sifo-desktop.sh" --remove || info "Desktop shortcut cleanup reported a warning."
+  fi
 fi
 if [ -f /usr/share/applications/sifo-super-chat.desktop ]; then
   $SUDO rm -f /usr/share/applications/sifo-super-chat.desktop
