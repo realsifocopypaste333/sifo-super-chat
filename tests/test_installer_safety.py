@@ -51,6 +51,13 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\n", installer)
         self.assertIn("/etc/sudoers.d/sifo-system-stop", uninstaller)
 
+    def test_installer_generates_real_newlines_for_sudoers_and_systemd_dropin(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\n", source)
+        self.assertIn("printf '[Service]\\nEnvironment=", source)
+        self.assertNotIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\\\n", source)
+        self.assertIn("invalid-backup.", source)
+
     def test_compatibility_uninstall_entrypoint_delegates(self):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
