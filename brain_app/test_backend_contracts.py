@@ -124,6 +124,11 @@ class VoiceProfileTests(SimpleTestCase):
         with self.assertRaises(ValueError):
             media.hapus_voice_profile("id")
 
+    def test_missing_custom_voice_remains_visible_as_unavailable(self):
+        self.config.write_text('{"custom-offline":{"label":"Offline voice","language":"id","path":"missing.onnx"}}')
+        item = next(v for v in media.daftar_voice() if v["id"] == "custom-offline")
+        self.assertFalse(item["available"])
+
     def test_voice_config_is_private(self):
         (self.models / "voice.onnx").write_bytes(b"model")
         (self.models / "voice.onnx.json").write_text("{}")
