@@ -27,6 +27,119 @@ TTS_VOICES = {
 }
 WHISPER_DIR = os.path.join(MODELS_DIR, "faster-whisper-small")
 
+
+VOICE_CONFIG = os.path.join(MODELS_DIR, "voice_profiles.json")
+_BUILTIN_VOICES = {
+    "id": {"id": "id", "label": "Bahasa Indonesia · Piper", "language": "id", "path": "id_ID-news_tts-medium.onnx", "builtin": True},
+    "en": {"id": "en", "label": "English · Piper", "language": "en", "path": "en_US-lessac-medium.onnx", "builtin": True},
+}
+
+
+def _voice_path(relative_path):
+    if not isinstance(relative_path, str) or not relative_path.strip():
+        raise ValueError("Path model suara wajib diisi.")
+    root = Path(MODELS_DIR).resolve()
+    candidate = (root / relative_path).resolve()
+    if candidate == root or root not in candidate.parents or candidate.suffix.lower() != ".onnx":
+        raise ValueError("Model harus berupa file .onnx di dalam folder models/.")
+    if not candidate.is_file() or not Path(str(candidate) + ".json").is_file():
+        raise ValueError("File model .onnx dan konfigurasi .onnx.json harus tersedia.")
+    return candidate
+
+
+def daftar_voice():
+    profiles = {key: dict(value) for key, value in _BUILTIN_VOICES.items()}
+    try:
+        raw = json.loads(Path(VOICE_CONFIG).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        raw = {}
+    except (OSError, json.JSONDecodeError):
+        raw = {}
+    if isinstance(raw, dict):
+        for key, value in raw.items():
+            if not isinstance(key, str) or not key.startswith("custom-") or not isinstance(value, dict):
+                continue
+            try:
+                path = _voice_path(value.get("path"))
+            except ValueError:
+                continue
+            profiles[key] = {
+                "id": key, "label": str(value.get("label") or key)[:60],
+                "language": value.get("language") if value.get("language") in {"id", "en"} else "id",
+                "path": str(path.relative_to(Path(MODELS_DIR).resolve())),
+                "builtin": False, "available": True,
+            }
+    for value in profiles.values():
+        if "available" not in value:
+            try:
+                _voice_path(value["path"])
+                value["available"] = True
+            except ValueError:
+                value["available"] = False
+    return list(profiles.values())
+
+
+def simpan_voice_profile(label, language, relative_path):
+    label = str(label or "").strip()
+    language = str(language or "").strip()
+    if not label or len(label) > 60 or any(ord(ch) < 32 for ch in label):
+        raise ValueError("Nama voice wajib diisi (maksimal 60 karakter).")
+    if language not in {"id", "en"}:
+        raise ValueError("Bahasa voice harus id atau en.")
+    path = _voice_path(relative_path)
+    import re
+    slug = re.sub(r"[^a-z0-9]+", "-", label.lower()).strip("-")[:36]
+    if not slug:
+        raise ValueError("Nama voice tidak menghasilkan ID yang valid.")
+    voice_id = "custom-" + slug
+    try:
+        raw = json.loads(Path(VOICE_CONFIG).read_text(encoding="utf-8"))
+        if not isinstance(raw, dict):
+            raw = {}
+    except FileNotFoundError:
+        raw = {}
+    except (OSError, json.JSONDecodeError):
+        raise RuntimeError("voice_profiles.json rusak; cadangkan dan perbaiki sebelum mengubah voice.")
+    raw[voice_id] = {"label": label, "language": language, "path": str(path.relative_to(Path(MODELS_DIR).resolve()))}
+    os.makedirs(MODELS_DIR, exist_ok=True)
+    tmp = VOICE_CONFIG + ".tmp"
+    Path(tmp).write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, VOICE_CONFIG)
+    with _lock:
+        _voice_cache.pop(voice_id, None)
+    return next(item for item in daftar_voice() if item["id"] == voice_id)
+
+
+def hapus_voice_profile(voice_id):
+    if not isinstance(voice_id, str) or not voice_id.startswith("custom-"):
+        raise ValueError("Voice bawaan tidak dapat dihapus.")
+    try:
+        raw = json.loads(Path(VOICE_CONFIG).read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        return False
+    if not isinstance(raw, dict) or voice_id not in raw:
+        return False
+    raw.pop(voice_id)
+    tmp = VOICE_CONFIG + ".tmp"
+    Path(tmp).write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, VOICE_CONFIG)
+    with _lock:
+        _voice_cache.pop(voice_id, None)
+    return True
+
+
+def _voice_profile(voice_id=None, language="id"):
+    selected = voice_id or language
+    item = next((v for v in daftar_voice() if v["id"] == selected), None)
+    if item is None:
+        raise ValueError("Voice tidak dikenal. Muat ulang daftar voice.")
+    if not item["available"]:
+        raise RuntimeError("File model voice belum tersedia di folder models/.")
+    return item
+
+
 _lock = threading.Lock()
 _voice_cache = {}
 _whisper = None
@@ -215,29 +328,66 @@ def sinkronkan_berkas_dari_git():
 # TTS (PIPER, OFFLINE)
 # ==========================================
 def status_suara():
+    profiles = daftar_voice()
     return {
-        "tts": {lang: os.path.exists(p) for lang, p in TTS_VOICES.items()},
+        "voices": profiles,
+        "tts": {item["id"]: item["available"] for item in profiles},
         "stt": os.path.isdir(WHISPER_DIR) and os.path.exists(os.path.join(WHISPER_DIR, "model.bin")),
+        "stt_model": os.path.basename(WHISPER_DIR),
         "mode": "offline",
     }
 
 
-def _muat_voice(bahasa):
-    path = TTS_VOICES.get(bahasa, TTS_VOICES["id"])
-    if not os.path.exists(path):
-        raise RuntimeError(
-            f"Model suara '{bahasa}' belum ada. Unduh voice Piper ke {MODELS_DIR} "
-            "(lihat README bagian Voice)."
-        )
+def _muat_voice(voice_id=None, bahasa="id"):
+    profile = _voice_profile(voice_id, bahasa)
+    path = str(_voice_path(profile["path"]))
+    cache_key = profile["id"]
     with _lock:
-        if bahasa not in _voice_cache:
+        if cache_key not in _voice_cache:
             try:
                 from piper_tts import PiperVoice
             except ImportError:
                 from piper import PiperVoice
-            _voice_cache[bahasa] = PiperVoice.load(path)
-    return _voice_cache[bahasa]
+            _voice_cache[cache_key] = PiperVoice.load(path)
+    return _voice_cache[cache_key]
 
+
+def karaoke_wav(teks, bahasa="id", voice_id=None):
+    """Sintesis per segmen + gabung jadi 1 WAV + timeline karaoke."""
+    segmen = _pecah_segment(teks)
+    voice = _muat_voice(voice_id, bahasa)
+    semua_frame, params, timeline, offset = b"", None, [], 0.0
+    for seg in segmen:
+        buf = io.BytesIO()
+        with wave.Wave_write(buf) as w:
+            voice.synthesize_wav(seg, w)
+        buf.seek(0)
+        with wave.open(buf) as r:
+            if params is None:
+                params = (r.getnchannels(), r.getsampwidth(), r.getframerate())
+            data = r.readframes(r.getnframes())
+            durasi = r.getnframes() / float(r.getframerate())
+        timeline.append({"teks": seg, "mulai": round(offset, 2), "selesai": round(offset + durasi, 2)})
+        offset += durasi
+        semua_frame += data
+    out = io.BytesIO()
+    with wave.Wave_write(out) as w:
+        w.setnchannels(params[0])
+        w.setsampwidth(params[1])
+        w.setframerate(params[2])
+        w.writeframes(semua_frame)
+    return out.getvalue(), timeline
+
+
+def tts_ke_wav(teks, bahasa="id", voice_id=None):
+    teks = (teks or "").strip()[:1000]
+    if not teks:
+        raise ValueError("Teks kosong.")
+    voice = _muat_voice(voice_id, bahasa)
+    buf = io.BytesIO()
+    with wave.Wave_write(buf) as w:
+        voice.synthesize_wav(teks, w)
+    return buf.getvalue()
 
 def _pecah_segment(teks, maks_kata=7):
     """Pecah teks jadi segmen karaoke: per kalimat, potong per maks_kata kata."""
