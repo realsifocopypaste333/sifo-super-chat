@@ -11,6 +11,9 @@ python3 manage.py check
 python3 manage.py test brain_app --verbosity 2
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 bash -n install.sh
+bash -n uninstaller.sh
+bash -n uninstall.sh
+bash uninstall.sh --help
 bash -n sifo-ctl.sh
 bash -n sifo-desktop.sh
 ```
@@ -26,6 +29,7 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 - Django application system checks.
 - Tests discovered by Django under `brain_app`, including the Ollama model-manager helper, authenticated API guard, staff-only
   action guard, and LAN login flow.
+- Unit tests for installer/uninstaller safety: no arbitrary port killing, preserve existing .env/virtualenv, optional single voice download, data-preserving uninstall defaults, backup-before-purge and compatibility entry point.
 - Unit tests for the Mesa Vulkan driver preflight, including RADV, ANV, NVK,
   missing `vulkaninfo`, failed Vulkan queries, and fallback when a non-Mesa
   or mixed driver set is reported.
