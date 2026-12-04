@@ -1,257 +1,125 @@
-# ❓ SIFO Super Chat — Complete Help / Bantuan Lengkap
+# SIFO Super Chat — Help / Panduan Pengguna
 
-> 📄 Licensed under CC BY-SA 4.0 / Dilisensikan di bawah CC BY-SA 4.0 — see [LICENSE.md](LICENSE.md). Component licenses: [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+> Documentation and UI text: CC BY-SA 4.0. Third-party components keep their own licenses; see [LICENSE.md](LICENSE.md) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
----
+This guide describes the current Django Web UI in `brain_app/templates/brain_app/index.html`. Some older feature descriptions from earlier prototypes are intentionally not repeated because those controls are not present in the current page.
 
-# 🇬🇧 ENGLISH
+## 1. First login
 
-## A. First 5 minutes
+1. Open `http://127.0.0.1:7779` on the server, or `http://SERVER-LAN-IP:7779` from an allowed LAN client.
+2. Sign in with the Django account created during installation.
+3. Use the top model selector to choose an available provider/model. The active provider/model is global for this SIFO installation.
+4. Use the top ID/EN selector to choose voice dictation and karaoke TTS language. It does **not** translate the interface.
+5. Use the theme button or UI Customizer for visual preferences.
 
-1. **Open** `http://127.0.0.1:7779`.
-2. **Pick a brain**: header dropdown → `Ollama — lfm3:latest` (or any installed model). Models without API keys are greyed out.
-3. **Pick language** 🌐 (EN/ID) and **theme** 🌙/☀️ — both are remembered by your browser.
-4. Type a question in 💬 Chat, press Enter.
+User and staff roles are different. Staff-only controls are hidden or disabled for ordinary users. See [LAN-MULTIUSER.md](LAN-MULTIUSER.md) and [SECURITY.md](SECURITY.md).
 
-## B. Chat tab (💬)
+## 2. Navigation overview
 
-| You want to… | Do this |
+| Page | What is available now |
 |---|---|
-| Ask something | Type in the box, Enter. The AI checks local memory first, then web search if needed. |
-| Know what the AI did | Read the trace under the answer: `🧠 brain • 🛠️ tool: query • 💡/🧠 learning status`. |
-| Speak instead of typing | Click 🎤, talk, click again to stop → your speech is transcribed offline and sent. |
-| Listen to an answer | Click 🔊 Dengarkan → karaoke player appears at the bottom. |
-| Add your own notes | Create a note in any repo under `vaults/` (a `.md` file), then click **🔄 Sync** — it enters memory + Mind Map. `[[Links]]` and `#tags` in notes become Mind Map relations. |
+| Chat AI | Text prompt, one file attachment, current-page in-memory context, model selector, microphone dictation and karaoke playback |
+| Overview | Knowledge counters, active provider and recent Git activity |
+| Mind Map | Concept list and relation count; this page is not yet a spatial graph canvas |
+| Debat Multi-AI | Choose at least two available models, choose 1–3 rounds, watch progress, reopen archived transcripts |
+| Agent Skills | Browse and run skills; no complete visual create/edit editor yet |
+| Knowledge & Files | List shared files, upload via file picker, text preview and download |
+| Terminal | Staff-only terminal surface governed by server-side `CLI_MODE`; keep `restricted` |
+| Ollama Model Center | Ollama health/model list, model details, pull, select and delete; privileged actions require staff |
+| Voice Studio | Voice-service status and standalone TTS generation/playback |
+| Pengaturan | UI preferences, one custom OpenAI-compatible endpoint and Django Admin link |
 
-### Karaoke player controls
-- **▶ Play** — resume playback.
-- **⏸ Pause** — freeze audio + subtitle highlight.
-- **⏹ Stop** — back to the beginning, subtitles reset.
-- **✕ Close** — stop and hide the player.
-- The glowing line = currently spoken segment; auto-scroll follows the voice.
+## 3. Chat
 
-## C. Mind Map tab (🗺️)
+- Type a message and press **Enter** to send.
+- Press **Shift+Enter** to add a newline.
+- Use the attachment button to select one file to send with a prompt.
+- Use the microphone button to start/stop recording; browser microphone permission and a secure context (localhost or HTTPS) are required.
+- Use **Dengarkan** on an AI response to generate karaoke-style TTS.
+- The chat history is held in browser memory for the active page session. Reloading the page clears this visible conversation; there is no persistent per-user conversation archive yet.
+- Message content is displayed as text. A full Markdown renderer/code highlighter is not shipped in this UI yet.
 
-- **Node size** = relation weight (how often the concept appears/is used).
-- **Click a node** → the underlying note opens below the graph.
-- **🔄 Sync Multi-Git** — scans every Git repo inside `vaults/` (except `core-brain`), imports new/changed `.md` files (unchanged files are skipped via hash), rebuilds embeddings, and commits a fresh `knowledge_dump.sql` + `MINDMAP.md` into `vaults/core-brain`.
+## 4. Model Center and AI providers
 
-## D. Debat AI tab (🤝)
+The model selector changes the global active provider/model. Ollama models are discovered from the local Ollama service. Built-in cloud model names are currently a static catalog and require the corresponding API key on the server.
 
-1. Write a **topic** (e.g., *"Is local AI better than cloud AI?"*).
-2. **Select 2+ brains** from the chips (Ollama models appear automatically; LiteLLM aliases appear if the proxy runs).
-3. Choose **rounds** (1–3) → **🚀 Mulai Debat**.
-4. Watch live progress ("Ronde 1/2: ollama:lfm3:latest sedang berpikir…"). The transcript builds up as each brain answers.
-5. When it ends: transcript → `vaults/debat/` (Git commit), final synthesis → learned into SQLite + Mind Map, debate archived (click **lihat** in Riwayat to reopen).
+To configure one additional compatible endpoint, open **Pengaturan → Hubungkan AI API lain** as an administrator:
 
-## E. Skills tab (🧩)
+1. Set a display label.
+2. Enter the Base URL, e.g. `https://gateway.example/v1`.
+3. Enter the exact model ID.
+4. Enter an API key if required.
+5. Save and activate, then use **Tes koneksi**.
 
-**Create a skill**: name (slug) → type → description → definition → **💾 Simpan**. It is committed to Git instantly.
+Only one custom endpoint can be saved at a time. The endpoint must support OpenAI Chat Completions at `POST /chat/completions`. Public endpoints require HTTPS; HTTP is allowed only for localhost/private IPs. The API key is stored server-side in `.env` with permission `0600`; it is not encrypted at rest and is never returned by the configuration GET endpoint. See [Provider Configuration](docs/PROVIDER-CONFIGURATION.md).
 
-| Type | Definition format | Runs as |
-|---|---|---|
-| `shell` | one shell command | `subprocess` (60 s timeout) |
-| `python` | Python code | `exec` with `input`, `prev` variables and captured `print` |
-| `prompt` | prompt text for the active LLM | LLM call, answer returned |
-| `pipeline` | JSON array `[{"skill":"name","input":"…"}]` | sequential orchestration; each step gets `{{prev}}` = previous output |
+## 5. Debat Multi-AI
 
-- Placeholders: `{{input}}` = what you type when running; `{{prev}}` = output of the previous step.
-- **▶** runs a skill with your input; results and duration are logged in the run history.
-- **🔄 Sync dari Git** re-reads `vaults/skills/*.json` into SQLite — edit files in any editor, then sync.
-- **✨ Tambah skill contoh** adds 5 ready examples, including a 2-step orchestration pipeline.
+1. Enter a topic.
+2. Select at least two available provider/model participants.
+3. Choose 1–3 rounds and start the debate.
+4. The page polls progress and renders transcript entries.
+5. Open an archived debate from the history list to inspect its transcript.
 
-## F. Berkas tab (📁)
+Debate availability depends on the configured providers, models and network/runtime state.
 
-- **Upload**: drag files onto the dashed zone (or click). Any type, up to `MAX_UPLOAD_MB`.
-- **👁** preview text files • **⬇** download • **🗑** delete.
-- Everything is committed to `vaults/berkas/` (Git) and indexed in SQLite.
+## 6. Agent Skills
 
-## G. Terminal tab (⌨️)
+The page lists installed skills and lets staff run a selected skill with input. The engine supports `shell`, `python`, `prompt` and `pipeline` definitions. The full visual skill authoring/editing interface is not currently implemented, so use the documented Git/SQLite workflow and review [ORCHESTRATOR.md](ORCHESTRATOR.md).
 
-- Type any GNU/Linux command, Enter. `[ok]` / `[gagal]` / `[blocked]` status is shown per command.
-- Default `restricted` mode permits only a small single-command allowlist; shell operators and arbitrary file reads are blocked. To change: edit `.env` → `CLI_MODE=open|off` → restart.
-- Every command is stored in the run history (SQLite).
+Python skills and `CLI_MODE=open` execute with the operating-system permissions of the SIFO service account; they are not a sandbox. Keep the terminal restricted and only run trusted skill definitions.
 
-## H. API cheat sheet (for scripting)
+## 7. Knowledge & Files
 
-```
-GET  /api/stats/                  counts: notes, relations, repos
-GET  /api/peta/                   mind map nodes/edges
-POST /api/chat/                   {"message": "...", "riwayat": [...]}
-POST /api/sync/                   rescan all vault repos
-GET  /api/konfig/                 providers + active brain
-POST /api/konfig/                 {"provider":"ollama","model":"lfm3:latest"}
-POST /api/debat/mulai/            {"topik":"...","peserta":["ollama::lfm3:latest","litellm::granite-agent"],"ronde":2}
-GET  /api/debat/status/?id=...    live debate progress
-POST /api/suara/karaoke/          {"teks":"...","bahasa":"id"} → {audio_b64, timeline}
-POST /api/suara/stt/              multipart field "audio" → {teks}
-POST /api/skill/run/              {"nama":"...","input":"..."}
-POST /api/cli/                    {"perintah":"uname -a"}
-POST /api/file/upload/            multipart field "file"
-GET  /api/file/download/?id=N
-POST /api/shutdown/               stop all SIFO services (only when SIFO_ALLOW_SHUTDOWN=1)
-```
+- Use **Unggah berkas** to select a file.
+- The page lists shared files and provides text preview and download actions.
+- File content is stored under the Git vault and indexed by the knowledge service.
+- The current page does not expose drag-and-drop or a delete button. Destructive file actions remain privileged backend operations.
 
-## I. FAQ
+Files and knowledge are shared across authenticated accounts in this release; they are not private per-user storage.
 
-**Q: Does anything leave my computer?**
-A: Only what you send to cloud brains you explicitly selected. Ollama, embeddings, STT, TTS, skills, files — all local.
+## 8. Voice
 
-**Q: Can I add my own Ollama model?**
-A: Just `ollama pull <model>` — it appears in every dropdown automatically.
+- The top-bar ID/EN selector chooses speech language for dictation and karaoke.
+- **Voice Studio** reports the voice service status and can generate/play TTS.
+- Offline STT/TTS requires the relevant model assets and dependencies to be installed locally. Microphone access requires localhost or HTTPS.
+- If a voice model is missing, download the optional assets using the installer or follow the setup steps in [README.md](README.md).
 
-**Q: The AI answered but nothing was learned. Why?**
-A: The extractor decides the exchange contained no long-term-worthy fact (e.g., small talk). The reason is shown under the answer.
+## 9. UI Customizer and accessibility
 
-**Q: Where is "the brain" stored?**
-A: `brain.db` (SQLite: notes, vectors, mind map, skills, runs, files, debates) + `vaults/` Git repos. Backup = copy both.
+The Customizer supports:
 
-**Q: How do I reset the mind but keep skills?**
-A: Delete `brain.db`, restart, click **🔄 Sync** (vaults) and **🔄 Sync dari Git** (skills).
+- Dark / Light theme.
+- Violet, Blue, Emerald, Rose and Amber accents.
+- Comfortable / Compact density.
+- Expanded / Collapsed desktop sidebar.
+- System motion / Reduced motion.
 
----
+Preferences are stored in the current browser profile, not in the Django account. The drawer supports Escape to close, focus return and keyboard focus containment. This is an accessibility baseline, not a formal WCAG certification.
 
-# 🇮🇩 BAHASA INDONESIA
+## 10. Security and multi-user boundaries
 
-## A. 5 menit pertama
+- All web pages and API routes require an authenticated Django session.
+- Staff-only operations include provider/model configuration, model pull/delete, skill execution/management, sync, terminal and shutdown.
+- The knowledge database, uploaded files, provider/model setting and service resources are shared between accounts.
+- The built-in LAN listener uses HTTP. Use only a trusted isolated LAN, or put SIFO behind a trusted HTTPS reverse proxy and firewall direct access to port 7779.
+- Keep `DJANGO_DEBUG=0`, `.env` permission `0600`, `CLI_MODE=restricted`, and Ollama/LiteLLM on loopback.
 
-1. **Buka** `http://127.0.0.1:7779`.
-2. **Pilih otak**: dropdown di header → `Ollama — lfm3:latest` (atau model apa pun yang terpasang). Model tanpa API key diabukan.
-3. **Pilih bahasa** 🌐 (EN/ID) dan **tema** 🌙/☀️ — keduanya diingat oleh browser.
-4. Ketik pertanyaan di 💬 Chat, tekan Enter.
+See [SECURITY.md](SECURITY.md), [LAN-MULTIUSER.md](LAN-MULTIUSER.md) and [docs/RELEASE-CHECKLIST.md](docs/RELEASE-CHECKLIST.md).
 
-## B. Tab Chat (💬)
+## 11. Troubleshooting
 
-| Kamu ingin… | Lakukan ini |
+| Symptom | What to check |
 |---|---|
-| Bertanya | Ketik di kotak, Enter. AI memeriksa memori lokal dulu, lalu web bila perlu. |
-| Tahu apa yang AI lakukan | Baca jejak di bawah jawaban: `🧠 otak • 🛠️ alat: query • 💡/🧠 status belajar`. |
-| Bicara daripada mengetik | Klik 🎤, bicara, klik lagi untuk berhenti → suaramu ditranskripsi offline dan dikirim. |
-| Mendengarkan jawaban | Klik 🔊 Dengarkan → pemutar karaoke muncul di bawah. |
-| Menambah catatan sendiri | Buat file `.md` di repo mana pun di bawah `vaults/`, lalu klik **🔄 Sync** — masuk ke memori + Mind Map. `[[Tautan]]` dan `#tag` di catatan menjadi relasi Mind Map. |
+| Login page or HTTP 400 | Check `DJANGO_ALLOWED_HOSTS`, host header and CSRF trusted origins |
+| Model list empty | Check `systemctl status ollama`, `ollama list`, and API keys in server `.env` |
+| Provider test fails | Verify Base URL, exact model ID, key, outbound network and OpenAI-compatible response |
+| Chat returns provider error | Check SIFO, Ollama/LiteLLM and provider logs |
+| Microphone unavailable | Grant browser microphone permission; use localhost or HTTPS |
+| TTS/STT unavailable | Check Voice Studio status and installed model assets |
+| File upload rejected | Check `MAX_UPLOAD_MB`, Django request limits and Nginx `client_max_body_size` |
+| Terminal says blocked | Expected in `CLI_MODE=restricted`; only allowlisted commands are accepted |
 
-### Tombol pemutar karaoke
-- **▶ Play** — lanjutkan pemutaran.
-- **⏸ Pause** — bekukan audio + sorotan subtitle.
-- **⏹ Stop** — kembali ke awal, subtitle direset.
-- **✕ Tutup** — berhenti dan sembunyikan pemutar.
-- Baris menyala = segmen yang sedang dibacakan; auto-scroll mengikuti suara.
+## 12. Developer/API notes
 
-## C. Tab Mind Map (🗺️)
-
-- **Ukuran node** = bobot relasi (sering muncul/dipakai).
-- **Klik node** → catatan asalnya terbuka di bawah grafik.
-- **🔄 Sync Multi-Git** — memindai semua repo Git di `vaults/` (kecuali `core-brain`), mengimpor file `.md` baru/berubah (yang tak berubah dilewati via hash), membangun ulang embedding, dan commit `knowledge_dump.sql` + `MINDMAP.md` segar ke `vaults/core-brain`.
-
-## D. Tab Debat AI (🤝)
-
-1. Tulis **topik** (misal: *"Apakah AI lokal lebih baik daripada AI cloud?"*).
-2. **Pilih 2+ otak** dari chip (model Ollama muncul otomatis; alias LiteLLM muncul bila proxy jalan).
-3. Pilih **ronde** (1–3) → **🚀 Mulai Debat**.
-4. Lihat progres langsung ("Ronde 1/2: ollama:lfm3:latest sedang berpikir…"). Transkrip terbangun saat tiap otak menjawab.
-5. Saat selesai: transkrip → `vaults/debat/` (commit Git), sintesis akhir → dipelajari ke SQLite + Mind Map, debat diarsipkan (klik **lihat** di Riwayat untuk membuka lagi).
-
-## E. Tab Skills (🧩)
-
-**Buat skill**: nama (slug) → tipe → deskripsi → definisi → **💾 Simpan**. Langsung ter-commit ke Git.
-
-| Tipe | Format definisi | Dijalankan sebagai |
-|---|---|---|
-| `shell` | satu perintah shell | `subprocess` (timeout 60 dtk) |
-| `python` | kode Python | `exec` dengan variabel `input`, `prev` dan `print` yang ditangkap |
-| `prompt` | teks prompt untuk LLM aktif | panggilan LLM, jawaban dikembalikan |
-| `pipeline` | array JSON `[{"skill":"nama","input":"…"}]` | orkestrasi berurutan; tiap langkah dapat `{{prev}}` = output sebelumnya |
-
-- Placeholder: `{{input}}` = yang kamu ketik saat menjalankan; `{{prev}}` = output langkah sebelumnya.
-- **▶** menjalankan skill dengan inputmu; hasil dan durasi dicatat di riwayat.
-- **🔄 Sync dari Git** membaca ulang `vaults/skills/*.json` ke SQLite — edit file di editor mana pun, lalu sync.
-- **✨ Tambah skill contoh** menambah 5 contoh siap pakai, termasuk pipeline orkestrasi 2 langkah.
-
-## F. Tab Berkas (📁)
-
-- **Unggah**: seret berkas ke zona putus-putus (atau klik). Jenis apa pun, hingga `MAX_UPLOAD_MB`.
-- **👁** pratinjau berkas teks • **⬇** unduh • **🗑** hapus.
-- Semua ter-commit ke `vaults/berkas/` (Git) dan terindeks SQLite.
-
-## G. Tab Terminal (⌨️)
-
-- Ketik perintah GNU/Linux apa pun, Enter. Status `[ok]` / `[gagal]` / `[blocked]` tampil per perintah.
-- Mode default `restricted` hanya mengizinkan daftar kecil perintah tunggal; operator shell dan pembacaan file arbitrer diblokir. Untuk mengubah: edit `.env` → `CLI_MODE=open|off` → restart.
-- Setiap perintah tersimpan di riwayat eksekusi (SQLite).
-
-## H. Lembar contekan API (untuk skrip)
-
-```
-GET  /api/stats/                  jumlah: catatan, relasi, repo
-GET  /api/peta/                   node/relasi mind map
-POST /api/chat/                   {"message": "...", "riwayat": [...]}
-POST /api/sync/                   pindai ulang semua repo vault
-GET  /api/konfig/                 provider + otak aktif
-POST /api/konfig/                 {"provider":"ollama","model":"lfm3:latest"}
-POST /api/debat/mulai/            {"topik":"...","peserta":["ollama::lfm3:latest","litellm::granite-agent"],"ronde":2}
-GET  /api/debat/status/?id=...    progres debat langsung
-POST /api/suara/karaoke/          {"teks":"...","bahasa":"id"} → {audio_b64, timeline}
-POST /api/suara/stt/              multipart field "audio" → {teks}
-POST /api/skill/run/              {"nama":"...","input":"..."}
-POST /api/cli/                    {"perintah":"uname -a"}
-POST /api/file/upload/            multipart field "file"
-GET  /api/file/download/?id=N
-POST /api/shutdown/               stop all SIFO services (only when SIFO_ALLOW_SHUTDOWN=1)
-```
-
-## I. FAQ
-
-**T: Apakah ada data yang keluar dari komputerku?**
-J: Hanya yang kamu kirim ke otak cloud yang kamu pilih sendiri. Ollama, embedding, STT, TTS, skill, berkas — semuanya lokal.
-
-**T: Bisa menambah model Ollama sendiri?**
-J: Tinggal `ollama pull <model>` — otomatis muncul di semua dropdown.
-
-**T: AI menjawab tapi tidak ada yang dipelajari. Kenapa?**
-J: Ekstraktor menilai percakapan tidak memuat fakta layak simpan jangka panjang (misal basa-basi). Alasannya tampil di bawah jawaban.
-
-**T: "Otak" disimpan di mana?**
-J: `brain.db` (SQLite: catatan, vektor, mind map, skill, riwayat, berkas, debat) + repo Git `vaults/`. Backup = salin keduanya.
-
-**T: Bagaimana mereset pikiran tapi menyimpan skill?**
-J: Hapus `brain.db`, restart, klik **🔄 Sync** (vault) dan **🔄 Sync dari Git** (skill).
-
----
-
-## J. Auto-detect, profiles, backup & restore (sistem_tool)
-
-**Q: Ollama/LiteLLM/my systemd override already exist — will SIFO break them?**
-A: No. `python3 sistem_tool.py status` shows each component as `[SAME]` / `[DIFFERENT]` / `[MISSING]`. If all `[SAME]`, just run the app. If something `[DIFFERENT]`, you decide: keep it or align with a profile. `install.sh` runs the same check and defaults to **SAFE** (existing untouched). Before any write, an automatic backup is stored in `backup/<timestamp>/` with `manifest.json` (SHA-256) — restore with `python3 sistem_tool.py restore`. All output is bilingual: add `-b en` or `-b id`.
-
-**Q: Can I skip re-configuring every time?**
-A: Yes — profiles. `sifo-laptop-4gb` (reference: VULKAN, flash-attention, 262144 context, memory guards, 7-model LiteLLM failover) and `sifo-default` (generic GPU/CPU). Apply with `python3 sistem_tool.py terapkan --profil <name> --mode aman|pakai-profil|interaktif -b en`. Set `PROFIL=<name>` for `install.sh` too.
-
----
-
-## K. Service lifecycle, desktop shortcut & uninstaller (v7)
-
-- **`sifo-ctl.sh`** — `start | stop | restart | status | foreground | open`, bilingual + spinner. `stop` only stops what SIFO launched itself (flags `run/*.kita`); your own/systemd Ollama is never touched.
-- **Close web → everything stops** — use `bash sifo-ctl.sh foreground`, or the **⏻** button in the web header (`POST /api/shutdown/`, active only when `SIFO_ALLOW_SHUTDOWN=1`, which `sifo-ctl.sh` and the systemd units set automatically).
-- **Desktop shortcut** — `bash sifo-desktop.sh` installs the "SIFO Super Chat" menu entry + icon for KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, Budgie, with actions *Stop All Services* and *Service Status*. Remove: `--remove`. Check: `--status`.
-- **Uninstaller** — `bash uninstaller.sh` (or `--ya`) removes only SIFO: the two `sifo-*.service` units, shortcut + icons, then (after confirmation) the project folder. **Ollama & LiteLLM are kept.**
-- **Installer** — `bash install.sh` asks your language first (or `SIFO_LANG=en`/`SIFO_LANG=id`), is fully animated, and logs details to `install.log`.
-
----
-
-## J. Deteksi otomatis, profil, backup & restore (sistem_tool)
-
-**T: Ollama/LiteLLM/override systemd saya sudah ada — apakah SIFO akan merusaknya?**
-J: Tidak. `python3 sistem_tool.py status` menampilkan tiap komponen sebagai `[SAMA]` / `[BEDA]` / `[TIDAK ADA]`. Kalau semua `[SAMA]`, tinggal jalan. Kalau ada yang `[BEDA]`, kamu yang putuskan: pertahankan punyamu atau samakan dengan profil. `install.sh` menjalankan pemeriksaan yang sama dan default-nya **AMAN** (yang sudah ada tidak disentuh). Sebelum menulis apa pun, backup otomatis disimpan di `backup/<timestamp>/` dengan `manifest.json` (SHA-256) — pulihkan dengan `python3 sistem_tool.py restore`. Semua output dua bahasa: tambahkan `-b id` atau `-b en`.
-
-**T: Biar tidak atur dari awal terus?**
-J: Pakai profil. `sifo-laptop-4gb` (referensi: VULKAN, flash-attention, context 262144, guard memori, failover 7 model LiteLLM) dan `sifo-default` (GPU umum/CPU). Terapkan dengan `python3 sistem_tool.py terapkan --profil <nama> --mode aman|pakai-profil|interaktif -b id`. Untuk `install.sh`, set `PROFIL=<nama>`.
-
----
-
-## K. Siklus layanan, shortcut desktop & uninstaller (v7)
-
-- **`sifo-ctl.sh`** — `start | stop | restart | status | foreground | open`, dua bahasa + spinner. `stop` hanya menghentikan yang diluncurkan SIFO sendiri (tanda `run/*.kita`); Ollama milikmu/systemd tidak pernah disentuh.
-- **Web ditutup → semua mati** — pakai `bash sifo-ctl.sh foreground`, atau tombol **⏻** di header web (`POST /api/shutdown/`, hanya aktif saat `SIFO_ALLOW_SHUTDOWN=1`, yang di-set otomatis oleh `sifo-ctl.sh` dan unit systemd).
-- **Shortcut desktop** — `bash sifo-desktop.sh` memasang entri menu "SIFO Super Chat" + ikon untuk KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, Budgie, lengkap dengan aksi *Matikan Semua Layanan* dan *Status Layanan*. Hapus: `--remove`. Cek: `--status`.
-- **Uninstaller** — `bash uninstaller.sh` (atau `--ya`) menghapus hanya SIFO: dua unit `sifo-*.service`, shortcut + ikon, lalu (setelah konfirmasi) folder proyek. **Ollama & LiteLLM tetap aman.**
-- **Installer** — `bash install.sh` menanyakan bahasa lebih dulu (atau `SIFO_LANG=id`/`SIFO_LANG=en`), penuh animasi, dan mencatat detail ke `install.log`.
+API endpoints require an authenticated session and POST requests require CSRF protection. Use the current route list in [core_project/urls.py](core_project/urls.py) as the source of truth; do not assume older prototype endpoints or UI controls still exist.
