@@ -41,7 +41,7 @@ fi
 # Execution
 echo ""
 echo "[STEP 2] $M_DEPS"
-$SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev
+$SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev
 
 echo ""
 echo "[STEP 3] Ollama..."
