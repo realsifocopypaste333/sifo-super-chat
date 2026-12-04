@@ -88,6 +88,8 @@ if [ "$PURGE" -eq 1 ]; then
   ok "Backup dibuat: $ARCHIVE"
 fi
 
+# Remove only the dedicated shutdown privilege and helper installed by SIFO.
+$SUDO rm -f /etc/sudoers.d/sifo-system-stop /usr/local/sbin/sifo-system-stop
 for unit in sifo-super-chat.service sifo-litellm.service; do
   if $SUDO test -f "/etc/systemd/system/$unit"; then
     $SUDO systemctl disable --now "$unit" >/dev/null 2>&1 || true
