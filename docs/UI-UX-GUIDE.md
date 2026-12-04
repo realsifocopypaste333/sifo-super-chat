@@ -1,0 +1,78 @@
+# SIFO Super Chat — UI/UX Guide
+
+This guide describes the interface that exists in the current `ultimate-foundation` branch. It intentionally distinguishes shipped behavior from work that is still planned.
+
+## Product direction
+
+SIFO is a local-first AI workspace for GNU/Linux. The interface uses a desktop workspace pattern: a persistent top bar, grouped navigation, a scrollable page workspace, and a contextual settings drawer. On small screens the sidebar becomes an off-canvas navigation panel.
+
+## Visual system
+
+- **Surfaces:** layered background, surface, elevated surface and card surfaces.
+- **Typography:** system sans-serif stack with clear page titles, eyebrow labels, body text and subdued metadata.
+- **Shape:** consistent 10–16 px rounded controls/cards.
+- **Accent:** Violet by default; Blue, Emerald, Rose and Amber are available.
+- **Themes:** Dark and Light.
+- **Density:** Comfortable and Compact.
+- **Motion:** follows the operating-system preference by default; users can explicitly reduce motion.
+- **Layout:** desktop sidebar can collapse; mobile navigation becomes a drawer.
+
+The UI Customizer stores preferences in browser `localStorage`. These settings are local to the browser profile and are not synced to a Django account or other devices.
+
+## Main navigation
+
+| Destination | Current behavior |
+|---|---|
+| Chat AI | Text/file request, current-page in-memory context, model selector, microphone dictation and karaoke playback |
+| Overview | Knowledge counters, selected provider and recent Git activity |
+| Mind Map | Concept list and relation count; not yet a spatial graph canvas |
+| Debat Multi-AI | Participant selection, round count, progress polling, transcript and history |
+| Agent Skills | Browse and run skills; full visual authoring/editor is not yet implemented |
+| Knowledge & Files | List, upload, text preview and download shared files |
+| Terminal | Staff-only command UI; server policy is controlled by `CLI_MODE` |
+| Ollama Model Center | Ollama status, model listing, details, pull, select and delete |
+| Voice Studio | Voice-service status and standalone TTS generation/playback |
+| Pengaturan | UI preferences, custom OpenAI-compatible endpoint setup and Django Admin link |
+
+## Interaction and keyboard behavior
+
+- **Chat:** Enter sends; Shift+Enter inserts a newline. The composer grows up to its configured height.
+- **Navigation:** the top-left button collapses the desktop sidebar or opens/closes mobile navigation.
+- **Customizer:** open from the top bar or Settings; Escape closes it; Tab and Shift+Tab stay inside the drawer; focus returns to the trigger after closing.
+- **Voice:** the top-bar ID/EN selector controls dictation and karaoke speech language. It does not translate the UI.
+- **Model selection:** changing the model updates the global provider/model setting. It is not a private per-user preference.
+- **Privileged actions:** staff-only controls are disabled or hidden for ordinary authenticated users. Backend authorization remains authoritative.
+
+## Accessibility baseline
+
+- Semantic buttons, labels, navigation landmarks and page headings.
+- Visible keyboard focus indicators.
+- Live status regions for asynchronous actions.
+- Accessible names on icon-only controls.
+- Customizer dialog semantics, inert background state, Escape close and focus containment.
+- Reduced-motion preference and responsive mobile navigation.
+
+This is a baseline, not a formal WCAG conformance claim. Screen-reader testing, color-contrast measurements and full keyboard-only browser testing remain release tasks.
+
+## Known UX gaps (not represented as finished)
+
+1. **Conversation management:** chat messages are held in browser memory for the active page session. There is no persistent per-user conversation list, search, rename, archive or delete.
+2. **Markdown rendering:** chat content is rendered as text, not a complete safe Markdown renderer with code highlighting, tables and copy-code controls.
+3. **Mind Map visualization:** the current page renders concept rows and counts, not an interactive spatial node/edge graph.
+4. **Skills authoring:** API capabilities exist, but the UI is currently a browser/runner rather than a full create/edit/version editor.
+5. **Provider catalog:** one custom OpenAI-compatible endpoint can be configured at a time. Multiple named endpoint profiles, per-endpoint model discovery, edit/delete and custom-provider failover are not implemented.
+6. **Interface translation:** most UI labels are Indonesian. The ID/EN selector controls voice language only; a complete English interface pack is not shipped.
+7. **Live status:** service health and model pull status refresh when the relevant page is loaded or refreshed; there is no global real-time system-health center.
+8. **Browser verification:** automated JavaScript syntax checks do not replace browser visual, responsive, keyboard, screen-reader and end-to-end tests.
+
+## Recommended next UX milestones
+
+- Add persistent, owner-scoped conversations before building a conversation history sidebar.
+- Add safe Markdown rendering and accessible code blocks.
+- Build a real graph visualization with keyboard-accessible node details and list fallback.
+- Add a complete skill editor with validation, diff preview and run history.
+- Replace the single custom provider slot with a multi-endpoint catalog and explicit test/activate controls.
+- Add a complete translation dictionary and language switch for all interface strings.
+- Add browser automation for desktop/mobile flows and accessibility checks.
+
+Do not claim a gap above is complete until its implementation and tests are merged.
