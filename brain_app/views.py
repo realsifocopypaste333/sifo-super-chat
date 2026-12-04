@@ -96,23 +96,6 @@ def api_chat_history(request):
     ]})
 
 
-@require_POST
-@_authenticated_api_required
-def api_chat_conversation_create(request):
-    """Buat sesi chat kosong; sesi selalu terikat pada akun pemiliknya."""
-    conversation_id = uuid.uuid4().hex
-    db = get_db()
-    try:
-        db.execute(
-            "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
-            (conversation_id, request.user.id, "Percakapan baru"),
-        )
-        db.commit()
-    finally:
-        db.close()
-    return JsonResponse({"id": conversation_id, "title": "Percakapan baru"})
-
-
 @require_GET
 @_authenticated_api_required
 def api_chat_conversation_detail(request, conversation_id):
@@ -785,15 +768,30 @@ def api_stats(request):
 @require_POST
 @_authenticated_api_required
 def api_chat_upload(request):
-    """Terima pesan + file opsional, lalu teruskan riwayat terstruktur ke chat engine."""
+    """Proses pesan chat dan simpan transkrip secara terpisah dari Knowledge Base."""
     pesan = (request.POST.get("message") or "").strip()
     original_message = pesan
     conversation_id = (request.POST.get("conversation_id") or "").strip()
+    is_new_conversation = not bool(conversation_id)
     berkas = request.FILES.get("file")
     if not pesan and not berkas:
         return _bad("Pesan atau berkas wajib diisi.")
     if len(pesan) > 20000:
         return _bad("Pesan terlalu panjang (maksimum 20.000 karakter).", status=413)
+
+    if conversation_id:
+        db = get_db()
+        try:
+            owned = db.execute(
+                "SELECT id FROM chat_sessions WHERE id=? AND owner_id=?",
+                (conversation_id, request.user.id),
+            ).fetchone()
+            if not owned:
+                return _bad("Percakapan tidak ditemukan.", status=404)
+        finally:
+            db.close()
+    else:
+        conversation_id = uuid.uuid4().hex
 
     if berkas:
         if berkas.size > media_engine.MAX_UPLOAD:
@@ -816,25 +814,6 @@ def api_chat_upload(request):
                and m.get("role") in {"user", "assistant"}
                and isinstance(m.get("content"), str) and m.get("content")][:6]
 
-    db = get_db()
-    try:
-        if conversation_id:
-            owned = db.execute(
-                "SELECT id FROM chat_sessions WHERE id=? AND owner_id=?",
-                (conversation_id, request.user.id),
-            ).fetchone()
-            if not owned:
-                return _bad("Percakapan tidak ditemukan.", status=404)
-        else:
-            conversation_id = uuid.uuid4().hex
-            db.execute(
-                "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
-                (conversation_id, request.user.id, "Percakapan baru"),
-            )
-            db.commit()
-    finally:
-        db.close()
-
     try:
         hasil = proses_chat_ai(pesan, riwayat)
     except Exception as exc:
@@ -846,6 +825,11 @@ def api_chat_upload(request):
     stored_user_message = original_message or (f"Lampiran: {berkas.name}" if berkas else "")
     db = get_db()
     try:
+        if is_new_conversation:
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
+                (conversation_id, request.user.id, "Percakapan baru"),
+            )
         db.execute(
             """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
                VALUES(?, 'user', ?, ?)""",
@@ -860,7 +844,7 @@ def api_chat_upload(request):
             (conversation_id, request.user.id),
         ).fetchone()
         if title_row and title_row[0] == "Percakapan baru":
-            title = (stored_user_message or "Percakapan dengan lampiran").replace("\\n", " ").strip()[:72]
+            title = (stored_user_message or "Percakapan dengan lampiran").replace("\n", " ").strip()[:72]
             db.execute(
                 "UPDATE chat_sessions SET title=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
                 (title or "Percakapan baru", conversation_id, request.user.id),
