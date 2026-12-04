@@ -271,14 +271,22 @@ done
 # one fixed helper only; no arbitrary systemctl command is granted.
 $SUDO install -o root -g root -m 0755 "$DIR/sifo-system-stop.sh" /usr/local/sbin/sifo-system-stop
 SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"
-printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/sifo-system-stop\\n' "$RUN_USER" | $SUDO tee "$SUDOERS_FILE" >/dev/null
-$SUDO chmod 0440 "$SUDOERS_FILE"
-if command -v visudo >/dev/null 2>&1; then
-  $SUDO visudo -cf "$SUDOERS_FILE" >/dev/null
-else
+if ! command -v visudo >/dev/null 2>&1; then
   echo "visudo tidak tersedia; tidak dapat memvalidasi aturan sudoers." >&2
   exit 1
 fi
+SUDOERS_TMP="$(mktemp)"
+trap 'rm -f "$SUDOERS_TMP"' EXIT
+printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/sifo-system-stop\n' "$RUN_USER" > "$SUDOERS_TMP"
+chmod 0440 "$SUDOERS_TMP"
+# Validate the candidate before replacing any working sudoers configuration.
+if ! $SUDO visudo -cf "$SUDOERS_TMP" >/dev/null; then
+  echo "Aturan sudoers SIFO tidak valid; konfigurasi sebelumnya dipertahankan." >&2
+  exit 1
+fi
+$SUDO install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"
+rm -f "$SUDOERS_TMP"
+trap - EXIT
 
 # Create Clean Services
 $SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
