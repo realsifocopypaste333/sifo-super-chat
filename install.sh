@@ -127,7 +127,7 @@ lines = [line for line in env_path.read_text(encoding="utf-8").splitlines()
 lines += [f"{key}={values[key]}" for key in (
     "DJANGO_ALLOWED_HOSTS","DJANGO_CSRF_TRUSTED_ORIGINS","DJANGO_DEBUG","DJANGO_SECRET_KEY"
 )]
-env_path.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+env_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
 print("LAN host allowlist and persistent Django secret configured.")
 PYLAN
 chmod 600 .env
