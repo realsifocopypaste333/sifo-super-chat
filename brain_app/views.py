@@ -11,8 +11,9 @@ import threading
 
 from django.shortcuts import render
 from django.http import HttpResponse, JsonResponse
-from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST
+from django.utils.http import content_disposition_header
 
 from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
@@ -25,6 +26,7 @@ from . import media as media_engine
 from . import debat as debat_engine
 
 
+@ensure_csrf_cookie
 def index(request):
     return render(request, "brain_app/index.html")
 
@@ -42,16 +44,26 @@ def _json_body(request):
 
 
 @require_POST
-@csrf_exempt
 def api_chat(request):
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
-    pesan = (data.get("message") or "").strip()
-    if not pesan:
+    pesan = data.get("message")
+    if not isinstance(pesan, str) or not pesan.strip():
         return _bad("Pesan tidak boleh kosong.")
-    riwayat = data.get("riwayat") if isinstance(data.get("riwayat"), list) else None
-    hasil = proses_chat_ai(pesan, riwayat)
+    pesan = pesan.strip()
+    if len(pesan) > 20000:
+        return _bad("Pesan terlalu panjang (maksimum 20.000 karakter).", status=413)
+    riwayat = data.get("riwayat", [])
+    if not isinstance(riwayat, list):
+        return _bad("Riwayat chat harus berupa array.")
+    riwayat = [m for m in riwayat[-6:] if isinstance(m, dict)
+               and m.get("role") in {"user", "assistant"}
+               and isinstance(m.get("content"), str) and m.get("content")][:6]
+    try:
+        hasil = proses_chat_ai(pesan, riwayat)
+    except Exception as exc:
+        return _bad(f"Chat gagal diproses: {exc}", status=502)
     return JsonResponse(hasil)
 
 
@@ -84,25 +96,32 @@ def api_peta(request):
 
 
 @require_POST
-@csrf_exempt
 def api_sync(request):
     try:
         hasil = sinkronkan_semua_repo_git()
+        hasil["skills_synced"] = skill_engine.sinkronkan_skills_dari_git()
+        hasil["files_synced"] = media_engine.sinkronkan_berkas_dari_git()
+        from .services import commit_sqlite_dan_mindmap_ke_git
+        hasil["final_snapshot_committed"] = commit_sqlite_dan_mindmap_ke_git(
+            "Reconcile all Git vaults into SQLite"
+        )
     except Exception as e:
         return _bad(f"Sync gagal: {e}", status=500)
     return JsonResponse(hasil)
 
 
 @require_POST
-@csrf_exempt
 def api_tambah(request):
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
-    judul = (data.get("judul") or "").strip()
-    isi = (data.get("isi") or "").strip()
-    if not judul or not isi:
+    judul = data.get("judul")
+    isi = data.get("isi")
+    if not isinstance(judul, str) or not isinstance(isi, str) or not judul.strip() or not isi.strip():
         return _bad("Judul dan isi wajib diisi.")
+    judul, isi = judul.strip(), isi.strip()
+    if len(judul) > 120 or len(isi) > 100000:
+        return _bad("Judul maksimal 120 karakter dan isi maksimal 100.000 karakter.", status=413)
     repo = safe_repo_name(data.get("repo"))
     try:
         simpan_markdown_ke_repo(repo, judul, isi)
@@ -151,7 +170,6 @@ def api_catatan(request):
     })
 
 
-@csrf_exempt
 def api_konfig(request):
     if request.method == "POST":
         data = _json_body(request)
@@ -167,6 +185,32 @@ def api_konfig(request):
     return JsonResponse({"aktif": {"provider": provider, "model": model}, "providers": daftar_provider()})
 
 
+@require_GET
+def api_models(request):
+    """Daftar provider/model untuk dropdown UI."""
+    provider, model = konfig_aktif()
+    return JsonResponse({
+        "active": {"provider": provider, "model": model},
+        "providers": daftar_provider(),
+    })
+
+
+@require_POST
+def api_set_model(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    provider = str(data.get("provider", "")).strip()
+    model = str(data.get("model", "")).strip()
+    if not provider or not model:
+        return _bad("Provider dan model wajib diisi.")
+    try:
+        active = simpan_konfig(provider, model)
+    except ValueError as exc:
+        return _bad(str(exc))
+    return JsonResponse({"status": "ok", "active": active})
+
+
 # ===================== SKILLS & ORKESTRASI =====================
 
 @require_GET
@@ -179,7 +223,6 @@ def api_skill(request):
 
 
 @require_POST
-@csrf_exempt
 def api_skill_simpan(request):
     data = _json_body(request)
     if data is None:
@@ -195,7 +238,6 @@ def api_skill_simpan(request):
 
 
 @require_POST
-@csrf_exempt
 def api_skill_hapus(request):
     data = _json_body(request)
     if data is None or not (data.get("nama") or "").strip():
@@ -205,7 +247,6 @@ def api_skill_hapus(request):
 
 
 @require_POST
-@csrf_exempt
 def api_skill_run(request):
     data = _json_body(request)
     if data is None or not (data.get("nama") or "").strip():
@@ -215,10 +256,11 @@ def api_skill_run(request):
 
 
 @require_POST
-@csrf_exempt
 def api_skill_sync(request):
     total = skill_engine.sinkronkan_skills_dari_git()
-    return JsonResponse({"status": "ok", "total": total})
+    from .services import commit_sqlite_dan_mindmap_ke_git
+    snapshot = commit_sqlite_dan_mindmap_ke_git("Snapshot setelah sinkronisasi skills")
+    return JsonResponse({"status": "ok", "total": total, "snapshot_committed": snapshot})
 
 
 @require_GET
@@ -227,7 +269,6 @@ def api_skill_log(request):
 
 
 @require_POST
-@csrf_exempt
 def api_skill_contoh(request):
     total = skill_engine.buat_skill_contoh()
     return JsonResponse({"status": "ok", "total": total})
@@ -241,7 +282,6 @@ def api_debat_otak(request):
 
 
 @require_POST
-@csrf_exempt
 def api_debat_mulai(request):
     data = _json_body(request)
     if data is None:
@@ -269,7 +309,6 @@ def api_debat_riwayat(request):
 # ===================== KARAOKE TTS =====================
 
 @require_POST
-@csrf_exempt
 def api_suara_karaoke(request):
     data = _json_body(request)
     if data is None or not (data.get("teks") or "").strip():
@@ -291,7 +330,6 @@ def api_suara_karaoke(request):
 # ===================== TERMINAL CLI =====================
 
 @require_POST
-@csrf_exempt
 def api_cli(request):
     data = _json_body(request)
     if data is None:
@@ -307,13 +345,14 @@ def api_file(request):
 
 
 @require_POST
-@csrf_exempt
 def api_file_upload(request):
     berkas = request.FILES.get("file")
     if not berkas:
         return _bad("Tidak ada berkas yang diunggah (field 'file').")
+    if berkas.size > media_engine.MAX_UPLOAD:
+        return _bad(f"Berkas melebihi batas {media_engine.MAX_UPLOAD // (1024 * 1024)} MB.", status=413)
     try:
-        hasil = media_engine.simpan_file(berkas.name, berkas.read())
+        hasil = media_engine.simpan_file(berkas.name, berkas.read(media_engine.MAX_UPLOAD + 1))
     except ValueError as e:
         return _bad(str(e))
     return JsonResponse({"status": "ok", **hasil})
@@ -330,7 +369,7 @@ def api_file_download(request):
         return _bad("Berkas tidak ditemukan.", status=404)
     nama, konten = hasil
     resp = HttpResponse(konten, content_type="application/octet-stream")
-    resp["Content-Disposition"] = f'attachment; filename="{nama}"'
+    resp["Content-Disposition"] = content_disposition_header(True, nama)
     return resp
 
 
@@ -347,7 +386,6 @@ def api_file_preview(request):
 
 
 @require_POST
-@csrf_exempt
 def api_file_hapus(request):
     data = _json_body(request)
     if data is None or not str(data.get("id", "")).strip().isdigit():
@@ -364,7 +402,6 @@ def api_suara_status(request):
 
 
 @require_POST
-@csrf_exempt
 def api_suara_tts(request):
     data = _json_body(request)
     if data is None or not (data.get("teks") or "").strip():
@@ -381,13 +418,14 @@ def api_suara_tts(request):
 
 
 @require_POST
-@csrf_exempt
 def api_suara_stt(request):
     audio = request.FILES.get("audio")
     if not audio:
         return _bad("Tidak ada audio yang diunggah (field 'audio').")
+    if audio.size > 50 * 1024 * 1024:
+        return _bad("Audio melebihi batas 50 MB.", status=413)
     try:
-        hasil = media_engine.stt_dari_audio(audio.read(), request.POST.get("bahasa", "id"))
+        hasil = media_engine.stt_dari_audio(audio.read(50 * 1024 * 1024 + 1), request.POST.get("bahasa", "id"))
     except RuntimeError as e:
         return _bad(str(e), status=503)
     except ValueError as e:
@@ -395,7 +433,6 @@ def api_suara_stt(request):
     return JsonResponse(hasil)
 
 
-@csrf_exempt
 @require_POST
 def api_shutdown(request):
     """(bilingual) Matikan semua layanan SIFO lewat sifo-ctl.sh stop.
@@ -416,7 +453,11 @@ def api_shutdown(request):
         os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "sifo-ctl.sh"
     )
     try:
-        subprocess.run(["bash", ctl, "stop"], capture_output=True, timeout=60)
+        result = subprocess.run(["bash", ctl, "stop"], capture_output=True, text=True,
+                                timeout=60, check=False)
+        if result.returncode != 0:
+            detail = (result.stderr or result.stdout or "unknown error").strip()
+            return JsonResponse({"ok": False, "detail": f"sifo-ctl.sh gagal: {detail}"}, status=500)
     except Exception as exc:
         return JsonResponse(
             {
@@ -455,61 +496,40 @@ def api_stats(request):
         db.close()
     return JsonResponse({"catatan": catatan, "relasi": relasi, "repos": repos})
 
-import base64
-from django.conf import settings
-
 @require_POST
-@csrf_exempt
 def api_chat_upload(request):
-    pesan = request.POST.get("message", "")
+    """Terima pesan + file opsional, lalu teruskan riwayat terstruktur ke chat engine."""
+    pesan = (request.POST.get("message") or "").strip()
     berkas = request.FILES.get("file")
+    if not pesan and not berkas:
+        return _bad("Pesan atau berkas wajib diisi.")
+    if len(pesan) > 20000:
+        return _bad("Pesan terlalu panjang (maksimum 20.000 karakter).", status=413)
+
     if berkas:
-        from .media import simpan_file
+        if berkas.size > media_engine.MAX_UPLOAD:
+            return _bad(f"Berkas melebihi batas {media_engine.MAX_UPLOAD // (1024 * 1024)} MB.", status=413)
         try:
-            hasil = simpan_file(berkas.name, berkas.read())
-            pesan += f"\n[SYSTEM: File '{berkas.name}' berhasil diunggah ke vaults.]"
-        except Exception as e:
-            pesan += f"\n[SYSTEM: Gagal upload file: {e}]"
-    
-    riwayat = request.POST.get("riwayat")
-    from .services import proses_chat_ai
-    hasil = proses_chat_ai(pesan, riwayat)
+            hasil_upload = media_engine.simpan_file(berkas.name, berkas.read(media_engine.MAX_UPLOAD + 1))
+            konteks = media_engine.konteks_file_untuk_chat(hasil_upload["nama"])
+            pesan = f"{pesan}\n\n{konteks}".strip()
+        except (ValueError, OSError) as exc:
+            return _bad(f"Upload gagal: {exc}")
+
+    raw_history = request.POST.get("riwayat", "[]")
+    try:
+        riwayat = json.loads(raw_history) if raw_history else []
+    except json.JSONDecodeError:
+        return _bad("Format riwayat chat tidak valid.")
+    if not isinstance(riwayat, list):
+        return _bad("Riwayat chat harus berupa array.")
+    riwayat = [m for m in riwayat[-6:] if isinstance(m, dict)
+               and m.get("role") in {"user", "assistant"}
+               and isinstance(m.get("content"), str) and m.get("content")][:6]
+
+    try:
+        hasil = proses_chat_ai(pesan, riwayat)
+    except Exception as exc:
+        return _bad(f"Chat gagal diproses: {exc}", status=502)
     return JsonResponse(hasil)
 
-@require_POST
-@csrf_exempt
-def api_suara_karaoke(request):
-    data = _json_body(request)
-    if not data or not (data.get("teks") or "").strip(): return _bad("Teks kosong.")
-    try:
-        wav_bytes, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"))
-        return JsonResponse({"audio_b64": base64.b64encode(wav_bytes).decode(), "timeline": timeline})
-    except Exception as e: return _bad(str(e), status=503)
-
-import base64, mimetypes
-from django.conf import settings
-
-@require_POST
-@csrf_exempt
-def api_chat_upload(request):
-    pesan = request.POST.get("message", "")
-    berkas = request.FILES.get("file")
-    if berkas:
-        from .media import simpan_file
-        try:
-            hasil = simpan_file(berkas.name, berkas.read())
-            konteks = f"\n[SYSTEM: File '{berkas.name}' uploaded.]"
-            pesan = f"{pesan} {konteks}" if pesan else konteks
-        except: pass
-    from .services import proses_chat_ai
-    return JsonResponse(proses_chat_ai(pesan, request.POST.get("riwayat")))
-
-@require_POST
-@csrf_exempt
-def api_suara_karaoke(request):
-    data = _json_body(request)
-    if not data: return _bad("Error")
-    try:
-        wav, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"))
-        return JsonResponse({"audio_b64": base64.b64encode(wav).decode(), "timeline": timeline})
-    except: return _bad("TTS Error", 503)

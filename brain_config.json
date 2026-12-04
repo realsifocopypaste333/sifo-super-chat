@@ -1,1 +1,1 @@
-{"provider": "ollama", "model": "lfm3-nothink:latest"}
+{"provider": "litellm", "model": "lfm3-nothink"}

@@ -1,4 +1,0 @@
-
-
-### Jahil
-coba path traversal

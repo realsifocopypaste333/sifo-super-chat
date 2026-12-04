@@ -1,6 +1,13 @@
 #!/bin/bash
 set -e
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
+RUN_GROUP="$(id -gn "$RUN_USER" 2>/dev/null || id -gn)"
+SUDO=""
+[ "$(id -u)" -eq 0 ] || SUDO="sudo"
+run_as_app_user() {
+  if [ "$(id -un)" = "$RUN_USER" ]; then "$@"; else sudo -u "$RUN_USER" -- "$@"; fi
+}
 cd "$DIR"
 
 echo "🦉 SIFO SUPER CHAT - SMART INSTALLER (Anti-Zombie Edition)"
@@ -34,7 +41,7 @@ fi
 # Execution
 echo ""
 echo "[STEP 2] $M_DEPS"
-sudo apt update && sudo apt install -y python3-venv python3-pip git curl libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev
+$SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev
 
 echo ""
 echo "[STEP 3] Ollama..."
@@ -42,13 +49,65 @@ if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh;
 
 echo ""
 echo "[STEP 4] Config Aman..."
-python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode aman -b $LC
+python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode aman -b "$LC"
+
+# Keep private runtime configuration outside Git. Never overwrite an existing .env.
+if [ ! -f .env ]; then
+  cp .env.example .env
+  chmod 600 .env
+fi
+if [ "$(id -un)" != "$RUN_USER" ]; then chown "$RUN_USER:$RUN_GROUP" .env; fi
+chmod 600 .env
+mkdir -p vaults models run
+if [ "$(id -un)" != "$RUN_USER" ]; then
+  chown "$RUN_USER:$RUN_GROUP" "$DIR"
+  chown "$RUN_USER:$RUN_GROUP" .env brain_config.json
+  chown -R "$RUN_USER:$RUN_GROUP" vaults models run
+fi
+# The local LiteLLM proxy must require a private key; use the same key in the
+# Django provider and LiteLLM master-key configuration.
+if ! grep -q '^LITELLM_API_KEY=.' .env; then
+  LITELLM_KEY="sk-sifo-$(python3 -c 'import secrets; print(secrets.token_urlsafe(36))')"
+  if grep -q '^LITELLM_API_KEY=' .env; then
+    sed -i "s|^LITELLM_API_KEY=.*|LITELLM_API_KEY=$LITELLM_KEY|" .env
+  else
+    printf '\nLITELLM_API_KEY=%s\n' "$LITELLM_KEY" >> .env
+  fi
+  chmod 600 .env
+fi
 
 echo ""
 echo "[STEP 5] Python Env..."
 if [ "$SKIP_VENV" = "n" ]; then rm -rf venv; python3 -m venv venv; fi
 source venv/bin/activate
 pip install --upgrade pip && pip install -r requirements.txt
+
+# Optional offline voice assets; Whisper small is a large download.
+read -r -p "Unduh model suara offline Piper ID/EN + Whisper small (~500 MB)? [y/N] " DL_VOICE || DL_VOICE="n"
+if [[ "$DL_VOICE" =~ ^[Yy]$ ]]; then
+  run_as_app_user "$DIR/venv/bin/python3" - <<'PYVOICE' || echo "Unduhan voice gagal; TTS/STT dapat dipasang ulang nanti."
+import os
+from huggingface_hub import hf_hub_download, snapshot_download
+root = os.path.join(os.getcwd(), "models")
+os.makedirs(root, exist_ok=True)
+assets = [
+    ("rhasspy/piper-voices", "id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx", "id_ID-news_tts-medium.onnx"),
+    ("rhasspy/piper-voices", "id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx.json", "id_ID-news_tts-medium.onnx.json"),
+    ("rhasspy/piper-voices", "en/en_US/lessac/medium/en_US-lessac-medium.onnx", "en_US-lessac-medium.onnx"),
+    ("rhasspy/piper-voices", "en/en_US/lessac/medium/en_US-lessac-medium.onnx.json", "en_US-lessac-medium.onnx.json"),
+]
+for repo, filename, target in assets:
+    destination = os.path.join(root, target)
+    if not os.path.exists(destination):
+        cached = hf_hub_download(repo_id=repo, filename=filename)
+        import shutil
+        shutil.copy2(cached, destination)
+whisper = os.path.join(root, "faster-whisper-small")
+if not os.path.exists(os.path.join(whisper, "model.bin")):
+    snapshot_download(repo_id="Systran/faster-whisper-small", local_dir=whisper)
+print("Voice assets ready")
+PYVOICE
+fi
 
 echo ""
 echo "[STEP 6] Voice Models..."
@@ -79,24 +138,47 @@ fi
 echo ""
 echo "[FINAL] Cleaning Zombies & Starting Services..."
 # Kill old processes brutally
-sudo fuser -k 7779/tcp 2>/dev/null || true
-sudo systemctl stop sifo-super-chat sifo-litellm ollama 2>/dev/null || true
+$SUDO fuser -k 7779/tcp 2>/dev/null || true
+$SUDO systemctl stop sifo-super-chat sifo-litellm ollama 2>/dev/null || true
 sleep 2
 
 # Create Clean Services
-sudo tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
+$SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
+[Unit]
+Description=SIFO LiteLLM Proxy
+After=network.target ollama.service
+Wants=ollama.service
+
+[Service]
+Type=simple
+User=$RUN_USER
+Group=$RUN_GROUP
+WorkingDirectory=$DIR
+EnvironmentFile=-$DIR/.env
+ExecStart=$DIR/venv/bin/litellm --config $DIR/deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
+SEOF
+
+$SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
 After=network.target ollama.service sifo-litellm.service
 Requires=ollama.service sifo-litellm.service
-StopWhenUnneeded=yes
 
 [Service]
 Type=simple
-User=$USER
+User=$RUN_USER
+Group=$RUN_GROUP
 WorkingDirectory=$DIR
-ExecStart=$DIR/venv/bin/python3 manage.py runserver 127.0.0.1:7779
+EnvironmentFile=-$DIR/.env
+Environment=SIFO_ALLOW_SHUTDOWN=1
+ExecStart=$DIR/venv/bin/python3 $DIR/manage.py runserver 127.0.0.1:7779 --noreload
 Restart=on-failure
+RestartSec=5
 StandardOutput=journal
 StandardError=journal
 
@@ -104,11 +186,33 @@ StandardError=journal
 WantedBy=multi-user.target
 SEOF
 
-sudo systemctl daemon-reload
-sudo systemctl enable --now sifo-super-chat ollama
+$SUDO systemctl daemon-reload
+$SUDO systemctl enable ollama sifo-litellm sifo-super-chat
+$SUDO systemctl restart ollama
+sleep 3
+# Embedding model is mandatory for the Git/SQLite semantic memory pipeline.
+run_as_app_user ollama pull nomic-embed-text || { echo "GAGAL mengunduh nomic-embed-text; vector memory belum siap."; }
+# Pull the currently selected local model if configured; failure does not block web startup.
+SELECTED_MODEL="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("model", ""))' 2>/dev/null || true)"
+if [ -n "$SELECTED_MODEL" ]; then run_as_app_user ollama pull "$SELECTED_MODEL" || true; fi
+
+# Initialize Django and SIFO's raw SQLite/Git storage as the service account.
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" migrate --noinput
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print('skill contoh:', buat_skill_contoh())"
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator check
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
+
+$SUDO systemctl restart sifo-litellm
+$SUDO systemctl restart sifo-super-chat
+sleep 3
+if ! curl -fsS http://127.0.0.1:7779/ >/dev/null; then
+  echo "Web UI belum merespons. Periksa: $SUDO journalctl -u sifo-super-chat -n 100 --no-pager"
+else
+  echo "SIFO Web UI merespons di http://127.0.0.1:7779"
+fi
 
 # Shortcut
-sudo tee /usr/share/applications/sifo-super-chat.desktop > /dev/null <<DEOF
+$SUDO tee /usr/share/applications/sifo-super-chat.desktop > /dev/null <<DEOF
 [Desktop Entry]
 Type=Application
 Name=SIFO Super Chat
@@ -121,5 +225,5 @@ DEOF
 echo "=========================================================="
 echo "🎉 $M_DONE"
 echo "Access: http://127.0.0.1:7779"
-echo "To stop everything safely: sudo systemctl stop sifo-super-chat"
+echo "To stop everything safely: $SUDO systemctl stop sifo-super-chat"
 echo "=========================================================="

@@ -1,10 +1,14 @@
-# Peta Pikiran Otomatis AI (Self-Evolving Mind Map)
+# Peta Pikiran Otomatis AI
 
 ```mermaid
 mindmap
   root((Otak AI))
+    Hikaru Utada
+      adalah :: Penyanyi, penulis lagu, producer [skor:1]
+    RAG
+      adalah :: Groq [skor:1]
     proyek-alpha
-      terkait :: RAG [skor:2]
+      terkait :: RAG [skor:1]
     proyek-alpha
-      terkait :: alpha [skor:2]
+      terkait :: alpha [skor:1]
 ```

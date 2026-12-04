@@ -1,0 +1,101 @@
+# -*- coding: utf-8 -*-
+"""Operational commands for SIFO's Git + SQLite memory orchestrator."""
+import json
+
+from django.core.management.base import BaseCommand, CommandError
+
+from brain_app import media, skills
+from brain_app.services import (
+    CORE_BRAIN_REPO,
+    commit_sqlite_dan_mindmap_ke_git,
+    get_db,
+    pulihkan_sqlite_dari_git_snapshot,
+    rebuild_search_indexes,
+    rebuild_vector_dimension,
+    sinkronkan_semua_repo_git,
+)
+from brain_app.orchestrator import run_git, ensure_repo
+from pathlib import Path
+import os
+
+
+class Command(BaseCommand):
+    help = "Audit, sync, snapshot, restore, and rebuild SIFO Git/SQLite memory."
+
+    def add_arguments(self, parser):
+        parser.add_argument(
+            "action",
+            choices=("check", "status", "sync", "snapshot", "restore", "rebuild-index", "rebuild-vector-dimension"),
+        )
+        parser.add_argument("--yes", action="store_true", help="Confirm destructive restore operation.")
+
+    def handle(self, *args, **opts):
+        action = opts["action"]
+        if action == "check":
+            self.check_system()
+        elif action == "status":
+            self.show_status()
+        elif action == "sync":
+            result = sinkronkan_semua_repo_git()
+            result["skills_synced"] = skills.sinkronkan_skills_dari_git()
+            result["files_synced"] = media.sinkronkan_berkas_dari_git()
+            result["final_snapshot_committed"] = commit_sqlite_dan_mindmap_ke_git(
+                "Reconcile Git vaults into SQLite"
+            )
+            self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))
+        elif action == "snapshot":
+            changed = commit_sqlite_dan_mindmap_ke_git("Manual SIFO snapshot")
+            self.stdout.write(self.style.SUCCESS("Snapshot Git dibuat.") if changed else "Snapshot tidak berubah.")
+        elif action == "restore":
+            if not opts["yes"]:
+                raise CommandError("Restore menimpa database aktif. Ulangi dengan --yes setelah membuat backup.")
+            result = pulihkan_sqlite_dari_git_snapshot()
+            self.stdout.write(self.style.SUCCESS(json.dumps(result, ensure_ascii=False)))
+        elif action == "rebuild-index":
+            result = rebuild_search_indexes(rebuild_vectors=True)
+            self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))
+        elif action == "rebuild-vector-dimension":
+            result = rebuild_vector_dimension()
+            self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))
+
+    def check_system(self):
+        errors = []
+        db = None
+        try:
+            db = get_db()
+            integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                errors.append(f"SQLite integrity_check: {integrity}")
+            db.execute("SELECT rowid FROM fts_catatan LIMIT 1").fetchall()
+            db.execute("SELECT rowid FROM memori LIMIT 1").fetchall()
+        except Exception as exc:
+            errors.append(f"SQLite/FTS5/sqlite-vec: {exc}")
+        finally:
+            if db:
+                db.close()
+        try:
+            ensure_repo(CORE_BRAIN_REPO)
+            vault_root = Path(CORE_BRAIN_REPO).parent
+            for child in vault_root.iterdir():
+                if child.is_dir() and (child / ".git").exists():
+                    run_git(child, "fsck", "--full", "--no-reflogs")
+        except Exception as exc:
+            errors.append(f"Git vault integrity: {exc}")
+        if errors:
+            raise CommandError("\n".join(errors))
+        self.stdout.write(self.style.SUCCESS("SQLite integrity, FTS5, sqlite-vec, dan Git core-brain: OK"))
+
+    def show_status(self):
+        db = get_db()
+        try:
+            result = {}
+            for table in ("catatan", "mind_map", "skills", "skill_runs", "berkas", "debat"):
+                result[table] = db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+            result["sqlite_integrity"] = db.execute("PRAGMA integrity_check").fetchone()[0]
+            result["fts_rows"] = db.execute("SELECT COUNT(*) FROM fts_catatan").fetchone()[0]
+            result["vector_rows"] = db.execute("SELECT COUNT(*) FROM memori").fetchone()[0]
+        finally:
+            db.close()
+        git = run_git(CORE_BRAIN_REPO, "log", "-1", "--format=%h %s", check=False)
+        result["last_core_brain_commit"] = git.stdout.strip() if git.returncode == 0 else "belum ada commit"
+        self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))

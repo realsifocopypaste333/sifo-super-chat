@@ -80,4 +80,5 @@ litellm_settings:
   keep_alive_timeout: 600
 
 general_settings:
-  dangerously_permit_weak_or_unset_master_key: true
+  # Same private key is loaded from .env by both the proxy and Django provider.
+  master_key: os.environ/LITELLM_API_KEY

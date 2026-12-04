@@ -26,6 +26,14 @@
 set -u
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$DIR"
+# Load private settings for manually launched LiteLLM and Django processes.
+if [ -f "$DIR/.env" ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . "$DIR/.env"
+  set +a
+fi
 PORT_WEB="${PORT_WEB:-7779}"
 PORT_LITELLM="${PORT_LITELLM:-4000}"
 PORT_OLLAMA="${PORT_OLLAMA:-11434}"

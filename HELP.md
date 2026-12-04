@@ -69,7 +69,7 @@
 ## G. Terminal tab (⌨️)
 
 - Type any GNU/Linux command, Enter. `[ok]` / `[gagal]` / `[blocked]` status is shown per command.
-- Default mode `restricted` blocks destructive commands. To change: edit `.env` → `CLI_MODE=open|off` → restart.
+- Default `restricted` mode permits only a small single-command allowlist; shell operators and arbitrary file reads are blocked. To change: edit `.env` → `CLI_MODE=open|off` → restart.
 - Every command is stored in the run history (SQLite).
 
 ## H. API cheat sheet (for scripting)
@@ -176,7 +176,7 @@ A: Delete `brain.db`, restart, click **🔄 Sync** (vaults) and **🔄 Sync dari
 ## G. Tab Terminal (⌨️)
 
 - Ketik perintah GNU/Linux apa pun, Enter. Status `[ok]` / `[gagal]` / `[blocked]` tampil per perintah.
-- Mode default `restricted` memblokir perintah destruktif. Untuk mengubah: edit `.env` → `CLI_MODE=open|off` → restart.
+- Mode default `restricted` hanya mengizinkan daftar kecil perintah tunggal; operator shell dan pembacaan file arbitrer diblokir. Untuk mengubah: edit `.env` → `CLI_MODE=open|off` → restart.
 - Setiap perintah tersimpan di riwayat eksekusi (SQLite).
 
 ## H. Lembar contekan API (untuk skrip)

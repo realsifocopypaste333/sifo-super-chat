@@ -40,11 +40,6 @@ urlpatterns = [
     path("api/stats/", views.api_stats, name="api_stats"),
     path("api/shutdown/", views.api_shutdown, name="api_shutdown"),
     path("api/chat/upload/", views.api_chat_upload, name="api_chat_upload"),
-    path("api/suara/karaoke/", views.api_suara_karaoke, name="api_suara_karaoke"),
-    path("api/chat/upload/", views.api_chat_upload, name="api_chat_upload"),
-    path("api/suara/karaoke/", views.api_suara_karaoke, name="api_suara_karaoke"),
-    path("api/chat/upload/", views.api_chat_upload, name="api_chat_upload"),
-    path("api/suara/karaoke/", views.api_suara_karaoke, name="api_suara_karaoke"),
     path("api/models/", views.api_models, name="api_models"),
     path("api/set-model/", views.api_set_model, name="api_set_model"),
 ]

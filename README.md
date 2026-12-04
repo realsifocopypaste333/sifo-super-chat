@@ -1,5 +1,34 @@
 # 🦉 SIFO Super Chat
 
+## Git + SQLite Unified Orchestrator (perbaikan)
+
+Dokumentasi operasional lengkap ada di [`ORCHESTRATOR.md`](ORCHESTRATOR.md). Setelah instalasi dan Ollama embedding siap, jalankan:
+
+```bash
+python manage.py sifo_orchestrator check
+python manage.py sifo_orchestrator sync
+python manage.py sifo_orchestrator status
+```
+
+Snapshot database lengkap disimpan di `vaults/core-brain/brain.sqlite3` dan dicatat ke Git lokal. Untuk membangun ulang indeks FTS5/vector setelah sinkronisasi:
+
+```bash
+python manage.py sifo_orchestrator rebuild-index
+```
+
+Jika mengganti model embedding ke dimensi berbeda, hentikan web workers, atur `EMBEDDING_DIM`, lalu jalankan `python manage.py sifo_orchestrator rebuild-vector-dimension`.
+
+Pemulihan database menimpa database aktif dan karena itu membutuhkan konfirmasi eksplisit:
+
+```bash
+sudo systemctl stop sifo-super-chat
+python manage.py sifo_orchestrator restore --yes
+sudo systemctl start sifo-super-chat
+```
+
+Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis ke database selama pemulihan.  Git lokal bukan backup off-site. Backup seluruh direktori `vaults/` atau push repository vault ke remote privat secara terpisah. Instalasi manual harus mengisi `LITELLM_API_KEY` di `.env`; installer otomatis membuat key privat dan mengonfigurasi `sifo-litellm.service`.
+
+
 **Self-Improving Fully-Offline Super Chat** — a local AI platform: multi-AI debates, karaoke TTS subtitles, offline STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a self-evolving mind map, and a **bilingual (EN/ID) + dark/light UI**.
 
 > 📄 Documentation license: **CC BY-SA 4.0** (see [LICENSE.md](LICENSE.md)). Third-party components keep their own licenses ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
@@ -52,7 +81,7 @@ Everything it learns is committed to **Git repositories** (`vaults/`) and indexe
 | 🤝 Debat AI | 2–N models debate in rounds, live progress, transcript → Git, synthesis → memory + Mind Map |
 | 🎧 Voice | Offline STT (mic button), offline TTS with **karaoke subtitles** (play/pause/stop, per-segment highlighting) |
 | 🧩 Skills | 4 skill types (shell/python/prompt/pipeline), Git-versioned JSON files, run history in SQLite, example skills |
-| ⌨️ Terminal | Real GNU/Linux commands from the browser, destructive-command guard (restricted mode) |
+| ⌨️ Terminal | Real GNU/Linux commands from the browser, restricted single-command allowlist |
 | 📁 Files | Drag-and-drop upload/download/preview/delete, up to 200 MB, auto Git commit |
 | 🗺️ Mind Map | Live graph of concepts and relations, grows with every learning event, clickable nodes |
 | 🎨 UI | **Bilingual EN/ID toggle**, **dark/light theme**, tabbed layout |
@@ -169,12 +198,15 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 |----------|---------|
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `TOGETHER_API_KEY` | Cloud brains; at least one only if you don't use Ollama |
 | `LITELLM_URL` | LiteLLM proxy base URL (default `http://127.0.0.1:4000/v1`) |
-| `CLI_MODE` | `off` \| `restricted` (default; blocks destructive commands) \| `open` |
+| `CLI_MODE` | `off` \| `restricted` (default; allowlist perintah baca yang aman) \| `open` |
 | `CLI_TIMEOUT` | Terminal command timeout seconds (default 60) |
 | `MAX_UPLOAD_MB` | Upload size limit (default 200) |
+| `DJANGO_SECRET_KEY` | Persistent Django secret; set a long random value for deployments |
+| `DJANGO_DEBUG` | `0` by default; set `1` only for local development |
+| `DJANGO_ALLOWED_HOSTS` | Comma-separated host allowlist (default localhost) |
 | `OLLAMA_URL`, `EMBED_MODEL` | Ollama address / embedding model |
 
-**In-UI settings**: the header dropdown switches the active brain (all Ollama models are auto-detected; providers without keys are disabled); the 🌙/☀️ button toggles dark/light; the 🌐 button toggles English/Indonesia — both persist in your browser.
+**In-UI settings**: the model dropdown switches the active brain; the language dropdown updates the chat UI language; the theme button switches dark/light. Language and theme preferences persist in your browser. Some backend responses and skill/debate panels may remain Indonesian.
 
 ## 8. Usage guide / Panduan penggunaan
 
@@ -224,8 +256,8 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 
 ## 12. CLI terminal / Terminal
 
-**EN** — real commands, output streamed to the panel, every invocation logged. Default `CLI_MODE=restricted` blocks destructive patterns (`rm -rf /`, `mkfs`, `dd if=`, fork bombs, `shutdown`, `curl | sh`, …). Set `CLI_MODE=open` at your own risk, or `off` to disable entirely.
-**ID** — perintah sungguhan, output mengalir ke panel, setiap eksekusi dicatat. Default `CLI_MODE=restricted` memblokir pola destruktif (`rm -rf /`, `mkfs`, `dd if=`, fork bomb, `shutdown`, `curl | sh`, …). Ubah ke `CLI_MODE=open` dengan risiko sendiri, atau `off` untuk mematikan total.
+**EN** — real commands, output is shown when the command finishes, every invocation logged. Default `CLI_MODE=restricted` allows only a small read-oriented command allowlist; shell expansion, redirection, arbitrary commands and Python skills are blocked. `CLI_MODE=open` enables arbitrary executable/Python execution without the allowlist (still without shell operators); it is dangerous. Use `off` to disable the terminal.
+**ID** — perintah sungguhan, output ditampilkan setelah perintah selesai, setiap eksekusi dicatat. Default `CLI_MODE=restricted` hanya mengizinkan daftar kecil perintah baca; ekspansi shell, redirection, perintah arbitrer, dan skill Python diblokir. `CLI_MODE=open` mengaktifkan perintah arbitrer/Python tanpa allowlist (operator shell tetap diblokir) dan berbahaya; gunakan `off` untuk mematikan terminal.
 
 ## 13. Files / Berkas
 
@@ -451,12 +483,15 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 |----------|------|
 | `OPENAI_API_KEY`, `ANTHROPIC_API_KEY`, `GEMINI_API_KEY`, `GROQ_API_KEY`, `DEEPSEEK_API_KEY`, `OPENROUTER_API_KEY`, `MISTRAL_API_KEY`, `TOGETHER_API_KEY` | Otak cloud; isi minimal satu hanya jika tidak pakai Ollama |
 | `LITELLM_URL` | Alamat proxy LiteLLM (default `http://127.0.0.1:4000/v1`) |
-| `CLI_MODE` | `off` \| `restricted` (default; blokir perintah destruktif) \| `open` |
+| `CLI_MODE` | `off` \| `restricted` (default; hanya allowlist perintah baca yang aman) \| `open` |
 | `CLI_TIMEOUT` | Batas waktu perintah terminal detik (default 60) |
 | `MAX_UPLOAD_MB` | Batas ukuran unggahan (default 200) |
+| `DJANGO_SECRET_KEY` | Secret Django permanen; isi nilai acak panjang untuk deployment |
+| `DJANGO_DEBUG` | Default `0`; aktifkan `1` hanya untuk pengembangan lokal |
+| `DJANGO_ALLOWED_HOSTS` | Daftar host dipisahkan koma (default localhost) |
 | `OLLAMA_URL`, `EMBED_MODEL` | Alamat Ollama / model embedding |
 
-**Pengaturan di UI**: dropdown di header memilih otak aktif (semua model Ollama terdeteksi otomatis; provider tanpa key dinonaktifkan); tombol 🌙/☀️ ganti tema gelap/terang; tombol 🌐 ganti Bahasa Inggris/Indonesia — keduanya tersimpan di browser-mu.
+**Pengaturan di UI**: dropdown model memilih otak aktif; dropdown bahasa mengganti bahasa elemen chat; tombol tema mengganti mode gelap/terang. Preferensi bahasa dan tema tersimpan di browser. Sebagian respons backend dan panel skill/debat mungkin tetap berbahasa Indonesia.
 
 ## 8. Panduan penggunaan
 
@@ -494,7 +529,7 @@ Setiap penyimpanan menulis file JSON ke repo Git `vaults/skills/` + commit; SQLi
 
 ## 12. Terminal CLI
 
-Perintah sungguhan, output mengalir ke panel, semua eksekusi dicatat. Default `CLI_MODE=restricted` memblokir pola destruktif (`rm -rf /`, `mkfs`, `dd if=`, fork bomb, `shutdown`, `curl | sh`, …). `CLI_MODE=open` dengan risiko sendiri; `off` mematikan.
+Perintah sungguhan, output ditampilkan setelah perintah selesai, semua eksekusi dicatat. Default `CLI_MODE=restricted` hanya mengizinkan daftar kecil perintah baca; ekspansi shell, redirection, perintah arbitrer, dan skill Python diblokir. `CLI_MODE=open` mengaktifkan eksekusi shell/Python tanpa pembatasan dan berbahaya; `off` mematikan terminal.
 
 ## 13. Berkas
 

@@ -7,18 +7,23 @@ import io
 import json
 import os
 import re
+import shlex
 import subprocess
 import time
 import contextlib
 
 from .providers import generate_llm
-from .services import get_db, VAULTS_DIR, safe_filename
+from .services import get_db, VAULTS_DIR, safe_filename, commit_sqlite_dan_mindmap_ke_git
+from .orchestrator import ensure_repo, commit_repo, atomic_write
 
 SKILLS_DIR = os.path.join(VAULTS_DIR, "skills")
 SKILL_TYPES = ("shell", "python", "prompt", "pipeline")
 
-CLI_MODE = os.environ.get("CLI_MODE", "restricted")
-CLI_TIMEOUT = int(os.environ.get("CLI_TIMEOUT", "60"))
+CLI_MODE = os.environ.get("CLI_MODE", "restricted").strip().lower()
+try:
+    CLI_TIMEOUT = max(1, min(int(os.environ.get("CLI_TIMEOUT", "60")), 300))
+except ValueError:
+    CLI_TIMEOUT = 60
 CLI_BLOCKLIST = [
     r"rm\s+(-[a-z]*r[a-z]*f|-[a-z]*f[a-z]*r)\s+/(\s|$)",
     r"rm\s+-[a-z]*r[a-z]*\s+/\s*$",
@@ -35,13 +40,12 @@ CLI_BLOCKLIST = [
 
 
 def _git(repo_path, *args):
-    return subprocess.run(["git", "-C", repo_path, *args], capture_output=True, text=True)
+    from .orchestrator import run_git
+    return run_git(repo_path, *args, check=False)
 
 
 def pastikan_repo_skills():
-    if not os.path.isdir(os.path.join(SKILLS_DIR, ".git")):
-        os.makedirs(SKILLS_DIR, exist_ok=True)
-        _git(SKILLS_DIR, "init")
+    return ensure_repo(SKILLS_DIR)
 
 
 def _slug(nama):
@@ -60,69 +64,103 @@ def simpan_skill(nama, tipe, deskripsi, definisi, sumber="ui"):
         raise ValueError("Definisi skill tidak boleh kosong.")
 
     slug = _slug(nama)
-    db = get_db()
-    db.execute("""
-        INSERT INTO skills (nama, tipe, deskripsi, definisi, updated_at)
-        VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-        ON CONFLICT(nama) DO UPDATE SET
-            tipe=excluded.tipe, deskripsi=excluded.deskripsi,
-            definisi=excluded.definisi, updated_at=CURRENT_TIMESTAMP
-    """, (slug, tipe, deskripsi or "", definisi))
-    db.commit()
-    db.close()
-
     pastikan_repo_skills()
     path = os.path.join(SKILLS_DIR, f"{slug}.json")
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump({"nama": slug, "tipe": tipe, "deskripsi": deskripsi or "", "definisi": definisi},
-                  f, ensure_ascii=False, indent=2)
-    _git(SKILLS_DIR, "add", "-A")
-    if _git(SKILLS_DIR, "status", "--porcelain").stdout.strip():
-        _git(SKILLS_DIR, "commit", "-m", f"Skill {sumber}: {slug} ({tipe})")
+    previous = open(path, "rb").read() if os.path.isfile(path) else None
+    atomic_write(path, json.dumps({
+        "nama": slug, "tipe": tipe, "deskripsi": deskripsi or "", "definisi": definisi,
+    }, ensure_ascii=False, indent=2) + "\n")
+    # Git is the durable source. Roll back the working-tree file if commit fails.
+    try:
+        commit_repo(SKILLS_DIR, f"Skill {sumber}: {slug} ({tipe})")
+    except Exception:
+        if previous is None:
+            try: os.remove(path)
+            except OSError: pass
+        else:
+            with open(path, "wb") as stream: stream.write(previous)
+        raise
+
+    db = get_db()
+    try:
+        db.execute("""INSERT INTO skills (nama,tipe,deskripsi,definisi,updated_at)
+            VALUES (?,?,?,?,CURRENT_TIMESTAMP)
+            ON CONFLICT(nama) DO UPDATE SET tipe=excluded.tipe,
+            deskripsi=excluded.deskripsi,definisi=excluded.definisi,
+            updated_at=CURRENT_TIMESTAMP""", (slug, tipe, deskripsi or "", definisi))
+        db.commit()
+    finally:
+        db.close()
+    commit_sqlite_dan_mindmap_ke_git(f"Snapshot setelah simpan skill: {slug}")
     return slug
 
 
 def hapus_skill(nama):
     slug = _slug(nama)
-    db = get_db()
-    db.execute("DELETE FROM skills WHERE nama = ?", (slug,))
-    db.commit()
-    db.close()
+    pastikan_repo_skills()
     path = os.path.join(SKILLS_DIR, f"{slug}.json")
-    if os.path.exists(path):
+    previous = open(path, "rb").read() if os.path.isfile(path) else None
+    if previous is not None:
         os.remove(path)
-        _git(SKILLS_DIR, "add", "-A")
-        if _git(SKILLS_DIR, "status", "--porcelain").stdout.strip():
-            _git(SKILLS_DIR, "commit", "-m", f"Hapus skill: {slug}")
+    try:
+        commit_repo(SKILLS_DIR, f"Hapus skill: {slug}")
+    except Exception:
+        if previous is not None:
+            with open(path, "wb") as stream: stream.write(previous)
+        raise
+    db = get_db()
+    try:
+        db.execute("DELETE FROM skills WHERE nama = ?", (slug,))
+        db.commit()
+    finally:
+        db.close()
+    commit_sqlite_dan_mindmap_ke_git(f"Snapshot setelah hapus skill: {slug}")
     return True
 
 
 def sinkronkan_skills_dari_git():
-    """Baca ulang semua file skill dari repo Git ke SQLite (sumber kebenaran: Git)."""
+    """Reconcile Git JSON skills into SQLite, including deleted JSON files."""
     pastikan_repo_skills()
+    commit_repo(SKILLS_DIR, "SIFO skill vault synchronization")
     db = get_db()
     total = 0
-    for fname in os.listdir(SKILLS_DIR):
-        if not fname.endswith(".json"):
-            continue
-        try:
-            with open(os.path.join(SKILLS_DIR, fname), "r", encoding="utf-8") as f:
-                data = json.load(f)
-        except (OSError, json.JSONDecodeError):
-            continue
-        slug = _slug(data.get("nama") or fname[:-5])
-        if data.get("tipe") not in SKILL_TYPES:
-            continue
-        db.execute("""
-            INSERT INTO skills (nama, tipe, deskripsi, definisi, updated_at)
-            VALUES (?, ?, ?, ?, CURRENT_TIMESTAMP)
-            ON CONFLICT(nama) DO UPDATE SET
-                tipe=excluded.tipe, deskripsi=excluded.deskripsi,
-                definisi=excluded.definisi, updated_at=CURRENT_TIMESTAMP
-        """, (slug, data["tipe"], data.get("deskripsi", ""), data.get("definisi", "")))
-        total += 1
-    db.commit()
-    db.close()
+    seen = set()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        for fname in sorted(os.listdir(SKILLS_DIR)):
+            if not fname.endswith(".json"):
+                continue
+            try:
+                with open(os.path.join(SKILLS_DIR, fname), "r", encoding="utf-8") as stream:
+                    data = json.load(stream)
+                if not isinstance(data, dict):
+                    continue
+                slug = _slug(data.get("nama") or fname[:-5])
+                tipe = data.get("tipe")
+                definisi = data.get("definisi")
+                if tipe not in SKILL_TYPES or not isinstance(definisi, str) or not definisi.strip():
+                    continue
+            except (OSError, json.JSONDecodeError, TypeError):
+                continue
+            db.execute("""INSERT INTO skills(nama,tipe,deskripsi,definisi,updated_at)
+                VALUES(?,?,?,?,CURRENT_TIMESTAMP)
+                ON CONFLICT(nama) DO UPDATE SET tipe=excluded.tipe,
+                deskripsi=excluded.deskripsi,definisi=excluded.definisi,
+                updated_at=CURRENT_TIMESTAMP""",
+                (slug, tipe, str(data.get("deskripsi", "")), definisi))
+            seen.add(slug)
+            total += 1
+        if seen:
+            placeholders = ",".join("?" for _ in seen)
+            db.execute(f"DELETE FROM skills WHERE nama NOT IN ({placeholders})", tuple(sorted(seen)))
+        else:
+            db.execute("DELETE FROM skills")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
     return total
 
 
@@ -161,13 +199,26 @@ def riwayat_run(nama=None, limit=20):
 # KEAMANAN CLI
 # ==========================================
 def perintah_izinkan(perintah):
+    """Validate one command without shell operators or shell expansion."""
     if CLI_MODE == "off":
-        return False, "Mode CLI sedang OFF (atur CLI_MODE=open di .env untuk mengaktifkan penuh)."
+        return False, "Mode CLI sedang OFF."
+    if any(token in perintah for token in (";", "&", "|", ">", "<", "$", "`", "\n", "\r", "(", ")")):
+        return False, "Operator/ekspansi shell tidak diizinkan. Jalankan satu perintah per permintaan."
+    try:
+        args = shlex.split(perintah)
+    except ValueError:
+        return False, "Format kutip perintah tidak valid."
+    if not args:
+        return False, "Perintah kosong."
     if CLI_MODE == "open":
         return True, ""
-    for pola in CLI_BLOCKLIST:
-        if re.search(pola, perintah):
-            return False, f"Perintah diblokir mode '{CLI_MODE}' (pola berbahaya: {pola})."
+    allowed = {
+        "date", "echo", "printf", "uptime", "free", "vmstat", "df", "du",
+        "uname", "hostname", "whoami", "id", "pwd", "ls", "ps", "nproc", "lscpu",
+    }
+    executable = args[0]
+    if "/" in executable or executable not in allowed:
+        return False, f"Perintah '{executable}' tidak diizinkan dalam mode restricted."
     return True, ""
 
 
@@ -183,7 +234,9 @@ def _jalankan_shell(perintah, timeout=CLI_TIMEOUT):
     if not izin:
         return "blocked", alasan
     try:
-        res = subprocess.run(perintah, shell=True, capture_output=True, text=True, timeout=timeout)
+        args = shlex.split(perintah)
+        res = subprocess.run(args, shell=False, capture_output=True, text=True, timeout=timeout,
+                             stdin=subprocess.DEVNULL, close_fds=True)
         out = (res.stdout or "") + (("\n[stderr] " + res.stderr) if res.stderr else "")
         status = "ok" if res.returncode == 0 else f"gagal(kode {res.returncode})"
         return status, out.strip()[:10000] or "(tanpa output)"
@@ -222,8 +275,12 @@ def _jalankan_pipeline(langkah_json, input_str):
 
     jejak, hasil_prev, status_akhir = [], "", "ok"
     for i, l in enumerate(langkah, 1):
-        nama_step = (l.get("skill") or "").strip()
-        input_step = _isi_template(l.get("input") or "{{prev}}", input_str, hasil_prev)
+        if not isinstance(l, dict):
+            status_akhir, hasil_prev = "gagal", f"Langkah {i}: format langkah harus objek JSON."
+            jejak.append(f"{i}. ❌ {hasil_prev}")
+            break
+        nama_step = str(l.get("skill") or "").strip()
+        input_step = _isi_template(str(l.get("input") or "{{prev}}"), input_str, hasil_prev)
         if not nama_step:
             status_akhir, out = "gagal", f"Langkah {i}: nama skill kosong."
             jejak.append(f"{i}. ❌ {out}")
@@ -253,6 +310,8 @@ def _eksekusi_definisi(nama, input_str, prev=""):
     if tipe == "shell":
         return _jalankan_shell(_isi_template(definisi, input_str, prev))
     if tipe == "python":
+        if CLI_MODE != "open":
+            return "blocked", "Eksekusi skill Python hanya tersedia saat CLI_MODE=open karena kode Python berjalan dengan hak proses aplikasi."
         return _jalankan_python(definisi, input_str, prev)
     if tipe == "prompt":
         return _jalankan_prompt(definisi, input_str, prev)
@@ -272,7 +331,7 @@ def jalankan_skill(nama, input_str="", prev=""):
     db = get_db()
     db.execute(
         "INSERT INTO skill_runs (skill_nama, input, output, status, durasi_ms) VALUES (?, ?, ?, ?, ?)",
-        (_slug(nama), input_str[:2000], output[:20000], status, durasi_ms),
+        (_slug(nama), str(input_str or "")[:2000], str(output or "")[:20000], status, durasi_ms),
     )
     db.commit()
     db.close()
@@ -302,7 +361,7 @@ def buat_skill_contoh():
         ("waktu-server", "shell", "Tampilkan tanggal & waktu server",
          "date '+%A, %d %B %Y %H:%M:%S %Z'"),
         ("info-sistem", "shell", "Ringkasan sistem: uptime, memori, disk",
-         "echo '=== UPTIME ==='; uptime; echo '=== MEMORI ==='; free -h 2>/dev/null || vmstat; echo '=== DISK ==='; df -h / 2>/dev/null"),
+         "echo '=== UPTIME ==='; uptime; echo '=== MEMORI ==='; free -h || vmstat; echo '=== DISK ==='; df -h /"),
         ("ringkas-teks", "prompt", "Ringkas teks panjang menjadi poin-poin",
          "Ringkas teks berikut menjadi maksimal 5 poin penting dalam bahasa Indonesia:\n\n{{input}}"),
         ("riset-lengkap", "pipeline", "Orkestrasi: ringkas input lalu buat rekomendasi",

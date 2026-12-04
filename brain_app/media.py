@@ -10,11 +10,16 @@ import subprocess
 import threading
 import wave
 
-from .services import get_db, VAULTS_DIR, safe_filename
+from .services import get_db, VAULTS_DIR, safe_filename, commit_sqlite_dan_mindmap_ke_git
+from .orchestrator import ensure_repo, commit_repo, atomic_write_bytes, run_git
+from pathlib import Path
 
 BERKAS_DIR = os.path.join(VAULTS_DIR, "berkas")
 MODELS_DIR = os.path.join(os.path.dirname(VAULTS_DIR), "models")
-MAX_UPLOAD = int(os.environ.get("MAX_UPLOAD_MB", "200")) * 1024 * 1024
+try:
+    MAX_UPLOAD = max(1, min(int(os.environ.get("MAX_UPLOAD_MB", "200")), 10240)) * 1024 * 1024
+except ValueError:
+    MAX_UPLOAD = 200 * 1024 * 1024
 
 TTS_VOICES = {
     "id": os.path.join(MODELS_DIR, "id_ID-news_tts-medium.onnx"),
@@ -28,62 +33,112 @@ _whisper = None
 
 
 def _git(repo_path, *args):
-    return subprocess.run(["git", "-C", repo_path, *args], capture_output=True, text=True)
+    return run_git(repo_path, *args, check=False)
 
 
 def pastikan_repo_berkas():
-    if not os.path.isdir(os.path.join(BERKAS_DIR, ".git")):
-        os.makedirs(BERKAS_DIR, exist_ok=True)
-        _git(BERKAS_DIR, "init")
+    return ensure_repo(BERKAS_DIR)
 
 
-# ==========================================
-# MANAJEMEN BERKAS (UPLOAD/DOWNLOAD + GIT)
-# ==========================================
+def _nama_aman(nama):
+    nama = str(nama or "berkas").replace("\\", "/").split("/")[-1].strip()
+    nama = "".join(ch for ch in nama if ch.isprintable() and ch not in "\x00")
+    if nama in {"", ".", ".."} or nama.startswith(".") or nama.lower().startswith(".git"):
+        raise ValueError("Nama berkas tidak valid atau menggunakan nama internal Git.")
+    return nama[:180]
+
+
 def simpan_file(nama, konten: bytes):
-    nama = os.path.basename(nama or "berkas")
-    if not nama:
-        raise ValueError("Nama berkas tidak valid.")
+    nama = _nama_aman(nama)
+    if not isinstance(konten, (bytes, bytearray)):
+        raise ValueError("Konten berkas harus berupa bytes.")
     if len(konten) > MAX_UPLOAD:
         raise ValueError(f"Berkas melebihi batas {MAX_UPLOAD // (1024 * 1024)} MB.")
-
-    pastikan_repo_berkas()
+    repo = pastikan_repo_berkas()
     path = os.path.join(BERKAS_DIR, nama)
-    with open(path, "wb") as f:
-        f.write(konten)
-
+    previous = open(path, "rb").read() if os.path.isfile(path) else None
+    atomic_write_bytes(path, bytes(konten))
+    try:
+        commit_repo(repo, f"Upload: {nama}")
+    except Exception:
+        if previous is None:
+            try: os.remove(path)
+            except OSError: pass
+        else:
+            atomic_write_bytes(path, previous)
+        raise
     db = get_db()
-    db.execute("""
-        INSERT INTO berkas (nama, path, ukuran, tipe)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(path) DO UPDATE SET ukuran=excluded.ukuran, uploaded_at=CURRENT_TIMESTAMP
-    """, (nama, path, len(konten), os.path.splitext(nama)[1].lower() or "bin"))
-    db.commit()
-    db.close()
-
-    _git(BERKAS_DIR, "add", "-A")
-    if _git(BERKAS_DIR, "status", "--porcelain").stdout.strip():
-        _git(BERKAS_DIR, "commit", "-m", f"Upload: {nama}")
+    try:
+        db.execute("""INSERT INTO berkas(nama,path,ukuran,tipe) VALUES(?,?,?,?)
+            ON CONFLICT(path) DO UPDATE SET nama=excluded.nama,ukuran=excluded.ukuran,
+            tipe=excluded.tipe,uploaded_at=CURRENT_TIMESTAMP""",
+            (nama, nama, len(konten), os.path.splitext(nama)[1].lower() or "bin"))
+        db.commit()
+    finally:
+        db.close()
+    commit_sqlite_dan_mindmap_ke_git(f"Snapshot setelah upload: {nama}")
     return {"nama": nama, "ukuran": len(konten)}
+
+
+def konteks_file_untuk_chat(nama, max_chars=16000):
+    """Extract bounded text from supported uploads for the chat context."""
+    filename = _nama_aman(nama)
+    path = os.path.join(BERKAS_DIR, filename)
+    if not os.path.isfile(path):
+        return f"Berkas {filename} tersimpan, tetapi tidak ditemukan untuk dibaca."
+    extension = os.path.splitext(filename)[1].lower()
+    try:
+        with open(path, "rb") as stream:
+            content = stream.read(min(MAX_UPLOAD, 20 * 1024 * 1024) + 1)
+        if len(content) > 20 * 1024 * 1024:
+            return f"Berkas {filename} tersimpan, tetapi terlalu besar untuk diekstrak ke konteks chat."
+        if extension in {".txt", ".md", ".csv", ".tsv", ".json", ".yaml", ".yml", ".xml", ".html", ".htm", ".py", ".js", ".css", ".log", ".ini", ".toml", ".sql"}:
+            text = content.decode("utf-8-sig")
+        elif extension == ".pdf":
+            try:
+                from pypdf import PdfReader
+            except ImportError:
+                return f"Berkas PDF {filename} tersimpan, tetapi pypdf belum terpasang untuk ekstraksi teks."
+            reader = PdfReader(io.BytesIO(content))
+            text = "\n\n".join((page.extract_text() or "") for page in reader.pages[:30])
+        else:
+            return f"Berkas {filename} tersimpan ({len(content)} byte), tetapi tipe ini belum didukung untuk ekstraksi teks."
+        text = text.strip()
+        if not text:
+            return f"Berkas {filename} tersimpan, tetapi tidak memiliki teks yang dapat diekstrak."
+        return f"KONTEN BERKAS: {filename}\n{text[:max_chars]}"
+    except UnicodeDecodeError:
+        return f"Berkas {filename} tersimpan, tetapi encoding teks tidak didukung (gunakan UTF-8)."
+    except Exception as exc:
+        return f"Berkas {filename} tersimpan, tetapi ekstraksi gagal: {exc}"
 
 
 def daftar_file():
     db = get_db()
-    rows = db.execute(
-        "SELECT id, nama, ukuran, tipe, uploaded_at FROM berkas ORDER BY id DESC"
-    ).fetchall()
-    db.close()
+    try:
+        rows = db.execute(
+            "SELECT id,nama,ukuran,tipe,uploaded_at FROM berkas ORDER BY id DESC"
+        ).fetchall()
+    finally:
+        db.close()
     return [{"id": r[0], "nama": r[1], "ukuran": r[2], "tipe": r[3], "uploaded_at": r[4]} for r in rows]
 
 
 def baca_file(id_berkas):
     db = get_db()
-    row = db.execute("SELECT nama, path FROM berkas WHERE id = ?", (id_berkas,)).fetchone()
-    db.close()
-    if not row or not os.path.exists(row[1]):
+    try:
+        row = db.execute("SELECT nama,path FROM berkas WHERE id=?", (id_berkas,)).fetchone()
+    finally:
+        db.close()
+    if not row:
         return None
-    with open(row[1], "rb") as f:
-        return row[0], f.read()
+    # New DB records store relative names; old absolute paths are normalized.
+    filename = _nama_aman(row[1] or row[0])
+    path = os.path.join(BERKAS_DIR, filename)
+    if not os.path.isfile(path):
+        return None
+    with open(path, "rb") as stream:
+        return row[0], stream.read()
 
 
 def baca_file_sebagai_teks(id_berkas):
@@ -99,19 +154,61 @@ def baca_file_sebagai_teks(id_berkas):
 
 def hapus_file(id_berkas):
     db = get_db()
-    row = db.execute("SELECT nama, path FROM berkas WHERE id = ?", (id_berkas,)).fetchone()
-    if not row:
+    try:
+        row = db.execute("SELECT nama,path FROM berkas WHERE id=?", (id_berkas,)).fetchone()
+    finally:
         db.close()
+    if not row:
         return False
-    db.execute("DELETE FROM berkas WHERE id = ?", (id_berkas,))
-    db.commit()
-    db.close()
-    if os.path.exists(row[1]):
-        os.remove(row[1])
-        _git(BERKAS_DIR, "add", "-A")
-        if _git(BERKAS_DIR, "status", "--porcelain").stdout.strip():
-            _git(BERKAS_DIR, "commit", "-m", f"Hapus: {row[0]}")
+    filename = _nama_aman(row[1] or row[0])
+    path = os.path.join(BERKAS_DIR, filename)
+    previous = open(path, "rb").read() if os.path.isfile(path) else None
+    if previous is not None:
+        os.remove(path)
+        try:
+            commit_repo(pastikan_repo_berkas(), f"Hapus: {row[0]}")
+        except Exception:
+            atomic_write_bytes(path, previous)
+            raise
+    db = get_db()
+    try:
+        db.execute("DELETE FROM berkas WHERE id=?", (id_berkas,))
+        db.commit()
+    finally:
+        db.close()
+    commit_sqlite_dan_mindmap_ke_git(f"Snapshot setelah hapus berkas: {row[0]}")
     return True
+
+
+def sinkronkan_berkas_dari_git():
+    """Rebuild upload metadata from the files stored in the Git vault."""
+    pastikan_repo_berkas()
+    commit_repo(BERKAS_DIR, "SIFO upload vault synchronization")
+    db = get_db()
+    seen = set()
+    try:
+        db.execute("BEGIN IMMEDIATE")
+        for path in Path(BERKAS_DIR).iterdir():
+            if not path.is_file() or path.is_symlink() or path.name.startswith("."):
+                continue
+            nama = _nama_aman(path.name)
+            seen.add(nama)
+            db.execute("""INSERT INTO berkas(nama,path,ukuran,tipe) VALUES(?,?,?,?)
+                ON CONFLICT(path) DO UPDATE SET nama=excluded.nama,ukuran=excluded.ukuran,
+                tipe=excluded.tipe""",
+                (nama, nama, path.stat().st_size, os.path.splitext(nama)[1].lower() or "bin"))
+        if seen:
+            marks = ",".join("?" for _ in seen)
+            db.execute(f"DELETE FROM berkas WHERE path NOT IN ({marks})", tuple(sorted(seen)))
+        else:
+            db.execute("DELETE FROM berkas")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
+    finally:
+        db.close()
+    return len(seen)
 
 
 # ==========================================

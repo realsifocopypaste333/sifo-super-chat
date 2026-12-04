@@ -8,3 +8,4 @@ faster-whisper>=1.0
 av>=14.0.0
 huggingface_hub>=0.23
 litellm[proxy]
+pypdf>=5.0

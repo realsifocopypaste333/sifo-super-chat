@@ -167,14 +167,14 @@
     window.addEventListener('DOMContentLoaded', () => {
       loadVoices();
       if ('speechSynthesis' in window) window.speechSynthesis.onvoiceschanged = loadVoices;
-      document.getElementById('apiProvider').value = localStorage.getItem('sifo_provider') || 'demo';
-      document.getElementById('apiKeyInput').value = localStorage.getItem('sifo_apikey') || '';
+      document.getElementById('apiProvider').value = sessionStorage.getItem('sifo_provider') || 'demo';
+      document.getElementById('apiKeyInput').value = sessionStorage.getItem('sifo_apikey') || '';
       changeLanguage();
     });
 
     function saveSettings() {
-      localStorage.setItem('sifo_provider', document.getElementById('apiProvider').value);
-      localStorage.setItem('sifo_apikey', document.getElementById('apiKeyInput').value.trim());
+      sessionStorage.setItem('sifo_provider', document.getElementById('apiProvider').value);
+      sessionStorage.setItem('sifo_apikey', document.getElementById('apiKeyInput').value.trim());
     }
     function toggleSettings() { document.getElementById('settingsPanel').classList.toggle('hidden'); }
     function loadVoices() { if ('speechSynthesis' in window) availableVoices = window.speechSynthesis.getVoices(); }
@@ -224,21 +224,32 @@
     }
 
     function handleEnter(e) { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); handleSend(e); } }
-    function clearChat() { stopBattle(); stopTTS(); document.getElementById('messagesList').innerHTML = ''; }
+    function clearChat() { stopBattle(); stopTTS(); document.getElementById('messagesList').replaceChildren(); }
 
     function appendMessage({ sender, role, text, badgeColor = 'indigo' }) {
       const list = document.getElementById('messagesList');
       const isUser = role === 'user';
       const wrapper = document.createElement('div');
       wrapper.className = `flex flex-col ${isUser ? 'items-end' : 'items-start'}`;
+      const header = document.createElement('div');
+      header.className = 'flex items-center gap-2 mb-1 px-1';
+      const senderLabel = document.createElement('span');
+      senderLabel.className = `text-[11px] font-semibold ${isUser ? 'text-indigo-400' : badgeColor === 'emerald' ? 'text-emerald-400' : 'text-cyan-400'}`;
+      senderLabel.textContent = sender;
+      header.appendChild(senderLabel);
+      if (!isUser) {
+        const speakButton = document.createElement('button');
+        speakButton.type = 'button';
+        speakButton.className = 'text-[11px] bg-gray-800 hover:bg-indigo-600 text-gray-300 hover:text-white px-2 py-0.5 rounded-md transition';
+        speakButton.textContent = '🔊 Dengarkan';
+        speakButton.addEventListener('click', () => speakText(text));
+        header.appendChild(speakButton);
+      }
+      const bubble = document.createElement('div');
       const bubbleColor = isUser ? 'bg-indigo-600 text-white rounded-2xl rounded-br-sm' : badgeColor === 'emerald' ? 'bg-gray-900 border border-emerald-500/40 text-gray-100 rounded-2xl rounded-bl-sm' : 'bg-darkcard border border-darkborder text-gray-100 rounded-2xl rounded-bl-sm';
-      const encoded = encodeURIComponent(text);
-      wrapper.innerHTML = `
-        <div class="flex items-center gap-2 mb-1 px-1">
-          <span class="text-[11px] font-semibold ${isUser ? 'text-indigo-400' : badgeColor === 'emerald' ? 'text-emerald-400' : 'text-cyan-400'}">${sender}</span>
-          ${!isUser ? `<button onclick="speakText(decodeURIComponent('${encoded}'))" class="text-[11px] bg-gray-800 hover:bg-indigo-600 text-gray-300 hover:text-white px-2 py-0.5 rounded-md transition">🔊 Dengarkan</button>` : ''}
-        </div>
-        <div class="${bubbleColor} px-4 py-3 max-w-[85%] sm:max-w-[78%] text-sm leading-relaxed whitespace-pre-wrap shadow-md">${text.replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]))}</div>`;
+      bubble.className = `${bubbleColor} px-4 py-3 max-w-[85%] sm:max-w-[78%] text-sm leading-relaxed whitespace-pre-wrap shadow-md`;
+      bubble.textContent = String(text ?? '');
+      wrapper.append(header, bubble);
       list.appendChild(wrapper);
       document.getElementById('chatContainer').scrollTop = document.getElementById('chatContainer').scrollHeight;
       if (!isUser && autoTTS) speakText(text);
@@ -249,7 +260,11 @@
       const div = document.createElement('div');
       div.id = id;
       div.className = 'flex items-center gap-2 text-xs text-gray-400 px-2';
-      div.innerHTML = `<span>${label} mengetik</span><span class="flex gap-1"><span class="w-1.5 h-1.5 bg-indigo-400 rounded-full typing-dot"></span><span class="w-1.5 h-1.5 bg-indigo-400 rounded-full typing-dot"></span><span class="w-1.5 h-1.5 bg-indigo-400 rounded-full typing-dot"></span></span>`;
+      const labelNode = document.createElement('span');
+      labelNode.textContent = `${label} mengetik`;
+      const dots = document.createElement('span'); dots.className = 'flex gap-1';
+      for (let i = 0; i < 3; i++) { const dot = document.createElement('span'); dot.className = 'w-1.5 h-1.5 bg-indigo-400 rounded-full typing-dot'; dots.appendChild(dot); }
+      div.append(labelNode, dots);
       document.getElementById('messagesList').appendChild(div);
       return id;
     }

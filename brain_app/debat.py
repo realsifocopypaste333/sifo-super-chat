@@ -10,7 +10,7 @@ import time
 import uuid
 
 from .providers import chat_llm, PROVIDERS
-from .services import get_db, simpan_markdown_ke_repo, belajar_dari_interaksi
+from .services import get_db, simpan_markdown_ke_repo, belajar_dari_interaksi, commit_sqlite_dan_mindmap_ke_git
 
 DEBAT = {}
 DEBAT_LOCK = threading.Lock()
@@ -130,6 +130,7 @@ def _jalankan(debat_id, topik, peserta, ronde):
         )
         db.commit()
         db.close()
+        commit_sqlite_dan_mindmap_ke_git(f"Simpan arsip debat: {debat_id}")
 
         d["progres"] = "Selesai. Transkrip → Git, pembelajaran → SQLite + Mind Map."
         d["status"] = "selesai"

@@ -1,0 +1,67 @@
+# SIFO Super Chat — Audit & Fix Notes
+
+Audit date: 2026-12-04
+
+## Changes applied
+
+- Added the missing `api_models` and `api_set_model` endpoints required by the model selector.
+- Removed duplicate `api_chat_upload` and `api_suara_karaoke` definitions and duplicate URL registrations.
+- Reworked chat upload to validate message/file presence, parse conversation history as JSON, return explicit upload/chat errors, and pass history to the chat service.
+- Rebuilt the Django chat UI for responsive desktop/mobile layout, model selection, persisted light/dark theme and Indonesian/English labels.
+- Replaced dynamic `innerHTML` message rendering with DOM nodes and `textContent` in both web interfaces.
+- Added microphone recording with `MediaRecorder` and connected it to the existing offline STT endpoint.
+- Added safe karaoke highlighting using DOM text nodes.
+- Enabled Django CSRF protection for POST views; the Django UI now sends the CSRF token on its POST requests.
+- Replaced the committed hard-coded Django secret and `DEBUG=True` with environment-based settings; defaults are `DEBUG=False` and localhost-only hosts.
+- Changed the standalone demo's API-key storage from persistent `localStorage` to per-session `sessionStorage`.
+- Hardened `CLI_MODE=restricted` to a single-command allowlist and changed execution to `subprocess.run(..., shell=False)`; blocks shell operators/expansion and arbitrary file-reading commands. Python skill execution remains available only in explicitly dangerous `CLI_MODE=open`.
+- Added the Git/SQLite unified orchestrator: stable `(repo, relative_path)` note identity, migration from legacy `judul UNIQUE`, repository-scoped mind-map uniqueness, FTS5 reconciliation, vector dimension checks, and deletion/rename reconciliation.
+- Replaced the partial two-table SQL dump with a full SQLite online-backup snapshot (`vaults/core-brain/brain.sqlite3`) plus a manifest and readable `MINDMAP.md`.
+- Added safe, explicit maintenance commands for `check`, `status`, `sync`, `snapshot`, `restore --yes`, `rebuild-index`, and `rebuild-vector-dimension`.
+- Fixed the installer to create both `sifo-super-chat.service` and `sifo-litellm.service`, run Django/SIFO initialization as the service account, pull the required embedding model, seed skills, and perform a post-install health check.
+- Secured the local LiteLLM proxy with a generated `LITELLM_API_KEY` shared through a private `.env`; removed the weak/unset-master-key configuration and loaded `.env` in manual service-control mode.
+- Added Git source vault synchronization for Markdown, skill JSON and uploaded files; uploaded file metadata now stores relative paths so it can be restored on another installation.
+- Added compensation for failed Git commits on Markdown, skill and upload file writes/deletes; Git commit failures are surfaced instead of silently treated as success.
+- Added online SQLite pre-restore backup before database restore, and rebuild support for FTS5/vector indexes.
+- Added Ollama's current `/api/embed` endpoint with legacy `/api/embeddings` fallback and strict embedding-dimension validation.
+- Restricted URL reading to public HTTP(S) hosts, disabled redirects, and limited response size to reduce SSRF and resource-exhaustion risks.
+- Added upload size checks before reading request bodies, safe download Content-Disposition headers, and bounded UTF-8/PDF text extraction into chat context.
+- Persisted generated Django secret keys in a mode-0600 `.secret_key` file; default `DEBUG=False`, localhost-only hosts, and Indonesian/Jakarta defaults remain.
+- Added Django tests for model endpoints and CSRF enforcement.
+
+## Checks performed in this environment
+
+- Python source compilation (`compileall`): PASS.
+- JavaScript syntax checks (`node --check`) for both UIs: PASS.
+- URL-to-view reference consistency: PASS.
+- Duplicate view definitions and duplicate URL names: none found.
+- Dynamic `innerHTML` use in both UIs: none found.
+- Restricted CLI regression tests added for shell operators, a safe diagnostic command, and arbitrary file reads; the Django test runner could not be executed in this lab.
+- Git helper integration check: PASS (temporary repository init, commit, clean status, SQLite online backup and integrity check).
+- Bash syntax checks: PASS.
+- YAML parsing checks: PASS.
+- Django runtime check and Django test suite: NOT RUN because Django is not installed in the provided execution environment (`ModuleNotFoundError: django`). `sqlite-vec` and `ddgs` are also absent, and package installation could not reach the package index from this lab. Install `requirements.txt` on GNU/Linux and run the commands below.
+
+## Remaining deployment/security work
+
+- The app still has no user login/authorization layer. Keep it bound to `127.0.0.1`; do not expose it to a LAN or public internet until authentication, HTTPS, and access controls are added.
+- `CLI_MODE=open` intentionally allows arbitrary executable commands and Python execution as the service account (without shell operators). Do not enable it on an exposed service.
+- Python skill execution is blocked in `restricted` mode; enable `open` only when you fully trust all skill definitions.
+- The project uses SQLite + sqlite-vec and external AI providers. End-to-end chat, vector search, Ollama, Piper, and Whisper behavior must be tested on a host with the dependencies/models installed.
+- For deployments, set a long random `DJANGO_SECRET_KEY` in `.env`; if omitted, SIFO creates and persists `.secret_key` locally with restrictive permissions.
+- Git vaults are local version history, not off-site disaster recovery. Back up the whole `vaults/` directory or explicitly push the vault repositories to private remotes.
+- Git remote pull/push is deliberately not automatic; it requires a separate explicit operator workflow to avoid unexpected overwrites/conflicts.
+
+## GNU/Linux verification commands
+
+```bash
+python3 -m venv venv
+. venv/bin/activate
+python -m pip install -r requirements.txt
+python manage.py check
+python manage.py test
+python -m compileall -q .
+python manage.py sifo_orchestrator check
+python manage.py sifo_orchestrator sync
+python manage.py sifo_orchestrator status
+```
