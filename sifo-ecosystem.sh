@@ -25,7 +25,7 @@ user_systemctl() {
 systemctl_root() { if (( EUID == 0 )); then systemctl "$@"; else sudo systemctl "$@"; fi; }
 has_sys_unit() { systemctl_root cat "$1" >/dev/null 2>&1; }
 has_user_unit() { user_systemctl cat "$1" >/dev/null 2>&1; }
-port_open() { ss -H -ltn 2>/dev/null | grep -Eq ":[`$1`](\\s|$)"; }
+port_open() { ss -H -ltn 2>/dev/null | grep -Eq ":${1}([[:space:]]|$)"; }
 say() { printf '%s\n' "$*"; }
 
 webui_dir() {
@@ -125,8 +125,7 @@ cmd_start() {
         nohup opencode web --hostname 127.0.0.1 --port "$OPENCODE_PORT" >"$state_dir/opencode-web.log" 2>&1 </dev/null &
         echo $! >"$state_dir/opencode-web.pid"
       else
-        sudo -u "$USER_NAME" env HOME="$USER_HOME" nohup opencode web --hostname 127.0.0.1 --port "$OPENCODE_PORT" >"$state_dir/opencode-web.log" 2>&1 </dev/null &
-        echo $! >"$state_dir/opencode-web.pid"
+        sudo -u "$USER_NAME" env HOME="$USER_HOME" bash -c 'nohup opencode web --hostname 127.0.0.1 --port "$1" >"$2" 2>&1 </dev/null & echo $! >"$3"' _ "$OPENCODE_PORT" "$state_dir/opencode-web.log" "$state_dir/opencode-web.pid"
       fi
       say "START: OpenCode Web di http://127.0.0.1:$OPENCODE_PORT"
     fi
