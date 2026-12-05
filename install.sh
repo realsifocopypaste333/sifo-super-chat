@@ -654,7 +654,17 @@ printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━�
       --exclude='lib/ollama/libggml-cuda*' \
       --exclude='lib/ollama/libggml-hip*' \
       --exclude='lib/ollama/libggml-rocm*' \
-      --exclude='lib/ollama/libggml-mlx*'
+      --exclude='lib/ollama/libggml-mlx*' \
+      --exclude='lib/ollama/libggml-cpu*' \
+      --exclude='lib/ollama/libcublas*' \
+      --exclude='lib/ollama/libcudart*' \
+      --exclude='lib/ollama/libnvrtc*' \
+      --exclude='lib/ollama/libnvJitLink*' \
+      --exclude='lib/ollama/libnvidia*' \
+      --exclude='lib/ollama/libamdhip64*' \
+      --exclude='lib/ollama/libhsa-runtime64*' \
+      --exclude='lib/ollama/libroc*' \
+      --exclude='lib/ollama/libhip*'
     rm -rf "$OLLAMA_TMP"
     trap - EXIT
     # Purge legacy accelerator payloads from the Ollama runtime prefix only.
@@ -663,10 +673,10 @@ printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━�
       if [ -d "$BACKEND_DIR" ]; then
         while IFS= read -r -d '' BACKEND_FILE; do
           case "$(basename "$BACKEND_FILE")" in
-            cuda*|rocm*|mlx*|libggml-cuda*|libggml-hip*|libggml-rocm*|libggml-mlx*)
+            cuda*|rocm*|mlx*|libggml-cuda*|libggml-hip*|libggml-rocm*|libggml-mlx*|libggml-cpu*|libcublas*|libcudart*|libnvrtc*|libnvJitLink*|libnvidia*|libamdhip64*|libhsa-runtime64*|libroc*|libhip*)
               $SUDO rm -rf -- "$BACKEND_FILE" ;;
           esac
-        done < <(find "$BACKEND_DIR" -mindepth 1 -maxdepth 1 -print0)
+        done < <(find "$BACKEND_DIR" -mindepth 1 -print0)
       fi
     done
     # Ensure the service account can access DRM and Vulkan.
