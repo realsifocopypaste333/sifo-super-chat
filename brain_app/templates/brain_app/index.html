@@ -391,9 +391,12 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
 $('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed))}});
 
 const prefsKey='sifo-ui-preferences';
-const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryHidden:false,motion:'system',sidebarWidth:264,messageWidth:82,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
+const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryHidden:false,motion:'system',sidebarWidth:224,messageWidth:96,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
 function readPrefs(){try{const value=JSON.parse(localStorage.getItem(prefsKey)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(_){return {}}}
 let prefs={...defaults,...readPrefs()};
+/* Migrate untouched legacy defaults; preserve widths explicitly customized by the user. */
+if(prefs.sidebarWidth===264)prefs.sidebarWidth=224;
+if(prefs.messageWidth===82)prefs.messageWidth=96;
 const custom=$('customizer'),backdrop=$('drawer-backdrop'),customTrigger=$('customize-btn'),reopenButton=$('customizer-reopen');
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number(n)||min));
 function persistPrefs(){try{localStorage.setItem(prefsKey,JSON.stringify(prefs))}catch(e){status('Preferensi tidak dapat disimpan: '+e.message)}}
