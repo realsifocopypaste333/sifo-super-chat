@@ -111,7 +111,7 @@ for OLLAMA_DROPIN_NAME in "zzzzzz-sifo-vulkan.conf" "override.conf" "zz-sifo-vul
     continue
   fi
   if [ "${#backups[@]}" -gt 0 ]; then
-    latest="$(printf '%s\\n' "${backups[@]}" | sort | tail -n 1)"
+    latest="$(printf '%s\n' "${backups[@]}" | sort | tail -n 1)"
     $SUDO cp -a "$latest" "$OLLAMA_DROPIN"
     ok "Restored previous Ollama drop-in: $OLLAMA_DROPIN_NAME"
     OLLAMA_DROPIN_CHANGED=1
