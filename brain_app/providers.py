@@ -539,7 +539,13 @@ def _chat_ollama(model, messages, tools):
             state["response"] = response
     try:
         response.raise_for_status()
-        data = response.json()
+        try:
+            data = response.json()
+        except Exception:
+            # Closing the Ollama response from the Stop endpoint interrupts
+            # the blocked read; translate that socket error into cancellation.
+            check_ollama_cancelled()
+            raise
         check_ollama_cancelled()
     finally:
         if request_key is not None:
