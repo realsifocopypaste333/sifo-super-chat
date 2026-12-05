@@ -16,7 +16,7 @@ SIFO ships adapters for Ollama, LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSe
 | Together | `TOGETHER_API_KEY` |
 | LiteLLM | `LITELLM_API_KEY`, `LITELLM_URL` |
 
-The model catalog for built-in cloud providers is currently a static list in `brain_app/providers.py`. A model may be listed but not enabled until its API key is configured. Provider/model selection is global to the SIFO installation, not per user.
+Model discovery queries provider model-list endpoints where supported: OpenAI-compatible `GET /models`, Anthropic `GET /v1/models`, and Gemini `GET /v1beta/models`. If listing is disabled or unavailable, SIFO uses its bundled catalog as a fallback. Ollama models are discovered from its local tags endpoint. A model appearing in a catalog does not guarantee support for every optional feature (such as tool calling, vision, or audio); compatibility depends on the model and provider API. Provider/model selection is global to the SIFO installation, not per user.
 
 ## One custom OpenAI-compatible endpoint
 
