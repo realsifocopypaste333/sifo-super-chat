@@ -130,7 +130,7 @@ elif [ "$REINSTALL_ALL_SET" -eq 0 ]; then
   printf '%b\n' "$C_CYAN$C_BOLD  PILIH MODE INSTALASI / CHOOSE INSTALL MODE$C_RESET"
   say "  1) INSTALL ULANG SEMUA: instal ulang aplikasi inti SIFO dan pasang semua aplikasi pendamping yang belum ada." "  1) REINSTALL ALL: reinstall the SIFO core application and install every missing companion app."
   say "     Komponen existing yang menyimpan konfigurasi/data akan dipertahankan, bukan dihapus." "     Existing components with configuration/data are preserved, not wiped."
-  say "  2) PILIH SATU PER SATU: instal/perbarui inti SIFO, lalu pilih aplikasi pendamping satu per satu." "  2) SELECT ONE BY ONE: install/update SIFO core, then choose companion apps individually."
+  say "  2) LEWATI: jangan memasang, memperbaiki, memperbarui, atau menyalakan komponen pendamping." "  2) SKIP: do not install, repair, update, or start any companion components."
   prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
   read -r INSTALL_MODE_ANSWER || INSTALL_MODE_ANSWER="2"
   if [ "$INSTALL_MODE_ANSWER" = "1" ]; then
@@ -147,7 +147,7 @@ fi
 if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
   success "Mode semua dipilih: inti SIFO dipasang ulang dan semua aplikasi pendamping yang belum ada akan dipasang." "All mode selected: SIFO core will be reinstalled and every missing companion app will be installed."
 else
-  info "Mode pilihan satu per satu dipilih. Anda akan menentukan aplikasi pendamping yang ingin dipasang." "One-by-one selection mode selected. You will choose which companion apps to install."
+  info "Mode LEWATI dipilih untuk komponen pendamping. Inti SIFO tetap diproses; nanti akan ditanyakan apakah komponen ingin dipilih satu per satu." "SKIP mode selected for companion components. SIFO core will still be processed; you will later be asked whether to choose components one by one."
 fi
 
 # Stop only SIFO-owned application units before changing SIFO files.
