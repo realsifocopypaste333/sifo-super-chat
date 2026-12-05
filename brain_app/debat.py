@@ -29,6 +29,7 @@ def _ensure_schema(db):
         "error": "TEXT NOT NULL DEFAULT ''",
         "knowledge_count": "INTEGER NOT NULL DEFAULT 0",
         "updated_at": "TIMESTAMP",
+        "hidden": "INTEGER NOT NULL DEFAULT 0",
     }
     columns = {row[1] for row in db.execute("PRAGMA table_info(debat)").fetchall()}
     index_exists = db.execute(
@@ -510,10 +511,10 @@ def riwayat_debat(limit=20, owner_id=None):
         _recover_orphaned_sessions(db)
         db.commit()
         query = """SELECT id,topik,created_at,status,rounds,knowledge_count,transkrip
-                   FROM debat"""
+                   FROM debat WHERE COALESCE(hidden,0)=0"""
         params = []
         if owner_id is not None:
-            query += " WHERE (owner_id=? OR owner_id IS NULL)"
+            query += " AND (owner_id=? OR owner_id IS NULL)"
             params.append(owner_id)
         query += " ORDER BY created_at DESC LIMIT ?"
         params.append(max(1, min(int(limit), 100)))
@@ -531,5 +532,43 @@ def riwayat_debat(limit=20, owner_id=None):
                 "knowledge_count": row[5], "ronde": round_no,
             })
         return history
+    finally:
+        db.close()
+
+ 
+def sembunyikan_riwayat_debat(debat_id, owner_id=None):
+    """Hide one history entry without deleting its transcript or learned knowledge."""
+    if not isinstance(debat_id, str) or not debat_id.strip():
+        return {"ok": False, "error": "ID debat tidak valid."}
+    db = get_db()
+    try:
+        _ensure_schema(db)
+        query = "UPDATE debat SET hidden=1, updated_at=CURRENT_TIMESTAMP WHERE id=? AND COALESCE(hidden,0)=0"
+        params = [debat_id.strip()]
+        if owner_id is not None:
+            query += " AND (owner_id=? OR owner_id IS NULL)"
+            params.append(owner_id)
+        cur = db.execute(query, params)
+        db.commit()
+        if cur.rowcount == 0:
+            return {"ok": False, "error": "Riwayat debat tidak ditemukan."}
+        return {"ok": True, "hidden": debat_id}
+    finally:
+        db.close()
+
+
+def sembunyikan_semua_riwayat_debat(owner_id=None):
+    """Hide history rows only; preserve debate rows, transcripts, and knowledge tables."""
+    db = get_db()
+    try:
+        _ensure_schema(db)
+        query = "UPDATE debat SET hidden=1, updated_at=CURRENT_TIMESTAMP WHERE COALESCE(hidden,0)=0"
+        params = []
+        if owner_id is not None:
+            query += " AND (owner_id=? OR owner_id IS NULL)"
+            params.append(owner_id)
+        cur = db.execute(query, params)
+        db.commit()
+        return {"ok": True, "hidden_count": cur.rowcount}
     finally:
         db.close()
