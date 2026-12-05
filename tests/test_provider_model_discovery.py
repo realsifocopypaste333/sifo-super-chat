@@ -66,3 +66,20 @@ class FastModelMenuTests(SimpleTestCase):
         models = providers.discover_provider_models("litellm")
         self.assertEqual(models, providers.PROVIDERS["litellm"]["models"])
         get.assert_not_called()
+
+class LiteLLMVulkanRoutingTests(SimpleTestCase):
+    def test_every_local_ollama_alias_requests_full_gpu_offload(self):
+        from pathlib import Path
+        import yaml
+
+        config_path = Path(__file__).resolve().parents[1] / "deploy" / "litellm_config.yaml"
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+        local_models = [
+            item for item in config["model_list"]
+            if item.get("litellm_params", {}).get("model", "").startswith("ollama_chat/")
+        ]
+        self.assertEqual(len(local_models), 7)
+        for item in local_models:
+            with self.subTest(model=item["model_name"]):
+                self.assertEqual(item["litellm_params"].get("num_gpu"), 999)
+
