@@ -1,0 +1,129 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import * as THREE from "three";
+import "./style.css";
+
+const NAV = [
+  { id:"chat", label:"Neural Chat", group:"CORE", icon:"◈", desc:"Percakapan multi-provider" },
+  { id:"debate", label:"AI Debate Lab", group:"CORE", icon:"⚖", desc:"Arena debat multi-model" },
+  { id:"mindmap", label:"Knowledge Graph", group:"CORE", icon:"⌘", desc:"Peta pengetahuan" },
+  { id:"overview", label:"Command Center", group:"SYSTEM", icon:"▦", desc:"Statistik dan aktivitas" },
+  { id:"models", label:"Model Matrix", group:"AI TOOLS", icon:"⬡", desc:"Model lokal dan provider" },
+  { id:"skills", label:"Agent Skills", group:"AI TOOLS", icon:"◇", desc:"Skill dan pipeline" },
+  { id:"voice", label:"Voice Studio", group:"AI TOOLS", icon:"♫", desc:"TTS, STT dan karaoke" },
+  { id:"files", label:"Data Vault", group:"WORKSPACE", icon:"▤", desc:"File dan knowledge" },
+  { id:"terminal", label:"System Terminal", group:"WORKSPACE", icon:"⌁", desc:"Terminal administrator" },
+  { id:"settings", label:"Preferences", group:"SYSTEM", icon:"⚙", desc:"Pengaturan aplikasi" }
+];
+const DEFAULTS = { theme:"dark", accent:"#00e5ff", secondary:"#ff2bd6", glow:78, particles:70, grid:65, motion:true, scene:true, glass:82, scanlines:22, compact:false, sidebar:260, hidden:[], order:NAV.map(x=>x.id), layout:"command", font:14 };
+const PRESETS = {
+  command:{label:"Neural Command",accent:"#00e5ff",secondary:"#ff2bd6",glow:78,particles:70,grid:65,glass:82,scanlines:22},
+  matrix:{label:"Emerald Matrix",accent:"#48ff9a",secondary:"#00c8ff",glow:64,particles:52,grid:86,glass:72,scanlines:35},
+  synth:{label:"Synthwave",accent:"#ff55cf",secondary:"#8b5cff",glow:92,particles:95,grid:48,glass:90,scanlines:15},
+  stealth:{label:"Stealth Ops",accent:"#a4b4c7",secondary:"#4d7b9d",glow:28,particles:18,grid:24,glass:48,scanlines:0}
+};
+const readPrefs=()=>{try{return {...DEFAULTS,...JSON.parse(localStorage.getItem("sifo-neural-prefs")||"{}")}}catch{return DEFAULTS}};
+function Scene({prefs}) {
+  const host=useRef(null);
+  useEffect(()=>{
+    if(!prefs.scene||!host.current)return;
+    let renderer, frame=0, raf=0;
+    const scene=new THREE.Scene();
+    const camera=new THREE.PerspectiveCamera(54,1,.1,100);
+    camera.position.set(0,2.5,12);
+    try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:false,powerPreference:"low-power"});}catch{return}
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+    renderer.setSize(host.current.clientWidth,host.current.clientHeight);
+    host.current.appendChild(renderer.domElement);
+    const group=new THREE.Group();scene.add(group);
+    const points=Math.max(12,Math.min(160,Number(prefs.particles)||50));
+    const geometry=new THREE.BufferGeometry(), positions=new Float32Array(points*3);
+    for(let i=0;i<points;i++){positions[i*3]=(Math.random()-.5)*22;positions[i*3+1]=(Math.random()-.5)*12;positions[i*3+2]=(Math.random()-.5)*12}
+    geometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
+    const material=new THREE.PointsMaterial({color:prefs.accent,size:.045,transparent:true,opacity:.75,blending:THREE.AdditiveBlending,depthWrite:false});
+    group.add(new THREE.Points(geometry,material));
+    const ringMat=new THREE.MeshBasicMaterial({color:prefs.secondary,wireframe:true,transparent:true,opacity:.16});
+    const orb=new THREE.Mesh(new THREE.IcosahedronGeometry(2.5,2),ringMat);orb.position.set(4,.2,-3);group.add(orb);
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(3.5,.009,4,140),new THREE.MeshBasicMaterial({color:prefs.accent,transparent:true,opacity:.24}));
+    ring.position.set(4,.2,-3);ring.rotation.x=1.12;group.add(ring);
+    const grid=new THREE.GridHelper(40,48,prefs.accent,prefs.accent);grid.position.y=-4.4;grid.material.transparent=true;grid.material.opacity=(Number(prefs.grid)||0)/600;group.add(grid);
+    const resize=()=>{if(!host.current)return;const w=host.current.clientWidth,h=host.current.clientHeight;camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();renderer.setSize(w,h)};
+    const observer=new ResizeObserver(resize);observer.observe(host.current);
+    const animate=()=>{raf=requestAnimationFrame(animate);frame+=.004;orb.rotation.x+=.0017;orb.rotation.y+=.0024;ring.rotation.z-=.0008;group.rotation.y=Math.sin(frame*.35)*.045;renderer.render(scene,camera)};
+    animate();
+    return()=>{cancelAnimationFrame(raf);observer.disconnect();geometry.dispose();material.dispose();renderer.dispose();renderer.domElement.remove();};
+  },[prefs.scene,prefs.particles,prefs.accent,prefs.secondary,prefs.grid]);
+  return <div className="scene-layer" ref={host} aria-hidden="true"/>;
+}
+function App(){
+  const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
+  const frame=useRef(null);
+  useEffect(()=>{localStorage.setItem("sifo-neural-prefs",JSON.stringify(prefs));document.documentElement.dataset.theme=prefs.theme;document.documentElement.style.setProperty("--neon",prefs.accent);document.documentElement.style.setProperty("--pink",prefs.secondary);document.documentElement.style.setProperty("--glow",String(prefs.glow/100));},[prefs]);
+  const update=(key,value)=>setPrefs(p=>({...p,[key]:value}));
+  const available=useMemo(()=>prefs.order.map(id=>NAV.find(n=>n.id===id)).filter(Boolean).filter(n=>!prefs.hidden.includes(n.id)),[prefs.order,prefs.hidden]);
+  const grouped=useMemo(()=>["CORE","AI TOOLS","WORKSPACE","SYSTEM"].map(group=>({group,items:available.filter(n=>n.group===group)})).filter(g=>g.items.length),[available]);
+  const injectLegacy=useCallback(()=>{
+    const doc=frame.current?.contentDocument;if(!doc)return;
+    const css=doc.createElement("style");css.id="sifo-neural-skin";
+    css.textContent=`
+      :root{--bg:#080b16!important;--surface:rgba(12,19,35,.92)!important;--surface-2:rgba(16,27,47,.88)!important;--surface-3:#1b3150!important;--text:#eafaff!important;--muted:#8ba5bd!important;--line:rgba(0,229,255,.18)!important;--accent:${prefs.accent}!important;--accent-2:${prefs.secondary}!important;--radius:16px!important;--shadow:0 15px 48px #0009,0 0 24px color-mix(in srgb,${prefs.accent} 9%,transparent)!important;color-scheme:dark!important}
+      html,body{background:transparent!important;color:#eafaff!important}body{overflow:auto!important;font-family:Inter,ui-sans-serif,system-ui!important}
+      .topbar,.sidebar{display:none!important}.app{display:block!important;height:100dvh!important;min-height:0!important;background:transparent!important}
+      .workspace{display:block!important;width:100%!important;height:100dvh!important;overflow:auto!important;background:transparent!important}
+      .page{padding:clamp(12px,2vw,26px)!important;scrollbar-color:${prefs.accent} #0a1425!important}
+      .card,.model-card,.list-item,.composer,.bubble,.usage-strip,.subtitle-panel,.server-card{backdrop-filter:blur(${prefs.glass/10}px)!important;background:rgba(10,20,38,.78)!important;border-color:rgba(0,229,255,.18)!important;box-shadow:0 0 24px #00d9ff0a!important}
+      .btn.primary,.send,.welcome-mark{background:linear-gradient(125deg,${prefs.accent},${prefs.secondary})!important;color:#04101c!important;box-shadow:0 0 22px color-mix(in srgb,${prefs.accent} 28%,transparent)!important}
+      .nav button.active,.user .bubble{border-color:${prefs.accent}!important}.eyebrow,.nav button.active{color:${prefs.accent}!important}
+      input,textarea,select,.field input,.field textarea,.field select{background:rgba(5,12,25,.88)!important;color:#eafaff!important;border-color:rgba(0,229,255,.22)!important}
+      #customizer{background:#0b1425!important;color:#eafaff!important}
+      ${prefs.compact?".page{padding:10px!important}.card{--pad:12px!important}.grid{--gap:10px!important}":""}
+      ${prefs.motion?"": "*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}"}
+      ${prefs.scanlines>0?"body:after{content:'';pointer-events:none;position:fixed;inset:0;z-index:9999;opacity:"+prefs.scanlines/500+";background:repeating-linear-gradient(0deg,transparent 0 2px,#7cecff 3px,transparent 4px)}":""}
+    `;
+    doc.getElementById("sifo-neural-skin")?.remove();doc.head.appendChild(css);
+    const oldNav=doc.querySelectorAll("[data-page]");oldNav.forEach(el=>{if(el.dataset.page===active)el.click()});
+    if(!doc.body.dataset.neuralBound){doc.body.dataset.neuralBound="1";doc.addEventListener("click",e=>{const nav=e.target.closest("[data-page]");if(nav)setActive(nav.dataset.page);});}
+  },[prefs,active]);
+  const onFrameLoad=()=>{setLegacyReady(true);try{const d=frame.current.contentDocument;if(d?.location.pathname.includes("/accounts/login")){setLogin(true);return}setLogin(false);injectLegacy()}catch{setLogin(false)}};
+  useEffect(()=>{if(legacyReady)injectLegacy()},[legacyReady,injectLegacy]);
+  useEffect(()=>{let cancelled=false;(async()=>{try{const r=await fetch("/api/stats/",{credentials:"same-origin"});if(r.status===401||r.redirected&&r.url.includes("/accounts/login")){if(!cancelled){setLogin(true);window.location.assign("/accounts/login/?next=/")}}}catch{}})();return()=>{cancelled=true}},[]);
+  const go=id=>{setActive(id);const d=frame.current?.contentDocument;const target=d?.querySelector('[data-page="'+id+'"]');if(target)target.click();else if(id==="settings")d?.querySelector('[data-page="settings"]')?.click();};
+  const reorder=(target)=>{if(!dragId||dragId===target)return;setPrefs(p=>{const a=[...p.order],from=a.indexOf(dragId),to=a.indexOf(target);if(from<0||to<0)return p;a.splice(from,1);a.splice(to,0,dragId);return {...p,order:a}});setDragId(null)};
+  const reset=()=>setPrefs({...DEFAULTS,order:NAV.map(x=>x.id)});
+  const applyPreset=id=>{const p=PRESETS[id];if(p)setPrefs(v=>({...v,...p,layout:id}))};
+  const toggleHidden=id=>setPrefs(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));
+  return <div className="app-shell">
+    <Scene prefs={prefs}/>
+    <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="scan-overlay" style={{opacity:prefs.scanlines/180}}/>
+    <header className="topbar">
+      <button className="hamburger" onClick={()=>setSidebar(v=>!v)} aria-label="Toggle navigation">☰</button>
+      <div className="brand"><div className="brand-logo">S</div><div><strong>SIFO <span>NEURAL</span></strong><small>SUPER CHAT // AI OPERATING SYSTEM</small></div></div>
+      <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
+      <div className="top-actions"><span className="clock-label">LOCAL AI CORE</span><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
+    </header>
+    <div className="body-grid">
+      <aside className={"sidebar "+(sidebar?"":"collapsed")}>
+        <div className="side-caption">NAVIGATION MATRIX <span>01</span></div>
+        {grouped.map(g=><section className="nav-group" key={g.group}><div className="group-label">{g.group}</div>{g.items.map(n=><button key={n.id} draggable onDragStart={()=>setDragId(n.id)} onDragOver={e=>e.preventDefault()} onDrop={()=>reorder(n.id)} onClick={()=>go(n.id)} className={"nav-item "+(active===n.id?"active":"")} title={n.desc}><span className="nav-icon">{n.icon}</span><span className="nav-copy"><b>{n.label}</b><small>{n.desc}</small></span><span className="nav-arrow">›</span></button>)}</section>)}
+        <div className="sidebar-bottom"><div className="core-status"><span className="live-dot"/> <span>LOCAL ENGINE</span><b>READY</b></div><small>DRAG ITEMS TO REORDER</small></div>
+      </aside>
+      <main className="main-area">
+        <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / SESSION</div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" onClick={()=>frame.current?.contentDocument?.getElementById("customize-btn")?.click()}>ADVANCED UI</button><button className="small-action bright" onClick={()=>go("chat")}>＋ NEW CHAT</button></div></div>
+        <div className="legacy-frame-wrap"><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
+        {!legacyReady&&<div className="loading-cover"><div className="loader-orb"/><b>BOOTING NEURAL CORE</b><small>CONNECTING TO LOCAL AI SERVICES</small></div>}
+      </main>
+    </div>
+    {customOpen&&<div className="custom-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCustomOpen(false)}}><section className="custom-panel">
+      <div className="custom-head"><div><span className="overline">PERSONALIZATION ENGINE</span><h2>Customize your universe</h2><p>Atur hampir seluruh tampilan workspace.</p></div><button className="close" onClick={()=>setCustomOpen(false)}>×</button></div>
+      <div className="preset-grid">{Object.entries(PRESETS).map(([id,p])=><button key={id} onClick={()=>applyPreset(id)} className={"preset "+(prefs.layout===id?"selected":"")}><span style={{background:p.accent,boxShadow:"0 0 15px "+p.accent}}/><b>{p.label}</b></button>)}</div>
+      <div className="custom-section"><h3>COLOR DNA</h3><div className="color-row"><label>Primary neon<input type="color" value={prefs.accent} onChange={e=>update("accent",e.target.value)}/></label><label>Secondary neon<input type="color" value={prefs.secondary} onChange={e=>update("secondary",e.target.value)}/></label></div><label className="range-label">Glow intensity <b>{prefs.glow}%</b><input type="range" min="0" max="100" value={prefs.glow} onChange={e=>update("glow",+e.target.value)}/></label></div>
+      <div className="custom-section"><h3>3D ENVIRONMENT</h3><label className="switch-row">3D particles / holographic scene<input type="checkbox" checked={prefs.scene} onChange={e=>update("scene",e.target.checked)}/></label><label className="range-label">Particle density <b>{prefs.particles}</b><input type="range" min="12" max="160" value={prefs.particles} onChange={e=>update("particles",+e.target.value)}/></label><label className="range-label">Perspective grid <b>{prefs.grid}%</b><input type="range" min="0" max="100" value={prefs.grid} onChange={e=>update("grid",+e.target.value)}/></label></div>
+      <div className="custom-section"><h3>INTERFACE & MOTION</h3><label className="range-label">Glass transparency <b>{prefs.glass}%</b><input type="range" min="0" max="100" value={prefs.glass} onChange={e=>update("glass",+e.target.value)}/></label><label className="range-label">Scanline intensity <b>{prefs.scanlines}%</b><input type="range" min="0" max="80" value={prefs.scanlines} onChange={e=>update("scanlines",+e.target.value)}/></label><label className="switch-row">Animations<input type="checkbox" checked={prefs.motion} onChange={e=>update("motion",e.target.checked)}/></label><label className="switch-row">Compact workspace<input type="checkbox" checked={prefs.compact} onChange={e=>update("compact",e.target.checked)}/></label><label className="range-label">Sidebar width <b>{prefs.sidebar}px</b><input type="range" min="190" max="360" value={prefs.sidebar} onChange={e=>update("sidebar",+e.target.value)}/></label><label className="range-label">Font size <b>{prefs.font}px</b><input type="range" min="12" max="19" value={prefs.font} onChange={e=>update("font",+e.target.value)}/></label></div>
+      <div className="custom-section"><h3>MODULE VISIBILITY</h3><div className="visibility-grid">{NAV.map(n=><label key={n.id}><input type="checkbox" checked={!prefs.hidden.includes(n.id)} onChange={()=>toggleHidden(n.id)}/>{n.label}</label>)}</div></div>
+      <div className="custom-footer"><button className="small-action" onClick={reset}>RESET DEFAULTS</button><button className="small-action bright" onClick={()=>setCustomOpen(false)}>APPLY CHANGES ✓</button></div>
+    </section></div>}
+    {login&&<div className="login-cover"><b>AUTHENTICATION REQUIRED</b><a href="/accounts/login/?next=/">OPEN SECURE LOGIN</a></div>}
+    <footer className="footer"><span>SIFO NEURAL // LOCAL-FIRST AI</span><span>NODE.JS · REACT · THREE.JS · DJANGO API</span><span>BUILD YOUR OWN INTERFACE</span></footer>
+  </div>;
+}
+createRoot(document.getElementById("root")).render(<App/>);
