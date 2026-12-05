@@ -133,6 +133,8 @@ cmd_start() {
     user_systemctl start hermes-webui.service
   elif d="$(webui_dir 2>/dev/null)"; then
     (cd "$d" && ./ctl.sh start)
+  elif port_open "$WEBUI_PORT"; then
+    say "OK: port Hermes WebUI $WEBUI_PORT sudah aktif; tidak menjalankan instance kedua."
   else
     say "SKIP: Hermes WebUI belum terpasang. Gunakan: $0 install webui"
   fi
@@ -186,6 +188,10 @@ install_one() {
   local component="$1"
   case "$component" in
     webui)
+      if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
+        say "Hermes WebUI/service atau port $WEBUI_PORT sudah ditemukan; tidak clone atau install ulang."
+        return 0
+      fi
       if d="$(webui_dir 2>/dev/null)"; then say "Hermes WebUI sudah ada di $d; tidak di-clone ulang."; return 0; fi
       command -v git >/dev/null && command -v python3 >/dev/null || { say "Butuh git dan python3."; return 1; }
       [[ ! -e "$WEBUI_DIR" ]] || { say "Path sudah ada tetapi bukan checkout WebUI: $WEBUI_DIR"; return 1; }
