@@ -19,6 +19,12 @@ Under the following terms:
 
 Full license text: https://creativecommons.org/licenses/by-sa/4.0/legalcode
 
+
+
+### Executable application source code — license not yet declared
+
+This LICENSE.md currently grants CC BY-SA 4.0 only to the project documentation, original written material, source-code comments and UI text/strings described above. It does **not** clearly grant a license to the executable application source files (backend Python, frontend JavaScript/JSX/CSS, shell scripts, installers, service managers or other program code). No project-wide source-code license should be inferred from this document. The maintainers must choose and add an explicit software license before representing the complete application source as licensed for reuse or redistribution.
+
 ### Third-party components
 
 **Every third-party component keeps its own original license.** This project does *not* relicense them. The complete list — component, license, and how it is used — is in [`THIRD-PARTY-NOTICES.md`](THIRD-PARTY-NOTICES.md). **Read it before redistributing** this project, especially because **piper-tts is GPL-3.0-or-later**, which affects redistribution of combined works that include it.
@@ -47,6 +53,12 @@ Dengan ketentuan berikut:
 - **Tanpa batasan tambahan** — Anda tidak boleh menerapkan ketentuan hukum atau langkah teknologi yang secara hukum membatasi orang lain melakukan hal yang diizinkan lisensi.
 
 Teks lengkap lisensi: https://creativecommons.org/licenses/by-sa/4.0/legalcode
+
+
+
+### Kode sumber aplikasi yang dapat dieksekusi — lisensi belum ditetapkan
+
+LICENSE.md ini saat ini memberikan CC BY-SA 4.0 hanya untuk dokumentasi proyek, materi tulisan asli, komentar kode sumber, dan teks/string UI sebagaimana dijelaskan di atas. Lisensi ini **belum secara jelas memberikan lisensi untuk berkas kode aplikasi yang dapat dieksekusi** (backend Python, frontend JavaScript/JSX/CSS, skrip shell, installer, pengelola layanan, dan kode program lainnya). Jangan menyimpulkan bahwa seluruh kode aplikasi otomatis berlisensi CC BY-SA 4.0 atau lisensi perangkat lunak lain. Pengelola proyek harus memilih dan menambahkan lisensi perangkat lunak secara eksplisit sebelum menyatakan seluruh kode aplikasi boleh digunakan ulang atau didistribusikan ulang.
 
 ### Komponen pihak ketiga
 
