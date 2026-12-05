@@ -302,8 +302,8 @@ cmd_status() {
   baris_status litellm "$PORT_LITELLM"
   baris_status web "$PORT_WEB"
   echo
-  m id "Perintah / Commands: start | stop | restart | status | foreground | open"
-  m en "Commands: start | stop | restart | status | foreground | open"
+  m id "Perintah / Commands: start | stop | stop-all | restart | status | foreground | open"
+  m en "Commands: start | stop | stop-all | restart | status | foreground | open"
 }
 
 # ------------------------------------------------------------
