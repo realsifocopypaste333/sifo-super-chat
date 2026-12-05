@@ -1048,6 +1048,7 @@ const OLLAMA_CATALOG=[
 ];
 function renderOllamaCatalog(){
  const grid=$('ollama-catalog-grid');if(!grid)return;
+ const tags=$('ollama-model-tags');if(tags){tags.replaceChildren();OLLAMA_CATALOG.forEach(m=>tags.append(new Option('',m.name)))}
  const q=($('ollama-catalog-search')?.value||'').trim().toLowerCase(),cat=$('ollama-catalog-category')?.value||'';
  const rows=OLLAMA_CATALOG.filter(m=>(!cat||m.category===cat)&&(!q||[m.name,m.family,m.use,m.category].join(' ').toLowerCase().includes(q)));
  grid.replaceChildren();
