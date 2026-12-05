@@ -67,7 +67,7 @@ def ollama_model_target(provider, model):
 
 
 def force_ollama_vulkan():
-    return os.environ.get("SIFO_FORCE_OLLAMA_VULKAN", "0").strip().lower() in {"1", "true", "yes", "on"}
+    return os.environ.get("SIFO_FORCE_OLLAMA_VULKAN", "1").strip().lower() in {"1", "true", "yes", "on"}
 
 
 @contextmanager
