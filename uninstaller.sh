@@ -106,15 +106,18 @@ for OLLAMA_DROPIN_NAME in "zzzzzz-sifo-vulkan.conf" "override.conf" "zz-sifo-vul
   OLLAMA_DROPIN="$OLLAMA_DROPIN_DIR/$OLLAMA_DROPIN_NAME"
   backups=()
   while IFS= read -r -d '' item; do backups+=("$item"); done < <($SUDO find "$OLLAMA_DROPIN_DIR" -maxdepth 1 -type f -name "$OLLAMA_DROPIN_NAME.backup.*" -print0 2>/dev/null || true)
-  if $SUDO test -f "$OLLAMA_DROPIN" || [ "${#backups[@]}" -gt 0 ]; then
-    if [ "${#backups[@]}" -gt 0 ]; then
-      latest="$(printf '%s\n' "${backups[@]}" | sort | tail -n 1)"
-      $SUDO cp -a "$latest" "$OLLAMA_DROPIN"
-      ok "Restored previous Ollama drop-in: $OLLAMA_DROPIN_NAME"
-    else
-      $SUDO rm -f "$OLLAMA_DROPIN"
-      info "Removed SIFO-owned Ollama drop-in: $OLLAMA_DROPIN_NAME"
-    fi
+  if $SUDO test -f "$OLLAMA_DROPIN" && ! $SUDO grep -q '^# Managed by SIFO:' "$OLLAMA_DROPIN"; then
+    info "Preserved non-SIFO Ollama drop-in: $OLLAMA_DROPIN_NAME"
+    continue
+  fi
+  if [ "${#backups[@]}" -gt 0 ]; then
+    latest="$(printf '%s\\n' "${backups[@]}" | sort | tail -n 1)"
+    $SUDO cp -a "$latest" "$OLLAMA_DROPIN"
+    ok "Restored previous Ollama drop-in: $OLLAMA_DROPIN_NAME"
+    OLLAMA_DROPIN_CHANGED=1
+  elif $SUDO test -f "$OLLAMA_DROPIN"; then
+    $SUDO rm -f "$OLLAMA_DROPIN"
+    info "Removed SIFO-owned Ollama drop-in: $OLLAMA_DROPIN_NAME"
     OLLAMA_DROPIN_CHANGED=1
   fi
 done
