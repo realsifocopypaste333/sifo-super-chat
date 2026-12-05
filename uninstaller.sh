@@ -160,8 +160,12 @@ USER_UNIT_DIR="$APP_HOME/.config/systemd/user"
 USER_LITELLM="$USER_UNIT_DIR/litellm.service"
 if [ -f "$USER_LITELLM" ] && grep -Fq 'Description=LiteLLM Proxy (SIFO existing config)' "$USER_LITELLM" && grep -Fq "$DIR/venv/bin/litellm" "$USER_LITELLM"; then
   userctl disable litellm.service >/dev/null 2>&1 || true
+  WANTS_LINK="$USER_UNIT_DIR/default.target.wants/litellm.service"
+  if [ -L "$WANTS_LINK" ] && [ "$(readlink -f "$WANTS_LINK")" = "$(readlink -f "$USER_LITELLM")" ]; then
+    rm -f "$WANTS_LINK"
+  fi
   rm -f "$USER_LITELLM"
-  ok "Removed SIFO-created user LiteLLM unit."
+  ok "Removed SIFO-created user LiteLLM unit and its matching enable symlink."
 elif [ -f "$USER_LITELLM" ]; then
   info "Preserved user LiteLLM unit because it is not positively identified as SIFO-created."
 fi
