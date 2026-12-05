@@ -29,14 +29,17 @@ def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
         return {"backend": "cpu", "reason": "vulkan-query-failed", "driver": None}
 
     output = (result.stdout or "") + "\n" + (result.stderr or "")
-    drivers = sorted(set(re.findall(
-        r"(?im)^\s*driverName\s*=\s*([a-z0-9_-]+)\s*$", output
-    )))
+    drivers = sorted({
+        name.strip() for name in re.findall(
+            r"(?im)^\s*driverName\s*=\s*(.*?)\s*$", output
+        ) if name.strip()
+    })
     # Vulkan is the required compute backend regardless of GPU vendor.
     # Accept hardware Vulkan ICDs (AMD RADV, Intel ANV, NVIDIA, NVK, etc.).
     # Software rasterizers must never be mistaken for GPU acceleration.
     hardware_drivers = sorted(
-        name for name in drivers if name.lower() not in SOFTWARE_DRIVERS
+        name for name in drivers
+        if name.lower().split()[0] not in SOFTWARE_DRIVERS
     )
     if hardware_drivers:
         return {
