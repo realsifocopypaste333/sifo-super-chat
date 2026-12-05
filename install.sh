@@ -674,7 +674,7 @@ printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━�
     trap - EXIT
     # Purge legacy accelerator payloads from the Ollama runtime prefix only.
     # Never remove model data, configuration, or the Vulkan runner.
-    for BACKEND_DIR in /usr/lib/ollama /usr/local/lib/ollama; do
+    for BACKEND_DIR in /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama; do
       if [ -d "$BACKEND_DIR" ]; then
         while IFS= read -r -d '' BACKEND_FILE; do
           case "$(basename "$BACKEND_FILE")" in
