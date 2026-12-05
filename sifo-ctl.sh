@@ -118,7 +118,7 @@ mulai_ollama() {
   fi
   if command -v ollama >/dev/null 2>&1; then
     mulai_spin "$(m id "memulai ollama (proses SIFO)..." && m en "starting ollama (SIFO-owned process)...")"
-    env OLLAMA_HOST="127.0.0.1:$PORT_OLLAMA" nohup ollama serve >"$RUN/ollama.log" 2>&1 &
+    env OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1 OLLAMA_HOST="127.0.0.1:$PORT_OLLAMA" nohup ollama serve >"$RUN/ollama.log" 2>&1 &
     echo $! > "$RUN/ollama.pid"
     touch "$RUN/ollama.kita"
     if tunggu_port "$PORT_OLLAMA"; then
