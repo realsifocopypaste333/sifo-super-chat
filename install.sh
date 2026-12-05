@@ -126,6 +126,15 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
 fi
 # Stop every known SIFO/companion systemd unit immediately after language selection.
 # Ollama is stopped here too, then restarted by the normal runtime setup below.
+RUN_UID="$(id -u "$RUN_USER")"
+USER_RUNTIME="/run/user/$RUN_UID"
+run_user_systemctl() {
+  if [ "$(id -u)" -eq 0 ]; then
+    runuser -u "$RUN_USER" -- env HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
+  else
+    env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
+  fi
+}
 stop_if_active() {
   local unit="$1" scope="$2"
   if [ "$scope" = "system" ]; then
@@ -627,15 +636,6 @@ trap - EXIT
 
 # Detect a pre-existing per-user LiteLLM service before creating SIFO's system proxy.
 # Prefer the user's service to avoid two processes competing for TCP/4000.
-RUN_UID="$(id -u "$RUN_USER")"
-USER_RUNTIME="/run/user/$RUN_UID"
-run_user_systemctl() {
-  if [ "$(id -u)" -eq 0 ]; then
-    runuser -u "$RUN_USER" -- env HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
-  else
-    env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
-  fi
-}
 EXTERNAL_LITELLM_USER_UNIT=0
 if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat litellm.service >/dev/null 2>&1; then
   EXTERNAL_LITELLM_USER_UNIT=1
