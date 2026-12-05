@@ -2,6 +2,22 @@
 
 > **Panduan pengguna:** lihat [HELP.md](HELP.md), [UI/UX guide](docs/UI-UX-GUIDE.md), [Provider configuration](docs/PROVIDER-CONFIGURATION.md) dan [Release checklist](docs/RELEASE-CHECKLIST.md). **LAN multi-user:** Installer kini mendukung Gunicorn, login per akun, pengelolaan akun melalui Django Admin, dan pembatasan operasi administrator. Baca [LAN-MULTIUSER.md](LAN-MULTIUSER.md) dan [SECURITY.md](SECURITY.md) sebelum membuka akses jaringan. Data pengetahuan dan berkas saat ini masih berupa ruang kerja bersama, belum terisolasi per pengguna.
 
+## SIFO Neural Frontend (Node.js + React + Three.js)
+
+SIFO includes a Node.js-powered cyberpunk workspace. React drives the interface, Three.js renders the optional real-time 3D environment, and Express serves the built frontend while reverse-proxying authenticated Django routes. Django remains the source of truth for login, API endpoints, AI providers, SQLite, debate history, files, voice and learning data.
+
+The interface includes draggable/reorderable navigation, module visibility controls, theme presets, custom neon colors, glass/scanline intensity, 3D particle density, perspective grid, motion preferences, compact layout, sidebar width and typography controls. Preferences are stored locally in the browser. The complete existing feature workspace is retained at `/legacy/` and embedded in the new shell, so existing API workflows are not discarded during the frontend transition.
+
+For a manual frontend build:
+
+```bash
+cd frontend
+npm install
+npm run build
+```
+
+The normal `install.sh` flow installs Node.js/npm, builds the React/Three.js frontend, and launches the Node server on port 7779. Node starts the Django/Gunicorn backend privately on 127.0.0.1:7780; users continue to access SIFO at the same URL and port. Restart using `sudo systemctl restart sifo-super-chat`.
+
 ## Local AI Service Control Center
 
 Setelah menjalankan installer, buka dashboard layanan dengan:
