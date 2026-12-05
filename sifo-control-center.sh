@@ -39,23 +39,28 @@ step(){
   done
   wait "$pid"; rc=$?
   if [ "$rc" -eq 0 ]; then
-    printf "\r ✅ %s %s ${E}[1;38;5;46mberhasil${N} 🎉\033[K\n" "$ic" "$(rb "$msg" 3)"
+    printf "\r ✅ %s %s ${E}[1;38;5;46mberhasil${N} 🎉\033[K
+" "$ic" "$(rb "$msg" 3)"
   elif [ "$mode" = c ]; then
-    printf "\r 💤 %s %s ${D}tidak ada yang perlu dibersihkan${N} 😴\033[K\n" "$ic" "$(rb "$msg" 3)"
+    printf "\r 💤 %s %s ${D}tidak ada yang perlu dibersihkan${N} 😴\033[K
+" "$ic" "$(rb "$msg" 3)"
   else
-    printf "\r ❌ %s %s ${E}[1;38;5;196mgagal${N} 🆘\033[K\n" "$ic" "$(rb "$msg" 3)"
+    printf "\r ❌ %s %s ${E}[1;38;5;196mgagal${N} 🆘\033[K
+" "$ic" "$(rb "$msg" 3)"
   fi
   return 0
 }
 start_sys_optional(){
   local unit="$1" label="$2"
   if sys_exists "$unit"; then step "▶️" "$label" r sysctl start "$unit"
-  else printf " 💤 %s tidak ditemukan — dilewati\n" "$label"; fi
+  else printf " 💤 %s tidak ditemukan — dilewati
+" "$label"; fi
 }
 start_usr_optional(){
   local unit="$1" label="$2"
   if usr_exists "$unit"; then step "▶️" "$label" r userctl start "$unit"
-  else printf " 💤 %s tidak ditemukan / user bus tidak tersedia — dilewati\n" "$label"; fi
+  else printf " 💤 %s tidak ditemukan / user bus tidak tersedia — dilewati
+" "$label"; fi
 }
 chk_sys(){ sysctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
 chk_usr(){ userctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
@@ -75,18 +80,25 @@ echo " 🔄🔥 $(rb "TAHAP 1 : RESTART LAYANAN" 2) 🔥🔄"
 echo
 step "🔃" "Reload systemd system" r sysctl daemon-reload
 if userctl daemon-reload >/dev/null 2>&1; then
-  printf " ✅ Reload systemd user berhasil\n"
+  printf " ✅ Reload systemd user berhasil
+"
 else
-  printf " 💤 systemd user bus tidak tersedia — dilewati\n"
+  printf " 💤 systemd user bus tidak tersedia — dilewati
+"
 fi
 
 if sys_exists ollama.service; then
   step "🧠" "Start Ollama Engine (existing Vulkan config)" r sysctl start ollama.service
 else
-  printf " ❌ ollama.service tidak ditemukan\n"
+  printf " ❌ ollama.service tidak ditemukan
+"
 fi
 start_sys_optional "$HM-lan-bridge.service" "Start Hermes LAN Bridge"
-start_usr_optional "litellm.service" "Start LiteLLM Proxy"
+if usr_exists "litellm.service"; then
+  start_usr_optional "litellm.service" "Start LiteLLM Proxy"
+else
+  start_sys_optional "sifo-litellm.service" "Start SIFO LiteLLM Proxy"
+fi
 start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway"
 start_usr_optional "$HM-webui.service" "Start Hermes WebUI (nesquena)"
 
@@ -106,17 +118,20 @@ row(){
   if [ "$po" = OPEN ]; then pi="✅"; pc=51; else pi="❌"; pc=203; fi
   if [ "$st" = AKTIF ] && [ "$po" = OPEN ]; then OK=$((OK+1)); HEARTS+="💚"; BAR+="🟩"; else HEARTS+="💔"; BAR+="🟥"; fi
   if [ "$lv" = system ]; then le="👑"; lc=208; else le="👤"; lc=39; fi
-  printf " %s %s %s%-22s${N} %s %s%-6s${N} 🔌 %s%-11s${N} %s %s%-5s${N} %s %s%-6s${N}\n" "$si" "$ic" "$(fc "$col")" "$nm" "$le" "$(fc "$lc")" "$lv" "$(fc "$col")" "$pt" "$si" "$(fc "$sc")" "$st" "$pi" "$(fc "$pc")" "$po"
+  printf " %s %s %s%-22s${N} %s %s%-6s${N} 🔌 %s%-11s${N} %s %s%-5s${N} %s %s%-6s${N}
+" "$si" "$ic" "$(fc "$col")" "$nm" "$le" "$(fc "$lc")" "$lv" "$(fc "$col")" "$pt" "$si" "$(fc "$sc")" "$st" "$pi" "$(fc "$pc")" "$po"
 }
 optional_row_sys(){
   local unit="$1"; shift
   if sys_exists "$unit"; then row "$@"
-  else printf " 💤 %-22s  system unit tidak ditemukan — dilewati\n" "$2"; fi
+  else printf " 💤 %-22s  system unit tidak ditemukan — dilewati
+" "$2"; fi
 }
 optional_row_usr(){
   local unit="$1"; shift
   if usr_exists "$unit"; then row "$@"
-  else printf " 💤 %-22s  user unit tidak ditemukan — dilewati\n" "$2"; fi
+  else printf " 💤 %-22s  user unit tidak ditemukan — dilewati
+" "$2"; fi
 }
 
 LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"; LAN_IP=${LAN_IP:-"(tidak terhubung)"}
@@ -131,8 +146,13 @@ line 66 4
 echo "   📊🔮 $(rb "STATUS LAYANAN REAL-TIME" 5) 🔮📊"
 line 66 10
 if sys_exists ollama.service; then row "🧠" "Ollama Engine (Vulkan)" system "$(chk_sys ollama.service)" ":11434" 11434 213
-else printf " ❌ Ollama Engine (Vulkan)  system unit tidak ditemukan\n"; fi
-optional_row_usr "litellm.service" "⚡" "LiteLLM Proxy Router" user "$(chk_usr litellm.service)" ":4000" 4000 226
+else printf " ❌ Ollama Engine (Vulkan)  system unit tidak ditemukan
+"; fi
+if usr_exists "litellm.service"; then
+  optional_row_usr "litellm.service" "⚡" "LiteLLM Proxy Router" user "$(chk_usr litellm.service)" ":4000" 4000 226
+else
+  optional_row_sys "sifo-litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys sifo-litellm.service)" ":4000" 4000 226
+fi
 optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
 optional_row_usr "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
 optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8787" 8888 207
