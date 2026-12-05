@@ -58,10 +58,7 @@ const proxy = createProxyMiddleware({
     }
   }
 });
-app.use((req, res, next) => {
-  if (req.path.startsWith("/static/")) return res.status(404).end();
-  return proxy(req, res, next);
-});
+app.use(proxy);
 const server = app.listen(publicPort, bindHost, () => {
   console.log(`[SIFO] Cyberpunk Node frontend: http://${bindHost}:${publicPort}`);
   console.log(`[SIFO] Django backend: 127.0.0.1:${backendPort}`);
