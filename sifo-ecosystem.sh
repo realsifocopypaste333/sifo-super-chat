@@ -22,6 +22,13 @@ user_systemctl() {
     return 1
   fi
 }
+run_as_user() {
+  if [[ "$(id -un)" == "$USER_NAME" ]]; then
+    HOME="$USER_HOME" "$@"
+  else
+    sudo -u "$USER_NAME" env HOME="$USER_HOME" XDG_RUNTIME_DIR="$RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME/bus" "$@"
+  fi
+}
 systemctl_root() { if (( EUID == 0 )); then systemctl "$@"; else sudo systemctl "$@"; fi; }
 has_sys_unit() { systemctl_root cat "$1" >/dev/null 2>&1; }
 has_user_unit() { user_systemctl cat "$1" >/dev/null 2>&1; }
@@ -139,7 +146,7 @@ cmd_start() {
   if has_user_unit hermes-webui.service; then
     user_systemctl start hermes-webui.service
   elif d="$(webui_dir 2>/dev/null)"; then
-    (cd "$d" && ./ctl.sh start)
+    run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
   elif port_open "$WEBUI_PORT"; then
     say "OK: port Hermes WebUI $WEBUI_PORT sudah aktif; tidak menjalankan instance kedua."
   else
@@ -181,7 +188,7 @@ cmd_stop() {
   elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
   fi
   has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
-  if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then (cd "$d" && ./ctl.sh stop) || true; fi
+  if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true; fi
   local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
   if [[ -r "$pfile" ]]; then
     p="$(cat "$pfile" 2>/dev/null || true)"
@@ -202,51 +209,22 @@ install_one() {
       if d="$(webui_dir 2>/dev/null)"; then say "Hermes WebUI sudah ada di $d; tidak di-clone ulang."; return 0; fi
       command -v git >/dev/null && command -v python3 >/dev/null || { say "Butuh git dan python3."; return 1; }
       [[ ! -e "$WEBUI_DIR" ]] || { say "Path sudah ada tetapi bukan checkout WebUI: $WEBUI_DIR"; return 1; }
-      git clone https://github.com/nesquena/hermes-webui.git "$WEBUI_DIR"
+      run_as_user git clone https://github.com/nesquena/hermes-webui.git "$WEBUI_DIR"
       say "Menjalankan lifecycle resmi Hermes WebUI (ctl.sh start). Bootstrap dapat memasang Hermes Agent jika memang belum ada."
-      (cd "$WEBUI_DIR" && ./ctl.sh start)
+      run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$WEBUI_DIR"
       ;;
     opencode)
       if command -v opencode >/dev/null 2>&1; then say "OpenCode sudah terpasang: $(command -v opencode)"; return 0; fi
       command -v curl >/dev/null || { say "curl tidak ditemukan."; return 1; }
-      say "Menjalankan installer resmi OpenCode. Lanjut? [y/N]"
-      read -r answer
-      [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
-      curl -fsSL https://opencode.ai/install | bash
+      say "Memasang OpenCode CLI melalui installer upstream sebagai pengguna $USER_NAME."
+      run_as_user bash -c 'curl -fsSL https://opencode.ai/install | bash'
       ;;
     ollama)
       if command -v ollama >/dev/null 2>&1 || has_sys_unit ollama.service || port_open 11434; then
         say "Ollama sudah ditemukan. Tidak reinstall atau mengubah konfigurasi Vulkan."; return 0
       fi
-      say "Installer resmi Ollama akan dijalankan. Ini hanya untuk komponen yang belum ada. Lanjut? [y/N]"
-      read -r answer
-      [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
-      curl -fsSL https://ollama.com/install.sh | sh
-      if has_sys_unit ollama.service; then
-        systemctl_root stop ollama.service || true
-        if (( EUID == 0 )); then
-          mkdir -p /etc/systemd/system/ollama.service.d
-          cat > /etc/systemd/system/ollama.service.d/10-sifo-vulkan.conf <<'EOF'
-[Service]
-Environment="OLLAMA_VULKAN=1"
-Environment="OLLAMA_IGPU_ENABLE=1"
-Environment="GGML_VK_VISIBLE_DEVICES="
-EOF
-        else
-          sudo mkdir -p /etc/systemd/system/ollama.service.d
-          sudo tee /etc/systemd/system/ollama.service.d/10-sifo-vulkan.conf >/dev/null <<'EOF'
-[Service]
-Environment="OLLAMA_VULKAN=1"
-Environment="OLLAMA_IGPU_ENABLE=1"
-Environment="GGML_VK_VISIBLE_DEVICES="
-EOF
-        fi
-        systemctl_root daemon-reload
-        systemctl_root enable --now ollama.service
-        say "Ollama baru dikonfigurasi untuk memaksa backend Vulkan melalui systemd drop-in 10-sifo-vulkan.conf."
-      else
-        say "Installer tidak membuat ollama.service; konfigurasi Vulkan otomatis tidak diterapkan."
-      fi
+      say "Ollama dikelola install.sh dengan arsip Vulkan-only. Jalankan sudo bash install.sh agar instalasi baru memakai profil Vulkan ketat SIFO."
+      return 1
       ;;
     gateway)
       if ! command -v hermes >/dev/null 2>&1; then
@@ -257,11 +235,9 @@ EOF
         say "Hermes Gateway service sudah ada; tidak install ulang."
         return 0
       fi
-      say "Memasang Hermes Gateway sebagai service resmi untuk akun ini. Lanjut? [y/N]"
-      read -r answer
-      [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
-      hermes gateway install
-      hermes gateway start
+      say "Memasang Hermes Gateway melalui CLI resmi Hermes sebagai pengguna $USER_NAME."
+      run_as_user hermes gateway install
+      run_as_user hermes gateway start
       ;;
     litellm)
       if has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000; then
@@ -315,6 +291,49 @@ EOF
   esac
 }
 
+cmd_auto() {
+  say "=== AUTO SETUP SIFO ECOSYSTEM ==="
+  say "Komponen yang sudah ada dipertahankan; hanya yang belum ada akan dipasang."
+  # Ollama is provisioned by install.sh's Vulkan-only archive and verified profile.
+  if command -v ollama >/dev/null 2>&1 || has_sys_unit ollama.service || port_open 11434; then
+    say "KEEP: Ollama sudah ditemukan; konfigurasi Vulkan existing dipertahankan."
+  else
+    say "ERROR: Ollama belum tersedia. Jalankan installer utama SIFO untuk pemasangan Vulkan-only."
+    return 1
+  fi
+  # Start SIFO's LiteLLM unit if present, otherwise install from the existing SIFO config.
+  if has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000; then
+    say "KEEP: LiteLLM sudah ditemukan."
+  else
+    install_one litellm
+  fi
+  # WebUI bootstrap may provision Hermes Agent CLI; do this before Gateway.
+  if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1; then
+    say "KEEP: Hermes WebUI sudah ditemukan."
+  else
+    install_one webui
+  fi
+  if has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service; then
+    say "KEEP: Hermes Gateway sudah ditemukan."
+  elif command -v hermes >/dev/null 2>&1 || run_as_user command -v hermes >/dev/null 2>&1; then
+    install_one gateway
+  else
+    say "SKIP: Hermes CLI belum tersedia setelah pemeriksaan WebUI; gateway akan dipasang saat CLI tersedia."
+  fi
+  if command -v opencode >/dev/null 2>&1 || run_as_user command -v opencode >/dev/null 2>&1; then
+    say "KEEP: OpenCode CLI sudah ditemukan."
+  else
+    install_one opencode
+  fi
+  if has_sys_unit hermes-lan-bridge.service; then
+    systemctl_root enable --now hermes-lan-bridge.service
+    say "START: Hermes LAN Bridge existing."
+  else
+    say "SKIP: LAN Bridge belum memiliki unit yang aman. Tidak membuka port LAN tanpa autentikasi."
+  fi
+  cmd_start
+  cmd_status
+}
 usage() {
   cat <<'EOF'
 SIFO Ecosystem Manager
@@ -323,9 +342,10 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh stop
   ./sifo-ecosystem.sh install <webui|opencode|ollama|litellm|gateway|bridge>
   ./sifo-ecosystem.sh install-menu
+  ./sifo-ecosystem.sh auto
 
-Install-menu hanya menawarkan komponen satu per satu. Tidak ada instalasi diam-diam.
-Ollama dan LiteLLM existing tidak dikonfigurasi ulang. OpenCode Web bind localhost.
+Perintah auto mempertahankan komponen existing dan memasang komponen yang hilang.
+Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind localhost.
 EOF
 }
 case "${1:-status}" in
@@ -334,12 +354,13 @@ case "${1:-status}" in
   stop) cmd_stop ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
-    for c in webui opencode ollama litellm gateway bridge; do
+    for c in webui opencode litellm gateway bridge; do
       printf '\nInstall %s jika belum ada? [y/N] ' "$c"
       read -r answer
       [[ "$answer" =~ ^[Yy]$ ]] && install_one "$c"
     done
     ;;
+  auto) cmd_auto ;;
   -h|--help|help) usage ;;
   *) usage; exit 2 ;;
 esac
