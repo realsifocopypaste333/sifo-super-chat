@@ -103,12 +103,19 @@ def _read_row(row):
             transcript = []
     except (TypeError, json.JSONDecodeError):
         transcript = []
+    try:
+        participants = json.loads(row[3] or "[]")
+        if not isinstance(participants, list):
+            participants = []
+    except (TypeError, json.JSONDecodeError):
+        participants = []
+    round_no = max((int(item.get("ronde", 0)) for item in transcript if isinstance(item, dict)), default=0)
     return {
-        "id": row[0], "topik": row[1], "peserta": json.loads(row[3] or "[]"),
+        "id": row[0], "topik": row[1], "peserta": participants,
         "transkrip": transcript, "sintesis": row[4] or "", "status": row[5] or "selesai",
         "progres": row[6] or "", "stop_requested": bool(row[7]),
-        "error": row[8] or "", "ronde": row[9] or 0, "ronde_target": row[10] or "2",
-        "knowledge_count": row[11] or 0, "created_at": row[12],
+        "error": row[8] or "", "ronde": round_no, "ronde_target": row[9] or "2",
+        "knowledge_count": row[10] or 0, "created_at": row[11],
     }
 
 
@@ -185,8 +192,7 @@ def _ambil_sesi_db(debat_id, owner_id=None):
     try:
         _ensure_schema(db)
         query = """SELECT id,topik,transkrip,peserta,sintesis,status,progres,stop_requested,
-                   error, (SELECT COALESCE(MAX(json_extract(value,'$.ronde')),0)
-                           FROM json_each(debat.transkrip)), rounds, knowledge_count, created_at
+                   error, rounds, knowledge_count, created_at
                    FROM debat WHERE id=?"""
         params = [debat_id]
         if owner_id is not None:
@@ -443,9 +449,7 @@ def riwayat_debat(limit=20, owner_id=None):
     db = get_db()
     try:
         _ensure_schema(db)
-        query = """SELECT id,topik,created_at,status,rounds,knowledge_count,
-                   (SELECT COALESCE(MAX(json_extract(value,'$.ronde')),0)
-                    FROM json_each(debat.transkrip))
+        query = """SELECT id,topik,created_at,status,rounds,knowledge_count,transkrip
                    FROM debat"""
         params = []
         if owner_id is not None:
@@ -454,10 +458,18 @@ def riwayat_debat(limit=20, owner_id=None):
         query += " ORDER BY created_at DESC LIMIT ?"
         params.append(max(1, min(int(limit), 100)))
         rows = db.execute(query, params).fetchall()
-        return [{
-            "id": row[0], "topik": row[1], "created_at": row[2],
-            "status": row[3], "ronde_target": row[4],
-            "ronde": row[6], "knowledge_count": row[5],
-        } for row in rows]
+        history = []
+        for row in rows:
+            try:
+                transcript = json.loads(row[6] or "[]")
+                round_no = max((int(item.get("ronde", 0)) for item in transcript if isinstance(item, dict)), default=0)
+            except (TypeError, ValueError, json.JSONDecodeError):
+                round_no = 0
+            history.append({
+                "id": row[0], "topik": row[1], "created_at": row[2],
+                "status": row[3], "ronde_target": row[4],
+                "knowledge_count": row[5], "ronde": round_no,
+            })
+        return history
     finally:
         db.close()
