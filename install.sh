@@ -210,7 +210,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
   OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
   $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
-  if $SUDO test -f "$OLLAMA_BACKEND_DROPIN"; then
+  if $SUDO test -f "$OLLAMA_BACKEND_DROPIN" && ! $SUDO grep -q '^# Managed by SIFO:' "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
   # Migrate the previous SIFO-owned drop-in: preserve it as a backup, but
