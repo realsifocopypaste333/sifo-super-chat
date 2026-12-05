@@ -199,6 +199,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('usermod -aG "$GPU_GROUP" "$OLLAMA_SERVICE_USER"', source)
 
     def test_installer_forces_vulkan_igpu_and_requested_memory_limits(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
         required = [
             'Environment="OLLAMA_VULKAN=1"',
             'Environment="OLLAMA_IGPU_ENABLE=1"',
