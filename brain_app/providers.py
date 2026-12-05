@@ -27,6 +27,45 @@ class OllamaRequestCancelled(RuntimeError):
     """Raised when the user explicitly stops an in-flight Ollama generation."""
 
 
+
+# LiteLLM aliases shipped with SIFO resolve to these exact local Ollama models.
+_LITELLM_OLLAMA_ALIASES = {
+    "lfm3-agent": "lfm3:latest",
+    "lfm3-code": "hf.co/ReStranger/LFM3-1.7B-Claude-Code-Abliterated-GGUF:Q4_K_M",
+    "lfm3-fast": "lfm3-fast:latest",
+    "lfm3-nothink": "lfm3-nothink:latest",
+    "granite-agent": "hf.co/unsloth/granite-4.0-micro-GGUF:Q3_K_S",
+    "qwen-agent": "hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q3_K_S",
+    "ministral-agent": "hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS",
+}
+
+
+def provider_uses_local_ollama(provider):
+    """Whether a provider routes inference through this host's Ollama daemon."""
+    if provider == "ollama":
+        return True
+    if provider != "litellm":
+        return False
+    host = urlsplit(PROVIDERS["litellm"].get("base_url", "")).hostname
+    if not host:
+        return False
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        address = ipaddress.ip_address(host)
+        return address.is_loopback or address.is_private
+    except ValueError:
+        return False
+
+
+def ollama_model_target(provider, model):
+    if provider == "ollama":
+        return model
+    if provider == "litellm":
+        return _LITELLM_OLLAMA_ALIASES.get(model) or (model if ":" in model or model.startswith("hf.co/") else None)
+    return None
+
+
 def force_ollama_vulkan():
     return os.environ.get("SIFO_FORCE_OLLAMA_VULKAN", "0").strip().lower() in {"1", "true", "yes", "on"}
 
