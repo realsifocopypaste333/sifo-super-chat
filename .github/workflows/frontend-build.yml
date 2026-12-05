@@ -1,0 +1,33 @@
+name: SIFO frontend build
+
+on:
+  push:
+    paths:
+      - "frontend/**"
+      - "brain_app/templates/brain_app/frontend_shell.html"
+      - ".github/workflows/frontend-build.yml"
+  pull_request:
+    paths:
+      - "frontend/**"
+      - "brain_app/templates/brain_app/frontend_shell.html"
+      - ".github/workflows/frontend-build.yml"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install frontend dependencies
+        run: npm install --prefix frontend --no-audit --no-fund
+      - name: Check Node server syntax
+        run: node --check frontend/server.mjs
+      - name: Build React and Three.js frontend
+        run: npm run build --prefix frontend
+      - name: Verify generated assets
+        run: |
+          test -s brain_app/static/brain_app/frontend/index.html
+          test -s brain_app/static/brain_app/frontend/app.js
+          test -s brain_app/static/brain_app/frontend/app.css
