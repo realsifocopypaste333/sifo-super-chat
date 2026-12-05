@@ -51,7 +51,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 PROFIL_DIR = os.path.join(BASE, "profiles")
 BACKUP_DIR = os.environ.get("SIFO_BACKUP_DIR", os.path.join(BASE, "backup"))
 OVERRIDE_PATH = os.environ.get("SIFO_OVERRIDE_PATH",
-                               "/etc/systemd/system/ollama.service.d/override.conf")
+                               "/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf")
 LITELLM_PATH = os.environ.get("SIFO_LITELLM_PATH",
                               os.path.join(BASE, "deploy", "litellm_config.yaml"))
 LITELLM_TEMPLATE = os.path.join(BASE, "deploy", "litellm_config.yaml")
@@ -199,9 +199,12 @@ def cek_override(profil):
     if not os.path.isfile(OVERRIDE_PATH):
         return "tidak_ada", None, None
     with open(OVERRIDE_PATH, encoding="utf-8") as f:
-        ada = _parse_env_lines(_norm_baris(f.read()))
+        isi_ada = f.read()
+    ada = _parse_env_lines(_norm_baris(isi_ada))
     butuh = _parse_env_lines(_norm_baris("\n".join(profil.get("systemd_override", []))))
     hilang = {k: v for k, v in butuh.items() if ada.get(k) != v}
+    if "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in isi_ada.splitlines():
+        hilang["__unset_environment__"] = "OLLAMA_LLM_LIBRARY"
     ekstra = {k: v for k, v in ada.items() if k not in butuh}
     status = "ok" if not hilang else "beda"
     return status, hilang, ekstra
@@ -438,9 +441,22 @@ def terapkan(bahasa="id", profil_nama="sifo-laptop-4gb", mode="aman"):
     if st == "ok":
         print("  override: ✔ %s" % t(bahasa, "sama_detail"))
     else:
-        tulis = putuskan("systemd override", st == "beda") if st == "beda" else True
+        # Never preserve a final-priority systemd override that disables Vulkan.
+        env_lama = {}
+        isi_lama = ""
+        if os.path.isfile(OVERRIDE_PATH):
+            with open(OVERRIDE_PATH, encoding="utf-8") as f:
+                isi_lama = f.read()
+            env_lama = _parse_env_lines(_norm_baris(isi_lama))
+        vulkan_dinonaktifkan = (
+            env_lama.get("OLLAMA_VULKAN") != "1"
+            or "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in isi_lama.splitlines()
+        )
+        tulis = True if vulkan_dinonaktifkan else (
+            putuskan("systemd override", st == "beda") if st == "beda" else True
+        )
         if tulis:
-            if st == "beda":
+            if st == "beda" or os.path.isfile(OVERRIDE_PATH):
                 buat_backup(bahasa)
             _tulis(OVERRIDE_PATH, _isi_override(profil))
             keputusan["override"] = t(bahasa, "dibuat" if st == "tidak_ada" else "disamakan")

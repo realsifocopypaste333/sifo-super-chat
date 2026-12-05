@@ -283,7 +283,7 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 
 ## 14. Ollama & LiteLLM services / Layanan
 
-All shipped Ollama profiles (`sifo-default` and `sifo-laptop-4gb`) now use the same complete Vulkan systemd configuration. The installer rebuilds `/etc/systemd/system/ollama.service.d/override.conf` from the full SIFO Vulkan profile (backing up any pre-existing override first) with `OLLAMA_HOST=0.0.0.0:11434`, `OLLAMA_ORIGINS=*`, `OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`, an unfiltered `GGML_VK_VISIBLE_DEVICES`, Flash Attention, q4_0 KV cache, 262144 context, single-model/single-request limits, and the requested memory controls (`MemoryHigh=3300M`, `MemoryMax=6500M`, `MemorySwapMax=6144M`, `OOMScoreAdjust=500`). It also grants `render`/`video` access when those groups exist. The profile tool writes the same configuration to `override.conf` when explicitly applied. Previous SIFO-owned drop-ins are backed up before migration. Existing Ollama binary and model data are not reinstalled or deleted. Vulkan activation still requires a Vulkan-capable Ollama build and a working hardware Vulkan driver; the installer rejects software-only Vulkan and a missing `libggml-vulkan` runner.
+All shipped Ollama profiles (`sifo-default` and `sifo-laptop-4gb`) require Vulkan. The installer writes the complete configuration to `/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf`, a final-priority drop-in intended to override earlier systemd settings that disable Vulkan. It sets `OLLAMA_VULKAN=1`, removes any forced `OLLAMA_LLM_LIBRARY` CPU/vendor override with `UnsetEnvironment=OLLAMA_LLM_LIBRARY`, keeps the Vulkan device list unfiltered, and applies the full Ollama runtime and memory settings listed in the profiles. The system tool also uses this final-priority file and automatically replaces it if it would disable Vulkan. Existing Ollama runtime is never downloaded, updated, or reinstalled unless the setup prompt is explicitly answered yes (or `--reinstall-ollama` is supplied). `--reinstall-all` applies only to SIFO and does not reinstall Ollama. Previous configuration is backed up.
 
 `deploy/litellm_config.yaml` defines the aliases `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` with a **full sequential failover chain** between them.
 
@@ -352,13 +352,13 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 
 **EN** — Installer and removal scripts use explicit, conservative behavior:
 
-- **Installer** — sudo bash install.sh asks for language; LAN hostnames are optional and localhost is the default, backs up an existing .env, and preserves an existing virtualenv. If Ollama is already present, its runtime is reused as-is: the installer does not download, update, or reinstall Ollama. It installs Ollama only when the binary is absent and installation has not been skipped. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
+- **Installer** — sudo bash install.sh asks for language and, when Ollama already exists, separately asks whether you explicitly want to reinstall its runtime (default: No). Answer No to preserve the existing Ollama binary, service and models without download/update/reinstall. `--reinstall-all` applies only to SIFO; `--reinstall-ollama` is the explicit runtime-reinstall switch. If Ollama is missing, setup asks whether to install it. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install, --reinstall-ollama. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
 - **Service control** — sifo-ctl.sh start|stop|restart|status|foreground|open. Review service ownership before using foreground mode.
 - **Desktop shortcut** — sifo-desktop.sh installs a freedesktop menu entry and SVG/optional PNG icons for the current user. Use --remove or --status.
 - **Safe uninstaller** — uninstaller.sh removes only SIFO-owned systemd units and shortcuts. Project files, .env, databases, vaults and voice models are preserved by default. --yes is non-interactive and still keeps data. --purge explicitly requests removal of the project folder after creating a protected backup archive. uninstall.sh is a compatibility alias. Ollama and its model store are never removed.
 
 ```bash
-sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]
+sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama]
 bash sifo-ctl.sh start|stop|restart|status|foreground|open
 bash sifo-desktop.sh [--remove|--status]
 bash uninstaller.sh                 # interactive, keep data by default
@@ -367,7 +367,7 @@ bash uninstaller.sh --yes --purge   # back up then remove project folder
 ```
 **ID** — Skrip instalasi dan pencopotan memakai perilaku konservatif:
 
-- **Installer** — sudo bash install.sh menanyakan bahasa; host LAN bersifat opsional dan default-nya localhost, membuat backup .env lama, mempertahankan virtualenv, serta meminta persetujuan sebelum memasang ulang Ollama atau mengunduh model suara opsional. Opsi: --help, --lang=id|en, --skip-voice, --skip-ollama-install. Installer hanya menghentikan layanan milik SIFO dan tidak membunuh proses asing di port 7779.
+- **Installer** — sudo bash install.sh menanyakan bahasa. Jika Ollama sudah terpasang, setup bertanya secara terpisah apakah runtime Ollama memang ingin dipasang ulang (default: Tidak). Jawab Tidak untuk mempertahankan binary, service, dan model tanpa download/update/instal ulang. `--reinstall-all` hanya memasang ulang komponen SIFO; `--reinstall-ollama` adalah persetujuan eksplisit untuk memasang ulang runtime. Jika Ollama belum ada, setup menanyakan apakah runtime baru ingin dipasang. Opsi: --help, --lang=id|en, --skip-voice, --skip-ollama-install, --reinstall-ollama. Installer hanya menghentikan layanan milik SIFO dan tidak membunuh proses asing di port 7779.
 - **Kendali layanan** — sifo-ctl.sh start|stop|restart|status|foreground|open. Periksa skrip dan kepemilikan proses sebelum memakai mode foreground.
 - **Shortcut desktop** — sifo-desktop.sh memasang menu freedesktop dan ikon SVG/PNG opsional untuk pengguna saat ini. Gunakan --remove atau --status.
 - **Uninstaller aman** — uninstaller.sh hanya menghapus unit systemd dan shortcut milik SIFO. Folder proyek, .env, database, vaults dan model suara dipertahankan secara default. --yes tanpa prompt tetap mempertahankan data. --purge meminta penghapusan folder proyek setelah membuat arsip backup terlindungi. uninstall.sh adalah alias kompatibilitas. Ollama dan modelnya tidak pernah dihapus.
@@ -557,7 +557,7 @@ Pilih berkas untuk mengunggah hingga `MAX_UPLOAD_MB` (default 200 MB). UI saat i
 
 ## 14. Layanan Ollama & LiteLLM
 
-Perintah profil opsional `sistem_tool.py terapkan` dapat mengelola `/etc/systemd/system/ollama.service.d/override.conf`; periksa profil sebelum menerapkannya secara manual. Installer tidak menimpa override lama. Installer membuat `zz-sifo-vulkan.conf` terpisah yang hanya mengaktifkan `OLLAMA_VULKAN=1`, dukungan iGPU, daftar perangkat Vulkan tanpa filter, serta `SupplementaryGroups=render video` bila grup tersedia. Binary Ollama, akun service, lokasi model, pengaturan jaringan, dan batas layanan lain yang sudah ada tetap dipertahankan.
+Perintah `sistem_tool.py terapkan` menggunakan `/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf` sebagai drop-in prioritas terakhir. Jika file tersebut berisi `OLLAMA_VULKAN` selain `1`, tool otomatis mencadangkan lalu memperbaikinya. Installer juga menulis drop-in yang sama agar pengaturan systemd lama tidak mematikan Vulkan.
 
 `deploy/litellm_config.yaml` mendefinisikan alias `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` dengan **rantai failover berurutan penuh** di antara mereka.
 
@@ -600,10 +600,10 @@ Mode terapkan / apply:
 - `interaktif` — ditanya per komponen: `[1] pertahankan yang ada` / `[2] samakan dengan profil`.
 
 Profil:
-- `sifo-laptop-4gb` — laptop RAM 4 GB + iGPU VULKAN: VULKAN=1, flash-attention, context 262144, guard memori systemd (MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500), 7 model LiteLLM + rantai failover penuh.
-- `sifo-default` — GPU umum atau hanya CPU: tanpa VULKAN/guard memori, context 32768, model LiteLLM sama.
+- `sifo-laptop-4gb` — laptop + iGPU Vulkan: `OLLAMA_VULKAN=1`, Flash Attention, context 262144, q4_0 KV cache, dan batas memori systemd.
+- `sifo-default` — profil umum; juga wajib Vulkan dengan pengaturan runtime yang sama. Tidak ada profil CPU-only.
 
-`sistem_tool.py` tetap tersedia untuk pemeriksaan, backup, restore, dan penerapan profil secara manual. Installer tidak menjalankan perintah penerapan profil otomatis dan tidak menulis ulang `override.conf` yang sudah ada.
+`sistem_tool.py` tetap tersedia untuk pemeriksaan, backup, restore, dan penerapan profil secara manual. Semua jalur penerapan profil memakai drop-in Vulkan prioritas terakhir; mode aman tidak boleh mempertahankan nilai `OLLAMA_VULKAN=0`.
 
 ## 19. Siklus layanan, shortcut desktop & uninstaller
 

@@ -77,6 +77,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("90-sifo-backend.conf", source)
         self.assertIn("zz-sifo-vulkan.conf", source)
         self.assertIn("override.conf", source)
+        self.assertIn("zzzzzz-sifo-vulkan.conf", source)
         self.assertLess(source.index("tar -czf"), source.index('rm -rf -- "$DIR"'))
 
     def test_system_shutdown_helper_is_allowlisted_and_escalates_stuck_units(self):
@@ -198,25 +199,41 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('pip install --force-reinstall --no-cache-dir -r requirements.txt', source)
         self.assertIn('VENV_BACKUP="venv.backup.', source)
         self.assertIn(".env, vaults, models, accounts/database", source)
-        self.assertIn("Ollama will not be downloaded or reinstalled", source)
+        self.assertIn("The existing Ollama runtime is preserved", source)
         self.assertNotIn("updating official Ollama", source)
-        self.assertIn('if [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then', source)
+        self.assertIn('case "$OLLAMA_ACTION" in', source)
         self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
 
-    def test_existing_ollama_is_never_reinstalled(self):
+    def test_existing_ollama_reinstall_requires_explicit_consent(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("if command -v ollama >/dev/null 2>&1; then", source)
-        self.assertIn("Ollama is already installed. Its binary, service, models, and data are reused as-is; Ollama will not be downloaded or reinstalled.", source)
-        self.assertIn("SKIP_OLLAMA_INSTALL=1", source)
-        self.assertNotIn("Ollama is already installed. Reinstall it?", source)
+        self.assertIn("Ollama is already installed. Reinstall the Ollama runtime? [y/N]:", source)
+        self.assertIn("--reinstall-ollama", source)
+        self.assertIn('OLLAMA_ACTION="keep"', source)
         self.assertIn('if command -v ollama >/dev/null 2>&1; then', source)
         self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
+        runtime_start = source.index('step "03" "Runtime Ollama"')
+        runtime_case = source.index('case "$OLLAMA_ACTION" in', runtime_start)
+        reinstall_branch = source.index("install|reinstall)", runtime_case)
+        curl_command = source.index("curl -fsSL https://ollama.com/install.sh | sh", runtime_case)
+        self.assertLess(reinstall_branch, curl_command)
         self.assertNotIn('sistem_tool.py terapkan --profil', source)
         self.assertIn('GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"', source)
-        self.assertIn('OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/override.conf"', source)
+        self.assertIn('OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zzzzzz-sifo-vulkan.conf"', source)
         self.assertIn('OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"', source)
         self.assertIn('OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"', source)
         self.assertNotIn('usermod -aG "$GPU_GROUP"', source)
+
+    def test_sifo_manual_ollama_start_forces_vulkan_and_unsets_cpu_library(self):
+        source = (ROOT / "sifo-ctl.sh").read_text(encoding="utf-8")
+        self.assertIn("env -u OLLAMA_LLM_LIBRARY OLLAMA_VULKAN=1", source)
+        self.assertIn("GGML_VK_VISIBLE_DEVICES=", source)
+
+    def test_system_tool_uses_final_priority_vulkan_dropin_and_repairs_disabled_vulkan(self):
+        source = (ROOT / "sistem_tool.py").read_text(encoding="utf-8")
+        self.assertIn("zzzzzz-sifo-vulkan.conf", source)
+        self.assertIn('env_lama.get("OLLAMA_VULKAN") != "1"', source)
+        self.assertIn("_isi_override(profil)", source)
 
     def test_every_ollama_profile_enforces_the_same_vulkan_service_config(self):
         import json
@@ -226,6 +243,7 @@ class InstallerSafetyTests(unittest.TestCase):
             'Environment="OLLAMA_HOST=0.0.0.0:11434"',
             'Environment="OLLAMA_ORIGINS=*"',
             'Environment="OLLAMA_VULKAN=1"',
+            "UnsetEnvironment=OLLAMA_LLM_LIBRARY",
             'Environment="OLLAMA_IGPU_ENABLE=1"',
             'Environment="GGML_VK_VISIBLE_DEVICES="',
             'Environment="OLLAMA_FLASH_ATTENTION=1"',
