@@ -126,7 +126,9 @@ fi
 if [ "$PURGE" -eq 1 ]; then
   mkdir -p "$BACKUP_ROOT"
   chmod 700 "$BACKUP_ROOT"
-  ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$$.tar.gz"
+  BACKUP_ROOT="$(realpath -m "$BACKUP_ROOT")"
+  case "$BACKUP_ROOT/" in "$DIR/"*) fail "Backup directory must be outside the project folder." ;; esac
+  ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$.tar.gz"
   if ! tar -czf "$ARCHIVE" --exclude='./.git' --exclude='./venv' --exclude='./.venv' \
       --exclude='./node_modules' --exclude='./__pycache__' --exclude='./.pytest_cache' \
       --exclude='./.mypy_cache' --exclude='./.ruff_cache' -C "$DIR" .; then
