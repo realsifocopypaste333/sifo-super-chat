@@ -375,7 +375,7 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div class="split"><div class="card"><h3 class="section-title">Aktivitas Git terbaru</h3><div id="git-log" class="list"><div class="empty">Memuat aktivitas…</div></div></div><div class="card"><h3 class="section-title">Mulai cepat</h3><div class="list"><button class="list-item" data-go="chat"><span><strong>Mulai percakapan</strong><small>Tanyakan apa pun kepada model AI</small></span>→</button><button class="list-item" data-go="models"><span><strong>Kelola model lokal</strong><small>Unduh dan atur model Ollama</small></span>→</button><button class="list-item" data-go="mindmap"><span><strong>Jelajahi pengetahuan</strong><small>Lihat relasi dalam mind map</small></span>→</button></div></div></div>
 </section>
 <section class="page" id="page-mindmap"><div class="page-head"><div><div class="eyebrow">Knowledge graph</div><h1>Mind Map</h1><p>Jelajahi konsep dan relasi pengetahuan yang telah tersimpan.</p></div><button class="btn" id="refresh-map">↻ Muat ulang</button></div><div class="card"><div id="map-summary" class="muted" style="margin-bottom:12px">Memuat graph…</div><div id="map-list" class="list"></div></div></section>
-<section class="page" id="page-debate"><div class="page-head"><div><div class="eyebrow">Collaborative intelligence</div><h1>Debat Multi-AI</h1><p>Bandingkan perspektif beberapa model untuk satu topik.</p></div></div><div class="split"><div class="card"><h3 class="section-title">Buat sesi debat</h3><div class="field"><label>Topik diskusi</label><textarea id="debate-topic" placeholder="Tuliskan pertanyaan atau topik yang ingin diperdebatkan…"></textarea></div><div class="field"><label>Model peserta (pilih minimal dua)</label><div id="debate-models" class="list"><div class="empty">Memuat model…</div></div></div><div class="field"><label>Jumlah ronde</label><select id="debate-rounds"><option value="1">1 ronde</option><option value="2" selected>2 ronde</option><option value="3">3 ronde</option></select></div><button class="btn primary" id="debate-start">Mulai debat ↗</button><div id="debate-status" class="status"></div></div><div class="card"><h3 class="section-title">Riwayat debat</h3><div id="debate-history" class="list"><div class="empty">Belum dimuat.</div></div></div></div></section>
+<section class="page" id="page-debate"><div class="page-head"><div><div class="eyebrow">Collaborative intelligence</div><h1>Debat Multi-AI</h1><p>Uji gagasan lintas model, kembangkan subtema terkait, dan simpan hasilnya sebagai pengetahuan SIFO.</p></div></div><div class="split"><div class="card"><h3 class="section-title">Buat sesi debat</h3><div class="field"><label for="debate-topic">Tema / topik utama</label><textarea id="debate-topic" maxlength="4000" placeholder="Contoh: Apakah Vulkan lebih tepat untuk komputasi AI lokal? Bahas juga Mesa, AMD, Intel, performa, kompatibilitas, dan efisiensi energi bila relevan."></textarea><small class="hint">Tema bebas. AI boleh mengembangkan subtema yang berkaitan dan menjelaskan hubungannya dengan topik utama.</small></div><div class="field"><label>Model peserta (pilih minimal dua, maksimal lima)</label><div id="debate-models" class="list"><div class="empty">Memuat model…</div></div></div><div class="field"><label for="debate-rounds">Durasi debat</label><select id="debate-rounds"><option value="1">1 ronde</option><option value="2" selected>2 ronde</option><option value="3">3 ronde</option><option value="unlimited">∞ Unlimited — berjalan sampai dihentikan</option></select><small class="hint">Satu ronde berarti semua model peserta mendapat satu giliran. Unlimited akan terus mengulang ronde dan mempelajari hasil setiap ronde sampai tombol Berhenti ditekan.</small></div><div class="actions"><button class="btn primary" id="debate-start">Mulai debat ↗</button><button class="btn" id="debate-stop" type="button" hidden style="border-color:#dc5555;color:#dc5555">■ Berhenti debat</button></div><div id="debate-status" class="status" role="status" aria-live="polite"></div><div id="debate-live" class="list" aria-live="polite"></div></div><div class="card"><h3 class="section-title">Riwayat debat</h3><div id="debate-history" class="list"><div class="empty">Belum dimuat.</div></div></div></div></section>
 <section class="page" id="page-skills"><div class="page-head"><div><div class="eyebrow">Agent toolkit</div><h1>Agent Skills</h1><p>Kelola kemampuan agen dan jalankan workflow yang tersedia.</p></div><div class="actions"><button class="btn" id="skills-refresh">↻ Segarkan</button><button class="btn" id="skills-examples">Muat contoh</button></div></div><div class="split"><div class="card"><h3 class="section-title">Daftar skills</h3><div id="skills-list" class="list"><div class="empty">Memuat skills…</div></div></div><div class="card"><h3 class="section-title">Jalankan skill</h3><div class="field"><label>Nama skill</label><input id="skill-name" placeholder="nama-skill"></div><div class="field"><label>Input</label><textarea id="skill-input" placeholder="Masukkan konteks atau instruksi…"></textarea></div><button class="btn primary" id="skill-run">Jalankan skill</button><pre id="skill-output" class="empty" style="white-space:pre-wrap;overflow:auto">Output akan tampil di sini.</pre></div></div></section>
 <section class="page" id="page-files"><div class="page-head"><div><div class="eyebrow">Knowledge library</div><h1>Knowledge & Files</h1><p>Unggah dan kelola berkas yang menjadi konteks pengetahuan SIFO.</p></div><button class="btn primary" id="file-upload-trigger">＋ Unggah berkas</button><input id="library-upload" type="file" hidden></div><div class="card"><div id="files-list" class="list"><div class="empty">Memuat berkas…</div></div></div></section>
 <section class="page" id="page-terminal"><div class="page-head"><div><div class="eyebrow">GNU/Linux tools</div><h1>Terminal</h1><p>Terminal web dibatasi oleh kebijakan CLI server. Gunakan dengan hati-hati.</p></div></div><div class="card"><div class="field"><label>Perintah</label><input id="terminal-command" placeholder="contoh: uname -a"></div><button class="btn primary" id="terminal-run">Jalankan perintah</button><pre id="terminal-output" class="empty" style="white-space:pre-wrap;overflow:auto;margin-top:14px">Output terminal…</pre></div></section>
@@ -1004,24 +1004,97 @@ async function loadSkills(){try{const d=await(await api('/api/skill/')).json();$
 $('skills-refresh').onclick=loadSkills;$('skills-examples').onclick=async()=>{try{const d=await json('/api/skill/contoh/',{});$('skill-output').textContent='Contoh skill dibuat: '+d.total;loadSkills()}catch(e){$('skill-output').textContent=e.message}};$('skill-run').onclick=async()=>{try{const d=await json('/api/skill/run/',{nama:$('skill-name').value,input:$('skill-input').value});$('skill-output').textContent=JSON.stringify(d,null,2)}catch(e){$('skill-output').textContent=e.message}};
 async function loadFiles(){try{const d=await(await api('/api/file/')).json();$('files-list').replaceChildren();(d.files||[]).forEach(f=>{const el=document.createElement('div');el.className='list-item';const left=document.createElement('div');const n=document.createElement('strong');n.textContent=f.nama||f.name||'File';const sm=document.createElement('small');sm.textContent=f.ukuran?size(f.ukuran):'Knowledge file';left.append(n,sm);const actions=document.createElement('div');actions.className='actions';const dl=document.createElement('a');dl.className='btn';dl.textContent='Unduh';dl.href='/api/file/download/?id='+encodeURIComponent(f.id);const preview=document.createElement('button');preview.className='btn';preview.textContent='Preview';preview.onclick=async()=>{try{const d=await(await api('/api/file/preview/?id='+encodeURIComponent(f.id))).json();alert(d.nama+'\n\n'+d.teks.slice(0,5000))}catch(e){status(e.message)}};actions.append(dl,preview);el.append(left,actions);$('files-list').append(el)});if(!d.files?.length)$('files-list').innerHTML='<div class="empty">Belum ada berkas.</div>'}catch(e){$('files-list').textContent=e.message}}
 $('file-upload-trigger').onclick=()=>$('library-upload').click();$('library-upload').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;const fd=new FormData();fd.append('file',f);try{await api('/api/file/upload/',{method:'POST',body:fd});loadFiles()}catch(err){alert('Upload gagal: '+err.message)}e.target.value=''};
-async function loadDebate(){try{const [m,h]=await Promise.all([api('/api/debat/otak/').then(r=>r.json()),api('/api/debat/riwayat/').then(r=>r.json())]);$('debate-models').replaceChildren();(m.otak||[]).forEach(x=>{const label=document.createElement('label');label.className='list-item';const title=document.createElement('span');title.textContent=String(x);const cb=document.createElement('input');cb.type='checkbox';cb.value=String(x);label.append(title,cb);$('debate-models').append(label)});$('debate-history').replaceChildren();(h.debat||[]).forEach(x=>{const el=document.createElement('button');el.type='button';el.className='list-item';el.textContent=(x.topik||x.topic||('Debat '+(x.id||'')))+' · Buka transkrip';el.onclick=()=>pollDebate(x.id);$('debate-history').append(el)});if(!h.debat?.length)$('debate-history').innerHTML='<div class="empty">Belum ada riwayat debat.</div>'}catch(e){$('debate-status').textContent=e.message}}
-let debatePoll=null;
+async function loadDebate(){
+ try{
+  const [models,history]=await Promise.all([
+   api('/api/debat/otak/').then(r=>r.json()),
+   api('/api/debat/riwayat/').then(r=>r.json())
+  ]);
+  $('debate-models').replaceChildren();
+  (models.otak||[]).forEach(model=>{
+   const label=document.createElement('label');label.className='list-item';
+   const title=document.createElement('span');title.textContent=String(model);
+   const cb=document.createElement('input');cb.type='checkbox';cb.value=String(model);
+   label.append(title,cb);$('debate-models').append(label);
+  });
+  $('debate-history').replaceChildren();
+  (history.debat||[]).forEach(item=>{
+   const button=document.createElement('button');button.type='button';button.className='list-item';
+   const state=item.status==='jalan'?' · BERJALAN':item.status==='dihentikan'?' · DIHENTIKAN':item.status==='gagal'?' · GAGAL':' · SELESAI';
+   button.textContent=(item.topik||('Debat '+item.id))+state+' · '+(item.ronde||0)+' ronde · Buka';
+   button.onclick=()=>pollDebate(item.id);$('debate-history').append(button);
+  });
+  if(!(history.debat||[]).length)$('debate-history').innerHTML='<div class="empty">Belum ada riwayat debat.</div>';
+ }catch(error){$('debate-status').textContent='Gagal memuat daftar debat: '+error.message}
+}
+let debatePoll=null,activeDebateId=null;
 async function pollDebate(id){
  if(debatePoll)clearInterval(debatePoll);
+ activeDebateId=id;
  const refresh=async()=>{
   try{
-   const d=await(await api('/api/debat/status/?id='+encodeURIComponent(id))).json();
-   const box=$('debate-status');box.textContent=(d.progres||d.status||'Memproses…')+(d.error?' · '+d.error:'');
-   let panel=$('debate-live');if(!panel){panel=document.createElement('div');panel.id='debate-live';panel.className='list';box.insertAdjacentElement('afterend',panel)}
-   panel.replaceChildren();
-   (d.transkrip||[]).forEach(item=>{const card=document.createElement('article');card.className='list-item';const body=document.createElement('div');const title=document.createElement('strong');title.textContent=(item.nama||'AI')+' · Ronde '+(item.ronde||'?');const text=document.createElement('p');text.textContent=item.teks||'';text.style.whiteSpace='pre-wrap';body.append(title,text);card.append(body);panel.append(card)});
-   if(d.sintesis){const card=document.createElement('article');card.className='card';const title=document.createElement('strong');title.textContent='Sintesis akhir';const text=document.createElement('p');text.textContent=d.sintesis;text.style.whiteSpace='pre-wrap';card.append(title,text);panel.append(card)}
-   if(['selesai','gagal','tidak-ada'].includes(d.status)){clearInterval(debatePoll);debatePoll=null;loadDebate()}
-  }catch(e){$('debate-status').textContent='Tidak dapat mengambil progres: '+e.message;if(debatePoll){clearInterval(debatePoll);debatePoll=null}}
+   const response=await api('/api/debat/status/?id='+encodeURIComponent(id));
+   const data=await response.json();
+   if(!response.ok||data.status==='tidak-ada')throw Error(data.error||'Sesi tidak ditemukan atau bukan milik akun ini.');
+   const live=['jalan','menghentikan'].includes(data.status);
+   $('debate-stop').hidden=!live;
+   $('debate-stop').disabled=data.stop_requested||data.status==='menghentikan';
+   $('debate-stop').textContent=data.stop_requested?'⏳ Menunggu model berhenti…':'■ Berhenti debat';
+   $('debate-start').disabled=live;
+   const roundLabel=data.ronde_target==='unlimited'?'Unlimited':data.ronde_target+' ronde';
+   $('debate-status').textContent=(data.progres||data.status)+' · Ronde '+(data.ronde||0)+' · Target '+roundLabel+' · Pengetahuan baru '+(data.knowledge_count||0)+(data.error?' · Error: '+data.error:'');
+   const panel=$('debate-live');panel.replaceChildren();
+   (data.transkrip||[]).forEach(item=>{
+    const card=document.createElement('article');card.className='list-item';
+    const body=document.createElement('div');const title=document.createElement('strong');
+    title.textContent=(item.nama||'AI')+' · Ronde '+(item.ronde||'?')+(item.status==='gagal'?' · GAGAL':'');
+    const text=document.createElement('p');text.textContent=item.teks||'';text.style.whiteSpace='pre-wrap';
+    body.append(title,text);card.append(body);panel.append(card);
+   });
+   if(data.sintesis){
+    const card=document.createElement('article');card.className='card';
+    const title=document.createElement('strong');title.textContent='Sintesis akhir';
+    const text=document.createElement('p');text.textContent=data.sintesis;text.style.whiteSpace='pre-wrap';
+    card.append(title,text);panel.append(card);
+   }
+   if(!live){
+    if(debatePoll){clearInterval(debatePoll);debatePoll=null}
+    $('debate-start').disabled=false;$('debate-stop').hidden=true;
+    await loadDebate();
+   }
+  }catch(error){
+   $('debate-status').textContent='Tidak dapat memuat status debat: '+error.message;
+   if(debatePoll){clearInterval(debatePoll);debatePoll=null}
+   $('debate-stop').hidden=true;$('debate-start').disabled=false;
+  }
  };
- await refresh();if(debatePoll===null)debatePoll=setInterval(refresh,2500);
+ await refresh();
+ if(['jalan','menghentikan'].includes(($('debate-status').textContent||'').toLowerCase().split(' · ')[0])){}
+ if(debatePoll===null&&activeDebateId===id&&$('debate-start').disabled)debatePoll=setInterval(refresh,2000);
 }
-$('debate-start').onclick=async()=>{const peserta=[...$('debate-models').querySelectorAll('input:checked')].map(x=>x.value);$('debate-start').disabled=true;try{const d=await json('/api/debat/mulai/',{topik:$('debate-topic').value,peserta,ronde:Number($('debate-rounds').value)});$('debate-status').textContent='Sesi dimulai · ID '+d.id;pollDebate(d.id)}catch(e){$('debate-status').textContent=e.message}finally{$('debate-start').disabled=false}};
+$('debate-start').onclick=async()=>{
+ const participants=[...$('debate-models').querySelectorAll('input:checked')].map(x=>x.value);
+ const button=$('debate-start');button.disabled=true;
+ $('debate-status').textContent='Memvalidasi model dan memulai sesi…';$('debate-live').replaceChildren();
+ try{
+  const data=await json('/api/debat/mulai/',{
+   topik:$('debate-topic').value,peserta:participants,ronde:$('debate-rounds').value
+  });
+  $('debate-status').textContent='Sesi debat dibuat · ID '+data.id;
+  await pollDebate(data.id);
+ }catch(error){$('debate-status').textContent='Tidak dapat memulai debat: '+error.message;button.disabled=false}
+};
+$('debate-stop').onclick=async()=>{
+ if(!activeDebateId)return;
+ const button=$('debate-stop');button.disabled=true;button.textContent='⏳ Mengirim perintah berhenti…';
+ try{
+  const result=await json('/api/debat/hentikan/',{id:activeDebateId});
+  $('debate-status').textContent=result.detail||'Permintaan berhenti diterima.';
+ }catch(error){
+  $('debate-status').textContent='Gagal meminta penghentian: '+error.message;
+  button.disabled=false;button.textContent='■ Berhenti debat';
+ }
+};
 $('terminal-run').onclick=async()=>{try{const d=await json('/api/cli/',{perintah:$('terminal-command').value});$('terminal-output').textContent=JSON.stringify(d,null,2)}catch(e){$('terminal-output').textContent='Perintah ditolak/gagal: '+e.message}};
 function renderTtsVoiceOptions(){
  const lang=$('tts-language').value||'id',select=$('tts-voice');
