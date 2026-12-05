@@ -148,18 +148,17 @@ def api_chat_conversation_delete(request, conversation_id):
 def _require_full_vulkan_gpu(result):
     if not force_ollama_vulkan():
         return None
-    _provider, model = konfig_aktif()
-    gpu = ollama_manager.vulkan_status(model)
-    if not gpu.get("full_gpu"):
-        selected = gpu.get("selected") or {}
-        percent = selected.get("gpu_percent", 0)
+    # The service checks the active chat model immediately after inference,
+    # before self-learning can load a different Ollama model.
+    gpu = result.get("gpu")
+    if not isinstance(gpu, dict) or not gpu.get("full_gpu"):
+        percent = gpu.get("gpu_percent", 0) if isinstance(gpu, dict) else 0
         return _bad(
-            "Mode Vulkan wajib aktif, tetapi model belum terverifikasi 100% di VRAM "
+            "Mode Vulkan wajib aktif, tetapi model chat tidak terbukti 100% di VRAM "
             f"(GPU {percent}%). Chat diblokir agar tidak diam-diam berjalan di CPU. "
             "Gunakan model/kuantisasi lebih kecil atau sediakan VRAM yang cukup.",
             status=503,
         )
-    result["gpu"] = gpu["selected"]
     return None
 
 
