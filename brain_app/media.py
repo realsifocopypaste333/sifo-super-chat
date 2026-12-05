@@ -90,7 +90,7 @@ def katalog_voice_piper(query="", language="", limit=160):
                     continue
                 files = entry.get("files") or {}
                 onnx_path = next((p for p in files if isinstance(p, str) and p.endswith(".onnx")), None)
-                if not onnx_path or onnx_path + ".json" not in files:
+                if not onnx_path or onnx_path + ".json" not in files or onnx_path.startswith("/") or any(part in {".", ".."} for part in onnx_path.split("/")):
                     continue
                 lang = entry.get("language") or {}
                 code = str(lang.get("code") or "")
@@ -181,7 +181,7 @@ def unduh_voice_piper(voice_key):
                 if temp.exists():
                     temp.unlink()
                 response.close()
-        return simpan_voice_profile(item["key"], item["language"], relative)
+        return simpan_voice_profile(item["label"], item["language"], relative, catalog_key=item["key"])
     except Exception:
         # Keep pre-existing valid files; remove only files created by this attempt.
         for path in written:
