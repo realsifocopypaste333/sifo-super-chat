@@ -220,6 +220,32 @@ def _valid_custom_base_url(value):
     return value.strip().rstrip("/")
 
 
+def discover_custom_provider_models(base_url, api_key=""):
+    """Discover model IDs from an OpenAI-compatible endpoint without saving credentials."""
+    base_url = _valid_custom_base_url(base_url)
+    if not isinstance(api_key, str) or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
+        raise ValueError("API key tidak valid.")
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    try:
+        response = requests.get(f"{base_url}/models", headers=headers, timeout=(5, 15))
+        if response.status_code >= 400:
+            raise RuntimeError(f"Endpoint /models menolak permintaan (HTTP {response.status_code}). Pastikan Base URL dan API key benar.")
+        payload = response.json()
+        entries = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(entries, list):
+            raise RuntimeError("Respons /models bukan format OpenAI-compatible (data harus berupa array).")
+        models = sorted({item.get("id", "").strip() for item in entries
+                         if isinstance(item, dict) and isinstance(item.get("id"), str)
+                         and item.get("id", "").strip() and len(item["id"].strip()) <= 200})
+        if not models:
+            raise RuntimeError("Endpoint terhubung, tetapi tidak mengembalikan model yang dapat dipilih.")
+        return models[:500]
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Tidak dapat menghubungi endpoint: {exc.__class__.__name__}. Periksa Base URL dan jaringan.") from exc
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Respons endpoint tidak valid atau bukan JSON model OpenAI-compatible.") from exc
+
+
 def simpan_custom_provider(label, base_url, model, api_key=None):
     """Save one OpenAI-compatible endpoint; secret is stored only in a mode-0600 .env."""
     label = label.strip() if isinstance(label, str) else ""
