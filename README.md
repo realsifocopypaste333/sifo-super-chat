@@ -390,8 +390,8 @@ The Django web UI requires login. The installer binds Gunicorn to `0.0.0.0:7779`
 
 ## 17. License / Lisensi
 
-**EN** — Documentation, comments, and UI texts: **CC BY-SA 4.0** ([LICENSE.md](LICENSE.md)). Every bundled third-party component keeps its own license — full list in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Note especially: **piper-tts = GPL-3.0-or-later** and **PyAV = LGPL-2.1-or-later**.
-**ID** — Dokumentasi, komentar, dan teks UI: **CC BY-SA 4.0** ([LICENSE.md](LICENSE.md)). Setiap komponen pihak ketiga mempertahankan lisensinya masing-masing — daftar lengkap di [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Perhatikan khususnya: **piper-tts = GPL-3.0-or-later** dan **PyAV = LGPL-2.1-or-later**.
+**EN** — Documentation, original written material, source comments and UI strings: **CC BY-SA 4.0** ([LICENSE.md](LICENSE.md)). Third-party Python/Node packages, launcher artwork, fonts, voice assets, model weights and OS packages retain their own licenses. The executable SIFO application source code currently has **no explicit project license declaration**; do not infer one. The component-by-component inventory, asset boundaries and redistribution checklist are in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Important notices include **piper-tts = GPL-3.0-or-later** and **PyAV = LGPL-2.1-or-later**.
+**ID** — Dokumentasi, materi tulisan asli, komentar kode sumber, dan string UI: **CC BY-SA 4.0** ([LICENSE.md](LICENSE.md)). Paket Python/Node pihak ketiga, artwork ikon launcher, font, aset suara, bobot model, dan paket OS mempertahankan lisensi masing-masing. Kode sumber aplikasi SIFO yang dapat dieksekusi saat ini **belum memiliki deklarasi lisensi proyek yang eksplisit**; jangan mengasumsikan lisensinya. Inventaris per komponen, batas aset, dan checklist redistribusi ada di [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md). Perhatian khusus: **piper-tts = GPL-3.0-or-later** dan **PyAV = LGPL-2.1-or-later**.
 
 ## 18. Auto-detect, profiles, backup & restore / Deteksi otomatis, profil, backup & restore
 
@@ -797,3 +797,23 @@ Apply changes with the Customizer's **Apply Changes** control. **Reset Defaults*
 | Sign-out icon | End the authenticated session |
 
 **Important distinction:** the top-bar ID / EN control changes UI text. It is not the Piper voice selector and does not translate model responses automatically. Voice language and installed Piper profiles remain managed separately.
+
+
+## 27. License map by project area / Peta lisensi setiap bagian proyek
+
+The repository has separate license boundaries; one license must not be applied to every file automatically. Read [LICENSE.md](LICENSE.md) for the exact scope and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the per-component inventory.
+
+| Project area | License / status | Notes |
+|---|---|---|
+| README, HELP and written guides | CC BY-SA 4.0 | Attribution and ShareAlike apply to these written materials |
+| Original source comments and UI strings | CC BY-SA 4.0 | Does not automatically license executable source files |
+| Backend Python application | Not explicitly declared | Maintainer decision required before making a project-wide software-license claim |
+| React/JSX/CSS frontend and Express server | Not explicitly declared | React, React DOM, Three.js, Express, http-proxy-middleware and Vite keep their own MIT licenses |
+| Installer, shell scripts and service tools | Not explicitly declared | Do not infer a software license from documentation license |
+| Python dependencies | Individual upstream licenses | Includes Django, sqlite-vec, requests, ddgs, BeautifulSoup, Piper, faster-whisper, PyAV, Hugging Face Hub, LiteLLM, pypdf and Gunicorn |
+| Downloaded fonts | Per font-family upstream license | The font catalog is names only; build script downloads WOFF2 files from Google Fonts |
+| Piper voice models and Whisper/Ollama model weights | Per model/voice card | Verify exact model repository and revision before redistribution |
+| Desktop launcher icon artwork | MIT (Tabler-derived) | Preserve upstream attribution and notice |
+| Debian/system packages and external services | Their own licenses/terms | Installer integration does not relicense them |
+
+**Important:** the dependency table is not yet a complete SBOM because Python dependency versions are ranges and a complete dependency lock/inventory is not present. See the verification checklist in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
