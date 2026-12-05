@@ -124,7 +124,7 @@ if [ "$REINSTALL_ALL_SET" -eq 0 ]; then
   printf '%b\n' "$C_CYAN$C_BOLD  INSTALL MODE / MODE INSTALASI$C_RESET"
   say "  Ya  = instal ulang seluruh komponen aplikasi SIFO dan buat ulang virtualenv/dependensi Python." "  Yes = reinstall all SIFO application components and recreate the Python virtualenv/dependencies."
   say "  Tidak = pertahankan virtualenv yang ada dan perbarui dependensi seperlunya." "  No  = keep the existing virtualenv and update dependencies as needed."
-  say "  Data .env, vaults, models, akun/database, serta instalasi Ollama TIDAK dihapus atau dipasang ulang." "  .env, vaults, models, accounts/database, and the Ollama installation will NOT be deleted or reinstalled."
+  say "  Data .env, vaults, models, akun/database, serta instalasi Ollama TIDAK dihapus atau dipasang ulang." "  .env, vaults, models, accounts/database, and the Ollama models and data will NOT be deleted; the runtime will be updated in place."
   prompt "Install ulang semua komponen aplikasi SIFO? [y/N]: " "Reinstall all SIFO application components? [y/N]: "
   read -r REINSTALL_ANSWER || REINSTALL_ANSWER="n"
   [[ "$REINSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]] && REINSTALL_ALL=1 || REINSTALL_ALL=0
@@ -155,7 +155,7 @@ step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component de
 SKIP_OLLAMA="n"
 if command -v ollama >/dev/null 2>&1; then
   SKIP_OLLAMA="y"
-  success "Ollama yang sudah terpasang akan dipertahankan; tidak ada instalasi ulang." "Existing Ollama installation will be preserved; no reinstall will be performed."
+  success "Model dan data Ollama yang sudah terpasang akan dipertahankan; runtime resmi diperbarui di tempat." "Existing Ollama models and data will be preserved; the official runtime will be updated in place."
 elif [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
   error "Ollama tidak ditemukan, sedangkan --skip-ollama-install aktif." "Ollama was not found while --skip-ollama-install is enabled."
   exit 2
