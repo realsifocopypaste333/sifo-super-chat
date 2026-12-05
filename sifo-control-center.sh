@@ -59,7 +59,7 @@ restart_usr_optional(){
 }
 chk_sys(){ sysctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
 chk_usr(){ userctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
-chk_port(){ ss -H -ltn 2>/dev/null | grep -Eq ":[0-9]+$1([[:space:]]|$)" && echo OPEN || echo CLOSED; }
+chk_port(){ ss -H -ltn 2>/dev/null | grep -Eq ":$1([[:space:]]|$)" && echo OPEN || echo CLOSED; }
 
 H=$((10#$(date +%H)))
 if [ "$H" -lt 11 ]; then GR="🌅 Selamat pagi"; elif [ "$H" -lt 15 ]; then GR="🌞 Selamat siang"; elif [ "$H" -lt 18 ]; then GR="🌇 Selamat sore"; else GR="🌙 Selamat malam"; fi
