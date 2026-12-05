@@ -4,8 +4,14 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+import importlib.util
 from types import SimpleNamespace
-from sifo_vulkan_detect import detect_vulkan
+
+DETECTOR_PATH = ROOT / "sifo-vulkan-detect.py"
+DETECTOR_SPEC = importlib.util.spec_from_file_location("sifo_vulkan_detect", DETECTOR_PATH)
+detector = importlib.util.module_from_spec(DETECTOR_SPEC)
+DETECTOR_SPEC.loader.exec_module(detector)
+detect_vulkan = detector.detect_vulkan
 
 
 class VulkanDetectionTests(unittest.TestCase):
@@ -193,6 +199,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('usermod -aG "$GPU_GROUP" "$OLLAMA_SERVICE_USER"', source)
 
     def test_installer_forces_vulkan_igpu_and_requested_memory_limits(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
         required = [
             'Environment="OLLAMA_VULKAN=1"',
             'Environment="OLLAMA_IGPU_ENABLE=1"',

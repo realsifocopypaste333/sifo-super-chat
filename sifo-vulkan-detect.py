@@ -13,6 +13,7 @@ import subprocess
 import sys
 
 MESA_DRIVERS = {"radv", "anv", "nvk"}
+SOFTWARE_DRIVERS = {"llvmpipe", "lavapipe", "swiftshader"}
 
 
 def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
@@ -33,11 +34,19 @@ def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
         r"(?im)^\s*driverName\s*=\s*([a-z0-9_-]+)\s*$", output
     )))
     # Vulkan may enumerate a software adapter (llvmpipe/lavapipe) alongside
-    # the real AMD GPU (RADV). Never let the software adapter veto a hardware
-    # Mesa driver: the presence of RADV/ANV/NVK is sufficient to enable Vulkan.
-    # Keep software/unknown drivers in diagnostics, but distinguish them from
-    # the hardware driver decision.
+    # the real AMD GPU (RADV). Software adapters must not veto supported Mesa
+    # hardware, but an unrelated vendor driver makes the device set ambiguous.
     hardware_drivers = sorted(name for name in drivers if name.lower() in MESA_DRIVERS)
+    unsupported_drivers = sorted(
+        name for name in drivers
+        if name.lower() not in MESA_DRIVERS and name.lower() not in SOFTWARE_DRIVERS
+    )
+    if unsupported_drivers:
+        return {
+            "backend": "cpu",
+            "reason": "non-mesa-or-mixed-vulkan-drivers",
+            "driver": ",".join(drivers),
+        }
     if hardware_drivers:
         return {
             "backend": "vulkan",
