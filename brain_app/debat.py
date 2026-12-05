@@ -253,6 +253,8 @@ def hentikan_debat(debat_id, owner_id=None):
     db = get_db()
     try:
         _ensure_schema(db)
+        _recover_orphaned_sessions(db)
+        db.commit()
         query = "SELECT status FROM debat WHERE id=?"
         params = [debat_id]
         if owner_id is not None:
