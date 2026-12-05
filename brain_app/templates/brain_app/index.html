@@ -482,7 +482,7 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  </select><small class="muted">Preset hanya mengisi alamat dan contoh. API key dan Model ID tetap milik akun/provider Anda. / Presets only prefill endpoint and examples.</small></div>
  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
   <div class="field"><label for="custom-provider-label">Nama layanan / Display name</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh / Example: OpenRouter"></div>
-  <div class="field"><label for="custom-provider-model">Model ID persis / Exact model ID</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="160" placeholder="Pilih preset atau masukkan model ID"><datalist id="custom-provider-model-examples"></datalist></div>
+  <div class="field"><label for="custom-provider-model">Model ID / Model pilihan</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="160" placeholder="Model akan terdeteksi otomatis setelah koneksi"><datalist id="custom-provider-model-examples"></datalist><div class="actions" style="margin-top:8px"><button class="btn" id="custom-provider-discover" type="button">↻ Deteksi model dari API</button><select class="select" id="custom-provider-model-list" aria-label="Model yang ditemukan"><option value="">Model terdeteksi akan tampil di sini</option></select></div><small class="muted">Klik Deteksi model setelah memasukkan Base URL dan API key. Pilih model hasil /models; ID akan diisi otomatis.</small></div>
  </div>
  <div class="field"><label for="custom-provider-url">Base URL API / API base URL</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.</small></div>
  <div class="field"><label for="custom-provider-key">API key <span class="muted">(opsional untuk server lokal)</span></label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan untuk mempertahankan key tersimpan"><small class="muted">Key tidak pernah dikirim kembali oleh endpoint GET. Disimpan di .env dengan izin file 0600.</small></div>
@@ -491,7 +491,7 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
  </div>
  
- <div class="card" style="margin-top:14px"><h3 class="section-title">Panduan koneksi / Connection guide</h3><ol class="muted"><li>Pilih preset provider atau gunakan endpoint OpenAI-compatible.</li><li>Masukkan API key dari dashboard resmi provider. Key disimpan di server, bukan di browser.</li><li>Masukkan Model ID persis seperti yang ditampilkan provider.</li><li>Simpan, tes koneksi, lalu pilih model eksternal dari toolbar chat.</li></ol><p class="muted">Catatan: langganan ChatGPT konsumen tidak otomatis memberi akses OpenAI API. / A consumer ChatGPT subscription does not automatically include OpenAI API access.</p></div>
+ <div class="card" style="margin-top:14px"><h3 class="section-title">Panduan koneksi / Connection guide</h3><ol class="muted"><li>Pilih preset provider atau gunakan endpoint OpenAI-compatible.</li><li>Masukkan API key dari dashboard resmi provider. Key disimpan di server, bukan di browser.</li><li>Klik Deteksi model dari API; SIFO membaca model yang benar-benar tersedia dari endpoint /models.</li><li>Pilih model hasil deteksi, simpan, lalu aktifkan dari dropdown Custom AI di toolbar chat.</li></ol><p class="muted">Catatan: langganan ChatGPT konsumen tidak otomatis memberi akses OpenAI API. / A consumer ChatGPT subscription does not automatically include OpenAI API access.</p></div>
 </section>
 <section class="page" id="page-settings"><div class="page-head"><div><div class="eyebrow">Workspace preferences</div><h1>Pengaturan</h1><p>Atur preferensi tampilan dan akses administrasi.</p></div></div><div class="card"><h3 class="section-title">Preferensi tampilan</h3><p class="muted">Gunakan tombol kustomisasi di kanan atas untuk mengatur tema, warna aksen, kepadatan, dan tata letak.</p><button class="btn" id="settings-customize">Buka Customizer ↗</button></div><div class="card" style="margin-top:14px" id="system-service-card">
   <h3 class="section-title">Kontrol Layanan Sistem</h3>
@@ -1144,6 +1144,20 @@ async function loadCustomProvider(){
  catch(e){$('custom-provider-status').textContent='Gagal memuat: '+e.message}
 }
 $('custom-provider-refresh').onclick=loadCustomProvider;
+$('custom-provider-discover').onclick=async()=>{
+ if(!IS_STAFF)return;
+ const button=$('custom-provider-discover'),list=$('custom-provider-model-list');
+ button.disabled=true;list.replaceChildren(new Option('Menghubungi API…',''));$('custom-provider-status').textContent='Mendeteksi daftar model dari endpoint /models…';
+ try{
+  const d=await json('/api/provider/discover/',{base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value});
+  list.replaceChildren(new Option('Pilih model ('+d.total+')…',''));
+  (d.models||[]).forEach(m=>list.add(new Option(m,m)));
+  if(d.models?.length){list.value=d.models[0];$('custom-provider-model').value=d.models[0];$('custom-provider-status').textContent=d.total+' model ditemukan. Pilih model, lalu Simpan Custom AI Model.'}
+ }catch(e){list.replaceChildren(new Option('Deteksi gagal',''));$('custom-provider-status').textContent='Deteksi model gagal: '+e.message+' · Anda masih bisa memasukkan Model ID manual.'}
+ finally{button.disabled=false}
+};
+$('custom-provider-model-list').onchange=e=>{if(e.target.value)$('custom-provider-model').value=e.target.value};
+
 $('custom-provider-test').onclick=async()=>{
  if(!IS_STAFF)return;
  const button=$('custom-provider-test');button.disabled=true;$('custom-provider-status').textContent='Mengirim tes singkat ke model…';
