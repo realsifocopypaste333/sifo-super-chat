@@ -375,6 +375,7 @@ def _jalankan(debat_id):
     round_no = 0
     failures = 0
     final_status = "selesai"
+    archive_attempted = False
     try:
         while target == "unlimited" or round_no < int(target):
             if _stop_diminta(debat_id):
@@ -481,20 +482,20 @@ def _jalankan(debat_id):
                 pass
         if _stop_diminta(debat_id):
             final_status = "dihentikan"
-        _arsipkan(debat_id, final_status)
         _ubah_sesi(
             debat_id, status=final_status,
             progres=("Debat dihentikan oleh pengguna." if final_status == "dihentikan"
                      else f"Debat selesai setelah {round_no} ronde."),
             stop_requested=(final_status == "dihentikan"),
         )
+        archive_attempted = True
+        _arsipkan(debat_id, final_status)
     except Exception as exc:
-        with DEBAT_LOCK:
-            current = copy.deepcopy(DEBAT.get(debat_id, {}))
-        try:
-            _arsipkan(debat_id, "gagal")
-        except Exception:
-            pass
+        if not archive_attempted:
+            try:
+                _arsipkan(debat_id, "gagal")
+            except Exception:
+                pass
         _ubah_sesi(
             debat_id, status="gagal", error=str(exc),
             progres="Debat gagal. Transkrip yang sudah tersimpan tetap tersedia.",
