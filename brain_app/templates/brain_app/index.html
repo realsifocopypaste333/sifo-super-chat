@@ -425,6 +425,16 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div id="model-pull-progress" class="muted" role="status" aria-live="polite">Memeriksa layanan Ollama… / Checking Ollama…</div><div class="progress"><span id="pull-bar"></span></div>
 </div>
 <div class="card" style="margin-bottom:14px">
+ <h3 class="section-title">Cari katalog resmi / Search official model catalogs</h3>
+ <p class="muted">Cari model di Ollama Library atau repositori GGUF Hugging Face. Hasil berasal dari katalog sumber, bukan daftar contoh statis. / Search the Ollama Library or Hugging Face GGUF repositories. Results come from the source catalogs, not a static sample list.</p>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
+  <div class="field"><label for="model-search-source">Sumber / Source</label><select class="select" id="model-search-source"><option value="ollama">Ollama Library</option><option value="huggingface">Hugging Face · GGUF</option></select></div>
+  <div class="field"><label for="model-search-query">Nama model / Search query</label><input id="model-search-query" type="search" placeholder="Contoh: qwen, llama, deepseek, gemma"></div>
+ </div>
+ <div class="actions"><button class="btn primary" id="model-search-button" type="button">Cari model / Search</button><span class="muted" id="model-search-status" role="status" aria-live="polite">Pilih sumber dan cari model. / Choose a source and search.</span></div>
+ <div id="model-search-results" class="model-grid" style="margin-top:12px"></div>
+</div>
+<div class="card" style="margin-bottom:14px">
  <h3 class="section-title">Katalog model populer / Popular model catalog</h3>
  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
   <div class="field"><label for="ollama-catalog-search">Cari model / Search models</label><input id="ollama-catalog-search" type="search" placeholder="Nama, keluarga, kegunaan / Name, family, use case"></div>
@@ -1052,6 +1062,42 @@ const OLLAMA_CATALOG=[
  {name:'nomic-embed-text',family:'Nomic Embed',category:'embedding',use:'Embedding untuk RAG · RAG embeddings',size:'±0.3 GB'},
  {name:'mxbai-embed-large',family:'MixedBread AI',category:'embedding',use:'Embedding retrieval · Retrieval embeddings',size:'±0.7 GB'}
 ];
+async function searchModelCatalog(){
+ const source=$('model-search-source').value,query=$('model-search-query').value.trim(),button=$('model-search-button'),results=$('model-search-results'),statusEl=$('model-search-status');
+ if(query.length<2){statusEl.textContent='Masukkan minimal 2 karakter. / Enter at least 2 characters.';return}
+ button.disabled=true;statusEl.textContent='Mencari katalog… / Searching catalog…';results.replaceChildren();
+ try{
+  const response=await api('/api/models/search/?source='+encodeURIComponent(source)+'&q='+encodeURIComponent(query));
+  const data=await response.json();
+  if(!data.results?.length){statusEl.textContent='Tidak ada hasil. Coba kata kunci lain. / No results. Try another query.';return}
+  statusEl.textContent=data.results.length+' hasil ditemukan / results found';
+  data.results.forEach(item=>{
+   const card=document.createElement('article');card.className='model-card';
+   const title=document.createElement('strong');title.textContent=item.name;
+   const meta=document.createElement('small');meta.textContent=item.source==='ollama'?'Ollama Library · tag default':'Hugging Face · GGUF repository'+(item.downloads?' · '+Number(item.downloads).toLocaleString()+' downloads':'');
+   const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Buka sumber / Open source ↗';link.className='muted';
+   const desc=document.createElement('p');desc.className='muted';desc.textContent=item.source==='ollama'?'Model resmi di Ollama Library. Klik unduh untuk mengambil tag model dari registry.':'Repositori GGUF terdaftar di Hugging Face. Pilih quantization yang tersedia agar tag unduhan tepat.';
+   const actions=document.createElement('div');actions.className='actions';
+   let tag=item.tag||item.name;
+   if(item.source==='huggingface'){
+    const quant=document.createElement('select');quant.className='select';
+    const choices=item.quantizations||[];
+    if(choices.length){choices.forEach(q=>quant.add(new Option(q,q)));tag='hf.co/'+item.name+':'+choices[0];}
+    else {quant.add(new Option('Tidak ada quant GGUF terdeteksi',''));quant.disabled=true}
+    quant.addEventListener('change',()=>{tag=quant.value?'hf.co/'+item.name+':'+quant.value:'hf.co/'+item.name});
+    actions.append(quant);
+   }
+   const pull=document.createElement('button');pull.type='button';pull.className='btn primary';pull.textContent='⬇ Unduh ke Ollama / Pull';
+   pull.disabled=!IS_STAFF||(item.source==='huggingface'&&!(item.quantizations||[]).length);
+   pull.title=pull.disabled?'Tidak ada quant GGUF terdeteksi atau hak admin diperlukan':'Unduh model ini ke Ollama';
+   pull.addEventListener('click',()=>{$('model-pull-name').value=tag;go('models');$('model-pull-button').click()});
+   actions.append(pull);card.append(title,meta,desc,link,actions);results.append(card);
+  });
+ }catch(e){statusEl.textContent='Pencarian gagal: '+e.message}
+ finally{button.disabled=false}
+}
+$('model-search-button')?.addEventListener('click',searchModelCatalog);
+$('model-search-query')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchModelCatalog()}});
 function renderOllamaCatalog(){
  const grid=$('ollama-catalog-grid');if(!grid)return;
  const tags=$('ollama-model-tags');if(tags){tags.replaceChildren();OLLAMA_CATALOG.forEach(m=>tags.append(new Option('',m.name)))}
