@@ -102,7 +102,7 @@ done
 # Remove only SIFO-owned Ollama Vulkan drop-ins. Restore the latest
 # timestamped backups when present; never remove Ollama or its model store.
 OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
-for OLLAMA_DROPIN_NAME in "override.conf" "zz-sifo-vulkan.conf" "90-sifo-backend.conf"; do
+for OLLAMA_DROPIN_NAME in "zzzzzz-sifo-vulkan.conf" "override.conf" "zz-sifo-vulkan.conf" "90-sifo-backend.conf"; do
   OLLAMA_DROPIN="$OLLAMA_DROPIN_DIR/$OLLAMA_DROPIN_NAME"
   backups=()
   while IFS= read -r -d '' item; do backups+=("$item"); done < <($SUDO find "$OLLAMA_DROPIN_DIR" -maxdepth 1 -type f -name "$OLLAMA_DROPIN_NAME.backup.*" -print0 2>/dev/null || true)
