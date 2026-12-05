@@ -681,14 +681,10 @@ SEOF
 $SUDO systemctl daemon-reload
 $SUDO systemctl enable ollama sifo-super-chat
 if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
-  # Avoid a second LiteLLM proxy. In manual mode, preserve the user's unit
-  # exactly as found: do not enable or start an optional service implicitly.
+  # LiteLLM is a REQUIRED SIFO core dependency, never an optional component.
+  # Reuse the existing user unit without rewriting its configuration.
   $SUDO systemctl disable --now sifo-litellm.service 2>/dev/null || true
-  if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-    run_user_systemctl enable --now litellm.service
-  else
-    info "Mode manual: litellm.service milik pengguna tidak diaktifkan/dinyalakan otomatis; pilih LiteLLM pada menu komponen bila ingin menjalankannya." "Manual mode: the user's litellm.service is not enabled or started automatically; choose LiteLLM in the component menu to start it."
-  fi
+  run_user_systemctl enable --now litellm.service
 else
   $SUDO systemctl enable --now sifo-litellm.service
 fi
@@ -769,8 +765,9 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
 
-# Optional companion services are auto-enabled only in INSTALL ALL mode.
-# In manual mode, only the components explicitly selected by the user may start.
+# LiteLLM is a required core dependency and was enabled above in every mode.
+# Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
+# In manual mode, only optional components explicitly selected by the user may start.
 if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
   if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
     $SUDO systemctl enable --now hermes-lan-bridge.service || warning "Hermes LAN Bridge ditemukan tetapi gagal dinyalakan." "Hermes LAN Bridge exists but could not be started."
