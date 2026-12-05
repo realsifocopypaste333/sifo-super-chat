@@ -443,10 +443,15 @@ def terapkan(bahasa="id", profil_nama="sifo-laptop-4gb", mode="aman"):
     else:
         # Never preserve a final-priority systemd override that disables Vulkan.
         env_lama = {}
+        isi_lama = ""
         if os.path.isfile(OVERRIDE_PATH):
             with open(OVERRIDE_PATH, encoding="utf-8") as f:
-                env_lama = _parse_env_lines(_norm_baris(f.read()))
-        vulkan_dinonaktifkan = (env_lama.get("OLLAMA_VULKAN") != "1" or "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in open(OVERRIDE_PATH, encoding="utf-8").read().splitlines())
+                isi_lama = f.read()
+            env_lama = _parse_env_lines(_norm_baris(isi_lama))
+        vulkan_dinonaktifkan = (
+            env_lama.get("OLLAMA_VULKAN") != "1"
+            or "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in isi_lama.splitlines()
+        )
         tulis = True if vulkan_dinonaktifkan else (
             putuskan("systemd override", st == "beda") if st == "beda" else True
         )
