@@ -538,7 +538,7 @@ def _muat_voice(voice_id=None, bahasa="id"):
     return _voice_cache[cache_key]
 
 
-def _pecah_segment_dengan_offset(teks, maks_kata=7):
+def _pecah_segment_dengan_offset(teks, maks_kata=22):
     """Return karaoke chunks with exact source character offsets."""
     import re
 
