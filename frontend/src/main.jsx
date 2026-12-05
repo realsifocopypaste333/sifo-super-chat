@@ -128,7 +128,7 @@ function App(){
       #page-chat .chat-toolbar-actions{display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;gap:4px!important;width:auto!important}
       #page-chat .chat-toolbar-actions #model-select{width:120px!important;min-width:0!important;max-width:120px!important;padding:5px 7px!important;font-size:10px!important}
       #page-chat .chat-toolbar-actions #model-refresh{width:26px!important;height:26px!important;flex:0 0 26px!important;font-size:12px!important}
-      #page-chat .chat-toolbar-actions #new-chat-btn{width:76px!important;min-width:0!important;max-width:76px!important;padding:6px 5px!important;font-size:9px!important;white-space:nowrap!important;letter-spacing:.2px!important}
+      #page-chat .chat-toolbar-actions #new-chat-btn{width:28px!important;min-width:28px!important;max-width:28px!important;padding:5px 0!important;font-size:12px!important;line-height:1!important;white-space:nowrap!important}
       #page-chat .chat-toolbar-actions #chat-fullscreen{width:26px!important;height:26px!important;flex:0 0 26px!important}
       #page-chat .chat-stream{padding-top:3px!important}
       #page-chat .msg-row.ai{width:min(99%,1800px)!important;max-width:1800px!important}
@@ -137,8 +137,8 @@ function App(){
       .global-appearance-section .palette-section h3{margin-bottom:9px!important}
       @media(max-width:680px){
         #page-chat .chat-toolbar-actions{gap:3px!important}
-        #page-chat .chat-toolbar-actions #model-select{width:96px!important;max-width:96px!important;font-size:9px!important}
-        #page-chat .chat-toolbar-actions #new-chat-btn{width:66px!important;max-width:66px!important;padding:5px 3px!important;font-size:8px!important}
+        #page-chat .chat-toolbar-actions #model-select{width:82px!important;max-width:82px!important;font-size:9px!important}
+        #page-chat .chat-toolbar-actions #new-chat-btn{width:26px!important;max-width:26px!important;min-width:26px!important;padding:4px 0!important;font-size:11px!important}
       }
       @media(max-width:900px){
         .app{display:block!important;height:100dvh!important}
