@@ -6,6 +6,7 @@ model_list:
     litellm_params:
       model: ollama_chat/lfm3:latest
       api_base: http://127.0.0.1:11434
+      num_gpu: 999
       timeout: 300
       max_retries: 1
 
@@ -13,6 +14,7 @@ model_list:
     litellm_params:
       model: ollama_chat/hf.co/ReStranger/LFM3-1.7B-Claude-Code-Abliterated-GGUF:Q4_K_M
       api_base: http://127.0.0.1:11434
+      num_gpu: 999
       timeout: 300
       max_retries: 1
 
@@ -20,6 +22,7 @@ model_list:
     litellm_params:
       model: ollama_chat/lfm3-fast:latest
       api_base: http://127.0.0.1:11434
+      num_gpu: 999
       timeout: 300
       max_retries: 1
 
@@ -27,6 +30,7 @@ model_list:
     litellm_params:
       model: ollama_chat/lfm3-nothink:latest
       api_base: http://127.0.0.1:11434
+      num_gpu: 999
       timeout: 300
       max_retries: 1
 
@@ -37,6 +41,7 @@ model_list:
     litellm_params:
       model: ollama_chat/hf.co/unsloth/granite-4.0-micro-GGUF:Q3_K_S
       api_base: http://127.0.0.1:11434
+      num_gpu: 999
       timeout: 300
       max_retries: 1
 
@@ -47,6 +52,7 @@ model_list:
     litellm_params:
       model: ollama_chat/hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q3_K_S
       api_base: http://127.0.0.1:11434
+      num_gpu: 999
       timeout: 300
       max_retries: 1
 
@@ -54,6 +60,7 @@ model_list:
     litellm_params:
       model: ollama_chat/hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS
       api_base: http://127.0.0.1:11434
+      num_gpu: 999
       timeout: 300
       max_retries: 1
 
