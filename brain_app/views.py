@@ -318,7 +318,7 @@ def api_konfig(request):
                     data.get("label", ""), data.get("base_url", ""),
                     data.get("model", ""), data.get("api_key"),
                 )
-                simpan_konfig("custom_openai", hasil["model"])
+                # Saving an endpoint must not switch away from the default local Ollama/LiteLLM route.
             else:
                 hasil = simpan_konfig(data.get("provider", ""), data.get("model", ""))
         except ValueError as e:
