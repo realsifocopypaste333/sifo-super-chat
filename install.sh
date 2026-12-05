@@ -650,8 +650,49 @@ $SUDO systemctl daemon-reload
 $SUDO systemctl enable ollama sifo-litellm sifo-super-chat
 $SUDO systemctl restart ollama
 sleep 3
-# Embedding model is mandatory for the Git/SQLite semantic memory pipeline.
-run_as_app_user ollama pull nomic-embed-text || { warning "Gagal mengunduh nomic-embed-text. Memori vektor belum siap." "Could not download nomic-embed-text. Semantic vector memory is not ready yet."; }
+# Required local Ollama model set mirrors deploy/litellm_config.yaml exactly.
+# Check the live Ollama server inventory (not the install user's HOME) so
+# models already stored by the Ollama service are recognized and never pulled again.
+OLLAMA_REQUIRED_MODELS=(
+  "lfm3:latest"
+  "hf.co/ReStranger/LFM3-1.7B-Claude-Code-Abliterated-GGUF:Q4_K_M"
+  "lfm3-fast:latest"
+  "lfm3-nothink:latest"
+  "hf.co/unsloth/granite-4.0-micro-GGUF:Q3_K_S"
+  "hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q3_K_S"
+  "hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS"
+  "nomic-embed-text:latest"
+)
+MISSING_OLLAMA_MODELS=()
+if OLLAMA_INVENTORY="$(run_as_app_user ollama list 2>/dev/null)"; then
+  for required_model in "${OLLAMA_REQUIRED_MODELS[@]}"; do
+    if ! printf '%s\\n' "$OLLAMA_INVENTORY" | awk 'NR > 1 {print $1}' | grep -Fqx -- "$required_model"; then
+      MISSING_OLLAMA_MODELS+=("$required_model")
+    fi
+  done
+  if [ "${#MISSING_OLLAMA_MODELS[@]}" -eq 0 ]; then
+    success "Semua 8 model Ollama yang diwajibkan sudah tersedia. Tidak ada model yang diunduh ulang." "All 8 required Ollama models are present. No models will be downloaded again."
+  else
+    warning "Model Ollama berikut belum terpasang:" "The following required Ollama models are missing:"
+    printf '  - %s\\n' "${MISSING_OLLAMA_MODELS[@]}"
+    prompt "Unduh hanya model yang belum ada sekarang? [y/N]: " "Download only the missing models now? [y/N]: "
+    read -r DOWNLOAD_MISSING_MODELS || DOWNLOAD_MISSING_MODELS="n"
+    if [[ "$DOWNLOAD_MISSING_MODELS" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+      for required_model in "${MISSING_OLLAMA_MODELS[@]}"; do
+        info "Mengunduh model yang belum ada: %s" "Downloading missing model: %s" "$required_model"
+        if run_as_app_user ollama pull "$required_model"; then
+          success "Model %s berhasil tersedia." "Model %s is now available." "$required_model"
+        else
+          warning "Model %s gagal diunduh; instalasi SIFO tetap dilanjutkan." "Model %s could not be downloaded; SIFO installation will continue." "$required_model"
+        fi
+      done
+    else
+      warning "Unduhan model dilewati sesuai pilihan. Instalasi SIFO tetap dilanjutkan; alias LiteLLM tetap dikonfigurasi." "Model downloads were skipped as requested. SIFO installation will continue; LiteLLM aliases remain configured."
+    fi
+  fi
+else
+  warning "Daftar model Ollama tidak dapat dibaca. Tidak ada model yang dihapus atau diunduh otomatis; instalasi SIFO tetap dilanjutkan." "Could not read the Ollama model inventory. No models will be deleted or downloaded automatically; SIFO installation will continue."
+fi
 # Pull the currently selected local model if configured; failure does not block web startup.
 ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
 SELECTED_MODEL="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("model", ""))' 2>/dev/null || true)"
