@@ -204,18 +204,19 @@ class DebateEngineTests(SimpleTestCase):
         from brain_app import debat
         debate_id = self._create_debate("unlimited")
         with patch("brain_app.debat.get_db", side_effect=self._fake_db), \
-             patch("brain_app.debat._stop_diminta", side_effect=[False, False, False, True, True, True]), \
+             patch("brain_app.debat._stop_diminta", side_effect=[False, False, True, True, True, True]), \
              patch("brain_app.debat.chat_llm", side_effect=[
-                 {"content": "Argumen pertama"}, {"content": "Argumen kedua"},
-                 {"content": "Sintesis setelah berhenti"},
+                 {"content": "Argumen pertama"}, {"content": "Sintesis setelah berhenti"},
              ]), \
-             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}), \
+             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": True}) as learn, \
              patch("brain_app.debat._arsipkan"):
             debat._jalankan(debate_id)
             status = debat.status_debat(debate_id, owner_id=41)
         self.assertEqual(status["status"], "dihentikan")
         self.assertEqual(status["ronde"], 1)
-        self.assertEqual(len(status["transkrip"]), 2)
+        self.assertEqual(len(status["transkrip"]), 1)
+        self.assertGreaterEqual(status["knowledge_count"], 1)
+        self.assertEqual(learn.call_count, 2)
 
     def test_one_model_failure_does_not_stop_other_participant(self):
         from brain_app import debat
