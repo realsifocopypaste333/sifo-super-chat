@@ -236,3 +236,151 @@ SIFO tidak memakai satu lisensi untuk semua komponen. Batas lisensi yang berlaku
 Sebelum membagikan installer, image, atau paket gabungan, baca `LICENSE.md` dan `THIRD-PARTY-NOTICES.md`, sertakan seluruh notice yang diwajibkan, dan periksa kewajiban GPL/LGPL. Daftar saat ini adalah inventaris dependensi langsung dan komponen yang diketahui, bukan SBOM lengkap: versi Python masih berupa rentang dan seluruh dependensi transitif belum dicatat satu per satu.
 
 Lihat [LICENSE.md](LICENSE.md) dan [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) untuk detail dan checklist redistribusi.
+
+
+---
+
+# BAGIAN B — PANDUAN BAHASA INDONESIA
+
+Bagian ini merupakan padanan Bahasa Indonesia dari panduan pengguna pada Bagian A. Nama menu dan tombol tetap ditulis sesuai label aplikasi agar mudah ditemukan.
+
+## 1. Login pertama
+
+Buka alamat SIFO yang diberikan administrator. Masuk menggunakan akun Django yang telah dibuat. Jika belum memiliki akun, minta administrator membuatkannya. Jangan membagikan kata sandi atau token sesi. Setelah login, workspace menampilkan navigasi dan fitur yang diizinkan untuk akun Anda.
+
+## 2. Ringkasan navigasi
+
+| Area | Fungsi |
+|---|---|
+| Chat | Percakapan dengan provider/model AI aktif |
+| Debat Multi-AI | Diskusi terstruktur dengan beberapa model |
+| Riwayat debat | Membuka transkrip sesi debat tersimpan |
+| Agent Skills | Menjelajah dan menjalankan skill yang tersedia |
+| Knowledge & Files | Mengelola berkas bersama, unggah, pratinjau, dan unduh |
+| Terminal | Terminal khusus staf yang dikendalikan CLI_MODE; pertahankan mode restricted |
+| Ollama Model Center | Memeriksa Ollama, melihat, menarik, memilih, dan menghapus model sesuai hak akses |
+| Voice Studio | Memeriksa layanan suara serta membuat dan memutar TTS |
+| Preferences | Preferensi UI, endpoint OpenAI-compatible tambahan, dan tautan Django Admin |
+
+## 3. Chat
+
+- Ketik pesan lalu tekan Enter untuk mengirim.
+- Tekan Shift+Enter untuk membuat baris baru.
+- Gunakan tombol lampiran untuk memilih satu berkas bersama prompt.
+- Gunakan tombol mikrofon untuk mulai atau menghentikan rekaman. Izin mikrofon browser dan konteks aman (localhost atau HTTPS) diperlukan.
+- Gunakan Dengarkan pada jawaban AI untuk membuat TTS bergaya karaoke.
+- Riwayat chat yang terlihat disimpan dalam memori browser selama sesi halaman aktif. Memuat ulang halaman menghapus percakapan yang terlihat; arsip permanen per pengguna belum tersedia.
+- Pesan ditampilkan sebagai teks. Renderer Markdown penuh dan penyorot sintaks kode belum disertakan pada UI ini.
+
+## 4. Model Center dan provider AI
+
+Pemilih model mengganti provider/model aktif secara global. Model Ollama ditemukan melalui layanan Ollama lokal. Nama model cloud bawaan merupakan katalog statis dan memerlukan API key provider terkait di server.
+
+Untuk menambahkan satu endpoint kompatibel, buka Pengaturan → Hubungkan AI API lain sebagai administrator:
+
+1. Isi label layanan.
+2. Masukkan Base URL, misalnya https://gateway.example/v1.
+3. Masukkan Model ID persis seperti yang dikenali server.
+4. Masukkan API key jika diperlukan.
+5. Simpan dan aktifkan, lalu gunakan Tes koneksi.
+
+Saat ini hanya satu endpoint kustom yang dapat disimpan. Endpoint harus mendukung OpenAI Chat Completions pada POST /chat/completions. Endpoint publik wajib menggunakan HTTPS; HTTP hanya diizinkan untuk localhost/IP privat. API key disimpan di sisi server dalam file .env dengan izin 0600; key tidak dienkripsi saat tersimpan dan tidak dikembalikan oleh endpoint GET konfigurasi. Lihat dokumentasi Provider Configuration.
+
+## 5. Debat Multi-AI
+
+1. Masukkan topik atau pertanyaan. Model dapat mengembangkan subtopik dan perlu menjelaskan hubungannya dengan topik utama.
+2. Pilih 2–5 peserta provider/model yang tersedia.
+3. Pilih 1 ronde, 2 ronde, 3 ronde, atau Unlimited.
+4. Tekan Mulai debat. Setiap ronde memberi setiap model satu giliran bicara; peserta menerima konteks debat sebelumnya.
+5. Pantau progres, nomor ronde, jawaban model, dan jumlah pembelajaran.
+6. Dalam mode Unlimited, tekan Berhenti debat untuk meminta penghentian tertib. Permintaan provider atau pembelajaran yang sedang berjalan dibiarkan selesai. Setelah permintaan berhenti diproses, tidak ada permintaan peserta, pembelajaran, atau sintesis baru yang dimulai. Sesi diarsipkan dengan ringkasan penghentian. Ronde lengkap yang sudah dipelajari tetap berada di basis pengetahuan; ronde yang belum selesai disimpan di transkrip tetapi tidak dikirim untuk pembelajaran.
+7. Buka sesi melalui Riwayat debat untuk memeriksa transkrip.
+
+Transkrip ditulis ke SQLite setelah setiap jawaban model, bukan hanya di akhir sesi. Restart server tidak menghapus jawaban yang sudah tersimpan. Hanya ronde lengkap yang dikirim ke proses pembelajaran.
+
+## 6. Agent Skills
+
+Gunakan Agent Skills untuk menjelajah dan menjalankan skill. Skill dapat berupa perintah shell, kode Python, prompt, atau pipeline sesuai konfigurasi. Jalankan hanya skill yang sumber dan dampaknya dipahami. Skill yang menjalankan shell/Python dapat memengaruhi sistem sesuai hak proses server.
+
+## 7. Knowledge & Files
+
+Area ini menampilkan berkas bersama yang diizinkan, menyediakan unggah melalui pemilih berkas, pratinjau teks, dan unduh. Batas unggah mengikuti MAX_UPLOAD_MB. Berkas bersama bukan ruang privat per pengguna; jangan unggah data rahasia tanpa persetujuan administrator.
+
+## 8. Voice Studio
+
+TTS mengubah teks menjadi suara; STT mengubah ucapan menjadi teks. Piper merupakan mesin TTS lokal dan faster-whisper merupakan mesin STT lokal jika model serta dependensinya tersedia.
+
+- Pastikan model suara yang dipilih sudah terpasang.
+- Pilih profil bahasa/suara yang sesuai.
+- Browser harus mendapat izin mikrofon untuk perekaman.
+- TTS/STT lokal membutuhkan model yang telah diunduh; penggunaan cloud mengikuti kebijakan provider.
+- Pemilih ID / EN pada top bar hanya mengubah bahasa UI, bukan suara Piper atau bahasa STT.
+
+## 9. UI Customizer dan aksesibilitas
+
+Buka Preferences melalui ikon gear, lalu ADVANCED UI / Customizer. Pengaturan dapat mencakup tema gelap/terang, palet warna, kepadatan layout, lebar sidebar, visibilitas modul, efek 3D/partikel, glow, transparansi, scanline, gerakan, dan tipografi.
+
+Pengaturan tipografi mencakup ukuran font workspace serta keluarga font, ukuran, ketebalan, tinggi panel, warna, dan perataan teks karaoke/TTS sesuai kontrol yang tersedia. Gunakan Apply Changes untuk menerapkan dan Reset Defaults untuk mengembalikan nilai awal. Preferensi disimpan pada profil browser saat ini, bukan disinkronkan ke semua perangkat.
+
+Aktifkan reduced motion atau kurangi efek visual jika animasi mengganggu atau perangkat memiliki keterbatasan performa. Ketersediaan kontrol dapat berbeda menurut versi workspace.
+
+## 10. Keamanan dan batas antar-pengguna
+
+Akses web dilindungi login Django. Namun, beberapa sumber daya dan konfigurasi masih digunakan bersama oleh seluruh akun, termasuk knowledge base, berkas, provider/model aktif, dan proses layanan. Jangan menganggap semua data otomatis terisolasi per pengguna.
+
+Gunakan hanya pada jaringan tepercaya. Sebelum mengekspos aplikasi ke internet atau Wi-Fi tidak tepercaya, pasang reverse proxy HTTPS dan konfigurasi cookie/proxy tepercaya sesuai dokumentasi deployment. Provider cloud menerima teks yang dikirim ke layanan mereka. Terminal memiliki risiko tinggi; pertahankan CLI_MODE=restricted kecuali ada alasan operasional kuat dan kontrol tambahan.
+
+## 11. Pemecahan masalah
+
+| Masalah | Pemeriksaan / solusi |
+|---|---|
+| Ollama offline atau chat gagal | Jalankan systemctl status ollama dan ollama list; pastikan model tersedia |
+| Model TTS tidak ditemukan | Unduh atau pasang ulang model suara yang dipilih |
+| Model STT tidak ditemukan | Periksa direktori model faster-whisper dan unduh ulang jika perlu |
+| Mikrofon tidak berfungsi | Izinkan akses mikrofon untuk localhost/HTTPS pada browser |
+| Perintah terminal ditolak | Periksa CLI_MODE; mode restricted memang membatasi perintah |
+| Port web sudah digunakan | Periksa proses pemilik port dengan sudo ss -ltnp dan ubah konfigurasi secara terencana |
+| Skill tidak muncul setelah reset DB | Gunakan Sync dari Git jika tersedia |
+| Modul SQLite tidak ditemukan | Aktifkan virtualenv proyek dan pasang dependensi dari requirements |
+
+## 12. Catatan developer dan API
+
+Backend menyediakan API yang digunakan workspace frontend. Konfigurasi provider kustom hanya menerima endpoint OpenAI Chat Completions-compatible pada POST /chat/completions; protokol native yang tidak kompatibel tidak otomatis didukung. Lindungi endpoint dan API key, jangan menaruh secret di frontend, dan gunakan HTTPS untuk endpoint publik. Untuk detail endpoint, lihat dokumentasi developer di direktori docs.
+
+## 13. Kontrol layanan, menu desktop, dan uninstall
+
+Gunakan skrip kontrol layanan dari folder clone proyek:
+
+```bash
+bash sifo-ctl.sh start
+bash sifo-ctl.sh stop
+bash sifo-ctl.sh stop-all
+bash sifo-ctl.sh restart
+bash sifo-ctl.sh status
+bash sifo-ctl.sh foreground
+bash sifo-ctl.sh open
+```
+
+Menu desktop Linux menyediakan super-sifo-chat untuk membuka dashboard dan super-sifo-chat-stop untuk menghentikan unit yang masuk daftar izin. Keduanya dapat dihapus tanpa menghapus data menggunakan bash sifo-desktop.sh --remove.
+
+Uninstall default mempertahankan folder proyek dan data. Mode --purge membuat serta memverifikasi arsip backup di luar folder proyek sebelum menghapus folder proyek. Periksa isi dan kemampuan pemulihan arsip sebelum menggunakan opsi purge. Layanan atau perangkat lunak pihak ketiga yang tidak terbukti dimiliki SIFO tidak dihapus.
+
+## 14. Bahasa workspace dan kontrol header
+
+Pemilih ID / EN pada top bar mengganti bahasa antarmuka workspace antara Bahasa Indonesia dan English. Pemilih ini tidak mengganti bahasa TTS Piper, STT, atau menerjemahkan jawaban model. Pengaturan suara tetap berada di Voice Studio.
+
+Kelompok kontrol di sisi kanan top bar mencakup pemilih bahasa, status Local AI Core, riwayat chat, Preferences/Customizer, dan sign-out. Pada layar kecil, teks status bagian tengah dapat disembunyikan agar tombol tetap terlihat.
+
+## 15. Lisensi setiap bagian proyek dan aset
+
+SIFO memiliki batas lisensi yang berbeda untuk setiap bagian. Jangan menganggap seluruh proyek memakai satu lisensi:
+
+- README, HELP, panduan tertulis, komentar kode asli, dan teks/string UI: CC BY-SA 4.0 sesuai cakupan LICENSE.md.
+- Kode backend Python, frontend React/JSX/CSS, installer, skrip shell, dan alat layanan: lisensi proyek untuk kode yang dapat dieksekusi belum dinyatakan secara eksplisit. Jangan menganggap kode tersebut otomatis CC BY-SA 4.0 atau MIT.
+- Paket Python dan Node.js: mengikuti lisensi upstream masing-masing. Lihat inventaris THIRD-PARTY-NOTICES.md.
+- Font TTS: setiap keluarga font memiliki lisensi upstream sendiri. Script prebuild mengunduh WOFF2 dari Google Fonts; verifikasi lisensi tiap file sebelum redistribusi.
+- Model AI, model Whisper, dan suara Piper: mengikuti lisensi penerbit/pemilik aset masing-masing. Periksa model card, versi, dan revisi yang tepat.
+- Ikon launcher desktop: artwork turunan Tabler Icons mengikuti MIT; pertahankan atribusi dan teks lisensi.
+- Paket Debian/GNU/Linux dan layanan eksternal: mengikuti lisensi atau ketentuan masing-masing.
+
+Sebelum membagikan installer, image, atau paket gabungan, baca LICENSE.md dan THIRD-PARTY-NOTICES.md, sertakan notice yang diwajibkan, dan periksa kewajiban GPL/LGPL. Inventaris saat ini belum merupakan SBOM lengkap karena seluruh dependensi transitif dan versi terpasang belum dicatat.
