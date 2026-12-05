@@ -126,7 +126,6 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
 fi
 # Stop every known SIFO/companion systemd unit immediately after language selection.
 # Ollama is stopped here too, then restarted by the normal runtime setup below.
-# RUN_UID, USER_RUNTIME and run_user_systemctl are initialized immediately after language selection.
 stop_if_active() {
   local unit="$1" scope="$2"
   if [ "$scope" = "system" ]; then
@@ -245,8 +244,6 @@ case "$OLLAMA_ACTION" in
       error "Pemasang Vulkan-only ini saat ini menargetkan Debian/Ubuntu amd64; arsitektur terdeteksi: %s." "This Vulkan-only installer currently targets Debian/Ubuntu amd64; detected architecture: %s." "$ARCH"
       exit 1
     fi
-    OLLAMA_WAS_RUNNING=0
-    if systemctl is-active --quiet ollama 2>/dev/null; then OLLAMA_WAS_RUNNING=1; fi
     $SUDO systemctl stop ollama 2>/dev/null || true
     OLLAMA_CACHE_DIR="/var/cache/sifo/ollama"
     OLLAMA_ARCHIVE="$OLLAMA_CACHE_DIR/ollama-linux-amd64.tar.zst"
