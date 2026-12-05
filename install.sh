@@ -190,7 +190,7 @@ if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
 fi
 SIFO_PROFILE="sifo-laptop-4gb"
 success "Hardware Vulkan terdeteksi. SIFO hanya akan mengizinkan backend Vulkan." "Hardware Vulkan detected. SIFO will allow only the Vulkan backend."
-python3 sistem_tool.py terapkan --profil "$SIFO_PROFILE" --mode aman -b "$LC"
+info "Konfigurasi Ollama yang sudah ada tidak akan disentuh; Vulkan diterapkan lewat drop-in SIFO terpisah." "Existing Ollama configuration is left untouched; Vulkan is applied through a separate SIFO drop-in."
 OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
 if [ -z "$OLLAMA_BIN" ]; then
   error "Binary Ollama tidak ditemukan setelah pemasangan/pembaruan." "Ollama binary was not found after installation/update."
