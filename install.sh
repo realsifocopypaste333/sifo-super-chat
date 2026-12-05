@@ -123,28 +123,11 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   [ -n "$LNUM" ] || LNUM=1
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
-INSTALL_SELECTION_MODE="manual"
-if [ "$REINSTALL_ALL" -eq 1 ]; then
-  INSTALL_SELECTION_MODE="all"
-elif [ "$REINSTALL_ALL_SET" -eq 0 ]; then
-  printf '%b\n' "$C_CYAN$C_BOLD  PILIH MODE INSTALASI / CHOOSE INSTALL MODE$C_RESET"
-  say "  1) INSTALL ALL: instal ulang inti SIFO dan pasang semua aplikasi pendamping yang belum ada." "  1) INSTALL ALL: reinstall SIFO core and install every missing companion app."
-  say "     Konfigurasi dan data komponen existing tetap dipertahankan." "     Existing component configuration and data are preserved."
-  say "  2) PILIH SATU PER SATU / MANUAL: setiap aplikasi pendamping akan ditanyakan sendiri." "  2) CHOOSE ONE BY ONE / MANUAL: each companion app will be asked separately."
-  prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
-  read -r INSTALL_MODE_ANSWER || INSTALL_MODE_ANSWER="2"
-  [ -n "$INSTALL_MODE_ANSWER" ] || INSTALL_MODE_ANSWER="2"
-  case "$INSTALL_MODE_ANSWER" in
-    1) REINSTALL_ALL=1; INSTALL_SELECTION_MODE="all" ;;
-    2) REINSTALL_ALL=0; INSTALL_SELECTION_MODE="manual" ;;
-    *) error "Pilihan tidak valid. Masukkan 1 atau 2." "Invalid choice. Enter 1 or 2."; exit 2 ;;
-  esac
-fi
-case "$INSTALL_SELECTION_MODE" in
-  all) success "Mode INSTALL ALL dipilih." "INSTALL ALL mode selected." ;;
-  manual) info "Mode MANUAL dipilih: setiap aplikasi pendamping akan ditanyakan satu per satu." "MANUAL mode selected: each companion app will be offered one by one." ;;
-
-esac
+# The primary installer always performs INSTALL ALL. Manual selection is
+# offered only after the full automatic pass has completed.
+INSTALL_SELECTION_MODE="all"
+REINSTALL_ALL=1
+success "Mode INSTALL ALL: inti SIFO dan seluruh aplikasi pendamping yang belum ada akan diproses terlebih dahulu." "INSTALL ALL mode: SIFO core and every missing companion app will be processed first."
 
 # Stop only SIFO-owned application units before changing SIFO files.
 # Existing Ollama and user-scoped LiteLLM services are preserved.
@@ -801,11 +784,30 @@ else
 fi
 if [ -x /usr/local/bin/sifo-ecosystem ]; then
   echo ""
-  info "Memproses pilihan aplikasi pendamping satu per satu..." "Processing companion-app choices one by one..."
-  if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL="$([ "$INSTALL_SELECTION_MODE" = "all" ] && printf 1 || printf 0)" SIFO_AUTO_INSTALL_MODE="$INSTALL_SELECTION_MODE" /usr/local/bin/sifo-ecosystem auto; then
-    success "Pemrosesan pilihan aplikasi pendamping selesai." "Companion-app selection processing completed."
+  info "Tahap INSTALL ALL: memasang semua aplikasi pendamping yang belum tersedia." "INSTALL ALL phase: installing every missing companion app."
+  if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
+    success "Tahap INSTALL ALL selesai." "INSTALL ALL phase completed."
   else
-    warning "Sebagian tindakan komponen pendamping gagal. SIFO utama tetap terpasang; periksa status dengan: sifo-ecosystem status" "Some companion-app actions failed. SIFO core remains installed; inspect with: sifo-ecosystem status"
+    warning "Sebagian aplikasi pendamping gagal diproses. SIFO utama tetap terpasang." "Some companion apps could not be processed. SIFO core remains installed."
+  fi
+
+  echo ""
+  say "INSTALL ALL sudah selesai. Mau memilih/memasang aplikasi satu per satu lagi?" "INSTALL ALL is complete. Would you also like to choose/process apps one by one?"
+  say "  1) YA — masuk ke pilihan setiap aplikasi (1=YA, 2=TIDAK)." "  1) YES — open the per-app choices (1=YES, 2=NO)."
+  say "  2) TIDAK — selesai, jangan jalankan mode manual." "  2) NO — finish without entering manual mode."
+  prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
+  read -r RUN_MANUAL_AFTER_ALL || RUN_MANUAL_AFTER_ALL="2"
+  if [ "$RUN_MANUAL_AFTER_ALL" = "1" ]; then
+    info "Mode manual: setiap aplikasi akan ditanyakan secara terpisah." "Manual mode: each app will be asked separately."
+    if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual /usr/local/bin/sifo-ecosystem auto; then
+      success "Pilihan manual selesai." "Manual choices completed."
+    else
+      warning "Sebagian pilihan manual gagal diproses." "Some manual choices could not be processed."
+    fi
+  elif [ "$RUN_MANUAL_AFTER_ALL" = "2" ] || [ -z "$RUN_MANUAL_AFTER_ALL" ]; then
+    info "Mode manual dilewati sesuai pilihan." "Manual mode skipped as requested."
+  else
+    warning "Jawaban tidak valid; mode manual dilewati." "Invalid answer; manual mode skipped."
   fi
 fi
 
