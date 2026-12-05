@@ -96,6 +96,11 @@ cmd_status() {
   else
     status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
   fi
+  if user_has_command hermes; then
+    say "  Hermes Agent CLI        TERPASANG ($(user_command_path hermes))"
+  else
+    say "  Hermes Agent CLI        TIDAK ADA"
+  fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
   if user_has_command opencode; then
     if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
@@ -201,6 +206,21 @@ cmd_stop() {
 install_one() {
   local component="$1"
   case "$component" in
+    agent|hermes-agent)
+      if user_has_command hermes; then
+        say "Hermes Agent sudah terpasang: $(user_command_path hermes); tidak install ulang."
+        return 0
+      fi
+      command -v curl >/dev/null || { say "curl tidak ditemukan."; return 1; }
+      say "Memasang Hermes Agent CLI dari installer resmi Nous Research untuk pengguna $USER_NAME."
+      run_as_user bash -lc 'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash'
+      if user_has_command hermes; then
+        say "Hermes Agent berhasil dipasang: $(user_command_path hermes)"
+      else
+        say "Installer selesai tetapi perintah hermes belum terdeteksi. Periksa log di ~/.hermes/logs/install.log dan PATH pengguna."
+        return 1
+      fi
+      ;;
     webui)
       if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
         say "Hermes WebUI/service atau port $WEBUI_PORT sudah ditemukan; tidak clone atau install ulang."
@@ -228,7 +248,7 @@ install_one() {
       ;;
     gateway)
       if ! user_has_command hermes; then
-        say "Hermes CLI belum ada. Pasang Hermes WebUI dahulu (bootstrap resminya dapat memasang Hermes Agent), atau pasang Hermes Agent dari installer Nous."
+        say "Hermes Agent CLI belum ada. Jalankan: $0 install agent"
         return 1
       fi
       if has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service; then
@@ -305,7 +325,13 @@ cmd_auto() {
   else
     install_one litellm
   fi
-  # WebUI bootstrap may provision Hermes Agent CLI; do this before Gateway.
+  # Install the standalone Hermes Agent CLI before its optional WebUI and Gateway.
+  if user_has_command hermes; then
+    say "KEEP: Hermes Agent CLI sudah ditemukan."
+  else
+    install_one agent
+  fi
+  # WebUI is an independent optional component; its bootstrap must not be the only way to get Hermes Agent.
   if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1; then
     say "KEEP: Hermes WebUI sudah ditemukan."
   else
@@ -338,7 +364,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh status
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
-  ./sifo-ecosystem.sh install <webui|opencode|litellm|gateway|bridge>
+  ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm|bridge>
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
 
@@ -352,7 +378,7 @@ case "${1:-status}" in
   stop) cmd_stop ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
-    for c in webui opencode litellm gateway bridge; do
+    for c in agent webui gateway opencode litellm bridge; do
       printf '\nInstall %s jika belum ada? [y/N] ' "$c"
       read -r answer
       [[ "$answer" =~ ^[Yy]$ ]] && install_one "$c"
