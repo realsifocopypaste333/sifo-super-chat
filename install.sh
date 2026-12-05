@@ -58,7 +58,7 @@ for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; e
 
 for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
-    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-all]"
+    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all]"
     say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
     exit 0
   fi
@@ -108,7 +108,7 @@ for arg in "$@"; do
     --reinstall-all) REINSTALL_ALL=1; REINSTALL_ALL_SET=1 ;;
     --keep-existing) REINSTALL_ALL=0; REINSTALL_ALL_SET=1 ;;
     --help|-h)
-      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-all]"
+      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all]"
       printf '%s\n' "Choose Bahasa Indonesia or English. All installer messages follow your selection."
       exit 0 ;;
     *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
