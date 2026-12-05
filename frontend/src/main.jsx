@@ -2,6 +2,8 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { createRoot } from "react-dom/client";
 import * as THREE from "three";
 import "./style.css";
+import TTS_FONTS_DATA from "./tts-fonts.json";
+import offlineTtsFontCss from "./generated-tts-fonts.css?inline";
 
 const NAV = [
   { id:"chat", label:"Neural Chat", group:"CORE", icon:"◈", desc:"Percakapan multi-provider" },
@@ -16,7 +18,7 @@ const NAV = [
   { id:"settings", label:"Preferences", group:"SYSTEM", icon:"⚙", desc:"Pengaturan aplikasi" }
 ];
 const DEFAULTS = { theme:"theme-0-0", themeMode:"dark", themeBg:"#080b16", themeSurface:"rgba(12,19,35,.94)", themeSurface2:"rgba(16,27,47,.92)", themeSurface3:"#1b3150", themeText:"#eafaff", themeMuted:"#8ba5bd", themeLine:"rgba(0,229,255,.22)", accent:"#00e5ff", secondary:"#ff2bd6", glow:78, particles:70, grid:65, motion:true, scene:true, glass:82, scanlines:22, compact:false, sidebar:124, hidden:[], order:NAV.map(x=>x.id), layout:"command", uiStyle:"minimal", font:14, ttsFont:"Arial, sans-serif", ttsFontSize:14, ttsHeight:43, ttsWeight:600, ttsColor:"#eafaff", ttsAlign:"center" };
-const TTS_FONTS = ["Inter","Roboto","Open Sans","Lato","Montserrat","Poppins","Nunito","Nunito Sans","Source Sans 3","Roboto Condensed","Oswald","Raleway","Work Sans","DM Sans","Manrope","Plus Jakarta Sans","Outfit","Urbanist","Rubik","Barlow","Barlow Condensed","Fira Sans","IBM Plex Sans","Noto Sans","PT Sans","Ubuntu","Karla","Mulish","Quicksand","Cabin","Assistant","Hind","Heebo","Archivo","Public Sans","Sora","Lexend","Josefin Sans","Titillium Web","Exo 2","Space Grotesk","Space Mono","Roboto Mono","Fira Code","JetBrains Mono","IBM Plex Mono","Source Code Pro","Inconsolata","Ubuntu Mono","DM Mono","Playfair Display","Merriweather","Lora","PT Serif","Crimson Pro","Libre Baskerville","Cormorant Garamond","EB Garamond","Bitter","Spectral","Literata","Alegreya","Alegreya Sans","Newsreader","Fraunces","Bodoni Moda","Cinzel","DM Serif Display","Gelasio","Vollkorn","Arvo","Zilla Slab","Roboto Slab","Slabo 27px","Bree Serif","Bebas Neue","Anton","Righteous","Bungee","Archivo Black","Abril Fatface","Lobster","Pacifico","Dancing Script","Caveat","Satisfy","Great Vibes","Kaushan Script","Comfortaa","Josefin Slab","Teko","Rajdhani","Chakra Petch","Orbitron","Audiowide","Exo","Michroma","Aldrich","Noto Serif","M PLUS 1p"];
+const TTS_FONTS = TTS_FONTS_DATA;
 const PRESETS = {
   command:{label:"Neural Command",accent:"#00e5ff",secondary:"#ff2bd6",glow:78,particles:70,grid:65,glass:82,scanlines:22},
   matrix:{label:"Emerald Matrix",accent:"#48ff9a",secondary:"#00c8ff",glow:64,particles:52,grid:86,glass:72,scanlines:35},
@@ -179,14 +181,8 @@ function App(){
   const grouped=useMemo(()=>["CORE","AI TOOLS","WORKSPACE","SYSTEM"].map(group=>({group,items:available.filter(n=>n.group===group)})).filter(g=>g.items.length),[available]);
   const injectLegacy=useCallback(()=>{
     const doc=frame.current?.contentDocument;if(!doc)return;
-    const selectedTtsFont=TTS_FONTS.find(font=>prefs.ttsFont===`'${font}', sans-serif`);
-    let ttsFontLink=doc.getElementById("sifo-tts-google-font");
-    if(selectedTtsFont){
-      if(!ttsFontLink){ttsFontLink=doc.createElement("link");ttsFontLink.id="sifo-tts-google-font";ttsFontLink.rel="stylesheet";doc.head.appendChild(ttsFontLink);}
-      ttsFontLink.href="https://fonts.googleapis.com/css2?family="+encodeURIComponent(selectedTtsFont).replace(/%20/g,"+")+":wght@400;500;600;700&display=swap";
-    }else if(ttsFontLink){ttsFontLink.remove();}
     const css=doc.createElement("style");css.id="sifo-neural-skin";
-    css.textContent=`
+    css.textContent=offlineTtsFontCss+`
       :root{--bg:${prefs.themeBg||"#080b16"}!important;--surface:${prefs.themeSurface||"#0c1323"}!important;--surface-2:${prefs.themeSurface2||"#101b2f"}!important;--surface-3:${prefs.themeSurface3||"#1b3150"}!important;--text:${prefs.themeText||"#eafaff"}!important;--muted:${prefs.themeMuted||"#8ba5bd"}!important;--line:${prefs.themeLine||"#00e5ff"}!important;--accent:${prefs.accent}!important;--accent-2:${prefs.secondary}!important;--radius:16px!important;--shadow:0 15px 48px #0009,0 0 24px color-mix(in srgb,${prefs.accent} 9%,transparent)!important;color-scheme:${prefs.themeMode||"dark"}!important}
       html,body{background:transparent!important;color:${prefs.themeText||"#eafaff"}!important;font-size:${prefs.font}px!important}.bubble{font-size:${prefs.font}px!important}body{overflow:auto!important;font-family:Inter,ui-sans-serif,system-ui!important}
       .topbar,.sidebar{display:none!important}.app{display:block!important;height:100dvh!important;min-height:0!important;background:transparent!important}
