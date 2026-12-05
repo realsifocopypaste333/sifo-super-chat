@@ -108,7 +108,7 @@ for OLLAMA_DROPIN_NAME in "zz-sifo-vulkan.conf" "90-sifo-backend.conf"; do
   while IFS= read -r -d '' item; do backups+=("$item"); done < <($SUDO find "$OLLAMA_DROPIN_DIR" -maxdepth 1 -type f -name "$OLLAMA_DROPIN_NAME.backup.*" -print0 2>/dev/null || true)
   if $SUDO test -f "$OLLAMA_DROPIN" || [ "${#backups[@]}" -gt 0 ]; then
     if [ "${#backups[@]}" -gt 0 ]; then
-      latest="$(printf '%s\\n' "${backups[@]}" | sort | tail -n 1)"
+      latest="$(printf '%s\n' "${backups[@]}" | sort | tail -n 1)"
       $SUDO cp -a "$latest" "$OLLAMA_DROPIN"
       ok "Restored previous Ollama drop-in: $OLLAMA_DROPIN_NAME"
     else
