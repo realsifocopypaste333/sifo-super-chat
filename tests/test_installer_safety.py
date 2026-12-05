@@ -195,9 +195,16 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("if command -v ollama >/dev/null 2>&1; then", source)
         self.assertIn("Existing Ollama models and data will be preserved; the official runtime will be updated in place.", source)
         self.assertNotIn("Ollama is already installed. Reinstall it?", source)
-        self.assertIn('if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi', source)
+        self.assertIn('if [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then', source)
+        self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
         self.assertIn('systemctl show -p User --value ollama.service', source)
         self.assertIn('usermod -aG "$GPU_GROUP" "$OLLAMA_SERVICE_USER"', source)
+
+    def test_installer_fails_closed_without_physical_vulkan_gpu(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("CPU mode is forbidden", source)
+        self.assertIn("No physical Vulkan GPU was detected", source)
+        self.assertIn("libggml-vulkan.so", source)
 
     def test_installer_forces_vulkan_igpu_and_requested_memory_limits(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
