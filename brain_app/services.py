@@ -23,7 +23,8 @@ from bs4 import BeautifulSoup
 from ddgs import DDGS
 from django.conf import settings
 
-from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_ollama_cancelled, OllamaRequestCancelled
+from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_ollama_cancelled, OllamaRequestCancelled, force_ollama_vulkan
+from . import ollama_manager
 from .orchestrator import (OrchestrationError, ensure_repo, run_git, commit_repo,
                            atomic_write, create_sqlite_snapshot, write_manifest)
 
@@ -922,6 +923,19 @@ def proses_chat_ai(pertanyaan, riwayat=None):
             continue
 
         jawaban = resp.get("content") or "(Jawaban kosong dari model)"
+        gpu_status = None
+        if force_ollama_vulkan():
+            # Verify the just-used chat model before the self-learning step can
+            # load an embedding model and replace it in Ollama's single-model slot.
+            gpu_status = ollama_manager.vulkan_status(model)
+            if not gpu_status.get("full_gpu"):
+                selected = gpu_status.get("selected") or {}
+                percent = selected.get("gpu_percent", 0)
+                raise RuntimeError(
+                    "Ollama Vulkan wajib 100% GPU, tetapi model chat hanya terverifikasi "
+                    f"{percent}% di VRAM. Chat diblokir; turunkan ukuran/kuantisasi model "
+                    "atau sediakan VRAM yang cukup."
+                )
         hasil_belajar = belajar_dari_interaksi(pertanyaan, jawaban, konteks_terkumpul)
         if hasil_belajar.get("ok"):
             jejak_proses.append(f"🧠 Memori baru: '{hasil_belajar['judul']}' + Git commit!")
@@ -930,6 +944,7 @@ def proses_chat_ai(pertanyaan, riwayat=None):
             "otak": label_otak,
             "jejak": jejak_proses or ["💡 Dijawab dari pengetahuan dasar"],
             "belajar": hasil_belajar,
+            "gpu": gpu_status.get("selected") if gpu_status else None,
         }
 
     return {
