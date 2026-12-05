@@ -141,37 +141,22 @@ fi
 # Stop all SIFO/Ollama application services before changing packages or files.
 # Scope is limited to known application units; unrelated system services stay up.
 if command -v systemctl >/dev/null 2>&1; then
-  info "Menghentikan seluruh layanan SIFO, LiteLLM, dan Ollama sebelum instalasi..." "Stopping all SIFO, LiteLLM, and Ollama services before installation..."
-  for unit in sifo-super-chat.service sifo-litellm.service litellm.service ollama.service; do
+  info "Menghentikan hanya layanan inti SIFO yang perlu diperbarui. Ollama dan LiteLLM existing tidak dimatikan." "Stopping only SIFO core services that need updating. Existing Ollama and LiteLLM services remain running."
+  for unit in sifo-super-chat.service sifo-litellm.service; do
     $SUDO systemctl stop "$unit" 2>/dev/null || true
-  done
-  for unit in sifo-super-chat.service sifo-litellm.service litellm.service ollama.service; do
-    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-      $SUDO systemctl kill --kill-who=all --signal=SIGTERM "$unit" 2>/dev/null || true
-      $SUDO systemctl stop "$unit" 2>/dev/null || true
-    fi
-    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-      $SUDO systemctl kill --kill-who=all --signal=SIGKILL "$unit" 2>/dev/null || true
-      $SUDO systemctl stop "$unit" 2>/dev/null || true
-    fi
     if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
       error "Layanan %s masih aktif; instalasi dibatalkan." "Service %s is still active; installation is aborted." "$unit"
       exit 1
     fi
   done
-  success "Semua layanan aplikasi yang terkait sudah berhenti." "All related application services have stopped."
+  success "Layanan inti SIFO siap diperbarui; layanan AI existing tidak dihentikan." "SIFO core services are ready for update; existing AI services were not stopped."
 fi
 
 # Ollama runtime has its own explicit consent gate, independent of SIFO reinstall.
 # "Install latest Vulkan-only" downloads the generic Linux archive directly.
 # Never invoke ollama.com/install.sh: it auto-detects AMD and downloads ROCm.
 OLLAMA_ACTION="install-vulkan"
-if command -v ollama >/dev/null 2>&1; then
-  if [ "$REINSTALL_OLLAMA_SET" -eq 0 ] && [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
-    prompt "Ollama sudah terpasang. Perbarui ke Ollama terbaru (Vulkan saja, tanpa ROCm/CUDA)? [y/N]: " "Ollama is already installed. Update to the latest Ollama (Vulkan-only, no ROCm/CUDA)? [y/N]: "
-    read -r OLLAMA_REINSTALL_ANSWER || OLLAMA_REINSTALL_ANSWER="n"
-    [[ "$OLLAMA_REINSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]] && REINSTALL_OLLAMA=1 || REINSTALL_OLLAMA=0
-  fi
+if command -v ollama >/dev/null 2>&1 || $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
   if [ "$REINSTALL_OLLAMA" -eq 1 ] && [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
     OLLAMA_ACTION="install-vulkan"
     warning "Pembaruan Ollama Vulkan-only dipilih secara eksplisit. Paket ROCm/CUDA tidak akan diunduh." "Latest Vulkan-only Ollama update explicitly selected. ROCm/CUDA packages will not be downloaded."
@@ -183,17 +168,12 @@ elif [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then
   error "Ollama belum terpasang dan --skip-ollama-install aktif." "Ollama is not installed while --skip-ollama-install is enabled."
   exit 2
 else
-  if [ "$REINSTALL_OLLAMA_SET" -eq 0 ]; then
-    prompt "Ollama belum terpasang. Unduh dan pasang Ollama Vulkan terbaru sekarang? [y/N]: " "Ollama is not installed. Download and install the latest Vulkan Ollama now? [y/N]: "
-    read -r OLLAMA_INSTALL_ANSWER || OLLAMA_INSTALL_ANSWER="n"
-    if [[ ! "$OLLAMA_INSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]]; then
-      SKIP_OLLAMA_INSTALL=1
-      OLLAMA_ACTION="skip"
-      error "Pemasangan Ollama dibatalkan oleh pengguna. Installer tidak akan mengunduh Ollama." "Ollama installation was declined. The installer will not download Ollama."
-      exit 2
-    fi
+  if [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then
+    OLLAMA_ACTION="skip"
+  else
+    OLLAMA_ACTION="install-vulkan"
+    info "Ollama belum ditemukan; pemasangan otomatis memakai arsip Vulkan-only SIFO (tanpa ROCm/CUDA)." "Ollama is missing; automatic installation will use SIFO's Vulkan-only archive (no ROCm/CUDA)."
   fi
-  if [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then OLLAMA_ACTION="skip"; else OLLAMA_ACTION="install-vulkan"; fi
 fi
 
 if [ "$LC" = "id" ]; then
@@ -784,7 +764,7 @@ info "Akses LAN: http://<IP-SERVER-LAN>:7779 (wajib login)." "LAN access: http:/
 info "Buat akun pengguna tambahan melalui /admin/ setelah login sebagai administrator." "Create additional user accounts at /admin/ after signing in as administrator."
 fi
 
-# Install service dashboards/managers. Companion AI components remain opt-in.
+# Install service dashboards/managers, then automatically detect/start/install companion AI components.
 if [ -f "$DIR/sifo-control-center.sh" ]; then
   $SUDO install -o root -g root -m 0755 "$DIR/sifo-control-center.sh" /usr/local/bin/sifo-control-center
   success "Dashboard terpasang: sifo-control-center." "Dashboard installed: sifo-control-center."
@@ -796,6 +776,15 @@ if [ -f "$DIR/sifo-ecosystem.sh" ]; then
   success "Manager ekosistem terpasang: sifo-ecosystem." "Ecosystem manager installed: sifo-ecosystem."
 else
   warning "sifo-ecosystem.sh tidak ditemukan; manager ekosistem dilewati." "sifo-ecosystem.sh not found; ecosystem manager skipped."
+fi
+if [ -x /usr/local/bin/sifo-ecosystem ]; then
+  echo ""
+  info "Menjalankan deteksi dan instalasi otomatis komponen pendamping yang belum ada..." "Automatically detecting and installing missing companion components..."
+  if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 /usr/local/bin/sifo-ecosystem auto; then
+    success "Deteksi dan penyiapan otomatis ekosistem selesai." "Automatic ecosystem detection and setup completed."
+  else
+    warning "Sebagian komponen pendamping gagal disiapkan. SIFO utama tetap terpasang; periksa status dengan: sifo-ecosystem status" "Some companion components could not be set up. Core SIFO is installed; inspect with: sifo-ecosystem status"
+  fi
 fi
 
 # Shortcut
