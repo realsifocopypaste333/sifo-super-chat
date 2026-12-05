@@ -199,9 +199,12 @@ def cek_override(profil):
     if not os.path.isfile(OVERRIDE_PATH):
         return "tidak_ada", None, None
     with open(OVERRIDE_PATH, encoding="utf-8") as f:
-        ada = _parse_env_lines(_norm_baris(f.read()))
+        isi_ada = f.read()
+    ada = _parse_env_lines(_norm_baris(isi_ada))
     butuh = _parse_env_lines(_norm_baris("\n".join(profil.get("systemd_override", []))))
     hilang = {k: v for k, v in butuh.items() if ada.get(k) != v}
+    if "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in isi_ada.splitlines():
+        hilang["__unset_environment__"] = "OLLAMA_LLM_LIBRARY"
     ekstra = {k: v for k, v in ada.items() if k not in butuh}
     status = "ok" if not hilang else "beda"
     return status, hilang, ekstra
@@ -443,7 +446,7 @@ def terapkan(bahasa="id", profil_nama="sifo-laptop-4gb", mode="aman"):
         if os.path.isfile(OVERRIDE_PATH):
             with open(OVERRIDE_PATH, encoding="utf-8") as f:
                 env_lama = _parse_env_lines(_norm_baris(f.read()))
-        vulkan_dinonaktifkan = env_lama.get("OLLAMA_VULKAN") != "1"
+        vulkan_dinonaktifkan = (env_lama.get("OLLAMA_VULKAN") != "1" or "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in open(OVERRIDE_PATH, encoding="utf-8").read().splitlines())
         tulis = True if vulkan_dinonaktifkan else (
             putuskan("systemd override", st == "beda") if st == "beda" else True
         )
