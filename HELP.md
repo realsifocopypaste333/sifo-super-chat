@@ -55,13 +55,23 @@ Only one custom endpoint can be saved at a time. The endpoint must support OpenA
 
 ## 5. Debat Multi-AI
 
-1. Enter a topic.
-2. Select at least two available provider/model participants.
-3. Choose 1–3 rounds and start the debate.
-4. The page polls progress and renders transcript entries.
-5. Open an archived debate from the history list to inspect its transcript.
+1. Enter any topic or question. The models may branch into related subtopics and should explain how each branch relates to the main topic.
+2. Select 2–5 available provider/model participants.
+3. Choose **1 ronde**, **2 ronde**, **3 ronde**, or **Unlimited**.
+4. Press **Mulai debat**. Each round gives every selected model one speaking turn; each participant receives the previous debate context.
+5. Live progress, round number, model responses and learning count appear below the controls.
+6. In Unlimited mode, press **Berhenti debat** to request a graceful stop. The current provider response is allowed to finish; then the engine stops before the next turn, writes the final synthesis and archives the session.
+7. Open a session in Riwayat debat to inspect the saved transcript.
 
-Debate availability depends on the configured providers, models and network/runtime state.
+**Storage and learning**
+- The transcript is written to SQLite after each model response, not only at the end. A server restart therefore does not erase completed turns.
+- At the end of each completed round, SIFO sends that round to its self-learning pipeline. Successful extraction/embedding updates the knowledge notes, FTS/vector index and Mind Map. A final synthesis is also offered to learning.
+- The Git archive is written under `vaults/debat/`; the core-brain SQLite snapshot is committed after archival.
+- Learning is best-effort: if the LLM extraction or embedding service is unavailable, the transcript remains saved but that round may not increase the searchable knowledge base.
+- One model failure is recorded and the other models continue. If every model fails in a round, the session ends as failed instead of spinning forever.
+- Maximum 3 active sessions and 2–5 participants per session. Unlimited has no automatic round cap; monitor API usage, tokens and local resource consumption.
+
+**Important stop behavior:** Stop is cooperative, not a hard process kill. A model/provider request already in progress cannot be cancelled by this debate control; the stop request is honored as soon as that response returns. The stop API is authenticated and checks session ownership.
 
 ## 6. Agent Skills
 
