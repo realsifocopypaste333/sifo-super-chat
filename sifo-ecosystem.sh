@@ -1,0 +1,229 @@
+#!/usr/bin/env bash
+# SIFO ecosystem manager — Debian/GNU/Linux, user-scoped and non-destructive.
+# Existing services/configuration are reused; missing components are never silently installed.
+set -Eeuo pipefail
+
+ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+USER_NAME="${SUDO_USER:-${USER:-$(id -un)}}"
+USER_HOME="$(getent passwd "$USER_NAME" | cut -d: -f6)"
+USER_HOME="${USER_HOME:-$HOME}"
+HERMES_HOME="${HERMES_HOME:-$USER_HOME/.hermes}"
+WEBUI_DIR="${SIFO_HERMES_WEBUI_DIR:-$USER_HOME/hermes-webui}"
+OPENCODE_PORT="${SIFO_OPENCODE_PORT:-49374}"
+WEBUI_PORT="${HERMES_WEBUI_PORT:-8787}"
+RUNTIME="/run/user/$(id -u "$USER_NAME" 2>/dev/null || id -u)"
+
+user_systemctl() {
+  if [[ "$(id -un)" == "$USER_NAME" ]]; then
+    XDG_RUNTIME_DIR="$RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME/bus" systemctl --user "$@"
+  elif [[ -S "$RUNTIME/bus" ]]; then
+    sudo -u "$USER_NAME" env XDG_RUNTIME_DIR="$RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME/bus" systemctl --user "$@"
+  else
+    return 1
+  fi
+}
+systemctl_root() { if (( EUID == 0 )); then systemctl "$@"; else sudo systemctl "$@"; fi; }
+has_sys_unit() { systemctl_root cat "$1" >/dev/null 2>&1; }
+has_user_unit() { user_systemctl cat "$1" >/dev/null 2>&1; }
+port_open() { ss -H -ltn 2>/dev/null | grep -Eq ":[`$1`](\\s|$)"; }
+say() { printf '%s\n' "$*"; }
+
+webui_dir() {
+  for d in "$WEBUI_DIR" "$USER_HOME/src/hermes-webui" "$ROOT/hermes-webui"; do
+    [[ -x "$d/ctl.sh" ]] && { printf '%s' "$d"; return 0; }
+  done
+  return 1
+}
+opencode_pid() {
+  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
+  [[ -r "$pfile" ]] && p="$(cat "$pfile" 2>/dev/null || true)"
+  [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null
+}
+
+status_one() {
+  local label="$1" unit_kind="$2" unit="$3" port="$4" extra="${5:-}"
+  local state="TIDAK ADA" unit_state=""; 
+  if [[ "$unit_kind" == system ]] && has_sys_unit "$unit"; then
+    unit_state="$(systemctl_root is-active "$unit" 2>/dev/null || true)"
+    state="TERPASANG / ${unit_state:-mati}"
+  elif [[ "$unit_kind" == user ]] && has_user_unit "$unit"; then
+    unit_state="$(user_systemctl is-active "$unit" 2>/dev/null || true)"
+    state="TERPASANG / ${unit_state:-mati}"
+  elif [[ -n "$extra" ]] && eval "$extra"; then
+    state="TERSEDIA"
+  fi
+  if [[ -n "$port" ]] && port_open "$port"; then state="$state; port $port AKTIF"; fi
+  printf '  %-22s %s\n' "$label" "$state"
+}
+
+cmd_status() {
+  say "=== SIFO ECOSYSTEM STATUS ==="
+  status_one "Ollama (Vulkan existing)" system ollama.service 11434
+  status_one "LiteLLM existing" user litellm.service 4000
+  status_one "Hermes Gateway existing" user hermes-gateway.service 8000
+  if has_user_unit hermes-webui.service; then
+    status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
+  elif d="$(webui_dir 2>/dev/null)"; then
+    "$d/ctl.sh" status 2>/dev/null || true
+  else
+    status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
+  fi
+  status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
+  if command -v opencode >/dev/null 2>&1; then
+    if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
+  else
+    say "  OpenCode CLI             TIDAK ADA"
+  fi
+}
+
+start_unit_if_present() {
+  local kind="$1" unit="$2"
+  if [[ "$kind" == system ]] && has_sys_unit "$unit"; then
+    systemctl_root start "$unit"
+    say "OK: $unit (system)"
+  elif [[ "$kind" == user ]] && has_user_unit "$unit"; then
+    user_systemctl start "$unit"
+    say "OK: $unit (user)"
+  else
+    say "SKIP: $unit belum terpasang; tidak memasang otomatis."
+  fi
+}
+
+cmd_start() {
+  # Ollama is deliberately not reconfigured or relaunched: reuse the user's running daemon/unit.
+  if has_sys_unit ollama.service; then
+    systemctl_root start ollama.service
+    say "OK: Ollama existing systemd unit (Vulkan environment/config tetap milik pengguna)."
+  elif port_open 11434; then
+    say "OK: Ollama sudah berjalan pada port 11434; tidak disentuh."
+  else
+    say "SKIP: Ollama belum berjalan/terpasang. Gunakan: $0 install ollama"
+  fi
+
+  start_unit_if_present user litellm.service
+  start_unit_if_present user hermes-gateway.service
+
+  if has_user_unit hermes-webui.service; then
+    user_systemctl start hermes-webui.service
+  elif d="$(webui_dir 2>/dev/null)"; then
+    (cd "$d" && ./ctl.sh start)
+  else
+    say "SKIP: Hermes WebUI belum terpasang. Gunakan: $0 install webui"
+  fi
+
+  start_unit_if_present system hermes-lan-bridge.service
+  if command -v opencode >/dev/null 2>&1; then
+    if opencode_pid; then
+      say "OK: OpenCode Web sudah berjalan (PID terkelola SIFO)."
+    elif port_open "$OPENCODE_PORT"; then
+      say "SKIP: port OpenCode $OPENCODE_PORT sudah dipakai proses lain; tidak disentuh."
+    else
+      local state_dir="$USER_HOME/.local/state/sifo"
+      mkdir -p "$state_dir"
+      if [[ "$(id -un)" != "$USER_NAME" ]]; then chown "$USER_NAME":"$(id -gn "$USER_NAME")" "$state_dir"; fi
+      if [[ "$(id -un)" == "$USER_NAME" ]]; then
+        nohup opencode web --hostname 127.0.0.1 --port "$OPENCODE_PORT" >"$state_dir/opencode-web.log" 2>&1 </dev/null &
+        echo $! >"$state_dir/opencode-web.pid"
+      else
+        sudo -u "$USER_NAME" env HOME="$USER_HOME" nohup opencode web --hostname 127.0.0.1 --port "$OPENCODE_PORT" >"$state_dir/opencode-web.log" 2>&1 </dev/null &
+        echo $! >"$state_dir/opencode-web.pid"
+      fi
+      say "START: OpenCode Web di http://127.0.0.1:$OPENCODE_PORT"
+    fi
+  else
+    say "SKIP: OpenCode CLI belum terpasang. Gunakan: $0 install opencode"
+  fi
+}
+
+cmd_stop() {
+  # Stop only named systemd units and the exact OpenCode PID recorded by this manager.
+  for unit in hermes-lan-bridge.service; do
+    has_sys_unit "$unit" && systemctl_root stop "$unit" || true
+  done
+  for unit in litellm.service hermes-gateway.service hermes-webui.service; do
+    has_user_unit "$unit" && user_systemctl stop "$unit" || true
+  done
+  if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then (cd "$d" && ./ctl.sh stop) || true; fi
+  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
+  if [[ -r "$pfile" ]]; then
+    p="$(cat "$pfile" 2>/dev/null || true)"
+    if [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2>/dev/null; then kill "$p"; fi
+    rm -f "$pfile"
+  fi
+  say "Selesai. Ollama sengaja dibiarkan berjalan; proses lain di luar unit/PID terkelola tidak disentuh."
+}
+
+install_one() {
+  local component="$1"
+  case "$component" in
+    webui)
+      if d="$(webui_dir 2>/dev/null)"; then say "Hermes WebUI sudah ada di $d; tidak di-clone ulang."; return 0; fi
+      command -v git >/dev/null && command -v python3 >/dev/null || { say "Butuh git dan python3."; return 1; }
+      [[ ! -e "$WEBUI_DIR" ]] || { say "Path sudah ada tetapi bukan checkout WebUI: $WEBUI_DIR"; return 1; }
+      git clone https://github.com/nesquena/hermes-webui.git "$WEBUI_DIR"
+      say "Checkout siap. Bootstrap resmi dapat memasang Hermes Agent jika belum ada; jalankan sekarang? [y/N]"
+      read -r answer
+      if [[ "$answer" =~ ^[Yy]$ ]]; then
+        (cd "$WEBUI_DIR" && python3 bootstrap.py --no-browser)
+      else
+        say "Belum bootstrap. Jalankan: cd '$WEBUI_DIR' && python3 bootstrap.py"
+      fi
+      ;;
+    opencode)
+      if command -v opencode >/dev/null 2>&1; then say "OpenCode sudah terpasang: $(command -v opencode)"; return 0; fi
+      command -v curl >/dev/null || { say "curl tidak ditemukan."; return 1; }
+      say "Menjalankan installer resmi OpenCode. Lanjut? [y/N]"
+      read -r answer
+      [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
+      curl -fsSL https://opencode.ai/install | bash
+      ;;
+    ollama)
+      if command -v ollama >/dev/null 2>&1 || has_sys_unit ollama.service || port_open 11434; then
+        say "Ollama sudah ditemukan. Tidak reinstall atau mengubah konfigurasi Vulkan."; return 0
+      fi
+      say "Installer resmi Ollama akan dijalankan. Ini hanya untuk komponen yang belum ada. Lanjut? [y/N]"
+      read -r answer
+      [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
+      curl -fsSL https://ollama.com/install.sh | sh
+      say "Ollama terpasang. Periksa konfigurasi Vulkan distro/driver sebelum menjalankan."
+      ;;
+    litellm|gateway|bridge)
+      say "$component memakai konfigurasi dan unit lokal yang spesifik. Tidak aman membuat ulang otomatis."
+      say "Pasang sesuai konfigurasi yang sudah Anda gunakan; manager akan mendeteksi unit berikutnya."
+      ;;
+    *)
+      say "Komponen tidak dikenal: $component"
+      say "Pilihan: webui | opencode | ollama | litellm | gateway | bridge"
+      return 2
+      ;;
+  esac
+}
+
+usage() {
+  cat <<'EOF'
+SIFO Ecosystem Manager
+  ./sifo-ecosystem.sh status
+  ./sifo-ecosystem.sh start
+  ./sifo-ecosystem.sh stop
+  ./sifo-ecosystem.sh install <webui|opencode|ollama|litellm|gateway|bridge>
+  ./sifo-ecosystem.sh install-menu
+
+Install-menu hanya menawarkan komponen satu per satu. Tidak ada instalasi diam-diam.
+Ollama dan LiteLLM existing tidak dikonfigurasi ulang. OpenCode Web bind localhost.
+EOF
+}
+case "${1:-status}" in
+  status) cmd_status ;;
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
+  install-menu)
+    for c in webui opencode ollama litellm gateway bridge; do
+      printf '\nInstall %s jika belum ada? [y/N] ' "$c"
+      read -r answer
+      [[ "$answer" =~ ^[Yy]$ ]] && install_one "$c"
+    done
+    ;;
+  -h|--help|help) usage ;;
+  *) usage; exit 2 ;;
+esac
