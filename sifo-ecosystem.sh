@@ -29,6 +29,12 @@ run_as_user() {
     sudo -u "$USER_NAME" env HOME="$USER_HOME" XDG_RUNTIME_DIR="$RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME/bus" "$@"
   fi
 }
+user_has_command() {
+  run_as_user bash -lc 'command -v "$1" >/dev/null 2>&1' _ "$1"
+}
+user_command_path() {
+  run_as_user bash -lc 'command -v "$1"' _ "$1"
+}
 systemctl_root() { if (( EUID == 0 )); then systemctl "$@"; else sudo systemctl "$@"; fi; }
 has_sys_unit() { systemctl_root cat "$1" >/dev/null 2>&1; }
 has_user_unit() { user_systemctl cat "$1" >/dev/null 2>&1; }
@@ -91,7 +97,7 @@ cmd_status() {
     status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
-  if command -v opencode >/dev/null 2>&1; then
+  if user_has_command opencode; then
     if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
   else
     say "  OpenCode CLI             TIDAK ADA"
@@ -154,21 +160,15 @@ cmd_start() {
   fi
 
   start_unit_if_present system hermes-lan-bridge.service
-  if command -v opencode >/dev/null 2>&1; then
+  if user_has_command opencode; then
     if opencode_pid; then
       say "OK: OpenCode Web sudah berjalan (PID terkelola SIFO)."
     elif port_open "$OPENCODE_PORT"; then
       say "SKIP: port OpenCode $OPENCODE_PORT sudah dipakai proses lain; tidak disentuh."
     else
       local state_dir="$USER_HOME/.local/state/sifo"
-      mkdir -p "$state_dir"
-      if [[ "$(id -un)" != "$USER_NAME" ]]; then chown "$USER_NAME":"$(id -gn "$USER_NAME")" "$state_dir"; fi
-      if [[ "$(id -un)" == "$USER_NAME" ]]; then
-        nohup opencode web --hostname 127.0.0.1 --port "$OPENCODE_PORT" >"$state_dir/opencode-web.log" 2>&1 </dev/null &
-        echo $! >"$state_dir/opencode-web.pid"
-      else
-        sudo -u "$USER_NAME" env HOME="$USER_HOME" bash -c 'nohup opencode web --hostname 127.0.0.1 --port "$1" >"$2" 2>&1 </dev/null & echo $! >"$3"' _ "$OPENCODE_PORT" "$state_dir/opencode-web.log" "$state_dir/opencode-web.pid"
-      fi
+      run_as_user mkdir -p "$state_dir"
+      run_as_user bash -lc 'nohup opencode web --hostname 127.0.0.1 --port "$1" >"$HOME/.local/state/sifo/opencode-web.log" 2>&1 </dev/null & echo $! >"$HOME/.local/state/sifo/opencode-web.pid"' _ "$OPENCODE_PORT"
       say "START: OpenCode Web di http://127.0.0.1:$OPENCODE_PORT"
     fi
   else
@@ -214,7 +214,7 @@ install_one() {
       run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$WEBUI_DIR"
       ;;
     opencode)
-      if command -v opencode >/dev/null 2>&1; then say "OpenCode sudah terpasang: $(command -v opencode)"; return 0; fi
+      if user_has_command opencode; then say "OpenCode sudah terpasang: $(user_command_path opencode)"; return 0; fi
       command -v curl >/dev/null || { say "curl tidak ditemukan."; return 1; }
       say "Memasang OpenCode CLI melalui installer upstream sebagai pengguna $USER_NAME."
       run_as_user bash -c 'curl -fsSL https://opencode.ai/install | bash'
@@ -227,7 +227,7 @@ install_one() {
       return 1
       ;;
     gateway)
-      if ! command -v hermes >/dev/null 2>&1; then
+      if ! user_has_command hermes; then
         say "Hermes CLI belum ada. Pasang Hermes WebUI dahulu (bootstrap resminya dapat memasang Hermes Agent), atau pasang Hermes Agent dari installer Nous."
         return 1
       fi
@@ -315,12 +315,12 @@ cmd_auto() {
   fi
   if has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service; then
     say "KEEP: Hermes Gateway sudah ditemukan."
-  elif command -v hermes >/dev/null 2>&1 || run_as_user command -v hermes >/dev/null 2>&1; then
+  elif user_has_command hermes; then
     install_one gateway
   else
     say "SKIP: Hermes CLI belum tersedia setelah pemeriksaan WebUI; gateway akan dipasang saat CLI tersedia."
   fi
-  if command -v opencode >/dev/null 2>&1 || run_as_user command -v opencode >/dev/null 2>&1; then
+  if user_has_command opencode; then
     say "KEEP: OpenCode CLI sudah ditemukan."
   else
     install_one opencode
