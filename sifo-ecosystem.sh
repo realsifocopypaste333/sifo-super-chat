@@ -178,7 +178,8 @@ cmd_start() {
 
   start_unit_if_present system hermes-lan-bridge.service
   # OpenCode is optional; general ecosystem startup must not launch it.
-  say "SKIP: OpenCode Web tidak dijalankan otomatis. Gunakan perintah khusus jika ingin menjalankannya."}
+  say "SKIP: OpenCode Web tidak dijalankan otomatis. Gunakan perintah khusus jika ingin menjalankannya."
+}
 
 cmd_stop() {
   # Stop only named systemd units and the exact OpenCode PID recorded by this manager.
