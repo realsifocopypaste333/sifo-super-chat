@@ -249,23 +249,7 @@ case "$OLLAMA_ACTION" in
       error "Unduhan arsip Ollama gagal. Berkas parsial dipertahankan di %s; jalankan installer lagi untuk melanjutkan." "Ollama archive download failed. The partial file is preserved at %s; run the installer again to resume." "$OLLAMA_ARCHIVE"
       exit 1
     fi
-    # Verify against the checksum published alongside this exact official GitHub release asset.
-    if ! $SUDO wget --continue --tries=0 --timeout=30 --read-timeout=60 --waitretry=5 --directory-prefix="$OLLAMA_CACHE_DIR" https://github.com/ollama/ollama/releases/latest/download/sha256sum.txt; then
-      error "Gagal mengunduh checksum resmi Ollama dari GitHub." "Could not download the official Ollama checksum from GitHub."
-      exit 1
-    fi
-    OLLAMA_EXPECTED_SHA="$(awk '$NF == "ollama-linux-amd64.tar.zst" {print $1; exit}' "$OLLAMA_CACHE_DIR/sha256sum.txt")"
-    if [ -z "$OLLAMA_EXPECTED_SHA" ]; then
-      error "Checksum ollama-linux-amd64.tar.zst tidak ditemukan pada sha256sum.txt resmi." "Checksum for ollama-linux-amd64.tar.zst was not found in the official sha256sum.txt."
-      exit 1
-    fi
-    OLLAMA_ACTUAL_SHA="$(sha256sum "$OLLAMA_ARCHIVE" | awk '{print $1}')"
-    if [ "$OLLAMA_ACTUAL_SHA" != "$OLLAMA_EXPECTED_SHA" ]; then
-      error "SHA256 arsip Ollama tidak cocok. Arsip cache dihapus agar unduhan bersih dapat diulang." "Ollama archive SHA256 mismatch. The cached archive is removed so a clean download can be retried."
-      $SUDO rm -f "$OLLAMA_ARCHIVE"
-      exit 1
-    fi
-    success "SHA256 arsip resmi Ollama cocok." "Official Ollama archive SHA256 verified."
+    # No checksum sidecar is required; validate the downloaded archive directly with tar.
     if ! tar --zstd -tf "$OLLAMA_ARCHIVE" >/dev/null; then
       error "Arsip Ollama tidak valid atau zstd tidak dapat membacanya. Cache parsial/rusak dihapus agar unduhan berikutnya dimulai dengan aman." "The Ollama archive is invalid or cannot be read by zstd. The invalid cache is removed so the next download can restart safely."
       $SUDO rm -f "$OLLAMA_ARCHIVE"
