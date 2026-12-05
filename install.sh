@@ -124,6 +124,49 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   [ -n "$LNUM" ] || LNUM=1
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
+# Stop every known SIFO/companion systemd unit immediately after language selection.
+# Ollama is stopped here too, then restarted by the normal runtime setup below.
+# RUN_UID, USER_RUNTIME and run_user_systemctl are initialized immediately after language selection.
+stop_if_active() {
+  local unit="$1" scope="$2"
+  if [ "$scope" = "system" ]; then
+    $SUDO systemctl cat "$unit" >/dev/null 2>&1 || return 0
+    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+      info "Menghentikan layanan systemd: %s" "Stopping systemd service: %s" "$unit"
+      $SUDO systemctl stop "$unit"
+      if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+        error "Layanan %s masih aktif; instalasi dibatalkan demi keamanan." "Service %s is still active; installation is aborted for safety." "$unit"
+        exit 1
+      fi
+    fi
+  else
+    [ -S "$USER_RUNTIME/bus" ] || return 0
+    run_user_systemctl cat "$unit" >/dev/null 2>&1 || return 0
+    if run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
+      info "Menghentikan layanan user systemd: %s" "Stopping user systemd service: %s" "$unit"
+      run_user_systemctl stop "$unit"
+      if run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
+        error "Layanan user %s masih aktif; instalasi dibatalkan." "User service %s is still active; installation is aborted." "$unit"
+        exit 1
+      fi
+    fi
+  fi
+}
+if command -v systemctl >/dev/null 2>&1; then
+  info "Menonaktifkan sementara seluruh layanan SIFO dan runtime pendamping sebelum instalasi." "Stopping all SIFO and companion runtime services before installation."
+  for unit in sifo-super-chat.service sifo-litellm.service litellm.service ollama.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service; do
+    stop_if_active "$unit" system
+  done
+  if [ -S "$USER_RUNTIME/bus" ]; then
+    for unit in litellm.service hermes-gateway.service hermes-webui.service; do
+      stop_if_active "$unit" user
+    done
+  else
+    info "Bus systemd user belum tersedia; tidak ada unit user yang dapat diperiksa." "The user systemd bus is unavailable; user units cannot be inspected."
+  fi
+  success "Semua unit SIFO/pendamping yang ditemukan sudah berhenti sebelum proses instalasi." "All discovered SIFO/companion units are stopped before installation."
+fi
+# The intro animation runs only after services have been stopped.
 # Ask both questions explicitly and independently before changing the system.
 animate_intro
 printf '\n%bPERTANYAAN 1 — MAU INSTALL ULANG SEMUA?%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
@@ -139,19 +182,7 @@ esac
 INSTALL_SELECTION_MODE="all"
 
 
-# Stop only SIFO-owned application units before changing SIFO files.
-# Existing Ollama and user-scoped LiteLLM services are preserved.
-if command -v systemctl >/dev/null 2>&1; then
-  info "Menghentikan hanya layanan inti SIFO yang perlu diperbarui. Ollama dan LiteLLM existing tidak dimatikan." "Stopping only SIFO core services that need updating. Existing Ollama and LiteLLM services remain running."
-  for unit in sifo-super-chat.service sifo-litellm.service; do
-    $SUDO systemctl stop "$unit" 2>/dev/null || true
-    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-      error "Layanan %s masih aktif; instalasi dibatalkan." "Service %s is still active; installation is aborted." "$unit"
-      exit 1
-    fi
-  done
-  success "Layanan inti SIFO siap diperbarui; layanan AI existing tidak dihentikan." "SIFO core services are ready for update; existing AI services were not stopped."
-fi
+# All related system and user units were stopped immediately after language selection above.
 
 # Existing Ollama is reused automatically; only an explicit --reinstall-ollama replaces its runtime.
 # "Install latest Vulkan-only" downloads the generic Linux archive directly.
@@ -820,17 +851,18 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
   fi
 fi
 
-# Shortcut
-$SUDO test ! -f /usr/share/applications/sifo-super-chat.desktop || $SUDO cp -a /usr/share/applications/sifo-super-chat.desktop "/usr/share/applications/sifo-super-chat.desktop.backup.$(date +%Y%m%d-%H%M%S)"
-$SUDO tee /usr/share/applications/sifo-super-chat.desktop > /dev/null <<DEOF
-[Desktop Entry]
-Type=Application
-Name=SIFO Super Chat
-Exec=xdg-open http://127.0.0.1:7779
-Icon=utilities-terminal
-Terminal=false
-Categories=Utility;
-DEOF
+# Install two freedesktop menu launchers for the actual desktop user.
+if [ -f "$DIR/sifo-desktop.sh" ]; then
+  APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+  APP_HOME="${APP_HOME:-$HOME}"
+  if [ "$(id -un)" = "$RUN_USER" ]; then
+    HOME="$APP_HOME" SIFO_LANG="$LC" bash "$DIR/sifo-desktop.sh" install
+  else
+    $SUDO -u "$RUN_USER" env HOME="$APP_HOME" SIFO_LANG="$LC" bash "$DIR/sifo-desktop.sh" install
+  fi
+else
+  warning "sifo-desktop.sh tidak ditemukan; shortcut menu dilewati." "sifo-desktop.sh was not found; desktop launchers were skipped."
+fi
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
 success "$M_DONE" "$M_DONE"
