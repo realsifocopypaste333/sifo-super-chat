@@ -186,13 +186,14 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('pip install --force-reinstall --no-cache-dir -r requirements.txt', source)
         self.assertIn('VENV_BACKUP="venv.backup.', source)
         self.assertIn(".env, vaults, models, accounts/database", source)
-        self.assertIn("Ollama installation will NOT be deleted or reinstalled", source)
-        self.assertIn('if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi', source)
+        self.assertIn("Ollama models and data will NOT be deleted; the runtime will be updated in place", source)
+        self.assertIn('if [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then', source)
+        self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
 
     def test_existing_ollama_is_never_reinstalled(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("if command -v ollama >/dev/null 2>&1; then", source)
-        self.assertIn("Existing Ollama installation will be preserved", source)
+        self.assertIn("Existing Ollama models and data will be preserved; the official runtime will be updated in place.", source)
         self.assertNotIn("Ollama is already installed. Reinstall it?", source)
         self.assertIn('if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi', source)
         self.assertIn('systemctl show -p User --value ollama.service', source)
@@ -202,10 +203,14 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         required = [
             'Environment="OLLAMA_VULKAN=1"',
+            'Environment="OLLAMA_LLM_LIBRARY=vulkan"',
+            'Environment="CUDA_VISIBLE_DEVICES=-1"',
+            'Environment="HIP_VISIBLE_DEVICES=-1"',
+            'Environment="ROCR_VISIBLE_DEVICES=-1"',
             'Environment="OLLAMA_IGPU_ENABLE=1"',
             'Environment="GGML_VK_VISIBLE_DEVICES="',
             'Environment="OLLAMA_HOST=0.0.0.0:11434"',
-            'Environment="OLLAMA_CONTEXT_LENGTH=262144"',
+            'Environment="OLLAMA_CONTEXT_LENGTH=8192"',
             'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"',
             'Environment="OLLAMA_FLASH_ATTENTION=1"',
             "MemoryHigh=3300M",
@@ -217,6 +222,9 @@ class InstallerSafetyTests(unittest.TestCase):
             with self.subTest(item=item):
                 self.assertIn(item, source)
         self.assertNotIn('Environment="OLLAMA_VULKAN=0"', source)
+        self.assertIn("SIFO_FORCE_OLLAMA_VULKAN=1", source)
+        self.assertIn("libggml-vulkan.so", source)
+        self.assertIn("CPU mode is forbidden", source)
 
 
 if __name__ == "__main__":
