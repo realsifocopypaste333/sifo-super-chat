@@ -23,7 +23,7 @@ from bs4 import BeautifulSoup
 from ddgs import DDGS
 from django.conf import settings
 
-from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_ollama_cancelled, OllamaRequestCancelled, force_ollama_vulkan, _ollama_post_json
+from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_ollama_cancelled, OllamaRequestCancelled, force_ollama_vulkan, provider_uses_local_ollama, ollama_model_target, _ollama_post_json
 from . import ollama_manager
 from .orchestrator import (OrchestrationError, ensure_repo, run_git, commit_repo,
                            atomic_write, create_sqlite_snapshot, write_manifest)
@@ -925,10 +925,11 @@ def proses_chat_ai(pertanyaan, riwayat=None):
 
         jawaban = resp.get("content") or "(Jawaban kosong dari model)"
         gpu_status = None
-        if force_ollama_vulkan() and provider == "ollama":
-            # Verify the just-used chat model before the self-learning step can
-            # load an embedding model and replace it in Ollama's single-model slot.
-            gpu_status = ollama_manager.vulkan_status(model)
+        if force_ollama_vulkan() and provider_uses_local_ollama(provider):
+            # Verify the actual Ollama model behind a direct or local LiteLLM request.
+            # This must happen before self-learning can load an embedding model.
+            gpu_target = ollama_model_target(provider, model)
+            gpu_status = ollama_manager.vulkan_status(gpu_target)
             if not gpu_status.get("full_gpu"):
                 selected = gpu_status.get("selected") or {}
                 percent = selected.get("gpu_percent", 0)
