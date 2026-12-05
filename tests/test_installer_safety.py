@@ -109,7 +109,7 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_installer_generates_real_newlines_for_sudoers_and_systemd_dropin(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\n", source)
-        self.assertIn("printf '[Service]\\nEnvironment=", source)
+        self.assertIn("printf '[Service]\\n%s\\nEnvironment=", source)
         self.assertNotIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\\\n", source)
         self.assertIn("invalid-backup.", source)
 
