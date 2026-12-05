@@ -233,6 +233,44 @@ class DebateEngineTests(SimpleTestCase):
         self.assertEqual([x["status"] for x in status["transkrip"]], ["gagal", "ok"])
 
 
+    def test_hiding_one_debate_keeps_transcript_and_knowledge_data(self):
+        from brain_app import debat
+        debate_id = self._create_debate(1)
+        db = self._fake_db()
+        transcript = json.dumps([{"nama": "AI A", "ronde": 1, "teks": "argumen tetap ada", "status": "ok"}])
+        db.execute("UPDATE debat SET transkrip=? WHERE id=?", (transcript, debate_id))
+        db.execute("CREATE TABLE IF NOT EXISTS catatan (judul TEXT)")
+        db.execute("INSERT INTO catatan(judul) VALUES ('hasil-belajar')")
+        db.commit()
+        db.close()
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db):
+            result = debat.sembunyikan_riwayat_debat(debate_id, owner_id=41)
+            history = debat.riwayat_debat(owner_id=41)
+        db = self._fake_db()
+        row = db.execute("SELECT hidden,transkrip FROM debat WHERE id=?", (debate_id,)).fetchone()
+        knowledge = db.execute("SELECT judul FROM catatan").fetchone()[0]
+        db.close()
+        self.assertTrue(result["ok"])
+        self.assertEqual(history, [])
+        self.assertEqual(row[0], 1)
+        self.assertEqual(json.loads(row[1])[0]["teks"], "argumen tetap ada")
+        self.assertEqual(knowledge, "hasil-belajar")
+
+    def test_hiding_all_debates_keeps_all_database_rows(self):
+        from brain_app import debat
+        self._create_debate(1)
+        self._create_debate(2)
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db):
+            result = debat.sembunyikan_semua_riwayat_debat(owner_id=41)
+            history = debat.riwayat_debat(owner_id=41)
+        db = self._fake_db()
+        rows = db.execute("SELECT COUNT(*),SUM(hidden) FROM debat").fetchone()
+        db.close()
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["hidden_count"], 2)
+        self.assertEqual(history, [])
+        self.assertEqual(rows, (2, 2))
+
     def test_orphaned_worker_session_is_marked_failed(self):
         from brain_app import debat
         debate_id = self._create_debate(1)
