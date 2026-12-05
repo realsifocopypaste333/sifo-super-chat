@@ -224,13 +224,23 @@ install_one() {
       curl -fsSL https://ollama.com/install.sh | sh
       if has_sys_unit ollama.service; then
         systemctl_root stop ollama.service || true
-        systemctl_root mkdir /etc/systemd/system/ollama.service.d 2>/dev/null || mkdir -p /etc/systemd/system/ollama.service.d
-        cat <<'EOF' | systemctl_root tee /etc/systemd/system/ollama.service.d/10-sifo-vulkan.conf >/dev/null
+        if (( EUID == 0 )); then
+          mkdir -p /etc/systemd/system/ollama.service.d
+          cat > /etc/systemd/system/ollama.service.d/10-sifo-vulkan.conf <<'EOF'
 [Service]
 Environment="OLLAMA_VULKAN=1"
 Environment="OLLAMA_IGPU_ENABLE=1"
 Environment="GGML_VK_VISIBLE_DEVICES="
 EOF
+        else
+          sudo mkdir -p /etc/systemd/system/ollama.service.d
+          sudo tee /etc/systemd/system/ollama.service.d/10-sifo-vulkan.conf >/dev/null <<'EOF'
+[Service]
+Environment="OLLAMA_VULKAN=1"
+Environment="OLLAMA_IGPU_ENABLE=1"
+Environment="GGML_VK_VISIBLE_DEVICES="
+EOF
+        fi
         systemctl_root daemon-reload
         systemctl_root enable --now ollama.service
         say "Ollama baru dikonfigurasi untuk memaksa backend Vulkan melalui systemd drop-in 10-sifo-vulkan.conf."
