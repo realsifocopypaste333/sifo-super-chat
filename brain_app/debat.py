@@ -18,24 +18,29 @@ MAX_CONTEXT_MESSAGES = 26
 
 
 def _ensure_schema(db):
-    """Additive migration: preserve existing debate archives and add live-state fields."""
-    columns = {row[1] for row in db.execute("PRAGMA table_info(debat)").fetchall()}
-    additions = {
-        "owner_id": "INTEGER",
-        "worker_pid": "INTEGER",
-        "rounds": "TEXT NOT NULL DEFAULT '2'",
-        "status": "TEXT NOT NULL DEFAULT 'selesai'",
-        "progres": "TEXT NOT NULL DEFAULT ''",
-        "stop_requested": "INTEGER NOT NULL DEFAULT 0",
-        "error": "TEXT NOT NULL DEFAULT ''",
-        "knowledge_count": "INTEGER NOT NULL DEFAULT 0",
-        "updated_at": "TIMESTAMP",
-    }
-    for name, definition in additions.items():
-        if name not in columns:
-            db.execute(f"ALTER TABLE debat ADD COLUMN {name} {definition}")
-    db.execute("CREATE INDEX IF NOT EXISTS idx_debat_status ON debat(status, created_at)")
-    db.commit()
+    """Serialize additive migration so concurrent web workers cannot race ALTER TABLE."""
+    db.execute("BEGIN IMMEDIATE")
+    try:
+        columns = {row[1] for row in db.execute("PRAGMA table_info(debat)").fetchall()}
+        additions = {
+            "owner_id": "INTEGER",
+            "worker_pid": "INTEGER",
+            "rounds": "TEXT NOT NULL DEFAULT '2'",
+            "status": "TEXT NOT NULL DEFAULT 'selesai'",
+            "progres": "TEXT NOT NULL DEFAULT ''",
+            "stop_requested": "INTEGER NOT NULL DEFAULT 0",
+            "error": "TEXT NOT NULL DEFAULT ''",
+            "knowledge_count": "INTEGER NOT NULL DEFAULT 0",
+            "updated_at": "TIMESTAMP",
+        }
+        for name, definition in additions.items():
+            if name not in columns:
+                db.execute(f"ALTER TABLE debat ADD COLUMN {name} {definition}")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_debat_status ON debat(status, created_at)")
+        db.commit()
+    except Exception:
+        db.rollback()
+        raise
 
 
 def _pid_alive(pid):
