@@ -42,7 +42,7 @@ class MesaVulkanDetectionTests(unittest.TestCase):
         self.assertEqual(result["reason"], "hardware-vulkan-driver-detected")
 
     def test_software_only_vulkan_does_not_claim_gpu(self):
-        result = self.run_with_output("driverName = llvmpipe\\ndriverName = lavapipe\\n")
+        result = self.run_with_output("driverName = llvmpipe\ndriverName = lavapipe\n")
         self.assertEqual(result["backend"], "cpu")
         self.assertEqual(result["reason"], "software-vulkan-driver-only")
 
