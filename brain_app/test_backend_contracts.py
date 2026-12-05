@@ -45,6 +45,19 @@ class ProviderConfigurationTests(SimpleTestCase):
     def test_strict_vulkan_mode_routes_chat_only_to_ollama(self, _models, _config):
         self.assertEqual(providers.konfig_aktif(), ("ollama", "fm3-nothink:latest"))
 
+    @patch("brain_app.providers.requests.post")
+    def test_stop_closing_active_response_raises_clean_cancellation(self, post):
+        response = post.return_value
+        response.raise_for_status.return_value = None
+        def interrupted_json():
+            providers.cancel_ollama_request(7, "interrupt-me")
+            raise providers.requests.exceptions.ConnectionError("socket closed")
+        response.json.side_effect = interrupted_json
+        with providers.ollama_request_scope(7, "interrupt-me"):
+            with self.assertRaises(providers.OllamaRequestCancelled):
+                providers._chat_ollama("fm3-nothink:latest", [{"role": "user", "content": "go"}], [])
+        response.close.assert_called()
+
     def test_emergency_stop_marks_the_active_ollama_request(self):
         with providers.ollama_request_scope(42, "stop-request"):
             self.assertTrue(providers.cancel_ollama_request(42, "stop-request"))
