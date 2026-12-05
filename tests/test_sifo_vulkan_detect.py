@@ -31,6 +31,11 @@ class MesaVulkanDetectionTests(unittest.TestCase):
         self.assertEqual(result["backend"], "vulkan")
         self.assertEqual(result["driver"], "nvk")
 
+    def test_integrated_physical_device_selects_vulkan_without_driver_name(self):
+        result = self.run_with_output("deviceType = PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU\\n")
+        self.assertEqual(result["backend"], "vulkan")
+        self.assertEqual(result["driver"], "unknown")
+
     def test_nvidia_hardware_driver_selects_vulkan(self):
         result = self.run_with_output("driverName = nvidia\n")
         self.assertEqual(result["backend"], "vulkan")
