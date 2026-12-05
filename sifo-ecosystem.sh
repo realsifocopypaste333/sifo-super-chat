@@ -382,13 +382,20 @@ cmd_auto() {
       offer_install "$component"
     fi
   done
-  if has_sys_unit hermes-lan-bridge.service; then
-    systemctl_root enable --now hermes-lan-bridge.service
-    say "START: Hermes LAN Bridge existing."
+  if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
+    if has_sys_unit hermes-lan-bridge.service; then
+      systemctl_root enable --now hermes-lan-bridge.service
+      say "START: Hermes LAN Bridge existing (mode install semua)."
+    else
+      say "SKIP: LAN Bridge tidak dibuat otomatis; perlu konfigurasi autentikasi dan jaringan terlebih dahulu."
+    fi
+    # Automatic service startup is intentionally exclusive to INSTALL ALL.
+    # This includes OpenCode Web; selecting OpenCode manually installs its CLI only.
+    cmd_start
   else
-    say "SKIP: LAN Bridge tidak dibuat otomatis; perlu konfigurasi autentikasi dan jaringan terlebih dahulu."
+    say "MODE MANUAL: hanya komponen yang kamu jawab y yang dipasang."
+    say "Tidak ada layanan opsional yang dinyalakan otomatis; OpenCode Web tidak akan dibuka."
   fi
-  cmd_start
   cmd_status
 }
 usage() {
