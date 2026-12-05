@@ -60,12 +60,12 @@ Only one custom endpoint can be saved at a time. The endpoint must support OpenA
 3. Choose **1 ronde**, **2 ronde**, **3 ronde**, or **Unlimited**.
 4. Press **Mulai debat**. Each round gives every selected model one speaking turn; each participant receives the previous debate context.
 5. Live progress, round number, model responses and learning count appear below the controls.
-6. In Unlimited mode, press **Berhenti debat** to request a graceful stop. The current provider response is allowed to finish; then the engine stops before the next turn, writes the final synthesis and archives the session.
+6. In Unlimited mode, press **Berhenti debat** to request a graceful stop. The current provider or learning request is allowed to finish; after the stop is observed, no new participant, learning or synthesis model request is started. The session is archived with a stop summary. Completed rounds already learned remain in the knowledge base; an incomplete round is retained in the transcript but not sent for learning.
 7. Open a session in Riwayat debat to inspect the saved transcript.
 
 **Storage and learning**
 - The transcript is written to SQLite after each model response, not only at the end. A server restart therefore does not erase completed turns.
-- At the end of each completed round, SIFO sends that round to its self-learning pipeline. Successful extraction/embedding updates the knowledge notes, FTS/vector index and Mind Map. A final synthesis is also offered to learning.
+- At the end of each completed round, SIFO sends that round to its self-learning pipeline. Successful extraction/embedding updates the knowledge notes, FTS/vector index and Mind Map. A normally completed debate also offers its final synthesis to learning.
 - The Git archive is written under `vaults/debat/`; the core-brain SQLite snapshot is committed after archival.
 - Learning is best-effort: if the LLM extraction or embedding service is unavailable, the transcript remains saved but that round may not increase the searchable knowledge base.
 - One model failure is recorded and the other models continue. If every model fails in a round, the session ends as failed instead of spinning forever.
