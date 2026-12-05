@@ -15,7 +15,7 @@ const NAV = [
   { id:"terminal", label:"System Terminal", group:"WORKSPACE", icon:"⌁", desc:"Terminal administrator" },
   { id:"settings", label:"Preferences", group:"SYSTEM", icon:"⚙", desc:"Pengaturan aplikasi" }
 ];
-const DEFAULTS = { theme:"dark", accent:"#00e5ff", secondary:"#ff2bd6", glow:78, particles:70, grid:65, motion:true, scene:true, glass:82, scanlines:22, compact:false, sidebar:260, hidden:[], order:NAV.map(x=>x.id), layout:"command", font:14 };
+const DEFAULTS = { theme:"dark", accent:"#00e5ff", secondary:"#ff2bd6", glow:78, particles:70, grid:65, motion:true, scene:true, glass:82, scanlines:22, compact:false, sidebar:124, hidden:[], order:NAV.map(x=>x.id), layout:"command", font:14 };
 const PRESETS = {
   command:{label:"Neural Command",accent:"#00e5ff",secondary:"#ff2bd6",glow:78,particles:70,grid:65,glass:82,scanlines:22},
   matrix:{label:"Emerald Matrix",accent:"#48ff9a",secondary:"#00c8ff",glow:64,particles:52,grid:86,glass:72,scanlines:35},
@@ -93,14 +93,27 @@ function App(){
       ${prefs.compact?".page{padding:10px!important}.card{--pad:12px!important}.grid{--gap:10px!important}":""}
       ${prefs.motion?"": "*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}"}
       ${prefs.scanlines>0?"body:after{content:'';pointer-events:none;position:fixed;inset:0;z-index:9999;opacity:"+prefs.scanlines/500+";background:repeating-linear-gradient(0deg,transparent 0 2px,#7cecff 3px,transparent 4px)}":""}
-      /* Compact navigation/history rails and keep the chat column dominant. */
-      @media(min-width:901px){:root{--sidebar-width:124px!important}.app{grid-template-columns:124px minmax(0,1fr) minmax(148px,168px)!important}.workspace{min-width:0!important}.chat-layout{width:100%!important;max-width:none!important;padding-inline:5px!important}.chat-stream{padding-inline:2px!important}.msg-row.ai{width:100%!important;max-width:none!important}.msg-row.user{max-width:100%!important}.chat-history.chat-history-panel{width:100%!important;min-width:0!important;padding:6px!important}.chat-history-heading{padding-inline:3px!important;font-size:8px!important;letter-spacing:.7px!important}.chat-history-item{padding:6px!important}.nav-item{min-height:31px!important;padding:5px 5px!important;gap:5px!important}.nav-copy small{display:none!important}.nav-copy b{font-size:11px!important}.nav-icon{width:23px!important;height:23px!important;font-size:13px!important}.sidebar{padding:8px 5px!important;gap:6px!important}.nav-group{gap:2px!important}.group-label,.side-caption{font-size:8px!important;letter-spacing:.8px!important;padding-inline:4px!important}}
+      /* Slim the actual left navigation and dock a narrow history rail beside chat. */
+      @media(min-width:901px){
+        .app{display:grid!important;grid-template-columns:minmax(0,1fr) 148px!important;grid-template-rows:minmax(0,1fr)!important;height:100dvh!important}
+        .workspace{grid-column:1!important;grid-row:1!important;min-width:0!important;width:100%!important;height:100dvh!important}
+        #chat-history.chat-history-panel{display:grid!important;position:relative!important;inset:auto!important;grid-column:2!important;grid-row:1!important;width:148px!important;min-width:0!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:6px!important;border:0!important;border-left:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important}
+        body.history-hidden .app{grid-template-columns:minmax(0,1fr)!important}
+        body.history-hidden #chat-history{display:none!important}
+        #chat-history .chat-history-list{min-height:0!important;max-height:none!important;overflow-y:auto!important}
+        .chat-history-heading{padding-inline:3px!important;font-size:8px!important;letter-spacing:.7px!important}
+        .chat-history-item{padding:6px!important}
+      }
+      .chat-layout{width:100%!important;max-width:none!important;padding-inline:5px!important}
+      .chat-stream{padding-inline:2px!important}
+      .msg-row.ai{width:100%!important;max-width:none!important}
+      .msg-row.user{max-width:100%!important}
       #page-chat{height:100dvh!important;min-height:0!important;padding:0!important;overflow:hidden!important}
       #page-chat.active{display:flex!important;min-height:0!important}
       #page-chat .chat-layout{display:flex!important;flex:1 1 auto!important;height:100%!important;min-height:0!important;flex-direction:column!important;padding:0 5px!important}
       #page-chat .chat-stream{flex:1 1 0!important;min-height:0!important}
       #page-chat .composer-wrap{flex:0 0 auto!important}
-      #page-chat .subtitle-panel{flex:0 0 auto!important;align-self:stretch!important;width:100%!important;margin: auto 0 0!important;padding:5px 7px!important;border-radius:9px 9px 0 0!important;box-shadow:none!important}
+      #page-chat .subtitle-panel{flex:0 0 auto!important;align-self:stretch!important;width:100%!important;margin:auto 0 0!important;padding:5px 7px!important;border-radius:9px 9px 0 0!important;box-shadow:none!important}
       #page-chat .subtitle-head{margin:0 0 2px!important;font-size:9px!important;gap:6px!important}
       #page-chat .subtitle-live{padding:2px 6px!important;font-size:8px!important}
       #page-chat .karaoke-display{height:30px!important;min-height:30px!important;margin:0 0 3px!important;padding:0 7px!important;border-radius:7px!important;font-size:16px!important}
@@ -109,7 +122,16 @@ function App(){
       #page-chat .audio-controls label{font-size:9px!important}
       #page-chat .audio-controls .select{max-width:72px!important;padding:3px 5px!important;font-size:9px!important}
       #page-chat .audio-controls #audio-seek{width:clamp(80px,11vw,145px)!important;min-width:65px!important}
-      @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)!important}.chat-layout{padding-inline:5px!important}#page-chat{height:100dvh!important}#page-chat .subtitle-panel{margin-top:auto!important}}
+      @media(max-width:900px){
+        .app{display:block!important;height:100dvh!important}
+        .workspace{height:100dvh!important}
+        #chat-history.chat-history-panel{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;width:min(280px,85vw)!important;height:100dvh!important;z-index:60!important;border-radius:12px 0 0 12px!important;box-shadow:-15px 0 40px #0009!important}
+        body.history-hidden #chat-history{display:none!important}
+        body:not(.history-hidden) #chat-history{display:grid!important}
+        .chat-layout{padding-inline:5px!important}
+        #page-chat{height:100dvh!important}
+        #page-chat .subtitle-panel{margin-top:auto!important}
+      }
 
     `;
     doc.getElementById("sifo-neural-skin")?.remove();doc.head.appendChild(css);
