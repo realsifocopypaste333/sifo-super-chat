@@ -348,15 +348,16 @@ manage_existing() {
       say "OK: Hermes Agent siap: $(user_command_path hermes)"
       ;;
     webui)
-      if has_user_unit hermes-webui.service; then
-        user_systemctl start hermes-webui.service
-        say "START dipilih: hermes-webui.service."
-      elif d="$(webui_dir 2>/dev/null)"; then
-        user_has_command hermes || { say "Hermes Agent CLI belum tersedia; WebUI tidak dapat dijalankan."; return 1; }
+      if d="$(webui_dir 2>/dev/null)"; then
+        user_has_command hermes || { say "Hermes Agent CLI belum tersedia; WebUI tidak dapat diperbarui."; return 1; }
+        say "Memperbarui checkout Hermes WebUI dari repository upstream (tanpa menghapus data pengguna)."
+        run_as_user git -C "$d" pull --ff-only
         run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
-        say "START dipilih: Hermes WebUI dari $d."
+      elif has_user_unit hermes-webui.service; then
+        say "Checkout WebUI tidak ditemukan; hanya mengaktifkan unit existing tanpa menghapus konfigurasi."
+        user_systemctl start hermes-webui.service
       else
-        say "Checkout Hermes WebUI tidak ditemukan; pilih instalasi baru."
+        say "Checkout Hermes WebUI tidak ditemukan; tidak ada yang dapat diperbarui."
         return 1
       fi
       ;;
@@ -425,7 +426,7 @@ offer_install() {
 cmd_auto() {
   say "=== DETEKSI SIFO ECOSYSTEM ==="
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
-    say "MODE SEMUA: memasang seluruh aplikasi pendamping yang belum ada. Komponen existing beserta konfigurasi/datanya dipertahankan."
+    if [[ "${SIFO_AUTO_REINSTALL_EXISTING:-0}" == "1" ]]; then say "MODE INSTALL ULANG SEMUA: komponen existing diperbarui/dipasang ulang; konfigurasi dan data pengguna dipertahankan."; else say "MODE INSTALL ALL: komponen existing dipertahankan; semua komponen yang belum ada dipasang."; fi
   else
     say "MODE MANUAL: setiap komponen ditampilkan satu per satu. Untuk yang sudah ada, kamu bisa mempertahankan, memperbaiki/memperbarui/menjalankannya, atau melewati."
   fi
@@ -437,7 +438,14 @@ cmd_auto() {
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     for component in agent webui gateway opencode; do
       if component_exists "$component"; then
-        say "KEEP: $(component_label "$component") sudah ada; tidak ditimpa."
+        if [[ "${SIFO_AUTO_REINSTALL_EXISTING:-0}" == "1" ]]; then
+          say "REINSTALL: $(component_label "$component")"
+          if ! manage_existing "$component"; then
+            say "ERROR: pembaruan $(component_label "$component") gagal. Komponen berikutnya tetap diproses."
+          fi
+        else
+          say "KEEP: $(component_label "$component") sudah ada; dipertahankan sesuai jawaban pertanyaan 1."
+        fi
       else
         say "INSTALL: $(component_label "$component")"
         if ! install_one "$component"; then
