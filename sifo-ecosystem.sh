@@ -40,6 +40,13 @@ opencode_pid() {
   [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null
 }
 
+sifo_root() {
+  for d in "$ROOT" "$USER_HOME/project/sifo-super-chat" "$USER_HOME/sifo-super-chat" "$USER_HOME/src/sifo-super-chat"; do
+    [[ -f "$d/deploy/litellm_config.yaml" ]] && { printf '%s' "$d"; return 0; }
+  done
+  return 1
+}
+
 status_one() {
   local label="$1" unit_kind="$2" unit="$3" port="$4" extra="${5:-}"
   local state="TIDAK ADA" unit_state=""; 
@@ -232,9 +239,49 @@ install_one() {
       hermes gateway install
       hermes gateway start
       ;;
-    litellm|bridge)
-      say "$component memakai konfigurasi dan unit lokal yang spesifik. Tidak aman membuat ulang otomatis."
-      say "Pasang sesuai konfigurasi yang sudah Anda gunakan; manager akan mendeteksi unit berikutnya."
+    litellm)
+      if has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000; then
+        say "LiteLLM/unit/port 4000 sudah ditemukan; tidak membuat proxy kedua."
+        return 0
+      fi
+      local project_dir unit_dir unit_file
+      project_dir="$(sifo_root)" || { say "Repo SIFO atau deploy/litellm_config.yaml tidak ditemukan. Jalankan dari clone atau atur SIFO_ROOT."; return 1; }
+      [[ -f "$project_dir/deploy/litellm_config.yaml" ]] || return 1
+      say "Akan memasang LiteLLM ke venv SIFO dan membuat user service litellm.service memakai config existing."
+      say "Tidak mengubah deploy/litellm_config.yaml. Lanjut? [y/N]"
+      read -r answer
+      [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
+      if [[ ! -x "$project_dir/venv/bin/python" ]]; then
+        python3 -m venv "$project_dir/venv"
+      fi
+      if [[ ! -x "$project_dir/venv/bin/litellm" ]]; then
+        "$project_dir/venv/bin/python" -m pip install 'litellm[proxy]'
+      fi
+      unit_dir="$USER_HOME/.config/systemd/user"
+      mkdir -p "$unit_dir"
+      unit_file="$unit_dir/litellm.service"
+      cat >"$unit_file" <<EOF
+[Unit]
+Description=LiteLLM Proxy (SIFO existing config)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+WorkingDirectory=$project_dir
+ExecStart=$project_dir/venv/bin/litellm --config $project_dir/deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+EOF
+      user_systemctl daemon-reload
+      user_systemctl enable --now litellm.service
+      ;;
+    bridge)
+      say "LAN Bridge tidak dibuat otomatis karena akan mengekspos Hermes WebUI ke jaringan lokal."
+      say "Gunakan unit hermes-lan-bridge.service yang sudah dikonfigurasi dan pastikan autentikasi WebUI aktif."
       ;;
     *)
       say "Komponen tidak dikenal: $component"
