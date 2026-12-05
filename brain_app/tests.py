@@ -1,4 +1,5 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
+import requests
 import json
 import sqlite3
 import tempfile
@@ -10,6 +11,45 @@ from django.urls import reverse
 
 from brain_app.skills import perintah_izinkan
 from brain_app.orchestrator import ensure_repo, atomic_write, commit_repo, create_sqlite_snapshot, run_git
+
+
+class OllamaToolCompatibilityTests(SimpleTestCase):
+    def test_retries_without_tools_when_model_template_rejects_tool_schema(self):
+        from brain_app import providers
+
+        error_response = Mock(status_code=400)
+        error_response.text = '{"error":"Value looks like object, but can\'t find closing \'}\' symbol"}'
+        http_error = requests.HTTPError("Ollama HTTP 400", response=error_response)
+        success = {"message": {"content": "Jawaban langsung", "tool_calls": []}}
+
+        with patch("brain_app.providers.force_ollama_vulkan", return_value=False), \\
+             patch("brain_app.providers._ollama_post_json", side_effect=[http_error, success]) as post:
+            result = providers._chat_ollama(
+                "lfm3-nothink:latest",
+                [{"role": "system", "content": "Aturan SIFO"}, {"role": "user", "content": "Halo"}],
+                [{"type": "function", "function": {"name": "cari_di_internet", "parameters": {"type": "object"}}}],
+            )
+
+        self.assertEqual(result["content"], "Jawaban langsung")
+        self.assertEqual(result["tool_calls"], [])
+        self.assertEqual(post.call_count, 2)
+        first_payload = post.call_args_list[0].args[1]
+        retry_payload = post.call_args_list[1].args[1]
+        self.assertIn("tools", first_payload)
+        self.assertNotIn("tools", retry_payload)
+        self.assertIn("Do not claim to have searched the web", retry_payload["messages"][0]["content"])
+
+    def test_does_not_retry_unrelated_ollama_http_400(self):
+        from brain_app import providers
+
+        error_response = Mock(status_code=400)
+        error_response.text = '{"error":"model not found"}'
+        http_error = requests.HTTPError("Ollama HTTP 400", response=error_response)
+        with patch("brain_app.providers.force_ollama_vulkan", return_value=False), \\
+             patch("brain_app.providers._ollama_post_json", side_effect=http_error) as post:
+            with self.assertRaises(requests.HTTPError):
+                providers._chat_ollama("model", [{"role": "user", "content": "Halo"}], [{"type": "function"}])
+        post.assert_called_once()
 
 
 class ModelApiTests(TestCase):
