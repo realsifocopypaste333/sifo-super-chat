@@ -35,13 +35,44 @@ prompt() {
 }
 animate_intro() {
   local frame label
-  if [ ! -t 1 ]; then say "Menyiapkan ruang kerja AI lokal..." "Preparing your local AI workspace..."; return; fi
-  if [ "$LC" = "id" ]; then label="Menyiapkan ruang kerja AI lokal"; else label="Preparing your local AI workspace"; fi
-  for frame in '◐' '◓' '◑' '◒'; do
-    printf '\r%b%s%b  %s...' "$C_CYAN$C_BOLD" "$frame" "$C_RESET" "$label"
-    sleep 0.10
+  if [ "$LC" = "id" ]; then label="MEMBANGUN RUANG KERJA AI"; else label="BUILDING YOUR AI WORKSPACE"; fi
+  if [ ! -t 1 ] || [ -n "$NO_COLOR" ]; then
+    say "Menyiapkan ruang kerja AI lokal..." "Preparing your local AI workspace..."
+    return
+  fi
+  # Short 3D ASCII sequence; no terminal clearing, external renderer, or dependency.
+  local -a frames=(
+'                 .----------------------.
+                /  S I F O   S U P E R  /|
+               /       C H A T         / |
+              .----------------------.  |
+              |   ____   ____   ____  |  |
+              |  / __/  /  _/  /  _/  |  /
+              | /_/    /_/    /_/     | /
+              .----------------------.'
+'                  .----------------------.
+                 /  S I F O   S U P E R /|
+                /       C H A T        / |
+               .----------------------.  |
+               |  [ AI ]  [ V ] [ GPU ]|  |
+               |  LOCAL  •  PRIVATE   |  /
+               |  VULKAN  •  OPEN     | /
+               .----------------------.'
+'                   .----------------------.
+                  /  S I F O   S U P E R /|
+                 /       C H A T        / |
+                .----------------------.  |
+                |   >>> INITIALIZING    |  |
+                |   ████████████████   |  /
+                |   SYSTEM READY       | /
+                .----------------------.'
+  )
+  printf '\n%b' "$C_CYAN$C_BOLD"
+  for frame in "${frames[@]}"; do
+    printf '\033[8A\033[J%s\n' "$frame"
+    sleep 0.22
   done
-  printf '\r%b✓%b  %s.                              \n' "$C_GREEN$C_BOLD" "$C_RESET" "$label"
+  printf '%b  %s ✓%b\n\n' "$C_GREEN$C_BOLD" "$label" "$C_RESET"
 }
 trap 'code=$?; error "Installer berhenti pada baris %s (kode keluar %s). Periksa pesan di atas. Konfigurasi dan data lama tidak sengaja dihapus." "Installation stopped at line %s (exit code %s). Review the output above. Existing configuration and data have not been intentionally removed." "$LINENO" "$code"; exit "$code"' ERR
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -123,11 +154,21 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   [ -n "$LNUM" ] || LNUM=1
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
-# The primary installer always performs INSTALL ALL. Manual selection is
-# offered only after the full automatic pass has completed.
+# Ask both questions explicitly and independently before changing the system.
+animate_intro
+printf '\n%bPERTANYAAN 1 — MAU INSTALL ULANG SEMUA?%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
+say "  1. YA  — pasang ulang/perbarui semua komponen yang sudah ada." "  1. YES — reinstall/update every component already present."
+say "  2. TIDAK — pertahankan komponen yang sudah ada; pasang hanya yang belum ada."
+       "  2. NO — keep existing components; install only missing ones."
+prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
+read -r REINSTALL_ALL_ANSWER || REINSTALL_ALL_ANSWER="2"
+case "$REINSTALL_ALL_ANSWER" in
+  1) REINSTALL_ALL=1; success "INSTALL ULANG SEMUA dipilih." "REINSTALL ALL selected." ;;
+  2|"") REINSTALL_ALL=0; success "Komponen existing akan dipertahankan." "Existing components will be kept." ;;
+  *) REINSTALL_ALL=0; warning "Jawaban tidak valid; dianggap TIDAK." "Invalid answer; treating as NO." ;;
+esac
 INSTALL_SELECTION_MODE="all"
-REINSTALL_ALL=1
-success "Mode INSTALL ALL: inti SIFO dan seluruh aplikasi pendamping yang belum ada akan diproses terlebih dahulu." "INSTALL ALL mode: SIFO core and every missing companion app will be processed first."
+
 
 # Stop only SIFO-owned application units before changing SIFO files.
 # Existing Ollama and user-scoped LiteLLM services are preserved.
@@ -177,7 +218,6 @@ fi
 printf '%b\n' "$C_CYAN$C_BOLD   🦉 SIFO SUPER CHAT$C_RESET" "$C_DIM  $TAGLINE$C_RESET"
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
 export SIFO_LANG="$LC"
-animate_intro
 
 # Smart Detection
 echo ""
@@ -785,7 +825,7 @@ fi
 if [ -x /usr/local/bin/sifo-ecosystem ]; then
   echo ""
   info "Tahap INSTALL ALL: memasang semua aplikasi pendamping yang belum tersedia." "INSTALL ALL phase: installing every missing companion app."
-  if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
+  if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_REINSTALL_EXISTING="$REINSTALL_ALL" SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
     success "Tahap INSTALL ALL selesai." "INSTALL ALL phase completed."
   else
     warning "Sebagian aplikasi pendamping gagal diproses. SIFO utama tetap terpasang." "Some companion apps could not be processed. SIFO core remains installed."
