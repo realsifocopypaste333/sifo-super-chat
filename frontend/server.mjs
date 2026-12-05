@@ -40,7 +40,7 @@ backend.on("exit", (code, signal) => {
 let shuttingDown = false;
 const app = express();
 app.disable("x-powered-by");
-app.use(express.static(built, { index: false, fallthrough: true, maxAge: "1h" }));
+app.use("/static/brain_app/frontend", express.static(built, { index: false, fallthrough: true, maxAge: "1h" }));
 app.get("/", (_req, res) => res.sendFile(path.join(built, "index.html")));
 app.get("/healthz", (_req, res) => res.json({ ok: true, frontend: "node-react-three", backend: backend.exitCode === null }));
 const proxy = createProxyMiddleware({
