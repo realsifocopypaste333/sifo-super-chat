@@ -22,6 +22,19 @@ const PRESETS = {
   synth:{label:"Synthwave",accent:"#ff55cf",secondary:"#8b5cff",glow:92,particles:95,grid:48,glass:90,scanlines:15},
   stealth:{label:"Stealth Ops",accent:"#a4b4c7",secondary:"#4d7b9d",glow:28,particles:18,grid:24,glass:48,scanlines:0}
 };
+
+const hslHex=(h,s,l)=>{
+  s/=100;l/=100;
+  const k=n=>(n+h/30)%12;
+  const a=s*Math.min(l,1-l);
+  const f=n=>Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)))));
+  return "#"+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,"0")).join("");
+};
+const COLOR_PALETTE=Array.from({length:120},(_,i)=>{
+  const hue=i*3, saturation=[78,88,96][i%3], lightness=[48,56,64,72][Math.floor(i/3)%4];
+  return {id:i+1,label:"Spectrum "+String(i+1).padStart(3,"0"),accent:hslHex(hue,saturation,lightness),secondary:hslHex((hue+152)%360,84,62)};
+});
+
 const readPrefs=()=>{try{return {...DEFAULTS,...JSON.parse(localStorage.getItem("sifo-neural-prefs")||"{}")}}catch{return DEFAULTS}};
 function Scene({prefs}) {
   const host=useRef(null);
@@ -80,9 +93,14 @@ function App(){
       ${prefs.compact?".page{padding:10px!important}.card{--pad:12px!important}.grid{--gap:10px!important}":""}
       ${prefs.motion?"": "*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}"}
       ${prefs.scanlines>0?"body:after{content:'';pointer-events:none;position:fixed;inset:0;z-index:9999;opacity:"+prefs.scanlines/500+";background:repeating-linear-gradient(0deg,transparent 0 2px,#7cecff 3px,transparent 4px)}":""}
-      /* Slim side rails; maximize the AI conversation width. */
-      @media(min-width:901px){:root{--sidebar-width:168px!important}.app{grid-template-columns:168px minmax(0,1fr) minmax(190px,218px)!important}.workspace{min-width:0!important}.chat-layout{width:100%!important;max-width:none!important;padding-inline:6px!important}.chat-stream{padding-inline:3px!important}.msg-row.ai{width:100%!important;max-width:none!important}.msg-row.user{max-width:100%!important}.chat-history.chat-history-panel{width:100%!important;min-width:0!important;padding:8px!important}.chat-history-heading{padding-inline:4px!important;font-size:9px!important;letter-spacing:1px!important}.chat-history-item{padding:7px!important}.nav button{min-height:35px!important;padding:6px 7px!important;gap:7px!important}.sidebar{padding:10px 7px!important;gap:8px!important}.nav-group{gap:3px!important}}
-      #page-chat .subtitle-panel{padding:4px 7px!important;margin:2px 0 0!important;border-radius:9px!important;box-shadow:none!important}
+      /* Compact navigation/history rails and keep the chat column dominant. */
+      @media(min-width:901px){:root{--sidebar-width:124px!important}.app{grid-template-columns:124px minmax(0,1fr) minmax(148px,168px)!important}.workspace{min-width:0!important}.chat-layout{width:100%!important;max-width:none!important;padding-inline:5px!important}.chat-stream{padding-inline:2px!important}.msg-row.ai{width:100%!important;max-width:none!important}.msg-row.user{max-width:100%!important}.chat-history.chat-history-panel{width:100%!important;min-width:0!important;padding:6px!important}.chat-history-heading{padding-inline:3px!important;font-size:8px!important;letter-spacing:.7px!important}.chat-history-item{padding:6px!important}.nav-item{min-height:31px!important;padding:5px 5px!important;gap:5px!important}.nav-copy small{display:none!important}.nav-copy b{font-size:11px!important}.nav-icon{width:23px!important;height:23px!important;font-size:13px!important}.sidebar{padding:8px 5px!important;gap:6px!important}.nav-group{gap:2px!important}.group-label,.side-caption{font-size:8px!important;letter-spacing:.8px!important;padding-inline:4px!important}}
+      #page-chat{height:100dvh!important;min-height:0!important;padding:0!important;overflow:hidden!important}
+      #page-chat.active{display:flex!important;min-height:0!important}
+      #page-chat .chat-layout{display:flex!important;flex:1 1 auto!important;height:100%!important;min-height:0!important;flex-direction:column!important;padding:0 5px!important}
+      #page-chat .chat-stream{flex:1 1 0!important;min-height:0!important}
+      #page-chat .composer-wrap{flex:0 0 auto!important}
+      #page-chat .subtitle-panel{flex:0 0 auto!important;align-self:stretch!important;width:100%!important;margin: auto 0 0!important;padding:5px 7px!important;border-radius:9px 9px 0 0!important;box-shadow:none!important}
       #page-chat .subtitle-head{margin:0 0 2px!important;font-size:9px!important;gap:6px!important}
       #page-chat .subtitle-live{padding:2px 6px!important;font-size:8px!important}
       #page-chat .karaoke-display{height:30px!important;min-height:30px!important;margin:0 0 3px!important;padding:0 7px!important;border-radius:7px!important;font-size:16px!important}
@@ -91,7 +109,7 @@ function App(){
       #page-chat .audio-controls label{font-size:9px!important}
       #page-chat .audio-controls .select{max-width:72px!important;padding:3px 5px!important;font-size:9px!important}
       #page-chat .audio-controls #audio-seek{width:clamp(80px,11vw,145px)!important;min-width:65px!important}
-      @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)!important}.chat-layout{padding-inline:6px!important}}
+      @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)!important}.chat-layout{padding-inline:5px!important}#page-chat{height:100dvh!important}#page-chat .subtitle-panel{margin-top:auto!important}}
 
     `;
     doc.getElementById("sifo-neural-skin")?.remove();doc.head.appendChild(css);
@@ -105,6 +123,7 @@ function App(){
   const reorder=(target)=>{if(!dragId||dragId===target)return;setPrefs(p=>{const a=[...p.order],from=a.indexOf(dragId),to=a.indexOf(target);if(from<0||to<0)return p;a.splice(from,1);a.splice(to,0,dragId);return {...p,order:a}});setDragId(null)};
   const reset=()=>setPrefs({...DEFAULTS,order:NAV.map(x=>x.id)});
   const applyPreset=id=>{const p=PRESETS[id];if(p)setPrefs(v=>({...v,...p,layout:id}))};
+  const applyPalette=p=>setPrefs(v=>({...v,accent:p.accent,secondary:p.secondary,layout:"custom"}));
   const toggleHidden=id=>setPrefs(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));
   return <div className={"app-shell "+(!prefs.motion?"no-motion":"")}>
     <Scene prefs={prefs}/>
@@ -130,6 +149,7 @@ function App(){
     {customOpen&&<div className="custom-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCustomOpen(false)}}><section className="custom-panel">
       <div className="custom-head"><div><span className="overline">PERSONALIZATION ENGINE</span><h2>Customize your universe</h2><p>Atur hampir seluruh tampilan workspace.</p></div><button className="close" onClick={()=>setCustomOpen(false)}>×</button></div>
       <div className="preset-grid">{Object.entries(PRESETS).map(([id,p])=><button key={id} onClick={()=>applyPreset(id)} className={"preset "+(prefs.layout===id?"selected":"")}><span style={{background:p.accent,boxShadow:"0 0 15px "+p.accent}}/><b>{p.label}</b></button>)}</div>
+      <div className="custom-section palette-section"><h3>120+ COLOR PALETTES</h3><p className="palette-caption">Pilih kombinasi warna siap pakai. Warna utama dan aksen kedua berubah bersamaan.</p><div className="color-palette-grid">{COLOR_PALETTE.map(p=><button key={p.id} type="button" className={"color-swatch "+(prefs.accent===p.accent&&prefs.secondary===p.secondary?"selected":"")} title={p.label+" · "+p.accent+" / "+p.secondary} aria-label={p.label} onClick={()=>applyPalette(p)} style={{background:"linear-gradient(135deg,"+p.accent+" 0 48%, "+p.secondary+" 52% 100%)"}}><span>{p.id}</span></button>)}</div></div>
       <div className="custom-section"><h3>GLOBAL APPEARANCE</h3><label className="switch-row">Color theme<select value={prefs.theme} onChange={e=>update("theme",e.target.value)}><option value="dark">Dark cyberpunk</option><option value="light">Light holographic</option></select></label><label className="switch-row">Compact layout<input type="checkbox" checked={prefs.compact} onChange={e=>update("compact",e.target.checked)}/></label></div><div className="custom-section"><h3>COLOR DNA</h3><div className="color-row"><label>Primary neon<input type="color" value={prefs.accent} onChange={e=>update("accent",e.target.value)}/></label><label>Secondary neon<input type="color" value={prefs.secondary} onChange={e=>update("secondary",e.target.value)}/></label></div><label className="range-label">Glow intensity <b>{prefs.glow}%</b><input type="range" min="0" max="100" value={prefs.glow} onChange={e=>update("glow",+e.target.value)}/></label></div>
       <div className="custom-section"><h3>3D ENVIRONMENT</h3><label className="switch-row">3D particles / holographic scene<input type="checkbox" checked={prefs.scene} onChange={e=>update("scene",e.target.checked)}/></label><label className="range-label">Particle density <b>{prefs.particles}</b><input type="range" min="12" max="160" value={prefs.particles} onChange={e=>update("particles",+e.target.value)}/></label><label className="range-label">Perspective grid <b>{prefs.grid}%</b><input type="range" min="0" max="100" value={prefs.grid} onChange={e=>update("grid",+e.target.value)}/></label></div>
       <div className="custom-section"><h3>INTERFACE & MOTION</h3><label className="range-label">Glass transparency <b>{prefs.glass}%</b><input type="range" min="0" max="100" value={prefs.glass} onChange={e=>update("glass",+e.target.value)}/></label><label className="range-label">Scanline intensity <b>{prefs.scanlines}%</b><input type="range" min="0" max="80" value={prefs.scanlines} onChange={e=>update("scanlines",+e.target.value)}/></label><label className="switch-row">Animations<input type="checkbox" checked={prefs.motion} onChange={e=>update("motion",e.target.checked)}/></label><label className="switch-row">Compact workspace<input type="checkbox" checked={prefs.compact} onChange={e=>update("compact",e.target.checked)}/></label><label className="range-label">Sidebar width <b>{prefs.sidebar}px</b><input type="range" min="190" max="360" value={prefs.sidebar} onChange={e=>update("sidebar",+e.target.value)}/></label><label className="range-label">Font size <b>{prefs.font}px</b><input type="range" min="12" max="19" value={prefs.font} onChange={e=>update("font",+e.target.value)}/></label></div>
