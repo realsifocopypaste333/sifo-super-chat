@@ -1028,9 +1028,15 @@ async function loadDebate(){
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.setAttribute('aria-label','Sembunyikan riwayat '+(item.topik||item.id));
    remove.onclick=async()=>{
     if(!confirm('Sembunyikan riwayat debat ini dari daftar? Data debat dan pengetahuan di database tetap disimpan.'))return;
-    remove.disabled=true;
-    try{await json('/api/debat/riwayat/'+encodeURIComponent(item.id)+'/hapus/',{});await loadDebate()}
-    catch(error){remove.disabled=false;alert('Gagal menyembunyikan riwayat: '+error.message)}
+    remove.disabled=true;remove.textContent='…';
+    try{
+     await json('/api/debat/riwayat/'+encodeURIComponent(item.id)+'/hapus/',{});
+     row.remove();
+     const remaining=historyPanel.querySelectorAll('.list-item').length;
+     $('debate-history-clear').disabled=remaining===0;
+     if(!remaining)historyPanel.innerHTML='<div class="empty">Belum ada riwayat debat.</div>';
+     $('debate-status').textContent='Riwayat disembunyikan. Data debat dan pengetahuan tetap tersimpan.';
+    }catch(error){remove.disabled=false;remove.textContent='Hapus';alert('Gagal menyembunyikan riwayat: '+error.message)}
    };
    row.append(open,remove);historyPanel.append(row);
   });
@@ -1085,9 +1091,19 @@ async function pollDebate(id){
 }
 $('debate-history-clear').onclick=async()=>{
  if(!confirm('Sembunyikan SEMUA riwayat debat dari daftar? Data debat, transkrip SQLite, dan seluruh pengetahuan hasil pembelajaran tetap disimpan.'))return;
- const button=$('debate-history-clear');button.disabled=true;button.textContent='⏳ Memproses…';
- try{const result=await json('/api/debat/riwayat/hapus-semua/',{});await loadDebate();$('debate-status').textContent=(result.hidden_count||0)+' riwayat disembunyikan. Data database dan pengetahuan tetap aman.'}
- catch(error){button.disabled=false;button.textContent='Hapus semua riwayat';alert('Gagal menyembunyikan riwayat: '+error.message)}
+ const button=$('debate-history-clear'),panel=$('debate-history');
+ button.disabled=true;button.textContent='⏳ Memproses…';
+ const previous=panel.innerHTML;
+ panel.innerHTML='<div class="empty">Menyembunyikan riwayat…</div>';
+ try{
+  const result=await json('/api/debat/riwayat/hapus-semua/',{});
+  panel.innerHTML='<div class="empty">Belum ada riwayat debat.</div>';
+  button.textContent='Hapus semua riwayat';button.disabled=true;
+  $('debate-status').textContent=(result.hidden_count||0)+' riwayat disembunyikan. Data database dan pengetahuan tetap aman.';
+ }catch(error){
+  panel.innerHTML=previous;button.disabled=false;button.textContent='Hapus semua riwayat';
+  alert('Gagal menyembunyikan riwayat: '+error.message);
+ }
 };
 $('debate-start').onclick=async()=>{
  const participants=[...$('debate-models').querySelectorAll('input:checked')].map(x=>x.value);
