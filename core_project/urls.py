@@ -45,6 +45,7 @@ urlpatterns = [
     path("api/suara/stt/", views.api_suara_stt, name="api_suara_stt"),
     path("api/debat/otak/", views.api_debat_otak, name="api_debat_otak"),
     path("api/debat/mulai/", views.api_debat_mulai, name="api_debat_mulai"),
+    path("api/debat/hentikan/", views.api_debat_hentikan, name="api_debat_hentikan"),
     path("api/debat/status/", views.api_debat_status, name="api_debat_status"),
     path("api/debat/riwayat/", views.api_debat_riwayat, name="api_debat_riwayat"),
     path("api/stats/", views.api_stats, name="api_stats"),
