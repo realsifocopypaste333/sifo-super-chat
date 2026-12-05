@@ -31,15 +31,20 @@ class MesaVulkanDetectionTests(unittest.TestCase):
         self.assertEqual(result["backend"], "vulkan")
         self.assertEqual(result["driver"], "nvk")
 
-    def test_non_mesa_driver_falls_back_to_cpu(self):
+    def test_nvidia_hardware_driver_selects_vulkan(self):
         result = self.run_with_output("driverName = nvidia\n")
-        self.assertEqual(result["backend"], "cpu")
-        self.assertEqual(result["reason"], "non-mesa-or-mixed-vulkan-drivers")
+        self.assertEqual(result["backend"], "vulkan")
+        self.assertEqual(result["reason"], "hardware-vulkan-driver-detected")
 
-    def test_mixed_mesa_and_vendor_drivers_falls_back_to_cpu(self):
+    def test_mixed_mesa_and_vendor_drivers_select_vulkan(self):
         result = self.run_with_output("driverName = radv\ndriverName = nvidia\n")
+        self.assertEqual(result["backend"], "vulkan")
+        self.assertEqual(result["reason"], "hardware-vulkan-driver-detected")
+
+    def test_software_only_vulkan_does_not_claim_gpu(self):
+        result = self.run_with_output("driverName = llvmpipe\\ndriverName = lavapipe\\n")
         self.assertEqual(result["backend"], "cpu")
-        self.assertEqual(result["reason"], "non-mesa-or-mixed-vulkan-drivers")
+        self.assertEqual(result["reason"], "software-vulkan-driver-only")
 
     def test_cuda_or_rocm_text_does_not_enable_vulkan(self):
         result = self.run_with_output("CUDA available\nROCm available\n")
