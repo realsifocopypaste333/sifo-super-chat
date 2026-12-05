@@ -605,6 +605,23 @@ $SUDO install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"
 rm -f "$SUDOERS_TMP"
 trap - EXIT
 
+# Detect a pre-existing per-user LiteLLM service before creating SIFO's system proxy.
+# Prefer the user's service to avoid two processes competing for TCP/4000.
+RUN_UID="$(id -u "$RUN_USER")"
+USER_RUNTIME="/run/user/$RUN_UID"
+run_user_systemctl() {
+  if [ "$(id -u)" -eq 0 ]; then
+    runuser -u "$RUN_USER" -- env HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
+  else
+    env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
+  fi
+}
+EXTERNAL_LITELLM_USER_UNIT=0
+if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat litellm.service >/dev/null 2>&1; then
+  EXTERNAL_LITELLM_USER_UNIT=1
+  info "litellm.service user sudah ada; SIFO tidak akan menjalankan proxy kedua pada port 4000." "A user litellm.service already exists; SIFO will not start a second proxy on port 4000."
+fi
+
 # Create Clean Services
 $SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
 [Unit]
@@ -630,9 +647,7 @@ $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
 After=network.target ollama.service sifo-litellm.service
-Requires=ollama.service sifo-litellm.service
-# A direct stop/restart of the SIFO web unit propagates to every AI runtime.
-PropagatesStopTo=sifo-litellm.service litellm.service ollama.service
+Requires=ollama.service
 
 [Service]
 Type=simple
@@ -652,8 +667,16 @@ WantedBy=multi-user.target
 SEOF
 
 $SUDO systemctl daemon-reload
-$SUDO systemctl enable ollama sifo-litellm sifo-super-chat
-$SUDO systemctl restart ollama
+$SUDO systemctl enable ollama sifo-super-chat
+if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
+  $SUDO systemctl disable --now sifo-litellm.service 2>/dev/null || true
+  run_user_systemctl enable --now litellm.service
+else
+  $SUDO systemctl enable --now sifo-litellm.service
+fi
+if ! $SUDO systemctl is-active --quiet ollama.service; then
+  $SUDO systemctl start ollama.service
+fi
 sleep 3
 # Required local Ollama model set mirrors deploy/litellm_config.yaml exactly.
 # Check the live Ollama server inventory (not the install user's HOME) so
@@ -734,15 +757,6 @@ if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
 else
   info "Hermes LAN Bridge tidak ditemukan; dilewati." "Hermes LAN Bridge not found; skipped."
 fi
-RUN_UID="$(id -u "$RUN_USER")"
-USER_RUNTIME="/run/user/$RUN_UID"
-run_user_systemctl() {
-  if [ "$(id -u)" -eq 0 ]; then
-    runuser -u "$RUN_USER" -- env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
-  else
-    env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
-  fi
-}
 if [ -S "$USER_RUNTIME/bus" ]; then
   for optional_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
     if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
