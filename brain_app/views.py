@@ -346,7 +346,7 @@ def api_models(request):
     provider, model = konfig_aktif()
     return JsonResponse({
         "active": {"provider": provider, "model": model},
-        "providers": daftar_provider(),
+        "providers": [item for item in daftar_provider() if item["id"] == "ollama"] if force_ollama_vulkan() else daftar_provider(),
     })
 
 
