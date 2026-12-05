@@ -76,3 +76,27 @@
   .sidebar-bottom>small{display:none!important}
 }
 @media(max-width:720px){.sidebar{width:min(220px,84vw)!important}}
+
+
+/* Ultra-compact single-line SIFO brand title. */
+.topbar{gap:10px!important;padding-inline:12px!important}
+.brand{min-width:0!important;width:auto!important;flex:0 0 auto!important;gap:6px!important;white-space:nowrap!important}
+.brand-logo{width:27px!important;height:27px!important;flex:0 0 27px!important;border-radius:7px!important;font-size:18px!important}
+.brand>div:last-child{display:flex!important;align-items:center!important;min-width:0!important}
+.brand strong{display:block!important;white-space:nowrap!important;font-size:14px!important;line-height:1!important;letter-spacing:.65px!important}
+.brand small{display:none!important}
+.top-center{gap:7px!important;font-size:9px!important;letter-spacing:1px!important}
+.top-actions{gap:6px!important;flex:0 0 auto!important}
+.top-icon{width:32px!important;height:32px!important}
+@media(max-width:720px){
+  .topbar{gap:7px!important;padding-inline:8px!important}
+  .brand{gap:5px!important}
+  .brand-logo{width:24px!important;height:24px!important;flex-basis:24px!important;font-size:16px!important}
+  .brand strong{font-size:12px!important;letter-spacing:.35px!important}
+  .top-actions{gap:4px!important}
+  .top-icon{width:29px!important;height:29px!important}
+}
+/* Ensure the full theme collection remains easy to browse. */
+.color-palette-grid{grid-template-columns:repeat(10,minmax(0,1fr))!important;max-height:300px!important;gap:5px!important}
+.color-swatch{min-height:25px!important}
+@media(max-width:520px){.color-palette-grid{grid-template-columns:repeat(8,minmax(0,1fr))!important;max-height:240px!important}}
