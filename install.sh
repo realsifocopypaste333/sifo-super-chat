@@ -151,6 +151,10 @@ if command -v systemctl >/dev/null 2>&1; then
       $SUDO systemctl stop "$unit" 2>/dev/null || true
     fi
     if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+      $SUDO systemctl kill --kill-who=all --signal=SIGKILL "$unit" 2>/dev/null || true
+      $SUDO systemctl stop "$unit" 2>/dev/null || true
+    fi
+    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
       error "Layanan %s masih aktif; instalasi dibatalkan." "Service %s is still active; installation is aborted." "$unit"
       exit 1
     fi
@@ -325,6 +329,12 @@ OLLSVC
     ;;
 esac
 
+OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
+if [ -z "$OLLAMA_BIN" ] || [ ! -x "$OLLAMA_BIN" ]; then
+  error "Binary Ollama tidak ditemukan setelah pemilihan runtime." "Ollama binary was not found after runtime selection."
+  exit 1
+fi
+
 echo ""
 step "04" "Deteksi akselerasi perangkat keras" "Hardware acceleration detection"
 BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
@@ -335,11 +345,6 @@ if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
 fi
 success "Hardware Vulkan terdeteksi. SIFO memaksa pemilihan library Vulkan Ollama (OLLAMA_LLM_LIBRARY=vulkan)." "Hardware Vulkan detected. SIFO forces Ollama's Vulkan library selection (OLLAMA_LLM_LIBRARY=vulkan)."
 info "Konfigurasi lama dipertahankan; drop-in prioritas terakhir memaksa OLLAMA_VULKAN=1." "Existing configuration is preserved; the final-priority drop-in enforces OLLAMA_VULKAN=1."
-OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
-if [ -z "$OLLAMA_BIN" ]; then
-  error "Binary Ollama tidak ditemukan. Instalasi lama tidak akan ditimpa." "Ollama binary was not found. An existing installation will not be overwritten."
-  exit 1
-fi
 VULKAN_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \( -type f -o -type l \) -name 'libggml-vulkan.so*' -print -quit 2>/dev/null || true)"
 if [ -z "$VULKAN_RUNNER" ]; then
   error "Runner libggml-vulkan.so tidak ditemukan. Ollama tidak boleh berjalan dengan CPU fallback." "The libggml-vulkan.so runner is missing. Ollama is not allowed to fall back to CPU."
@@ -387,7 +392,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
     'Environment="OLLAMA_ORIGINS=*"' \
     'ExecStart=' \
-    'ExecStart=/usr/bin/ollama serve' \
+    "ExecStart=$OLLAMA_BIN serve" \
     'Environment="OLLAMA_VULKAN=1"' \
     'UnsetEnvironment=CUDA_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES HIP_VISIBLE_DEVICES' \
     'Environment="OLLAMA_LLM_LIBRARY=vulkan"' \
