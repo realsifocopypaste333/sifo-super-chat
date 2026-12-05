@@ -37,15 +37,24 @@ def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
     # Vulkan is the required compute backend regardless of GPU vendor.
     # Accept hardware Vulkan ICDs (AMD RADV, Intel ANV, NVIDIA, NVK, etc.).
     # Software rasterizers must never be mistaken for GPU acceleration.
+    device_types = {
+        value.upper() for value in re.findall(
+            r"(?im)^\s*deviceType\s*=\s*(PHYSICAL_DEVICE_TYPE_[A-Z_]+)\s*$", output
+        )
+    }
+    has_physical_gpu = bool(device_types.intersection({
+        "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU",
+        "PHYSICAL_DEVICE_TYPE_DISCRETE_GPU",
+    }))
     hardware_drivers = sorted(
         name for name in drivers
         if name.lower().split()[0] not in SOFTWARE_DRIVERS
     )
-    if hardware_drivers:
+    if hardware_drivers or has_physical_gpu:
         return {
             "backend": "vulkan",
             "reason": "hardware-vulkan-driver-detected",
-            "driver": ",".join(drivers),
+            "driver": ",".join(drivers) or "unknown",
         }
     if drivers:
         return {
