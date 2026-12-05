@@ -31,7 +31,7 @@ class VulkanDetectionTests(unittest.TestCase):
             "    driverName = llvmpipe\n"
         )
         self.assertEqual(result["backend"], "vulkan")
-        self.assertEqual(result["reason"], "hardware-mesa-driver-detected")
+        self.assertEqual(result["reason"], "hardware-vulkan-driver-detected")
         self.assertEqual(result["driver"], "llvmpipe,radv")
 
     def test_software_vulkan_only_does_not_claim_hardware_acceleration(self):
@@ -40,7 +40,7 @@ class VulkanDetectionTests(unittest.TestCase):
             "    driverName = llvmpipe\n"
         )
         self.assertEqual(result["backend"], "cpu")
-        self.assertEqual(result["reason"], "software-or-unsupported-vulkan-driver-only")
+        self.assertEqual(result["reason"], "software-vulkan-driver-only")
 
     def test_amd_radv_alone_enables_vulkan(self):
         result = self.run_detector("driverName = radv\n")
@@ -145,6 +145,16 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("visibility-show-all", source)
         self.assertIn(".ui-hidden{display:none!important}", source)
 
+    def test_chat_history_is_in_right_drawer_and_emergency_stop_is_wired(self):
+        source = (ROOT / "brain_app/templates/brain_app/index.html").read_text(encoding="utf-8")
+        self.assertIn('class="chat-history chat-history-panel" id="chat-history"', source)
+        self.assertIn('id="history-panel-close"', source)
+        self.assertIn('id="stop-btn"', source)
+        self.assertIn("async function stopChat()", source)
+        self.assertIn("data.append('request_id',requestId)", source)
+        self.assertIn("json('/api/chat/stop/'", source)
+        self.assertNotIn('<section class="chat-history" id="chat-history"', source)
+
     def test_layout_studio_supports_drag_resize_and_named_presets(self):
         source = (ROOT / "brain_app/templates/brain_app/index.html").read_text(encoding="utf-8")
         self.assertIn("Layout Studio", source)
@@ -186,26 +196,38 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('pip install --force-reinstall --no-cache-dir -r requirements.txt', source)
         self.assertIn('VENV_BACKUP="venv.backup.', source)
         self.assertIn(".env, vaults, models, accounts/database", source)
-        self.assertIn("Ollama installation will NOT be deleted or reinstalled", source)
-        self.assertIn('if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi', source)
+        self.assertIn("Ollama models and data will NOT be deleted; the runtime will be updated in place", source)
+        self.assertIn('if [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then', source)
+        self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
 
     def test_existing_ollama_is_never_reinstalled(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("if command -v ollama >/dev/null 2>&1; then", source)
-        self.assertIn("Existing Ollama installation will be preserved", source)
+        self.assertIn("Existing Ollama models and data will be preserved; the official runtime will be updated in place.", source)
         self.assertNotIn("Ollama is already installed. Reinstall it?", source)
-        self.assertIn('if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi', source)
+        self.assertIn('if [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then', source)
+        self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
         self.assertIn('systemctl show -p User --value ollama.service', source)
         self.assertIn('usermod -aG "$GPU_GROUP" "$OLLAMA_SERVICE_USER"', source)
+
+    def test_installer_fails_closed_without_physical_vulkan_gpu(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("CPU mode is forbidden", source)
+        self.assertIn("No physical Vulkan GPU was detected", source)
+        self.assertIn("libggml-vulkan.so", source)
 
     def test_installer_forces_vulkan_igpu_and_requested_memory_limits(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         required = [
             'Environment="OLLAMA_VULKAN=1"',
+            'Environment="OLLAMA_LLM_LIBRARY=vulkan"',
+            'Environment="CUDA_VISIBLE_DEVICES=-1"',
+            'Environment="HIP_VISIBLE_DEVICES=-1"',
+            'Environment="ROCR_VISIBLE_DEVICES=-1"',
             'Environment="OLLAMA_IGPU_ENABLE=1"',
             'Environment="GGML_VK_VISIBLE_DEVICES="',
             'Environment="OLLAMA_HOST=0.0.0.0:11434"',
-            'Environment="OLLAMA_CONTEXT_LENGTH=262144"',
+            'Environment="OLLAMA_CONTEXT_LENGTH=8192"',
             'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"',
             'Environment="OLLAMA_FLASH_ATTENTION=1"',
             "MemoryHigh=3300M",
@@ -217,6 +239,9 @@ class InstallerSafetyTests(unittest.TestCase):
             with self.subTest(item=item):
                 self.assertIn(item, source)
         self.assertNotIn('Environment="OLLAMA_VULKAN=0"', source)
+        self.assertIn("SIFO_FORCE_OLLAMA_VULKAN=1", source)
+        self.assertIn("libggml-vulkan.so", source)
+        self.assertIn("CPU mode is forbidden", source)
 
 
 if __name__ == "__main__":

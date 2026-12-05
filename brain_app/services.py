@@ -23,7 +23,8 @@ from bs4 import BeautifulSoup
 from ddgs import DDGS
 from django.conf import settings
 
-from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL
+from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_ollama_cancelled, OllamaRequestCancelled, force_ollama_vulkan, _ollama_post_json
+from . import ollama_manager
 from .orchestrator import (OrchestrationError, ensure_repo, run_git, commit_repo,
                            atomic_write, create_sqlite_snapshot, write_manifest)
 
@@ -227,22 +228,21 @@ def get_embedding(teks, retries=2):
     last_err = None
     for _ in range(max(1, retries)):
         try:
-            response = requests.post(
-                f"{OLLAMA_URL.rstrip('/')}/api/embed",
-                json={"model": EMBED_MODEL, "input": teks[:6000]}, timeout=60,
-            )
-            if response.status_code in (404, 405):
-                response = requests.post(
-                    f"{OLLAMA_URL.rstrip('/')}/api/embeddings",
-                    json={"model": EMBED_MODEL, "prompt": teks[:6000]}, timeout=60,
-                )
-                response.raise_for_status()
-                vector = response.json().get("embedding")
-            else:
-                response.raise_for_status()
-                payload = response.json()
+            embed_payload = {"model": EMBED_MODEL, "input": teks[:6000]}
+            if force_ollama_vulkan():
+                embed_payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
+            try:
+                payload = _ollama_post_json("/api/embed", embed_payload, timeout=60)
                 vectors = payload.get("embeddings") or []
                 vector = vectors[0] if vectors else payload.get("embedding")
+            except requests.HTTPError as exc:
+                if not exc.response or exc.response.status_code not in (404, 405):
+                    raise
+                legacy_payload = {"model": EMBED_MODEL, "prompt": teks[:6000]}
+                if force_ollama_vulkan():
+                    legacy_payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
+                payload = _ollama_post_json("/api/embeddings", legacy_payload, timeout=60)
+                vector = payload.get("embedding")
             if not isinstance(vector, list) or not vector:
                 raise RuntimeError("Respons Ollama tidak berisi vector embedding")
             expected = embedding_dimensions()
@@ -252,6 +252,8 @@ def get_embedding(teks, retries=2):
                     f"sedangkan EMBEDDING_DIM={expected}. Sesuaikan konfigurasi dan rebuild indeks."
                 )
             return vector
+        except OllamaRequestCancelled:
+            raise
         except Exception as exc:
             last_err = exc
     raise RuntimeError(f"Embedding gagal: {last_err}")
@@ -890,8 +892,11 @@ def proses_chat_ai(pertanyaan, riwayat=None):
     konteks_terkumpul = ""
 
     for _ in range(MAX_TOOL_ROUNDS):
+        check_ollama_cancelled()
         try:
             resp = chat_llm(messages, tools=TOOLS)
+        except OllamaRequestCancelled:
+            raise
         except Exception as e:
             # Let the HTTP boundary return a real 502 so the UI can distinguish
             # provider failure from a successful assistant answer.
@@ -919,6 +924,19 @@ def proses_chat_ai(pertanyaan, riwayat=None):
             continue
 
         jawaban = resp.get("content") or "(Jawaban kosong dari model)"
+        gpu_status = None
+        if force_ollama_vulkan() and provider == "ollama":
+            # Verify the just-used chat model before the self-learning step can
+            # load an embedding model and replace it in Ollama's single-model slot.
+            gpu_status = ollama_manager.vulkan_status(model)
+            if not gpu_status.get("full_gpu"):
+                selected = gpu_status.get("selected") or {}
+                percent = selected.get("gpu_percent", 0)
+                raise RuntimeError(
+                    "Ollama Vulkan wajib 100% GPU, tetapi model chat hanya terverifikasi "
+                    f"{percent}% di VRAM. Chat diblokir; turunkan ukuran/kuantisasi model "
+                    "atau sediakan VRAM yang cukup."
+                )
         hasil_belajar = belajar_dari_interaksi(pertanyaan, jawaban, konteks_terkumpul)
         if hasil_belajar.get("ok"):
             jejak_proses.append(f"🧠 Memori baru: '{hasil_belajar['judul']}' + Git commit!")
@@ -927,6 +945,7 @@ def proses_chat_ai(pertanyaan, riwayat=None):
             "otak": label_otak,
             "jejak": jejak_proses or ["💡 Dijawab dari pengetahuan dasar"],
             "belajar": hasil_belajar,
+            "gpu": gpu_status.get("selected") if gpu_status else None,
         }
 
     return {

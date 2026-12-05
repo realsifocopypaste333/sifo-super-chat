@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Detect Mesa Vulkan drivers for SIFO; otherwise select CPU.
+"""Detect hardware Vulkan drivers for SIFO; otherwise reject CPU fallback.
 
 This is a driver-presence preflight, not proof that the installed Ollama build
 can execute inference through Vulkan. SIFO must verify the actual Ollama
@@ -12,8 +12,7 @@ import shutil
 import subprocess
 import sys
 
-MESA_DRIVERS = {"radv", "anv", "nvk"}
-SOFTWARE_DRIVERS = {"llvmpipe", "lavapipe", "swiftshader"}
+SOFTWARE_DRIVERS = {"llvmpipe", "lavapipe", "swiftshader", "swrast"}
 
 
 def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
@@ -30,36 +29,40 @@ def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
         return {"backend": "cpu", "reason": "vulkan-query-failed", "driver": None}
 
     output = (result.stdout or "") + "\n" + (result.stderr or "")
-    drivers = sorted(set(re.findall(
-        r"(?im)^\s*driverName\s*=\s*([a-z0-9_-]+)\s*$", output
-    )))
-    # Vulkan may enumerate a software adapter (llvmpipe/lavapipe) alongside
-    # the real AMD GPU (RADV). Software adapters must not veto supported Mesa
-    # hardware, but an unrelated vendor driver makes the device set ambiguous.
-    hardware_drivers = sorted(name for name in drivers if name.lower() in MESA_DRIVERS)
-    unsupported_drivers = sorted(
+    drivers = sorted({
+        name.strip() for name in re.findall(
+            r"(?im)^\s*driverName\s*=\s*(.*?)\s*$", output
+        ) if name.strip()
+    })
+    # Vulkan is the required compute backend regardless of GPU vendor.
+    # Accept hardware Vulkan ICDs (AMD RADV, Intel ANV, NVIDIA, NVK, etc.).
+    # Software rasterizers must never be mistaken for GPU acceleration.
+    device_types = {
+        value.upper() for value in re.findall(
+            r"(?im)^\s*deviceType\s*=\s*(PHYSICAL_DEVICE_TYPE_[A-Z_]+)\s*$", output
+        )
+    }
+    has_physical_gpu = bool(device_types.intersection({
+        "PHYSICAL_DEVICE_TYPE_INTEGRATED_GPU",
+        "PHYSICAL_DEVICE_TYPE_DISCRETE_GPU",
+    }))
+    hardware_drivers = sorted(
         name for name in drivers
-        if name.lower() not in MESA_DRIVERS and name.lower() not in SOFTWARE_DRIVERS
+        if name.lower().split()[0] not in SOFTWARE_DRIVERS
     )
-    if unsupported_drivers:
-        return {
-            "backend": "cpu",
-            "reason": "non-mesa-or-mixed-vulkan-drivers",
-            "driver": ",".join(drivers),
-        }
-    if hardware_drivers:
+    if hardware_drivers or has_physical_gpu:
         return {
             "backend": "vulkan",
-            "reason": "hardware-mesa-driver-detected",
-            "driver": ",".join(drivers),
+            "reason": "hardware-vulkan-driver-detected",
+            "driver": ",".join(drivers) or "unknown",
         }
     if drivers:
         return {
             "backend": "cpu",
-            "reason": "software-or-unsupported-vulkan-driver-only",
+            "reason": "software-vulkan-driver-only",
             "driver": ",".join(drivers),
         }
-    return {"backend": "cpu", "reason": "mesa-driver-not-detected", "driver": None}
+    return {"backend": "cpu", "reason": "hardware-vulkan-driver-not-detected", "driver": None}
 
 
 def main():

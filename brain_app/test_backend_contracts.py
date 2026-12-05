@@ -37,6 +37,63 @@ class ProviderConfigurationTests(SimpleTestCase):
             providers.simpan_konfig("openai", "made-up-model")
 
 
+    @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
+    @patch.object(providers, "_baca_konfig", return_value={
+        "provider": "litellm", "model": "fm3-nothink:latest",
+    })
+    def test_vulkan_mode_does_not_force_remote_provider_into_ollama(self, _config):
+        self.assertEqual(providers.konfig_aktif(), ("litellm", "fm3-nothink:latest"))
+
+    @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
+    @patch.object(providers, "_baca_konfig", return_value={
+        "provider": "ollama", "model": "qwen3:latest",
+    })
+    def test_vulkan_mode_keeps_any_selected_ollama_model(self, _config):
+        self.assertEqual(providers.konfig_aktif(), ("ollama", "qwen3:latest"))
+
+    @patch("brain_app.providers.requests.post")
+    def test_stop_closing_active_response_raises_clean_cancellation(self, post):
+        response = post.return_value
+        response.raise_for_status.return_value = None
+        def interrupted_json():
+            providers.cancel_ollama_request(7, "interrupt-me")
+            raise providers.requests.exceptions.ConnectionError("socket closed")
+        response.json.side_effect = interrupted_json
+        with providers.ollama_request_scope(7, "interrupt-me"):
+            with self.assertRaises(providers.OllamaRequestCancelled):
+                providers._chat_ollama("fm3-nothink:latest", [{"role": "user", "content": "go"}], [])
+        response.close.assert_called()
+
+    def test_emergency_stop_marks_the_active_ollama_request(self):
+        with providers.ollama_request_scope(42, "stop-request"):
+            self.assertTrue(providers.cancel_ollama_request(42, "stop-request"))
+            with self.assertRaises(providers.OllamaRequestCancelled):
+                providers.check_ollama_cancelled()
+
+    def test_strict_ollama_generate_uses_vulkan_gpu_layers(self):
+        with patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"}):
+            with patch.object(providers, "konfig_aktif", return_value=("ollama", "fm3-nothink:latest")):
+                with patch("brain_app.providers.requests.post") as post:
+                    post.return_value.json.return_value = {"response": "ok"}
+                    post.return_value.raise_for_status.return_value = None
+                    self.assertEqual(providers.generate_llm("test"), "ok")
+                    self.assertEqual(post.call_args.kwargs["json"]["options"]["num_gpu"], 999)
+                    self.assertEqual(post.call_args.kwargs["json"]["options"]["num_ctx"], 8192)
+
+    @patch("brain_app.providers.requests.post")
+    @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
+    def test_strict_ollama_chat_requests_all_gpu_layers_and_bounded_context(self, post):
+        response = post.return_value
+        response.json.return_value = {"message": {"content": "GPU"}}
+        response.raise_for_status.return_value = None
+        providers._chat_ollama("fm3-nothink:latest", [{"role": "user", "content": "test"}], [])
+        payload = post.call_args.kwargs["json"]
+        self.assertEqual(payload["options"]["num_gpu"], 999)
+        self.assertEqual(payload["options"]["num_ctx"], 8192)
+        self.assertTrue(post.call_args.kwargs["stream"])
+        response.close.assert_called_once()
+
+
 class CustomProviderTests(SimpleTestCase):
     def test_rejects_plain_http_public_endpoint(self):
         with self.assertRaises(ValueError):

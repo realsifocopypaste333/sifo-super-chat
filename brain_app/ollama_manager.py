@@ -46,6 +46,39 @@ def running_models():
     return response.json().get("models", [])
 
 
+def vulkan_status(model=None):
+    """Report actual Ollama model residency using /api/ps VRAM accounting."""
+    try:
+        running = running_models()
+    except requests.RequestException as exc:
+        return {"online": False, "full_gpu": False, "error": str(exc), "models": []}
+    items = []
+    for entry in running:
+        name = entry.get("name") or entry.get("model") or ""
+        size = int(entry.get("size") or 0)
+        size_vram = int(entry.get("size_vram") or 0)
+        percent = round((size_vram / size) * 100) if size > 0 else 0
+        items.append({
+            "name": name,
+            "size": size,
+            "size_vram": size_vram,
+            "gpu_percent": min(100, percent),
+            "full_gpu": size > 0 and size_vram >= size,
+        })
+    selected = next((item for item in items if model and item["name"] == model), None)
+    if selected is None and not model and items:
+        selected = items[0]
+    return {
+        "online": True,
+        "backend": "vulkan-required",
+        "model": model,
+        "loaded": selected is not None,
+        "full_gpu": bool(selected and selected["full_gpu"]),
+        "selected": selected,
+        "models": items,
+    }
+
+
 def show_model(model):
     model = _validate_model(model)
     response = requests.post(f"{OLLAMA_URL}/api/show", json={"model": model}, timeout=15)
@@ -123,4 +156,7 @@ def model_summary():
     except requests.RequestException as exc:
         return {"ollama": {"online": False, "error": str(exc)},
                 "models": [], "running": [], "pull": pull_status()}
-    return {"ollama": health, "models": models, "running": running, "pull": pull_status()}
+    return {
+        "ollama": health, "models": models, "running": running,
+        "gpu": vulkan_status(), "pull": pull_status(),
+    }

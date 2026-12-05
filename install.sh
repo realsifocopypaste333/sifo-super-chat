@@ -124,7 +124,7 @@ if [ "$REINSTALL_ALL_SET" -eq 0 ]; then
   printf '%b\n' "$C_CYAN$C_BOLD  INSTALL MODE / MODE INSTALASI$C_RESET"
   say "  Ya  = instal ulang seluruh komponen aplikasi SIFO dan buat ulang virtualenv/dependensi Python." "  Yes = reinstall all SIFO application components and recreate the Python virtualenv/dependencies."
   say "  Tidak = pertahankan virtualenv yang ada dan perbarui dependensi seperlunya." "  No  = keep the existing virtualenv and update dependencies as needed."
-  say "  Data .env, vaults, models, akun/database, serta instalasi Ollama TIDAK dihapus atau dipasang ulang." "  .env, vaults, models, accounts/database, and the Ollama installation will NOT be deleted or reinstalled."
+  say "  Data .env, vaults, models, akun/database, serta instalasi Ollama TIDAK dihapus atau dipasang ulang." "  .env, vaults, models, accounts/database, and the Ollama models and data will NOT be deleted; the runtime will be updated in place."
   prompt "Install ulang semua komponen aplikasi SIFO? [y/N]: " "Reinstall all SIFO application components? [y/N]: "
   read -r REINSTALL_ANSWER || REINSTALL_ANSWER="n"
   [[ "$REINSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]] && REINSTALL_ALL=1 || REINSTALL_ALL=0
@@ -155,7 +155,7 @@ step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component de
 SKIP_OLLAMA="n"
 if command -v ollama >/dev/null 2>&1; then
   SKIP_OLLAMA="y"
-  success "Ollama yang sudah terpasang akan dipertahankan; tidak ada instalasi ulang." "Existing Ollama installation will be preserved; no reinstall will be performed."
+  success "Model dan data Ollama yang sudah terpasang akan dipertahankan; runtime resmi diperbarui di tempat." "Existing Ollama models and data will be preserved; the official runtime will be updated in place."
 elif [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
   error "Ollama tidak ditemukan, sedangkan --skip-ollama-install aktif." "Ollama was not found while --skip-ollama-install is enabled."
   exit 2
@@ -164,24 +164,41 @@ fi
 # Execution
 echo ""
 step "02" "$M_DEPS" "$M_DEPS"
-$SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev
+$SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin
 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
-if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi
+if [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
+  info "Memperbarui Ollama resmi agar runner Vulkan terbaru tersedia; direktori model tidak dihapus." "Updating official Ollama so the current Vulkan runner is installed; the model directory is not removed."
+  curl -fsSL https://ollama.com/install.sh | sh
+else
+  warning "Pembaruan Ollama dilewati sesuai opsi. Installer akan gagal jika runner Vulkan tidak tersedia." "Ollama update skipped by option. Installation will fail if the Vulkan runner is unavailable."
+fi
 
 echo ""
 step "04" "Deteksi akselerasi perangkat keras" "Hardware acceleration detection"
 BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
 printf '%s\n' "$BACKEND_INFO"
-if printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
-  SIFO_PROFILE="sifo-laptop-4gb"
-  success "Mesa Vulkan terdeteksi. Backend GPU Vulkan akan diprioritaskan." "Mesa Vulkan detected. The Vulkan GPU backend will be preferred."
-else
-  SIFO_PROFILE="sifo-default"
-  info "Mesa Vulkan tidak terdeteksi. Mode CPU akan digunakan; CUDA dan ROCm tidak diaktifkan." "Mesa Vulkan was not detected. CPU mode will be used; CUDA and ROCm are not enabled."
+if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
+  error "GPU Vulkan fisik tidak terdeteksi. Mode CPU dilarang; installer dihentikan tanpa fallback." "No physical Vulkan GPU was detected. CPU mode is forbidden; the installer stops without fallback."
+  exit 1
 fi
+SIFO_PROFILE="sifo-laptop-4gb"
+success "Hardware Vulkan terdeteksi. SIFO hanya akan mengizinkan backend Vulkan." "Hardware Vulkan detected. SIFO will allow only the Vulkan backend."
 python3 sistem_tool.py terapkan --profil "$SIFO_PROFILE" --mode aman -b "$LC"
+OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
+if [ -z "$OLLAMA_BIN" ]; then
+  error "Binary Ollama tidak ditemukan setelah pemasangan/pembaruan." "Ollama binary was not found after installation/update."
+  exit 1
+fi
+VULKAN_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \( -type f -o -type l \) -name 'libggml-vulkan.so*' -print -quit 2>/dev/null || true)"
+if [ -z "$VULKAN_RUNNER" ]; then
+  error "Runner libggml-vulkan.so tidak ditemukan. Ollama tidak boleh berjalan dengan CPU fallback." "The libggml-vulkan.so runner is missing. Ollama is not allowed to fall back to CPU."
+  exit 1
+fi
+if command -v setcap >/dev/null 2>&1; then
+  $SUDO setcap cap_perfmon+ep "$OLLAMA_BIN" || warning "Capability pembacaan VRAM tidak dapat diterapkan; status GPU mungkin memakai estimasi." "Could not set VRAM accounting capability; GPU scheduling may use estimates."
+fi
 # Apply only SIFO's backend selection in a dedicated drop-in. Preserve other
 # Ollama overrides and back them up before replacing this SIFO-owned file.
 if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
@@ -193,7 +210,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   fi
   # Force Ollama's Vulkan backend and expose every Vulkan adapter, including iGPU.
   # An empty GGML_VK_VISIBLE_DEVICES means no device is filtered out.
-  printf '[Service]\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\nEnvironment="OLLAMA_ORIGINS=*"\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\nEnvironment="OLLAMA_FLASH_ATTENTION=1"\nEnvironment="OLLAMA_KV_CACHE_TYPE=q4_0"\nEnvironment="OLLAMA_CONTEXT_LENGTH=262144"\nEnvironment="OLLAMA_MAX_LOADED_MODELS=1"\nEnvironment="OLLAMA_NUM_PARALLEL=1"\nEnvironment="OLLAMA_GPU_OVERHEAD=0"\nEnvironment="OLLAMA_KEEP_ALIVE=-1"\nEnvironment="OLLAMA_LOAD_TIMEOUT=5m"\nMemoryHigh=3300M\nMemoryMax=6500M\nMemorySwapMax=6144M\nOOMScoreAdjust=500\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+  printf '[Service]\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\nEnvironment="OLLAMA_ORIGINS=*"\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_LLM_LIBRARY=vulkan"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\nEnvironment="CUDA_VISIBLE_DEVICES=-1"\nEnvironment="HIP_VISIBLE_DEVICES=-1"\nEnvironment="ROCR_VISIBLE_DEVICES=-1"\nEnvironment="OLLAMA_FLASH_ATTENTION=1"\nEnvironment="OLLAMA_KV_CACHE_TYPE=q4_0"\nEnvironment="OLLAMA_CONTEXT_LENGTH=8192"\nEnvironment="OLLAMA_MAX_LOADED_MODELS=1"\nEnvironment="OLLAMA_NUM_PARALLEL=1"\nEnvironment="OLLAMA_GPU_OVERHEAD=0"\nEnvironment="OLLAMA_KEEP_ALIVE=-1"\nEnvironment="OLLAMA_LOAD_TIMEOUT=5m"\nMemoryHigh=3300M\nMemoryMax=6500M\nMemorySwapMax=6144M\nOOMScoreAdjust=500\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   # Grant the systemd service user access to DRM render/card nodes for Vulkan.
   OLLAMA_SERVICE_USER="$(systemctl show -p User --value ollama.service 2>/dev/null || true)"
@@ -208,7 +225,8 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   $SUDO systemctl restart ollama
   success "Pengaturan backend Ollama SIFO diterapkan. Override systemd lainnya tetap dipertahankan." "SIFO Ollama backend settings applied. Other systemd overrides were preserved."
 else
-  warning "Layanan systemd Ollama tidak ditemukan. Backend mungkin perlu dikonfigurasi secara manual." "The Ollama systemd service was not detected. Backend settings may require manual configuration."
+  error "Layanan systemd Ollama tidak ditemukan. Mode Vulkan ketat tidak dapat diterapkan." "The Ollama systemd service was not detected. Strict Vulkan mode cannot be applied."
+  exit 1
 fi
 
 # Keep private runtime configuration outside Git. Never overwrite an existing .env.
@@ -236,7 +254,7 @@ env_path = Path(".env")
 lines = env_path.read_text(encoding="utf-8").splitlines()
 managed = {
     "DJANGO_ALLOWED_HOSTS", "DJANGO_CSRF_TRUSTED_ORIGINS",
-    "DJANGO_DEBUG", "DJANGO_SECRET_KEY",
+    "DJANGO_DEBUG", "DJANGO_SECRET_KEY", "SIFO_FORCE_OLLAMA_VULKAN",
 }
 kept = [
     line for line in lines
@@ -253,6 +271,7 @@ kept.extend([
     "DJANGO_CSRF_TRUSTED_ORIGINS=",
     "DJANGO_DEBUG=0",
     "DJANGO_SECRET_KEY=" + (values.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(64)),
+    "SIFO_FORCE_OLLAMA_VULKAN=1",
 ])
 env_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
 print("Mode LAN aman untuk DHCP telah dikonfigurasi; tidak memerlukan IP/hostname tetap." if os.environ.get("SIFO_LANG") == "id" else "DHCP-safe LAN mode configured; no fixed IP/hostname required.")
