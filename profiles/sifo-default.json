@@ -1,18 +1,31 @@
 {
   "nama": "sifo-default",
   "deskripsi": {
-    "id": "Profil default netral: CPU-only tanpa backend GPU vendor atau Vulkan, context 32768, model & failover LiteLLM sama dengan profil referensi.",
-    "en": "Neutral default profile: CPU-only without vendor GPU or Vulkan backends, 32768 context, same LiteLLM models & failover as the reference profile."
+    "id": "Profil Vulkan wajib: RADV/ANV/NVK, iGPU diaktifkan, context 262144, Flash Attention, KV cache q4_0, akses render/video, serta batas memori systemd.",
+    "en": "Vulkan-required profile: RADV/ANV/NVK, iGPU enabled, 262144 context, Flash Attention, q4_0 KV cache, render/video access, and systemd memory limits."
   },
   "systemd_override": [
     "[Service]",
-    "Environment=\"OLLAMA_HOST=127.0.0.1:11434\"",
-    "Environment=\"OLLAMA_VULKAN=0\"",
-    "Environment=\"GGML_VK_VISIBLE_DEVICES=-1\"",
+    "SupplementaryGroups=render video",
+    "Environment=\"OLLAMA_HOST=0.0.0.0:11434\"",
+    "Environment=\"OLLAMA_ORIGINS=*\"",
+    "Environment=\"OLLAMA_VULKAN=1\"",
+    "Environment=\"OLLAMA_IGPU_ENABLE=1\"",
+    "Environment=\"GGML_VK_VISIBLE_DEVICES=\"",
     "Environment=\"OLLAMA_FLASH_ATTENTION=1\"",
     "Environment=\"OLLAMA_KV_CACHE_TYPE=q4_0\"",
-    "Environment=\"OLLAMA_CONTEXT_LENGTH=32768\"",
-    "Environment=\"OLLAMA_KEEP_ALIVE=-1\""
+    "Environment=\"OLLAMA_CONTEXT_LENGTH=262144\"",
+    "Environment=\"OLLAMA_MAX_LOADED_MODELS=1\"",
+    "Environment=\"OLLAMA_NUM_PARALLEL=1\"",
+    "Environment=\"OLLAMA_GPU_OVERHEAD=0\"",
+    "Environment=\"OLLAMA_KEEP_ALIVE=-1\"",
+    "Environment=\"OLLAMA_LOAD_TIMEOUT=5m\"",
+    "",
+    "# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)",
+    "MemoryHigh=3300M",
+    "MemoryMax=6500M",
+    "MemorySwapMax=6144M",
+    "OOMScoreAdjust=500"
   ],
   "ollama_models": [
     "lfm3:latest",
