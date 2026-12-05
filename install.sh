@@ -186,12 +186,12 @@ fi
 SIFO_PROFILE="sifo-laptop-4gb"
 success "Hardware Vulkan terdeteksi. SIFO hanya akan mengizinkan backend Vulkan." "Hardware Vulkan detected. SIFO will allow only the Vulkan backend."
 python3 sistem_tool.py terapkan --profil "$SIFO_PROFILE" --mode aman -b "$LC"
-OLLAMA_BIN="$(command -v ollama || true)"
+OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
 if [ -z "$OLLAMA_BIN" ]; then
   error "Binary Ollama tidak ditemukan setelah pemasangan/pembaruan." "Ollama binary was not found after installation/update."
   exit 1
 fi
-VULKAN_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama -type f -name 'libggml-vulkan.so*' -print -quit 2>/dev/null || true)"
+VULKAN_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \\( -type f -o -type l \\) -name 'libggml-vulkan.so*' -print -quit 2>/dev/null || true)"
 if [ -z "$VULKAN_RUNNER" ]; then
   error "Runner libggml-vulkan.so tidak ditemukan. Ollama tidak boleh berjalan dengan CPU fallback." "The libggml-vulkan.so runner is missing. Ollama is not allowed to fall back to CPU."
   exit 1
@@ -225,7 +225,8 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   $SUDO systemctl restart ollama
   success "Pengaturan backend Ollama SIFO diterapkan. Override systemd lainnya tetap dipertahankan." "SIFO Ollama backend settings applied. Other systemd overrides were preserved."
 else
-  warning "Layanan systemd Ollama tidak ditemukan. Backend mungkin perlu dikonfigurasi secara manual." "The Ollama systemd service was not detected. Backend settings may require manual configuration."
+  error "Layanan systemd Ollama tidak ditemukan. Mode Vulkan ketat tidak dapat diterapkan." "The Ollama systemd service was not detected. Strict Vulkan mode cannot be applied."
+  exit 1
 fi
 
 # Keep private runtime configuration outside Git. Never overwrite an existing .env.
