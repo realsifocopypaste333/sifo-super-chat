@@ -41,7 +41,7 @@ opencode_pid() {
 }
 
 sifo_root() {
-  for d in "$ROOT" "$USER_HOME/project/sifo-super-chat" "$USER_HOME/sifo-super-chat" "$USER_HOME/src/sifo-super-chat"; do
+  for d in "${SIFO_ROOT:-}" "$ROOT" "$USER_HOME/project/sifo-super-chat" "$USER_HOME/sifo-super-chat" "$USER_HOME/src/sifo-super-chat"; do
     [[ -f "$d/deploy/litellm_config.yaml" ]] && { printf '%s' "$d"; return 0; }
   done
   return 1
