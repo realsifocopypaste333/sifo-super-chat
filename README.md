@@ -18,6 +18,35 @@ bash sifo-control-center.sh
 
 Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer. Ollama adalah layanan wajib. Hermes LAN Bridge, LiteLLM user service, Hermes Agent Gateway, dan Hermes Official WebUI bersifat opsional: hanya unit yang benar-benar terpasang yang akan direstart dan ditampilkan. Unit yang tidak ada dilewati, tidak dibuat secara otomatis, dan tidak dihitung sebagai kegagalan.
 
+## SIFO Ecosystem Manager (Ollama, LiteLLM, Hermes, OpenCode)
+
+Manager layanan pendamping yang **mendeteksi lebih dahulu** dan menggunakan unit/konfigurasi yang sudah ada. Komponen yang belum ada tidak dipasang diam-diam; pilih satu per satu:
+
+```bash
+bash sifo-ecosystem.sh status
+bash sifo-ecosystem.sh start
+bash sifo-ecosystem.sh install-menu
+# atau pasang satu komponen:
+bash sifo-ecosystem.sh install webui
+bash sifo-ecosystem.sh install opencode
+```
+
+Komponen yang dikenali:
+- **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Manager tidak mengubah konfigurasi Vulkan, tidak mengunduh model, dan tidak menjalankan ulang daemon yang sudah aktif.
+- **LiteLLM**: memakai `litellm.service` user yang sudah ada; konfigurasi `deploy/litellm_config.yaml` tidak ditimpa.
+- **Hermes Agent Gateway**: memakai `hermes-gateway.service` user jika tersedia.
+- **Hermes WebUI**: upstream [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui), memakai `ctl.sh` upstream dan state Hermes pengguna. WebUI memiliki manajemen sesi/chat termasuk hapus sesi. Bootstrap WebUI dapat memasang Hermes Agent jika belum ada.
+- **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia.
+- **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `127.0.0.1:49374`. Port yang sedang dipakai proses lain tidak akan diganggu.
+
+`start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
+
+Setelah memperbarui clone lokal dari branch master:
+```bash
+git pull --ff-only origin master
+bash sifo-ecosystem.sh status
+```
+
 ## Git + SQLite Unified Orchestrator (perbaikan)
 
 Dokumentasi operasional lengkap ada di [`ORCHESTRATOR.md`](ORCHESTRATOR.md). Setelah instalasi dan Ollama embedding siap, jalankan:
