@@ -784,12 +784,18 @@ info "Akses LAN: http://<IP-SERVER-LAN>:7779 (wajib login)." "LAN access: http:/
 info "Buat akun pengguna tambahan melalui /admin/ setelah login sebagai administrator." "Create additional user accounts at /admin/ after signing in as administrator."
 fi
 
-# Install the optional service dashboard command.
+# Install service dashboards/managers. Companion AI components remain opt-in.
 if [ -f "$DIR/sifo-control-center.sh" ]; then
   $SUDO install -o root -g root -m 0755 "$DIR/sifo-control-center.sh" /usr/local/bin/sifo-control-center
   success "Dashboard terpasang: sifo-control-center." "Dashboard installed: sifo-control-center."
 else
   warning "sifo-control-center.sh tidak ditemukan; dashboard dilewati." "sifo-control-center.sh not found; dashboard skipped."
+fi
+if [ -f "$DIR/sifo-ecosystem.sh" ]; then
+  $SUDO install -o root -g root -m 0755 "$DIR/sifo-ecosystem.sh" /usr/local/bin/sifo-ecosystem
+  success "Manager ekosistem terpasang: sifo-ecosystem." "Ecosystem manager installed: sifo-ecosystem."
+else
+  warning "sifo-ecosystem.sh tidak ditemukan; manager ekosistem dilewati." "sifo-ecosystem.sh not found; ecosystem manager skipped."
 fi
 
 # Shortcut
