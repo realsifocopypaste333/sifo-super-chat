@@ -124,7 +124,7 @@ if [ "$REINSTALL_ALL_SET" -eq 0 ]; then
   printf '%b\n' "$C_CYAN$C_BOLD  INSTALL MODE / MODE INSTALASI$C_RESET"
   say "  Ya  = instal ulang seluruh komponen aplikasi SIFO dan buat ulang virtualenv/dependensi Python." "  Yes = reinstall all SIFO application components and recreate the Python virtualenv/dependencies."
   say "  Tidak = pertahankan virtualenv yang ada dan perbarui dependensi seperlunya." "  No  = keep the existing virtualenv and update dependencies as needed."
-  say "  Data .env, vaults, models, akun/database, serta instalasi Ollama TIDAK dihapus atau dipasang ulang." "  .env, vaults, models, accounts/database, and the Ollama models and data will NOT be deleted; the runtime will be updated in place."
+  say "  Data .env, vaults, models, akun/database, serta Ollama yang sudah terpasang tidak disentuh." "  .env, vaults, models, accounts/database, and an existing Ollama installation are left untouched."
   prompt "Install ulang semua komponen aplikasi SIFO? [y/N]: " "Reinstall all SIFO application components? [y/N]: "
   read -r REINSTALL_ANSWER || REINSTALL_ANSWER="n"
   [[ "$REINSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]] && REINSTALL_ALL=1 || REINSTALL_ALL=0
@@ -188,12 +188,11 @@ if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
   error "GPU Vulkan fisik tidak terdeteksi. Mode CPU dilarang; installer dihentikan tanpa fallback." "No physical Vulkan GPU was detected. CPU mode is forbidden; the installer stops without fallback."
   exit 1
 fi
-SIFO_PROFILE="sifo-laptop-4gb"
 success "Hardware Vulkan terdeteksi. SIFO hanya akan mengizinkan backend Vulkan." "Hardware Vulkan detected. SIFO will allow only the Vulkan backend."
 info "Konfigurasi Ollama yang sudah ada tidak akan disentuh; Vulkan diterapkan lewat drop-in SIFO terpisah." "Existing Ollama configuration is left untouched; Vulkan is applied through a separate SIFO drop-in."
 OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
 if [ -z "$OLLAMA_BIN" ]; then
-  error "Binary Ollama tidak ditemukan setelah pemasangan/pembaruan." "Ollama binary was not found after installation/update."
+  error "Binary Ollama tidak ditemukan. Instalasi lama tidak akan ditimpa." "Ollama binary was not found. An existing installation will not be overwritten."
   exit 1
 fi
 VULKAN_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \( -type f -o -type l \) -name 'libggml-vulkan.so*' -print -quit 2>/dev/null || true)"
