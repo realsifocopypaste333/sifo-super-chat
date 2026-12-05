@@ -20,13 +20,13 @@ Model discovery queries provider model-list endpoints where supported: OpenAI-co
 
 ## One custom OpenAI-compatible endpoint
 
-An administrator can configure one custom endpoint in **Pengaturan → Hubungkan AI API lain**.
+An administrator can configure one custom endpoint in **Pengaturan → Hubungkan AI API lain**. Ollama and the existing local LiteLLM proxy remain in the main chat model selector; non-local providers are grouped under **Custom AI Model** in Settings.
 
 1. Give the endpoint a display label.
 2. Enter the API base URL, for example `https://gateway.example/v1`.
 3. Enter the exact model ID expected by that server.
 4. Enter the optional API key.
-5. Save and activate, then use **Tes koneksi**.
+5. Save the endpoint, then use **Tes koneksi**. It appears in **Custom AI Model**; selecting it there switches the active provider. Saving the endpoint does not change the local Ollama/LiteLLM default.
 
 The custom adapter calls `POST {base_url}/chat/completions` using the OpenAI Chat Completions request/response shape. It does not implement every vendor's native API. A provider that only offers a proprietary protocol must be connected through an OpenAI-compatible gateway or a dedicated adapter.
 
