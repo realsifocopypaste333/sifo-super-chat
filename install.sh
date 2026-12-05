@@ -123,19 +123,31 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   [ -n "$LNUM" ] || LNUM=1
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
-if [ "$REINSTALL_ALL_SET" -eq 0 ]; then
-  printf '%b\n' "$C_CYAN$C_BOLD  INSTALL MODE / MODE INSTALASI$C_RESET"
-  say "  Ya  = instal ulang seluruh komponen aplikasi SIFO dan buat ulang virtualenv/dependensi Python." "  Yes = reinstall all SIFO application components and recreate the Python virtualenv/dependencies."
-  say "  Tidak = pertahankan virtualenv yang ada dan perbarui dependensi seperlunya." "  No  = keep the existing virtualenv and update dependencies as needed."
-  say "  Data .env, vaults, models, akun/database, serta Ollama yang sudah terpasang tidak disentuh." "  .env, vaults, models, accounts/database, and an existing Ollama installation are left untouched."
-  prompt "Install ulang semua komponen aplikasi SIFO? [y/N]: " "Reinstall all SIFO application components? [y/N]: "
-  read -r REINSTALL_ANSWER || REINSTALL_ANSWER="n"
-  [[ "$REINSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]] && REINSTALL_ALL=1 || REINSTALL_ALL=0
-fi
+INSTALL_SELECTION_MODE="select"
 if [ "$REINSTALL_ALL" -eq 1 ]; then
-  success "Mode instal ulang penuh SIFO dipilih. Data pengguna dan Ollama tetap dipertahankan." "Full SIFO application reinstall selected. User data and Ollama will be preserved."
+  INSTALL_SELECTION_MODE="all"
+elif [ "$REINSTALL_ALL_SET" -eq 0 ]; then
+  printf '%b\n' "$C_CYAN$C_BOLD  PILIH MODE INSTALASI / CHOOSE INSTALL MODE$C_RESET"
+  say "  1) INSTALL ULANG SEMUA: instal ulang aplikasi inti SIFO dan pasang semua aplikasi pendamping yang belum ada." "  1) REINSTALL ALL: reinstall the SIFO core application and install every missing companion app."
+  say "     Komponen existing yang menyimpan konfigurasi/data akan dipertahankan, bukan dihapus." "     Existing components with configuration/data are preserved, not wiped."
+  say "  2) PILIH SATU PER SATU: instal/perbarui inti SIFO, lalu pilih aplikasi pendamping satu per satu." "  2) SELECT ONE BY ONE: install/update SIFO core, then choose companion apps individually."
+  prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
+  read -r INSTALL_MODE_ANSWER || INSTALL_MODE_ANSWER="2"
+  if [ "$INSTALL_MODE_ANSWER" = "1" ]; then
+    REINSTALL_ALL=1
+    INSTALL_SELECTION_MODE="all"
+  elif [ "$INSTALL_MODE_ANSWER" = "2" ] || [ -z "$INSTALL_MODE_ANSWER" ]; then
+    REINSTALL_ALL=0
+    INSTALL_SELECTION_MODE="select"
+  else
+    error "Pilihan tidak valid. Masukkan 1 atau 2." "Invalid choice. Enter 1 or 2."
+    exit 2
+  fi
+fi
+if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
+  success "Mode semua dipilih: inti SIFO dipasang ulang dan semua aplikasi pendamping yang belum ada akan dipasang." "All mode selected: SIFO core will be reinstalled and every missing companion app will be installed."
 else
-  info "Mode pemeliharaan dipilih. Virtualenv dan data yang ada akan dipertahankan." "Maintenance mode selected. Existing virtualenv and data will be preserved."
+  info "Mode pilihan satu per satu dipilih. Anda akan menentukan aplikasi pendamping yang ingin dipasang." "One-by-one selection mode selected. You will choose which companion apps to install."
 fi
 
 # Stop only SIFO-owned application units before changing SIFO files.
@@ -794,7 +806,7 @@ fi
 if [ -x /usr/local/bin/sifo-ecosystem ]; then
   echo ""
   info "Menjalankan deteksi dan instalasi otomatis komponen pendamping yang belum ada..." "Automatically detecting and installing missing companion components..."
-  if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 /usr/local/bin/sifo-ecosystem auto; then
+  if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL="$([ "$INSTALL_SELECTION_MODE" = "all" ] && printf 1 || printf 0)" /usr/local/bin/sifo-ecosystem auto; then
     success "Deteksi dan penyiapan otomatis ekosistem selesai." "Automatic ecosystem detection and setup completed."
   else
     warning "Sebagian komponen pendamping gagal disiapkan. SIFO utama tetap terpasang; periksa status dengan: sifo-ecosystem status" "Some companion components could not be set up. Core SIFO is installed; inspect with: sifo-ecosystem status"
