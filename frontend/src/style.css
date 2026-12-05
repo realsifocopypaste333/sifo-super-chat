@@ -240,7 +240,7 @@
 
 /* Always-visible language toggle in the application top bar. */
 .language-switch{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--neon,#00e5ff);border-radius:10px;background:var(--ui-surface-2,#0b1a2c);flex:0 0 auto}
-.language-switch-btn{min-width:43px;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--ui-muted,#8ba5bd);font:700 11px/1.2 inherit;cursor:pointer;white-space:nowrap;transition:background .18s ease,color .18s ease,box-shadow .18s ease}
+.language-switch-btn{min-width:43px;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--ui-muted,#8ba5bd);font:inherit;font-size:11px;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background .18s ease,color .18s ease,box-shadow .18s ease}
 .language-switch-btn:hover{color:var(--ui-text,#eafaff);background:color-mix(in srgb,var(--neon,#00e5ff) 12%,transparent)}
 .language-switch-btn.active{color:#06111b;background:var(--neon,#00e5ff);box-shadow:0 0 12px color-mix(in srgb,var(--neon,#00e5ff) 35%,transparent)}
 @media(max-width:520px){.language-switch{gap:2px;padding:2px}.language-switch-btn{min-width:36px;padding:6px 5px;font-size:10px}}
