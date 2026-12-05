@@ -768,52 +768,74 @@ Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). Hanya **sa
 API key disimpan di file `.env` dengan izin `0600`; endpoint GET tidak pernah mengembalikan key. Gunakan HTTPS untuk endpoint publik. HTTP hanya diizinkan untuk localhost atau alamat IP private/loopback. Endpoint harus mendukung `POST /chat/completions`; protokol native yang tidak kompatibel dengan OpenAI tidak otomatis didukung oleh konfigurasi custom ini. Provider bawaan Anthropic dan Gemini tetap menggunakan adapter native masing-masing.
 
 
-## 26. React Workspace: language, header and appearance
+## 26. React Workspace: language, header and appearance / Workspace React: bahasa, header, dan tampilan
 
-The React workspace provides a visible **ID / EN** language switch in the top bar. Select **ID** for Bahasa Indonesia or **EN** for English. The selection changes translated workspace navigation, labels, controls and interface copy; it does not change the language spoken by Piper or the language used for speech recognition. Configure voice language separately in Voice Studio / available voice profiles.
+### English
 
-The top bar groups the workspace identity and status separately from its action controls. The action group contains the language switch, local-core status, chat-history access, Preferences/Customizer access and sign-out. The action group is aligned to the right edge of the header, while the workspace status occupies the remaining center space. On narrow screens, the status label may be hidden to preserve room for the controls.
+The React workspace provides an ID / EN selector in the top bar. Choose ID for Bahasa Indonesia or EN for English. This changes workspace navigation, labels, controls and interface copy. It does not change Piper's spoken language, speech-recognition language, or automatically translate AI responses. Configure voice and dictation languages separately in Voice Studio.
 
-### Customize the workspace
+The header action group contains the language selector, local-core status, chat-history access, Preferences/Customizer access and sign-out. It is aligned to the right edge. On narrow screens, the center status label may be hidden to keep controls accessible.
 
-Open **Preferences** (gear icon) and use **ADVANCED UI / Customizer** to configure the workspace:
+Open Preferences (gear icon), then ADVANCED UI / Customizer, to configure:
+- Theme and colors: dark/light appearance, preset themes and available accent palettes.
+- Layout: compact density, sidebar width, and navigation module visibility/order where supported.
+- Visual effects: 3D scene/particles, glow, perspective grid, glass transparency, scanlines and motion preferences.
+- Typography: workspace font size and karaoke/TTS font family, size, weight, panel height, color and alignment.
+- Language: use the top-bar ID / EN selector.
 
-- **Theme and colors:** dark/light appearance, preset themes and the available cyberpunk color palette.
-- **Layout:** compact workspace and sidebar width; hide/show available navigation modules and reorder navigation items where supported.
-- **Visual effects:** 3D scene/particles, glow, perspective grid, glass transparency, scanlines and animation/reduced-motion behavior.
-- **Typography:** workspace font size and karaoke/TTS font family, font size, weight, panel height, text color and alignment.
-- **Language:** choose Indonesian or English from the top-bar ID / EN selector.
+Use Apply Changes to apply settings. Reset Defaults restores default appearance values. UI preferences are stored in the current browser profile and are not synchronized between browsers or accounts.
 
-Apply changes with the Customizer's **Apply Changes** control. **Reset Defaults** restores the default appearance values. UI preferences are browser-local and are not synchronized between different browsers or user accounts. Some visual effects may be reduced automatically on smaller screens or when reduced motion is enabled.
-
-### Header controls
-
-| Control | Purpose |
+| Header control | Purpose |
 |---|---|
-| ID / EN | Switch the React workspace interface language |
-| Local AI Core / status | Indicates the local AI workspace status |
-| Chat history icon | Open or close the chat-history area |
-| Gear / Preferences | Open workspace settings and Customizer |
+| ID / EN | Switch workspace interface language |
+| Local AI Core / status | Show local workspace status |
+| Chat-history icon | Open or close chat history |
+| Gear / Preferences | Open settings and Customizer |
 | Sign-out icon | End the authenticated session |
 
-**Important distinction:** the top-bar ID / EN control changes UI text. It is not the Piper voice selector and does not translate model responses automatically. Voice language and installed Piper profiles remain managed separately.
+Important: UI language, TTS voice language and STT recognition language are separate settings. The language selector does not automatically translate model responses.
+
+### Bahasa Indonesia
+
+Workspace React menyediakan pemilih ID / EN pada top bar. Pilih ID untuk Bahasa Indonesia atau EN untuk English. Pengaturan ini mengganti bahasa navigasi, label, kontrol, dan teks antarmuka workspace. Pengaturan ini tidak mengubah bahasa suara Piper, bahasa pengenalan ucapan, atau menerjemahkan jawaban AI secara otomatis. Atur bahasa suara dan dikte secara terpisah melalui Voice Studio.
+
+Kelompok tombol header berisi pemilih bahasa, status Local AI Core, akses riwayat chat, akses Preferences/Customizer, dan tombol keluar. Kelompok tombol ditempatkan di sisi kanan. Pada layar kecil, label status bagian tengah dapat disembunyikan agar tombol tetap mudah diakses.
+
+Buka Preferences (ikon roda gigi), lalu ADVANCED UI / Customizer, untuk mengatur:
+- Tema dan warna: tampilan gelap/terang, tema preset, dan palet aksen yang tersedia.
+- Layout: kepadatan ringkas, lebar sidebar, serta visibilitas/urutan modul navigasi jika didukung.
+- Efek visual: adegan/partikel 3D, glow, grid perspektif, transparansi kaca, scanline, dan preferensi gerakan.
+- Tipografi: ukuran huruf workspace serta keluarga font, ukuran, ketebalan, tinggi panel, warna, dan perataan teks karaoke/TTS.
+- Bahasa: gunakan pemilih ID / EN pada top bar.
+
+Gunakan Apply Changes untuk menerapkan pengaturan. Reset Defaults mengembalikan nilai tampilan awal. Preferensi UI disimpan pada profil browser saat ini dan tidak disinkronkan antar-browser atau akun.
+
+| Kontrol header | Fungsi |
+|---|---|
+| ID / EN | Mengganti bahasa antarmuka workspace |
+| Local AI Core / status | Menampilkan status workspace lokal |
+| Ikon riwayat chat | Membuka atau menutup riwayat chat |
+| Gear / Preferences | Membuka pengaturan dan Customizer |
+| Ikon sign-out | Mengakhiri sesi login |
+
+Penting: bahasa UI, bahasa suara TTS, dan bahasa pengenalan STT adalah pengaturan berbeda. Pemilih bahasa UI tidak menerjemahkan jawaban model secara otomatis.
 
 
 ## 27. License map by project area / Peta lisensi setiap bagian proyek
 
 The repository has separate license boundaries; one license must not be applied to every file automatically. Read [LICENSE.md](LICENSE.md) for the exact scope and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for the per-component inventory.
 
-| Project area | License / status | Notes |
+| Project area / Bagian proyek | License / status / Lisensi / status | Notes / Keterangan |
 |---|---|---|
-| README, HELP and written guides | CC BY-SA 4.0 | Attribution and ShareAlike apply to these written materials |
-| Original source comments and UI strings | CC BY-SA 4.0 | Does not automatically license executable source files |
-| Backend Python application | Not explicitly declared | Maintainer decision required before making a project-wide software-license claim |
-| React/JSX/CSS frontend and Express server | Not explicitly declared | React, React DOM, Three.js, Express, http-proxy-middleware and Vite keep their own MIT licenses |
-| Installer, shell scripts and service tools | Not explicitly declared | Do not infer a software license from documentation license |
-| Python dependencies | Individual upstream licenses | Includes Django, sqlite-vec, requests, ddgs, BeautifulSoup, Piper, faster-whisper, PyAV, Hugging Face Hub, LiteLLM, pypdf and Gunicorn |
-| Downloaded fonts | Per font-family upstream license | The font catalog is names only; build script downloads WOFF2 files from Google Fonts |
-| Piper voice models and Whisper/Ollama model weights | Per model/voice card | Verify exact model repository and revision before redistribution |
-| Desktop launcher icon artwork | MIT (Tabler-derived) | Preserve upstream attribution and notice |
-| Debian/system packages and external services | Their own licenses/terms | Installer integration does not relicense them |
+| README, HELP and written guides / Dokumentasi dan panduan | CC BY-SA 4.0 | Attribution and ShareAlike apply / Berlaku atribusi dan ShareAlike |
+| Original source comments and UI strings / Komentar kode dan teks UI asli | CC BY-SA 4.0 | Does not license executable source / Tidak melisensikan kode program |
+| Backend Python application / Aplikasi backend Python | Not explicitly declared / Belum dinyatakan | Maintainer decision required / Perlu keputusan pengelola |
+| React/JSX/CSS frontend and Express server / Frontend React dan server Express | Not explicitly declared / Belum dinyatakan | Dependencies keep upstream MIT licenses / Dependensi mengikuti lisensi MIT masing-masing |
+| Installer, shell scripts and service tools / Installer, skrip shell, alat layanan | Not explicitly declared / Belum dinyatakan | Do not infer from documentation / Jangan menyimpulkan dari lisensi dokumentasi |
+| Python dependencies / Dependensi Python | Individual upstream licenses / Lisensi upstream masing-masing | Includes Django, Piper, PyAV, etc. / Termasuk Django, Piper, PyAV, dll. |
+| Downloaded fonts / Font yang diunduh | Per font-family upstream license / Lisensi upstream setiap keluarga font | Catalog contains names only / Katalog hanya berisi nama font |
+| Piper voice models and Whisper/Ollama model weights / Model suara Piper dan bobot Whisper/Ollama | Per model/voice card / Sesuai kartu model/suara | Verify exact revision / Verifikasi revisi yang tepat |
+| Desktop launcher icon artwork / Artwork ikon launcher | MIT (Tabler-derived / Turunan Tabler) | Preserve attribution / Pertahankan atribusi |
+| Debian/system packages and external services / Paket Debian dan layanan eksternal | Their own licenses/terms / Lisensi dan ketentuan masing-masing | Integration does not relicense / Integrasi tidak mengubah lisensi |
 
-**Important:** the dependency table is not yet a complete SBOM because Python dependency versions are ranges and a complete dependency lock/inventory is not present. See the verification checklist in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+**EN — Important:** this dependency table is not yet a complete SBOM because Python dependency versions are ranges and a complete dependency lock/inventory is not present. See the verification checklist in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).\n\n**ID — Penting:** tabel dependensi ini belum merupakan SBOM lengkap karena versi dependensi Python masih berupa rentang dan inventaris/lockfile seluruh dependensi belum tersedia. Lihat checklist verifikasi pada [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
