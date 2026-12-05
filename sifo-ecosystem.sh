@@ -160,13 +160,8 @@ install_one() {
       command -v git >/dev/null && command -v python3 >/dev/null || { say "Butuh git dan python3."; return 1; }
       [[ ! -e "$WEBUI_DIR" ]] || { say "Path sudah ada tetapi bukan checkout WebUI: $WEBUI_DIR"; return 1; }
       git clone https://github.com/nesquena/hermes-webui.git "$WEBUI_DIR"
-      say "Checkout siap. Bootstrap resmi dapat memasang Hermes Agent jika belum ada; jalankan sekarang? [y/N]"
-      read -r answer
-      if [[ "$answer" =~ ^[Yy]$ ]]; then
-        (cd "$WEBUI_DIR" && python3 bootstrap.py --no-browser)
-      else
-        say "Belum bootstrap. Jalankan: cd '$WEBUI_DIR' && python3 bootstrap.py"
-      fi
+      say "Menjalankan lifecycle resmi Hermes WebUI (ctl.sh start). Bootstrap dapat memasang Hermes Agent jika memang belum ada."
+      (cd "$WEBUI_DIR" && ./ctl.sh start)
       ;;
     opencode)
       if command -v opencode >/dev/null 2>&1; then say "OpenCode sudah terpasang: $(command -v opencode)"; return 0; fi
