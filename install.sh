@@ -179,7 +179,7 @@ echo ""
 step "04" "Deteksi akselerasi perangkat keras" "Hardware acceleration detection"
 BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
 printf '%s\n' "$BACKEND_INFO"
-if ! printf '%s\\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
+if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
   error "GPU Vulkan fisik tidak terdeteksi. Mode CPU dilarang; installer dihentikan tanpa fallback." "No physical Vulkan GPU was detected. CPU mode is forbidden; the installer stops without fallback."
   exit 1
 fi
