@@ -236,8 +236,8 @@ install_one() {
         return 0
       fi
       say "Memasang Hermes Gateway melalui CLI resmi Hermes sebagai pengguna $USER_NAME."
-      run_as_user hermes gateway install
-      run_as_user hermes gateway start
+      run_as_user bash -lc "hermes gateway install"
+      run_as_user bash -lc "hermes gateway start"
       ;;
     litellm)
       if has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000; then
