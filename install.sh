@@ -236,7 +236,7 @@ case "$OLLAMA_ACTION" in
     for GPU_GROUP in render video; do
       if getent group "$GPU_GROUP" >/dev/null 2>&1; then $SUDO usermod -a -G "$GPU_GROUP" ollama; fi
     done
-    if ! systemctl list-unit-files ollama.service >/dev/null 2>&1; then
+    if ! systemctl cat ollama.service >/dev/null 2>&1; then
       $SUDO tee /etc/systemd/system/ollama.service >/dev/null <<'OLLSVC'
 [Unit]
 Description=Ollama Service (Vulkan-only managed by SIFO)
