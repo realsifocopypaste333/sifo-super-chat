@@ -285,7 +285,7 @@ if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
   error "GPU Vulkan fisik tidak terdeteksi. Mode CPU dilarang; installer dihentikan tanpa fallback." "No physical Vulkan GPU was detected. CPU mode is forbidden; the installer stops without fallback."
   exit 1
 fi
-success "Hardware Vulkan terdeteksi. SIFO hanya akan mengizinkan backend Vulkan." "Hardware Vulkan detected. SIFO will allow only the Vulkan backend."
+success "Hardware Vulkan terdeteksi. SIFO memaksa pemilihan library Vulkan Ollama (OLLAMA_LLM_LIBRARY=vulkan)." "Hardware Vulkan detected. SIFO forces Ollama's Vulkan library selection (OLLAMA_LLM_LIBRARY=vulkan)."
 info "Konfigurasi lama dipertahankan; drop-in prioritas terakhir memaksa OLLAMA_VULKAN=1." "Existing configuration is preserved; the final-priority drop-in enforces OLLAMA_VULKAN=1."
 OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
 if [ -z "$OLLAMA_BIN" ]; then
@@ -297,10 +297,9 @@ if [ -z "$VULKAN_RUNNER" ]; then
   error "Runner libggml-vulkan.so tidak ditemukan. Ollama tidak boleh berjalan dengan CPU fallback." "The libggml-vulkan.so runner is missing. Ollama is not allowed to fall back to CPU."
   exit 1
 fi
-CPU_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \( -type f -o -type l \) -name 'libggml-cpu*.so*' -print -quit 2>/dev/null || true)"
+CPU_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \\( -type f -o -type l \\) -name 'libggml-cpu*.so*' -print -quit 2>/dev/null || true)"
 if [ -n "$CPU_RUNNER" ]; then
-  error "Runner CPU masih ditemukan: %s. Mode Vulkan-only ditolak." "A CPU runner is still present: %s. Vulkan-only mode is rejected." "$CPU_RUNNER"
-  exit 1
+  info "Runner CPU ikut tersedia dalam paket Ollama; keberadaannya tidak berarti CPU dipakai. SIFO akan memilih library Vulkan secara eksplisit." "The Ollama package also contains a CPU runner; its presence does not mean CPU is in use. SIFO will explicitly select the Vulkan library."
 fi
 if command -v setcap >/dev/null 2>&1; then
   $SUDO setcap cap_perfmon+ep "$OLLAMA_BIN" || warning "Capability pembacaan VRAM tidak dapat diterapkan; status GPU mungkin memakai estimasi." "Could not set VRAM accounting capability; GPU scheduling may use estimates."
@@ -344,7 +343,8 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
     'Environment="OLLAMA_ORIGINS=*"' \
     'Environment="OLLAMA_VULKAN=1"' \
-    'UnsetEnvironment=OLLAMA_LLM_LIBRARY CUDA_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES HIP_VISIBLE_DEVICES' \
+    'UnsetEnvironment=CUDA_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES HIP_VISIBLE_DEVICES' \
+    'Environment="OLLAMA_LLM_LIBRARY=vulkan"' \
     'Environment="OLLAMA_IGPU_ENABLE=1"' \
     'Environment="GGML_VK_VISIBLE_DEVICES="' \
     'Environment="CUDA_VISIBLE_DEVICES="' \
