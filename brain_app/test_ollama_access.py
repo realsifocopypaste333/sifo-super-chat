@@ -1,8 +1,11 @@
+import json
+from unittest.mock import patch
+
 from django.contrib.auth.models import AnonymousUser
 from django.http import JsonResponse
 from django.test import RequestFactory, SimpleTestCase
 
-from brain_app.views import _authenticated_api_required, _staff_api_required
+from brain_app.views import _authenticated_api_required, _staff_api_required, api_chat_stop
 
 
 class AuthenticatedApiGuardTests(SimpleTestCase):
@@ -62,3 +65,39 @@ class StaffApiGuardTests(SimpleTestCase):
 
         request.user = User()
         self.assertEqual(self.protected(request).status_code, 200)
+
+class EmergencyChatStopTests(SimpleTestCase):
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    @patch("brain_app.views.cancel_ollama_request", return_value=True)
+    def test_authenticated_user_can_stop_only_their_request(self, cancel):
+        request = self.factory.post(
+            "/api/chat/stop/",
+            data=json.dumps({"request_id": "stop-me"}),
+            content_type="application/json",
+        )
+
+        class User:
+            id = 73
+            is_authenticated = True
+
+        request.user = User()
+        response = api_chat_stop(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["cancelled"])
+        cancel.assert_called_once_with(73, "stop-me")
+
+    def test_stop_rejects_invalid_request_id(self):
+        request = self.factory.post(
+            "/api/chat/stop/",
+            data=json.dumps({"request_id": ""}),
+            content_type="application/json",
+        )
+
+        class User:
+            id = 73
+            is_authenticated = True
+
+        request.user = User()
+        self.assertEqual(api_chat_stop(request).status_code, 400)
