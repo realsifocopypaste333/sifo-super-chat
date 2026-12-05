@@ -145,6 +145,16 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("visibility-show-all", source)
         self.assertIn(".ui-hidden{display:none!important}", source)
 
+    def test_chat_history_is_in_right_drawer_and_emergency_stop_is_wired(self):
+        source = (ROOT / "brain_app/templates/brain_app/index.html").read_text(encoding="utf-8")
+        self.assertIn('class="chat-history chat-history-panel" id="chat-history"', source)
+        self.assertIn('id="history-panel-close"', source)
+        self.assertIn('id="stop-btn"', source)
+        self.assertIn("async function stopChat()", source)
+        self.assertIn("data.append('request_id',requestId)", source)
+        self.assertIn("api('/api/chat/stop/'", source)
+        self.assertNotIn('<section class="chat-history" id="chat-history"', source)
+
     def test_layout_studio_supports_drag_resize_and_named_presets(self):
         source = (ROOT / "brain_app/templates/brain_app/index.html").read_text(encoding="utf-8")
         self.assertIn("Layout Studio", source)
