@@ -102,6 +102,66 @@ class ModelApiTests(TestCase):
         save_config.assert_called_once_with("ollama", "qwen2.5:3b")
 
 
+class DebateEngineTests(SimpleTestCase):
+    def setUp(self):
+        self.db = sqlite3.connect(":memory:", check_same_thread=False)
+        self.db.execute("""CREATE TABLE debat (
+            id TEXT PRIMARY KEY, topik TEXT, peserta TEXT, transkrip TEXT, sintesis TEXT,
+            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+        )""")
+        self.db.commit()
+
+    def tearDown(self):
+        self.db.close()
+
+    def _fake_db(self):
+        return self.db
+
+    @patch("brain_app.debat.get_db")
+    @patch("brain_app.debat.daftar_otak_tersedia", return_value=["ollama::model-a", "ollama::model-b"])
+    @patch("brain_app.debat.threading.Thread.start")
+    def test_debate_accepts_supported_round_modes(self, _start, _models, get_db_mock):
+        from brain_app import debat
+        get_db_mock.side_effect = self._fake_db
+        for rounds in (1, 2, 3, "unlimited"):
+            debate_id = debat.mulai_debat("Tema utama dan subtema terkait", ["ollama::model-a", "ollama::model-b"], rounds, owner_id=17)
+            row = self.db.execute("SELECT rounds,status,owner_id FROM debat WHERE id=?", (debate_id,)).fetchone()
+            self.assertEqual(row, (str(rounds), "jalan", 17))
+
+    @patch("brain_app.debat.get_db")
+    @patch("brain_app.debat.daftar_otak_tersedia", return_value=["ollama::model-a", "ollama::model-b"])
+    def test_debate_rejects_unsupported_rounds(self, _models, get_db_mock):
+        from brain_app import debat
+        get_db_mock.side_effect = self._fake_db
+        for rounds in (0, 4, "forever", None):
+            with self.assertRaises(ValueError):
+                debat.mulai_debat("Topik", ["ollama::model-a", "ollama::model-b"], rounds, owner_id=17)
+
+    @patch("brain_app.debat.get_db")
+    @patch("brain_app.debat.daftar_otak_tersedia", return_value=["ollama::model-a", "ollama::model-b"])
+    @patch("brain_app.debat.threading.Thread.start")
+    def test_stop_request_is_persisted_for_owner(self, _start, _models, get_db_mock):
+        from brain_app import debat
+        get_db_mock.side_effect = self._fake_db
+        debate_id = debat.mulai_debat("Topik stop", ["ollama::model-a", "ollama::model-b"], "unlimited", owner_id=23)
+        result = debat.hentikan_debat(debate_id, owner_id=23)
+        self.assertTrue(result["ok"])
+        self.assertEqual(self.db.execute("SELECT stop_requested FROM debat WHERE id=?", (debate_id,)).fetchone()[0], 1)
+        self.assertFalse(debat.hentikan_debat(debate_id, owner_id=99)["ok"])
+
+    @patch("brain_app.debat.get_db")
+    @patch("brain_app.debat.daftar_otak_tersedia", return_value=["ollama::model-a", "ollama::model-b"])
+    @patch("brain_app.debat.threading.Thread.start")
+    def test_transcript_is_saved_incrementally(self, _start, _models, get_db_mock):
+        from brain_app import debat
+        get_db_mock.side_effect = self._fake_db
+        debate_id = debat.mulai_debat("Topik transkrip", ["ollama::model-a", "ollama::model-b"], 1, owner_id=31)
+        debat._tambah_transkrip(debate_id, {"nama": "ollama:model-a", "ronde": 1, "teks": "Argumen uji", "status": "ok"})
+        transcript = json.loads(self.db.execute("SELECT transkrip FROM debat WHERE id=?", (debate_id,)).fetchone()[0])
+        self.assertEqual(len(transcript), 1)
+        self.assertEqual(transcript[0]["teks"], "Argumen uji")
+
+
 class RestrictedCliTests(SimpleTestCase):
     def test_blocks_shell_operators(self):
         with patch("brain_app.skills.CLI_MODE", "restricted"):
