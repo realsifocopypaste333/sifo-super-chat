@@ -340,6 +340,15 @@ else
   [ -x /usr/local/bin/ollama ] && OLLAMA_BIN="/usr/local/bin/ollama"
   [ -n "$OLLAMA_BIN" ] || OLLAMA_BIN="$(command -v ollama 2>/dev/null || true)"
 fi
+# Every installed service uses this single canonical executable path. If an
+# existing install only provides /usr/bin/ollama, add a safe local symlink.
+if [ ! -x /usr/local/bin/ollama ] && [ -x /usr/bin/ollama ]; then
+  if $SUDO test -e /usr/local/bin/ollama || $SUDO test -L /usr/local/bin/ollama; then
+    $SUDO mv /usr/local/bin/ollama "/usr/local/bin/ollama.backup.$(date +%Y%m%d-%H%M%S)"
+  fi
+  $SUDO ln -s /usr/bin/ollama /usr/local/bin/ollama
+fi
+if [ -x /usr/local/bin/ollama ]; then OLLAMA_BIN="/usr/local/bin/ollama"; fi
 if [ -z "$OLLAMA_BIN" ] || [ ! -x "$OLLAMA_BIN" ]; then
   error "Binary Ollama tidak ditemukan setelah pemilihan runtime." "Ollama binary was not found after runtime selection."
   exit 1
