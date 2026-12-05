@@ -655,6 +655,7 @@ printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━�
       --exclude='lib/ollama/libggml-hip*' \
       --exclude='lib/ollama/libggml-rocm*' \
       --exclude='lib/ollama/libggml-mlx*' \
+      --exclude='lib/ollama/cpu*' \\
       --exclude='lib/ollama/libggml-cpu*' \
       --exclude='lib/ollama/libcublas*' \
       --exclude='lib/ollama/libcudart*' \
@@ -673,7 +674,7 @@ printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━�
       if [ -d "$BACKEND_DIR" ]; then
         while IFS= read -r -d '' BACKEND_FILE; do
           case "$(basename "$BACKEND_FILE")" in
-            cuda*|rocm*|mlx*|libggml-cuda*|libggml-hip*|libggml-rocm*|libggml-mlx*|libggml-cpu*|libcublas*|libcudart*|libnvrtc*|libnvJitLink*|libnvidia*|libamdhip64*|libhsa-runtime64*|libroc*|libhip*)
+            cuda*|rocm*|mlx*|cpu*|libggml-cuda*|libggml-hip*|libggml-rocm*|libggml-mlx*|libggml-cpu*|libcublas*|libcudart*|libnvrtc*|libnvJitLink*|libnvidia*|libamdhip64*|libhsa-runtime64*|libroc*|libhip*)
               $SUDO rm -rf -- "$BACKEND_FILE" ;;
           esac
         done < <(find "$BACKEND_DIR" -mindepth 1 -print0)
