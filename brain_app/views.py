@@ -23,7 +23,7 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
-from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, status_custom_provider, uji_custom_provider, force_ollama_vulkan, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
+from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, status_custom_provider, uji_custom_provider, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
 from . import skills as skill_engine
 from . import media as media_engine
@@ -149,7 +149,7 @@ def _require_full_vulkan_gpu(result):
     # Only local Ollama inference is subject to local Vulkan/VRAM verification.
     # Cloud and custom providers stay available and are not falsely reported as CPU.
     provider, _model = konfig_aktif()
-    if not force_ollama_vulkan() or provider != "ollama":
+    if not force_ollama_vulkan() or not provider_uses_local_ollama(provider):
         return None
     # The service checks the active chat model immediately after inference,
     # before self-learning can load a different Ollama model.
