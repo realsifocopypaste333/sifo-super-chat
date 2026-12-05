@@ -241,10 +241,27 @@ case "$OLLAMA_ACTION" in
     # Keep the archive outside the temporary workspace so an interrupted
     # download survives installer exit and can be resumed on the next run.
     # GNU Wget retries transient failures and -c resumes using HTTP Range.
-    if ! $SUDO wget --continue --tries=0 --timeout=30 --read-timeout=60 --waitretry=5 --progress=bar:force:noscroll --directory-prefix="$OLLAMA_CACHE_DIR" https://ollama.com/download/ollama-linux-amd64.tar.zst; then
+    if ! $SUDO wget --continue --tries=0 --timeout=30 --read-timeout=60 --waitretry=5 --progress=bar:force:noscroll --directory-prefix="$OLLAMA_CACHE_DIR" https://github.com/ollama/ollama/releases/latest/download/ollama-linux-amd64.tar.zst; then
       error "Unduhan arsip Ollama gagal. Berkas parsial dipertahankan di %s; jalankan installer lagi untuk melanjutkan." "Ollama archive download failed. The partial file is preserved at %s; run the installer again to resume." "$OLLAMA_ARCHIVE"
       exit 1
     fi
+    # Verify against the checksum published alongside this exact official GitHub release asset.
+    if ! $SUDO wget --continue --tries=0 --timeout=30 --read-timeout=60 --waitretry=5 --directory-prefix="$OLLAMA_CACHE_DIR" https://github.com/ollama/ollama/releases/latest/download/sha256sum.txt; then
+      error "Gagal mengunduh checksum resmi Ollama dari GitHub." "Could not download the official Ollama checksum from GitHub."
+      exit 1
+    fi
+    OLLAMA_EXPECTED_SHA="$(awk '$NF == "ollama-linux-amd64.tar.zst" {print $1; exit}' "$OLLAMA_CACHE_DIR/sha256sum.txt")"
+    if [ -z "$OLLAMA_EXPECTED_SHA" ]; then
+      error "Checksum ollama-linux-amd64.tar.zst tidak ditemukan pada sha256sum.txt resmi." "Checksum for ollama-linux-amd64.tar.zst was not found in the official sha256sum.txt."
+      exit 1
+    fi
+    OLLAMA_ACTUAL_SHA="$(sha256sum "$OLLAMA_ARCHIVE" | awk '{print $1}')"
+    if [ "$OLLAMA_ACTUAL_SHA" != "$OLLAMA_EXPECTED_SHA" ]; then
+      error "SHA256 arsip Ollama tidak cocok. Arsip cache dihapus agar unduhan bersih dapat diulang." "Ollama archive SHA256 mismatch. The cached archive is removed so a clean download can be retried."
+      $SUDO rm -f "$OLLAMA_ARCHIVE"
+      exit 1
+    fi
+    success "SHA256 arsip resmi Ollama cocok." "Official Ollama archive SHA256 verified."
     if ! tar --zstd -tf "$OLLAMA_ARCHIVE" >/dev/null; then
       error "Arsip Ollama tidak valid atau zstd tidak dapat membacanya. Cache parsial/rusak dihapus agar unduhan berikutnya dimulai dengan aman." "The Ollama archive is invalid or cannot be read by zstd. The invalid cache is removed so the next download can restart safely."
       $SUDO rm -f "$OLLAMA_ARCHIVE"
@@ -259,7 +276,7 @@ case "$OLLAMA_ACTION" in
       error "Binary bin/ollama tidak ditemukan di arsip resmi." "The official archive does not contain bin/ollama."
       exit 1
     fi
-    if ! grep -Eq '(^|/)lib/ollama/vulkan/libggml-vulkan\\.so([.0-9]*)?$' "$OLLAMA_TMP/archive.list"; then
+    if ! grep -Eq '(^|/)lib/ollama/vulkan/libggml-vulkan\.so([.0-9]*)?$' "$OLLAMA_TMP/archive.list"; then
       error "Arsip resmi tidak menyediakan runner Vulkan di lib/ollama/vulkan." "The official archive does not contain the Vulkan runner under lib/ollama/vulkan."
       exit 1
     fi
@@ -395,7 +412,11 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
-  success "Pengaturan backend Ollama SIFO diterapkan. Override systemd lainnya tetap dipertahankan." "SIFO Ollama backend settings applied. Other systemd overrides were preserved."
+  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_LLM_LIBRARY=vulkan'; then
+    error "OLLAMA_LLM_LIBRARY=vulkan tidak aktif pada layanan Ollama; instalasi dihentikan." "OLLAMA_LLM_LIBRARY=vulkan is not active in the Ollama service; installation is aborted."
+    exit 1
+  fi
+  success "Layanan Ollama berjalan dengan pemilihan library Vulkan dipaksa." "Ollama service is running with Vulkan library selection forced."
 else
   error "Layanan systemd Ollama tidak ditemukan. Mode Vulkan ketat tidak dapat diterapkan." "The Ollama systemd service was not detected. Strict Vulkan mode cannot be applied."
   exit 1
