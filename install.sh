@@ -162,7 +162,7 @@ stop_if_active() {
 }
 if command -v systemctl >/dev/null 2>&1; then
   info "Menonaktifkan sementara seluruh layanan SIFO dan runtime pendamping sebelum instalasi." "Stopping all SIFO and companion runtime services before installation."
-  for unit in sifo-super-chat.service sifo-litellm.service litellm.service ollama.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service; do
+  for unit in sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service ollama.service; do
     stop_if_active "$unit" system
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
@@ -848,6 +848,12 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
   fi
 fi
 
+# Remove the obsolete system-wide launcher created by older SIFO installers.
+LEGACY_DESKTOP="/usr/share/applications/sifo-super-chat.desktop"
+if $SUDO test -f "$LEGACY_DESKTOP"; then
+  $SUDO cp -a "$LEGACY_DESKTOP" "$LEGACY_DESKTOP.backup.$(date +%Y%m%d-%H%M%S)"
+  $SUDO rm -f "$LEGACY_DESKTOP"
+fi
 # Install two freedesktop menu launchers for the actual desktop user.
 if [ -f "$DIR/sifo-desktop.sh" ]; then
   APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
