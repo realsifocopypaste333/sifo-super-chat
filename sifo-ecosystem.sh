@@ -247,20 +247,18 @@ install_one() {
       local project_dir unit_dir unit_file
       project_dir="$(sifo_root)" || { say "Repo SIFO atau deploy/litellm_config.yaml tidak ditemukan. Jalankan dari clone atau atur SIFO_ROOT."; return 1; }
       [[ -f "$project_dir/deploy/litellm_config.yaml" ]] || return 1
-      say "Akan memasang LiteLLM ke venv SIFO dan membuat user service litellm.service memakai config existing."
-      say "Tidak mengubah deploy/litellm_config.yaml. Lanjut? [y/N]"
-      read -r answer
-      [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
+      say "Memasang LiteLLM ke venv SIFO dan membuat user service litellm.service memakai config existing."
+      say "deploy/litellm_config.yaml tidak akan diubah."
       if [[ ! -x "$project_dir/venv/bin/python" ]]; then
-        python3 -m venv "$project_dir/venv"
+        run_as_user python3 -m venv "$project_dir/venv"
       fi
       if [[ ! -x "$project_dir/venv/bin/litellm" ]]; then
-        "$project_dir/venv/bin/python" -m pip install 'litellm[proxy]'
+        run_as_user "$project_dir/venv/bin/python" -m pip install 'litellm[proxy]'
       fi
       unit_dir="$USER_HOME/.config/systemd/user"
-      mkdir -p "$unit_dir"
       unit_file="$unit_dir/litellm.service"
-      cat >"$unit_file" <<EOF
+      run_as_user mkdir -p "$unit_dir"
+      run_as_user tee "$unit_file" >/dev/null <<EOF
 [Unit]
 Description=LiteLLM Proxy (SIFO existing config)
 After=network-online.target
