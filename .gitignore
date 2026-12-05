@@ -42,3 +42,7 @@ install.sh.backup
 # SQLite shared-memory files use a random suffix before -shm/-wal
 vaults/core-brain/.brain.sqlite3.*-shm
 vaults/core-brain/.brain.sqlite3.*-wal
+
+# Node.js frontend dependencies and generated Vite build
+frontend/node_modules/
+brain_app/static/brain_app/frontend/
