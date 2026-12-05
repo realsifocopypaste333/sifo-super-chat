@@ -138,6 +138,26 @@ else
   info "Mode pemeliharaan dipilih. Virtualenv dan data yang ada akan dipertahankan." "Maintenance mode selected. Existing virtualenv and data will be preserved."
 fi
 
+# Stop all SIFO/Ollama application services before changing packages or files.
+# Scope is limited to known application units; unrelated system services stay up.
+if command -v systemctl >/dev/null 2>&1; then
+  info "Menghentikan seluruh layanan SIFO, LiteLLM, dan Ollama sebelum instalasi..." "Stopping all SIFO, LiteLLM, and Ollama services before installation..."
+  for unit in sifo-super-chat.service sifo-litellm.service litellm.service ollama.service; do
+    $SUDO systemctl stop "$unit" 2>/dev/null || true
+  done
+  for unit in sifo-super-chat.service sifo-litellm.service litellm.service ollama.service; do
+    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+      $SUDO systemctl kill --kill-who=all --signal=SIGTERM "$unit" 2>/dev/null || true
+      $SUDO systemctl stop "$unit" 2>/dev/null || true
+    fi
+    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+      error "Layanan %s masih aktif; instalasi dibatalkan." "Service %s is still active; installation is aborted." "$unit"
+      exit 1
+    fi
+  done
+  success "Semua layanan aplikasi yang terkait sudah berhenti." "All related application services have stopped."
+fi
+
 # Ollama runtime has its own explicit consent gate, independent of SIFO reinstall.
 # "Install latest Vulkan-only" downloads the generic Linux archive directly.
 # Never invoke ollama.com/install.sh: it auto-detects AMD and downloads ROCm.
@@ -230,15 +250,26 @@ case "$OLLAMA_ACTION" in
       $SUDO rm -f "$OLLAMA_ARCHIVE"
       exit 1
     fi
-    # Install the generic Ollama userspace while extracting ONLY Vulkan and
-    # CPU-independent shared assets. Explicitly exclude NVIDIA/CUDA, ROCm/HIP,
-    # and MLX payloads even if a future upstream archive starts bundling them.
-    # The model store (~/.ollama or OLLAMA_MODELS) is never inside this prefix.
+    # Install the official standard Linux AMD64 archive as published.
+    # The archive may include CPU runner files; they are not selected because
+    # OLLAMA_LLM_LIBRARY=vulkan is forced in the systemd drop-in below.
+    # Keep the upstream filename unchanged and never fetch ROCm or MLX archives.
     $SUDO tar --zstd -tf "$OLLAMA_ARCHIVE" > "$OLLAMA_TMP/archive.list"
-    if ! grep -Eq '(^|/)libggml-vulkan\.so([.0-9]*)?$' "$OLLAMA_TMP/archive.list"; then
-      error "Arsip Ollama tidak menyediakan Vulkan runner libggml-vulkan.so." "The Ollama archive does not provide the Vulkan runner libggml-vulkan.so."
+    if ! grep -Eq '(^|/)bin/ollama$' "$OLLAMA_TMP/archive.list"; then
+      error "Binary bin/ollama tidak ditemukan di arsip resmi." "The official archive does not contain bin/ollama."
       exit 1
     fi
+    if ! grep -Eq '(^|/)lib/ollama/vulkan/libggml-vulkan\\.so([.0-9]*)?$' "$OLLAMA_TMP/archive.list"; then
+      error "Arsip resmi tidak menyediakan runner Vulkan di lib/ollama/vulkan." "The official archive does not contain the Vulkan runner under lib/ollama/vulkan."
+      exit 1
+    fi
+    info "Memasang arsip resmi ke /usr. Runner CPU bawaan tidak dipilih; library Vulkan dipaksa." "Installing the official archive into /usr. Bundled CPU runners are not selected; the Vulkan library is forced."
+    $SUDO tar --zstd -xf "$OLLAMA_ARCHIVE" -C /usr --no-same-owner
+    if [ ! -x /usr/bin/ollama ] || [ ! -f /usr/lib/ollama/vulkan/libggml-vulkan.so ]; then
+      error "Ekstraksi tidak lengkap: binary Ollama atau runner Vulkan tidak ditemukan." "Extraction incomplete: Ollama binary or Vulkan runner was not found."
+      exit 1
+    fi
+    $SUDO chmod 0755 /usr/bin/ollama
     if ! getent group ollama >/dev/null 2>&1; then $SUDO groupadd --system ollama; fi
     if ! id ollama >/dev/null 2>&1; then
       $SUDO useradd --system --create-home --home-dir /usr/share/ollama --shell /usr/sbin/nologin --gid ollama ollama
@@ -338,6 +369,8 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     "$GPU_GROUP_DIRECTIVE" \
     'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
     'Environment="OLLAMA_ORIGINS=*"' \
+    'ExecStart=' \
+    'ExecStart=/usr/bin/ollama serve' \
     'Environment="OLLAMA_VULKAN=1"' \
     'UnsetEnvironment=CUDA_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES HIP_VISIBLE_DEVICES' \
     'Environment="OLLAMA_LLM_LIBRARY=vulkan"' \
