@@ -890,6 +890,27 @@ function renderMarkdownArticle(container,raw){
  if(first){first.classList.add('article-section-title');container.classList.add('has-article-title')}
 }
 function addMessage(text,role,fileName){$('welcome')?.remove();const row=document.createElement('div');row.className='msg-row '+role;const bubble=document.createElement('div');bubble.className='bubble';if(fileName){const tag=document.createElement('span');tag.className='file-tag';tag.textContent='＋ '+fileName;bubble.append(tag)}const c=document.createElement('div');c.className='message-content';if(role==='ai')renderMarkdownArticle(c,text);else c.textContent=String(text??'');bubble.append(c);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.append(bubble,meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c}}
+function extractSpeechText(content){
+ if(!content)return '';
+ const root=content.cloneNode(true);
+ root.querySelectorAll('.article-toc,script,style,button,[aria-hidden="true"]').forEach(node=>node.remove());
+ const read=node=>{
+  if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||'';
+  if(node.nodeType!==Node.ELEMENT_NODE)return '';
+  const tag=node.tagName;
+  if(['SCRIPT','STYLE','NOSCRIPT','BUTTON'].includes(tag)||node.getAttribute('aria-hidden')==='true')return '';
+  if(tag==='BR')return '\\n';
+  if(tag==='UL'||tag==='OL'){
+   return Array.from(node.children).filter(x=>x.tagName==='LI').map((li,i)=>(tag==='OL'?(i+1)+'. ':'• ')+read(li)).join('\\n')+'\\n\\n';
+  }
+  if(tag==='TABLE'){
+   return Array.from(node.querySelectorAll('tr')).map(tr=>Array.from(tr.children).map(cell=>read(cell).trim()).filter(Boolean).join('; ')).filter(Boolean).join('\\n')+'\\n\\n';
+  }
+  const value=Array.from(node.childNodes).map(read).join('');
+  return /^(P|H[1-6]|BLOCKQUOTE|PRE|DIV|SECTION|ARTICLE)$/.test(tag)?value+'\\n\\n':value;
+ };
+ return read(root).replace(/\\u00a0/g,' ').replace(/[ \\t]+/g,' ').replace(/ *\\n */g,'\\n').replace(/\\n{3,}/g,'\\n\\n').trim();
+}
 function renderChatHistory(items){
  const root=$('chat-history-list');if(!root)return;root.replaceChildren();
  if(!items.length){const empty=document.createElement('div');empty.className='chat-history-empty';empty.textContent='Belum ada percakapan tersimpan.';root.append(empty);return}
@@ -925,7 +946,8 @@ async function openChatConversation(id){
    const role=item.role==='assistant'?'ai':'user';const msg=addMessage(item.content,role,item.attachment_name||'');
    history.push({role:item.role,content:item.content});
    if(item.role==='assistant'){
-    $('subtitle-text').value=String(item.content);renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;activeSubtitle=String(item.content);
+    const speechText=extractSpeechText(msg.content);
+    $('subtitle-text').value=speechText;renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=!speechText;activeSubtitle=speechText;
    }
   });
   $('chat-title').textContent=d.title||'Percakapan';$('msg-input').value='';tokenUsage={prompt:0,output:0};updateTokenMeter();await refreshChatHistory();status('Riwayat percakapan dibuka.');
@@ -954,7 +976,7 @@ async function send(){
  try{
   const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
-  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));$('subtitle-text').value=String(answer);activeSubtitle=String(answer);renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;
+  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));const speechText=extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=!speechText;
 await refreshChatHistory();status('Selesai · Ollama Vulkan');
  }catch(e){
   pending.content.textContent='Gagal: '+e.message;
@@ -1314,7 +1336,8 @@ function stopKaraokePlayback(resetDisplay=true){
  if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('subtitle-live-state').textContent='Stopped'}
 }
 async function playKaraoke(text,content){
- const cleanText=String(text||'').trim();
+ const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
+ const cleanText=String(fromRenderedChat||text||'').trim();
  if(!cleanText){status('Tidak ada teks untuk diputar.');return}
  const requestId=++audioRequestId;
  if(audioNow){audioNow.pause();audioNow=null}
