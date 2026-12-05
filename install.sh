@@ -138,8 +138,8 @@ else
   info "Mode pemeliharaan dipilih. Virtualenv dan data yang ada akan dipertahankan." "Maintenance mode selected. Existing virtualenv and data will be preserved."
 fi
 
-# Stop all SIFO/Ollama application services before changing packages or files.
-# Scope is limited to known application units; unrelated system services stay up.
+# Stop only SIFO-owned application units before changing SIFO files.
+# Existing Ollama and user-scoped LiteLLM services are preserved.
 if command -v systemctl >/dev/null 2>&1; then
   info "Menghentikan hanya layanan inti SIFO yang perlu diperbarui. Ollama dan LiteLLM existing tidak dimatikan." "Stopping only SIFO core services that need updating. Existing Ollama and LiteLLM services remain running."
   for unit in sifo-super-chat.service sifo-litellm.service; do
@@ -152,7 +152,7 @@ if command -v systemctl >/dev/null 2>&1; then
   success "Layanan inti SIFO siap diperbarui; layanan AI existing tidak dihentikan." "SIFO core services are ready for update; existing AI services were not stopped."
 fi
 
-# Ollama runtime has its own explicit consent gate, independent of SIFO reinstall.
+# Existing Ollama is reused automatically; only an explicit --reinstall-ollama replaces its runtime.
 # "Install latest Vulkan-only" downloads the generic Linux archive directly.
 # Never invoke ollama.com/install.sh: it auto-detects AMD and downloads ROCm.
 OLLAMA_ACTION="install-vulkan"
@@ -191,7 +191,7 @@ animate_intro
 # Smart Detection
 echo ""
 step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component detection"
-# --reinstall-all applies only to SIFO. Ollama has a separate consent gate above.
+# --reinstall-all applies only to SIFO. Ollama is reused unless --reinstall-ollama is explicit.
 case "$OLLAMA_ACTION" in
   keep) success "Runtime Ollama yang sudah ada dipakai tanpa perubahan." "Existing Ollama runtime will be reused unchanged." ;;
   install-vulkan) info "Hanya arsip Ollama Linux generik terbaru (Vulkan-capable) yang akan dipasang; ROCm/CUDA tidak diunduh." "Only the latest generic Vulkan-capable Ollama Linux archive will be installed; ROCm/CUDA will not be downloaded." ;;
