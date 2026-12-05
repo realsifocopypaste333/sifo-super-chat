@@ -137,3 +137,82 @@
 /* 160 distinct selectable accent-pair themes, comfortably above the 100-theme request. */
 .palette-section h3{letter-spacing:1.5px!important}
 .color-palette-grid{grid-template-columns:repeat(10,minmax(0,1fr))!important;max-height:320px!important;overflow-y:auto!important}
+
+
+
+/* Distinct global interface skins: color themes and visual language are independent. */
+.app-shell.ui-minimal{background:var(--ui-bg)!important;color:var(--ui-text)}
+.app-shell.ui-minimal .scene-layer,.app-shell.ui-minimal .ambient{display:none}
+.app-shell.ui-minimal .topbar,.app-shell.ui-minimal .sidebar{background:var(--ui-surface)!important;backdrop-filter:none!important;border-color:color-mix(in srgb,var(--ui-text) 10%,transparent)!important;box-shadow:none!important}
+.app-shell.ui-minimal .brand-logo,.app-shell.ui-minimal .nav-icon,.app-shell.ui-minimal .top-icon,.app-shell.ui-minimal .hamburger{box-shadow:none!important;border-color:transparent!important;background:var(--ui-surface-2)!important;border-radius:9px!important}
+.app-shell.ui-minimal .nav-item.active{background:color-mix(in srgb,var(--neon) 10%,var(--ui-surface))!important;box-shadow:inset 3px 0 var(--neon)!important;border-color:transparent!important}
+.app-shell.ui-minimal .legacy-frame-wrap{border:0!important;border-radius:10px!important;box-shadow:none!important;background:var(--ui-bg)!important}
+.app-shell.ui-editorial{background:var(--ui-bg)!important;font-family:Inter,system-ui,sans-serif}
+.app-shell.ui-editorial .scene-layer,.app-shell.ui-editorial .ambient{display:none}
+.app-shell.ui-editorial .topbar,.app-shell.ui-editorial .sidebar{background:var(--ui-surface)!important;backdrop-filter:none!important;box-shadow:none!important;border-color:color-mix(in srgb,var(--ui-text) 13%,transparent)!important}
+.app-shell.ui-editorial .brand strong,.app-shell.ui-editorial .workspace-heading h1{font-family:Georgia,serif!important;letter-spacing:-.04em!important}
+.app-shell.ui-editorial .brand-logo{border:0!important;border-radius:4px!important;box-shadow:none!important;background:var(--ui-surface-2)!important}
+.app-shell.ui-editorial .nav-item,.app-shell.ui-editorial .top-icon,.app-shell.ui-editorial .hamburger{border-radius:4px!important;box-shadow:none!important}
+.app-shell.ui-editorial .nav-item.active{background:color-mix(in srgb,var(--neon) 9%,var(--ui-surface))!important;box-shadow:none!important;border-color:transparent!important}
+.app-shell.ui-editorial .legacy-frame-wrap{border:0!important;border-radius:4px!important;box-shadow:none!important}
+.app-shell.ui-material .scene-layer,.app-shell.ui-material .ambient{display:none}
+.app-shell.ui-material .topbar,.app-shell.ui-material .sidebar{background:var(--ui-surface)!important;backdrop-filter:none!important;box-shadow:0 3px 14px #0002!important;border-color:transparent!important}
+.app-shell.ui-material .brand-logo,.app-shell.ui-material .nav-icon,.app-shell.ui-material .top-icon,.app-shell.ui-material .hamburger{border:0!important;border-radius:13px!important;box-shadow:0 3px 9px #0002!important;background:var(--ui-surface-2)!important}
+.app-shell.ui-material .nav-item,.app-shell.ui-material .legacy-frame-wrap{border-radius:18px!important}
+.app-shell.ui-material .nav-item.active{background:color-mix(in srgb,var(--neon) 14%,var(--ui-surface))!important;box-shadow:none!important;border:0!important}
+.app-shell.ui-material .legacy-frame-wrap{border:0!important;box-shadow:0 8px 28px #0002!important}
+.app-shell.ui-glass{background:radial-gradient(ellipse at 75% 12%,color-mix(in srgb,var(--neon) 18%,transparent),transparent 44%),linear-gradient(145deg,var(--ui-bg),var(--ui-surface))!important}
+.app-shell.ui-glass .topbar,.app-shell.ui-glass .sidebar,.app-shell.ui-glass .legacy-frame-wrap{background:color-mix(in srgb,var(--ui-surface) 72%,transparent)!important;backdrop-filter:blur(24px) saturate(145%)!important;border-color:color-mix(in srgb,var(--ui-text) 16%,transparent)!important}
+.app-shell.ui-glass .brand-logo,.app-shell.ui-glass .nav-icon,.app-shell.ui-glass .top-icon,.app-shell.ui-glass .hamburger{border-color:color-mix(in srgb,var(--ui-text) 16%,transparent)!important;box-shadow:none!important}
+.app-shell.ui-soft{background:var(--ui-bg)!important}
+.app-shell.ui-soft .scene-layer,.app-shell.ui-soft .ambient{display:none}
+.app-shell.ui-soft .topbar,.app-shell.ui-soft .sidebar{background:var(--ui-surface)!important;border:0!important;box-shadow:6px 6px 18px #0002,-5px -5px 16px #ffffff08!important}
+.app-shell.ui-soft .brand-logo,.app-shell.ui-soft .nav-icon,.app-shell.ui-soft .top-icon,.app-shell.ui-soft .hamburger,.app-shell.ui-soft .nav-item{border:0!important;border-radius:16px!important;box-shadow:3px 3px 9px #0002,-3px -3px 9px #ffffff08!important}
+.app-shell.ui-soft .legacy-frame-wrap{border:0!important;border-radius:22px!important;box-shadow:8px 8px 22px #0002,-6px -6px 18px #ffffff08!important}
+.app-shell.ui-brutalist{background:var(--ui-bg)!important}
+.app-shell.ui-brutalist .scene-layer,.app-shell.ui-brutalist .ambient{display:none}
+.app-shell.ui-brutalist .topbar,.app-shell.ui-brutalist .sidebar{background:var(--ui-surface)!important;border:2px solid var(--ui-text)!important;box-shadow:5px 5px 0 var(--neon)!important;backdrop-filter:none!important}
+.app-shell.ui-brutalist .brand-logo,.app-shell.ui-brutalist .nav-icon,.app-shell.ui-brutalist .top-icon,.app-shell.ui-brutalist .hamburger,.app-shell.ui-brutalist .nav-item,.app-shell.ui-brutalist .legacy-frame-wrap{border:2px solid var(--ui-text)!important;border-radius:0!important;box-shadow:3px 3px 0 var(--neon)!important}
+.app-shell.ui-brutalist .nav-item.active{background:var(--neon)!important;color:#111!important;box-shadow:3px 3px 0 var(--ui-text)!important}
+.app-shell.ui-terminal{background:#050b08!important;color:#a8f0b2!important;font-family:ui-monospace,monospace!important}
+.app-shell.ui-terminal .scene-layer,.app-shell.ui-terminal .ambient{display:none}
+.app-shell.ui-terminal .topbar,.app-shell.ui-terminal .sidebar,.app-shell.ui-terminal .legacy-frame-wrap{background:#07130c!important;border:1px solid #285d39!important;box-shadow:none!important;backdrop-filter:none!important}
+.app-shell.ui-terminal .brand-logo,.app-shell.ui-terminal .nav-icon,.app-shell.ui-terminal .top-icon,.app-shell.ui-terminal .hamburger,.app-shell.ui-terminal .nav-item{border:1px solid #285d39!important;border-radius:3px!important;box-shadow:none!important;background:#0a1b10!important}
+.app-shell.ui-terminal .workspace-heading h1,.app-shell.ui-terminal .overline,.app-shell.ui-terminal .nav-item.active{font-family:ui-monospace,monospace!important;color:#8df5a5!important}
+.app-shell.ui-terminal .nav-item.active{background:#102719!important;box-shadow:none!important}
+.app-shell.ui-corporate{background:var(--ui-bg)!important}
+.app-shell.ui-corporate .scene-layer,.app-shell.ui-corporate .ambient{display:none}
+.app-shell.ui-corporate .topbar,.app-shell.ui-corporate .sidebar{background:var(--ui-surface)!important;border-color:color-mix(in srgb,var(--ui-text) 12%,transparent)!important;backdrop-filter:none!important;box-shadow:0 2px 8px #0000000d!important}
+.app-shell.ui-corporate .brand-logo,.app-shell.ui-corporate .nav-icon,.app-shell.ui-corporate .top-icon,.app-shell.ui-corporate .hamburger{border:0!important;border-radius:8px!important;box-shadow:none!important;background:var(--ui-surface-2)!important}
+.app-shell.ui-corporate .nav-item.active{background:color-mix(in srgb,var(--neon) 10%,var(--ui-surface))!important;box-shadow:none!important;border-color:transparent!important}
+.app-shell.ui-corporate .legacy-frame-wrap{border:1px solid color-mix(in srgb,var(--ui-text) 12%,transparent)!important;border-radius:10px!important;box-shadow:0 3px 12px #0000000d!important}
+.app-shell.ui-paper{background:var(--ui-bg)!important;color:var(--ui-text)}
+.app-shell.ui-paper .scene-layer,.app-shell.ui-paper .ambient{display:none}
+.app-shell.ui-paper .topbar,.app-shell.ui-paper .sidebar,.app-shell.ui-paper .legacy-frame-wrap{background:var(--ui-surface)!important;border-color:color-mix(in srgb,var(--ui-text) 14%,transparent)!important;backdrop-filter:none!important;box-shadow:none!important;border-radius:3px!important}
+.app-shell.ui-paper .brand strong,.app-shell.ui-paper .workspace-heading h1{font-family:Georgia,serif!important}
+.app-shell.ui-paper .brand-logo,.app-shell.ui-paper .nav-icon,.app-shell.ui-paper .top-icon,.app-shell.ui-paper .hamburger,.app-shell.ui-paper .nav-item{border-radius:3px!important;box-shadow:none!important}
+.app-shell.ui-neumorphic{background:var(--ui-bg)!important}
+.app-shell.ui-neumorphic .scene-layer,.app-shell.ui-neumorphic .ambient{display:none}
+.app-shell.ui-neumorphic .topbar,.app-shell.ui-neumorphic .sidebar{background:var(--ui-bg)!important;border:0!important;box-shadow:7px 7px 18px #0003,-6px -6px 16px #ffffff0a!important}
+.app-shell.ui-neumorphic .brand-logo,.app-shell.ui-neumorphic .nav-icon,.app-shell.ui-neumorphic .top-icon,.app-shell.ui-neumorphic .hamburger,.app-shell.ui-neumorphic .nav-item{border:0!important;border-radius:14px!important;box-shadow:4px 4px 9px #0003,-4px -4px 9px #ffffff0a!important;background:var(--ui-bg)!important}
+.app-shell.ui-neumorphic .legacy-frame-wrap{border:0!important;box-shadow:8px 8px 20px #0003,-7px -7px 18px #ffffff0a!important;border-radius:16px!important}
+.app-shell.ui-flat{background:var(--ui-bg)!important}
+.app-shell.ui-flat .scene-layer,.app-shell.ui-flat .ambient{display:none}
+.app-shell.ui-flat .topbar,.app-shell.ui-flat .sidebar,.app-shell.ui-flat .legacy-frame-wrap{background:var(--ui-surface)!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;border-radius:0!important}
+.app-shell.ui-flat .brand-logo,.app-shell.ui-flat .nav-icon,.app-shell.ui-flat .top-icon,.app-shell.ui-flat .hamburger,.app-shell.ui-flat .nav-item{border:0!important;border-radius:6px!important;box-shadow:none!important;background:var(--ui-surface-2)!important}
+.app-shell.ui-flat .nav-item.active{background:color-mix(in srgb,var(--neon) 17%,var(--ui-surface))!important;box-shadow:none!important}
+.app-shell.ui-aurora{background:radial-gradient(ellipse at 15% 0%,color-mix(in srgb,var(--neon) 20%,transparent),transparent 40%),radial-gradient(ellipse at 90% 95%,color-mix(in srgb,var(--pink) 17%,transparent),transparent 42%),var(--ui-bg)!important}
+.app-shell.ui-aurora .topbar,.app-shell.ui-aurora .sidebar,.app-shell.ui-aurora .legacy-frame-wrap{background:color-mix(in srgb,var(--ui-surface) 88%,transparent)!important;backdrop-filter:blur(12px)!important;border-color:color-mix(in srgb,var(--neon) 20%,transparent)!important}
+.app-shell.ui-retro{background:var(--ui-bg)!important}
+.app-shell.ui-retro .scene-layer,.app-shell.ui-retro .ambient{display:none}
+.app-shell.ui-retro .topbar,.app-shell.ui-retro .sidebar,.app-shell.ui-retro .legacy-frame-wrap{background:var(--ui-surface)!important;border:2px solid var(--neon)!important;border-radius:2px!important;box-shadow:4px 4px 0 var(--pink)!important;backdrop-filter:none!important}
+.app-shell.ui-retro .brand-logo,.app-shell.ui-retro .nav-icon,.app-shell.ui-retro .top-icon,.app-shell.ui-retro .hamburger,.app-shell.ui-retro .nav-item{border:2px solid var(--neon)!important;border-radius:2px!important;box-shadow:2px 2px 0 var(--pink)!important}
+.app-shell.ui-retro .workspace-heading h1,.app-shell.ui-retro .brand strong{font-family:ui-monospace,monospace!important;text-transform:uppercase!important}
+.app-shell.ui-high-contrast{background:var(--ui-bg)!important}
+.app-shell.ui-high-contrast .scene-layer,.app-shell.ui-high-contrast .ambient{display:none}
+.app-shell.ui-high-contrast .topbar,.app-shell.ui-high-contrast .sidebar,.app-shell.ui-high-contrast .legacy-frame-wrap{background:var(--ui-surface)!important;border:2px solid var(--ui-text)!important;box-shadow:none!important;backdrop-filter:none!important}
+.app-shell.ui-high-contrast .nav-item,.app-shell.ui-high-contrast .top-icon,.app-shell.ui-high-contrast .hamburger{border:1px solid var(--ui-text)!important;box-shadow:none!important}
+.app-shell.ui-high-contrast .nav-item.active{background:var(--neon)!important;color:#000!important;box-shadow:none!important}
+.app-shell.ui-cyberpunk .topbar,.app-shell.ui-cyberpunk .sidebar{background:var(--ui-surface)!important}
+.app-shell.ui-cyberpunk .legacy-frame-wrap{box-shadow:0 20px 65px #0008,0 0 32px color-mix(in srgb,var(--neon) 10%,transparent)!important}
+.app-shell:not(.ui-cyberpunk) .scan-overlay{display:none}
