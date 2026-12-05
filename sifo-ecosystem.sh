@@ -125,7 +125,7 @@ cmd_start() {
   elif port_open 11434; then
     say "OK: Ollama sudah berjalan pada port 11434; tidak disentuh."
   else
-    say "SKIP: Ollama belum berjalan/terpasang. Gunakan: $0 install ollama"
+    say "SKIP: Ollama belum tersedia. Jalankan sudo bash install.sh agar runtime dipasang dengan profil Vulkan-only SIFO."
   fi
 
   if has_user_unit litellm.service; then
@@ -283,7 +283,7 @@ EOF
       ;;
     *)
       say "Komponen tidak dikenal: $component"
-      say "Pilihan: webui | opencode | ollama | litellm | gateway | bridge"
+      say "Pilihan: webui | opencode | litellm | gateway | bridge"
       return 2
       ;;
   esac
@@ -338,7 +338,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh status
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
-  ./sifo-ecosystem.sh install <webui|opencode|ollama|litellm|gateway|bridge>
+  ./sifo-ecosystem.sh install <webui|opencode|litellm|gateway|bridge>
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
 
