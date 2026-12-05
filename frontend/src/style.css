@@ -100,3 +100,22 @@
 .color-palette-grid{grid-template-columns:repeat(10,minmax(0,1fr))!important;max-height:300px!important;gap:5px!important}
 .color-swatch{min-height:25px!important}
 @media(max-width:520px){.color-palette-grid{grid-template-columns:repeat(8,minmax(0,1fr))!important;max-height:240px!important}}
+
+
+/* Header identity redesign: compact SIFO mark, no wide NEURAL wordmark. */
+.topbar{height:58px!important;min-height:58px!important;padding:0 14px!important;gap:12px!important}
+.brand{display:flex!important;align-items:center!important;gap:7px!important;min-width:0!important;width:auto!important;flex:0 0 auto!important}
+.brand-logo{width:29px!important;height:29px!important;flex:0 0 29px!important;border-radius:8px!important;font-size:18px!important;transform:none!important}
+.brand-wordmark{display:flex!important;align-items:center!important;gap:5px!important;white-space:nowrap!important;min-width:0!important}
+.brand-wordmark strong{font:800 15px/1 Rajdhani,system-ui!important;letter-spacing:1.1px!important;color:#eafaff!important}
+.brand-tag{display:inline-grid!important;place-items:center!important;height:15px!important;min-width:18px!important;padding:0 4px!important;border:1px solid var(--neon)!important;border-radius:4px!important;color:var(--neon)!important;font:700 8px/1 Rajdhani!important;letter-spacing:.6px!important}
+.brand small{display:none!important}
+.top-center{margin-left:auto!important;margin-right:auto!important}
+.footer{display:none!important}
+@media(max-width:720px){
+  .topbar{height:52px!important;min-height:52px!important;padding:0 8px!important;gap:7px!important}
+  .brand{gap:5px!important}
+  .brand-logo{width:25px!important;height:25px!important;flex-basis:25px!important;font-size:16px!important}
+  .brand-wordmark strong{font-size:13px!important;letter-spacing:.7px!important}
+  .brand-tag{height:13px!important;min-width:16px!important;font-size:7px!important}
+}
