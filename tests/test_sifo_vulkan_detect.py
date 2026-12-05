@@ -20,6 +20,27 @@ class MesaVulkanDetectionTests(unittest.TestCase):
         result = self.run_with_output("driverName = radv\n")
         self.assertEqual(result["backend"], "vulkan")
         self.assertEqual(result["driver"], "radv")
+        self.assertEqual(result["reason"], "mesa-hardware-driver-detected")
+
+    def test_radv_wins_over_coexisting_llvmpipe(self):
+        result = self.run_with_output("driverName = llvmpipe\ndriverName = radv\n")
+        self.assertEqual(result["backend"], "vulkan")
+        self.assertEqual(result["driver"], "radv")
+
+    def test_amd_driver_list_is_normalized(self):
+        result = self.run_with_output("driverName = llvmpipe\ndriverName = RADV\n")
+        self.assertEqual(result["backend"], "vulkan")
+        self.assertEqual(result["driver"], "radv")
+
+    def test_llvmpipe_alone_is_cpu_not_gpu(self):
+        result = self.run_with_output("driverName = llvmpipe\n")
+        self.assertEqual(result["backend"], "cpu")
+        self.assertEqual(result["reason"], "mesa-software-driver-only")
+
+    def test_lavapipe_alone_is_cpu_not_gpu(self):
+        result = self.run_with_output("driverName = lavapipe\n")
+        self.assertEqual(result["backend"], "cpu")
+        self.assertEqual(result["reason"], "mesa-software-driver-only")
 
     def test_anv_selects_vulkan(self):
         result = self.run_with_output("driverName = anv\n")
@@ -36,7 +57,7 @@ class MesaVulkanDetectionTests(unittest.TestCase):
         self.assertEqual(result["backend"], "cpu")
         self.assertEqual(result["reason"], "non-mesa-or-mixed-vulkan-drivers")
 
-    def test_mixed_mesa_and_vendor_drivers_falls_back_to_cpu(self):
+    def test_mixed_mesa_hardware_and_vendor_driver_falls_back_to_cpu(self):
         result = self.run_with_output("driverName = radv\ndriverName = nvidia\n")
         self.assertEqual(result["backend"], "cpu")
         self.assertEqual(result["reason"], "non-mesa-or-mixed-vulkan-drivers")
