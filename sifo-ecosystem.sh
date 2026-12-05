@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # SIFO ecosystem manager — Debian/GNU/Linux, user-scoped and non-destructive.
-# Existing services/configuration are reused; missing components are never silently installed.
+# Existing services/configuration are reused; missing components require per-component confirmation.
 set -Eeuo pipefail
 
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
@@ -309,51 +309,49 @@ EOF
   esac
 }
 
+component_exists() {
+  case "$1" in
+    agent|hermes-agent) user_has_command hermes ;;
+    webui) has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
+    gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service ;;
+    opencode) user_has_command opencode ;;
+    litellm) has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000 ;;
+    bridge) has_sys_unit hermes-lan-bridge.service ;;
+    *) return 1 ;;
+  esac
+}
+offer_install() {
+  local component="$1" answer=""
+  if component_exists "$component"; then
+    say "KEEP: $component sudah ditemukan; tidak diinstal ulang."
+    return 0
+  fi
+  printf '\nKomponen %s belum ada. Pasang sekarang? [y/N] ' "$component"
+  if ! read -r answer; then answer="n"; fi
+  if [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+    install_one "$component"
+  else
+    say "SKIP: $component dilewati sesuai pilihan."
+  fi
+}
 cmd_auto() {
-  say "=== AUTO SETUP SIFO ECOSYSTEM ==="
-  say "Komponen yang sudah ada dipertahankan; hanya yang belum ada akan dipasang."
-  # Ollama is provisioned by install.sh's Vulkan-only archive and verified profile.
+  say "=== DETEKSI SIFO ECOSYSTEM ==="
+  say "Komponen existing dipertahankan. Komponen yang hilang ditawarkan satu per satu; tidak ada instalasi diam-diam."
   if command -v ollama >/dev/null 2>&1 || has_sys_unit ollama.service || port_open 11434; then
-    say "KEEP: Ollama sudah ditemukan; konfigurasi Vulkan existing dipertahankan."
+    say "KEEP: Ollama ditemukan; runtime dan model tidak diinstal ulang."
   else
-    say "ERROR: Ollama belum tersedia. Jalankan installer utama SIFO untuk pemasangan Vulkan-only."
-    return 1
+    say "Ollama belum ada. Instalasi runtime Vulkan-only ditangani install.sh utama."
   fi
-  # Start SIFO's LiteLLM unit if present, otherwise install from the existing SIFO config.
-  if has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000; then
-    say "KEEP: LiteLLM sudah ditemukan."
-  else
-    install_one litellm
-  fi
-  # Install the standalone Hermes Agent CLI before its optional WebUI and Gateway.
-  if user_has_command hermes; then
-    say "KEEP: Hermes Agent CLI sudah ditemukan."
-  else
-    install_one agent
-  fi
-  # WebUI is an independent optional component; its bootstrap must not be the only way to get Hermes Agent.
-  if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1; then
-    say "KEEP: Hermes WebUI sudah ditemukan."
-  else
-    install_one webui
-  fi
-  if has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service; then
-    say "KEEP: Hermes Gateway sudah ditemukan."
-  elif user_has_command hermes; then
-    install_one gateway
-  else
-    say "SKIP: Hermes CLI belum tersedia setelah pemeriksaan WebUI; gateway akan dipasang saat CLI tersedia."
-  fi
-  if user_has_command opencode; then
-    say "KEEP: OpenCode CLI sudah ditemukan."
-  else
-    install_one opencode
-  fi
-  if has_sys_unit hermes-lan-bridge.service; then
+  offer_install agent
+  offer_install webui
+  offer_install gateway
+  offer_install opencode
+  offer_install litellm
+  if component_exists bridge; then
     systemctl_root enable --now hermes-lan-bridge.service
     say "START: Hermes LAN Bridge existing."
   else
-    say "SKIP: LAN Bridge belum memiliki unit yang aman. Tidak membuka port LAN tanpa autentikasi."
+    say "SKIP: LAN Bridge tidak dibuat otomatis; perlu konfigurasi autentikasi dan jaringan terlebih dahulu."
   fi
   cmd_start
   cmd_status
@@ -368,7 +366,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
 
-Perintah auto mempertahankan komponen existing dan memasang komponen yang hilang.
+Perintah auto mendeteksi komponen existing dan menawarkan instalasi komponen yang hilang satu per satu.
 Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind localhost.
 EOF
 }
@@ -378,10 +376,10 @@ case "${1:-status}" in
   stop) cmd_stop ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
+    say "=== PILIH INSTALASI KOMPONEN ==="
+    say "Setiap komponen ditawarkan sendiri. Jawab y untuk memasang atau N untuk melewati."
     for c in agent webui gateway opencode litellm bridge; do
-      printf '\nInstall %s jika belum ada? [y/N] ' "$c"
-      read -r answer
-      [[ "$answer" =~ ^[Yy]$ ]] && install_one "$c"
+      offer_install "$c"
     done
     ;;
   auto) cmd_auto ;;
