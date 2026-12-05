@@ -217,7 +217,7 @@ if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
   exit 1
 fi
 success "Hardware Vulkan terdeteksi. SIFO hanya akan mengizinkan backend Vulkan." "Hardware Vulkan detected. SIFO will allow only the Vulkan backend."
-info "Konfigurasi Ollama yang sudah ada tidak akan disentuh; Vulkan diterapkan lewat drop-in SIFO terpisah." "Existing Ollama configuration is left untouched; Vulkan is applied through a separate SIFO drop-in."
+info "Konfigurasi lama dipertahankan; drop-in prioritas terakhir memaksa OLLAMA_VULKAN=1." "Existing configuration is preserved; the final-priority drop-in enforces OLLAMA_VULKAN=1."
 OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
 if [ -z "$OLLAMA_BIN" ]; then
   error "Binary Ollama tidak ditemukan. Instalasi lama tidak akan ditimpa." "Ollama binary was not found. An existing installation will not be overwritten."
