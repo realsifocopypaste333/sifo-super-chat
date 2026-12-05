@@ -58,7 +58,7 @@ for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; e
 
 for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
-    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
+    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-all]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-all]"
     say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
     exit 0
   fi
@@ -94,14 +94,18 @@ LC="$SIFO_LANG"
 for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
 SKIP_VOICE_DOWNLOAD=0
 SKIP_OLLAMA_INSTALL=0
+REINSTALL_ALL=0
+REINSTALL_ALL_SET=0
 for arg in "$@"; do
   case "$arg" in
     --lang=id) LC="id" ;;
     --lang=en) LC="en" ;;
     --skip-voice) SKIP_VOICE_DOWNLOAD=1 ;;
     --skip-ollama-install) SKIP_OLLAMA_INSTALL=1 ;;
+    --reinstall-all) REINSTALL_ALL=1; REINSTALL_ALL_SET=1 ;;
+    --keep-existing) REINSTALL_ALL=0; REINSTALL_ALL_SET=1 ;;
     --help|-h)
-      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]"
+      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-all]"
       printf '%s\n' "Choose Bahasa Indonesia or English. All installer messages follow your selection."
       exit 0 ;;
     *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
@@ -116,6 +120,21 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   [ -n "$LNUM" ] || LNUM=1
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
+if [ "$REINSTALL_ALL_SET" -eq 0 ]; then
+  printf '%b\n' "$C_CYAN$C_BOLD  INSTALL MODE / MODE INSTALASI$C_RESET"
+  say "  Ya  = instal ulang seluruh komponen aplikasi SIFO dan buat ulang virtualenv/dependensi Python." "  Yes = reinstall all SIFO application components and recreate the Python virtualenv/dependencies."
+  say "  Tidak = pertahankan virtualenv yang ada dan perbarui dependensi seperlunya." "  No  = keep the existing virtualenv and update dependencies as needed."
+  say "  Data .env, vaults, models, akun/database, serta instalasi Ollama TIDAK dihapus atau dipasang ulang." "  .env, vaults, models, accounts/database, and the Ollama installation will NOT be deleted or reinstalled."
+  prompt "Install ulang semua komponen aplikasi SIFO? [y/N]: " "Reinstall all SIFO application components? [y/N]: "
+  read -r REINSTALL_ANSWER || REINSTALL_ANSWER="n"
+  [[ "$REINSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]] && REINSTALL_ALL=1 || REINSTALL_ALL=0
+fi
+if [ "$REINSTALL_ALL" -eq 1 ]; then
+  success "Mode instal ulang penuh SIFO dipilih. Data pengguna dan Ollama tetap dipertahankan." "Full SIFO application reinstall selected. User data and Ollama will be preserved."
+else
+  info "Mode pemeliharaan dipilih. Virtualenv dan data yang ada akan dipertahankan." "Maintenance mode selected. Existing virtualenv and data will be preserved."
+fi
+
 if [ "$LC" = "id" ]; then
   M_DEPS="Memasang dependensi sistem..."; M_DONE="INSTALASI SELESAI!"
   TAGLINE="RUANG KERJA AI LOKAL  •  INSTALASI AMAN"
@@ -277,14 +296,28 @@ fi
 
 echo ""
 step "05" "Lingkungan Python dan dependensi aplikasi" "Python environment and application dependencies"
-if [ ! -x "venv/bin/python3" ]; then
+if [ "$REINSTALL_ALL" -eq 1 ]; then
+  if [ -d "venv" ]; then
+    VENV_BACKUP="venv.backup.$(date +%Y%m%d-%H%M%S)"
+    mv -- venv "$VENV_BACKUP"
+    success "Virtualenv lama dicadangkan ke %s." "Previous virtualenv backed up to %s." "$VENV_BACKUP"
+  fi
   python3 -m venv venv
 else
-  info "Virtualenv yang sudah ada dipertahankan; dependensinya akan diperbarui." "Existing virtual environment found. It will be preserved and its dependencies updated."
-  python3 -m venv --upgrade venv
+  if [ ! -x "venv/bin/python3" ]; then
+    python3 -m venv venv
+  else
+    info "Virtualenv yang sudah ada dipertahankan; dependensinya akan diperbarui." "Existing virtual environment found. It will be preserved and its dependencies updated."
+    python3 -m venv --upgrade venv
+  fi
 fi
 source venv/bin/activate
-pip install --upgrade pip && pip install -r requirements.txt
+pip install --upgrade pip
+if [ "$REINSTALL_ALL" -eq 1 ]; then
+  pip install --force-reinstall --no-cache-dir -r requirements.txt
+else
+  pip install -r requirements.txt
+fi
 
 # Optional offline voice assets; Whisper small is a large download.
 DL_VOICE="n"
