@@ -298,7 +298,7 @@ def simpan_konfig(provider, model):
         # LiteLLM can intentionally run without a master key on a trusted local setup.
         if provider not in {"litellm", "custom_openai"} and not os.environ.get(info.get("env", "")):
             raise RuntimeError(f"API key untuk provider {info['label']} belum dikonfigurasi.")
-        tersedia = list(info["models"])
+        tersedia = discover_provider_models(provider)
 
     if model not in tersedia:
         raise ValueError(f"Model '{model}' tidak tersedia untuk provider '{provider}'.")
@@ -340,6 +340,62 @@ def ollama_models():
         return []
 
 
+def discover_provider_models(provider):
+    """Return live model IDs when the provider exposes a listing API.
+
+    Listing is best-effort: vendors and self-hosted gateways may disable it,
+    so the bundled catalog remains a compatibility fallback.
+    """
+    if provider not in PROVIDERS:
+        raise ValueError("Provider tidak dikenal.")
+    info = PROVIDERS[provider]
+    fallback = list(info.get("models", []))
+    try:
+        if provider == "ollama":
+            return ollama_models()
+        if provider == "custom_openai":
+            custom = status_custom_provider()
+            return [custom["model"]] if custom["base_url"] and custom["model"] else []
+        if info["type"] == "openai":
+            base_url = info.get("base_url", "").rstrip("/")
+            if not base_url:
+                return fallback
+            key = _api_key(provider)
+            headers = {"Authorization": f"Bearer {key}"} if key else {}
+            response = requests.get(f"{base_url}/models", headers=headers, timeout=(4, 8))
+            response.raise_for_status()
+            entries = response.json().get("data", [])
+            models = sorted({entry["id"] for entry in entries
+                             if isinstance(entry, dict) and isinstance(entry.get("id"), str)
+                             and entry["id"].strip()})
+            return models or fallback
+        if info["type"] == "anthropic":
+            key = _api_key(provider)
+            response = requests.get(
+                "https://api.anthropic.com/v1/models",
+                headers={"x-api-key": key, "anthropic-version": "2023-06-01"},
+                timeout=(4, 8),
+            )
+            response.raise_for_status()
+            models = sorted({entry["id"] for entry in response.json().get("data", [])
+                             if isinstance(entry, dict) and isinstance(entry.get("id"), str)})
+            return models or fallback
+        if info["type"] == "gemini":
+            key = _api_key(provider)
+            response = requests.get(
+                "https://generativelanguage.googleapis.com/v1beta/models",
+                params={"key": key}, timeout=(4, 8),
+            )
+            response.raise_for_status()
+            models = sorted({entry["name"].removeprefix("models/") for entry in response.json().get("models", [])
+                             if isinstance(entry, dict) and isinstance(entry.get("name"), str)
+                             and "generateContent" in entry.get("supportedGenerationMethods", [])})
+            return models or fallback
+    except (requests.RequestException, ValueError, KeyError, TypeError):
+        return fallback
+    return fallback
+
+
 def daftar_provider():
     hasil = []
     for pid, info in PROVIDERS.items():
@@ -354,7 +410,7 @@ def daftar_provider():
             models = ollama_models()
             key_ada = True
         else:
-            models = list(info["models"])
+            models = discover_provider_models(pid)
             key_ada = bool(os.environ.get(info.get("env", "")))
         hasil.append({
             "id": pid, "label": info["label"], "type": info["type"],
