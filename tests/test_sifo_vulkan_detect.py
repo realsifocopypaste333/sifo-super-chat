@@ -37,7 +37,7 @@ class MesaVulkanDetectionTests(unittest.TestCase):
         self.assertEqual(result["reason"], "hardware-vulkan-driver-detected")
 
     def test_intel_vendor_driver_name_with_spaces_selects_vulkan(self):
-        result = self.run_with_output("driverName = Intel open-source Mesa driver\\n")
+        result = self.run_with_output("driverName = Intel open-source Mesa driver\n")
         self.assertEqual(result["backend"], "vulkan")
         self.assertEqual(result["driver"], "Intel open-source Mesa driver")
 
