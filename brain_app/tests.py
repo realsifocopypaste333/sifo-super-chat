@@ -131,6 +131,8 @@ class DebateEngineTests(SimpleTestCase):
             debate_id = debat.mulai_debat("Tema utama dan subtema terkait", ["ollama::model-a", "ollama::model-b"], rounds, owner_id=17)
             db = self._fake_db()
             row = db.execute("SELECT rounds,status,owner_id FROM debat WHERE id=?", (debate_id,)).fetchone()
+            db.execute("UPDATE debat SET status='selesai' WHERE id=?", (debate_id,))
+            db.commit()
             db.close()
             self.assertEqual(row, (str(rounds), "jalan", 17))
 
