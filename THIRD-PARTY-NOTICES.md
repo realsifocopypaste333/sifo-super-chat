@@ -72,6 +72,16 @@ Proyek ini **hanya** mendokumentasikan dan mengorkestrasikan komponen-komponen d
 | 17 | **Model: `en_US-lessac-medium`** (suara Piper) | — | MIT (per rhasspy/piper-voices) | Suara TTS Inggris |
 | 18 | **Model: `Systran/faster-whisper-small`** | — | MIT (bobot Whisper OpenAI, MIT) | Model STT multibahasa |
 | 19 | **Paket distro Linux** (curl, ca-certificates, …) | — | lisensi distro masing-masing | Utilitas sistem via `install.sh` |
+| 20 | **pypdf** | `pypdf>=5.0` | BSD-3-Clause | Ekstraksi dan pembacaan teks PDF |
+| 21 | **Gunicorn** | `gunicorn>=22.0` | MIT | Server aplikasi WSGI untuk Django |
+| 22 | **Express** | 5.1.0 | MIT | Server statis frontend React dan proxy |
+| 23 | **http-proxy-middleware** | 3.0.5 | MIT | Proxy dari server frontend ke backend Django |
+| 24 | **React** | 19.1.0 | MIT | Runtime UI frontend |
+| 25 | **React DOM** | 19.1.0 | MIT | Renderer React untuk browser |
+| 26 | **Three.js** | 0.177.0 | MIT | Adegan 3D dan efek visual opsional |
+| 27 | **Vite** | 6.3.5 | MIT | Tool build dan pengembangan frontend |
+| 28 | **Berkas font Google Fonts** (WOFF2) | rilis upstream saat ini | Lisensi upstream setiap keluarga font; sering OFL-1.1, tetap wajib diverifikasi | Aset font TTS lokal/offline |
+| 29 | **Tabler Icons** | Artwork launcher turunan upstream | MIT | Ikon launcher desktop SIFO; notice dan teks izin dicantumkan di bawah |
 
 ### ⚠️ Catatan dampak lisensi
 
