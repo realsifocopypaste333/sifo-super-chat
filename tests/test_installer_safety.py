@@ -196,7 +196,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('pip install --force-reinstall --no-cache-dir -r requirements.txt', source)
         self.assertIn('VENV_BACKUP="venv.backup.', source)
         self.assertIn(".env, vaults, models, accounts/database", source)
-        self.assertIn("Ollama models and data will NOT be deleted; the runtime will be updated in place", source)
+        self.assertIn("Ollama will not be downloaded or reinstalled", source)
+        self.assertNotIn("updating official Ollama", source)
         self.assertIn('if [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then', source)
         self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
 
@@ -208,6 +209,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn("Ollama is already installed. Reinstall it?", source)
         self.assertIn('if command -v ollama >/dev/null 2>&1; then', source)
         self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
+        self.assertNotIn('sistem_tool.py terapkan --profil', source)
         self.assertIn('GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"', source)
         self.assertNotIn('usermod -aG "$GPU_GROUP"', source)
 
