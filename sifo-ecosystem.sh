@@ -110,8 +110,11 @@ cmd_status() {
     say "  Hermes Agent CLI        TIDAK ADA"
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
-  # OpenCode is optional and never starts as a side effect of INSTALL ALL.
-  say "SKIP: OpenCode Web tidak dijalankan otomatis. Jalankan hanya melalui pilihan khusus OpenCode."
+  if (user_has_command opencode); then
+    if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
+  else
+    say "  OpenCode CLI             TIDAK ADA"
+  fi
 }
 
 start_unit_if_present() {
@@ -174,21 +177,8 @@ cmd_start() {
   fi
 
   start_unit_if_present system hermes-lan-bridge.service
-  if user_has_command opencode; then
-    if opencode_pid; then
-      say "OK: OpenCode Web sudah berjalan (PID terkelola SIFO)."
-    elif port_open "$OPENCODE_PORT"; then
-      say "SKIP: port OpenCode $OPENCODE_PORT sudah dipakai proses lain; tidak disentuh."
-    else
-      local state_dir="$USER_HOME/.local/state/sifo"
-      run_as_user mkdir -p "$state_dir"
-      run_as_user bash -lc 'nohup opencode web --hostname 127.0.0.1 --port "$1" >"$HOME/.local/state/sifo/opencode-web.log" 2>&1 </dev/null & echo $! >"$HOME/.local/state/sifo/opencode-web.pid"' _ "$OPENCODE_PORT"
-      say "START: OpenCode Web di http://127.0.0.1:$OPENCODE_PORT"
-    fi
-  else
-    say "SKIP: OpenCode CLI belum terpasang. Gunakan: $0 install opencode"
-  fi
-}
+  # OpenCode is optional; general ecosystem startup must not launch it.
+  say "SKIP: OpenCode Web tidak dijalankan otomatis. Gunakan perintah khusus jika ingin menjalankannya."}
 
 cmd_stop() {
   # Stop only named systemd units and the exact OpenCode PID recorded by this manager.
