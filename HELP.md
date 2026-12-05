@@ -187,3 +187,35 @@ The default uninstall removes SIFO-owned system services, the SIFO-created LiteL
 Known companion services may be stopped during removal, but third-party unit files and external software are not deleted merely because their names resemble SIFO dependencies. This avoids destroying a user's independently installed Hermes or Ollama setup.
 
 `--purge` creates a protected archive outside the project folder (default `~/sifo-backups`, override with `SIFO_BACKUP_DIR`), verifies it, and only then removes the project directory. The archive excludes `.git`, caches, and Python virtual environments. Keep a separate copy of anything that must be preserved before using purge.
+
+
+## 14. React workspace language and header
+
+The React workspace top bar includes an **ID / EN** selector. Choose **ID** for Bahasa Indonesia or **EN** for English. This changes the workspace interface language, including translated navigation and interface labels. It does not change the spoken voice, speech-recognition language, or automatically translate AI answers. Configure those voice settings separately in Voice Studio.
+
+The header action group is aligned to the right side of the top bar. It contains:
+
+- **ID / EN:** switch the workspace UI language.
+- **Local AI Core:** local workspace status label.
+- **Chat history:** open or close the chat-history area.
+- **Preferences (gear):** open settings and the UI Customizer.
+- **Sign out:** end the current authenticated session.
+
+On narrow screens, the center status text may be hidden so the language and action controls remain accessible.
+
+## 15. UI Customizer / Advanced UI
+
+Open **Preferences** from the gear icon, then open **ADVANCED UI / Customizer**. Available appearance controls include:
+
+- Dark or Light theme and preset color themes.
+- Cyberpunk color palette and primary/secondary accent colors.
+- Compact layout and sidebar width.
+- Navigation module visibility and ordering controls.
+- 3D scene, particle density, glow and perspective grid settings.
+- Glass transparency, scanline intensity and animation/reduced-motion preferences.
+- Workspace font size.
+- Karaoke/TTS font family, font size, weight, panel height, text color and alignment.
+
+Use **Apply Changes** to apply the selected appearance. **Reset Defaults** returns appearance controls to their default values. Preferences are stored in the current browser profile; they are not shared across browsers or synchronized to the Django account.
+
+**Language is separate from voice:** the top-bar ID / EN selector changes the workspace interface. Piper voice profiles and dictation/STT language are configured independently in Voice Studio.
