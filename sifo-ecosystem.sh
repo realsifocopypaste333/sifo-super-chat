@@ -157,7 +157,11 @@ cmd_start() {
   if has_user_unit hermes-webui.service; then
     user_systemctl start hermes-webui.service
   elif d="$(webui_dir 2>/dev/null)"; then
-    run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
+    if user_has_command hermes; then
+      run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
+    else
+      say "SKIP: Hermes WebUI checkout ada, tetapi Hermes Agent CLI belum terpasang. Pilih install agent dahulu."
+    fi
   elif port_open "$WEBUI_PORT"; then
     say "OK: port Hermes WebUI $WEBUI_PORT sudah aktif; tidak menjalankan instance kedua."
   else
@@ -227,6 +231,10 @@ install_one() {
         return 0
       fi
       if d="$(webui_dir 2>/dev/null)"; then say "Hermes WebUI sudah ada di $d; tidak di-clone ulang."; return 0; fi
+      if ! user_has_command hermes; then
+        say "Hermes WebUI dipisah dari Hermes Agent. Pasang Hermes Agent terlebih dahulu: $0 install agent"
+        return 1
+      fi
       command -v git >/dev/null && command -v python3 >/dev/null || { say "Butuh git dan python3."; return 1; }
       [[ ! -e "$WEBUI_DIR" ]] || { say "Path sudah ada tetapi bukan checkout WebUI: $WEBUI_DIR"; return 1; }
       run_as_user git clone https://github.com/nesquena/hermes-webui.git "$WEBUI_DIR"
@@ -303,7 +311,7 @@ EOF
       ;;
     *)
       say "Komponen tidak dikenal: $component"
-      say "Pilihan: webui | opencode | litellm | gateway | bridge"
+      say "Pilihan: agent | webui | gateway | opencode | litellm"
       return 2
       ;;
   esac
@@ -316,7 +324,7 @@ component_exists() {
     gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service ;;
     opencode) user_has_command opencode ;;
     litellm) has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000 ;;
-    bridge) has_sys_unit hermes-lan-bridge.service ;;
+
     *) return 1 ;;
   esac
 }
@@ -347,7 +355,7 @@ cmd_auto() {
   offer_install gateway
   offer_install opencode
   offer_install litellm
-  if component_exists bridge; then
+  if has_sys_unit hermes-lan-bridge.service; then
     systemctl_root enable --now hermes-lan-bridge.service
     say "START: Hermes LAN Bridge existing."
   else
@@ -362,7 +370,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh status
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
-  ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm|bridge>
+  ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
 
@@ -378,7 +386,7 @@ case "${1:-status}" in
   install-menu)
     say "=== PILIH INSTALASI KOMPONEN ==="
     say "Setiap komponen ditawarkan sendiri. Jawab y untuk memasang atau N untuk melewati."
-    for c in agent webui gateway opencode litellm bridge; do
+    for c in agent webui gateway opencode litellm; do
       offer_install "$c"
     done
     ;;
