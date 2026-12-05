@@ -472,6 +472,8 @@ def generate_llm(prompt, json_mode=False):
 
     if tipe == "ollama":
         payload = {"model": model, "prompt": prompt, "stream": False}
+        if force_ollama_vulkan():
+            payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
         if json_mode:
             payload["format"] = "json"
         res = requests.post(f"{OLLAMA_URL}/api/generate", json=payload, timeout=180)
