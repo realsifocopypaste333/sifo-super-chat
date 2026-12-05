@@ -155,7 +155,9 @@ step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component de
 SKIP_OLLAMA="n"
 if command -v ollama >/dev/null 2>&1; then
   SKIP_OLLAMA="y"
-  success "Model dan data Ollama yang sudah terpasang akan dipertahankan; runtime resmi diperbarui di tempat." "Existing Ollama models and data will be preserved; the official runtime will be updated in place."
+  # Reinstalling SIFO must never reinstall an already-working Ollama runtime.
+  SKIP_OLLAMA_INSTALL=1
+  success "Ollama sudah terpasang. Binary, service, model, dan data dipakai apa adanya; tidak ada unduhan atau instalasi ulang Ollama." "Ollama is already installed. Its binary, service, models, and data are reused as-is; Ollama will not be downloaded or reinstalled."
 elif [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
   error "Ollama tidak ditemukan, sedangkan --skip-ollama-install aktif." "Ollama was not found while --skip-ollama-install is enabled."
   exit 2
@@ -168,11 +170,14 @@ $SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl mesa-
 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
-if [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
-  info "Memperbarui Ollama resmi agar runner Vulkan terbaru tersedia; direktori model tidak dihapus." "Updating official Ollama so the current Vulkan runner is installed; the model directory is not removed."
+if command -v ollama >/dev/null 2>&1; then
+  info "Ollama yang sudah ada digunakan tanpa mengunduh, memperbarui, atau memasang ulang runtime." "The existing Ollama installation is reused without downloading, updating, or reinstalling the runtime."
+elif [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
+  info "Ollama belum terpasang. Runtime hanya dipasang untuk instalasi baru." "Ollama is not installed. The runtime is installed only for a fresh setup."
   curl -fsSL https://ollama.com/install.sh | sh
 else
-  warning "Pembaruan Ollama dilewati sesuai opsi. Installer akan gagal jika runner Vulkan tidak tersedia." "Ollama update skipped by option. Installation will fail if the Vulkan runner is unavailable."
+  error "Ollama belum terpasang dan pemasangan otomatis dinonaktifkan." "Ollama is not installed and automatic installation is disabled."
+  exit 1
 fi
 
 echo ""
@@ -208,19 +213,20 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
-  # Force Ollama's Vulkan backend and expose every Vulkan adapter, including iGPU.
-  # An empty GGML_VK_VISIBLE_DEVICES means no device is filtered out.
-  printf '[Service]\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\nEnvironment="OLLAMA_ORIGINS=*"\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_LLM_LIBRARY=vulkan"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\nEnvironment="CUDA_VISIBLE_DEVICES=-1"\nEnvironment="HIP_VISIBLE_DEVICES=-1"\nEnvironment="ROCR_VISIBLE_DEVICES=-1"\nEnvironment="OLLAMA_FLASH_ATTENTION=1"\nEnvironment="OLLAMA_KV_CACHE_TYPE=q4_0"\nEnvironment="OLLAMA_CONTEXT_LENGTH=8192"\nEnvironment="OLLAMA_MAX_LOADED_MODELS=1"\nEnvironment="OLLAMA_NUM_PARALLEL=1"\nEnvironment="OLLAMA_GPU_OVERHEAD=0"\nEnvironment="OLLAMA_KEEP_ALIVE=-1"\nEnvironment="OLLAMA_LOAD_TIMEOUT=5m"\nMemoryHigh=3300M\nMemoryMax=6500M\nMemorySwapMax=6144M\nOOMScoreAdjust=500\n' | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
-  $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
-  # Grant the systemd service user access to DRM render/card nodes for Vulkan.
-  OLLAMA_SERVICE_USER="$(systemctl show -p User --value ollama.service 2>/dev/null || true)"
-  if [ -n "$OLLAMA_SERVICE_USER" ] && id "$OLLAMA_SERVICE_USER" >/dev/null 2>&1; then
-    for GPU_GROUP in render video; do
-      if getent group "$GPU_GROUP" >/dev/null 2>&1; then
-        $SUDO usermod -aG "$GPU_GROUP" "$OLLAMA_SERVICE_USER"
-      fi
-    done
+  # Grant DRM access through systemd without mutating the Ollama account.
+  GPU_GROUPS=""
+  for GPU_GROUP in render video; do
+    if getent group "$GPU_GROUP" >/dev/null 2>&1; then
+      GPU_GROUPS="${GPU_GROUPS:+$GPU_GROUPS }$GPU_GROUP"
+    fi
+  done
+  GPU_GROUP_DIRECTIVE=""
+  if [ -n "$GPU_GROUPS" ]; then
+    GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"
   fi
+  # Vulkan is the required compute backend; expose all Vulkan adapters.
+  printf '[Service]\\n%s\\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\\nEnvironment="OLLAMA_ORIGINS=*"\\nEnvironment="OLLAMA_VULKAN=1"\\nEnvironment="OLLAMA_LLM_LIBRARY=vulkan"\\nEnvironment="OLLAMA_IGPU_ENABLE=1"\\nEnvironment="GGML_VK_VISIBLE_DEVICES="\\nEnvironment="CUDA_VISIBLE_DEVICES=-1"\\nEnvironment="HIP_VISIBLE_DEVICES=-1"\\nEnvironment="ROCR_VISIBLE_DEVICES=-1"\\nEnvironment="OLLAMA_FLASH_ATTENTION=1"\\nEnvironment="OLLAMA_KV_CACHE_TYPE=q4_0"\\nEnvironment="OLLAMA_CONTEXT_LENGTH=8192"\\nEnvironment="OLLAMA_MAX_LOADED_MODELS=1"\\nEnvironment="OLLAMA_NUM_PARALLEL=1"\\nEnvironment="OLLAMA_GPU_OVERHEAD=0"\\nEnvironment="OLLAMA_KEEP_ALIVE=-1"\\nEnvironment="OLLAMA_LOAD_TIMEOUT=5m"\\nMemoryHigh=3300M\\nMemoryMax=6500M\\nMemorySwapMax=6144M\\nOOMScoreAdjust=500\\n' "$GPU_GROUP_DIRECTIVE" | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+  $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
   success "Pengaturan backend Ollama SIFO diterapkan. Override systemd lainnya tetap dipertahankan." "SIFO Ollama backend settings applied. Other systemd overrides were preserved."
