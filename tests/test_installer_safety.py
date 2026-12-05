@@ -76,6 +76,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("tar -czf", source)
         self.assertIn("90-sifo-backend.conf", source)
         self.assertIn("zz-sifo-vulkan.conf", source)
+        self.assertIn("override.conf", source)
         self.assertLess(source.index("tar -czf"), source.index('rm -rf -- "$DIR"'))
 
     def test_system_shutdown_helper_is_allowlisted_and_escalates_stuck_units(self):
@@ -212,7 +213,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
         self.assertNotIn('sistem_tool.py terapkan --profil', source)
         self.assertIn('GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"', source)
-        self.assertIn('OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"', source)
+        self.assertIn('OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/override.conf"', source)
+        self.assertIn('OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"', source)
         self.assertIn('OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"', source)
         self.assertNotIn('usermod -aG "$GPU_GROUP"', source)
 
