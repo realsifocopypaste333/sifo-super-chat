@@ -293,7 +293,7 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 | `SIFO_TRUST_PROXY_HTTPS` | Set `1` only behind a trusted proxy that overwrites `X-Forwarded-Proto` |
 | `OLLAMA_URL`, `EMBED_MODEL` | Ollama address / embedding model |
 
-**In-UI settings**: the model dropdown switches the globally active provider/model; the top language selector chooses the language used for voice dictation and karaoke TTS (it does not translate the interface); the theme button switches dark/light. Theme, accent, density, sidebar and motion preferences persist in the current browser. The interface copy is primarily Indonesian; a complete EN/ID interface translation is not implemented.
+**In-UI settings**: the model dropdown switches the globally active provider/model. The ID / EN selector in the top bar switches the React workspace interface language between Indonesian and English; it is separate from the voice/dictation language configured in Voice Studio. The top bar also contains the local-core status label, chat-history access, Preferences/Customizer access, and sign-out. The Customizer controls theme, accent palette, layout density, sidebar width, module visibility, motion/3D effects, typography, and karaoke/TTS text appearance. Preferences are saved in the current browser profile.
 
 ## 8. Usage guide / Panduan penggunaan
 
@@ -589,7 +589,7 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 | `DJANGO_ALLOWED_HOSTS` | Daftar host dipisahkan koma (default localhost) |
 | `OLLAMA_URL`, `EMBED_MODEL` | Alamat Ollama / model embedding |
 
-**Pengaturan di UI**: dropdown model mengubah provider/model aktif secara global; dropdown bahasa atas memilih bahasa dikte dan TTS karaoke (bukan bahasa antarmuka); tombol tema mengubah mode gelap/terang. Tema, aksen, kepadatan, sidebar, dan preferensi motion tersimpan di browser ini. Antarmuka saat ini terutama berbahasa Indonesia; terjemahan EN/ID penuh belum tersedia.
+**Pengaturan di UI**: dropdown model mengubah provider/model aktif secara global. Pemilih ID / EN pada top bar mengganti bahasa antarmuka workspace React antara Bahasa Indonesia dan English; pengaturan ini terpisah dari bahasa suara/dikte yang diatur melalui Voice Studio. Top bar juga menyediakan status Local AI Core, akses riwayat chat, akses Preferences/Customizer, dan tombol keluar. Customizer mengatur tema, palet aksen, kepadatan layout, lebar sidebar, visibilitas modul, efek gerak/3D, tipografi, serta tampilan teks karaoke/TTS. Preferensi tersimpan pada profil browser saat ini.
 
 ## 8. Panduan penggunaan
 
@@ -766,3 +766,34 @@ Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). Hanya **sa
 5. Klik **Simpan & aktifkan API**, lalu **Tes koneksi**. Tes mengirim satu prompt sangat singkat ke model yang dipilih.
 
 API key disimpan di file `.env` dengan izin `0600`; endpoint GET tidak pernah mengembalikan key. Gunakan HTTPS untuk endpoint publik. HTTP hanya diizinkan untuk localhost atau alamat IP private/loopback. Endpoint harus mendukung `POST /chat/completions`; protokol native yang tidak kompatibel dengan OpenAI tidak otomatis didukung oleh konfigurasi custom ini. Provider bawaan Anthropic dan Gemini tetap menggunakan adapter native masing-masing.
+
+
+## 26. React Workspace: language, header and appearance
+
+The React workspace provides a visible **ID / EN** language switch in the top bar. Select **ID** for Bahasa Indonesia or **EN** for English. The selection changes translated workspace navigation, labels, controls and interface copy; it does not change the language spoken by Piper or the language used for speech recognition. Configure voice language separately in Voice Studio / available voice profiles.
+
+The top bar groups the workspace identity and status separately from its action controls. The action group contains the language switch, local-core status, chat-history access, Preferences/Customizer access and sign-out. The action group is aligned to the right edge of the header, while the workspace status occupies the remaining center space. On narrow screens, the status label may be hidden to preserve room for the controls.
+
+### Customize the workspace
+
+Open **Preferences** (gear icon) and use **ADVANCED UI / Customizer** to configure the workspace:
+
+- **Theme and colors:** dark/light appearance, preset themes and the available cyberpunk color palette.
+- **Layout:** compact workspace and sidebar width; hide/show available navigation modules and reorder navigation items where supported.
+- **Visual effects:** 3D scene/particles, glow, perspective grid, glass transparency, scanlines and animation/reduced-motion behavior.
+- **Typography:** workspace font size and karaoke/TTS font family, font size, weight, panel height, text color and alignment.
+- **Language:** choose Indonesian or English from the top-bar ID / EN selector.
+
+Apply changes with the Customizer's **Apply Changes** control. **Reset Defaults** restores the default appearance values. UI preferences are browser-local and are not synchronized between different browsers or user accounts. Some visual effects may be reduced automatically on smaller screens or when reduced motion is enabled.
+
+### Header controls
+
+| Control | Purpose |
+|---|---|
+| ID / EN | Switch the React workspace interface language |
+| Local AI Core / status | Indicates the local AI workspace status |
+| Chat history icon | Open or close the chat-history area |
+| Gear / Preferences | Open workspace settings and Customizer |
+| Sign-out icon | End the authenticated session |
+
+**Important distinction:** the top-bar ID / EN control changes UI text. It is not the Piper voice selector and does not translate model responses automatically. Voice language and installed Piper profiles remain managed separately.
