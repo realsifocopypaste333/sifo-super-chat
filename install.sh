@@ -219,8 +219,8 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     $SUDO cp -a "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_LEGACY_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
     $SUDO rm -f "$OLLAMA_LEGACY_DROPIN"
   fi
-  # Add GPU device permissions to the existing service without changing
-  # its user, binary, model path, network settings, or unrelated limits.
+  # Use the complete, explicit SIFO Vulkan service profile.
+  # SupplementaryGroups grants access to DRM devices without mutating the account.
   GPU_GROUPS=""
   for GPU_GROUP in render video; do
     if getent group "$GPU_GROUP" >/dev/null 2>&1; then
@@ -231,9 +231,28 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   if [ -n "$GPU_GROUPS" ]; then
     GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"
   fi
-  # OLLAMA_VULKAN=1 enables the Vulkan runner. Do not force an internal
-  # runner-library name: let Ollama select its installed Vulkan runner.
-  printf '# Managed by SIFO: Vulkan-only Ollama service settings\n[Service]\n%s\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\n' "$GPU_GROUP_DIRECTIVE" | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+  printf '%s\\n' \
+    '# Managed by SIFO: strict Vulkan Ollama service configuration' \
+    '[Service]' \
+    "$GPU_GROUP_DIRECTIVE" \
+    'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
+    'Environment="OLLAMA_ORIGINS=*"' \
+    'Environment="OLLAMA_VULKAN=1"' \
+    'Environment="OLLAMA_IGPU_ENABLE=1"' \
+    'Environment="GGML_VK_VISIBLE_DEVICES="' \
+    'Environment="OLLAMA_FLASH_ATTENTION=1"' \
+    'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"' \
+    'Environment="OLLAMA_CONTEXT_LENGTH=262144"' \
+    'Environment="OLLAMA_MAX_LOADED_MODELS=1"' \
+    'Environment="OLLAMA_NUM_PARALLEL=1"' \
+    'Environment="OLLAMA_GPU_OVERHEAD=0"' \
+    'Environment="OLLAMA_KEEP_ALIVE=-1"' \
+    'Environment="OLLAMA_LOAD_TIMEOUT=5m"' \
+    'MemoryHigh=3300M' \
+    'MemoryMax=6500M' \
+    'MemorySwapMax=6144M' \
+    'OOMScoreAdjust=500' \
+    | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
