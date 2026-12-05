@@ -600,8 +600,8 @@ Mode terapkan / apply:
 - `interaktif` — ditanya per komponen: `[1] pertahankan yang ada` / `[2] samakan dengan profil`.
 
 Profil:
-- `sifo-laptop-4gb` — laptop RAM 4 GB + iGPU VULKAN: VULKAN=1, flash-attention, context 262144, guard memori systemd (MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500), 7 model LiteLLM + rantai failover penuh.
-- `sifo-default` — GPU umum atau hanya CPU: tanpa VULKAN/guard memori, context 32768, model LiteLLM sama.
+- `sifo-laptop-4gb` — laptop + iGPU Vulkan: `OLLAMA_VULKAN=1`, Flash Attention, context 262144, q4_0 KV cache, dan batas memori systemd.
+- `sifo-default` — profil umum; juga wajib Vulkan dengan pengaturan runtime yang sama. Tidak ada profil CPU-only.
 
 `sistem_tool.py` tetap tersedia untuk pemeriksaan, backup, restore, dan penerapan profil secara manual. Semua jalur penerapan profil memakai drop-in Vulkan prioritas terakhir; mode aman tidak boleh mempertahankan nilai `OLLAMA_VULKAN=0`.
 
