@@ -329,13 +329,18 @@ def simpan_konfig(provider, model):
         if not custom["base_url"] or not custom["model"] or model != custom["model"]:
             raise RuntimeError("Konfigurasi Custom API belum lengkap. Simpan endpoint dan model terlebih dahulu.")
         tersedia = [custom["model"]]
+    elif provider == "litellm":
+        # Use the configured local proxy aliases directly. Do not call /models:
+        # some LiteLLM deployments disable model listing even though chat works.
+        tersedia = list(info.get("models", []))
+        if not tersedia:
+            raise RuntimeError("Belum ada alias model LiteLLM yang dikonfigurasi.")
     elif info["type"] == "ollama":
         tersedia = ollama_models()
         if not tersedia:
             raise RuntimeError("Ollama tidak tersedia atau belum memiliki model lokal.")
     else:
-        # LiteLLM can intentionally run without a master key on a trusted local setup.
-        if provider not in {"litellm", "custom_openai"} and not os.environ.get(info.get("env", "")):
+        if provider not in {"custom_openai"} and not os.environ.get(info.get("env", "")):
             raise RuntimeError(f"API key untuk provider {info['label']} belum dikonfigurasi.")
         tersedia = discover_provider_models(provider)
 
@@ -392,6 +397,9 @@ def discover_provider_models(provider):
     try:
         if provider == "ollama":
             return ollama_models()
+        if provider == "litellm":
+            # LiteLLM's /models endpoint is optional; the YAML aliases are canonical.
+            return list(info.get("models", []))
         if provider == "custom_openai":
             custom = status_custom_provider()
             return [custom["model"]] if custom["base_url"] and custom["model"] else []
@@ -436,27 +444,29 @@ def discover_provider_models(provider):
 
 
 def daftar_provider():
-    hasil = []
-    for pid, info in PROVIDERS.items():
-        if pid == "custom_openai":
-            custom = status_custom_provider()
-            info["label"] = custom["label"]
-            info["base_url"] = custom["base_url"]
-            info["models"] = [custom["model"]] if custom["base_url"] and custom["model"] else []
-            models = list(info["models"])
-            key_ada = custom["key_ada"]
-        elif info["type"] == "ollama":
-            models = ollama_models()
-            key_ada = True
-        else:
-            models = discover_provider_models(pid)
-            key_ada = bool(os.environ.get(info.get("env", "")))
-        hasil.append({
-            "id": pid, "label": info["label"], "type": info["type"],
-            "key_ada": key_ada, "models": models,
-        })
-    return hasil
+    """Fast model menu: local Ollama, configured LiteLLM aliases, and one custom endpoint.
 
+    Never probe remote vendor APIs while rendering the chat model selector. The
+    menu must stay usable when the internet or a third-party API is unavailable.
+    """
+    custom = status_custom_provider()
+    providers = [
+        {
+            "id": "ollama", "label": PROVIDERS["ollama"]["label"],
+            "type": "ollama", "key_ada": True, "models": ollama_models(),
+        },
+        {
+            "id": "litellm", "label": PROVIDERS["litellm"]["label"],
+            "type": "openai", "key_ada": True,
+            "models": list(PROVIDERS["litellm"].get("models", [])),
+        },
+        {
+            "id": "custom_openai", "label": custom["label"],
+            "type": "openai", "key_ada": custom["key_ada"],
+            "models": [custom["model"]] if custom["base_url"] and custom["model"] else [],
+        },
+    ]
+    return providers
 
 def _api_key(provider):
     env = PROVIDERS[provider].get("env", "")
