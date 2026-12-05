@@ -47,14 +47,14 @@ step(){
   fi
   return 0
 }
-restart_sys_optional(){
+start_sys_optional(){
   local unit="$1" label="$2"
-  if sys_exists "$unit"; then step "🔄" "$label" r sysctl restart "$unit"
+  if sys_exists "$unit"; then step "▶️" "$label" r sysctl start "$unit"
   else printf " 💤 %s tidak ditemukan — dilewati\n" "$label"; fi
 }
-restart_usr_optional(){
+start_usr_optional(){
   local unit="$1" label="$2"
-  if usr_exists "$unit"; then step "🔄" "$label" r userctl restart "$unit"
+  if usr_exists "$unit"; then step "▶️" "$label" r userctl start "$unit"
   else printf " 💤 %s tidak ditemukan / user bus tidak tersedia — dilewati\n" "$label"; fi
 }
 chk_sys(){ sysctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
@@ -81,24 +81,21 @@ else
 fi
 
 if sys_exists ollama.service; then
-  step "🧠" "Restart Ollama Engine (Vulkan)" r sysctl restart ollama.service
+  step "🧠" "Start Ollama Engine (existing Vulkan config)" r sysctl start ollama.service
 else
   printf " ❌ ollama.service tidak ditemukan\n"
 fi
-restart_sys_optional "$HM-lan-bridge.service" "Restart Hermes LAN Bridge"
-restart_usr_optional "litellm.service" "Restart LiteLLM Proxy"
-restart_usr_optional "$HM-gateway.service" "Restart Hermes Agent Gateway"
-restart_usr_optional "$HM-webui.service" "Restart Hermes Official WebUI"
+start_sys_optional "$HM-lan-bridge.service" "Start Hermes LAN Bridge"
+start_usr_optional "litellm.service" "Start LiteLLM Proxy"
+start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway"
+start_usr_optional "$HM-webui.service" "Start Hermes WebUI (nesquena)"
 
 echo
-echo " 🧹🗑️ $(rb "TAHAP 2 : BERSIHKAN PROSES MENGGANTUNG" 6) 🧼✨"
+echo " 🧩 $(rb "MPV DILEWATI — TIDAK ADA PROSES PENGGUNA YANG DIKILL" 6)"
+echo " 🧩 $(rb "OpenCode dikelola terpisah oleh sifo-ecosystem.sh" 6)"
 echo
-step "💀" "Kill opencode" c pkill -x opencode
-step "🎵" "Kill mpv" c pkill -x mpv
-step "🗂️" "Hapus file temp dashboard" c rm -f /tmp/mpvsocket /tmp/steins_playlist.m3u /tmp/opencode_native_daemon /tmp/mpv_active_song.log
-echo
-echo " ⏳ $(rb "Menunggu layanan stabil..." 3) 🧘"
-sleep 2
+echo " ⏳ $(rb "Memeriksa layanan..." 3) 🧘"
+sleep 1
 
 OK=0; TOTAL=0; HEARTS=""; BAR=""
 row(){
@@ -137,7 +134,7 @@ if sys_exists ollama.service; then row "🧠" "Ollama Engine (Vulkan)" system "$
 else printf " ❌ Ollama Engine (Vulkan)  system unit tidak ditemukan\n"; fi
 optional_row_usr "litellm.service" "⚡" "LiteLLM Proxy Router" user "$(chk_usr litellm.service)" ":4000" 4000 226
 optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
-optional_row_usr "$HM-webui.service" "🌐" "Official WebUI" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
+optional_row_usr "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
 optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8787" 8888 207
 line 66 14
 
@@ -164,6 +161,7 @@ echo
 echo " 🏠 $(rb "Lokal :" 4) ${E}[1;4;38;5;226mhttp://127.0.0.1:8787${N} 🔗"
 echo " 📱 $(rb "LAN   :" 8) ${E}[1;4;38;5;51mhttp://${LAN_IP}:8888${N} 📶"
 echo " 💡 ${D}Unit opsional yang tidak terpasang otomatis dilewati; tidak dibuat palsu.${N}"
+echo " 💡 ${D}Manager lengkap: bash sifo-ecosystem.sh status|start|stop|install-menu${N}"
 echo
 Q=("🌟 Code hard, restart harder." "🚀 It works on my machine!" "🧠 Local AI > cloud AI." "☕ sudo make me a coffee." "🐧 Linux never sleeps." "🔥 Keep calm and build with Vulkan.")
 echo " 💬 ${E}[3;38;5;219m${Q[$((RANDOM % ${#Q[@]}))]}${N}"
