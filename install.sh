@@ -207,18 +207,23 @@ fi
 # Ollama overrides and back them up before replacing this SIFO-owned file.
 if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
   OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
-  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
+  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/override.conf"
   OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
+  OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
   $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
+  # Rebuild the canonical override.conf from the selected SIFO profile.
+  # Keep the pre-existing user configuration as a timestamped backup.
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN" && ! $SUDO grep -q '^# Managed by SIFO:' "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
   # Migrate the previous SIFO-owned drop-in: preserve it as a backup, but
   # remove its stale non-Vulkan settings so they cannot affect the service.
-  if $SUDO test -f "$OLLAMA_LEGACY_DROPIN"; then
-    $SUDO cp -a "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_LEGACY_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
-    $SUDO rm -f "$OLLAMA_LEGACY_DROPIN"
-  fi
+  for OLD_OLLAMA_DROPIN in "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_PREVIOUS_DROPIN"; do
+    if $SUDO test -f "$OLD_OLLAMA_DROPIN"; then
+      $SUDO cp -a "$OLD_OLLAMA_DROPIN" "$OLD_OLLAMA_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
+      $SUDO rm -f "$OLD_OLLAMA_DROPIN"
+    fi
+  done
   # Use the complete, explicit SIFO Vulkan service profile.
   # SupplementaryGroups grants access to DRM devices without mutating the account.
   GPU_GROUPS=""
