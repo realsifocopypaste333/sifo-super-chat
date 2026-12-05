@@ -446,20 +446,11 @@ cmd_auto() {
       fi
     done
   else
-    local component_answer=""
-    say ""
-    say "Mau install komponen satu per satu?"
-    say "  1) YA: tampilkan pilihan untuk setiap komponen."
-    say "  2) TIDAK: lewati semua komponen pendamping."
-    printf 'Pilihan [1/2] (default 2): '
-    if ! read -r component_answer; then component_answer="2"; fi
-    if [[ "$component_answer" == "1" ]]; then
-      for component in agent webui gateway opencode; do
-        offer_install "$component"
-      done
-    else
-      say "SKIP: seluruh komponen pendamping dilewati sesuai pilihan."
-    fi
+    # Manual mode was explicitly selected in install.sh. Do not ask a second
+    # redundant YES/NO question; offer each optional component individually.
+    for component in agent webui gateway opencode; do
+      offer_install "$component"
+    done
   fi
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if has_sys_unit hermes-lan-bridge.service; then
