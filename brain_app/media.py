@@ -114,7 +114,7 @@ def katalog_voice_piper(query="", language="", limit=160):
         catalog = [v for v in catalog if v["language"] == language]
     if query:
         catalog = [v for v in catalog if query in " ".join((v["key"], v["label"], v["language"], v["native_name"])).casefold()]
-    installed = {v.get("label") for v in daftar_voice()}
+    installed = {v.get("catalog_key") for v in daftar_voice() if v.get("catalog_key")}
     for item in catalog:
         item["installed"] = item["key"] in installed
         item["size_mb"] = round(item["size_bytes"] / (1024 * 1024), 1)
@@ -143,13 +143,16 @@ def unduh_voice_piper(voice_key):
     target_json = Path(str(target) + ".json")
     relative = str(target.relative_to(Path(MODELS_DIR)))
     if target.is_file() and target_json.is_file():
-        return simpan_voice_profile(item["key"], item["language"], relative)
+        return simpan_voice_profile(item["label"], item["language"], relative, catalog_key=item["key"])
     base = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
     downloads = ((item["path"], target, item["md5"], PIPER_MAX_MODEL_BYTES),
                  (item["json_path"], target_json, item["json_md5"], 2 * 1024 * 1024))
     written = []
+    preexisting = {path for _remote, path, _md5, _limit in downloads if path.exists()}
     try:
         for remote_path, destination, expected_md5, max_bytes in downloads:
+            if destination.exists():
+                continue
             response = requests.get(base + remote_path, stream=True, timeout=(10, 90))
             response.raise_for_status()
             length = int(response.headers.get("content-length") or 0)
@@ -182,6 +185,8 @@ def unduh_voice_piper(voice_key):
     except Exception:
         # Keep pre-existing valid files; remove only files created by this attempt.
         for path in written:
+            if path in preexisting:
+                continue
             try:
                 path.unlink()
             except OSError:
@@ -225,7 +230,7 @@ def daftar_voice():
     return list(profiles.values())
 
 
-def simpan_voice_profile(label, language, relative_path):
+def simpan_voice_profile(label, language, relative_path, catalog_key=None):
     label = str(label or "").strip()
     language = str(language or "").strip()
     if not label or len(label) > 60 or any(ord(ch) < 32 for ch in label):
@@ -247,7 +252,7 @@ def simpan_voice_profile(label, language, relative_path):
             raw = {}
         except (OSError, json.JSONDecodeError):
             raise RuntimeError("voice_profiles.json rusak; cadangkan dan perbaiki sebelum mengubah voice.")
-        raw[voice_id] = {"label": label, "language": language, "path": str(path.relative_to(Path(MODELS_DIR).resolve()))}
+        raw[voice_id] = {"label": label, "language": language, "path": str(path.relative_to(Path(MODELS_DIR).resolve())), **({"catalog_key": catalog_key} if catalog_key else {})}
         os.makedirs(MODELS_DIR, exist_ok=True)
         tmp = VOICE_CONFIG + ".tmp"
         Path(tmp).write_text(json.dumps(raw, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
