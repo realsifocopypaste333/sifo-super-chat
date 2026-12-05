@@ -220,6 +220,12 @@ function App(){
       #page-chat .subtitle-panel{margin-top:2px!important}
       #page-chat .chat-stream{padding-top:3px!important;padding-inline:1px!important}
       #page-chat .msg-row.ai{width:100%!important;max-width:100%!important;align-self:stretch!important}
+      #page-chat .msg-row.ai .bubble{width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important}
+      #page-chat .msg-row.ai .article-body{width:100%!important;max-width:none!important}
+      #page-chat .msg-row.ai .article-body p{width:100%!important;max-width:none!important}
+      #page-chat .msg-row.ai .article-body table{width:100%!important;max-width:100%!important}
+      #page-chat .msg-row.user{width:auto!important;max-width:min(45%,900px)!important}
+      @media(max-width:720px){#page-chat .msg-row.user{max-width:88%!important}}
       #page-chat .msg-row.ai .bubble{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
       #page-chat .msg-row.user{width:100%!important;max-width:100%!important}
       #page-chat .msg-row.user .bubble{max-width:100%!important;box-sizing:border-box!important}
