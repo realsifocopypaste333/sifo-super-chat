@@ -29,7 +29,7 @@ port_open() { ss -H -ltn 2>/dev/null | grep -Eq ":${1}([[:space:]]|$)"; }
 say() { printf '%s\n' "$*"; }
 
 webui_dir() {
-  for d in "$WEBUI_DIR" "$USER_HOME/src/hermes-webui" "$ROOT/hermes-webui"; do
+  for d in "$WEBUI_DIR" "$USER_HOME/src/hermes-webui" "$USER_HOME/project/hermes-webui" "$HERMES_HOME/hermes-webui" "$ROOT/hermes-webui"; do
     [[ -x "$d/ctl.sh" ]] && { printf '%s' "$d"; return 0; }
   done
   return 1
