@@ -171,8 +171,11 @@ Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed 
 ## 3. Architecture / Arsitektur
 
 ```
-Browser (Indonesian UI, dark/light, responsive layout)
+Browser (Node.js + React + Three.js cyberpunk workspace)
    │  http://127.0.0.1:7779
+   ▼
+Node.js Express (frontend + same-origin reverse proxy)
+   │  http://127.0.0.1:7780 (private)
    ▼
 Django "SIFO Super Chat" (brain_app)
  ├── services.py   → chat loop, tools, self-learning, sqlite-vec, FTS5, git dumps
