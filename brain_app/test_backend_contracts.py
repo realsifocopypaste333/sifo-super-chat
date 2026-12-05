@@ -41,9 +41,15 @@ class ProviderConfigurationTests(SimpleTestCase):
     @patch.object(providers, "_baca_konfig", return_value={
         "provider": "litellm", "model": "fm3-nothink:latest",
     })
-    @patch.object(providers, "ollama_models", return_value=["fm3-nothink:latest"])
-    def test_strict_vulkan_mode_routes_chat_only_to_ollama(self, _models, _config):
-        self.assertEqual(providers.konfig_aktif(), ("ollama", "fm3-nothink:latest"))
+    def test_vulkan_mode_does_not_force_remote_provider_into_ollama(self, _config):
+        self.assertEqual(providers.konfig_aktif(), ("litellm", "fm3-nothink:latest"))
+
+    @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
+    @patch.object(providers, "_baca_konfig", return_value={
+        "provider": "ollama", "model": "qwen3:latest",
+    })
+    def test_vulkan_mode_keeps_any_selected_ollama_model(self, _config):
+        self.assertEqual(providers.konfig_aktif(), ("ollama", "qwen3:latest"))
 
     @patch("brain_app.providers.requests.post")
     def test_stop_closing_active_response_raises_clean_cancellation(self, post):
