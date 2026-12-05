@@ -27,6 +27,30 @@ class ModelApiTests(TestCase):
         self.assertEqual(response.json()["active"]["provider"], "ollama")
         self.assertEqual(response.json()["providers"][0]["models"], ["qwen2.5:3b"])
 
+    @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
+    @patch("brain_app.views.konfig_aktif", return_value=("ollama", "qwen3:latest"))
+    @patch("brain_app.views.daftar_provider", return_value=[
+        {"id": "ollama", "label": "Ollama", "models": ["qwen3:latest"]},
+        {"id": "openrouter", "label": "OpenRouter", "models": ["any-model"]},
+        {"id": "litellm", "label": "LiteLLM", "models": ["custom-model"]},
+    ])
+    def test_vulkan_mode_keeps_all_provider_choices(self, _providers, _active):
+        response = self.client.get(reverse("api_models"))
+        self.assertEqual(response.status_code, 200)
+        ids = [item["id"] for item in response.json()["providers"]]
+        self.assertEqual(ids, ["ollama", "openrouter", "litellm"])
+
+    @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
+    @patch("brain_app.views.simpan_konfig", return_value={"provider": "openrouter", "model": "any-model"})
+    def test_vulkan_mode_does_not_block_remote_provider_selection(self, save_config):
+        response = self.client.post(
+            reverse("api_set_model"),
+            data='{"provider":"openrouter","model":"any-model"}',
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 200)
+        save_config.assert_called_once_with("openrouter", "any-model")
+
     def test_set_model_rejects_invalid_json(self):
         response = self.client.post(
             reverse("api_set_model"), data="{invalid", content_type="application/json"
