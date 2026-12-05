@@ -20,15 +20,17 @@ Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer. Ollama a
 
 ## SIFO Ecosystem Manager (Ollama, LiteLLM, Hermes, OpenCode)
 
-Manager layanan pendamping yang **mendeteksi lebih dahulu** dan menggunakan unit/konfigurasi yang sudah ada. Komponen yang belum ada tidak dipasang diam-diam; pilih satu per satu:
+Manager layanan pendamping yang **mendeteksi lebih dahulu** dan menggunakan unit/konfigurasi yang sudah ada. Installer utama `install.sh` menjalankan mode otomatis: komponen existing dipertahankan/dinyalakan, sedangkan komponen yang belum ada dipasang otomatis jika aman dan konfigurasi yang dibutuhkan tersedia.
 
 ```bash
+# Otomatis dipanggil pada akhir install.sh:
+sudo bash install.sh
+
+# Perintah manual jika diperlukan:
 bash sifo-ecosystem.sh status
 bash sifo-ecosystem.sh start
+bash sifo-ecosystem.sh auto
 bash sifo-ecosystem.sh install-menu
-# atau pasang satu komponen:
-bash sifo-ecosystem.sh install webui
-bash sifo-ecosystem.sh install opencode
 ```
 
 Komponen yang dikenali:
@@ -39,7 +41,7 @@ Komponen yang dikenali:
 - **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia.
 - **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `127.0.0.1:49374`. Port yang sedang dipakai proses lain tidak akan diganggu.
 
-LAN Bridge yang tidak memiliki unit lokal tidak dibuat otomatis karena akan mengekspos Hermes WebUI ke jaringan dan membutuhkan konfigurasi keamanan jaringan. Manager menampilkan kondisi tersebut dan tidak membuat bridge terbuka tanpa autentikasi. `start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
+LAN Bridge yang tidak memiliki unit lokal tidak dibuat otomatis karena akan mengekspos Hermes WebUI ke jaringan dan membutuhkan konfigurasi keamanan jaringan. Manager menampilkan kondisi tersebut dan tidak membuat bridge terbuka tanpa autentikasi. Mode `auto` memasang Hermes WebUI dan OpenCode bila belum ada, memasang Hermes Gateway setelah Hermes CLI tersedia, serta menggunakan LiteLLM dari konfigurasi SIFO yang sudah ada. `start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
 
 Setelah memperbarui clone lokal dari branch master:
 ```bash
