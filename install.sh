@@ -666,7 +666,7 @@ OLLAMA_REQUIRED_MODELS=(
 MISSING_OLLAMA_MODELS=()
 if OLLAMA_INVENTORY="$(run_as_app_user ollama list 2>/dev/null)"; then
   for required_model in "${OLLAMA_REQUIRED_MODELS[@]}"; do
-    if ! printf '%s\\n' "$OLLAMA_INVENTORY" | awk 'NR > 1 {print $1}' | grep -Fqx -- "$required_model"; then
+    if ! printf '%s\n' "$OLLAMA_INVENTORY" | awk 'NR > 1 {print $1}' | grep -Fqx -- "$required_model"; then
       MISSING_OLLAMA_MODELS+=("$required_model")
     fi
   done
@@ -674,7 +674,7 @@ if OLLAMA_INVENTORY="$(run_as_app_user ollama list 2>/dev/null)"; then
     success "Semua 8 model Ollama yang diwajibkan sudah tersedia. Tidak ada model yang diunduh ulang." "All 8 required Ollama models are present. No models will be downloaded again."
   else
     warning "Model Ollama berikut belum terpasang:" "The following required Ollama models are missing:"
-    printf '  - %s\\n' "${MISSING_OLLAMA_MODELS[@]}"
+    printf '  - %s\n' "${MISSING_OLLAMA_MODELS[@]}"
     prompt "Unduh hanya model yang belum ada sekarang? [y/N]: " "Download only the missing models now? [y/N]: "
     read -r DOWNLOAD_MISSING_MODELS || DOWNLOAD_MISSING_MODELS="n"
     if [[ "$DOWNLOAD_MISSING_MODELS" =~ ^[Yy]([Ee][Ss])?$ ]]; then
