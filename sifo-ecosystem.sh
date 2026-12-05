@@ -59,7 +59,11 @@ status_one() {
 cmd_status() {
   say "=== SIFO ECOSYSTEM STATUS ==="
   status_one "Ollama (Vulkan existing)" system ollama.service 11434
-  if has_user_unit litellm.service; then\n    status_one "LiteLLM existing" user litellm.service 4000\n  else\n    status_one "LiteLLM SIFO unit" system sifo-litellm.service 4000\n  fi
+  if has_user_unit litellm.service; then
+    status_one "LiteLLM existing" user litellm.service 4000
+  else
+    status_one "LiteLLM SIFO unit" system sifo-litellm.service 4000
+  fi
   status_one "Hermes Gateway existing" user hermes-gateway.service 8000
   if has_user_unit hermes-webui.service; then
     status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
