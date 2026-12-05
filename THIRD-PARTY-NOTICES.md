@@ -17,14 +17,24 @@ This project **only** documents and orchestrates the components below. **Each co
 | 9 | **piper-tts** | ≥ 1.3 | **GPL-3.0-or-later** ⚠️ | Offline TTS engine |
 | 10 | **faster-whisper** | ≥ 1.0 | MIT | Offline STT engine |
 | 11 | **CTranslate2** (dep of #10) | — | MIT | Inference backend |
-| 12 | **av (PyAV)** | 12.3.0 | LGPL-2.1-or-later ⚠️ | Audio decode for Whisper |
+| 12 | **av (PyAV)** | `av>=14.0.0` (requirements.txt) | LGPL-2.1-or-later ⚠️ | Audio decode for Whisper |
 | 13 | **huggingface_hub** | ≥ 0.23 | Apache-2.0 | Model download |
 | 14 | **litellm** | latest | MIT | Multi-provider LLM proxy (separate service) |
 | 15 | **vis-network** (CDN) | 9.x | **Apache-2.0 OR MIT** | Mind map visualization (browser-side JS) |
 | 16 | **Model: `id_ID-news_tts-medium`** (Piper voice) | — | MIT (per rhasspy/piper-voices) | Indonesian TTS voice |
 | 17 | **Model: `en_US-lessac-medium`** (Piper voice) | — | MIT (per rhasspy/piper-voices) | English TTS voice |
 | 18 | **Model: `Systran/faster-whisper-small`** | — | MIT (OpenAI Whisper weights, MIT) | Multilingual STT model |
-| 19 | **Linux distro packages** (curl, ca-certificates, …) | — | their distro licenses | System utilities via `install.sh` |
+| 19 | **Linux distro packages** (curl, ca-certificates, …) | distro-managed | each package's own license | System utilities via `install.sh` |
+| 20 | **pypdf** | `pypdf>=5.0` | BSD-3-Clause | PDF text extraction/reading |
+| 21 | **Gunicorn** | `gunicorn>=22.0` | MIT | Django WSGI application server |
+| 22 | **Express** | 5.1.0 | MIT | React frontend static server and proxy |
+| 23 | **http-proxy-middleware** | 3.0.5 | MIT | Proxy from frontend server to Django backend |
+| 24 | **React** | 19.1.0 | MIT | Frontend UI runtime |
+| 25 | **React DOM** | 19.1.0 | MIT | React browser renderer |
+| 26 | **Three.js** | 0.177.0 | MIT | Optional 3D scene and visual effects |
+| 27 | **Vite** | 6.3.5 | MIT | Frontend build and development tool |
+| 28 | **Google Fonts font binaries** (WOFF2, downloaded by the prebuild script) | current upstream releases | per-family upstream license; commonly OFL-1.1, but verify each family | Local/offline TTS font assets |
+| 29 | **Tabler Icons** | upstream-derived launcher artwork | MIT | SIFO desktop launcher icon; notice and permission text are reproduced below |
 
 ### ⚠️ License-impact notes (bilingual, see below)
 
@@ -98,3 +108,49 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+
+## Component boundaries, assets and completeness / Batas komponen, aset, dan kelengkapan
+
+### Project-owned areas / Bagian milik proyek
+
+| Area | What it contains | License status in this repository |
+|---|---|---|
+| Backend application | Django app, API views, provider integration, debate engine, knowledge/SQLite orchestration, file and voice endpoints | **No explicit source-code license declaration found**; do not assume CC BY-SA or another license for executable code |
+| Frontend application | React workspace, JSX, CSS, Vite configuration, Express proxy/server | **No explicit source-code license declaration found** |
+| Install and operations | Shell installers, service managers, desktop launcher scripts, uninstaller, system profiles | **No explicit source-code license declaration found** |
+| Documentation | README, HELP, guides, written explanations | CC BY-SA 4.0 as stated in LICENSE.md |
+| Source comments and UI strings | Original comments and user-facing strings | CC BY-SA 4.0 as stated in LICENSE.md |
+| Desktop launcher icon artwork | Tabler-derived brain/circuit artwork | MIT; preserve the copyright and permission notice above |
+
+**Important:** CC BY-SA 4.0 is currently stated for documentation, comments and UI text. It is not a substitute for an explicit license covering the executable application source code. A maintainer must select and add a source-code license before claiming that the whole SIFO codebase is open source under a particular license.
+
+### Runtime and frontend packages / Paket runtime dan frontend
+
+The direct dependencies listed above are read from the current `requirements.txt` and `frontend/package.json`. Version ranges such as `>=` are not exact locked versions. The repository currently does not provide a complete reproducible lockfile for the Python dependency graph, and the frontend lockfile was not present at the inspected path. Therefore this table is a maintained direct-dependency inventory plus selected known transitive dependencies, **not a complete Software Bill of Materials (SBOM)**. Transitive packages installed by pip/npm and distro packages must retain their own license files/notices.
+
+### Fonts / Lisensi font
+
+The font catalog in `frontend/src/tts-fonts.json` contains family names, not the font binaries or their license grants. `frontend/scripts/prepare-offline-fonts.mjs` fetches WOFF2 files from Google Fonts during the frontend prebuild and stores them locally under `frontend/public/fonts/tts/`. Once downloaded and redistributed, each actual font file remains governed by its own upstream family license and copyright notice. Do not describe all 100 family names as having one universal license. Verify the license for each font family and include the corresponding OFL, Apache, Ubuntu Font Licence or other upstream license text where applicable. If a font cannot be verified, do not redistribute that font binary.
+
+### AI models and voice assets / Model AI dan aset suara
+
+- Ollama is a runtime, not a blanket license for models downloaded through it. Each model publisher sets the license for its model weights, tokenizer and related assets. Record the exact model name/revision and license from the publisher's model card before redistribution.
+- Piper is the TTS engine; an individual Piper voice model is a separate asset with its own upstream model card/license. Do not infer that every voice in the remote Piper catalog is MIT. Check the selected voice's exact upstream metadata.
+- faster-whisper is the inference software. The downloaded Whisper model weights are a separate artifact; verify the exact model repository and revision license.
+- The project does not claim ownership or relicense model weights, voice files, tokenizer files or downloaded font binaries.
+
+### External services and OS packages / Layanan eksternal dan paket OS
+
+Ollama, LiteLLM, Hermes, OpenCode, cloud AI providers, Google Fonts and Hugging Face are independently installed, downloaded or accessed services. Their licenses/terms apply to their own software, hosted services, APIs and assets. Debian/GNU/Linux packages installed by the installer retain the license of each distribution package. A reference or integration in SIFO does not transfer ownership or license those services.
+
+### Verification and redistribution checklist / Checklist verifikasi
+
+Before publishing a release, update this inventory against the actual installed versions and generated assets:
+
+1. Record exact Python and npm dependency versions from the installed environment and generate a complete SBOM (including transitive packages).
+2. Check every font binary in `frontend/public/fonts/tts/` against its upstream family license; include required notices.
+3. Record each downloaded Piper voice and Whisper/Ollama model by exact repository, revision and license.
+4. Include license texts/notices for all redistributed binaries and assets.
+5. Re-check GPL/LGPL obligations for packages included in a combined installer or image; distribution method matters.
+6. Do not label the whole source tree as MIT, GPL, CC BY-SA or another license until the maintainers explicitly license the executable source code.
