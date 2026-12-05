@@ -21,6 +21,7 @@ def _ensure_schema(db):
     columns = {row[1] for row in db.execute("PRAGMA table_info(debat)").fetchall()}
     additions = {
         "owner_id": "INTEGER",
+        "worker_pid": "INTEGER",
         "rounds": "TEXT NOT NULL DEFAULT '2'",
         "status": "TEXT NOT NULL DEFAULT 'selesai'",
         "progres": "TEXT NOT NULL DEFAULT ''",
@@ -34,6 +35,34 @@ def _ensure_schema(db):
             db.execute(f"ALTER TABLE debat ADD COLUMN {name} {definition}")
     db.execute("CREATE INDEX IF NOT EXISTS idx_debat_status ON debat(status, created_at)")
     db.commit()
+
+
+def _pid_alive(pid):
+    if not pid:
+        return False
+    try:
+        import os
+        os.kill(int(pid), 0)
+        return True
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except (TypeError, ValueError, OSError):
+        return False
+
+
+def _recover_orphaned_sessions(db):
+    """Release sessions left 'running' by a worker process that no longer exists."""
+    rows = db.execute("SELECT id,worker_pid FROM debat WHERE status='jalan'").fetchall()
+    for debate_id, worker_pid in rows:
+        if not _pid_alive(worker_pid):
+            db.execute(
+                """UPDATE debat SET status='gagal', error='Worker debat sebelumnya berhenti atau server dimulai ulang.',
+                   progres='Sesi terputus. Transkrip yang sudah tersimpan tetap dapat dibuka.',
+                   updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='jalan'""",
+                (debate_id,),
+            )
 
 
 def _nama_otak(p):
@@ -159,16 +188,17 @@ def mulai_debat(topik, peserta, ronde=2, owner_id=None):
     try:
         _ensure_schema(db)
         db.execute("BEGIN IMMEDIATE")
+        _recover_orphaned_sessions(db)
         active = db.execute("SELECT COUNT(*) FROM debat WHERE status='jalan'").fetchone()[0]
         if active >= MAX_ACTIVE_DEBATES:
             db.rollback()
             raise ValueError(f"Batas {MAX_ACTIVE_DEBATES} sesi debat aktif tercapai. Hentikan atau tunggu sesi lain.")
         db.execute(
             """INSERT INTO debat
-               (id,topik,peserta,transkrip,sintesis,owner_id,rounds,status,progres,stop_requested,error,knowledge_count,updated_at)
-               VALUES(?,?,?,?,?,?,?,?,?,0,'',0,CURRENT_TIMESTAMP)""",
-            (debat_id, topik, json.dumps(peserta, ensure_ascii=False), "[]", "", owner_id, target,
-             "jalan", sesi["progres"]),
+               (id,topik,peserta,transkrip,sintesis,owner_id,worker_pid,rounds,status,progres,stop_requested,error,knowledge_count,updated_at)
+               VALUES(?,?,?,?,?,?,?,?,?,?,0,'',0,CURRENT_TIMESTAMP)""",
+            (debat_id, topik, json.dumps(peserta, ensure_ascii=False), "[]", "", owner_id,
+             __import__("os").getpid(), target, "jalan", sesi["progres"]),
         )
         db.commit()
     finally:
