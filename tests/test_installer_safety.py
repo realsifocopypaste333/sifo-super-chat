@@ -31,7 +31,7 @@ class VulkanDetectionTests(unittest.TestCase):
             "    driverName = llvmpipe\n"
         )
         self.assertEqual(result["backend"], "vulkan")
-        self.assertEqual(result["reason"], "hardware-mesa-driver-detected")
+        self.assertEqual(result["reason"], "hardware-vulkan-driver-detected")
         self.assertEqual(result["driver"], "llvmpipe,radv")
 
     def test_software_vulkan_only_does_not_claim_hardware_acceleration(self):
@@ -40,7 +40,7 @@ class VulkanDetectionTests(unittest.TestCase):
             "    driverName = llvmpipe\n"
         )
         self.assertEqual(result["backend"], "cpu")
-        self.assertEqual(result["reason"], "software-or-unsupported-vulkan-driver-only")
+        self.assertEqual(result["reason"], "software-vulkan-driver-only")
 
     def test_amd_radv_alone_enables_vulkan(self):
         result = self.run_detector("driverName = radv\n")
