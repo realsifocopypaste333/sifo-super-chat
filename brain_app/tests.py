@@ -233,6 +233,19 @@ class DebateEngineTests(SimpleTestCase):
         self.assertEqual([x["status"] for x in status["transkrip"]], ["gagal", "ok"])
 
 
+    def test_orphaned_worker_session_is_marked_failed(self):
+        from brain_app import debat
+        debate_id = self._create_debate(1)
+        db = self._fake_db()
+        db.execute("UPDATE debat SET worker_pid=-99999 WHERE id=?", (debate_id,))
+        db.commit()
+        db.close()
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db):
+            status = debat.status_debat(debate_id, owner_id=41)
+        self.assertEqual(status["status"], "gagal")
+        self.assertIn("terputus", status["progres"].lower())
+
+
 class RestrictedCliTests(SimpleTestCase):
     def test_blocks_shell_operators(self):
         with patch("brain_app.skills.CLI_MODE", "restricted"):
