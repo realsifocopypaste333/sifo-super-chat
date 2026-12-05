@@ -222,7 +222,21 @@ install_one() {
       read -r answer
       [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
       curl -fsSL https://ollama.com/install.sh | sh
-      say "Ollama terpasang. Periksa konfigurasi Vulkan distro/driver sebelum menjalankan."
+      if has_sys_unit ollama.service; then
+        systemctl_root stop ollama.service || true
+        systemctl_root mkdir /etc/systemd/system/ollama.service.d 2>/dev/null || mkdir -p /etc/systemd/system/ollama.service.d
+        cat <<'EOF' | systemctl_root tee /etc/systemd/system/ollama.service.d/10-sifo-vulkan.conf >/dev/null
+[Service]
+Environment="OLLAMA_VULKAN=1"
+Environment="OLLAMA_IGPU_ENABLE=1"
+Environment="GGML_VK_VISIBLE_DEVICES="
+EOF
+        systemctl_root daemon-reload
+        systemctl_root enable --now ollama.service
+        say "Ollama baru dikonfigurasi untuk memaksa backend Vulkan melalui systemd drop-in 10-sifo-vulkan.conf."
+      else
+        say "Installer tidak membuat ollama.service; konfigurasi Vulkan otomatis tidak diterapkan."
+      fi
       ;;
     gateway)
       if ! command -v hermes >/dev/null 2>&1; then
