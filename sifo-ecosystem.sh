@@ -110,11 +110,8 @@ cmd_status() {
     say "  Hermes Agent CLI        TIDAK ADA"
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
-  if user_has_command opencode; then
-    if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
-  else
-    say "  OpenCode CLI             TIDAK ADA"
-  fi
+  # OpenCode is optional and never starts as a side effect of INSTALL ALL.
+  say "SKIP: OpenCode Web tidak dijalankan otomatis. Jalankan hanya melalui pilihan khusus OpenCode."
 }
 
 start_unit_if_present() {
