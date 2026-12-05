@@ -58,7 +58,7 @@ for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; e
 
 for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
-    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-all]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-all]"
+    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-all]"
     say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
     exit 0
   fi
@@ -94,6 +94,8 @@ LC="$SIFO_LANG"
 for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
 SKIP_VOICE_DOWNLOAD=0
 SKIP_OLLAMA_INSTALL=0
+REINSTALL_OLLAMA=0
+REINSTALL_OLLAMA_SET=0
 REINSTALL_ALL=0
 REINSTALL_ALL_SET=0
 for arg in "$@"; do
@@ -102,6 +104,7 @@ for arg in "$@"; do
     --lang=en) LC="en" ;;
     --skip-voice) SKIP_VOICE_DOWNLOAD=1 ;;
     --skip-ollama-install) SKIP_OLLAMA_INSTALL=1 ;;
+    --reinstall-ollama) REINSTALL_OLLAMA=1; REINSTALL_OLLAMA_SET=1 ;;
     --reinstall-all) REINSTALL_ALL=1; REINSTALL_ALL_SET=1 ;;
     --keep-existing) REINSTALL_ALL=0; REINSTALL_ALL_SET=1 ;;
     --help|-h)
@@ -135,6 +138,33 @@ else
   info "Mode pemeliharaan dipilih. Virtualenv dan data yang ada akan dipertahankan." "Maintenance mode selected. Existing virtualenv and data will be preserved."
 fi
 
+# Ollama runtime has its own explicit consent gate, independent of SIFO reinstall.
+OLLAMA_ACTION="install"
+if command -v ollama >/dev/null 2>&1; then
+  if [ "$REINSTALL_OLLAMA_SET" -eq 0 ] && [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
+    prompt "Ollama sudah terpasang. Instal ulang runtime Ollama? [y/N]: " "Ollama is already installed. Reinstall the Ollama runtime? [y/N]: "
+    read -r OLLAMA_REINSTALL_ANSWER || OLLAMA_REINSTALL_ANSWER="n"
+    [[ "$OLLAMA_REINSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]] && REINSTALL_OLLAMA=1 || REINSTALL_OLLAMA=0
+  fi
+  if [ "$REINSTALL_OLLAMA" -eq 1 ] && [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
+    OLLAMA_ACTION="reinstall"
+    warning "Instal ulang runtime Ollama dipilih secara eksplisit." "Ollama runtime reinstall was explicitly selected."
+  else
+    OLLAMA_ACTION="keep"
+    success "Runtime Ollama yang ada dipertahankan. Tidak ada unduhan, update, atau instalasi ulang." "The existing Ollama runtime is preserved. No download, update, or reinstall will occur."
+  fi
+elif [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then
+  error "Ollama belum terpasang dan --skip-ollama-install aktif." "Ollama is not installed while --skip-ollama-install is enabled."
+  exit 2
+else
+  if [ "$REINSTALL_OLLAMA_SET" -eq 0 ]; then
+    prompt "Ollama belum terpasang. Pasang runtime Ollama sekarang? [Y/n]: " "Ollama is not installed. Install the Ollama runtime now? [Y/n]: "
+    read -r OLLAMA_INSTALL_ANSWER || OLLAMA_INSTALL_ANSWER="y"
+    [[ "$OLLAMA_INSTALL_ANSWER" =~ ^[Nn]([Oo])?$ ]] && SKIP_OLLAMA_INSTALL=1
+  fi
+  if [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then OLLAMA_ACTION="skip"; else OLLAMA_ACTION="install"; fi
+fi
+
 if [ "$LC" = "id" ]; then
   M_DEPS="Memasang dependensi sistem..."; M_DONE="INSTALASI SELESAI!"
   TAGLINE="RUANG KERJA AI LOKAL  •  INSTALASI AMAN"
@@ -150,18 +180,14 @@ animate_intro
 # Smart Detection
 echo ""
 step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component detection"
-# Never reinstall or replace an existing Ollama runtime. Reuse its binary,
-# service and model store; install only when the command is genuinely absent.
-SKIP_OLLAMA="n"
-if command -v ollama >/dev/null 2>&1; then
-  SKIP_OLLAMA="y"
-  # Reinstalling SIFO must never reinstall an already-working Ollama runtime.
-  SKIP_OLLAMA_INSTALL=1
-  success "Ollama sudah terpasang. Binary, service, model, dan data dipakai apa adanya; tidak ada unduhan atau instalasi ulang Ollama." "Ollama is already installed. Its binary, service, models, and data are reused as-is; Ollama will not be downloaded or reinstalled."
-elif [ "$SKIP_OLLAMA_INSTALL" = "1" ]; then
-  error "Ollama tidak ditemukan, sedangkan --skip-ollama-install aktif." "Ollama was not found while --skip-ollama-install is enabled."
-  exit 2
-fi
+# --reinstall-all applies only to SIFO. Ollama has a separate consent gate above.
+case "$OLLAMA_ACTION" in
+  keep) success "Runtime Ollama yang sudah ada dipakai tanpa perubahan." "Existing Ollama runtime will be reused unchanged." ;;
+  install) info "Runtime Ollama baru akan dipasang sesuai pilihan setup." "A fresh Ollama runtime will be installed as selected in setup." ;;
+  reinstall) warning "Runtime Ollama dipasang ulang atas persetujuan eksplisit." "Ollama runtime reinstall is proceeding with explicit consent." ;;
+  skip) info "Pemasangan runtime Ollama dilewati." "Ollama runtime installation skipped." ;;
+  *) error "Pilihan runtime Ollama tidak valid." "Invalid Ollama runtime action."; exit 2 ;;
+esac
 
 # Execution
 echo ""
@@ -170,15 +196,17 @@ $SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl mesa-
 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
-if command -v ollama >/dev/null 2>&1; then
-  info "Ollama yang sudah ada digunakan tanpa mengunduh, memperbarui, atau memasang ulang runtime." "The existing Ollama installation is reused without downloading, updating, or reinstalling the runtime."
-elif [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
-  info "Ollama belum terpasang. Runtime hanya dipasang untuk instalasi baru." "Ollama is not installed. The runtime is installed only for a fresh setup."
-  curl -fsSL https://ollama.com/install.sh | sh
-else
-  error "Ollama belum terpasang dan pemasangan otomatis dinonaktifkan." "Ollama is not installed and automatic installation is disabled."
-  exit 1
-fi
+case "$OLLAMA_ACTION" in
+  keep) info "Runtime Ollama yang ada tidak disentuh." "Existing Ollama runtime is untouched." ;;
+  install|reinstall)
+    info "Menjalankan installer resmi Ollama sesuai persetujuan setup." "Running the official Ollama installer as approved in setup."
+    curl -fsSL https://ollama.com/install.sh | sh
+    ;;
+  skip)
+    error "Ollama tidak tersedia. Pilih pemasangan runtime pada setup untuk melanjutkan." "Ollama is unavailable. Select runtime installation in setup to continue."
+    exit 1
+    ;;
+esac
 
 echo ""
 step "04" "Deteksi akselerasi perangkat keras" "Hardware acceleration detection"
@@ -207,12 +235,11 @@ fi
 # Ollama overrides and back them up before replacing this SIFO-owned file.
 if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
   OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
-  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/override.conf"
+  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zzzzzz-sifo-vulkan.conf"
   OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
   OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
   $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
-  # Rebuild the canonical override.conf from the selected SIFO profile.
-  # Keep the pre-existing user configuration as a timestamped backup.
+  # Final-order Vulkan guard wins over older override.conf/vendor settings.
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN" && ! $SUDO grep -q '^# Managed by SIFO:' "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
