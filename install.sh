@@ -162,7 +162,7 @@ if command -v ollama >/dev/null 2>&1 || $SUDO systemctl cat ollama.service >/dev
     warning "Pembaruan Ollama Vulkan-only dipilih secara eksplisit. Paket ROCm/CUDA tidak akan diunduh." "Latest Vulkan-only Ollama update explicitly selected. ROCm/CUDA packages will not be downloaded."
   else
     OLLAMA_ACTION="keep"
-    success "Runtime Ollama yang ada dipertahankan tanpa perubahan atau unduhan." "The existing Ollama runtime is preserved without changes or downloads."
+    success "Binary dan model Ollama existing dipertahankan; hanya drop-in SIFO untuk Vulkan yang dipastikan aktif, tanpa unduhan ulang." "The existing Ollama runtime is preserved without changes or downloads."
   fi
 elif [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then
   error "Ollama belum terpasang dan --skip-ollama-install aktif." "Ollama is not installed while --skip-ollama-install is enabled."
@@ -193,7 +193,7 @@ echo ""
 step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component detection"
 # --reinstall-all applies only to SIFO. Ollama is reused unless --reinstall-ollama is explicit.
 case "$OLLAMA_ACTION" in
-  keep) success "Runtime Ollama yang sudah ada dipakai tanpa perubahan." "Existing Ollama runtime will be reused unchanged." ;;
+  keep) success "Runtime Ollama existing dipakai; profil Vulkan SIFO akan diverifikasi dan diterapkan." "Existing Ollama runtime will be reused; the SIFO Vulkan profile will be verified and enforced." ;;
   install-vulkan) info "Hanya arsip Ollama Linux generik terbaru (Vulkan-capable) yang akan dipasang; ROCm/CUDA tidak diunduh." "Only the latest generic Vulkan-capable Ollama Linux archive will be installed; ROCm/CUDA will not be downloaded." ;;
   skip) info "Pemasangan runtime Ollama dilewati." "Ollama runtime installation skipped." ;;
   *) error "Pilihan runtime Ollama tidak valid." "Invalid Ollama runtime action."; exit 2 ;;
@@ -207,7 +207,7 @@ $SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl wget 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
 case "$OLLAMA_ACTION" in
-  keep) info "Runtime Ollama yang ada tidak disentuh." "Existing Ollama runtime is untouched." ;;
+  keep) info "Binary dan model Ollama existing tidak diinstal ulang; profil Vulkan SIFO tetap diverifikasi." "Existing Ollama binaries and models are not reinstalled; the SIFO Vulkan profile is still verified." ;;
   install-vulkan)
     ARCH="$(dpkg --print-architecture)"
     if [ "$ARCH" != "amd64" ]; then
