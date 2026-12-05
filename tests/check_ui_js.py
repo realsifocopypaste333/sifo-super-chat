@@ -48,6 +48,20 @@ missing_history_hide = [item for item in history_hide_contract if item not in ht
 if missing_history_hide:
     raise SystemExit("Chat history hard-hide contract missing: " + ", ".join(missing_history_hide))
 
+chat_first_layout_contract = [
+    ":root{--sidebar-width:224px}",
+    ".app{grid-template-rows:56px minmax(0,1fr)}",
+    ".page#page-chat.active{display:flex;min-height:0}",
+    "#page-chat .chat-heading>div:first-child{display:none}",
+    "#page-chat .msg-row.ai{width:min(var(--message-width,96%),1500px);max-width:100%}",
+    "#page-chat .composer-wrap{flex:0 0 auto;padding:4px 0 0}",
+    "#page-chat .subtitle-head>div .muted{display:none}",
+    "@media(max-width:680px)",
+]
+missing_chat_first = [item for item in chat_first_layout_contract if item not in html]
+if missing_chat_first:
+    raise SystemExit("Chat-first layout contract missing: " + ", ".join(missing_chat_first))
+
 karaoke_single_line_contract = [
     ".karaoke-display{display:flex",
     ".karaoke-line{display:block",
