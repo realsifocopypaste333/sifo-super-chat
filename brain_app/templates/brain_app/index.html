@@ -306,12 +306,20 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  body.sidebar-collapsed.history-hidden .app{grid-template-columns:76px minmax(0,1fr)!important}
 }
 @media(max-width:680px){
- .app{grid-template-columns:minmax(0,1fr) minmax(0,0fr)!important}
- .sidebar{position:fixed;z-index:30;top:56px;bottom:0;left:0;grid-column:auto;grid-row:auto;width:min(280px,86vw);transform:translateX(-105%);box-shadow:var(--shadow)}
- body.mobile-nav-open .sidebar{transform:translateX(0)}
+ .app{grid-template-columns:minmax(0,1fr)!important}
+ .sidebar{display:none;position:relative;z-index:1;top:auto;right:auto;bottom:auto;left:auto;grid-column:1;grid-row:2;width:auto;min-width:0;transform:none;box-shadow:none}
+ body.mobile-nav-open .app{grid-template-columns:minmax(160px,34vw) minmax(0,1fr)!important}
+ body.mobile-nav-open .sidebar{display:flex}
+ body.mobile-nav-open .workspace{grid-column:2;grid-row:2}
  .workspace{grid-column:1;grid-row:2;min-width:0}
- #chat-history.chat-history-panel{position:fixed;z-index:31;top:56px;right:0;bottom:0;left:auto;grid-column:auto;grid-row:auto;width:min(320px,88vw);height:auto;max-height:none;border-left:1px solid var(--line);box-shadow:-18px 0 50px #02061745}
+ #chat-history.chat-history-panel{display:grid;position:relative;z-index:1;top:auto;right:auto;bottom:auto;left:auto;grid-column:2;grid-row:2;width:auto;min-width:0;height:100%;max-height:none;border-left:1px solid var(--line);box-shadow:none}
+ body:not(.history-hidden) .app{grid-template-columns:minmax(0,1fr) minmax(200px,38vw)!important}
+ body:not(.history-hidden) .workspace{grid-column:1;grid-row:2}
  body.history-hidden #chat-history{display:none!important}
+ body.mobile-nav-open:not(.history-hidden) .app{grid-template-columns:minmax(145px,30vw) minmax(0,1fr) minmax(190px,34vw)!important}
+ body.mobile-nav-open:not(.history-hidden) .sidebar{grid-column:1;grid-row:2}
+ body.mobile-nav-open:not(.history-hidden) .workspace{grid-column:2;grid-row:2}
+ body.mobile-nav-open:not(.history-hidden) #chat-history{grid-column:3;grid-row:2}
 }
 
 </style>
