@@ -543,7 +543,7 @@ def sembunyikan_riwayat_debat(debat_id, owner_id=None):
     db = get_db()
     try:
         _ensure_schema(db)
-        query = "UPDATE debat SET hidden=1, updated_at=CURRENT_TIMESTAMP WHERE id=? AND COALESCE(hidden,0)=0"
+        query = "UPDATE debat SET hidden=1 WHERE id=? AND COALESCE(hidden,0)=0"
         params = [debat_id.strip()]
         if owner_id is not None:
             query += " AND (owner_id=? OR owner_id IS NULL)"
@@ -562,7 +562,7 @@ def sembunyikan_semua_riwayat_debat(owner_id=None):
     db = get_db()
     try:
         _ensure_schema(db)
-        query = "UPDATE debat SET hidden=1, updated_at=CURRENT_TIMESTAMP WHERE COALESCE(hidden,0)=0"
+        query = "UPDATE debat SET hidden=1 WHERE COALESCE(hidden,0)=0"
         params = []
         if owner_id is not None:
             query += " AND (owner_id=? OR owner_id IS NULL)"
