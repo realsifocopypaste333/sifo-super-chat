@@ -358,17 +358,30 @@ offer_install() {
 }
 cmd_auto() {
   say "=== DETEKSI SIFO ECOSYSTEM ==="
-  say "Komponen existing dipertahankan. Komponen yang hilang ditawarkan satu per satu; tidak ada instalasi diam-diam."
+  if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
+    say "MODE SEMUA: memasang seluruh aplikasi pendamping yang belum ada. Komponen existing beserta konfigurasi/datanya dipertahankan."
+  else
+    say "MODE PILIHAN: komponen existing dipertahankan; setiap aplikasi yang belum ada ditawarkan satu per satu."
+  fi
   if command -v ollama >/dev/null 2>&1 || has_sys_unit ollama.service || port_open 11434; then
     say "KEEP: Ollama ditemukan; runtime dan model tidak diinstal ulang."
   else
     say "Ollama belum ada. Instalasi runtime Vulkan-only ditangani install.sh utama."
   fi
-  offer_install agent
-  offer_install webui
-  offer_install gateway
-  offer_install opencode
-  offer_install litellm
+  for component in agent webui gateway opencode litellm; do
+    if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
+      if component_exists "$component"; then
+        say "KEEP: $(component_label "$component") sudah ada; tidak ditimpa."
+      else
+        say "INSTALL: $(component_label "$component")"
+        if ! install_one "$component"; then
+          say "ERROR: $(component_label "$component") gagal dipasang. Komponen berikutnya tetap diproses."
+        fi
+      fi
+    else
+      offer_install "$component"
+    fi
+  done
   if has_sys_unit hermes-lan-bridge.service; then
     systemctl_root enable --now hermes-lan-bridge.service
     say "START: Hermes LAN Bridge existing."
