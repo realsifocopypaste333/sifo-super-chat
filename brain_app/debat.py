@@ -78,7 +78,7 @@ def _persist(debat_id, **changes):
             return
         db.execute(
             """UPDATE debat SET transkrip=?, sintesis=?, status=?, progres=?,
-               stop_requested=?, error=?, knowledge_count=?, updated_at=CURRENT_TIMESTAMP
+               stop_requested=MAX(stop_requested,?), error=?, knowledge_count=?, updated_at=CURRENT_TIMESTAMP
                WHERE id=?""",
             (
                 json.dumps(snapshot.get("transkrip", []), ensure_ascii=False),
