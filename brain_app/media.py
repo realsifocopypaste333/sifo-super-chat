@@ -114,7 +114,7 @@ def katalog_voice_piper(query="", language="", limit=160):
         catalog = [v for v in catalog if v["language"] == language]
     if query:
         catalog = [v for v in catalog if query in " ".join((v["key"], v["label"], v["language"], v["native_name"])).casefold()]
-    installed = {v.get("catalog_key") for v in daftar_voice() if v.get("catalog_key")}
+    installed = {v.get("label") for v in daftar_voice()}
     for item in catalog:
         item["installed"] = item["key"] in installed
         item["size_mb"] = round(item["size_bytes"] / (1024 * 1024), 1)
