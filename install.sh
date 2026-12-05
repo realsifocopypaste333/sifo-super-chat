@@ -231,7 +231,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   if [ -n "$GPU_GROUPS" ]; then
     GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"
   fi
-  printf '%s\\n' \
+  printf '%s\n' \
     '# Managed by SIFO: strict Vulkan Ollama service configuration' \
     '[Service]' \
     "$GPU_GROUP_DIRECTIVE" \
