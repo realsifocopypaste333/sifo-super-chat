@@ -114,14 +114,17 @@ body.history-hidden #chat-history{display:none!important}
 .welcome-mark{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 18px;border-radius:23px;background:linear-gradient(145deg,var(--accent),var(--accent-2));color:#fff;font-size:31px;box-shadow:0 12px 36px color-mix(in srgb,var(--accent) 25%,transparent)}
 .welcome h2{margin:0 0 8px;font-size:28px;letter-spacing:-1px}.welcome p{max-width:490px;margin:0 auto 20px;color:var(--muted)}
 .suggestions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.suggestions button{padding:8px 13px;border:1px solid var(--line);border-radius:30px;background:var(--surface);color:var(--muted);font-size:12px}
-.msg-row{display:flex;flex-direction:column;gap:5px;max-width:min(var(--message-width,82%),900px)}
+.msg-row{display:flex;flex-direction:column;gap:5px;width:100%;max-width:100%;min-width:0}
+.msg-row.ai{width:100%;max-width:min(100%,2700px);align-self:stretch;align-items:stretch}
+.msg-row.user{width:auto;max-width:min(45%,900px);align-self:flex-end;align-items:flex-end}
+@media(max-width:720px){.msg-row.user{max-width:88%}}
 .msg-row.user{align-self:flex-end;align-items:flex-end}.msg-row.ai{align-self:flex-start;align-items:flex-start}
 .bubble{padding:14px 17px;border:1px solid var(--line);border-radius:17px;background:var(--surface);font-size:var(--chat-font-size,14px);line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
 /* Encyclopedic Markdown renderer */
 
 #page-chat .bubble:has(.article-body){white-space:normal}
 #page-chat .article-body{color:var(--text);font-size:1em;line-height:1.78;white-space:normal;overflow-wrap:anywhere}
-#page-chat .article-body p{margin:0 0 1em;max-width:92ch}
+#page-chat .article-body p{margin:0 0 1em;max-width:none;width:100%}
 #page-chat .article-body h2,#page-chat .article-body h3,#page-chat .article-body h4{font-weight:750;line-height:1.3;margin:1.6em 0 .65em;padding-bottom:.35em;border-bottom:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
 #page-chat .article-body h2{font-size:1.42em}#page-chat .article-body h3{font-size:1.2em;border:0;margin-top:1.2em}#page-chat .article-body h4{font-size:1.06em;border:0}
 #page-chat .article-body .article-section-title{font-size:1.72em;line-height:1.2;margin:.05em 0 .8em;padding-bottom:.55em;border-bottom:2px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
