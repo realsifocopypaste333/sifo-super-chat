@@ -31,17 +31,27 @@ bash sifo-ecosystem.sh status
 bash sifo-ecosystem.sh start
 bash sifo-ecosystem.sh auto
 bash sifo-ecosystem.sh install-menu
+
+# Pasang komponen satu per satu:
+bash sifo-ecosystem.sh install agent
+bash sifo-ecosystem.sh install webui
+bash sifo-ecosystem.sh install gateway
+bash sifo-ecosystem.sh install opencode
+bash sifo-ecosystem.sh install litellm
 ```
+
+Menu `install-menu` menanyakan setiap komponen secara terpisah (`y/N`). Menjawab `y` hanya memasang komponen itu; menjawab `N` melewati komponen tersebut. Tidak perlu memasang WebUI untuk memperoleh Hermes Agent CLI.
 
 Komponen yang dikenali:
 - **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Perintah `sifo-ecosystem auto` memakai Ollama yang sudah ada tanpa reinstall. Installer utama `install.sh` memasang arsip Vulkan-only jika Ollama belum ada dan menerapkan drop-in SIFO yang memaksa `OLLAMA_LLM_LIBRARY=vulkan` serta `GGML_VK_VISIBLE_DEVICES=0`; model dan data pengguna dipertahankan.
 - **LiteLLM**: memakai `litellm.service` user atau `sifo-litellm.service` system yang sudah ada. Jika keduanya tidak ada, `install litellm` dapat memasang paket ke `venv` SIFO dan membuat user unit dengan `deploy/litellm_config.yaml` yang sudah ada (tanpa menimpa config).
-- **Hermes Agent Gateway**: memakai `hermes-gateway.service` user/system jika tersedia. Jika Hermes CLI sudah ada, `install gateway` menawarkan instalasi service resmi melalui `hermes gateway install`.
-- **Hermes WebUI**: upstream [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui), memakai `ctl.sh` upstream dan state Hermes pengguna. WebUI memiliki manajemen sesi/chat termasuk hapus sesi. Bootstrap WebUI dapat memasang Hermes Agent jika belum ada.
+- **Hermes Agent CLI**: komponen mandiri dari installer resmi Nous Research: `https://hermes-agent.nousresearch.com/install.sh`. Perintah `install agent` memasang CLI saja; jika sudah terpasang, tidak diinstal ulang.
+- **Hermes Agent Gateway**: komponen terpisah dari CLI. Memakai `hermes-gateway.service` user/system jika tersedia; `install gateway` memasang service resmi melalui `hermes gateway install` setelah CLI tersedia.
+- **Hermes WebUI**: komponen terpisah dari CLI dan Gateway, upstream [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui), memakai `ctl.sh` upstream dan state Hermes pengguna. WebUI memiliki manajemen sesi/chat termasuk hapus sesi.
 - **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia.
 - **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `127.0.0.1:49374`. Port yang sedang dipakai proses lain tidak akan diganggu.
 
-LAN Bridge yang tidak memiliki unit lokal tidak dibuat otomatis karena akan mengekspos Hermes WebUI ke jaringan dan membutuhkan konfigurasi keamanan jaringan. Manager menampilkan kondisi tersebut dan tidak membuat bridge terbuka tanpa autentikasi. Mode `auto` memasang Hermes WebUI dan OpenCode bila belum ada, memasang Hermes Gateway setelah Hermes CLI tersedia, serta menggunakan LiteLLM dari konfigurasi SIFO yang sudah ada. `start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
+LAN Bridge yang tidak memiliki unit lokal tidak dibuat otomatis karena akan mengekspos Hermes WebUI ke jaringan dan membutuhkan konfigurasi keamanan jaringan. Manager menampilkan kondisi tersebut dan tidak membuat bridge terbuka tanpa autentikasi. Mode `auto` memasang Hermes Agent CLI terlebih dahulu jika belum ada, lalu WebUI, Gateway, dan OpenCode bila belum ada, serta menggunakan LiteLLM dari konfigurasi SIFO yang sudah ada. `start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
 
 Setelah memperbarui clone lokal dari branch master:
 ```bash
