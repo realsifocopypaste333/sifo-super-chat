@@ -33,8 +33,8 @@ bash sifo-ecosystem.sh install opencode
 
 Komponen yang dikenali:
 - **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Manager tidak mengubah konfigurasi Vulkan, tidak mengunduh model, dan tidak menjalankan ulang daemon yang sudah aktif.
-- **LiteLLM**: memakai `litellm.service` user yang sudah ada; konfigurasi `deploy/litellm_config.yaml` tidak ditimpa.
-- **Hermes Agent Gateway**: memakai `hermes-gateway.service` user jika tersedia.
+- **LiteLLM**: memakai `litellm.service` user atau `sifo-litellm.service` system yang sudah ada; konfigurasi `deploy/litellm_config.yaml` tidak ditimpa.
+- **Hermes Agent Gateway**: memakai `hermes-gateway.service` user/system jika tersedia. Jika Hermes CLI sudah ada, `install gateway` menawarkan instalasi service resmi melalui `hermes gateway install`.
 - **Hermes WebUI**: upstream [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui), memakai `ctl.sh` upstream dan state Hermes pengguna. WebUI memiliki manajemen sesi/chat termasuk hapus sesi. Bootstrap WebUI dapat memasang Hermes Agent jika belum ada.
 - **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia.
 - **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `127.0.0.1:49374`. Port yang sedang dipakai proses lain tidak akan diganggu.
