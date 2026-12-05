@@ -491,15 +491,16 @@ def _jalankan(debat_id):
         archive_attempted = True
         _arsipkan(debat_id, final_status)
     except Exception as exc:
-        if not archive_attempted:
-            try:
-                _arsipkan(debat_id, "gagal")
-            except Exception:
-                pass
         _ubah_sesi(
             debat_id, status="gagal", error=str(exc),
             progres="Debat gagal. Transkrip yang sudah tersimpan tetap tersedia.",
         )
+        if not archive_attempted:
+            archive_attempted = True
+            try:
+                _arsipkan(debat_id, "gagal")
+            except Exception:
+                pass
 
 
 def riwayat_debat(limit=20, owner_id=None):
