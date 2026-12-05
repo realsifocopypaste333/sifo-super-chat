@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Detect Mesa Vulkan drivers for SIFO; otherwise select CPU.
+"""Detect hardware Vulkan drivers for SIFO; otherwise reject CPU fallback.
 
 This is a driver-presence preflight, not proof that the installed Ollama build
 can execute inference through Vulkan. SIFO must verify the actual Ollama
