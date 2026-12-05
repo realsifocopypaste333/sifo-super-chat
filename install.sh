@@ -329,7 +329,11 @@ OLLSVC
     ;;
 esac
 
-OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
+if [ "$OLLAMA_ACTION" = "install-vulkan" ]; then
+  OLLAMA_BIN="/usr/bin/ollama"
+else
+  OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
+fi
 if [ -z "$OLLAMA_BIN" ] || [ ! -x "$OLLAMA_BIN" ]; then
   error "Binary Ollama tidak ditemukan setelah pemilihan runtime." "Ollama binary was not found after runtime selection."
   exit 1
