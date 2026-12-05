@@ -21,7 +21,7 @@
 #    app is closed, ALL services stop with it.
 #
 #  Pemakaian / Usage:
-#    bash sifo-ctl.sh start|stop|restart|status|foreground|open
+#    bash sifo-ctl.sh start|stop|stop-all|restart|status|foreground|open
 # ============================================================
 set -u
 
