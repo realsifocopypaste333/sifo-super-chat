@@ -23,7 +23,7 @@ from bs4 import BeautifulSoup
 from ddgs import DDGS
 from django.conf import settings
 
-from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL
+from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_ollama_cancelled, OllamaRequestCancelled
 from .orchestrator import (OrchestrationError, ensure_repo, run_git, commit_repo,
                            atomic_write, create_sqlite_snapshot, write_manifest)
 
@@ -890,8 +890,11 @@ def proses_chat_ai(pertanyaan, riwayat=None):
     konteks_terkumpul = ""
 
     for _ in range(MAX_TOOL_ROUNDS):
+        check_ollama_cancelled()
         try:
             resp = chat_llm(messages, tools=TOOLS)
+        except OllamaRequestCancelled:
+            raise
         except Exception as e:
             # Let the HTTP boundary return a real 502 so the UI can distinguish
             # provider failure from a successful assistant answer.
