@@ -333,19 +333,84 @@ component_label() {
     agent|hermes-agent) printf 'Hermes Agent CLI' ;;
     webui) printf 'Hermes WebUI (nesquena)' ;;
     gateway) printf 'Hermes Gateway' ;;
-    opencode) printf 'OpenCode CLI + Web' ;;
+    opencode) printf 'OpenCode CLI (Web manual)' ;;
     litellm) printf 'LiteLLM Proxy' ;;
     *) printf '%s' "$1" ;;
+  esac
+}
+manage_existing() {
+  local component="$1" d=""
+  case "$component" in
+    agent)
+      say "Memperbarui/repair Hermes Agent melalui installer upstream; ~/.hermes dan konfigurasi pengguna tidak dihapus."
+      run_as_user bash -lc 'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash'
+      user_has_command hermes || { say "GAGAL: perintah hermes tidak ditemukan setelah proses repair."; return 1; }
+      say "OK: Hermes Agent siap: $(user_command_path hermes)"
+      ;;
+    webui)
+      if has_user_unit hermes-webui.service; then
+        user_systemctl start hermes-webui.service
+        say "START dipilih: hermes-webui.service."
+      elif d="$(webui_dir 2>/dev/null)"; then
+        user_has_command hermes || { say "Hermes Agent CLI belum tersedia; WebUI tidak dapat dijalankan."; return 1; }
+        run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
+        say "START dipilih: Hermes WebUI dari $d."
+      else
+        say "Checkout Hermes WebUI tidak ditemukan; pilih instalasi baru."
+        return 1
+      fi
+      ;;
+    gateway)
+      user_has_command hermes || { say "Hermes Agent CLI belum tersedia; pasang Agent dahulu."; return 1; }
+      run_as_user bash -lc 'hermes gateway install'
+      run_as_user bash -lc 'hermes gateway start'
+      say "OK: Hermes Gateway dipasang ulang/diaktifkan atas pilihan pengguna."
+      ;;
+    opencode)
+      say "Memperbarui OpenCode CLI melalui installer upstream. OpenCode Web TIDAK dijalankan."
+      run_as_user bash -c 'curl -fsSL https://opencode.ai/install | bash'
+      user_has_command opencode || { say "GAGAL: OpenCode CLI tidak terdeteksi setelah update."; return 1; }
+      say "OK: OpenCode CLI siap: $(user_command_path opencode)"
+      ;;
+    litellm)
+      if has_user_unit litellm.service; then
+        user_systemctl start litellm.service
+        say "START dipilih: user litellm.service; file konfigurasi tidak diubah."
+      elif has_sys_unit sifo-litellm.service; then
+        systemctl_root start sifo-litellm.service
+        say "START dipilih: sifo-litellm.service; file konfigurasi tidak diubah."
+      elif port_open 4000; then
+        say "LiteLLM sudah memakai port 4000 tanpa unit yang dikelola SIFO; tidak disentuh."
+      else
+        say "Unit LiteLLM tidak ditemukan; pilih instalasi baru."
+        return 1
+      fi
+      ;;
   esac
 }
 offer_install() {
   local component="$1" answer="" label=""
   label="$(component_label "$component")"
   if component_exists "$component"; then
-    say "KEEP: $label sudah ditemukan; tidak diinstal ulang."
+    printf '\n%s sudah terpasang. Pilih tindakan:\n' "$label"
+    say "  1) PERTAHANKAN: tidak mengubah, memasang, atau menyalakan komponen."
+    say "  2) PERBAIKI / PERBARUI / JALANKAN: hanya komponen ini yang diproses sekarang."
+    say "  3) LEWATI: tidak melakukan tindakan."
+    printf 'Pilihan [1/2/3] (default 1): '
+    if ! read -r answer; then answer="1"; fi
+    case "$answer" in
+      2)
+        if ! manage_existing "$component"; then
+          say "ERROR: tindakan untuk $component gagal; komponen berikutnya tetap bisa dipilih."
+        fi
+        ;;
+      3) say "SKIP: $component dilewati sesuai pilihan." ;;
+      ""|1) say "KEEP: $label dipertahankan tanpa perubahan." ;;
+      *) say "Pilihan tidak valid; $label dipertahankan tanpa perubahan." ;;
+    esac
     return 0
   fi
-  printf '\n%s belum ada. Pasang sekarang? [y/N] ' "$label"
+  printf '\n%s belum terpasang. Instal sekarang? [y/N] ' "$label"
   if ! read -r answer; then answer="n"; fi
   if [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]; then
     if ! install_one "$component"; then
@@ -361,7 +426,7 @@ cmd_auto() {
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     say "MODE SEMUA: memasang seluruh aplikasi pendamping yang belum ada. Komponen existing beserta konfigurasi/datanya dipertahankan."
   else
-    say "MODE PILIHAN: komponen existing dipertahankan; setiap aplikasi yang belum ada ditawarkan satu per satu."
+    say "MODE MANUAL: setiap komponen ditampilkan satu per satu. Untuk yang sudah ada, kamu bisa mempertahankan, memperbaiki/memperbarui/menjalankannya, atau melewati."
   fi
   if command -v ollama >/dev/null 2>&1 || has_sys_unit ollama.service || port_open 11434; then
     say "KEEP: Ollama ditemukan; runtime dan model tidak diinstal ulang."
@@ -393,8 +458,8 @@ cmd_auto() {
     # This includes OpenCode Web; selecting OpenCode manually installs its CLI only.
     cmd_start
   else
-    say "MODE MANUAL: hanya komponen yang kamu jawab y yang dipasang."
-    say "Tidak ada layanan opsional yang dinyalakan otomatis; OpenCode Web tidak akan dibuka."
+    say "MODE MANUAL selesai: hanya komponen yang kamu pilih untuk dipasang/diperbaiki/dijalankan yang diproses."
+    say "Tidak ada layanan opsional yang dinyalakan otomatis tanpa pilihan. OpenCode Web tidak pernah dibuka dari menu manual."
   fi
   cmd_status
 }
