@@ -1,43 +1,45 @@
 # Voice Studio — Piper & Whisper Management
 
-Voice Studio provides a safe UI for registering multiple Piper TTS models while keeping model binaries under administrator control.
+Voice Studio includes a multilingual Piper catalog sourced from the official `rhasspy/piper-voices` Hugging Face repository.
 
-## Piper voice file layout
-
-A Piper voice requires both files: voice-name.onnx and voice-name.onnx.json.
-
-Copy them into the project models/ directory. Subdirectories are supported, for example models/voices/id/voice-name.onnx. The path entered in the UI must be relative to models/, never an absolute path.
-
-The backend resolves the path and rejects traversal, symlinks escaping the models directory, non-ONNX files, missing models and missing JSON metadata.
-
-## Add or update a profile
+## Search and download voices
 
 1. Sign in as a Django staff user.
 2. Open Voice Studio → Katalog suara.
-3. Enter a display label, language (id or en) and relative ONNX path.
-4. Select Simpan profil.
-5. Choose the new voice in the TTS preview and generate audio.
+3. Search by voice name or language, or filter by language.
+4. Select **Unduh**. SIFO downloads the ONNX model and its matching `.onnx.json` metadata into `models/piper/<language>/`, verifies the published MD5 checksums, and registers the voice automatically.
+5. Choose the language and voice in the TTS Studio or chat karaoke player.
 
-Saving the same label updates that profile ID. A new label creates another profile. The registry is stored in models/voice_profiles.json with restrictive file permissions and atomic replacement.
+The catalog lists the available languages, voice variants, quality labels, speaker counts, and approximate model sizes. Model binaries are not downloaded until the administrator explicitly selects a voice. The first catalog load requires internet access from the SIFO server; installed voices work offline afterwards.
 
-## Remove a profile
+Piper voice models are provided by the upstream project and retain their upstream licenses and model terms. Review the model card/license before deployment.
 
-Use Hapus beside a custom profile. This removes only its registry entry and in-memory voice cache. The ONNX files remain on disk. Built-in Indonesian and English profile IDs are protected.
+## Local/custom Piper profiles
 
-## Chat playback
+Administrators can still register trusted local models manually. A Piper voice requires both `voice-name.onnx` and `voice-name.onnx.json`. Copy them into `models/`, then register the relative ONNX path in Voice Studio.
 
-Voice Studio stores the selected voice ID in the current browser's local storage, separately for each installed language code. Chat karaoke playback uses that selection. The selection is browser-local, not a shared server preference.
+The backend resolves the path and rejects traversal, symlinks escaping the models directory, non-ONNX files, missing models and missing JSON metadata. Profiles are stored in `models/voice_profiles.json` with restrictive file permissions and atomic replacement.
+
+Removing a custom profile removes only its registry entry and in-memory voice cache. It does not delete model files.
+
+## Languages and chat playback
+
+The TTS language selector is populated from installed voice profiles, including language-region variants such as `id_ID`, `en_US`, and `ja_JP`. Chat speech-recognition language codes are kept in their short language-family form where required by the STT engine.
+
+The selected voice ID is stored in the current browser's local storage, separately for each language code. Chat karaoke playback uses that selection. The selection is browser-local, not a shared server preference.
 
 ## STT status and limitations
 
-Speech-to-text currently uses one faster-whisper model from models/faster-whisper-small with CPU/int8 inference. Voice Studio reports whether it is available. A multi-model STT catalog, GPU STT selector, upload/download manager and automatic voice discovery are not implemented yet.
+Speech-to-text currently uses faster-whisper with the configured model/device settings. Voice Studio reports whether the configured model is available. A multi-model STT catalog and STT model download manager are separate from the Piper TTS catalog.
 
 ## API
 
-- GET /api/suara/voices/ — authenticated voice catalog and service status.
-- POST /api/suara/voices/save/ — staff-only profile add/update.
-- POST /api/suara/voices/delete/ — staff-only custom profile removal.
-- POST /api/suara/tts/ — synthesize one WAV, optional voice_id.
-- POST /api/suara/karaoke/ — synthesize WAV plus phrase timeline, optional voice_id.
+- GET `/api/suara/voices/` — authenticated installed voice catalog and service status.
+- GET `/api/suara/voices/catalog/?q=&language=` — authenticated search of the upstream Piper catalog.
+- POST `/api/suara/voices/download/` — staff-only download/install by official catalog key.
+- POST `/api/suara/voices/save/` — staff-only local profile add/update.
+- POST `/api/suara/voices/delete/` — staff-only custom profile removal.
+- POST `/api/suara/tts/` — synthesize one WAV, optional voice ID.
+- POST `/api/suara/karaoke/` — synthesize WAV plus phrase timeline, optional voice ID.
 
-All write APIs require an authenticated staff session and CSRF protection. Voice profiles are configuration, not a way to upload executable code. Only trusted Piper model files should be installed on the server.
+All write APIs require an authenticated staff session and CSRF protection. The download endpoint accepts a catalog key only; it never accepts arbitrary URLs or filesystem paths.
