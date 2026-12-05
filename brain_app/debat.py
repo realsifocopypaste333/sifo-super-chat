@@ -41,7 +41,6 @@ def _pid_alive(pid):
     if not pid:
         return False
     try:
-        import os
         os.kill(int(pid), 0)
         return True
     except ProcessLookupError:
@@ -198,7 +197,7 @@ def mulai_debat(topik, peserta, ronde=2, owner_id=None):
                (id,topik,peserta,transkrip,sintesis,owner_id,worker_pid,rounds,status,progres,stop_requested,error,knowledge_count,updated_at)
                VALUES(?,?,?,?,?,?,?,?,?,?,0,'',0,CURRENT_TIMESTAMP)""",
             (debat_id, topik, json.dumps(peserta, ensure_ascii=False), "[]", "", owner_id,
-             __import__("os").getpid(), target, "jalan", sesi["progres"]),
+             os.getpid(), target, "jalan", sesi["progres"]),
         )
         db.commit()
     finally:
