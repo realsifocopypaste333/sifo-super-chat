@@ -6,7 +6,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
-    "preview": "vite preview --host 127.0.0.1"
+    "preview": "vite preview --host 127.0.0.1",
+    "prepare:offline-fonts": "node scripts/prepare-offline-fonts.mjs",
+    "prebuild": "npm run prepare:offline-fonts",
+    "predev": "npm run prepare:offline-fonts"
   },
   "dependencies": {
     "express": "5.1.0",
