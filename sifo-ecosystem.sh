@@ -337,10 +337,13 @@ offer_install() {
   printf '\nKomponen %s belum ada. Pasang sekarang? [y/N] ' "$component"
   if ! read -r answer; then answer="n"; fi
   if [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]; then
-    install_one "$component"
+    if ! install_one "$component"; then
+      say "ERROR: instalasi $component gagal atau dependensinya belum tersedia; komponen berikutnya tetap bisa dipilih."
+    fi
   else
     say "SKIP: $component dilewati sesuai pilihan."
   fi
+  return 0
 }
 cmd_auto() {
   say "=== DETEKSI SIFO ECOSYSTEM ==="
