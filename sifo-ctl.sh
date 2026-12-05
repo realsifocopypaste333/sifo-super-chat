@@ -237,6 +237,51 @@ cmd_stop_deps() {
   return 0
 }
 
+cmd_stop_all() {
+  banner
+  info "$(m id "Menghentikan SELURUH layanan SIFO dan runtime pendamping..." && m en "Stopping ALL SIFO and companion runtime services...")"
+  local helper="/usr/local/sbin/sifo-system-stop"
+  local result=0
+  if [ -x "$helper" ]; then
+    if [ "$(id -u)" -eq 0 ]; then
+      "$helper" || result=1
+    elif command -v sudo >/dev/null 2>&1; then
+      sudo -n "$helper" || { gal "$(m id "Gagal menjalankan helper systemd. Pastikan installer sudah memasang aturan sudoers SIFO." && m en "Could not run the systemd helper. Ensure the installer installed the SIFO sudoers rule.")"; result=1; }
+    else
+      gal "$(m id "sudo tidak tersedia; layanan systemd sistem tidak dapat dihentikan." && m en "sudo is unavailable; system systemd services cannot be stopped.")"
+      result=1
+    fi
+  else
+    gal "$(m id "Helper shutdown SIFO tidak ditemukan: $helper" && m en "SIFO shutdown helper not found: $helper")"
+    result=1
+  fi
+
+  # Stop companion units owned by the current desktop user's systemd session.
+  if systemctl --user show-environment >/dev/null 2>&1; then
+    for unit in litellm.service hermes-gateway.service hermes-webui.service; do
+      if systemctl --user cat "$unit" >/dev/null 2>&1; then
+        systemctl --user stop "$unit" 2>/dev/null || true
+        if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
+          gal "$(m id "Layanan user masih aktif: $unit" && m en "User service remains active: $unit")"
+          result=1
+        else
+          ok "$(m id "Layanan user dihentikan: $unit" && m en "User service stopped: $unit")"
+        fi
+      fi
+    done
+  fi
+
+  # Also clean up any manually launched SIFO processes tracked by this checkout.
+  cmd_stop
+  if [ "$result" -eq 0 ]; then
+    ok "$(m id "Semua layanan systemd SIFO dan pendamping berhasil dihentikan." && m en "All SIFO and companion systemd services have been stopped.")"
+  else
+    gal "$(m id "Sebagian layanan perlu diperiksa; lihat status systemd." && m en "Some services need inspection; check systemd status.")"
+  fi
+  return "$result"
+}
+
+
 # ------------------------------------------------------------
 #  STATUS
 # ------------------------------------------------------------
@@ -286,6 +331,7 @@ cmd_open() {
 case "${1:-status}" in
   start)      cmd_start ;;
   stop)       cmd_stop ;;
+  stop-all)   cmd_stop_all ;;
   stop-deps)  cmd_stop_deps ;;
   restart)    cmd_stop; sleep 1; cmd_start ;;
   status)     cmd_status ;;
@@ -293,7 +339,7 @@ case "${1:-status}" in
   open)       cmd_open ;;
   *)
     banner
-    m id "Pemakaian: bash sifo-ctl.sh {start|stop|restart|status|foreground|open}"
+    m id "Pemakaian: bash sifo-ctl.sh {start|stop|stop-all|restart|status|foreground|open}"
     m en "Usage: bash sifo-ctl.sh {start|stop|restart|status|foreground|open}"
     exit 2
     ;;
