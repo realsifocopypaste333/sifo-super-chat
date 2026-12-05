@@ -283,7 +283,7 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 
 ## 14. Ollama & LiteLLM services / Layanan
 
-The optional `sistem_tool.py terapkan` profile command can manage `/etc/systemd/system/ollama.service.d/override.conf`; review the selected profile before applying it manually. The installer does not rewrite that existing override. It adds a separate `90-sifo-backend.conf` drop-in containing only `OLLAMA_VULKAN=1`, iGPU enablement, an unfiltered Vulkan device list, and `SupplementaryGroups=render video` when those groups exist. The existing Ollama binary, service account, model path, network settings and unrelated service limits are preserved.
+The optional `sistem_tool.py terapkan` profile command can manage `/etc/systemd/system/ollama.service.d/override.conf`; review the selected profile before applying it manually. The installer does not rewrite that existing override. It adds a separate `zz-sifo-vulkan.conf` drop-in containing only `OLLAMA_VULKAN=1`, iGPU enablement, an unfiltered Vulkan device list, and `SupplementaryGroups=render video` when those groups exist. The existing Ollama binary, service account, model path, network settings and unrelated service limits are preserved.
 
 `deploy/litellm_config.yaml` defines the aliases `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` with a **full sequential failover chain** between them.
 
@@ -557,7 +557,7 @@ Pilih berkas untuk mengunggah hingga `MAX_UPLOAD_MB` (default 200 MB). UI saat i
 
 ## 14. Layanan Ollama & LiteLLM
 
-Perintah profil opsional `sistem_tool.py terapkan` dapat mengelola `/etc/systemd/system/ollama.service.d/override.conf`; periksa profil sebelum menerapkannya secara manual. Installer tidak menimpa override lama. Installer membuat `90-sifo-backend.conf` terpisah yang hanya mengaktifkan `OLLAMA_VULKAN=1`, dukungan iGPU, daftar perangkat Vulkan tanpa filter, serta `SupplementaryGroups=render video` bila grup tersedia. Binary Ollama, akun service, lokasi model, pengaturan jaringan, dan batas layanan lain yang sudah ada tetap dipertahankan.
+Perintah profil opsional `sistem_tool.py terapkan` dapat mengelola `/etc/systemd/system/ollama.service.d/override.conf`; periksa profil sebelum menerapkannya secara manual. Installer tidak menimpa override lama. Installer membuat `zz-sifo-vulkan.conf` terpisah yang hanya mengaktifkan `OLLAMA_VULKAN=1`, dukungan iGPU, daftar perangkat Vulkan tanpa filter, serta `SupplementaryGroups=render video` bila grup tersedia. Binary Ollama, akun service, lokasi model, pengaturan jaringan, dan batas layanan lain yang sudah ada tetap dipertahankan.
 
 `deploy/litellm_config.yaml` mendefinisikan alias `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` dengan **rantai failover berurutan penuh** di antara mereka.
 
