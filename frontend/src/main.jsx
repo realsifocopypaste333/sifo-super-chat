@@ -152,7 +152,7 @@ function App(){
     <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="scan-overlay" style={{opacity:prefs.scanlines/180}}/>
     <header className="topbar">
       <button className="hamburger" onClick={()=>setSidebar(v=>!v)} aria-label={sidebar?"Tutup navigasi":"Buka navigasi"} aria-expanded={sidebar} title={sidebar?"Tutup panel kiri":"Buka panel kiri"}>☰</button>
-      <div className="brand"><div className="brand-logo">S</div><div><strong>SIFO <span>NEURAL</span></strong><small>SUPER CHAT // AI OPERATING SYSTEM</small></div></div>
+      <div className="brand" aria-label="SIFO"><div className="brand-logo">S</div><div className="brand-wordmark"><strong>SIFO</strong><span className="brand-tag">AI</span></div></div>
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
       <div className="top-actions"><span className="clock-label">LOCAL AI CORE</span><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
     </header>
@@ -179,7 +179,7 @@ function App(){
       <div className="custom-footer"><button className="small-action" onClick={reset}>RESET DEFAULTS</button><button className="small-action bright" onClick={()=>setCustomOpen(false)}>APPLY CHANGES ✓</button></div>
     </section></div>}
     {login&&<div className="login-cover"><b>AUTHENTICATION REQUIRED</b><a href="/accounts/login/?next=/">OPEN SECURE LOGIN</a></div>}
-    <footer className="footer"><span>SIFO NEURAL // LOCAL-FIRST AI</span><span>NODE.JS · REACT · THREE.JS · DJANGO API</span><span>BUILD YOUR OWN INTERFACE</span></footer>
+    
   </div>;
 }
 createRoot(document.getElementById("root")).render(<App/>);
