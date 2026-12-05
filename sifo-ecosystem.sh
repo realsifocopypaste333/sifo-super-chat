@@ -104,7 +104,17 @@ cmd_start() {
     say "SKIP: Ollama belum berjalan/terpasang. Gunakan: $0 install ollama"
   fi
 
-  start_unit_if_present user litellm.service
+  if has_user_unit litellm.service; then
+    user_systemctl start litellm.service
+    say "OK: litellm.service (user; konfigurasi existing)."
+  elif has_sys_unit sifo-litellm.service; then
+    systemctl_root start sifo-litellm.service
+    say "OK: sifo-litellm.service (system; konfigurasi existing)."
+  elif port_open 4000; then
+    say "OK: LiteLLM sudah merespons pada port 4000; tidak disentuh."
+  else
+    say "SKIP: LiteLLM belum ditemukan. Tidak membuat konfigurasi proxy baru."
+  fi
   start_unit_if_present user hermes-gateway.service
 
   if has_user_unit hermes-webui.service; then
@@ -146,6 +156,7 @@ cmd_stop() {
   for unit in litellm.service hermes-gateway.service hermes-webui.service; do
     has_user_unit "$unit" && user_systemctl stop "$unit" || true
   done
+  has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
   if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then (cd "$d" && ./ctl.sh stop) || true; fi
   local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
   if [[ -r "$pfile" ]]; then
