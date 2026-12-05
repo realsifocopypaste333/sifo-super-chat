@@ -19,10 +19,10 @@ class VulkanDetectionTests(unittest.TestCase):
 
     def test_amd_radv_is_not_rejected_when_llvmpipe_is_also_enumerated(self):
         result = self.run_detector(
-            "GPU0:\\n    deviceName = AMD Radeon Graphics\\n"
-            "    driverName = radv\\n"
-            "GPU1:\\n    deviceName = llvmpipe (LLVM 20.1.0)\\n"
-            "    driverName = llvmpipe\\n"
+            "GPU0:\n    deviceName = AMD Radeon Graphics\n"
+            "    driverName = radv\n"
+            "GPU1:\n    deviceName = llvmpipe (LLVM 20.1.0)\n"
+            "    driverName = llvmpipe\n"
         )
         self.assertEqual(result["backend"], "vulkan")
         self.assertEqual(result["reason"], "hardware-mesa-driver-detected")
@@ -30,18 +30,18 @@ class VulkanDetectionTests(unittest.TestCase):
 
     def test_software_vulkan_only_does_not_claim_hardware_acceleration(self):
         result = self.run_detector(
-            "GPU0:\\n    deviceName = llvmpipe (LLVM 20.1.0)\\n"
-            "    driverName = llvmpipe\\n"
+            "GPU0:\n    deviceName = llvmpipe (LLVM 20.1.0)\n"
+            "    driverName = llvmpipe\n"
         )
         self.assertEqual(result["backend"], "cpu")
         self.assertEqual(result["reason"], "software-or-unsupported-vulkan-driver-only")
 
     def test_amd_radv_alone_enables_vulkan(self):
-        result = self.run_detector("driverName = radv\\n")
+        result = self.run_detector("driverName = radv\n")
         self.assertEqual(result["backend"], "vulkan")
 
     def test_intel_anv_alone_enables_vulkan(self):
-        result = self.run_detector("driverName = anv\\n")
+        result = self.run_detector("driverName = anv\n")
         self.assertEqual(result["backend"], "vulkan")
 
 
@@ -97,14 +97,14 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('SUDOERS_TMP="$(mktemp)"', installer)
         self.assertIn('install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"', installer)
         self.assertIn('if ! $SUDO visudo -cf "$SUDOERS_TMP"', installer)
-        self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\n", installer)
+        self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\n", installer)
         self.assertIn("/etc/sudoers.d/sifo-system-stop", uninstaller)
 
     def test_installer_generates_real_newlines_for_sudoers_and_systemd_dropin(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\n", source)
-        self.assertIn("printf '[Service]\\nEnvironment=", source)
-        self.assertNotIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\\\n", source)
+        self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\n", source)
+        self.assertIn("printf '[Service]\nEnvironment=", source)
+        self.assertNotIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\\n", source)
         self.assertIn("invalid-backup.", source)
 
     def test_lan_access_is_automatic_and_dhcp_ip_is_not_required(self):
