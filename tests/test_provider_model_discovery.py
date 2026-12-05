@@ -43,3 +43,26 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
     @patch.object(providers.requests, "get", side_effect=providers.requests.RequestException("offline"))
     def test_catalog_fallback_when_model_listing_is_unavailable(self, _get, _key):
         self.assertEqual(providers.discover_provider_models("openai"), providers.PROVIDERS["openai"]["models"])
+
+
+class FastModelMenuTests(SimpleTestCase):
+    @patch.object(providers, "ollama_models", return_value=["llama3:latest"])
+    @patch.object(providers, "discover_provider_models", side_effect=AssertionError("remote provider probe must not run"))
+    def test_model_menu_only_lists_ollama_litellm_and_custom(self, discover, ollama):
+        with patch.object(providers, "status_custom_provider", return_value={
+            "label": "My local endpoint", "base_url": "http://127.0.0.1:1234/v1",
+            "model": "qwen-local", "key_ada": True,
+        }):
+            items = providers.daftar_provider()
+        self.assertEqual([item["id"] for item in items], ["ollama", "litellm", "custom_openai"])
+        self.assertEqual(items[0]["models"], ["llama3:latest"])
+        self.assertIn("lfm3-nothink", items[1]["models"])
+        self.assertEqual(items[2]["models"], ["qwen-local"])
+        discover.assert_not_called()
+        ollama.assert_called_once()
+
+    @patch.object(providers.requests, "get", side_effect=AssertionError("LiteLLM model listing is optional"))
+    def test_litellm_model_catalog_uses_configured_aliases_without_network(self, get):
+        models = providers.discover_provider_models("litellm")
+        self.assertEqual(models, providers.PROVIDERS["litellm"]["models"])
+        get.assert_not_called()
