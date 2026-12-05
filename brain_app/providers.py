@@ -655,6 +655,22 @@ def _ollama_post_json(path, payload, timeout=180):
         response.close()
 
 
+def _ollama_tool_template_error(exc):
+    """Identify Ollama 400s caused by a model chat template rejecting tool schemas."""
+    response = getattr(exc, "response", None)
+    if response is None or getattr(response, "status_code", None) != 400:
+        return False
+    try:
+        body = response.text or ""
+    except Exception:
+        body = str(exc)
+    normalized = body.casefold()
+    return any(marker in normalized for marker in (
+        "can't find closing", "cannot find closing", "looks like object",
+        "tool call", "tool_calls", "template",
+    )) and ("}" in normalized or "object" in normalized or "tool" in normalized)
+
+
 def _chat_ollama(model, messages, tools):
     payload = {"model": model, "messages": _to_openai_messages(messages), "stream": False}
     if force_ollama_vulkan():
@@ -663,7 +679,32 @@ def _chat_ollama(model, messages, tools):
         payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
     if tools:
         payload["tools"] = tools
-    data = _ollama_post_json("/api/chat", payload)
+    try:
+        data = _ollama_post_json("/api/chat", payload)
+    except requests.HTTPError as exc:
+        # Some Ollama model templates (including certain LFM builds) reject
+        # otherwise-valid OpenAI-style tool schemas before inference starts.
+        # Retry only this recognizable template/parser failure without tools;
+        # ordinary HTTP errors must remain visible to the caller.
+        if not tools or not _ollama_tool_template_error(exc):
+            raise
+        fallback = dict(payload)
+        fallback.pop("tools", None)
+        fallback_messages = [dict(message) for message in payload["messages"]]
+        fallback_notice = (
+            "The selected model's Ollama chat template rejected tool calling. "
+            "Answer the user's request directly using only the supplied conversation "
+            "context and your existing knowledge. Do not claim to have searched the web, "
+            "opened URLs, or queried local memory. Clearly say when current web research "
+            "or local-memory retrieval could not be performed."
+        )
+        system_message = next((m for m in fallback_messages if m.get("role") == "system"), None)
+        if system_message is not None:
+            system_message["content"] = (system_message.get("content") or "") + "\n\n" + fallback_notice
+        else:
+            fallback_messages.insert(0, {"role": "system", "content": fallback_notice})
+        fallback["messages"] = fallback_messages
+        data = _ollama_post_json("/api/chat", fallback)
     msg = data.get("message", {})
     tool_calls = [{
         "id": f"call_{i}", "name": tc["function"]["name"],
