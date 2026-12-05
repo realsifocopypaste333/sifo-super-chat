@@ -41,6 +41,14 @@ has_user_unit() { user_systemctl cat "$1" >/dev/null 2>&1; }
 port_open() { ss -H -ltn 2>/dev/null | grep -Eq ":${1}([[:space:]]|$)"; }
 say() { printf '%s\n' "$*"; }
 
+animate_component() {
+  local label="$1"
+  # Reuse the same dependency-free 3D renderer for every optional component.
+  if [[ -f "$ROOT/sifo-ascii-fx.py" ]] && command -v python3 >/dev/null 2>&1; then
+    python3 "$ROOT/sifo-ascii-fx.py" "SIFO COMPONENT | $label" || true
+  fi
+}
+
 webui_dir() {
   for d in "$WEBUI_DIR" "$USER_HOME/src/hermes-webui" "$USER_HOME/project/hermes-webui" "$HERMES_HOME/hermes-webui" "$ROOT/hermes-webui"; do
     [[ -x "$d/ctl.sh" ]] && { printf '%s' "$d"; return 0; }
@@ -392,6 +400,7 @@ manage_existing() {
 offer_install() {
   local component="$1" answer="" label=""
   label="$(component_label "$component")"
+  animate_component "$label"
   if component_exists "$component"; then
     printf '\n%s sudah terpasang. Pilih tindakan:\n' "$label"
     say "  1) INSTALL ULANG: pasang ulang/perbaiki komponen ini sekarang."
@@ -437,6 +446,7 @@ cmd_auto() {
   fi
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     for component in agent webui gateway opencode; do
+      animate_component "$(component_label "$component")"
       if component_exists "$component"; then
         if [[ "${SIFO_AUTO_REINSTALL_EXISTING:-0}" == "1" ]]; then
           say "REINSTALL: $(component_label "$component")"
