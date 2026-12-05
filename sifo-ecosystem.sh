@@ -328,13 +328,24 @@ component_exists() {
     *) return 1 ;;
   esac
 }
+component_label() {
+  case "$1" in
+    agent|hermes-agent) printf 'Hermes Agent CLI' ;;
+    webui) printf 'Hermes WebUI (nesquena)' ;;
+    gateway) printf 'Hermes Gateway' ;;
+    opencode) printf 'OpenCode CLI + Web' ;;
+    litellm) printf 'LiteLLM Proxy' ;;
+    *) printf '%s' "$1" ;;
+  esac
+}
 offer_install() {
-  local component="$1" answer=""
+  local component="$1" answer="" label=""
+  label="$(component_label "$component")"
   if component_exists "$component"; then
-    say "KEEP: $component sudah ditemukan; tidak diinstal ulang."
+    say "KEEP: $label sudah ditemukan; tidak diinstal ulang."
     return 0
   fi
-  printf '\nKomponen %s belum ada. Pasang sekarang? [y/N] ' "$component"
+  printf '\n%s belum ada. Pasang sekarang? [y/N] ' "$label"
   if ! read -r answer; then answer="n"; fi
   if [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]; then
     if ! install_one "$component"; then
