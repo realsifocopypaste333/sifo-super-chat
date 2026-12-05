@@ -1183,7 +1183,7 @@ async function loadModels(){
   const response=await api('/api/models/');
   const d=await response.json();
   if(!d||!Array.isArray(d.providers))throw Error('Format daftar model dari server tidak valid.');
-  const localProviders=d.providers.filter(p=>['ollama','litellm'].includes(p.id));
+  const localProviders=d.providers.filter(p=>['ollama','litellm','custom_openai'].includes(p.id));
   const customProviders=d.providers.filter(p=>p.id==='custom_openai');
   local.replaceChildren();
   custom.replaceChildren();
