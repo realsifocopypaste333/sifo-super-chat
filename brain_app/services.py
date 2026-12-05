@@ -925,7 +925,7 @@ def proses_chat_ai(pertanyaan, riwayat=None):
 
         jawaban = resp.get("content") or "(Jawaban kosong dari model)"
         gpu_status = None
-        if force_ollama_vulkan():
+        if force_ollama_vulkan() and provider == "ollama":
             # Verify the just-used chat model before the self-learning step can
             # load an embedding model and replace it in Ollama's single-model slot.
             gpu_status = ollama_manager.vulkan_status(model)
