@@ -158,8 +158,7 @@ fi
 animate_intro
 printf '\n%bPERTANYAAN 1 — MAU INSTALL ULANG SEMUA?%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
 say "  1. YA  — pasang ulang/perbarui semua komponen yang sudah ada." "  1. YES — reinstall/update every component already present."
-say "  2. TIDAK — pertahankan komponen yang sudah ada; pasang hanya yang belum ada."
-       "  2. NO — keep existing components; install only missing ones."
+say "  2. TIDAK — pertahankan komponen yang sudah ada; pasang hanya yang belum ada." "  2. NO — keep existing components; install only missing ones."
 prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
 read -r REINSTALL_ALL_ANSWER || REINSTALL_ALL_ANSWER="2"
 case "$REINSTALL_ALL_ANSWER" in
