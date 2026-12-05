@@ -506,6 +506,22 @@ def api_debat_status(request):
 def api_debat_riwayat(request):
     return JsonResponse({"debat": debat_engine.riwayat_debat(owner_id=request.user.id)})
 
+ 
+@require_POST
+@_authenticated_api_required
+def api_debat_riwayat_hapus(request, debat_id):
+    result = debat_engine.sembunyikan_riwayat_debat(debat_id, owner_id=request.user.id)
+    if not result.get("ok"):
+        return _bad(result.get("error", "Riwayat debat tidak ditemukan."), status=404)
+    return JsonResponse({**result, "database_preserved": True, "knowledge_preserved": True})
+
+
+@require_POST
+@_authenticated_api_required
+def api_debat_riwayat_hapus_semua(request):
+    result = debat_engine.sembunyikan_semua_riwayat_debat(owner_id=request.user.id)
+    return JsonResponse({**result, "database_preserved": True, "knowledge_preserved": True})
+
 
 # ===================== OLLAMA MODEL MANAGER =====================
 
