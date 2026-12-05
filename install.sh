@@ -139,30 +139,32 @@ else
 fi
 
 # Ollama runtime has its own explicit consent gate, independent of SIFO reinstall.
-OLLAMA_ACTION="install"
+# "Install latest Vulkan-only" downloads the generic Linux archive directly.
+# Never invoke ollama.com/install.sh: it auto-detects AMD and downloads ROCm.
+OLLAMA_ACTION="install-vulkan"
 if command -v ollama >/dev/null 2>&1; then
   if [ "$REINSTALL_OLLAMA_SET" -eq 0 ] && [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
-    prompt "Ollama sudah terpasang. Instal ulang runtime Ollama? [y/N]: " "Ollama is already installed. Reinstall the Ollama runtime? [y/N]: "
+    prompt "Ollama sudah terpasang. Perbarui ke Ollama terbaru (Vulkan saja, tanpa ROCm/CUDA)? [y/N]: " "Ollama is already installed. Update to the latest Ollama (Vulkan-only, no ROCm/CUDA)? [y/N]: "
     read -r OLLAMA_REINSTALL_ANSWER || OLLAMA_REINSTALL_ANSWER="n"
     [[ "$OLLAMA_REINSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]] && REINSTALL_OLLAMA=1 || REINSTALL_OLLAMA=0
   fi
   if [ "$REINSTALL_OLLAMA" -eq 1 ] && [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
-    OLLAMA_ACTION="reinstall"
-    warning "Instal ulang runtime Ollama dipilih secara eksplisit." "Ollama runtime reinstall was explicitly selected."
+    OLLAMA_ACTION="install-vulkan"
+    warning "Pembaruan Ollama Vulkan-only dipilih secara eksplisit. Paket ROCm/CUDA tidak akan diunduh." "Latest Vulkan-only Ollama update explicitly selected. ROCm/CUDA packages will not be downloaded."
   else
     OLLAMA_ACTION="keep"
-    success "Runtime Ollama yang ada dipertahankan. Tidak ada unduhan, update, atau instalasi ulang." "The existing Ollama runtime is preserved. No download, update, or reinstall will occur."
+    success "Runtime Ollama yang ada dipertahankan tanpa perubahan atau unduhan." "The existing Ollama runtime is preserved without changes or downloads."
   fi
 elif [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then
   error "Ollama belum terpasang dan --skip-ollama-install aktif." "Ollama is not installed while --skip-ollama-install is enabled."
   exit 2
 else
   if [ "$REINSTALL_OLLAMA_SET" -eq 0 ]; then
-    prompt "Ollama belum terpasang. Pasang runtime Ollama sekarang? [Y/n]: " "Ollama is not installed. Install the Ollama runtime now? [Y/n]: "
+    prompt "Ollama belum terpasang. Pasang versi terbaru Vulkan-only (tanpa ROCm/CUDA)? [Y/n]: " "Ollama is not installed. Install the latest Vulkan-only build (no ROCm/CUDA)? [Y/n]: "
     read -r OLLAMA_INSTALL_ANSWER || OLLAMA_INSTALL_ANSWER="y"
     [[ "$OLLAMA_INSTALL_ANSWER" =~ ^[Nn]([Oo])?$ ]] && SKIP_OLLAMA_INSTALL=1
   fi
-  if [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then OLLAMA_ACTION="skip"; else OLLAMA_ACTION="install"; fi
+  if [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then OLLAMA_ACTION="skip"; else OLLAMA_ACTION="install-vulkan"; fi
 fi
 
 if [ "$LC" = "id" ]; then
@@ -183,8 +185,7 @@ step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component de
 # --reinstall-all applies only to SIFO. Ollama has a separate consent gate above.
 case "$OLLAMA_ACTION" in
   keep) success "Runtime Ollama yang sudah ada dipakai tanpa perubahan." "Existing Ollama runtime will be reused unchanged." ;;
-  install) info "Runtime Ollama baru akan dipasang sesuai pilihan setup." "A fresh Ollama runtime will be installed as selected in setup." ;;
-  reinstall) warning "Runtime Ollama dipasang ulang atas persetujuan eksplisit." "Ollama runtime reinstall is proceeding with explicit consent." ;;
+  install-vulkan) info "Hanya arsip Ollama Linux generik terbaru (Vulkan-capable) yang akan dipasang; ROCm/CUDA tidak diunduh." "Only the latest generic Vulkan-capable Ollama Linux archive will be installed; ROCm/CUDA will not be downloaded." ;;
   skip) info "Pemasangan runtime Ollama dilewati." "Ollama runtime installation skipped." ;;
   *) error "Pilihan runtime Ollama tidak valid." "Invalid Ollama runtime action."; exit 2 ;;
 esac
@@ -192,15 +193,72 @@ esac
 # Execution
 echo ""
 step "02" "$M_DEPS" "$M_DEPS"
-$SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin
+$SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd
 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
 case "$OLLAMA_ACTION" in
   keep) info "Runtime Ollama yang ada tidak disentuh." "Existing Ollama runtime is untouched." ;;
-  install|reinstall)
-    info "Menjalankan installer resmi Ollama sesuai persetujuan setup." "Running the official Ollama installer as approved in setup."
-    curl -fsSL https://ollama.com/install.sh | sh
+  install-vulkan)
+    ARCH="$(dpkg --print-architecture)"
+    if [ "$ARCH" != "amd64" ]; then
+      error "Pemasang Vulkan-only ini saat ini menargetkan Debian/Ubuntu amd64; arsitektur terdeteksi: %s." "This Vulkan-only installer currently targets Debian/Ubuntu amd64; detected architecture: %s." "$ARCH"
+      exit 1
+    fi
+    OLLAMA_WAS_RUNNING=0
+    if systemctl is-active --quiet ollama 2>/dev/null; then OLLAMA_WAS_RUNNING=1; fi
+    $SUDO systemctl stop ollama 2>/dev/null || true
+    OLLAMA_TMP="$(mktemp -d)"
+    trap 'rm -rf "$OLLAMA_TMP"' EXIT
+    info "Mengunduh arsip resmi generik Ollama terbaru. Arsip ROCm/CUDA tidak diminta." "Downloading the official latest generic Ollama archive. No ROCm/CUDA archive is requested."
+    if ! curl -fL --retry 3 --retry-delay 2 https://ollama.com/download/ollama-linux-amd64.tar.zst -o "$OLLAMA_TMP/ollama-linux-amd64.tar.zst"; then
+      error "Unduhan arsip Ollama Vulkan-capable gagal." "Could not download the Vulkan-capable Ollama archive."
+      exit 1
+    fi
+    if ! tar --zstd -tf "$OLLAMA_TMP/ollama-linux-amd64.tar.zst" >/dev/null; then
+      error "Arsip Ollama tidak valid atau zstd tidak dapat membacanya." "The Ollama archive is invalid or cannot be read by zstd."
+      exit 1
+    fi
+    # Remove only stale ROCm runtime payloads; never touch model storage.
+    for ROCM_PATH in /usr/lib/ollama/rocm* /usr/local/lib/ollama/rocm*; do
+      if $SUDO test -e "$ROCM_PATH"; then $SUDO rm -rf -- "$ROCM_PATH"; fi
+    done
+    $SUDO tar --zstd -xf "$OLLAMA_TMP/ollama-linux-amd64.tar.zst" -C /usr
+    rm -rf "$OLLAMA_TMP"
+    trap - EXIT
+    # The official generic archive includes the Vulkan runner but excludes the
+    # separate ROCm and MLX bundles. Ensure the service account can access DRM.
+    if ! getent group ollama >/dev/null 2>&1; then $SUDO groupadd --system ollama; fi
+    if ! id ollama >/dev/null 2>&1; then
+      $SUDO useradd --system --create-home --home-dir /usr/share/ollama --shell /usr/sbin/nologin --gid ollama ollama
+    fi
+    $SUDO install -d -o ollama -g ollama -m 0750 /usr/share/ollama
+    for GPU_GROUP in render video; do
+      if getent group "$GPU_GROUP" >/dev/null 2>&1; then $SUDO usermod -a -G "$GPU_GROUP" ollama; fi
+    done
+    if ! systemctl list-unit-files ollama.service >/dev/null 2>&1; then
+      $SUDO tee /etc/systemd/system/ollama.service >/dev/null <<'OLLSVC'
+[Unit]
+Description=Ollama Service (Vulkan-only managed by SIFO)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+ExecStart=/usr/bin/ollama serve
+User=ollama
+Group=ollama
+Restart=always
+RestartSec=3
+Environment="HOME=/usr/share/ollama"
+Environment="PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+
+[Install]
+WantedBy=default.target
+OLLSVC
+    fi
+    $SUDO systemctl daemon-reload
+    $SUDO systemctl enable ollama
+    success "Arsip Ollama generik terbaru terpasang. Tidak ada paket ROCm/CUDA yang diunduh; model tetap di lokasi semula." "Latest generic Ollama archive installed. No ROCm/CUDA package was downloaded; models remain in their existing location."
     ;;
   skip)
     error "Ollama tidak tersedia. Pilih pemasangan runtime pada setup untuk melanjutkan." "Ollama is unavailable. Select runtime installation in setup to continue."
