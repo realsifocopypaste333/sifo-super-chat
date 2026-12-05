@@ -23,7 +23,7 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
-from .providers import daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, status_custom_provider, uji_custom_provider
+from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, status_custom_provider, uji_custom_provider, force_ollama_vulkan, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
 from . import skills as skill_engine
 from . import media as media_engine
@@ -145,6 +145,24 @@ def api_chat_conversation_delete(request, conversation_id):
                          "knowledge_base_untouched": True})
 
 
+def _require_full_vulkan_gpu(result):
+    if not force_ollama_vulkan():
+        return None
+    _provider, model = konfig_aktif()
+    gpu = ollama_manager.vulkan_status(model)
+    if not gpu.get("full_gpu"):
+        selected = gpu.get("selected") or {}
+        percent = selected.get("gpu_percent", 0)
+        return _bad(
+            "Mode Vulkan wajib aktif, tetapi model belum terverifikasi 100% di VRAM "
+            f"(GPU {percent}%). Chat diblokir agar tidak diam-diam berjalan di CPU. "
+            "Gunakan model/kuantisasi lebih kecil atau sediakan VRAM yang cukup.",
+            status=503,
+        )
+    result["gpu"] = gpu["selected"]
+    return None
+
+
 @require_POST
 @_authenticated_api_required
 def api_chat(request):
@@ -167,6 +185,9 @@ def api_chat(request):
         hasil = proses_chat_ai(pesan, riwayat)
     except Exception as exc:
         return _bad(f"Chat gagal diproses: {exc}", status=502)
+    gpu_error = _require_full_vulkan_gpu(hasil)
+    if gpu_error is not None:
+        return gpu_error
     return JsonResponse(hasil)
 
 
@@ -776,6 +797,22 @@ def api_stats(request):
 
 @require_POST
 @_authenticated_api_required
+def api_chat_stop(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    request_id = data.get("request_id")
+    if not isinstance(request_id, str) or not request_id or len(request_id) > 80:
+        return _bad("ID permintaan chat tidak valid.")
+    stopped = cancel_ollama_request(request.user.id, request_id)
+    return JsonResponse({
+        "status": "stopping" if stopped else "not-running",
+        "cancelled": stopped,
+    })
+
+
+@require_POST
+@_authenticated_api_required
 def api_chat_upload(request):
     """Proses pesan chat dan simpan transkrip secara terpisah dari Knowledge Base."""
     pesan = (request.POST.get("message") or "").strip()
@@ -823,10 +860,20 @@ def api_chat_upload(request):
                and m.get("role") in {"user", "assistant"}
                and isinstance(m.get("content"), str) and m.get("content")][:6]
 
+    request_id = (request.POST.get("request_id") or uuid.uuid4().hex).strip()
+    if not request_id or len(request_id) > 80 or not all(ch.isalnum() or ch in "-_" for ch in request_id):
+        return _bad("ID permintaan chat tidak valid.")
     try:
-        hasil = proses_chat_ai(pesan, riwayat)
+        with ollama_request_scope(request.user.id, request_id):
+            hasil = proses_chat_ai(pesan, riwayat)
+    except OllamaRequestCancelled:
+        return JsonResponse({"cancelled": True, "error": "Generasi dihentikan."}, status=409)
     except Exception as exc:
         return _bad(f"Chat gagal diproses: {exc}", status=502)
+
+    gpu_error = _require_full_vulkan_gpu(hasil)
+    if gpu_error is not None:
+        return gpu_error
 
     answer = hasil.get("jawaban") or hasil.get("response") or ""
     if not isinstance(answer, str):
