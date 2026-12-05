@@ -76,7 +76,7 @@ echo "   🔥🤖🧠⚡  $(rb "ULTIMATE CONTROL CENTER  •  PRO EDITION" 6)  �
 line 66 9
 echo "   $GR, ${B}$(whoami)${N} 👋😎  ${D}$(hostname)${N} 🖥️"
 echo
-echo " 🔄🔥 $(rb "TAHAP 1 : RESTART LAYANAN" 2) 🔥🔄"
+echo " 🔄🔥 $(rb "TAHAP 1 : NYALAKAN LAYANAN" 2) 🔥🔄"
 echo
 step "🔃" "Reload systemd system" r sysctl daemon-reload
 if userctl daemon-reload >/dev/null 2>&1; then
