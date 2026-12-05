@@ -152,7 +152,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('id="stop-btn"', source)
         self.assertIn("async function stopChat()", source)
         self.assertIn("data.append('request_id',requestId)", source)
-        self.assertIn("api('/api/chat/stop/'", source)
+        self.assertIn("json('/api/chat/stop/'", source)
         self.assertNotIn('<section class="chat-history" id="chat-history"', source)
 
     def test_layout_studio_supports_drag_resize_and_named_presets(self):
