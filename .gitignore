@@ -47,3 +47,7 @@ vaults/core-brain/.brain.sqlite3.*-wal
 frontend/node_modules/
 brain_app/static/brain_app/frontend/
 frontend/package-lock.json
+
+# Locally cached offline Karaoke TTS font files (downloaded once during frontend build)
+frontend/public/fonts/tts/
+frontend/src/generated-tts-fonts.css
