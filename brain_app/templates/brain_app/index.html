@@ -1331,7 +1331,6 @@ async function playKaraoke(text,content){
   const paint=()=>{
    const time=a.currentTime;
    const index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
-   content.textContent=cleanText;
    if(index!==activeSegment){
     activeSegment=index;
     if(index>=0)renderKaraokeLine(display,String(subtitleTimeline[index].teks||''),true);
@@ -1339,7 +1338,7 @@ async function playKaraoke(text,content){
    $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
   };
   a.ontimeupdate=paint;
-  a.onended=()=>{content.textContent=cleanText;renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.');audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
+  a.onended=()=>{renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.');audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
   a.onerror=()=>{if(requestId!==audioRequestId)return;audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.')};
   await a.play();
   if(requestId!==audioRequestId)return;
