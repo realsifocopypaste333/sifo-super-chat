@@ -30,6 +30,7 @@ from . import skills as skill_engine
 from . import media as media_engine
 from . import debat as debat_engine
 from . import ollama_manager
+from .model_discovery import search_models
 
 logger = logging.getLogger(__name__)
 
@@ -530,6 +531,24 @@ def api_debat_riwayat_hapus(request, debat_id):
 def api_debat_riwayat_hapus_semua(request):
     result = debat_engine.sembunyikan_semua_riwayat_debat(owner_id=request.user.id)
     return JsonResponse({**result, "database_preserved": True, "knowledge_preserved": True})
+
+
+@_authenticated_api_required
+@require_GET
+def api_model_search(request):
+    """Search public model catalogs; results are metadata only until user pulls."""
+    source = (request.GET.get("source") or "").strip().lower()
+    query = (request.GET.get("q") or "").strip()
+    if len(query) < 2:
+        return _bad("Masukkan minimal 2 karakter untuk pencarian.")
+    try:
+        results = search_models(source, query)
+    except ValueError as exc:
+        return _bad(str(exc))
+    except Exception as exc:
+        logger.warning("Model catalog search failed (%s): %s", source, exc)
+        return _bad("Pencarian katalog gagal. Periksa koneksi internet atau coba lagi.", status=502)
+    return JsonResponse({"source": source, "query": query, "results": results})
 
 
 # ===================== OLLAMA MODEL MANAGER =====================
