@@ -681,8 +681,14 @@ SEOF
 $SUDO systemctl daemon-reload
 $SUDO systemctl enable ollama sifo-super-chat
 if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
+  # Avoid a second LiteLLM proxy. In manual mode, preserve the user's unit
+  # exactly as found: do not enable or start an optional service implicitly.
   $SUDO systemctl disable --now sifo-litellm.service 2>/dev/null || true
-  run_user_systemctl enable --now litellm.service
+  if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
+    run_user_systemctl enable --now litellm.service
+  else
+    info "Mode manual: litellm.service milik pengguna tidak diaktifkan/dinyalakan otomatis; pilih LiteLLM pada menu komponen bila ingin menjalankannya." "Manual mode: the user's litellm.service is not enabled or started automatically; choose LiteLLM in the component menu to start it."
+  fi
 else
   $SUDO systemctl enable --now sifo-litellm.service
 fi
