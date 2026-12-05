@@ -4,6 +4,11 @@ from django.urls import reverse
 
 
 class LanAuthenticationFlowTests(TestCase):
+    def setUp(self):
+        # The application intentionally rejects Django's synthetic testserver host.
+        # Exercise the real LAN policy with an explicitly allowed local host.
+        self.client.defaults["HTTP_HOST"] = "localhost"
+
     def test_login_page_is_available_without_session(self):
         response = self.client.get("/accounts/login/")
         self.assertEqual(response.status_code, 200)
