@@ -50,9 +50,9 @@ function Scene({prefs}) {
     const resize=()=>{if(!host.current)return;const w=host.current.clientWidth,h=host.current.clientHeight;camera.aspect=w/Math.max(h,1);camera.updateProjectionMatrix();renderer.setSize(w,h)};
     const observer=new ResizeObserver(resize);observer.observe(host.current);
     const animate=()=>{raf=requestAnimationFrame(animate);frame+=.004;orb.rotation.x+=.0017;orb.rotation.y+=.0024;ring.rotation.z-=.0008;group.rotation.y=Math.sin(frame*.35)*.045;renderer.render(scene,camera)};
-    animate();
+    if(prefs.motion)animate();else renderer.render(scene,camera);
     return()=>{cancelAnimationFrame(raf);observer.disconnect();geometry.dispose();material.dispose();renderer.dispose();renderer.domElement.remove();};
-  },[prefs.scene,prefs.particles,prefs.accent,prefs.secondary,prefs.grid]);
+  },[prefs.scene,prefs.particles,prefs.accent,prefs.secondary,prefs.grid,prefs.motion]);
   return <div className="scene-layer" ref={host} aria-hidden="true"/>;
 }
 function App(){
@@ -93,7 +93,7 @@ function App(){
   const reset=()=>setPrefs({...DEFAULTS,order:NAV.map(x=>x.id)});
   const applyPreset=id=>{const p=PRESETS[id];if(p)setPrefs(v=>({...v,...p,layout:id}))};
   const toggleHidden=id=>setPrefs(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));
-  return <div className="app-shell">
+  return <div className={"app-shell "+(!prefs.motion?"no-motion":"")}>
     <Scene prefs={prefs}/>
     <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="scan-overlay" style={{opacity:prefs.scanlines/180}}/>
     <header className="topbar">
