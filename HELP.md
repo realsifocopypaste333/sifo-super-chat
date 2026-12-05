@@ -125,3 +125,55 @@ See [SECURITY.md](SECURITY.md), [LAN-MULTIUSER.md](LAN-MULTIUSER.md) and [docs/R
 ## 12. Developer/API notes
 
 API endpoints require an authenticated session and POST requests require CSRF protection. Use the current route list in [core_project/urls.py](core_project/urls.py) as the source of truth; do not assume older prototype endpoints or UI controls still exist.
+
+## 13. Service controls, desktop menu and uninstall
+
+### Desktop menu
+
+The installer adds two application-menu entries for the installing desktop user:
+
+- `super-sifo-chat`: starts SIFO and opens the web dashboard.
+- `super-sifo-chat-stop`: stops the allow-listed SIFO and companion systemd units.
+
+Check or remove only the menu entries and icons:
+
+```bash
+bash sifo-desktop.sh --status
+bash sifo-desktop.sh --remove
+```
+
+### Service commands
+
+```bash
+bash sifo-ctl.sh start
+bash sifo-ctl.sh stop
+bash sifo-ctl.sh stop-all
+bash sifo-ctl.sh restart
+bash sifo-ctl.sh status
+bash sifo-ctl.sh foreground
+bash sifo-ctl.sh open
+```
+
+- `stop` stops SIFO-launched processes and does not stop a system-managed Ollama service.
+- `stop-all` stops the explicit SIFO/Ollama/Hermes system-unit allowlist and detected user LiteLLM/Hermes units. It does not uninstall external software or delete models/configuration.
+- During installation, after language selection and before installation steps, SIFO stops the related systemd units it knows about. Required units are started again by the installer as appropriate.
+
+### Safe uninstall
+
+Run from the SIFO project directory:
+
+```bash
+sudo bash uninstall.sh                 # interactive; keep project and data
+sudo bash uninstall.sh --yes           # non-interactive; keep project and data
+sudo bash uninstall.sh --help
+sudo bash uninstall.sh --purge         # interactive; verified backup, then remove project
+sudo bash uninstall.sh --yes --purge   # explicit non-interactive purge
+```
+
+`uninstall.sh` is a compatibility wrapper for `uninstaller.sh`.
+
+The default uninstall removes SIFO-owned system services, the SIFO-created LiteLLM user unit when its ownership markers match, SIFO helper binaries and its dedicated sudoers rule, the two desktop menu entries/icons, and SIFO-managed Ollama Vulkan drop-ins (restoring the newest backup when available). It keeps the project folder, `.env`, databases, vaults, voice models, backup files, Ollama/Hermes installations, AI model stores, and unrelated user/system services.
+
+Known companion services may be stopped during removal, but third-party unit files and external software are not deleted merely because their names resemble SIFO dependencies. This avoids destroying a user's independently installed Hermes or Ollama setup.
+
+`--purge` creates a protected archive outside the project folder (default `~/sifo-backups`, override with `SIFO_BACKUP_DIR`), verifies it, and only then removes the project directory. The archive excludes `.git`, caches, and Python virtual environments. Keep a separate copy of anything that must be preserved before using purge.
