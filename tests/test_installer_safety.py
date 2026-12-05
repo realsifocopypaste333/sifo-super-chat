@@ -131,6 +131,17 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
 
+    def test_installer_offers_yes_no_full_reinstall_without_touching_user_data_or_ollama(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("Reinstall all SIFO application components? [y/N]", source)
+        self.assertIn("--reinstall-all", source)
+        self.assertIn("--keep-existing", source)
+        self.assertIn('pip install --force-reinstall --no-cache-dir -r requirements.txt', source)
+        self.assertIn('VENV_BACKUP="venv.backup.', source)
+        self.assertIn(".env, vaults, models, accounts/database", source)
+        self.assertIn("Ollama installation will NOT be deleted or reinstalled", source)
+        self.assertIn('if [ "$SKIP_OLLAMA" = "n" ]; then curl -fsSL https://ollama.com/install.sh | sh; fi', source)
+
     def test_existing_ollama_is_never_reinstalled(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("if command -v ollama >/dev/null 2>&1; then", source)
