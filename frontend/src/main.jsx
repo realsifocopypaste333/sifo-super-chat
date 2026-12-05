@@ -174,9 +174,10 @@ function App(){
       ${UI_STYLE_CSS[prefs.uiStyle]||UI_STYLE_CSS.minimal}
       /* Slim the actual left navigation and dock a narrow history rail beside chat. */
       @media(min-width:901px){
-        .app{display:grid!important;grid-template-columns:minmax(0,1fr) 148px!important;grid-template-rows:minmax(0,1fr)!important;height:100dvh!important}
+        /* History is an overlay, never a grid column that steals chat width. */
+        .app{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;height:100dvh!important;width:100%!important;min-width:0!important}
         .workspace{grid-column:1!important;grid-row:1!important;min-width:0!important;width:100%!important;height:100dvh!important}
-        #chat-history.chat-history-panel{display:grid!important;position:relative!important;inset:auto!important;grid-column:2!important;grid-row:1!important;width:148px!important;min-width:0!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:6px!important;border:0!important;border-left:1px solid var(--line)!important;border-radius:0!important;box-shadow:none!important;overflow:hidden!important}
+        #chat-history.chat-history-panel{display:grid!important;position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;z-index:80!important;width:148px!important;min-width:0!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:6px!important;border:0!important;border-left:1px solid var(--line)!important;border-radius:0!important;box-shadow:-18px 0 40px #0008!important;overflow:hidden!important}
         body.history-hidden .app{grid-template-columns:minmax(0,1fr)!important}
         body.history-hidden #chat-history{display:none!important}
         #chat-history .chat-history-list{min-height:0!important;max-height:none!important;overflow-y:auto!important}
