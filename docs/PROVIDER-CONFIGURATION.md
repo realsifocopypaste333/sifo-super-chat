@@ -16,7 +16,7 @@ SIFO ships adapters for Ollama, LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSe
 | Together | `TOGETHER_API_KEY` |
 | LiteLLM | `LITELLM_API_KEY`, `LITELLM_URL` |
 
-Model discovery queries provider model-list endpoints where supported: OpenAI-compatible `GET /models`, Anthropic `GET /v1/models`, and Gemini `GET /v1beta/models`. If listing is disabled or unavailable, SIFO uses its bundled catalog as a fallback. Ollama models are discovered from its local tags endpoint. A model appearing in a catalog does not guarantee support for every optional feature (such as tool calling, vision, or audio); compatibility depends on the model and provider API. Provider/model selection is global to the SIFO installation, not per user.
+Model discovery queries provider model-list endpoints where supported: OpenAI-compatible `GET /models`, Anthropic `GET /v1/models`, and Gemini `GET /v1beta/models`. If listing is disabled or unavailable, SIFO uses its bundled catalog as a fallback. Ollama models are discovered from its local tags endpoint. A model appearing in a catalog does not guarantee support for every optional feature (such as tool calling, vision, or audio); compatibility depends on the model and provider API. Provider/model selection is global to the SIFO installation, not per user. When Vulkan enforcement is enabled by the installer, both direct local Ollama and the bundled local LiteLLM aliases are checked against the actual Ollama model's VRAM residency; remote Custom AI providers are not misreported as local GPU inference.
 
 ## One custom OpenAI-compatible endpoint
 
