@@ -241,7 +241,7 @@ esac
 # Execution
 echo ""
 step "02" "$M_DEPS" "$M_DEPS"
-$SUDO apt update && $SUDO apt install -y python3-venv python3-pip git curl wget mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd
+$SUDO apt update && $SUDO apt install -y nodejs npm python3-venv python3-pip git curl wget mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd
 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
@@ -563,6 +563,27 @@ pip install --upgrade pip
 # Missing or outdated dependencies are still installed/updated by pip normally.
 pip install -r requirements.txt
 
+# Node.js powers the React + Three.js interface. Build output is served by the
+# same SIFO service; Django remains the authenticated API/data backend.
+if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
+  error "Node.js/npm tidak tersedia setelah pemasangan paket sistem." "Node.js/npm is unavailable after installing system packages."
+  exit 1
+fi
+NODE_MAJOR="$(node -p 'Number(process.versions.node.split(".")[0])')"
+if [ "$NODE_MAJOR" -lt 18 ]; then
+  error "Node.js versi 18 atau lebih baru diperlukan (terdeteksi %s)." "Node.js 18 or newer is required (detected %s)." "$(node --version)"
+  exit 1
+fi
+info "Memasang dependensi React, Three.js, Express, dan Vite..."
+run_as_app_user npm install --prefix "$DIR/frontend" --no-audit --no-fund
+info "Membangun frontend cyberpunk 3D..."
+run_as_app_user npm run build --prefix "$DIR/frontend"
+if [ ! -s "$DIR/brain_app/static/brain_app/frontend/app.js" ] || [ ! -s "$DIR/brain_app/static/brain_app/frontend/index.html" ]; then
+  error "Build frontend Node.js gagal atau artefak tidak lengkap." "Node.js frontend build failed or its artifacts are incomplete."
+  exit 1
+fi
+success "Frontend Node.js + React + Three.js berhasil dibangun." "Node.js + React + Three.js frontend built successfully."
+
 # Optional offline voice assets; Whisper small is a large download.
 DL_VOICE="n"
 if [ "$SKIP_VOICE_DOWNLOAD" = "0" ]; then
@@ -676,7 +697,8 @@ Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
 Environment=SIFO_ALLOW_SHUTDOWN=1
-ExecStart=$DIR/venv/bin/gunicorn --workers 1 --worker-class gthread --threads 8 --timeout 180 --bind "$WEB_BIND_HOST:7779" --access-logfile - --error-logfile - core_project.wsgi:application
+Environment=NODE_ENV=production
+ExecStart=/usr/bin/node $DIR/frontend/server.mjs
 Restart=on-failure
 RestartSec=5
 StandardOutput=journal
