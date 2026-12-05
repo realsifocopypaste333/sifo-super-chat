@@ -246,7 +246,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   # Migrate the previous SIFO-owned drop-in: preserve it as a backup, but
   # remove its stale non-Vulkan settings so they cannot affect the service.
   for OLD_OLLAMA_DROPIN in "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_PREVIOUS_DROPIN"; do
-    if $SUDO test -f "$OLD_OLLAMA_DROPIN"; then
+    if $SUDO test -f "$OLD_OLLAMA_DROPIN" && $SUDO grep -q '^# Managed by SIFO:' "$OLD_OLLAMA_DROPIN"; then
       $SUDO cp -a "$OLD_OLLAMA_DROPIN" "$OLD_OLLAMA_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
       $SUDO rm -f "$OLD_OLLAMA_DROPIN"
     fi
