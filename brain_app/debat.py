@@ -18,21 +18,29 @@ MAX_CONTEXT_MESSAGES = 26
 
 
 def _ensure_schema(db):
-    """Serialize additive migration so concurrent web workers cannot race ALTER TABLE."""
+    """Apply additive migrations once, without taking a write lock on every status poll."""
+    additions = {
+        "owner_id": "INTEGER",
+        "worker_pid": "INTEGER",
+        "rounds": "TEXT NOT NULL DEFAULT '2'",
+        "status": "TEXT NOT NULL DEFAULT 'selesai'",
+        "progres": "TEXT NOT NULL DEFAULT ''",
+        "stop_requested": "INTEGER NOT NULL DEFAULT 0",
+        "error": "TEXT NOT NULL DEFAULT ''",
+        "knowledge_count": "INTEGER NOT NULL DEFAULT 0",
+        "updated_at": "TIMESTAMP",
+    }
+    columns = {row[1] for row in db.execute("PRAGMA table_info(debat)").fetchall()}
+    index_exists = db.execute(
+        "SELECT 1 FROM sqlite_master WHERE type='index' AND name='idx_debat_status'"
+    ).fetchone()
+    if set(additions).issubset(columns) and index_exists:
+        return
+
+    # Recheck under an immediate transaction so concurrent workers cannot race ALTER TABLE.
     db.execute("BEGIN IMMEDIATE")
     try:
         columns = {row[1] for row in db.execute("PRAGMA table_info(debat)").fetchall()}
-        additions = {
-            "owner_id": "INTEGER",
-            "worker_pid": "INTEGER",
-            "rounds": "TEXT NOT NULL DEFAULT '2'",
-            "status": "TEXT NOT NULL DEFAULT 'selesai'",
-            "progres": "TEXT NOT NULL DEFAULT ''",
-            "stop_requested": "INTEGER NOT NULL DEFAULT 0",
-            "error": "TEXT NOT NULL DEFAULT ''",
-            "knowledge_count": "INTEGER NOT NULL DEFAULT 0",
-            "updated_at": "TIMESTAMP",
-        }
         for name, definition in additions.items():
             if name not in columns:
                 db.execute(f"ALTER TABLE debat ADD COLUMN {name} {definition}")
