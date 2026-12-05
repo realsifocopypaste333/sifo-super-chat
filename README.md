@@ -664,26 +664,70 @@ Profil:
 
 ## 19. Siklus layanan, shortcut desktop & uninstaller
 
-Lihat ringkasan skrip di atas. Installer menerima --lang=id|en; uninstaller menerima --lang=id|en dan menjaga data secara default.
+Installer, service controller, desktop menu, dan uninstaller memakai daftar layanan yang eksplisit. Tidak ada perintah yang membunuh proses asing berdasarkan nama atau port.
 
-Ringkasan cepat:
+### Instalasi dan penghentian sebelum instalasi
 
 ```bash
-sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]
-bash sifo-ctl.sh start|stop|restart|status|foreground|open
-bash sifo-ctl.sh foreground        # web ditutup (Ctrl+C) -> SEMUA layanan ikut mati
-bash sifo-ctl.sh stop-all           # hentikan unit systemd sistem + user SIFO/Hermes/LiteLLM/Ollama
-bash sifo-desktop.sh               # pasang shortcut menu aplikasi (--remove / --status)
-bash uninstaller.sh --yes          # copot layanan saja, data tetap ada
-bash uninstaller.sh --yes --purge  # backup lalu hapus folder proyek
+sudo bash install.sh
+sudo bash install.sh --lang=id
+sudo bash install.sh --lang=en
+sudo bash install.sh --help
 ```
 
-- Tombol **⏻** di header web UI mematikan semua layanan SIFO (hanya aktif saat web diluncurkan `sifo-ctl.sh`/systemd).
-- `sifo-ctl.sh stop` **tidak pernah** menghentikan Ollama milik systemd/kamu — hanya yang diluncurkan SIFO sendiri.
-- Dua shortcut terpisah muncul di menu aplikasi KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, dan Budgie: **super-sifo-chat** untuk menjalankan aplikasi dan **super-sifo-chat-stop** untuk menghentikan semua layanan systemd SIFO/pendamping (termasuk Ollama serta unit user LiteLLM/Hermes yang terdeteksi). Keduanya memakai ikon SVG khusus yang dapat diskalakan.
-- `uninstaller.sh` menghapus unit SIFO dan shortcut; folder proyek tetap ada kecuali --purge diberikan. Sebelum purge, skrip membuat arsip backup. Ollama dan modelnya tidak disentuh.
+Setelah bahasa dipilih, installer menghentikan unit systemd SIFO dan runtime pendamping yang dikenal sebelum mengubah aplikasi: `sifo-super-chat.service`, `sifo-litellm.service`, `litellm.service`, `hermes-gateway.service`, `hermes-webui.service`, `hermes-lan-bridge.service`, dan `ollama.service`. Unit user yang dapat dijangkau melalui user systemd bus juga diperiksa. Ini adalah penghentian sementara; layanan yang dibutuhkan akan dinyalakan kembali sesuai konfigurasi instalasi. Installer tidak menghapus model Ollama atau data pengguna.
 
+### Kendali layanan
 
+```bash
+bash sifo-ctl.sh start       # mulai SIFO
+bash sifo-ctl.sh stop        # hentikan proses yang diluncurkan SIFO; Ollama systemd dibiarkan
+bash sifo-ctl.sh stop-all    # hentikan unit SIFO + runtime pendamping yang diizinkan
+bash sifo-ctl.sh restart     # restart layanan SIFO
+bash sifo-ctl.sh status      # status ringkas
+bash sifo-ctl.sh foreground  # jalankan web di terminal; Ctrl+C menghentikan proses foreground
+bash sifo-ctl.sh open        # mulai layanan dan buka browser
+```
+
+`stop-all` mencakup unit sistem SIFO/Ollama/Hermes yang terdaftar dan unit user LiteLLM/Hermes yang ditemukan. Perintah ini menghentikan layanan, bukan menghapus paket, model, konfigurasi, atau unit pihak ketiga.
+
+### Menu desktop Linux
+
+Installer memasang dua menu freedesktop untuk akun pengguna yang menjalankan installer:
+
+- **super-sifo-chat** — mulai layanan SIFO dan buka dashboard.
+- **super-sifo-chat-stop** — hentikan seluruh unit systemd SIFO dan pendamping yang masuk daftar izin.
+
+Keduanya memakai ikon SVG khusus yang dapat diskalakan. Menu dapat digunakan pada desktop Linux yang mendukung berkas freedesktop `.desktop`, termasuk KDE Plasma, GNOME, Cinnamon, MATE, XFCE, LXQt, dan Budgie.
+
+```bash
+bash sifo-desktop.sh --status   # periksa kedua menu dan ikon
+bash sifo-desktop.sh --remove   # hapus menu/ikon saja; layanan dan data tidak disentuh
+```
+
+### Uninstall yang aman
+
+Jalankan dari folder clone SIFO:
+
+```bash
+sudo bash uninstall.sh                # interaktif; data proyek dipertahankan
+sudo bash uninstall.sh --yes          # non-interaktif; data proyek dipertahankan
+sudo bash uninstall.sh --help         # lihat semua opsi
+sudo bash uninstall.sh --purge        # interaktif; backup penuh lalu hapus folder proyek
+sudo bash uninstall.sh --yes --purge  # non-interaktif; backup penuh lalu hapus folder proyek
+```
+
+`uninstall.sh` adalah entry point kompatibilitas yang meneruskan ke `uninstaller.sh`.
+
+**Yang dibersihkan:** unit systemd SIFO yang teridentifikasi, unit LiteLLM user yang dibuat oleh SIFO (hanya jika penanda kepemilikan cocok), helper `/usr/local/sbin/sifo-system-stop`, aturan sudoers khusus helper tersebut, perintah global `sifo-ecosystem` dan `sifo-control-center`, dua menu desktop beserta ikon, dan drop-in Vulkan milik SIFO. Jika ada backup drop-in Ollama, versi terbaru dipulihkan.
+
+**Yang dipertahankan:** binary/runtime Ollama dan Hermes, model AI Ollama, state `~/.hermes`, unit pihak ketiga yang tidak terbukti dibuat SIFO, `.env`, database, vaults, model suara, backup, dan seluruh folder proyek pada mode default. Layanan pendamping yang dikenal dapat dihentikan, tetapi instalasi pihak ketiga tidak dihapus.
+
+`--purge` membuat arsip `sifo-project-*.tar.gz` di `~/sifo-backups` (atau `SIFO_BACKUP_DIR`), memverifikasi arsip dengan `gzip -t`, lalu menghapus folder proyek. Arsip dibuat di luar folder proyek dan izin direktori/arsip dibatasi. Cache, `.git`, dan virtualenv tidak dimasukkan ke arsip karena bukan data aplikasi; salin sendiri jika ingin menyimpannya. Jangan gunakan `--purge` sebelum memastikan arsip dan data penting dapat dipulihkan.
+
+**EN:** The uninstaller removes only positively identified SIFO-owned integration. It stops known SIFO/companion units, removes SIFO system services and launchers, restores a prior SIFO-managed Ollama drop-in when a backup exists, and removes SIFO's fixed shutdown helper/sudoers rule. External Ollama/Hermes software, model stores, user configuration, and unrelated systemd units are preserved. Default removal keeps the project directory and data. `--purge` creates and verifies a protected archive outside the project before deleting the project directory; `.git`, caches, and virtualenv are excluded.
+
+---
 ## 20. Menambahkan AI API lain dari Web UI
 
 Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). Hanya **satu endpoint custom aktif** yang dapat dikonfigurasi saat ini; katalog multi-endpoint, pengeditan/hapus banyak koneksi, dan fallback lintas custom provider belum tersedia. SIFO mendukung endpoint **OpenAI Chat Completions-compatible**, sehingga dapat dipakai dengan layanan seperti vLLM, LM Studio, llama.cpp server, LocalAI, gateway internal, dan layanan hosted yang menyediakan format API tersebut.
