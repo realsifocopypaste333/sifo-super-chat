@@ -325,7 +325,7 @@ def api_konfig(request):
         return JsonResponse({"status": "ok", **hasil})
 
     provider, model = konfig_aktif()
-    return JsonResponse({"aktif": {"provider": provider, "model": model}, "providers": [item for item in daftar_provider() if item["id"] == "ollama"] if force_ollama_vulkan() else daftar_provider(), "custom": status_custom_provider()})
+    return JsonResponse({"aktif": {"provider": provider, "model": model}, "providers": daftar_provider(), "custom": status_custom_provider()})
 
 
 @_staff_api_required
@@ -345,7 +345,7 @@ def api_models(request):
     provider, model = konfig_aktif()
     return JsonResponse({
         "active": {"provider": provider, "model": model},
-        "providers": [item for item in daftar_provider() if item["id"] == "ollama"] if force_ollama_vulkan() else daftar_provider(),
+        "providers": daftar_provider(),
     })
 
 
@@ -360,8 +360,6 @@ def api_set_model(request):
     model = str(data.get("model", "")).strip()
     if not provider or not model:
         return _bad("Provider dan model wajib diisi.")
-    if force_ollama_vulkan() and provider != "ollama":
-        return _bad("Mode SIFO Vulkan ketat hanya mengizinkan provider Ollama.", status=409)
     try:
         active = simpan_konfig(provider, model)
     except ValueError as exc:
