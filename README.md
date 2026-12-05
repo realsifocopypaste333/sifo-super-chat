@@ -283,7 +283,7 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 
 ## 14. Ollama & LiteLLM services / Layanan
 
-The selected profile writes the Ollama systemd override to `/etc/systemd/system/ollama.service.d/override.conf`. Both shipped profiles bind Ollama to `127.0.0.1:11434`; `sifo-default` disables Vulkan and uses context 32768, while `sifo-laptop-4gb` enables Vulkan, context 262144 and systemd memory guards. Check the profile JSON for exact values before applying.
+The optional `sistem_tool.py terapkan` profile command can manage `/etc/systemd/system/ollama.service.d/override.conf`; review the selected profile before applying it manually. The installer does not rewrite that existing override. It adds a separate `90-sifo-backend.conf` drop-in containing only `OLLAMA_VULKAN=1`, iGPU enablement, an unfiltered Vulkan device list, and `SupplementaryGroups=render video` when those groups exist. The existing Ollama binary, service account, model path, network settings and unrelated service limits are preserved.
 
 `deploy/litellm_config.yaml` defines the aliases `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` with a **full sequential failover chain** between them.
 
@@ -352,7 +352,7 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 
 **EN** — Installer and removal scripts use explicit, conservative behavior:
 
-- **Installer** — sudo bash install.sh asks for language; LAN hostnames are optional and localhost is the default, backs up an existing .env, preserves an existing virtualenv, and asks before reinstalling Ollama or downloading optional voice models. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
+- **Installer** — sudo bash install.sh asks for language; LAN hostnames are optional and localhost is the default, backs up an existing .env, and preserves an existing virtualenv. If Ollama is already present, its runtime is reused as-is: the installer does not download, update, or reinstall Ollama. It installs Ollama only when the binary is absent and installation has not been skipped. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
 - **Service control** — sifo-ctl.sh start|stop|restart|status|foreground|open. Review service ownership before using foreground mode.
 - **Desktop shortcut** — sifo-desktop.sh installs a freedesktop menu entry and SVG/optional PNG icons for the current user. Use --remove or --status.
 - **Safe uninstaller** — uninstaller.sh removes only SIFO-owned systemd units and shortcuts. Project files, .env, databases, vaults and voice models are preserved by default. --yes is non-interactive and still keeps data. --purge explicitly requests removal of the project folder after creating a protected backup archive. uninstall.sh is a compatibility alias. Ollama and its model store are never removed.
@@ -431,7 +431,7 @@ cd sifo-super-chat
 sudo bash install.sh
 ```
 
-Branch ini masih jalur pengembangan; selesaikan checklist verifikasi sebelum penggunaan produksi. Installer akan: mendeteksi manajer paket → pasang python3/git/curl → pasang Ollama bila belum ada → menulis **override systemd Ollama** (VULKAN, flash-attention, konteks 256k, pengaman memori) → membuat venv + pustaka Python → menarik model Ollama rekomendasi → mengunduh model suara offline (Piper ID/EN + Whisper small) → memasang LiteLLM → membuat dan menyalakan **`sifo-super-chat.service` (port 7779)** dan **`sifo-litellm.service` (port 4000)** → migrasi database + skill contoh.
+Branch ini masih jalur pengembangan; selesaikan checklist verifikasi sebelum penggunaan produksi. Installer akan: mendeteksi manajer paket → memasang dependensi sistem → memasang Ollama hanya jika binary belum ada → mempertahankan binary, service, dan model Ollama yang sudah ada → menambahkan drop-in systemd terpisah yang hanya mengaktifkan Vulkan dan akses grup DRM → membuat venv + pustaka Python → menarik model aplikasi bila memang belum tersedia dan dipilih → mengunduh model suara offline (Piper ID/EN + Whisper small) → memasang LiteLLM → membuat dan menyalakan **`sifo-super-chat.service` (port 7779)** dan **`sifo-litellm.service` (port 4000)** → migrasi database + skill contoh.
 
 Lalu buka: **http://127.0.0.1:7779**
 
@@ -557,7 +557,7 @@ Pilih berkas untuk mengunggah hingga `MAX_UPLOAD_MB` (default 200 MB). UI saat i
 
 ## 14. Layanan Ollama & LiteLLM
 
-Profil terpilih menulis override Ollama ke `/etc/systemd/system/ollama.service.d/override.conf`. Kedua profil mengikat Ollama ke `127.0.0.1:11434`; `sifo-default` mematikan Vulkan dan memakai context 32768, sedangkan `sifo-laptop-4gb` mengaktifkan Vulkan, context 262144, serta pengaman memori systemd. Periksa JSON profil sebelum menerapkannya.
+Perintah profil opsional `sistem_tool.py terapkan` dapat mengelola `/etc/systemd/system/ollama.service.d/override.conf`; periksa profil sebelum menerapkannya secara manual. Installer tidak menimpa override lama. Installer membuat `90-sifo-backend.conf` terpisah yang hanya mengaktifkan `OLLAMA_VULKAN=1`, dukungan iGPU, daftar perangkat Vulkan tanpa filter, serta `SupplementaryGroups=render video` bila grup tersedia. Binary Ollama, akun service, lokasi model, pengaturan jaringan, dan batas layanan lain yang sudah ada tetap dipertahankan.
 
 `deploy/litellm_config.yaml` mendefinisikan alias `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` dengan **rantai failover berurutan penuh** di antara mereka.
 
@@ -603,7 +603,7 @@ Profil:
 - `sifo-laptop-4gb` — laptop RAM 4 GB + iGPU VULKAN: VULKAN=1, flash-attention, context 262144, guard memori systemd (MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500), 7 model LiteLLM + rantai failover penuh.
 - `sifo-default` — GPU umum atau hanya CPU: tanpa VULKAN/guard memori, context 32768, model LiteLLM sama.
 
-`install.sh` memakai alat yang sama: dia cek dulu konfigurasi yang sudah ada, menanyakan `AMAN` (default) vs `PROFIL`, dan selalu backup sebelum menulis. Backup tersimpan di `backup/<timestamp>/` lengkap dengan `manifest.json` (jalur + SHA-256) — verifikasi dan restore persis kapan saja.
+`sistem_tool.py` tetap tersedia untuk pemeriksaan, backup, restore, dan penerapan profil secara manual. Installer tidak menjalankan perintah penerapan profil otomatis dan tidak menulis ulang `override.conf` yang sudah ada.
 
 ## 19. Siklus layanan, shortcut desktop & uninstaller
 
