@@ -393,26 +393,27 @@ offer_install() {
   label="$(component_label "$component")"
   if component_exists "$component"; then
     printf '\n%s sudah terpasang. Pilih tindakan:\n' "$label"
-    say "  1) PERTAHANKAN: tidak mengubah, memasang, atau menyalakan komponen."
-    say "  2) PERBAIKI / PERBARUI / JALANKAN: hanya komponen ini yang diproses sekarang."
-    say "  3) LEWATI: tidak melakukan tindakan."
-    printf 'Pilihan [1/2/3] (default 1): '
-    if ! read -r answer; then answer="1"; fi
+    say "  1) INSTALL ULANG: pasang ulang/perbaiki komponen ini sekarang."
+    say "  2) LEWATI: jangan mengubah, memasang, atau menyalakan komponen ini."
+    printf 'Pilihan [1/2] (default 2): '
+    if ! read -r answer; then answer="2"; fi
     case "$answer" in
-      2)
+      1)
         if ! manage_existing "$component"; then
-          say "ERROR: tindakan untuk $component gagal; komponen berikutnya tetap bisa dipilih."
+          say "ERROR: instalasi ulang $component gagal; komponen berikutnya tetap bisa dipilih."
         fi
         ;;
-      3) say "SKIP: $component dilewati sesuai pilihan." ;;
-      ""|1) say "KEEP: $label dipertahankan tanpa perubahan." ;;
-      *) say "Pilihan tidak valid; $label dipertahankan tanpa perubahan." ;;
+      ""|2) say "SKIP: $label dilewati tanpa perubahan." ;;
+      *) say "Pilihan tidak valid; $label dilewati tanpa perubahan." ;;
     esac
     return 0
   fi
-  printf '\n%s belum terpasang. Instal sekarang? [y/N] ' "$label"
-  if ! read -r answer; then answer="n"; fi
-  if [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+  printf '\n%s belum terpasang. Pilih tindakan:\n' "$label"
+  say "  1) INSTALL: pasang komponen ini sekarang."
+  say "  2) LEWATI: jangan memasang komponen ini."
+  printf 'Pilihan [1/2] (default 2): '
+  if ! read -r answer; then answer="2"; fi
+  if [[ "$answer" == "1" ]]; then
     if ! install_one "$component"; then
       say "ERROR: instalasi $component gagal atau dependensinya belum tersedia; komponen berikutnya tetap bisa dipilih."
     fi
@@ -433,8 +434,8 @@ cmd_auto() {
   else
     say "Ollama belum ada. Instalasi runtime Vulkan-only ditangani install.sh utama."
   fi
-  for component in agent webui gateway opencode litellm; do
-    if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
+  if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
+    for component in agent webui gateway opencode litellm; do
       if component_exists "$component"; then
         say "KEEP: $(component_label "$component") sudah ada; tidak ditimpa."
       else
@@ -443,10 +444,23 @@ cmd_auto() {
           say "ERROR: $(component_label "$component") gagal dipasang. Komponen berikutnya tetap diproses."
         fi
       fi
+    done
+  else
+    local component_answer=""
+    say ""
+    say "Mau install komponen satu per satu?"
+    say "  1) YA: tampilkan pilihan untuk setiap komponen."
+    say "  2) TIDAK: lewati semua komponen pendamping."
+    printf 'Pilihan [1/2] (default 2): '
+    if ! read -r component_answer; then component_answer="2"; fi
+    if [[ "$component_answer" == "1" ]]; then
+      for component in agent webui gateway opencode litellm; do
+        offer_install "$component"
+      done
     else
-      offer_install "$component"
+      say "SKIP: seluruh komponen pendamping dilewati sesuai pilihan."
     fi
-  done
+  fi
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if has_sys_unit hermes-lan-bridge.service; then
       systemctl_root enable --now hermes-lan-bridge.service
@@ -484,10 +498,16 @@ case "${1:-status}" in
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
     say "=== PILIH INSTALASI KOMPONEN ==="
-    say "Setiap komponen ditawarkan sendiri. Jawab y untuk memasang atau N untuk melewati."
-    for c in agent webui gateway opencode litellm; do
-      offer_install "$c"
-    done
+    say "Mau install komponen satu per satu?"
+    say "  1) YA"
+    say "  2) TIDAK"
+    printf 'Pilihan [1/2] (default 2): '
+    read -r menu_answer || menu_answer="2"
+    if [[ "$menu_answer" == "1" ]]; then
+      for c in agent webui gateway opencode litellm; do offer_install "$c"; done
+    else
+      say "SKIP: seluruh komponen pendamping dilewati."
+    fi
     ;;
   auto) cmd_auto ;;
   -h|--help|help) usage ;;
