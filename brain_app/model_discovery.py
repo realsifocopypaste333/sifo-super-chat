@@ -58,7 +58,7 @@ def search_huggingface(query, limit=24):
     response = requests.get(
         "https://huggingface.co/api/models",
         params={"search": query, "filter": "gguf", "sort": "downloads",
-                "direction": "-1", "limit": min(max(int(limit), 1), 30)},
+                "direction": "-1", "limit": min(max(int(limit), 1), 30), "expand[]": "siblings"},
         headers={"User-Agent": "SIFO-Super-Chat/1.0"},
         timeout=_TIMEOUT,
     )
