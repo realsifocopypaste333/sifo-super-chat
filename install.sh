@@ -28,51 +28,21 @@ error()   { emit "$C_RED" ERROR "$@" >&2; }
 step() {
   local number="$1" id_text="$2" en_text="$3" title
   if [ "$LC" = "id" ]; then title="$id_text"; else title="$en_text"; fi
+  # Render a shaded 3D ASCII scene before every numbered installer stage.
+  if [[ -n "${DIR:-}" && -f "$DIR/sifo-ascii-fx.py" ]] && command -v python3 >/dev/null 2>&1; then
+    python3 "$DIR/sifo-ascii-fx.py" "STEP $number | $title" || true
+  fi
   printf '\n%b[ STEP %s / 06 ]%b %s\n' "$C_BLUE$C_BOLD" "$number" "$C_RESET" "$title"
 }
 prompt() {
   if [ "$LC" = "id" ]; then printf '%b' "$C_PURPLE$1$C_RESET"; else printf '%b' "$C_PURPLE$2$C_RESET"; fi
 }
 animate_intro() {
-  local frame label
-  if [ "$LC" = "id" ]; then label="MEMBANGUN RUANG KERJA AI"; else label="BUILDING YOUR AI WORKSPACE"; fi
-  if [ ! -t 1 ] || [ -n "$NO_COLOR" ]; then
+  if [[ -f "$DIR/sifo-ascii-fx.py" ]] && command -v python3 >/dev/null 2>&1; then
+    python3 "$DIR/sifo-ascii-fx.py" "BOOTING SIFO AI WORKSPACE" || true
+  else
     say "Menyiapkan ruang kerja AI lokal..." "Preparing your local AI workspace..."
-    return
   fi
-  # Short 3D ASCII sequence; no terminal clearing, external renderer, or dependency.
-  local -a frames=(
-'                 .----------------------.
-                /  S I F O   S U P E R  /|
-               /       C H A T         / |
-              .----------------------.  |
-              |   ____   ____   ____  |  |
-              |  / __/  /  _/  /  _/  |  /
-              | /_/    /_/    /_/     | /
-              .----------------------.'
-'                  .----------------------.
-                 /  S I F O   S U P E R /|
-                /       C H A T        / |
-               .----------------------.  |
-               |  [ AI ]  [ V ] [ GPU ]|  |
-               |  LOCAL  •  PRIVATE   |  /
-               |  VULKAN  •  OPEN     | /
-               .----------------------.'
-'                   .----------------------.
-                  /  S I F O   S U P E R /|
-                 /       C H A T        / |
-                .----------------------.  |
-                |   >>> INITIALIZING    |  |
-                |   ████████████████   |  /
-                |   SYSTEM READY       | /
-                .----------------------.'
-  )
-  printf '\n%b' "$C_CYAN$C_BOLD"
-  for frame in "${frames[@]}"; do
-    printf '\033[8A\033[J%s\n' "$frame"
-    sleep 0.22
-  done
-  printf '%b  %s ✓%b\n\n' "$C_GREEN$C_BOLD" "$label" "$C_RESET"
 }
 trap 'code=$?; error "Installer berhenti pada baris %s (kode keluar %s). Periksa pesan di atas. Konfigurasi dan data lama tidak sengaja dihapus." "Installation stopped at line %s (exit code %s). Review the output above. Existing configuration and data have not been intentionally removed." "$LINENO" "$code"; exit "$code"' ERR
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
