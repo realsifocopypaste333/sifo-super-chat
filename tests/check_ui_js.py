@@ -50,6 +50,8 @@ if missing_history_hide:
 
 chat_first_layout_contract = [
     ":root{--sidebar-width:224px}",
+    "sidebarWidth:224,messageWidth:96",
+    "if(prefs.messageWidth===82)prefs.messageWidth=96",
     ".app{grid-template-rows:56px minmax(0,1fr)}",
     ".page#page-chat.active{display:flex;min-height:0}",
     "#page-chat .chat-heading>div:first-child{display:none}",
