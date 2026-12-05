@@ -103,7 +103,7 @@ start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway"
 start_usr_optional "$HM-webui.service" "Start Hermes WebUI (nesquena)"
 
 echo
-echo " 🧩 $(rb "MPV DILEWATI — TIDAK ADA PROSES PENGGUNA YANG DIKILL" 6)"
+echo " 🧩 $(rb "Tidak ada proses pengguna yang dihentikan secara paksa" 6)
 echo " 🧩 $(rb "OpenCode dikelola terpisah oleh sifo-ecosystem.sh" 6)"
 echo
 echo " ⏳ $(rb "Memeriksa layanan..." 3) 🧘"
