@@ -15,7 +15,7 @@ const NAV = [
   { id:"terminal", label:"System Terminal", group:"WORKSPACE", icon:"⌁", desc:"Terminal administrator" },
   { id:"settings", label:"Preferences", group:"SYSTEM", icon:"⚙", desc:"Pengaturan aplikasi" }
 ];
-const DEFAULTS = { theme:"cyberpunk-neon", themeMode:"dark", themeBg:"#080b16", themeSurface:"rgba(12,19,35,.94)", themeSurface2:"rgba(16,27,47,.92)", themeSurface3:"#1b3150", themeText:"#eafaff", themeMuted:"#8ba5bd", themeLine:"rgba(0,229,255,.22)", accent:"#00e5ff", secondary:"#ff2bd6", glow:78, particles:70, grid:65, motion:true, scene:true, glass:82, scanlines:22, compact:false, sidebar:124, hidden:[], order:NAV.map(x=>x.id), layout:"command", uiStyle:"minimal", font:14 };
+const DEFAULTS = { theme:"theme-0-0", themeMode:"dark", themeBg:"#080b16", themeSurface:"rgba(12,19,35,.94)", themeSurface2:"rgba(16,27,47,.92)", themeSurface3:"#1b3150", themeText:"#eafaff", themeMuted:"#8ba5bd", themeLine:"rgba(0,229,255,.22)", accent:"#00e5ff", secondary:"#ff2bd6", glow:78, particles:70, grid:65, motion:true, scene:true, glass:82, scanlines:22, compact:false, sidebar:124, hidden:[], order:NAV.map(x=>x.id), layout:"command", uiStyle:"minimal", font:14 };
 const PRESETS = {
   command:{label:"Neural Command",accent:"#00e5ff",secondary:"#ff2bd6",glow:78,particles:70,grid:65,glass:82,scanlines:22},
   matrix:{label:"Emerald Matrix",accent:"#48ff9a",secondary:"#00c8ff",glow:64,particles:52,grid:86,glass:72,scanlines:35},
@@ -113,7 +113,30 @@ const UI_STYLE_CSS={
  cyberpunk:".card,.model-card,.list-item,.composer,.bubble,.usage-strip,.subtitle-panel,.server-card{border:1px solid var(--line)!important;box-shadow:0 0 24px color-mix(in srgb,var(--accent) 10%,transparent)!important;backdrop-filter:blur(12px)!important}.btn.primary,.send{box-shadow:0 0 22px color-mix(in srgb,var(--accent) 28%,transparent)!important}"
 };
 
-const readPrefs=()=>{try{const stored=JSON.parse(localStorage.getItem("sifo-neural-prefs")||"{}");const merged={...DEFAULTS,...stored};if(!stored.uiStyle)merged.uiStyle="minimal";if(merged.theme==="dark"||merged.theme==="light")merged.theme=merged.theme==="light"?"theme-4-0":"theme-0-0";const selected=THEME_BY_ID[merged.theme]||THEME_BY_ID["theme-0-0"];Object.assign(merged,{theme:selected.id,themeMode:selected.mode,themeBg:selected.bg,themeSurface:selected.surface,themeSurface2:selected.surface2,themeSurface3:selected.surface3,themeText:selected.text,themeMuted:selected.muted,themeLine:selected.line,accent:selected.accent,secondary:selected.secondary});if(!stored.sidebarSlimV2){merged.sidebar=124;merged.sidebarSlimV2=true;}return merged}catch{return DEFAULTS}};
+const readPrefs=()=>{try{
+ const stored=JSON.parse(localStorage.getItem("sifo-neural-prefs")||"{}");
+ const merged={...DEFAULTS,...stored};
+ if(!stored.uiStyle)merged.uiStyle="minimal";
+ if(merged.theme==="dark"||merged.theme==="light")merged.theme=merged.theme==="light"?"theme-4-0":"theme-0-0";
+ if(merged.theme==="cyberpunk-neon")merged.theme="theme-0-0";
+ const selected=THEME_BY_ID[merged.theme]||THEME_BY_ID["theme-0-0"];
+ const saved=(key,fallback)=>Object.prototype.hasOwnProperty.call(stored,key)?stored[key]:fallback;
+ Object.assign(merged,{
+  theme:selected.id,
+  themeMode:saved("themeMode",selected.mode),
+  themeBg:saved("themeBg",selected.bg),
+  themeSurface:saved("themeSurface",selected.surface),
+  themeSurface2:saved("themeSurface2",selected.surface2),
+  themeSurface3:saved("themeSurface3",selected.surface3),
+  themeText:saved("themeText",selected.text),
+  themeMuted:saved("themeMuted",selected.muted),
+  themeLine:saved("themeLine",selected.line),
+  accent:saved("accent",selected.accent),
+  secondary:saved("secondary",selected.secondary)
+ });
+ if(!stored.sidebarSlimV2){merged.sidebar=124;merged.sidebarSlimV2=true;}
+ return merged;
+}catch{return {...DEFAULTS,order:[...NAV.map(x=>x.id)],hidden:[]}}};
 function Scene({prefs}) {
   const host=useRef(null);
   useEffect(()=>{
