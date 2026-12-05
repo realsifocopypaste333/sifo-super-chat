@@ -117,7 +117,7 @@ const readPrefs=()=>{try{const stored=JSON.parse(localStorage.getItem("sifo-neur
 function Scene({prefs}) {
   const host=useRef(null);
   useEffect(()=>{
-    if(!prefs.scene||!host.current)return;
+    if(!prefs.scene||!["cyberpunk","glass","aurora"].includes(prefs.uiStyle)||!host.current)return;
     let renderer, frame=0, raf=0;
     const scene=new THREE.Scene();
     const camera=new THREE.PerspectiveCamera(54,1,.1,100);
@@ -143,7 +143,7 @@ function Scene({prefs}) {
     const animate=()=>{raf=requestAnimationFrame(animate);frame+=.004;orb.rotation.x+=.0017;orb.rotation.y+=.0024;ring.rotation.z-=.0008;group.rotation.y=Math.sin(frame*.35)*.045;renderer.render(scene,camera)};
     if(prefs.motion)animate();else renderer.render(scene,camera);
     return()=>{cancelAnimationFrame(raf);observer.disconnect();geometry.dispose();material.dispose();renderer.dispose();renderer.domElement.remove();};
-  },[prefs.scene,prefs.particles,prefs.accent,prefs.secondary,prefs.grid,prefs.motion]);
+  },[prefs.scene,prefs.uiStyle,prefs.particles,prefs.accent,prefs.secondary,prefs.grid,prefs.motion]);
   return <div className="scene-layer" ref={host} aria-hidden="true"/>;
 }
 function App(){
