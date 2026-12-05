@@ -935,7 +935,7 @@ async function loadModels(){
   customProviders.forEach(p=>{if(!p.models?.length)return;const g=document.createElement('optgroup');const needsKey=!['custom_openai'].includes(p.id)&&!p.key_ada;g.label=p.label+(needsKey?' · API key belum diatur':'');p.models.forEach(m=>{const o=new Option(m,p.id+'::'+m);o.disabled=needsKey;o.title=needsKey?'Atur API key di file .env terlebih dahulu':'';if(d.active?.provider===p.id&&d.active?.model===m)o.selected=true;g.append(o)});custom.append(g)});
   if(!local.options.length)local.add(new Option('Ollama / LiteLLM belum tersedia',''));
   if(!custom.options.length)custom.add(new Option('Belum ada Custom AI Model',''));
-  if(!['ollama','litellm'].includes(d.active?.provider))local.selectedIndex=0;
+  if(!['ollama','litellm'].includes(d.active?.provider)){local.insertBefore(new Option('Custom AI aktif · atur di Pengaturan','',true,true),local.firstChild);local.selectedIndex=0;}
   if(['ollama','litellm'].includes(d.active?.provider))custom.selectedIndex=-1;
   $('custom-ai-model-status').textContent=['ollama','litellm'].includes(d.active?.provider)?'Aktif: jalur AI lokal / LiteLLM.':'Aktif: '+d.active.provider+' / '+d.active.model+' (Custom AI Model).';
   updateTokenMeter();
