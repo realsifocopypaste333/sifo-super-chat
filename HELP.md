@@ -384,3 +384,18 @@ SIFO memiliki batas lisensi yang berbeda untuk setiap bagian. Jangan menganggap 
 - Paket Debian/GNU/Linux dan layanan eksternal: mengikuti lisensi atau ketentuan masing-masing.
 
 Sebelum membagikan installer, image, atau paket gabungan, baca LICENSE.md dan THIRD-PARTY-NOTICES.md, sertakan notice yang diwajibkan, dan periksa kewajiban GPL/LGPL. Inventaris saat ini belum merupakan SBOM lengkap karena seluruh dependensi transitif dan versi terpasang belum dicatat.
+
+
+### English — License scope quick reference (Section 16)
+
+SIFO has separate license boundaries. Do not assume that one license covers every project file:
+
+- **README, HELP, written guides, original source comments and UI strings:** CC BY-SA 4.0 within the scope described in LICENSE.md.
+- **Executable backend Python, React/JSX/CSS frontend, installers, shell scripts and service tools:** no explicit project-wide software license has been declared for these program files. Do not assume they are automatically CC BY-SA 4.0 or MIT.
+- **Python and Node.js packages:** each package retains its own upstream license. See THIRD-PARTY-NOTICES.md.
+- **TTS fonts:** each font family has its own upstream license. The prebuild script downloads WOFF2 files from Google Fonts; verify each file before redistribution.
+- **AI models, Whisper weights and Piper voices:** each follows the license set by its publisher/asset owner. Check the exact model card, version and revision.
+- **Desktop launcher icon:** Tabler-derived artwork is under MIT; preserve the attribution and license notice.
+- **Debian/GNU/Linux packages and external services:** each follows its own license or terms.
+
+Before distributing an installer, image or combined package, read LICENSE.md and THIRD-PARTY-NOTICES.md, include required notices, and review GPL/LGPL obligations. The current inventory is not a complete SBOM because all transitive dependencies and exact installed versions have not yet been recorded.
