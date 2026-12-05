@@ -311,7 +311,7 @@ EOF
       ;;
     *)
       say "Komponen tidak dikenal: $component"
-      say "Pilihan: agent | webui | gateway | opencode | litellm"
+      say "Pilihan: agent | webui | gateway | opencode"
       return 2
       ;;
   esac
@@ -435,7 +435,7 @@ cmd_auto() {
     say "Ollama belum ada. Instalasi runtime Vulkan-only ditangani install.sh utama."
   fi
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
-    for component in agent webui gateway opencode litellm; do
+    for component in agent webui gateway opencode; do
       if component_exists "$component"; then
         say "KEEP: $(component_label "$component") sudah ada; tidak ditimpa."
       else
@@ -454,7 +454,7 @@ cmd_auto() {
     printf 'Pilihan [1/2] (default 2): '
     if ! read -r component_answer; then component_answer="2"; fi
     if [[ "$component_answer" == "1" ]]; then
-      for component in agent webui gateway opencode litellm; do
+      for component in agent webui gateway opencode; do
         offer_install "$component"
       done
     else
@@ -504,7 +504,7 @@ case "${1:-status}" in
     printf 'Pilihan [1/2] (default 2): '
     read -r menu_answer || menu_answer="2"
     if [[ "$menu_answer" == "1" ]]; then
-      for c in agent webui gateway opencode litellm; do offer_install "$c"; done
+      for c in agent webui gateway opencode; do offer_install "$c"; done
     else
       say "SKIP: seluruh komponen pendamping dilewati."
     fi
