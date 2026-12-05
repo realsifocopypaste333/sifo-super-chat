@@ -57,6 +57,7 @@ urlpatterns = [
     path("api/chat/history/<str:conversation_id>/", views.api_chat_conversation_detail, name="api_chat_conversation_detail"),
     path("api/chat/history/<str:conversation_id>/delete/", views.api_chat_conversation_delete, name="api_chat_conversation_delete"),
     path("api/chat/upload/", views.api_chat_upload, name="api_chat_upload"),
+    path("api/models/search/", views.api_model_search, name="api_model_search"),
     path("api/ollama/manager/", views.api_ollama_manager, name="api_ollama_manager"),
     path("api/ollama/pull/", views.api_ollama_pull, name="api_ollama_pull"),
     path("api/ollama/pull/status/", views.api_ollama_pull_status, name="api_ollama_pull_status"),
