@@ -855,11 +855,7 @@ fi
 if [ -f "$DIR/sifo-desktop.sh" ]; then
   APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
   APP_HOME="${APP_HOME:-$HOME}"
-  if [ "$(id -un)" = "$RUN_USER" ]; then
-    HOME="$APP_HOME" SIFO_LANG="$LC" bash "$DIR/sifo-desktop.sh" install
-  else
-    $SUDO -u "$RUN_USER" env HOME="$APP_HOME" SIFO_LANG="$LC" bash "$DIR/sifo-desktop.sh" install
-  fi
+  run_as_app_user env HOME="$APP_HOME" SIFO_LANG="$LC" bash "$DIR/sifo-desktop.sh" install
 else
   warning "sifo-desktop.sh tidak ditemukan; shortcut menu dilewati." "sifo-desktop.sh was not found; desktop launchers were skipped."
 fi
