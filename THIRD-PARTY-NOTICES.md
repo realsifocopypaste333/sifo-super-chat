@@ -64,7 +64,7 @@ Proyek ini **hanya** mendokumentasikan dan mengorkestrasikan komponen-komponen d
 | 9 | **piper-tts** | ≥ 1.3 | **GPL-3.0-or-later** ⚠️ | Mesin TTS offline |
 | 10 | **faster-whisper** | ≥ 1.0 | MIT | Mesin STT offline |
 | 11 | **CTranslate2** (ketergantungan #10) | — | MIT | Backend inferensi |
-| 12 | **av (PyAV)** | 12.3.0 | LGPL-2.1-or-later ⚠️ | Dekode audio untuk Whisper |
+| 12 | **av (PyAV)** | av>=14.0.0 (requirements.txt) | LGPL-2.1-or-later ⚠️ | Dekode audio untuk Whisper |
 | 13 | **huggingface_hub** | ≥ 0.23 | Apache-2.0 | Unduh model |
 | 14 | **litellm** | terbaru | MIT | Proxy LLM multi-provider (layanan terpisah) |
 | 15 | **vis-network** (CDN) | 9.x | **Apache-2.0 ATAU MIT** | Visualisasi mind map (JS sisi browser) |
@@ -82,7 +82,7 @@ Proyek ini **hanya** mendokumentasikan dan mengorkestrasikan komponen-komponen d
 
 **Berkas model Ollama** yang Anda tarik (LFM3, Granite, Qwen, Ministral, dsb.) membawa lisensi yang ditetapkan masing-masing penerbit model di Hugging Face / Ollama — **periksa kartu model masing-masing sebelum mendistribusikan ulang bobot model**. Proyek ini tidak menyertakan bobot model apa pun.
 
-## Tabler Icons (MIT) — SIFO desktop launcher icon
+## Tabler Icons (MIT) — SIFO desktop launcher icon / Ikon launcher desktop SIFO
 
 The brain-circuit motif in the SIFO Super Chat desktop launcher is derived from
 Tabler Icons: https://github.com/tabler/tabler-icons
@@ -154,3 +154,51 @@ Before publishing a release, update this inventory against the actual installed 
 4. Include license texts/notices for all redistributed binaries and assets.
 5. Re-check GPL/LGPL obligations for packages included in a combined installer or image; distribution method matters.
 6. Do not label the whole source tree as MIT, GPL, CC BY-SA or another license until the maintainers explicitly license the executable source code.
+
+
+## Bahasa Indonesia — Batas komponen, aset, dan kelengkapan
+
+### Bagian yang dimiliki proyek
+
+| Bagian | Isi | Status lisensi dalam repositori |
+|---|---|---|
+| Aplikasi backend | Aplikasi Django, API, integrasi provider, mesin debat, orkestrasi knowledge/SQLite, endpoint berkas dan suara | Belum ditemukan deklarasi lisensi kode sumber yang eksplisit |
+| Aplikasi frontend | Workspace React, JSX, CSS, konfigurasi Vite, proxy/server Express | Belum ditemukan deklarasi lisensi kode sumber yang eksplisit |
+| Instalasi dan operasional | Installer shell, pengelola layanan, skrip launcher desktop, uninstaller, profil sistem | Belum ditemukan deklarasi lisensi kode sumber yang eksplisit |
+| Dokumentasi | README, HELP, panduan dan penjelasan tertulis | CC BY-SA 4.0 sesuai LICENSE.md |
+| Komentar kode dan teks UI | Komentar asli dan teks yang ditampilkan kepada pengguna | CC BY-SA 4.0 sesuai LICENSE.md |
+| Artwork ikon launcher desktop | Artwork sirkuit otak turunan Tabler | MIT; pertahankan pemberitahuan hak cipta dan izin |
+
+**Penting:** CC BY-SA 4.0 saat ini dinyatakan berlaku untuk dokumentasi, komentar, dan teks UI. Lisensi tersebut bukan pengganti lisensi perangkat lunak eksplisit untuk kode aplikasi yang dapat dieksekusi. Pengelola harus memilih lisensi kode sumber sebelum menyatakan seluruh kode SIFO sebagai perangkat lunak open source di bawah lisensi tertentu.
+
+### Paket runtime dan frontend
+
+Dependensi langsung diambil dari requirements.txt dan frontend/package.json. Rentang versi seperti >= bukan versi terkunci yang presisi. Repositori belum menyediakan lockfile Python lengkap yang dapat mereproduksi seluruh dependency graph, dan lockfile frontend tidak ditemukan pada lokasi yang diperiksa. Karena itu tabel ini adalah inventaris dependensi langsung dan beberapa dependensi transitif yang diketahui, bukan SBOM lengkap. Paket transitif pip/npm dan paket distro tetap harus mempertahankan berkas lisensi/noticenya masing-masing.
+
+### Font
+
+Katalog font pada frontend/src/tts-fonts.json berisi nama keluarga font, bukan berkas font atau pemberian lisensinya. Script frontend/scripts/prepare-offline-fonts.mjs mengambil WOFF2 dari Google Fonts saat prebuild frontend dan menyimpannya di frontend/public/fonts/tts/. Setiap berkas font tetap mengikuti lisensi dan pemberitahuan hak cipta keluarga font upstream masing-masing. Jangan menganggap seluruh nama font memiliki satu lisensi yang sama. Verifikasi setiap keluarga font dan sertakan teks lisensi OFL, Apache, Ubuntu Font Licence, atau lisensi lain yang sesuai. Jangan distribusikan font yang lisensinya belum dapat diverifikasi.
+
+### Model AI dan aset suara
+
+- Ollama adalah runtime, bukan lisensi umum untuk semua model yang diunduh melalui Ollama. Setiap penerbit menetapkan lisensi bobot model, tokenizer, dan aset terkait. Catat nama model/revisi serta lisensi dari model card sebelum redistribusi.
+- Piper adalah mesin TTS; setiap model suara Piper merupakan aset terpisah dengan model card/lisensi upstream sendiri. Jangan menganggap semua suara otomatis berlisensi MIT.
+- faster-whisper adalah perangkat lunak inferensi. Bobot model Whisper yang diunduh merupakan artefak terpisah; verifikasi lisensi repositori dan revisi model yang tepat.
+- Proyek tidak mengklaim kepemilikan atau melisensikan ulang bobot model, berkas suara, tokenizer, maupun font yang diunduh.
+
+### Layanan eksternal dan paket OS
+
+Ollama, LiteLLM, Hermes, OpenCode, provider AI cloud, Google Fonts, dan Hugging Face merupakan perangkat lunak/layanan yang dipasang, diunduh, atau diakses secara terpisah. Lisensi/ketentuan masing-masing berlaku untuk perangkat lunak, layanan hosted, API, dan asetnya. Paket Debian/GNU/Linux yang dipasang installer tetap mengikuti lisensi setiap paket distribusi. Integrasi SIFO tidak memindahkan kepemilikan maupun lisensi layanan tersebut.
+
+### Checklist verifikasi dan redistribusi
+
+Sebelum menerbitkan rilis, perbarui inventaris berdasarkan versi yang benar-benar terpasang dan aset hasil build:
+
+1. Catat versi Python dan npm yang presisi, lalu buat SBOM lengkap termasuk dependensi transitif.
+2. Periksa setiap berkas font di frontend/public/fonts/tts/ berdasarkan lisensi upstream dan sertakan notice yang diwajibkan.
+3. Catat setiap suara Piper serta model Whisper/Ollama berdasarkan repositori, revisi, dan lisensi yang tepat.
+4. Sertakan teks lisensi/notice untuk semua binary dan aset yang didistribusikan.
+5. Periksa ulang kewajiban GPL/LGPL untuk paket yang disertakan dalam installer atau image gabungan; metode distribusi berpengaruh.
+6. Jangan menyebut seluruh source tree berlisensi MIT, GPL, CC BY-SA, atau lisensi lain sampai pengelola menetapkan lisensi kode aplikasi secara eksplisit.
+
+Teks lisensi resmi MIT Tabler dipertahankan dalam bahasa aslinya agar pemberitahuan hukum upstream tidak diubah. Penjelasan dan panduan tersedia dalam Bahasa Indonesia dan English.
