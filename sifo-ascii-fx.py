@@ -153,11 +153,13 @@ def main():
     fps=10
     total_frames=1 if reduced else int(math.ceil(seconds*fps))
     scene_count=7
+    # Pick exactly ONE 3D object for this installer stage. Keep it on screen
+    # for the complete animation; only its 3D orientation changes per frame.
+    scene=sum(title.encode("utf-8")) % scene_count
     out=sys.stdout
     out.write("\x1b[?25l\x1b[2J")
     try:
         for frame in range(total_frames):
-            scene=min(scene_count-1,frame*scene_count//total_frames)
             out.write("\x1b[H")
             out.write(render(scene,frame,width,height,colour,title))
             out.flush()
