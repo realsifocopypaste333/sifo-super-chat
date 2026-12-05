@@ -396,28 +396,29 @@ def _jalankan(debat_id):
                         "teks": error_text, "status": "gagal",
                     })
                     pesan.append({"role": "assistant", "content": f"[{nama}, ronde {round_no}]: Model ini gagal merespons; peserta lain lanjutkan."})
+            if round_success == 0 and final_status != "dihentikan":
+                raise RuntimeError("Semua model gagal pada ronde ini. Debat dihentikan agar tidak berulang tanpa hasil.")
+            if round_success:
+                _ubah_sesi(debat_id, progres=f"Ronde {round_no} selesai · menyimpan pengetahuan ke basis data...")
+                with DEBAT_LOCK:
+                    transcript = copy.deepcopy(DEBAT[debat_id]["transkrip"])
+                round_items = [item for item in transcript if item.get("ronde") == round_no and item.get("status") == "ok"]
+                round_summary = "\n\n".join(f"{item['nama']}: {item['teks']}" for item in round_items)
+                try:
+                    learned = belajar_dari_interaksi(
+                        f"Debat: {topik} (ronde {round_no})",
+                        round_summary,
+                        f"Debat multi-AI. Topik utama: {topik}. Ronde: {round_no}. Argumen peserta:\n{round_summary}",
+                    )
+                    if learned and learned.get("ok"):
+                        with DEBAT_LOCK:
+                            DEBAT[debat_id]["knowledge_count"] += 1
+                        _persist(debat_id)
+                except Exception:
+                    # Knowledge extraction is best-effort; the debate transcript remains durable.
+                    pass
             if final_status == "dihentikan":
                 break
-            if round_success == 0:
-                raise RuntimeError("Semua model gagal pada ronde ini. Debat dihentikan agar tidak berulang tanpa hasil.")
-            _ubah_sesi(debat_id, progres=f"Ronde {round_no} selesai · menyimpan pengetahuan ke basis data...")
-            with DEBAT_LOCK:
-                transcript = copy.deepcopy(DEBAT[debat_id]["transkrip"])
-            round_items = [item for item in transcript if item.get("ronde") == round_no and item.get("status") == "ok"]
-            round_summary = "\n\n".join(f"{item['nama']}: {item['teks']}" for item in round_items)
-            try:
-                learned = belajar_dari_interaksi(
-                    f"Debat: {topik} (ronde {round_no})",
-                    round_summary,
-                    f"Debat multi-AI. Topik utama: {topik}. Ronde: {round_no}. Argumen peserta:\n{round_summary}",
-                )
-                if learned and learned.get("ok"):
-                    with DEBAT_LOCK:
-                        DEBAT[debat_id]["knowledge_count"] += 1
-                    _persist(debat_id)
-            except Exception:
-                # Knowledge extraction is best-effort; the debate transcript remains durable.
-                pass
 
         if _stop_diminta(debat_id):
             final_status = "dihentikan"
