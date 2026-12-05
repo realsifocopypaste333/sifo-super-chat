@@ -137,7 +137,10 @@ def _read_row(row):
             participants = []
     except (TypeError, json.JSONDecodeError):
         participants = []
-    round_no = max((int(item.get("ronde", 0)) for item in transcript if isinstance(item, dict)), default=0)
+    try:
+        round_no = max((int(item.get("ronde", 0)) for item in transcript if isinstance(item, dict)), default=0)
+    except (TypeError, ValueError):
+        round_no = 0
     return {
         "id": row[0], "topik": row[1], "peserta": participants,
         "transkrip": transcript, "sintesis": row[4] or "", "status": row[5] or "selesai",
@@ -220,6 +223,8 @@ def _ambil_sesi_db(debat_id, owner_id=None):
     db = get_db()
     try:
         _ensure_schema(db)
+        _recover_orphaned_sessions(db)
+        db.commit()
         query = """SELECT id,topik,transkrip,peserta,sintesis,status,progres,stop_requested,
                    error, rounds, knowledge_count, created_at
                    FROM debat WHERE id=?"""
@@ -239,16 +244,6 @@ def status_debat(debat_id, owner_id=None):
     row = _ambil_sesi_db(debat_id, owner_id)
     if row is None:
         return {"status": "tidak-ada"}
-    with DEBAT_LOCK:
-        local = DEBAT.get(debat_id)
-        if local:
-            # Database is canonical for stop requests; local state supplies live progress.
-            result = copy.deepcopy(local)
-            result["stop_requested"] = row["stop_requested"]
-            result["status"] = row["status"]
-            result["knowledge_count"] = row["knowledge_count"]
-            result["ronde"] = row["ronde"]
-            return result
     return row
 
 
@@ -480,6 +475,8 @@ def riwayat_debat(limit=20, owner_id=None):
     db = get_db()
     try:
         _ensure_schema(db)
+        _recover_orphaned_sessions(db)
+        db.commit()
         query = """SELECT id,topik,created_at,status,rounds,knowledge_count,transkrip
                    FROM debat"""
         params = []
