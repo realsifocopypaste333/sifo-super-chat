@@ -340,7 +340,7 @@ case "${1:-status}" in
   *)
     banner
     m id "Pemakaian: bash sifo-ctl.sh {start|stop|stop-all|restart|status|foreground|open}"
-    m en "Usage: bash sifo-ctl.sh {start|stop|restart|status|foreground|open}"
+    m en "Usage: bash sifo-ctl.sh {start|stop|stop-all|restart|status|foreground|open}"
     exit 2
     ;;
 esac
