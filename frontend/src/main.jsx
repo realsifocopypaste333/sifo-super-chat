@@ -219,7 +219,9 @@ function App(){
       #page-chat .subtitle-panel{flex:0 0 auto!important;align-self:stretch!important;width:100%!important;margin:auto 0 0!important;padding:5px 7px!important;border-radius:9px 9px 0 0!important;box-shadow:none!important}
       #page-chat .subtitle-head{margin:0 0 2px!important;font-size:9px!important;gap:6px!important}
       #page-chat .subtitle-live{padding:2px 6px!important;font-size:8px!important}
-      #page-chat .karaoke-display{height:30px!important;min-height:30px!important;margin:0 0 3px!important;padding:0 7px!important;border-radius:7px!important;font-size:16px!important}
+      #page-chat .karaoke-display{height:86px!important;min-height:86px!important;max-height:86px!important;margin:0 0 5px!important;padding:7px 12px!important;border-radius:10px!important;font-size:28px!important;line-height:1.2!important;white-space:normal!important}
+      #page-chat .karaoke-line{display:-webkit-box!important;width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;overflow:hidden!important;text-align:center!important;line-height:1.2!important;font-size:28px!important}
+      #page-chat .karaoke-line mark{padding:2px 6px!important}
       #page-chat .audio-controls{gap:4px!important;margin-top:2px!important}
       #page-chat .audio-controls .btn{padding:4px 7px!important;font-size:10px!important}
       #page-chat .audio-controls label{font-size:9px!important}
