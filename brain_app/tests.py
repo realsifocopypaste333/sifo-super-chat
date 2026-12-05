@@ -51,6 +51,12 @@ class ModelApiTests(TestCase):
         self.assertEqual(response.status_code, 200)
         save_config.assert_called_once_with("openrouter", "any-model")
 
+    @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
+    @patch("brain_app.views.konfig_aktif", return_value=("openrouter", "any-model"))
+    def test_remote_provider_is_not_subject_to_local_vram_gate(self, _active):
+        from brain_app.views import _require_full_vulkan_gpu
+        self.assertIsNone(_require_full_vulkan_gpu({"jawaban": "remote response"}))
+
     def test_set_model_rejects_invalid_json(self):
         response = self.client.post(
             reverse("api_set_model"), data="{invalid", content_type="application/json"
