@@ -13,7 +13,6 @@ import subprocess
 import sys
 
 SOFTWARE_DRIVERS = {"llvmpipe", "lavapipe", "swiftshader", "swrast"}
-SOFTWARE_DRIVERS = {"llvmpipe", "lavapipe", "swiftshader"}
 
 
 def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
