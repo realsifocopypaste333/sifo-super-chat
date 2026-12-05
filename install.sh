@@ -191,7 +191,7 @@ if [ -z "$OLLAMA_BIN" ]; then
   error "Binary Ollama tidak ditemukan setelah pemasangan/pembaruan." "Ollama binary was not found after installation/update."
   exit 1
 fi
-VULKAN_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \\( -type f -o -type l \\) -name 'libggml-vulkan.so*' -print -quit 2>/dev/null || true)"
+VULKAN_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \( -type f -o -type l \) -name 'libggml-vulkan.so*' -print -quit 2>/dev/null || true)"
 if [ -z "$VULKAN_RUNNER" ]; then
   error "Runner libggml-vulkan.so tidak ditemukan. Ollama tidak boleh berjalan dengan CPU fallback." "The libggml-vulkan.so runner is missing. Ollama is not allowed to fall back to CPU."
   exit 1
