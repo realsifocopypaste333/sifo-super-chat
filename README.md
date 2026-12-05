@@ -34,7 +34,7 @@ bash sifo-ecosystem.sh install-menu
 ```
 
 Komponen yang dikenali:
-- **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Konfigurasi existing tidak disentuh. Jika Ollama benar-benar belum ada dan pengguna memilih `install ollama`, manager memasang installer upstream lalu membuat drop-in Vulkan (`OLLAMA_VULKAN=1`, `OLLAMA_IGPU_ENABLE=1`, `GGML_VK_VISIBLE_DEVICES=`) untuk instalasi baru.
+- **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Perintah `sifo-ecosystem auto` memakai Ollama yang sudah ada tanpa reinstall. Installer utama `install.sh` memasang arsip Vulkan-only jika Ollama belum ada dan menerapkan drop-in SIFO yang memaksa `OLLAMA_LLM_LIBRARY=vulkan` serta `GGML_VK_VISIBLE_DEVICES=0`; model dan data pengguna dipertahankan.
 - **LiteLLM**: memakai `litellm.service` user atau `sifo-litellm.service` system yang sudah ada. Jika keduanya tidak ada, `install litellm` dapat memasang paket ke `venv` SIFO dan membuat user unit dengan `deploy/litellm_config.yaml` yang sudah ada (tanpa menimpa config).
 - **Hermes Agent Gateway**: memakai `hermes-gateway.service` user/system jika tersedia. Jika Hermes CLI sudah ada, `install gateway` menawarkan instalasi service resmi melalui `hermes gateway install`.
 - **Hermes WebUI**: upstream [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui), memakai `ctl.sh` upstream dan state Hermes pengguna. WebUI memiliki manajemen sesi/chat termasuk hapus sesi. Bootstrap WebUI dapat memasang Hermes Agent jika belum ada.
