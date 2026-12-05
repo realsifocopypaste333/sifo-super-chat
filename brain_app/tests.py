@@ -16,6 +16,7 @@ class ModelApiTests(TestCase):
         user = get_user_model().objects.create_user(
             username="api-admin", password="test-password-strong", is_staff=True
         )
+        self.client.defaults["HTTP_HOST"] = "localhost"
         self.client.force_login(user)
 
     @patch("brain_app.views.konfig_aktif", return_value=("ollama", "qwen2.5:3b"))
@@ -51,6 +52,7 @@ class ModelApiTests(TestCase):
     @patch("brain_app.views.simpan_konfig", return_value={"provider": "ollama", "model": "qwen2.5:3b"})
     def test_set_model_requires_csrf(self, save_config):
         client = Client(enforce_csrf_checks=True)
+        client.defaults["HTTP_HOST"] = "localhost"
         client.force_login(get_user_model().objects.get(username="api-admin"))
         client.get(reverse("index"))
         response = client.post(
