@@ -64,7 +64,11 @@ cmd_status() {
   else
     status_one "LiteLLM SIFO unit" system sifo-litellm.service 4000
   fi
-  status_one "Hermes Gateway existing" user hermes-gateway.service 8000
+  if has_user_unit hermes-gateway.service; then
+    status_one "Hermes Gateway existing" user hermes-gateway.service 8000
+  else
+    status_one "Hermes Gateway existing" system hermes-gateway.service 8000
+  fi
   if has_user_unit hermes-webui.service; then
     status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
   elif d="$(webui_dir 2>/dev/null)"; then
@@ -115,7 +119,15 @@ cmd_start() {
   else
     say "SKIP: LiteLLM belum ditemukan. Tidak membuat konfigurasi proxy baru."
   fi
-  start_unit_if_present user hermes-gateway.service
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl start hermes-gateway.service
+    say "OK: Hermes Gateway (user systemd)."
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root start hermes-gateway.service
+    say "OK: Hermes Gateway (systemd system)."
+  else
+    say "SKIP: Hermes Gateway belum terpasang. Gunakan: $0 install gateway"
+  fi
 
   if has_user_unit hermes-webui.service; then
     user_systemctl start hermes-webui.service
@@ -153,9 +165,12 @@ cmd_stop() {
   for unit in hermes-lan-bridge.service; do
     has_sys_unit "$unit" && systemctl_root stop "$unit" || true
   done
-  for unit in litellm.service hermes-gateway.service hermes-webui.service; do
+  for unit in litellm.service hermes-webui.service; do
     has_user_unit "$unit" && user_systemctl stop "$unit" || true
   done
+  if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
+  elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
+  fi
   has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
   if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then (cd "$d" && ./ctl.sh stop) || true; fi
   local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
@@ -196,7 +211,22 @@ install_one() {
       curl -fsSL https://ollama.com/install.sh | sh
       say "Ollama terpasang. Periksa konfigurasi Vulkan distro/driver sebelum menjalankan."
       ;;
-    litellm|gateway|bridge)
+    gateway)
+      if ! command -v hermes >/dev/null 2>&1; then
+        say "Hermes CLI belum ada. Pasang Hermes WebUI dahulu (bootstrap resminya dapat memasang Hermes Agent), atau pasang Hermes Agent dari installer Nous."
+        return 1
+      fi
+      if has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service; then
+        say "Hermes Gateway service sudah ada; tidak install ulang."
+        return 0
+      fi
+      say "Memasang Hermes Gateway sebagai service resmi untuk akun ini. Lanjut? [y/N]"
+      read -r answer
+      [[ "$answer" =~ ^[Yy]$ ]] || { say "Dibatalkan."; return 0; }
+      hermes gateway install
+      hermes gateway start
+      ;;
+    litellm|bridge)
       say "$component memakai konfigurasi dan unit lokal yang spesifik. Tidak aman membuat ulang otomatis."
       say "Pasang sesuai konfigurasi yang sudah Anda gunakan; manager akan mendeteksi unit berikutnya."
       ;;
