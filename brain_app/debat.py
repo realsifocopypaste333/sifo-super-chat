@@ -466,6 +466,8 @@ def _jalankan(debat_id):
                     _persist(debat_id)
             except Exception:
                 pass
+        if _stop_diminta(debat_id):
+            final_status = "dihentikan"
         _arsipkan(debat_id, final_status)
         _ubah_sesi(
             debat_id, status=final_status,
