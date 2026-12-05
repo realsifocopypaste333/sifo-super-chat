@@ -146,7 +146,10 @@ def api_chat_conversation_delete(request, conversation_id):
 
 
 def _require_full_vulkan_gpu(result):
-    if not force_ollama_vulkan():
+    # Only local Ollama inference is subject to local Vulkan/VRAM verification.
+    # Cloud and custom providers stay available and are not falsely reported as CPU.
+    provider, _model = konfig_aktif()
+    if not force_ollama_vulkan() or provider != "ollama":
         return None
     # The service checks the active chat model immediately after inference,
     # before self-learning can load a different Ollama model.
