@@ -51,7 +51,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 PROFIL_DIR = os.path.join(BASE, "profiles")
 BACKUP_DIR = os.environ.get("SIFO_BACKUP_DIR", os.path.join(BASE, "backup"))
 OVERRIDE_PATH = os.environ.get("SIFO_OVERRIDE_PATH",
-                               "/etc/systemd/system/ollama.service.d/override.conf")
+                               "/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf")
 LITELLM_PATH = os.environ.get("SIFO_LITELLM_PATH",
                               os.path.join(BASE, "deploy", "litellm_config.yaml"))
 LITELLM_TEMPLATE = os.path.join(BASE, "deploy", "litellm_config.yaml")
@@ -438,9 +438,17 @@ def terapkan(bahasa="id", profil_nama="sifo-laptop-4gb", mode="aman"):
     if st == "ok":
         print("  override: ✔ %s" % t(bahasa, "sama_detail"))
     else:
-        tulis = putuskan("systemd override", st == "beda") if st == "beda" else True
+        # Never preserve a final-priority systemd override that disables Vulkan.
+        env_lama = {}
+        if os.path.isfile(OVERRIDE_PATH):
+            with open(OVERRIDE_PATH, encoding="utf-8") as f:
+                env_lama = _parse_env_lines(_norm_baris(f.read()))
+        vulkan_dinonaktifkan = env_lama.get("OLLAMA_VULKAN") != "1"
+        tulis = True if vulkan_dinonaktifkan else (
+            putuskan("systemd override", st == "beda") if st == "beda" else True
+        )
         if tulis:
-            if st == "beda":
+            if st == "beda" or os.path.isfile(OVERRIDE_PATH):
                 buat_backup(bahasa)
             _tulis(OVERRIDE_PATH, _isi_override(profil))
             keputusan["override"] = t(bahasa, "dibuat" if st == "tidak_ada" else "disamakan")
