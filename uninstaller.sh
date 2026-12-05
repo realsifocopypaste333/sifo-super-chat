@@ -99,23 +99,28 @@ for unit in sifo-super-chat.service sifo-litellm.service; do
     info "Not installed: $unit"
   fi
 done
-# Remove only the SIFO-owned Ollama backend drop-in. Restore the most recent
-# pre-existing copy when the installer backed one up; never remove Ollama itself.
+# Remove only SIFO-owned Ollama Vulkan drop-ins. Restore the latest
+# timestamped backups when present; never remove Ollama or its model store.
 OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
-OLLAMA_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
-if $SUDO test -f "$OLLAMA_DROPIN"; then
+for OLLAMA_DROPIN_NAME in "zz-sifo-vulkan.conf" "90-sifo-backend.conf"; do
+  OLLAMA_DROPIN="$OLLAMA_DROPIN_DIR/$OLLAMA_DROPIN_NAME"
   backups=()
-  while IFS= read -r -d '' item; do backups+=("$item"); done < <($SUDO find "$OLLAMA_DROPIN_DIR" -maxdepth 1 -type f -name '90-sifo-backend.conf.backup.*' -print0 2>/dev/null || true)
-  if [ "${#backups[@]}" -gt 0 ]; then
-    latest="$(printf '%s\n' "${backups[@]}" | sort | tail -n 1)"
-    $SUDO cp -a "$latest" "$OLLAMA_DROPIN"
-    ok "Restored previous Ollama drop-in from backup."
-  else
-    $SUDO rm -f "$OLLAMA_DROPIN"
-    info "Removed SIFO-owned Ollama backend drop-in."
+  while IFS= read -r -d '' item; do backups+=("$item"); done < <($SUDO find "$OLLAMA_DROPIN_DIR" -maxdepth 1 -type f -name "$OLLAMA_DROPIN_NAME.backup.*" -print0 2>/dev/null || true)
+  if $SUDO test -f "$OLLAMA_DROPIN" || [ "${#backups[@]}" -gt 0 ]; then
+    if [ "${#backups[@]}" -gt 0 ]; then
+      latest="$(printf '%s\n' "${backups[@]}" | sort | tail -n 1)"
+      $SUDO cp -a "$latest" "$OLLAMA_DROPIN"
+      ok "Restored previous Ollama drop-in: $OLLAMA_DROPIN_NAME"
+    else
+      $SUDO rm -f "$OLLAMA_DROPIN"
+      info "Removed SIFO-owned Ollama drop-in: $OLLAMA_DROPIN_NAME"
+    fi
+    OLLAMA_DROPIN_CHANGED=1
   fi
+done
+if [ "${OLLAMA_DROPIN_CHANGED:-0}" = "1" ]; then
   $SUDO systemctl daemon-reload
-  info "Ollama will read the restored setting on its next restart; it was not stopped."
+  info "Ollama will read the restored settings on its next restart; it was not stopped."
 fi
 
 if [ -f "$DIR/sifo-desktop.sh" ]; then
