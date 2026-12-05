@@ -415,7 +415,25 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
 <section class="page" id="page-skills"><div class="page-head"><div><div class="eyebrow">Agent toolkit</div><h1>Agent Skills</h1><p>Kelola kemampuan agen dan jalankan workflow yang tersedia.</p></div><div class="actions"><button class="btn" id="skills-refresh">↻ Segarkan</button><button class="btn" id="skills-examples">Muat contoh</button></div></div><div class="split"><div class="card"><h3 class="section-title">Daftar skills</h3><div id="skills-list" class="list"><div class="empty">Memuat skills…</div></div></div><div class="card"><h3 class="section-title">Jalankan skill</h3><div class="field"><label>Nama skill</label><input id="skill-name" placeholder="nama-skill"></div><div class="field"><label>Input</label><textarea id="skill-input" placeholder="Masukkan konteks atau instruksi…"></textarea></div><button class="btn primary" id="skill-run">Jalankan skill</button><pre id="skill-output" class="empty" style="white-space:pre-wrap;overflow:auto">Output akan tampil di sini.</pre></div></div></section>
 <section class="page" id="page-files"><div class="page-head"><div><div class="eyebrow">Knowledge library</div><h1>Knowledge & Files</h1><p>Unggah dan kelola berkas yang menjadi konteks pengetahuan SIFO.</p></div><button class="btn primary" id="file-upload-trigger">＋ Unggah berkas</button><input id="library-upload" type="file" hidden></div><div class="card"><div id="files-list" class="list"><div class="empty">Memuat berkas…</div></div></div></section>
 <section class="page" id="page-terminal"><div class="page-head"><div><div class="eyebrow">GNU/Linux tools</div><h1>Terminal</h1><p>Terminal web dibatasi oleh kebijakan CLI server. Gunakan dengan hati-hati.</p></div></div><div class="card"><div class="field"><label>Perintah</label><input id="terminal-command" placeholder="contoh: uname -a"></div><button class="btn primary" id="terminal-run">Jalankan perintah</button><pre id="terminal-output" class="empty" style="white-space:pre-wrap;overflow:auto;margin-top:14px">Output terminal…</pre></div></section>
-<section class="page" id="page-models"><div class="page-head"><div><div class="eyebrow">Local model management</div><h1>Ollama Model Center</h1><p>Unduh, periksa, pilih, dan kelola model AI lokal.</p></div><button class="btn" id="models-refresh">↻ Segarkan</button></div><div class="card" style="margin-bottom:14px"><div class="field"><label>Nama model Ollama</label><div style="display:flex;gap:8px"><input id="model-pull-name" placeholder="contoh: qwen3:4b"><button class="btn primary" id="model-pull-button">Unduh model</button></div></div><div id="model-pull-progress" class="muted">Memeriksa layanan Ollama…</div><div class="progress"><span id="pull-bar"></span></div></div><div id="ollama-model-list" class="model-grid"></div></section>
+<section class="page" id="page-models">
+<div class="page-head"><div><div class="eyebrow">LOCAL MODEL LIBRARY · OLLAMA</div><h1>Ollama Model Center</h1><p>Pilih model dari katalog, cari berdasarkan nama, lalu unduh langsung ke Ollama. / Browse, search, and pull models directly into Ollama.</p></div><button class="btn" id="models-refresh">↻ Segarkan / Refresh</button></div>
+<div class="card" style="margin-bottom:14px">
+ <h3 class="section-title">Unduh model dari Ollama / Pull from Ollama</h3>
+ <p class="muted">Pilih model katalog di bawah atau masukkan tag apa pun dari Ollama Library. Contoh: <code>qwen3:4b</code>, <code>llama3.2:3b</code>, <code>hf.co/username/model:Q4_K_M</code>.</p>
+ <div class="field"><label for="model-pull-name">Nama / tag model / Model name or tag</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="model-pull-name" list="ollama-model-tags" placeholder="Contoh / Example: qwen3:4b" style="flex:1;min-width:220px"><datalist id="ollama-model-tags"></datalist><button class="btn primary" id="model-pull-button">⬇ Unduh / Pull model</button></div></div>
+ <div id="model-pull-progress" class="muted" role="status" aria-live="polite">Memeriksa layanan Ollama… / Checking Ollama…</div><div class="progress"><span id="pull-bar"></span></div>
+</div>
+<div class="card" style="margin-bottom:14px">
+ <h3 class="section-title">Katalog model populer / Popular model catalog</h3>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
+  <div class="field"><label for="ollama-catalog-search">Cari model / Search models</label><input id="ollama-catalog-search" type="search" placeholder="Nama, keluarga, kegunaan / Name, family, use case"></div>
+  <div class="field"><label for="ollama-catalog-category">Kategori / Category</label><select id="ollama-catalog-category" class="select"><option value="">Semua kategori / All categories</option><option value="general">Umum / General</option><option value="reasoning">Penalaran / Reasoning</option><option value="coding">Pemrograman / Coding</option><option value="vision">Vision / Multimodal</option><option value="embedding">Embedding</option></select></div>
+ </div>
+ <p class="muted">Katalog rekomendasi awal, bukan daftar lengkap seluruh Ollama Library. Tag dan varian dapat berubah; gunakan kolom unduh untuk tag lain. / Curated starter catalog, not the complete Ollama Library.</p>
+ <div id="ollama-catalog-grid" class="model-grid"></div>
+</div>
+<div class="card"><h3 class="section-title">Model terpasang / Installed models</h3><div id="ollama-model-list" class="model-grid"></div></div>
+</section>
 <section class="page" id="page-voice"><div class="page-head"><div><div class="eyebrow">Speech & audio</div><h1>Voice Studio</h1><p>Kelola suara Piper, uji TTS, dan gunakan dikte Whisper dari ruang chat.</p></div><button class="btn" id="voice-refresh">↻ Perbarui status</button></div><div class="split"><div class="card"><h3 class="section-title">Studio Text to Speech</h3><div class="field"><label for="tts-text">Teks untuk dibacakan</label><textarea id="tts-text" maxlength="12000" placeholder="Tulis atau tempel teks yang ingin dibacakan…"></textarea></div><div class="field"><label for="tts-language">Bahasa</label><select id="tts-language"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></div><div class="field"><label for="tts-voice">Profil suara</label><select id="tts-voice"></select><small class="hint">Daftar ini dapat berisi beberapa model suara yang kamu pasang sendiri.</small></div><button class="btn primary" id="tts-play">▶ Buat & putar suara</button><audio id="tts-audio" controls preload="none" style="width:100%;margin-top:15px"></audio><div id="voice-status" class="status" role="status" aria-live="polite"></div></div><div class="card"><h3 class="section-title">Katalog suara</h3><p class="muted">Cari dan unduh suara resmi Piper dari katalog multibahasa. File ONNX dan metadata JSON dipasang otomatis; kamu tidak perlu menyalin file manual.</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
  <div class="field"><label for="voice-catalog-search">Cari nama voice / bahasa</label><input id="voice-catalog-search" placeholder="Contoh: Indonesian, Amy, Japanese"></div>
@@ -432,13 +450,28 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
 </div>
 <div class="card" style="margin-top:14px" id="custom-provider-card">
- <h3 class="section-title">Hubungkan AI API lain</h3>
- <p class="muted">Tambahkan layanan apa pun yang kompatibel dengan format OpenAI Chat Completions, misalnya server AI lokal, vLLM, LM Studio, llama.cpp server, atau gateway API. Endpoint harus mendukung <code>/chat/completions</code>.</p>
+ <h3 class="section-title">Hubungkan provider AI / Connect an AI provider</h3>
+ <p class="muted">Pilih preset agar Base URL dan contoh Model ID terisi otomatis, atau gunakan endpoint OpenAI-compatible milik sendiri. / Choose a preset to auto-fill the endpoint and model example, or enter your own OpenAI-compatible endpoint. This connector uses the provider's API service, not a consumer chat subscription.</p>
+ <div class="field"><label for="custom-provider-preset">Pilih layanan / Provider preset</label><select class="select" id="custom-provider-preset">
+  <option value="">Pilih provider / Choose provider…</option>
+  <option value="openrouter">OpenRouter · banyak model dalam satu API</option>
+  <option value="google">Google AI Studio · Gemini API</option>
+  <option value="openai">OpenAI API · GPT models</option>
+  <option value="deepseek">DeepSeek API</option>
+  <option value="groq">Groq API</option>
+  <option value="mistral">Mistral API</option>
+  <option value="together">Together AI</option>
+  <option value="fireworks">Fireworks AI</option>
+  <option value="cerebras">Cerebras Inference</option>
+  <option value="xai">xAI API · Grok</option>
+  <option value="local">LM Studio / vLLM / llama.cpp / LocalAI</option>
+  <option value="custom">Endpoint lain / Other OpenAI-compatible endpoint</option>
+ </select><small class="muted">Preset hanya mengisi alamat dan contoh. API key dan Model ID tetap milik akun/provider Anda. / Presets only prefill endpoint and examples.</small></div>
  <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-  <div class="field"><label for="custom-provider-label">Nama layanan</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh: LM Studio / API kantor"></div>
-  <div class="field"><label for="custom-provider-model">Model ID persis dari server</label><input id="custom-provider-model" maxlength="160" placeholder="Contoh: qwen2.5-14b-instruct"></div>
+  <div class="field"><label for="custom-provider-label">Nama layanan / Display name</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh / Example: OpenRouter"></div>
+  <div class="field"><label for="custom-provider-model">Model ID persis / Exact model ID</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="160" placeholder="Pilih preset atau masukkan model ID"><datalist id="custom-provider-model-examples"></datalist></div>
  </div>
- <div class="field"><label for="custom-provider-url">Base URL API</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.</small></div>
+ <div class="field"><label for="custom-provider-url">Base URL API / API base URL</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.</small></div>
  <div class="field"><label for="custom-provider-key">API key <span class="muted">(opsional untuk server lokal)</span></label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan untuk mempertahankan key tersimpan"><small class="muted">Key tidak pernah dikirim kembali oleh endpoint GET. Disimpan di .env dengan izin file 0600.</small></div>
  <div class="actions"><button class="btn primary" id="custom-provider-save">Simpan Custom AI Model</button><button class="btn" id="custom-provider-test">Tes koneksi</button><button class="btn" id="custom-provider-refresh">Muat konfigurasi</button></div>
  <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
@@ -993,6 +1026,66 @@ async function stopChat(){
 }
 $('stop-btn').onclick=stopChat;
 $('send-btn').onclick=send;$('msg-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});$('msg-input').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,160)+'px'});$('attach-btn').onclick=()=>$('file-input').click();$('file-input').onchange=e=>{selectedFile=e.target.files?.[0]||null;status(selectedFile?'Berkas terlampir: '+selectedFile.name:'')};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('msg-input').value=b.dataset.prompt;$('msg-input').focus()});
+const OLLAMA_CATALOG=[
+ {name:'qwen3:4b',family:'Qwen 3',category:'general',use:'Model umum ringan · General-purpose, lightweight',size:'±2.5 GB'},
+ {name:'qwen3:8b',family:'Qwen 3',category:'reasoning',use:'Penalaran dan chat · Reasoning and chat',size:'±5 GB'},
+ {name:'qwen3:14b',family:'Qwen 3',category:'reasoning',use:'Penalaran lebih kuat · Stronger reasoning',size:'±9 GB'},
+ {name:'llama3.2:1b',family:'Llama 3.2',category:'general',use:'Sangat ringan · Very lightweight',size:'±1.3 GB'},
+ {name:'llama3.2:3b',family:'Llama 3.2',category:'general',use:'Asisten umum ringan · Lightweight assistant',size:'±2 GB'},
+ {name:'llama3.1:8b',family:'Llama 3.1',category:'general',use:'Chat serbaguna · General chat',size:'±4.7 GB'},
+ {name:'gemma3:1b',family:'Gemma 3',category:'general',use:'Perangkat terbatas · Small devices',size:'±0.8 GB'},
+ {name:'gemma3:4b',family:'Gemma 3',category:'vision',use:'Multimodal dan gambar · Multimodal and vision',size:'±3.3 GB'},
+ {name:'gemma3:12b',family:'Gemma 3',category:'vision',use:'Vision dan tugas umum · Vision and general tasks',size:'±8 GB'},
+ {name:'deepseek-r1:1.5b',family:'DeepSeek R1',category:'reasoning',use:'Eksperimen reasoning ringan · Lightweight reasoning',size:'±1.1 GB'},
+ {name:'deepseek-r1:7b',family:'DeepSeek R1',category:'reasoning',use:'Penalaran lokal · Local reasoning',size:'±4.7 GB'},
+ {name:'phi4-mini',family:'Phi 4 Mini',category:'reasoning',use:'Penalaran ringkas · Compact reasoning',size:'±2.5 GB'},
+ {name:'mistral:7b',family:'Mistral',category:'general',use:'Chat serbaguna · General assistant',size:'±4.1 GB'},
+ {name:'qwen2.5-coder:7b',family:'Qwen 2.5 Coder',category:'coding',use:'Coding dan debugging · Coding and debugging',size:'±4.7 GB'},
+ {name:'codellama:7b',family:'Code Llama',category:'coding',use:'Bantuan pemrograman · Coding assistant',size:'±3.8 GB'},
+ {name:'gpt-oss:20b',family:'GPT-OSS',category:'reasoning',use:'Penalaran dan penggunaan tool · Reasoning and tools',size:'±13 GB'},
+ {name:'nomic-embed-text',family:'Nomic Embed',category:'embedding',use:'Embedding untuk RAG · RAG embeddings',size:'±0.3 GB'},
+ {name:'mxbai-embed-large',family:'MixedBread AI',category:'embedding',use:'Embedding retrieval · Retrieval embeddings',size:'±0.7 GB'}
+];
+function renderOllamaCatalog(){
+ const grid=$('ollama-catalog-grid');if(!grid)return;
+ const q=($('ollama-catalog-search')?.value||'').trim().toLowerCase(),cat=$('ollama-catalog-category')?.value||'';
+ const rows=OLLAMA_CATALOG.filter(m=>(!cat||m.category===cat)&&(!q||[m.name,m.family,m.use,m.category].join(' ').toLowerCase().includes(q)));
+ grid.replaceChildren();
+ if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Model tidak ditemukan. Coba kata kunci lain atau masukkan tag Ollama secara manual. / No matches. Try another search or enter an Ollama tag manually.';grid.append(empty);return}
+ rows.forEach(m=>{
+  const card=document.createElement('article');card.className='model-card';
+  const title=document.createElement('strong');title.textContent=m.name;
+  const meta=document.createElement('small');meta.textContent=m.family+' · '+m.category+' · '+m.size;
+  const desc=document.createElement('p');desc.className='muted';desc.textContent=m.use;
+  const action=document.createElement('button');action.className='btn primary';action.type='button';action.textContent='⬇ Unduh / Pull';
+  action.disabled=!IS_STAFF;action.onclick=()=>{ $('model-pull-name').value=m.name; $('model-pull-button').click(); };
+  card.append(title,meta,desc,action);grid.append(card);
+ });
+}
+$('ollama-catalog-search')?.addEventListener('input',renderOllamaCatalog);
+$('ollama-catalog-category')?.addEventListener('change',renderOllamaCatalog);
+const OLLAMA_PRESETS={
+ openrouter:{label:'OpenRouter',url:'https://openrouter.ai/api/v1',model:'openai/gpt-4o-mini',models:['openai/gpt-4o-mini','anthropic/claude-3.5-sonnet','google/gemini-2.5-flash','deepseek/deepseek-chat','meta-llama/llama-3.3-70b-instruct']},
+ google:{label:'Google AI Studio / Gemini',url:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash',models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash']},
+ openai:{label:'OpenAI API',url:'https://api.openai.com/v1',model:'gpt-4o-mini',models:['gpt-4o-mini','gpt-4o','gpt-4.1','gpt-4.1-mini','o4-mini']},
+ deepseek:{label:'DeepSeek',url:'https://api.deepseek.com/v1',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner']},
+ groq:{label:'Groq',url:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',models:['llama-3.3-70b-versatile','llama-3.1-8b-instant']},
+ mistral:{label:'Mistral AI',url:'https://api.mistral.ai/v1',model:'mistral-small-latest',models:['mistral-small-latest','mistral-large-latest','codestral-latest']},
+ together:{label:'Together AI',url:'https://api.together.xyz/v1',model:'meta-llama/Llama-3.3-70B-Instruct-Turbo',models:['meta-llama/Llama-3.3-70B-Instruct-Turbo','Qwen/Qwen2.5-7B-Instruct-Turbo']},
+ fireworks:{label:'Fireworks AI',url:'https://api.fireworks.ai/inference/v1',model:'accounts/fireworks/models/llama-v3p3-70b-instruct',models:['accounts/fireworks/models/llama-v3p3-70b-instruct']},
+ cerebras:{label:'Cerebras',url:'https://api.cerebras.ai/v1',model:'llama3.3-70b',models:['llama3.3-70b','qwen-3-32b']},
+ xai:{label:'xAI',url:'https://api.x.ai/v1',model:'grok-3-mini',models:['grok-3-mini','grok-3']},
+ local:{label:'Local OpenAI-compatible server',url:'http://127.0.0.1:1234/v1',model:'local-model',models:['local-model']}
+};
+function applyProviderPreset(){
+ const key=$('custom-provider-preset')?.value,p=OLLAMA_PRESETS[key];
+ if(!key)return;
+ if(p){$('custom-provider-label').value=p.label;$('custom-provider-url').value=p.url;$('custom-provider-model').value=p.model}
+ else if(key==='custom'){$('custom-provider-label').value='My Custom API';$('custom-provider-url').value='https://api.example.com/v1';$('custom-provider-model').value='your-model-id'}
+ const list=$('custom-provider-model-examples');if(list){list.replaceChildren();(p?.models||[]).forEach(m=>list.append(new Option('',m)))}
+ $('custom-provider-status').textContent=key==='custom'?'Masukkan Base URL, Model ID, dan API key provider Anda. / Enter your endpoint, model ID, and API key.':'Preset terisi. Periksa Model ID dan tempel API key dari dashboard provider. / Preset filled. Verify the model ID and paste your provider API key.';
+}
+$('custom-provider-preset')?.addEventListener('change',applyProviderPreset);
 async function loadCustomProvider(){
  try{const d=await(await api('/api/konfig/')).json();const x=d.custom||{};$('custom-provider-label').value=x.label||'';$('custom-provider-model').value=x.model||'';$('custom-provider-url').value=x.base_url||'';$('custom-provider-key').value='';$('custom-provider-current').textContent=x.model?'Tersimpan: '+x.label+' · '+x.model+' · '+(x.key_ada?'API key tersimpan':'tanpa API key'):'Belum ada Custom API tersimpan.'}
  catch(e){$('custom-provider-status').textContent='Gagal memuat: '+e.message}
@@ -1081,6 +1174,7 @@ $('model-select').onchange=e=>activateModel(e.target.value,'local');
 $('custom-ai-model-select').onchange=e=>activateModel(e.target.value,'custom');
 if($('model-refresh'))$('model-refresh').onclick=loadModels;
 const size=n=>{if(!Number.isFinite(Number(n)))return 'ukuran tidak diketahui';let v=Number(n),u=['B','KB','MB','GB','TB'],i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+u[i]};
+renderOllamaCatalog();
 async function loadModelsCenter(){try{const d=await(await api('/api/ollama/manager/')).json();const list=$('ollama-model-list');list.replaceChildren();const gpu=d.gpu?.selected;$('model-pull-progress').textContent=d.ollama?.online?'Ollama '+(d.ollama.version||'aktif')+' · '+(d.models||[]).length+' model · '+(gpu?(gpu.gpu_percent+'% GPU '+(gpu.full_gpu?'Vulkan penuh':'GPU parsial/CPU')):'belum ada model aktif'):'Ollama offline: '+(d.ollama?.error||'layanan tidak tersedia');(d.models||[]).forEach(m=>{const c=document.createElement('article');c.className='model-card';const title=document.createElement('strong');title.textContent=m.name;const meta=document.createElement('small');meta.textContent=size(m.size)+' · '+(m.details?.parameter_size||'parameter ?')+' · '+(m.details?.quantization_level||'quantisasi ?');const actions=document.createElement('div');actions.className='actions';const choose=document.createElement('button');choose.className='btn';choose.textContent='Pilih';choose.disabled=!IS_STAFF;choose.title=IS_STAFF?'Pilih model aktif':'Hanya admin yang dapat mengganti model global';choose.onclick=async()=>{try{await json('/api/set-model/',{provider:'ollama',model:m.name});await loadModels();status('Model aktif: '+m.name)}catch(e){status(e.message)}};const details=document.createElement('button');details.className='btn';details.textContent='Detail';details.onclick=async()=>{try{const x=await json('/api/ollama/show/',{model:m.name});alert('Model: '+m.name+'\nFamily: '+(x.details?.family||'-')+'\nParameter: '+(x.details?.parameter_size||'-')+'\nQuantization: '+(x.details?.quantization_level||'-'))}catch(e){status(e.message)}};const del=document.createElement('button');del.className='btn danger';del.textContent='Hapus';del.disabled=!IS_STAFF;del.onclick=async()=>{if(!confirm('Hapus model '+m.name+'?'))return;try{await json('/api/ollama/delete/',{model:m.name});loadModelsCenter();loadModels()}catch(e){status(e.message)}};actions.append(choose,details,del);c.append(title,meta,actions);list.append(c)});const p=d.pull||{};if(p.running){const pct=p.total?Math.floor(100*p.completed/p.total):0;$('model-pull-progress').textContent='Mengunduh '+p.model+' · '+pct+'%';$('pull-bar').style.width=pct+'%'}else if(p.status==='error')$('model-pull-progress').textContent='Gagal: '+(p.error||'error');else if(p.status==='success')$('model-pull-progress').textContent='Unduhan selesai: '+p.model}catch(e){$('model-pull-progress').textContent='Model Center: '+e.message}}
 $('models-refresh').onclick=loadModelsCenter;$('model-pull-button').onclick=async()=>{const model=$('model-pull-name').value.trim();if(!model)return;try{await json('/api/ollama/pull/',{model});$('model-pull-name').value='';$('model-pull-progress').textContent='Unduhan dimulai…';loadModelsCenter()}catch(e){$('model-pull-progress').textContent=e.message}};
 async function loadOverview(){try{const d=await(await api('/api/stats/')).json();$('stat-notes').textContent=d.catatan??0;$('stat-relations').textContent=d.relasi??0;$('stat-repos').textContent=(d.repos||[]).length;const c=await(await api('/api/konfig/')).json();$('stat-provider').textContent=c.aktif?.provider||'—';const g=await(await api('/api/git-log/')).json();$('git-log').replaceChildren();(g.logs||[]).forEach(x=>{const el=document.createElement('div');el.className='list-item';el.textContent=x;$('git-log').append(el)})}catch(e){$('git-log').textContent='Tidak dapat memuat overview: '+e.message}}
