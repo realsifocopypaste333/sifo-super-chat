@@ -284,6 +284,36 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
  #page-chat .audio-time{margin-left:auto}
 }
 
+
+
+/* DOCKED SIDE PANELS: reserve real layout columns so neither rail overlays chat. */
+.app{grid-template-columns:var(--sidebar-width) minmax(0,1fr) minmax(260px,320px)!important}
+.sidebar{grid-column:1;grid-row:2;min-width:0}
+.workspace{grid-column:2;grid-row:2;min-width:0}
+#chat-history.chat-history-panel{position:relative;inset:auto;grid-column:3;grid-row:2;width:auto;min-width:0;min-height:0;height:100%;max-height:none;margin:0;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;transform:none;z-index:1;overflow:hidden}
+#chat-history .chat-history-list{min-height:0;max-height:none;overflow-y:auto}
+body.history-hidden .app{grid-template-columns:var(--sidebar-width) minmax(0,1fr)!important}
+body.history-hidden #chat-history{display:none!important}
+body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr) minmax(260px,320px)!important}
+body.sidebar-collapsed.history-hidden .app{grid-template-columns:76px minmax(0,1fr)!important}
+body.chat-fullscreen .app{grid-template-columns:minmax(0,1fr)!important}
+body.chat-fullscreen .sidebar,body.chat-fullscreen #chat-history{display:none!important}
+body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
+@media(max-width:1000px) and (min-width:681px){
+ .app{grid-template-columns:var(--sidebar-width) minmax(0,1fr) minmax(220px,27vw)!important}
+ body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr) minmax(220px,27vw)!important}
+ body.history-hidden .app{grid-template-columns:var(--sidebar-width) minmax(0,1fr)!important}
+ body.sidebar-collapsed.history-hidden .app{grid-template-columns:76px minmax(0,1fr)!important}
+}
+@media(max-width:680px){
+ .app{grid-template-columns:minmax(0,1fr) minmax(0,0fr)!important}
+ .sidebar{position:fixed;z-index:30;top:56px;bottom:0;left:0;grid-column:auto;grid-row:auto;width:min(280px,86vw);transform:translateX(-105%);box-shadow:var(--shadow)}
+ body.mobile-nav-open .sidebar{transform:translateX(0)}
+ .workspace{grid-column:1;grid-row:2;min-width:0}
+ #chat-history.chat-history-panel{position:fixed;z-index:31;top:56px;right:0;bottom:0;left:auto;grid-column:auto;grid-row:auto;width:min(320px,88vw);height:auto;max-height:none;border-left:1px solid var(--line);box-shadow:-18px 0 50px #02061745}
+ body.history-hidden #chat-history{display:none!important}
+}
+
 </style>
 </head>
 <body>
@@ -396,7 +426,7 @@ let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUr
 const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Ollama Model Center',voice:'Voice Studio',settings:'Pengaturan'};
 function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));if(typeof applyLayout==='function')applyLayout(prefs.layouts?.['page-'+page]);document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='debate')loadDebate();if(page==='voice')loadVoiceStatus();}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
-$('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed))}});
+$('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed));if(typeof prefs!=='undefined'){prefs.sidebar=collapsed?'collapsed':'expanded';persistPrefs();applyPrefs(prefs)}}});
 
 const prefsKey='sifo-ui-preferences';
 const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryHidden:false,motion:'system',sidebarWidth:224,messageWidth:96,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
