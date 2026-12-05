@@ -12,6 +12,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("accounts/", include("django.contrib.auth.urls")),
     path("", views.index, name="index"),
+    path("legacy/", views.legacy_index, name="legacy_index"),
     path("api/chat/", views.api_chat, name="api_chat"),
     path("api/chat/stop/", views.api_chat_stop, name="api_chat_stop"),
     path("api/peta/", views.api_peta, name="api_peta"),
