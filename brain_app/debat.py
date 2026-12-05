@@ -92,7 +92,12 @@ def daftar_otak_tersedia():
     for pid, info in PROVIDERS.items():
         if info["type"] == "ollama":
             from .providers import ollama_models
-            for model in ollama_models():
+            try:
+                models = ollama_models()
+            except Exception:
+                # An offline local Ollama must not hide configured remote providers.
+                continue
+            for model in models:
                 hasil.append(f"{pid}::{model}")
         else:
             from .providers import _api_key
