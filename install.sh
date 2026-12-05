@@ -540,11 +540,10 @@ else
 fi
 source venv/bin/activate
 pip install --upgrade pip
-if [ "$REINSTALL_ALL" -eq 1 ]; then
-  pip install --force-reinstall --no-cache-dir -r requirements.txt
-else
-  pip install -r requirements.txt
-fi
+# pip checks installed distributions and skips packages that already satisfy requirements.
+# Do not force-reinstall LiteLLM (or other healthy dependencies) in INSTALL ALL mode.
+# Missing or outdated dependencies are still installed/updated by pip normally.
+pip install -r requirements.txt
 
 # Optional offline voice assets; Whisper small is a large download.
 DL_VOICE="n"
