@@ -2,6 +2,7 @@
 # SIFO Super Chat - persistent multi-model debate engine.
 import copy
 import json
+import os
 import threading
 import uuid
 
