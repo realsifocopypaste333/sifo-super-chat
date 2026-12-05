@@ -426,7 +426,13 @@ def _jalankan(debat_id):
         with DEBAT_LOCK:
             transcript = copy.deepcopy(DEBAT[debat_id]["transkrip"])
         successful = [x for x in transcript if x.get("status") == "ok"]
-        if successful:
+        if successful and final_status == "dihentikan":
+            synthesis = (
+                "Debat dihentikan atas permintaan pengguna. Sintesis otomatis tidak dijalankan "
+                "agar tidak memulai permintaan model baru setelah tombol berhenti ditekan. "
+                "Seluruh argumen yang sudah selesai tersimpan pada transkrip."
+            )
+        elif successful:
             synthesis_prompt = [
                 {"role": "system", "content": "Kamu moderator independen. Buat sintesis bahasa Indonesia yang adil, tidak mengarang fakta, menyebut kesepakatan, perbedaan, argumen terkuat, hal yang belum terbukti, dan pertanyaan lanjutan."},
                 {"role": "user", "content": f"Topik: {topik}\nTranskrip:\n" + "\n\n".join(
