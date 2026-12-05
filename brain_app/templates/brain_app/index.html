@@ -899,17 +899,17 @@ function extractSpeechText(content){
   if(node.nodeType!==Node.ELEMENT_NODE)return '';
   const tag=node.tagName;
   if(['SCRIPT','STYLE','NOSCRIPT','BUTTON'].includes(tag)||node.getAttribute('aria-hidden')==='true')return '';
-  if(tag==='BR')return '\\n';
+  if(tag==='BR')return '\n';
   if(tag==='UL'||tag==='OL'){
-   return Array.from(node.children).filter(x=>x.tagName==='LI').map((li,i)=>(tag==='OL'?(i+1)+'. ':'• ')+read(li)).join('\\n')+'\\n\\n';
+   return Array.from(node.children).filter(x=>x.tagName==='LI').map((li,i)=>(tag==='OL'?(i+1)+'. ':'• ')+read(li)).join('\n')+'\n\n';
   }
   if(tag==='TABLE'){
-   return Array.from(node.querySelectorAll('tr')).map(tr=>Array.from(tr.children).map(cell=>read(cell).trim()).filter(Boolean).join('; ')).filter(Boolean).join('\\n')+'\\n\\n';
+   return Array.from(node.querySelectorAll('tr')).map(tr=>Array.from(tr.children).map(cell=>read(cell).trim()).filter(Boolean).join('; ')).filter(Boolean).join('\n')+'\n\n';
   }
   const value=Array.from(node.childNodes).map(read).join('');
-  return /^(P|H[1-6]|BLOCKQUOTE|PRE|DIV|SECTION|ARTICLE)$/.test(tag)?value+'\\n\\n':value;
+  return /^(P|H[1-6]|BLOCKQUOTE|PRE|DIV|SECTION|ARTICLE)$/.test(tag)?value+'\n\n':value;
  };
- return read(root).replace(/\\u00a0/g,' ').replace(/[ \\t]+/g,' ').replace(/ *\\n */g,'\\n').replace(/\\n{3,}/g,'\\n\\n').trim();
+ return read(root).replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();
 }
 function renderChatHistory(items){
  const root=$('chat-history-list');if(!root)return;root.replaceChildren();
