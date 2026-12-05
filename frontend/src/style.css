@@ -244,3 +244,8 @@
 .language-switch-btn:hover{color:var(--ui-text,#eafaff);background:color-mix(in srgb,var(--neon,#00e5ff) 12%,transparent)}
 .language-switch-btn.active{color:#06111b;background:var(--neon,#00e5ff);box-shadow:0 0 12px color-mix(in srgb,var(--neon,#00e5ff) 35%,transparent)}
 @media(max-width:520px){.language-switch{gap:2px;padding:2px}.language-switch-btn{min-width:36px;padding:6px 5px;font-size:10px}}
+
+
+/* Align the language switch and its neighboring header controls closer to the right edge. */
+.top-actions{margin-right:-7px!important;gap:8px!important}
+@media(max-width:720px){.top-actions{margin-right:-4px!important;gap:5px!important}}
