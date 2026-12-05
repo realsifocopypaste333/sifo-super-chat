@@ -122,7 +122,10 @@ DESKTOPSTOP
 
 remove_launchers() {
   rm -f "$APP_DIR/$MAIN_ID.desktop" "$APP_DIR/$STOP_ID.desktop" "$APP_DIR/sifo-super-chat.desktop"
-  rm -f "$ICON_DIR/$MAIN_ID.svg" "$ICON_DIR/$STOP_ID.svg"
+  rm -f "$ICON_DIR/$MAIN_ID.svg" "$ICON_DIR/$STOP_ID.svg" "$ICON_DIR/sifo-super-chat.svg"
+  for size in 16 32 48 64 128 256; do
+    rm -f "$DATA_HOME/icons/hicolor/${size}x${size}/apps/sifo-super-chat.png"
+  done
   refresh_cache
   ok "$(say "Dua menu dan ikon SIFO dihapus; layanan dan data tidak disentuh." "Both SIFO menu entries and icons removed; services and data untouched.")"
 }
