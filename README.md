@@ -2,6 +2,22 @@
 
 > **Panduan pengguna:** lihat [HELP.md](HELP.md), [UI/UX guide](docs/UI-UX-GUIDE.md), [Provider configuration](docs/PROVIDER-CONFIGURATION.md) dan [Release checklist](docs/RELEASE-CHECKLIST.md). **LAN multi-user:** Installer kini mendukung Gunicorn, login per akun, pengelolaan akun melalui Django Admin, dan pembatasan operasi administrator. Baca [LAN-MULTIUSER.md](LAN-MULTIUSER.md) dan [SECURITY.md](SECURITY.md) sebelum membuka akses jaringan. Data pengetahuan dan berkas saat ini masih berupa ruang kerja bersama, belum terisolasi per pengguna.
 
+## Local AI Service Control Center
+
+Setelah menjalankan installer, buka dashboard layanan dengan:
+
+```bash
+sifo-control-center
+```
+
+Jika menjalankan langsung dari clone repository:
+
+```bash
+bash sifo-control-center.sh
+```
+
+Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer. Ollama adalah layanan wajib. Hermes LAN Bridge, LiteLLM user service, Hermes Agent Gateway, dan Hermes Official WebUI bersifat opsional: hanya unit yang benar-benar terpasang yang akan direstart dan ditampilkan. Unit yang tidak ada dilewati, tidak dibuat secara otomatis, dan tidak dihitung sebagai kegagalan.
+
 ## Git + SQLite Unified Orchestrator (perbaikan)
 
 Dokumentasi operasional lengkap ada di [`ORCHESTRATOR.md`](ORCHESTRATOR.md). Setelah instalasi dan Ollama embedding siap, jalankan:
