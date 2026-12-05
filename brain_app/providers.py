@@ -476,9 +476,8 @@ def generate_llm(prompt, json_mode=False):
             payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
         if json_mode:
             payload["format"] = "json"
-        res = requests.post(f"{OLLAMA_URL}/api/generate", json=payload, timeout=180)
-        res.raise_for_status()
-        return res.json().get("response", "")
+        data = _ollama_post_json("/api/generate", payload)
+        return data.get("response", "")
 
     if tipe == "openai":
         key = _api_key(provider)
@@ -519,18 +518,16 @@ def generate_llm(prompt, json_mode=False):
 # ==========================================
 # ADAPTER PER PROVIDER (CHAT + TOOL CALLING)
 # ==========================================
-def _chat_ollama(model, messages, tools):
-    payload = {"model": model, "messages": _to_openai_messages(messages), "stream": False}
-    if force_ollama_vulkan():
-        # Request every transformer layer on Vulkan and cap context to a
-        # realistic size so a huge KV cache does not push weights into RAM.
-        payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
-    if tools:
-        payload["tools"] = tools
+def _ollama_post_json(path, payload, timeout=180):
+    """POST one Ollama JSON request and make it interruptible by the Stop endpoint."""
     check_ollama_cancelled()
-    response = requests.post(
-        f"{OLLAMA_URL}/api/chat", json=payload, timeout=180, stream=True
-    )
+    try:
+        response = requests.post(
+            f"{OLLAMA_URL}{path}", json=payload, timeout=timeout, stream=True
+        )
+    except Exception:
+        check_ollama_cancelled()
+        raise
     request_key = _ACTIVE_OLLAMA_REQUEST.get()
     if request_key is not None:
         with _OLLAMA_REQUESTS_LOCK:
@@ -544,11 +541,10 @@ def _chat_ollama(model, messages, tools):
         try:
             data = response.json()
         except Exception:
-            # Closing the Ollama response from the Stop endpoint interrupts
-            # the blocked read; translate that socket error into cancellation.
             check_ollama_cancelled()
             raise
         check_ollama_cancelled()
+        return data
     finally:
         if request_key is not None:
             with _OLLAMA_REQUESTS_LOCK:
@@ -556,6 +552,17 @@ def _chat_ollama(model, messages, tools):
                 if state and state.get("response") is response:
                     state["response"] = None
         response.close()
+
+
+def _chat_ollama(model, messages, tools):
+    payload = {"model": model, "messages": _to_openai_messages(messages), "stream": False}
+    if force_ollama_vulkan():
+        # Request every transformer layer on Vulkan and cap context to a
+        # realistic size so a huge KV cache does not push weights into RAM.
+        payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
+    if tools:
+        payload["tools"] = tools
+    data = _ollama_post_json("/api/chat", payload)
     msg = data.get("message", {})
     tool_calls = [{
         "id": f"call_{i}", "name": tc["function"]["name"],
