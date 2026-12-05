@@ -269,17 +269,32 @@ case "$OLLAMA_ACTION" in
       error "Binary bin/ollama tidak ditemukan di arsip resmi." "The official archive does not contain bin/ollama."
       exit 1
     fi
+    if ! grep -Eq '(^|/)lib/ollama/llama-server$' "$OLLAMA_TMP/archive.list"; then
+      error "Runner llama-server tidak ditemukan di arsip resmi." "The official archive does not contain llama-server."
+      exit 1
+    fi
     if ! grep -Eq '(^|/)lib/ollama/vulkan/libggml-vulkan\.so([.0-9]*)?$' "$OLLAMA_TMP/archive.list"; then
       error "Arsip resmi tidak menyediakan runner Vulkan di lib/ollama/vulkan." "The official archive does not contain the Vulkan runner under lib/ollama/vulkan."
       exit 1
     fi
     info "Memasang arsip resmi ke /usr. Runner CPU bawaan tidak dipilih; library Vulkan dipaksa." "Installing the official archive into /usr. Bundled CPU runners are not selected; the Vulkan library is forced."
     $SUDO tar --zstd -xf "$OLLAMA_ARCHIVE" -C /usr --no-same-owner
-    if [ ! -x /usr/bin/ollama ] || [ ! -f /usr/lib/ollama/vulkan/libggml-vulkan.so ]; then
-      error "Ekstraksi tidak lengkap: binary Ollama atau runner Vulkan tidak ditemukan." "Extraction incomplete: Ollama binary or Vulkan runner was not found."
+    if [ ! -x /usr/bin/ollama ] || [ ! -x /usr/lib/ollama/llama-server ] || [ ! -f /usr/lib/ollama/vulkan/libggml-vulkan.so ]; then
+      error "Ekstraksi tidak lengkap: binary Ollama, llama-server, atau runner Vulkan tidak ditemukan." "Extraction incomplete: Ollama binary, llama-server, or Vulkan runner was not found."
       exit 1
     fi
-    $SUDO chmod 0755 /usr/bin/ollama
+    $SUDO chmod 0755 /usr/bin/ollama /usr/lib/ollama/llama-server
+    # Install the exact runtime layout already proven on the target machine.
+    if $SUDO test -e /usr/local/bin/ollama && ! $SUDO test -L /usr/local/bin/ollama; then
+      $SUDO cp -a /usr/local/bin/ollama "/usr/local/bin/ollama.backup.$(date +%Y%m%d-%H%M%S)"
+    fi
+    $SUDO ln -sfn /usr/bin/ollama /usr/local/bin/ollama
+    if ! $SUDO test -x /usr/local/lib/ollama/llama-server || ! $SUDO test -f /usr/local/lib/ollama/vulkan/libggml-vulkan.so; then
+      if $SUDO test -e /usr/local/lib/ollama || $SUDO test -L /usr/local/lib/ollama; then
+        $SUDO mv /usr/local/lib/ollama "/usr/local/lib/ollama.backup.$(date +%Y%m%d-%H%M%S)"
+      fi
+      $SUDO ln -s /usr/lib/ollama /usr/local/lib/ollama
+    fi
     if ! getent group ollama >/dev/null 2>&1; then $SUDO groupadd --system ollama; fi
     if ! id ollama >/dev/null 2>&1; then
       $SUDO useradd --system --create-home --home-dir /usr/share/ollama --shell /usr/sbin/nologin --gid ollama ollama
@@ -319,9 +334,11 @@ OLLSVC
 esac
 
 if [ "$OLLAMA_ACTION" = "install-vulkan" ]; then
-  OLLAMA_BIN="/usr/bin/ollama"
+  OLLAMA_BIN="/usr/local/bin/ollama"
 else
-  OLLAMA_BIN="$(readlink -f "$(command -v ollama 2>/dev/null || true)" 2>/dev/null || true)"
+  OLLAMA_BIN="$(command -v ollama 2>/dev/null || true)"
+  [ -x /usr/local/bin/ollama ] && OLLAMA_BIN="/usr/local/bin/ollama"
+  [ -n "$OLLAMA_BIN" ] || OLLAMA_BIN="$(command -v ollama 2>/dev/null || true)"
 fi
 if [ -z "$OLLAMA_BIN" ] || [ ! -x "$OLLAMA_BIN" ]; then
   error "Binary Ollama tidak ditemukan setelah pemilihan runtime." "Ollama binary was not found after runtime selection."
@@ -338,11 +355,21 @@ if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
 fi
 success "Hardware Vulkan terdeteksi. SIFO memaksa pemilihan library Vulkan Ollama (OLLAMA_LLM_LIBRARY=vulkan)." "Hardware Vulkan detected. SIFO forces Ollama's Vulkan library selection (OLLAMA_LLM_LIBRARY=vulkan)."
 info "Konfigurasi lama dipertahankan; drop-in prioritas terakhir memaksa OLLAMA_VULKAN=1." "Existing configuration is preserved; the final-priority drop-in enforces OLLAMA_VULKAN=1."
-VULKAN_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \( -type f -o -type l \) -name 'libggml-vulkan.so*' -print -quit 2>/dev/null || true)"
-if [ -z "$VULKAN_RUNNER" ]; then
-  error "Runner libggml-vulkan.so tidak ditemukan. Ollama tidak boleh berjalan dengan CPU fallback." "The libggml-vulkan.so runner is missing. Ollama is not allowed to fall back to CPU."
+# Verify the exact runner location used by the proven /usr/local/bin/ollama path.
+if [ ! -x /usr/local/lib/ollama/llama-server ] || [ ! -f /usr/local/lib/ollama/vulkan/libggml-vulkan.so ]; then
+  if [ -x /usr/lib/ollama/llama-server ] && [ -f /usr/lib/ollama/vulkan/libggml-vulkan.so ]; then
+    if $SUDO test -e /usr/local/lib/ollama || $SUDO test -L /usr/local/lib/ollama; then
+      $SUDO mv /usr/local/lib/ollama "/usr/local/lib/ollama.backup.$(date +%Y%m%d-%H%M%S)"
+    fi
+    $SUDO install -d -m 0755 /usr/local/lib
+    $SUDO ln -s /usr/lib/ollama /usr/local/lib/ollama
+  fi
+fi
+if [ ! -x /usr/local/lib/ollama/llama-server ] || [ ! -f /usr/local/lib/ollama/vulkan/libggml-vulkan.so ]; then
+  error "Runner llama-server atau libggml-vulkan.so tidak ditemukan pada jalur /usr/local/lib/ollama. CPU fallback dilarang." "llama-server or libggml-vulkan.so is missing from /usr/local/lib/ollama. CPU fallback is forbidden."
   exit 1
 fi
+
 if command -v setcap >/dev/null 2>&1; then
   $SUDO setcap cap_perfmon+ep "$OLLAMA_BIN" || warning "Capability pembacaan VRAM tidak dapat diterapkan; status GPU mungkin memakai estimasi." "Could not set VRAM accounting capability; GPU scheduling may use estimates."
 fi
@@ -350,7 +377,7 @@ fi
 # Ollama overrides and back them up before replacing this SIFO-owned file.
 if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
   OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
-  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zzzzzz-sifo-vulkan.conf"
+  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zzzzzzzz-sifo-vulkan.conf"
   OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
   OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
   $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
@@ -360,7 +387,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   fi
   # Migrate the previous SIFO-owned drop-in: preserve it as a backup, but
   # remove its stale non-Vulkan settings so they cannot affect the service.
-  for OLD_OLLAMA_DROPIN in "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_PREVIOUS_DROPIN"; do
+  for OLD_OLLAMA_DROPIN in "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_PREVIOUS_DROPIN" "$OLLAMA_DROPIN_DIR/zzzzz-sifo-vulkan.conf" "$OLLAMA_DROPIN_DIR/zzzzzz-sifo-vulkan.conf" "$OLLAMA_DROPIN_DIR/zzzzzzz-sifo-vulkan.conf"; do
     if $SUDO test -f "$OLD_OLLAMA_DROPIN" && $SUDO grep -q '^# Managed by SIFO:' "$OLD_OLLAMA_DROPIN"; then
       $SUDO cp -a "$OLD_OLLAMA_DROPIN" "$OLD_OLLAMA_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
       $SUDO rm -f "$OLD_OLLAMA_DROPIN"
@@ -379,33 +406,14 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"
   fi
   printf '%s\n' \
-    '# Managed by SIFO: strict Vulkan Ollama service configuration' \
+    '# Managed by SIFO: proven Vulkan Ollama service configuration' \
     '[Service]' \
     "$GPU_GROUP_DIRECTIVE" \
-    'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
-    'Environment="OLLAMA_ORIGINS=*"' \
     'ExecStart=' \
-    "ExecStart=$OLLAMA_BIN serve" \
+    'ExecStart=/usr/local/bin/ollama serve' \
     'Environment="OLLAMA_VULKAN=1"' \
-    'UnsetEnvironment=CUDA_VISIBLE_DEVICES ROCR_VISIBLE_DEVICES HIP_VISIBLE_DEVICES' \
     'Environment="OLLAMA_LLM_LIBRARY=vulkan"' \
-    'Environment="OLLAMA_IGPU_ENABLE=1"' \
-    'Environment="GGML_VK_VISIBLE_DEVICES="' \
-    'Environment="CUDA_VISIBLE_DEVICES="' \
-    'Environment="ROCR_VISIBLE_DEVICES=-1"' \
-    'Environment="HIP_VISIBLE_DEVICES=-1"' \
-    'Environment="OLLAMA_FLASH_ATTENTION=1"' \
-    'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"' \
-    'Environment="OLLAMA_CONTEXT_LENGTH=262144"' \
-    'Environment="OLLAMA_MAX_LOADED_MODELS=1"' \
-    'Environment="OLLAMA_NUM_PARALLEL=1"' \
-    'Environment="OLLAMA_GPU_OVERHEAD=0"' \
-    'Environment="OLLAMA_KEEP_ALIVE=-1"' \
-    'Environment="OLLAMA_LOAD_TIMEOUT=5m"' \
-    'MemoryHigh=3300M' \
-    'MemoryMax=6500M' \
-    'MemorySwapMax=6144M' \
-    'OOMScoreAdjust=500' \
+    'Environment="GGML_VK_VISIBLE_DEVICES=0"' \
     | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
@@ -414,7 +422,15 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     error "OLLAMA_LLM_LIBRARY=vulkan tidak aktif pada layanan Ollama; instalasi dihentikan." "OLLAMA_LLM_LIBRARY=vulkan is not active in the Ollama service; installation is aborted."
     exit 1
   fi
-  success "Layanan Ollama berjalan dengan pemilihan library Vulkan dipaksa." "Ollama service is running with Vulkan library selection forced."
+  if ! $SUDO systemctl show ollama.service -p ExecStart --value | grep -Fq '/usr/local/bin/ollama serve'; then
+    error "Layanan Ollama tidak memakai /usr/local/bin/ollama serve." "Ollama service is not using /usr/local/bin/ollama serve."
+    exit 1
+  fi
+  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'GGML_VK_VISIBLE_DEVICES=0'; then
+    error "GGML_VK_VISIBLE_DEVICES=0 tidak aktif pada layanan Ollama." "GGML_VK_VISIBLE_DEVICES=0 is not active in the Ollama service."
+    exit 1
+  fi
+  success "Ollama memakai /usr/local/bin/ollama, llama-server, dan Vulkan dipaksa." "Ollama uses /usr/local/bin/ollama, llama-server, and forced Vulkan."
 else
   error "Layanan systemd Ollama tidak ditemukan. Mode Vulkan ketat tidak dapat diterapkan." "The Ollama systemd service was not detected. Strict Vulkan mode cannot be applied."
   exit 1
@@ -722,6 +738,26 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
+
+# Optional companion services: enable/start only if their units already exist.
+if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
+  $SUDO systemctl enable --now hermes-lan-bridge.service || warning "Hermes LAN Bridge ditemukan tetapi gagal dinyalakan." "Hermes LAN Bridge exists but could not be started."
+else
+  info "Hermes LAN Bridge tidak ditemukan; dilewati." "Hermes LAN Bridge not found; skipped."
+fi
+RUN_UID="$(id -u "$RUN_USER")"
+USER_RUNTIME="/run/user/$RUN_UID"
+if [ -S "$USER_RUNTIME/bus" ]; then
+  for optional_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
+    if sudo -u "$RUN_USER" env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user cat "$optional_user_unit" >/dev/null 2>&1; then
+      sudo -u "$RUN_USER" env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
+    else
+      info "Layanan user %s tidak ditemukan; dilewati." "User service %s not found; skipped." "$optional_user_unit"
+    fi
+  done
+else
+  info "User systemd bus belum tersedia; layanan user opsional diperiksa dashboard saat sesi aktif." "User systemd bus is unavailable; optional user services will be checked by the dashboard during an active session."
+fi
 sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
 if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
@@ -730,6 +766,14 @@ else
   success "SIFO Web UI merespons (HTTP %s)." "SIFO Web UI is responding (HTTP %s)." "$HTTP_STATUS"
 info "Akses LAN: http://<IP-SERVER-LAN>:7779 (wajib login)." "LAN access: http://<SERVER-LAN-IP>:7779 (authentication required)."
 info "Buat akun pengguna tambahan melalui /admin/ setelah login sebagai administrator." "Create additional user accounts at /admin/ after signing in as administrator."
+fi
+
+# Install the optional service dashboard command.
+if [ -f "$DIR/sifo-control-center.sh" ]; then
+  $SUDO install -o root -g root -m 0755 "$DIR/sifo-control-center.sh" /usr/local/bin/sifo-control-center
+  success "Dashboard terpasang: sifo-control-center." "Dashboard installed: sifo-control-center."
+else
+  warning "sifo-control-center.sh tidak ditemukan; dashboard dilewati." "sifo-control-center.sh not found; dashboard skipped."
 fi
 
 # Shortcut
