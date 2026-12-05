@@ -322,10 +322,10 @@ def simpan_konfig(provider, model):
 
 def konfig_aktif():
     data = _baca_konfig()
-    provider = data.get("provider", "ollama")
+    provider = data.get("provider", "litellm")
     if provider not in PROVIDERS:
         provider = "ollama"
-    model = data.get("model") or (PROVIDERS[provider]["models"][0] if PROVIDERS[provider]["models"] else "qwen2.5:3b")
+    model = data.get("model") or ("lfm3-nothink" if provider == "litellm" else (PROVIDERS[provider]["models"][0] if PROVIDERS[provider]["models"] else "qwen2.5:3b"))
     # Vulkan is enforced by the Ollama service itself. Keep every configured
     # provider available; remote providers remain remote and do not use local GPU.
     return provider, model
