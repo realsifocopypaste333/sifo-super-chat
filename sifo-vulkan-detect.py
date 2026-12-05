@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Detect Mesa Vulkan drivers for SIFO; otherwise select CPU.
+"""Detect hardware-accelerated Mesa Vulkan drivers for SIFO.
 
-This is a driver-presence preflight, not proof that the installed Ollama build
-can execute inference through Vulkan. SIFO must verify the actual Ollama
-backend separately after startup.
+Mesa can expose multiple Vulkan ICDs at once. In particular, llvmpipe is a
+Mesa software renderer and may appear beside RADV on AMD systems. It must not
+invalidate a real RADV device. Prefer hardware Mesa drivers; use CPU mode only
+when no hardware Mesa driver is available.
 """
 import argparse
 import re
@@ -12,7 +13,9 @@ import shutil
 import subprocess
 import sys
 
-MESA_DRIVERS = {"radv", "anv", "nvk"}
+MESA_HARDWARE_DRIVERS = {"radv", "anv", "nvk"}
+MESA_SOFTWARE_DRIVERS = {"llvmpipe", "lavapipe", "swrast"}
+MESA_DRIVERS = MESA_HARDWARE_DRIVERS | MESA_SOFTWARE_DRIVERS
 
 
 def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
@@ -29,21 +32,39 @@ def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
         return {"backend": "cpu", "reason": "vulkan-query-failed", "driver": None}
 
     output = (result.stdout or "") + "\n" + (result.stderr or "")
-    drivers = sorted(set(re.findall(
-        r"(?im)^\s*driverName\s*=\s*([a-z0-9_-]+)\s*$", output
-    )))
-    non_mesa = [name for name in drivers if name.lower() not in MESA_DRIVERS]
-    if non_mesa:
+    drivers = {
+        name.lower()
+        for name in re.findall(r"(?im)^\s*driverName\s*=\s*([a-z0-9_-]+)\s*$", output)
+    }
+    hardware = sorted(drivers & MESA_HARDWARE_DRIVERS)
+    software = sorted(drivers & MESA_SOFTWARE_DRIVERS)
+    unknown = sorted(drivers - MESA_DRIVERS)
+
+    # A software ICD may coexist with a real GPU ICD. It is not a reason to
+    # disable Vulkan when RADV/ANV/NVK is also present.
+    if hardware and not unknown:
+        return {
+            "backend": "vulkan",
+            "reason": "mesa-hardware-driver-detected",
+            "driver": ",".join(hardware),
+        }
+    if hardware and unknown:
         return {
             "backend": "cpu",
             "reason": "non-mesa-or-mixed-vulkan-drivers",
-            "driver": ",".join(drivers),
+            "driver": ",".join(sorted(drivers)),
         }
-    if drivers:
+    if software and not unknown:
         return {
-            "backend": "vulkan",
-            "reason": "mesa-drivers-only",
-            "driver": ",".join(drivers),
+            "backend": "cpu",
+            "reason": "mesa-software-driver-only",
+            "driver": ",".join(software),
+        }
+    if unknown:
+        return {
+            "backend": "cpu",
+            "reason": "non-mesa-or-mixed-vulkan-drivers",
+            "driver": ",".join(sorted(drivers)),
         }
     return {"backend": "cpu", "reason": "mesa-driver-not-detected", "driver": None}
 
