@@ -9,6 +9,8 @@ import os
 import subprocess
 import threading
 import wave
+import hashlib
+import requests
 
 from .services import get_db, VAULTS_DIR, safe_filename, commit_sqlite_dan_mindmap_ke_git
 from .orchestrator import ensure_repo, commit_repo, atomic_write_bytes, run_git
@@ -48,7 +50,7 @@ _BUILTIN_VOICES = {
 
 def bahasa_voice_valid(language):
     import re
-    return isinstance(language, str) and re.fullmatch(r"[a-z]{2,3}(?:-[A-Z]{2})?", language) is not None
+    return isinstance(language, str) and re.fullmatch(r"[a-z]{2,3}(?:[-_][A-Z]{2})?", language) is not None
 
 
 def _voice_path(relative_path):
@@ -61,6 +63,130 @@ def _voice_path(relative_path):
     if not candidate.is_file() or not Path(str(candidate) + ".json").is_file():
         raise ValueError("File model .onnx dan konfigurasi .onnx.json harus tersedia.")
     return candidate
+
+
+
+# Official Piper voice catalog. Metadata is cached in memory; model binaries are
+# downloaded only after an explicit administrator action from Voice Studio.
+PIPER_VOICES_INDEX = "https://huggingface.co/rhasspy/piper-voices/resolve/main/voices.json"
+_piper_catalog_cache = {"loaded_at": 0.0, "items": []}
+_piper_catalog_lock = threading.RLock()
+PIPER_MAX_MODEL_BYTES = 512 * 1024 * 1024
+
+
+def katalog_voice_piper(query="", language="", limit=160):
+    """Search the official multilingual Piper catalog without downloading models."""
+    import time
+    query = str(query or "").strip().casefold()[:100]
+    language = str(language or "").strip()
+    with _piper_catalog_lock:
+        if time.time() - _piper_catalog_cache["loaded_at"] > 3600 or not _piper_catalog_cache["items"]:
+            response = requests.get(PIPER_VOICES_INDEX, timeout=(8, 35))
+            response.raise_for_status()
+            raw = response.json()
+            items = []
+            for key, entry in raw.items():
+                if not isinstance(entry, dict):
+                    continue
+                files = entry.get("files") or {}
+                onnx_path = next((p for p in files if isinstance(p, str) and p.endswith(".onnx")), None)
+                if not onnx_path or onnx_path + ".json" not in files:
+                    continue
+                lang = entry.get("language") or {}
+                code = str(lang.get("code") or "")
+                if not bahasa_voice_valid(code):
+                    continue
+                size = int((files.get(onnx_path) or {}).get("size_bytes") or 0)
+                items.append({
+                    "key": str(key), "label": f'{lang.get("name_english") or code} · {entry.get("name") or key} · {entry.get("quality") or "?"}',
+                    "language": code, "language_name": str(lang.get("name_english") or code),
+                    "native_name": str(lang.get("name_native") or code),
+                    "quality": str(entry.get("quality") or "unknown"),
+                    "speakers": int(entry.get("num_speakers") or 1),
+                    "path": onnx_path, "json_path": onnx_path + ".json",
+                    "size_bytes": size,
+                    "md5": str((files.get(onnx_path) or {}).get("md5_digest") or ""),
+                    "json_md5": str((files.get(onnx_path + ".json") or {}).get("md5_digest") or ""),
+                })
+            _piper_catalog_cache.update({"loaded_at": time.time(), "items": items})
+        catalog = list(_piper_catalog_cache["items"])
+    if language:
+        catalog = [v for v in catalog if v["language"] == language]
+    if query:
+        catalog = [v for v in catalog if query in " ".join((v["key"], v["label"], v["language"], v["native_name"])).casefold()]
+    installed = {v.get("catalog_key") for v in daftar_voice() if v.get("catalog_key")}
+    for item in catalog:
+        item["installed"] = item["key"] in installed
+        item["size_mb"] = round(item["size_bytes"] / (1024 * 1024), 1)
+        item.pop("md5", None)
+        item.pop("json_md5", None)
+    return {"voices": catalog[:max(1, min(int(limit), 300))],
+            "languages": sorted({(v["language"], v["language_name"], v["native_name"]) for v in _piper_catalog_cache["items"]}),
+            "total": len(catalog), "source": "rhasspy/piper-voices"}
+
+
+def unduh_voice_piper(voice_key):
+    """Download a catalogued ONNX voice and its JSON metadata atomically."""
+    if not isinstance(voice_key, str) or not voice_key or len(voice_key) > 120:
+        raise ValueError("ID voice katalog tidak valid.")
+    # Resolve only from the official index; never accept arbitrary download URLs.
+    with _piper_catalog_lock:
+        if not _piper_catalog_cache["items"]:
+            katalog_voice_piper()
+        item = next((v for v in _piper_catalog_cache["items"] if v["key"] == voice_key), None)
+    if item is None:
+        raise ValueError("Voice tidak ditemukan dalam katalog resmi. Muat ulang katalog.")
+    target_dir = Path(MODELS_DIR) / "piper" / item["language"]
+    target_dir.mkdir(parents=True, exist_ok=True)
+    filename = Path(item["path"]).name
+    target = target_dir / filename
+    target_json = Path(str(target) + ".json")
+    relative = str(target.relative_to(Path(MODELS_DIR)))
+    if target.is_file() and target_json.is_file():
+        return simpan_voice_profile(item["key"], item["language"], relative)
+    base = "https://huggingface.co/rhasspy/piper-voices/resolve/main/"
+    downloads = ((item["path"], target, item["md5"], PIPER_MAX_MODEL_BYTES),
+                 (item["json_path"], target_json, item["json_md5"], 2 * 1024 * 1024))
+    written = []
+    try:
+        for remote_path, destination, expected_md5, max_bytes in downloads:
+            response = requests.get(base + remote_path, stream=True, timeout=(10, 90))
+            response.raise_for_status()
+            length = int(response.headers.get("content-length") or 0)
+            if length > max_bytes:
+                raise RuntimeError("Ukuran file voice melebihi batas aman.")
+            temp = destination.with_name(destination.name + ".part")
+            digest = hashlib.md5()
+            total = 0
+            try:
+                with open(temp, "wb") as stream:
+                    for chunk in response.iter_content(1024 * 1024):
+                        if not chunk:
+                            continue
+                        total += len(chunk)
+                        if total > max_bytes:
+                            raise RuntimeError("Unduhan voice melewati batas ukuran aman.")
+                        digest.update(chunk)
+                        stream.write(chunk)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                if expected_md5 and digest.hexdigest().lower() != expected_md5.lower():
+                    raise RuntimeError("Checksum file voice tidak cocok; unduhan dibatalkan.")
+                os.replace(temp, destination)
+                written.append(destination)
+            finally:
+                if temp.exists():
+                    temp.unlink()
+                response.close()
+        return simpan_voice_profile(item["key"], item["language"], relative)
+    except Exception:
+        # Keep pre-existing valid files; remove only files created by this attempt.
+        for path in written:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+        raise
 
 
 def daftar_voice():
@@ -87,6 +213,7 @@ def daftar_voice():
                 "id": key, "label": str(value.get("label") or key)[:60],
                 "language": value.get("language") if bahasa_voice_valid(value.get("language")) else "id",
                 "path": safe_path, "builtin": False, "available": available,
+                "catalog_key": value.get("catalog_key"),
             }
     for value in profiles.values():
         if "available" not in value:
