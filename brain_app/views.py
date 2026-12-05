@@ -17,6 +17,7 @@ from django.contrib.auth.decorators import login_required
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
+from django.views.decorators.clickjacking import xframe_options_exempt
 from django.utils.http import content_disposition_header
 
 from .services import (
@@ -36,6 +37,14 @@ logger = logging.getLogger(__name__)
 @login_required(login_url="/accounts/login/")
 @ensure_csrf_cookie
 def index(request):
+    return render(request, "brain_app/frontend_shell.html", {"is_staff": request.user.is_staff})
+
+
+@login_required(login_url="/accounts/login/")
+@ensure_csrf_cookie
+@xframe_options_exempt
+def legacy_index(request):
+    """Full-featured compatibility workspace embedded by the Node/React shell."""
     return render(request, "brain_app/index.html", {"is_staff": request.user.is_staff})
 
 
