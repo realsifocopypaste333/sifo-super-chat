@@ -50,14 +50,19 @@ info() { printf '[SIFO] %s\n' "$*"; }
 warn() { printf '[WARN] %s\n' "$*" >&2; }
 fail() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 as_app_user() {
-  if [ "$(id -un)" = "$APP_USER" ]; then "$@"; else $SUDO -u "$APP_USER" -- "$@"; fi
+  if [ "$(id -un)" = "$APP_USER" ]; then "$@"
+  elif [ "$(id -u)" -eq 0 ]; then runuser -u "$APP_USER" -- "$@"
+  else sudo -u "$APP_USER" -- "$@"
+  fi
 }
 userctl() {
   [ -S "$USER_BUS" ] || return 1
   if [ "$(id -un)" = "$APP_USER" ]; then
     env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_BUS" systemctl --user "$@"
+  elif [ "$(id -u)" -eq 0 ]; then
+    runuser -u "$APP_USER" -- env HOME="$APP_HOME" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_BUS" systemctl --user "$@"
   else
-    $SUDO -u "$APP_USER" env HOME="$APP_HOME" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_BUS" systemctl --user "$@"
+    sudo -u "$APP_USER" env HOME="$APP_HOME" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_BUS" systemctl --user "$@"
   fi
 }
 
@@ -137,7 +142,9 @@ fi
 remove_system_unit() {
   local unit="$1" path="/etc/systemd/system/$1"
   if ! $SUDO test -f "$path"; then info "System unit absent: $unit"; return 0; fi
-  if ! $SUDO grep -Eq '^(Description=SIFO|WorkingDirectory='"$DIR"'$|ExecStart=.*'"$DIR"')' "$path"; then
+  if ! $SUDO grep -Fq 'Description=SIFO' "$path" && \
+     ! $SUDO grep -Fq "WorkingDirectory=$DIR" "$path" && \
+     ! $SUDO grep -Fq "ExecStart=$DIR/" "$path"; then
     warn "Preserving non-SIFO system unit: $path"
     return 0
   fi
