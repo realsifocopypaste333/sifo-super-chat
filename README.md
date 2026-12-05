@@ -679,7 +679,7 @@ bash uninstaller.sh --yes --purge  # backup lalu hapus folder proyek
 
 - Tombol **⏻** di header web UI mematikan semua layanan SIFO (hanya aktif saat web diluncurkan `sifo-ctl.sh`/systemd).
 - `sifo-ctl.sh stop` **tidak pernah** menghentikan Ollama milik systemd/kamu — hanya yang diluncurkan SIFO sendiri.
-- Shortcut "SIFO Super Chat" muncul di menu aplikasi KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, dan Budgie, lengkap dengan aksi **Matikan Semua Layanan** dan **Status Layanan**.
+- Dua shortcut terpisah muncul di menu aplikasi KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt, dan Budgie: **super-sifo-chat** untuk menjalankan aplikasi dan **super-sifo-chat-stop** untuk menghentikan semua layanan systemd SIFO/pendamping (termasuk Ollama serta unit user LiteLLM/Hermes yang terdeteksi). Keduanya memakai ikon SVG khusus yang dapat diskalakan.
 - `uninstaller.sh` menghapus unit SIFO dan shortcut; folder proyek tetap ada kecuali --purge diberikan. Sebelum purge, skrip membuat arsip backup. Ollama dan modelnya tidak disentuh.
 
 
