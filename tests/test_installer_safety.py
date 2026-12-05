@@ -77,6 +77,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("90-sifo-backend.conf", source)
         self.assertIn("zz-sifo-vulkan.conf", source)
         self.assertIn("override.conf", source)
+        self.assertIn("zzzzzz-sifo-vulkan.conf", source)
         self.assertLess(source.index("tar -czf"), source.index('rm -rf -- "$DIR"'))
 
     def test_system_shutdown_helper_is_allowlisted_and_escalates_stuck_units(self):
@@ -203,7 +204,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('case "$OLLAMA_ACTION" in', source)
         self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
 
-    def test_existing_ollama_is_never_reinstalled(self):
+    def test_existing_ollama_reinstall_requires_explicit_consent(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("if command -v ollama >/dev/null 2>&1; then", source)
         self.assertIn("Ollama is already installed. Reinstall the Ollama runtime? [y/N]:", source)
@@ -217,6 +218,12 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"', source)
         self.assertIn('OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"', source)
         self.assertNotIn('usermod -aG "$GPU_GROUP"', source)
+
+    def test_system_tool_uses_final_priority_vulkan_dropin_and_repairs_disabled_vulkan(self):
+        source = (ROOT / "sistem_tool.py").read_text(encoding="utf-8")
+        self.assertIn("zzzzzz-sifo-vulkan.conf", source)
+        self.assertIn('env_lama.get("OLLAMA_VULKAN") != "1"', source)
+        self.assertIn("_isi_override(profil)", source)
 
     def test_every_ollama_profile_enforces_the_same_vulkan_service_config(self):
         import json
