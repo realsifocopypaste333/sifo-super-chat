@@ -315,8 +315,15 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 
 
 
-/* DOCKED SIDE PANELS: reserve real layout columns so neither rail overlays chat. */
-.app{grid-template-columns:var(--sidebar-width) minmax(0,1fr) minmax(260px,320px)!important}
+/* Wide conversation canvas: history becomes an overlay, not a reserved column. */
+.app{grid-template-columns:var(--sidebar-width) minmax(0,1fr)!important}
+#chat-history.chat-history-panel{position:fixed!important;top:58px!important;right:0!important;bottom:0!important;z-index:80!important;width:min(320px,88vw)!important;height:calc(100dvh - 58px)!important;box-shadow:-18px 0 50px #02061770!important}
+#page-chat .chat-stream{width:100%!important;max-width:none!important;min-width:0!important}
+#page-chat .msg-row.ai{width:100%!important;max-width:none!important;min-width:0!important;align-self:stretch!important}
+#page-chat .msg-row.ai .bubble{width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important}
+#page-chat .msg-row.ai .article-body,#page-chat .msg-row.ai .article-body p{width:100%!important;max-width:none!important}
+#page-chat .msg-row.user{width:auto!important;max-width:min(45%,900px)!important}
+@media(max-width:720px){#page-chat .msg-row.user{max-width:88%!important}}
 .sidebar{grid-column:1;grid-row:2;min-width:0}
 .workspace{grid-column:2;grid-row:2;min-width:0}
 #chat-history.chat-history-panel{position:relative;inset:auto;grid-column:3;grid-row:2;width:auto;min-width:0;min-height:0;height:100%;max-height:none;margin:0;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;transform:none;z-index:1;overflow:hidden}
@@ -395,7 +402,7 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Tekan Dengarkan untuk memulai karaoke.</span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
+ <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
 
 </div></section>
 <section class="page" id="page-overview">
@@ -905,7 +912,7 @@ function resetChatView(message='Chat baru siap'){
  const heading=document.createElement('h2');heading.textContent=message;
  const description=document.createElement('p');description.textContent='Mulai percakapan baru. Riwayat sebelumnya tetap tersimpan sampai Anda menghapusnya.';
  welcome.append(mark,heading,description);$('chat-container').append(welcome);
- $('chat-title').textContent='Ruang percakapan baru';$('msg-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
+ $('chat-title').textContent='Ruang percakapan baru';$('msg-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
  updateTokenMeter();$('audio-time').textContent='00:00 / 00:00';refreshChatHistory();
 }
 async function openChatConversation(id){
@@ -913,14 +920,12 @@ async function openChatConversation(id){
   stopKaraokePlayback(false);
   $('audio-play').disabled=true;$('audio-pause').disabled=true;
   const d=await(await api('/api/chat/history/'+encodeURIComponent(id)+'/')).json();
-  conversationId=d.id;history=[];$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
+  conversationId=d.id;history=[];$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
   (d.messages||[]).forEach(item=>{
    const role=item.role==='assistant'?'ai':'user';const msg=addMessage(item.content,role,item.attachment_name||'');
    history.push({role:item.role,content:item.content});
    if(item.role==='assistant'){
-    const actions=document.createElement('div');actions.className='bubble-actions';const speak=document.createElement('button');
-    speak.type='button';speak.textContent='♫ Dengarkan';speak.onclick=()=>playKaraoke(String(item.content),msg.content);actions.append(speak);msg.bubble.append(actions);
-    $('subtitle-text').value=String(item.content);renderKaraokeLine($('karaoke-display'),'Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;activeSubtitle=String(item.content);
+    $('subtitle-text').value=String(item.content);renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;activeSubtitle=String(item.content);
    }
   });
   $('chat-title').textContent=d.title||'Percakapan';$('msg-input').value='';tokenUsage={prompt:0,output:0};updateTokenMeter();await refreshChatHistory();status('Riwayat percakapan dibuka.');
@@ -949,8 +954,8 @@ async function send(){
  try{
   const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
-  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));$('subtitle-text').value=String(answer);activeSubtitle=String(answer);renderKaraokeLine($('karaoke-display'),'Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;
-  const b=document.createElement('div');b.className='bubble-actions';const speak=document.createElement('button');speak.textContent='♫ Dengarkan';speak.onclick=()=>playKaraoke(String(answer),pending.content);b.append(speak);pending.bubble.append(b);await refreshChatHistory();status('Selesai · Ollama Vulkan');
+  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));$('subtitle-text').value=String(answer);activeSubtitle=String(answer);renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;
+await refreshChatHistory();status('Selesai · Ollama Vulkan');
  }catch(e){
   pending.content.textContent='Gagal: '+e.message;
   status(/dihentikan|cancel/i.test(e.message)?'Generasi dihentikan.':'Permintaan gagal: '+e.message);
