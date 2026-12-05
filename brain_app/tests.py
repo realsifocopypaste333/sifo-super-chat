@@ -213,8 +213,8 @@ class DebateEngineTests(SimpleTestCase):
         self.assertEqual(status["status"], "dihentikan")
         self.assertEqual(status["ronde"], 1)
         self.assertEqual(len(status["transkrip"]), 1)
-        self.assertGreaterEqual(status["knowledge_count"], 1)
-        self.assertEqual(learn.call_count, 2)
+        self.assertEqual(status["knowledge_count"], 0)
+        learn.assert_not_called()
         chat.assert_called_once()
 
     def test_one_model_failure_does_not_stop_other_participant(self):
