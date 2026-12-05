@@ -31,6 +31,25 @@ class OllamaModelManagerTests(unittest.TestCase):
         self.assertEqual(result[0]["name"], "tiny-model:latest")
         self.assertTrue(get.call_args.args[0].endswith("/api/tags"))
 
+    @patch.object(manager, "running_models")
+    def test_vulkan_status_verifies_full_gpu_residency(self, running):
+        running.return_value = [{
+            "name": "fm3-nothink:latest", "size": 1700, "size_vram": 1700,
+        }]
+        status = manager.vulkan_status("fm3-nothink:latest")
+        self.assertTrue(status["loaded"])
+        self.assertTrue(status["full_gpu"])
+        self.assertEqual(status["selected"]["gpu_percent"], 100)
+
+    @patch.object(manager, "running_models")
+    def test_vulkan_status_rejects_cpu_only_model(self, running):
+        running.return_value = [{
+            "name": "fm3-nothink:latest", "size": 1700, "size_vram": 0,
+        }]
+        status = manager.vulkan_status("fm3-nothink:latest")
+        self.assertFalse(status["full_gpu"])
+        self.assertEqual(status["selected"]["gpu_percent"], 0)
+
     @patch.object(manager.requests, "request")
     def test_delete_uses_ollama_api_not_shell(self, request):
         response = Mock()
