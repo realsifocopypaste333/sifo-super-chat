@@ -219,7 +219,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("No physical Vulkan GPU was detected", source)
         self.assertIn("libggml-vulkan.so", source)
 
-    def test_installer_forces_vulkan_igpu_and_requested_memory_limits(self):
+    def test_installer_forces_vulkan_and_grants_drm_access(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         required = [
             'Environment="OLLAMA_VULKAN=1"',
