@@ -226,7 +226,8 @@ case "$OLLAMA_ACTION" in
       exit 1
     fi
     if ! tar --zstd -tf "$OLLAMA_ARCHIVE" >/dev/null; then
-      error "Arsip Ollama tidak valid atau zstd tidak dapat membacanya." "The Ollama archive is invalid or cannot be read by zstd."
+      error "Arsip Ollama tidak valid atau zstd tidak dapat membacanya. Cache parsial/rusak dihapus agar unduhan berikutnya dimulai dengan aman." "The Ollama archive is invalid or cannot be read by zstd. The invalid cache is removed so the next download can restart safely."
+      $SUDO rm -f "$OLLAMA_ARCHIVE"
       exit 1
     fi
     # Install the generic Ollama userspace while extracting ONLY Vulkan and
@@ -234,7 +235,7 @@ case "$OLLAMA_ACTION" in
     # and MLX payloads even if a future upstream archive starts bundling them.
     # The model store (~/.ollama or OLLAMA_MODELS) is never inside this prefix.
     $SUDO tar --zstd -tf "$OLLAMA_ARCHIVE" > "$OLLAMA_TMP/archive.list"
-    if ! grep -Eq '(^|/)libggml-vulkan\\.so([.0-9]*)?$' "$OLLAMA_TMP/archive.list"; then
+    if ! grep -Eq '(^|/)libggml-vulkan\.so([.0-9]*)?$' "$OLLAMA_TMP/archive.list"; then
       error "Arsip Ollama tidak menyediakan Vulkan runner libggml-vulkan.so." "The Ollama archive does not provide the Vulkan runner libggml-vulkan.so."
       exit 1
     fi
