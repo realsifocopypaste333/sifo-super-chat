@@ -233,6 +233,7 @@ class InstallerSafetyTests(unittest.TestCase):
             'Environment="OLLAMA_HOST=0.0.0.0:11434"',
             'Environment="OLLAMA_ORIGINS=*"',
             'Environment="OLLAMA_VULKAN=1"',
+            "UnsetEnvironment=OLLAMA_LLM_LIBRARY",
             'Environment="OLLAMA_IGPU_ENABLE=1"',
             'Environment="GGML_VK_VISIBLE_DEVICES="',
             'Environment="OLLAMA_FLASH_ATTENTION=1"',
