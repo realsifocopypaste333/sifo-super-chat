@@ -473,22 +473,38 @@ def api_debat_mulai(request):
     if not isinstance(peserta, list):
         return _bad("'peserta' harus berupa array 'provider::model'.")
     try:
-        debat_id = debat_engine.mulai_debat(data.get("topik", ""), peserta, data.get("ronde", 2))
+        debat_id = debat_engine.mulai_debat(
+            data.get("topik", ""), peserta, data.get("ronde", 2), owner_id=request.user.id
+        )
     except ValueError as e:
         return _bad(str(e))
     return JsonResponse({"status": "mulai", "id": debat_id})
 
 
+@require_POST
+@_authenticated_api_required
+def api_debat_hentikan(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    result = debat_engine.hentikan_debat(data.get("id", ""), owner_id=request.user.id)
+    if not result.get("ok"):
+        return _bad(result.get("error", "Tidak dapat menghentikan debat."), status=409)
+    return JsonResponse(result)
+
+
 @require_GET
 @_authenticated_api_required
 def api_debat_status(request):
-    return JsonResponse(debat_engine.status_debat(request.GET.get("id", "")))
+    return JsonResponse(debat_engine.status_debat(
+        request.GET.get("id", ""), owner_id=request.user.id
+    ))
 
 
 @require_GET
 @_authenticated_api_required
 def api_debat_riwayat(request):
-    return JsonResponse({"debat": debat_engine.riwayat_debat()})
+    return JsonResponse({"debat": debat_engine.riwayat_debat(owner_id=request.user.id)})
 
 
 # ===================== OLLAMA MODEL MANAGER =====================
