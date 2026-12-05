@@ -90,7 +90,7 @@ def main():
             out.write("\x1b[1m\x1b[38;5;51m   S I F O   /   3D  S T A G E\x1b[0m\n")
             out.write("\x1b[38;5;141m   " + title[:max(8, width-5)] + "\x1b[0m\n")
             out.write("\n".join(lines) + "\n")
-            out.write("\x1b[38;5;45m   ◈  VULKAN  •  LOCAL AI  •  OPEN SOURCE\x1b[0m\n")
+            out.write("\x1b[38;5;45m   *  VULKAN  |  LOCAL AI  |  OPEN SOURCE\x1b[0m\n")
             out.flush()
             if frames > 1:
                 time.sleep(0.045)
