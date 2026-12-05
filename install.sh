@@ -282,6 +282,11 @@ if [ -z "$VULKAN_RUNNER" ]; then
   error "Runner libggml-vulkan.so tidak ditemukan. Ollama tidak boleh berjalan dengan CPU fallback." "The libggml-vulkan.so runner is missing. Ollama is not allowed to fall back to CPU."
   exit 1
 fi
+CPU_RUNNER="$(find /usr/lib/ollama /usr/local/lib/ollama /usr/lib64/ollama /usr/local/lib64/ollama \( -type f -o -type l \) -name 'libggml-cpu*.so*' -print -quit 2>/dev/null || true)"
+if [ -n "$CPU_RUNNER" ]; then
+  error "Runner CPU masih ditemukan: %s. Mode Vulkan-only ditolak." "A CPU runner is still present: %s. Vulkan-only mode is rejected." "$CPU_RUNNER"
+  exit 1
+fi
 if command -v setcap >/dev/null 2>&1; then
   $SUDO setcap cap_perfmon+ep "$OLLAMA_BIN" || warning "Capability pembacaan VRAM tidak dapat diterapkan; status GPU mungkin memakai estimasi." "Could not set VRAM accounting capability; GPU scheduling may use estimates."
 fi
