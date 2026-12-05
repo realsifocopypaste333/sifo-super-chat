@@ -66,8 +66,8 @@ function App(){
     const doc=frame.current?.contentDocument;if(!doc)return;
     const css=doc.createElement("style");css.id="sifo-neural-skin";
     css.textContent=`
-      :root{--bg:#080b16!important;--surface:rgba(12,19,35,.92)!important;--surface-2:rgba(16,27,47,.88)!important;--surface-3:#1b3150!important;--text:#eafaff!important;--muted:#8ba5bd!important;--line:rgba(0,229,255,.18)!important;--accent:${prefs.accent}!important;--accent-2:${prefs.secondary}!important;--radius:16px!important;--shadow:0 15px 48px #0009,0 0 24px color-mix(in srgb,${prefs.accent} 9%,transparent)!important;color-scheme:dark!important}
-      html,body{background:transparent!important;color:#eafaff!important;font-size:${prefs.font}px!important}body{overflow:auto!important;font-family:Inter,ui-sans-serif,system-ui!important}
+      :root{--bg:#080b16!important;--surface:rgba(12,19,35,.92)!important;--surface-2:rgba(16,27,47,.88)!important;--surface-3:#1b3150!important;--text:#eafaff!important;--muted:#8ba5bd!important;--line:rgba(0,229,255,.18)!important;--accent:${prefs.accent}!important;--accent-2:${prefs.secondary}!important;--radius:16px!important;--shadow:0 15px 48px #0009,0 0 24px color-mix(in srgb,${prefs.accent} 9%,transparent)!important;color-scheme:${prefs.theme==="light"?"light":"dark"}!important}
+      html,body{background:transparent!important;color:${prefs.theme==="light"?"#14283b":"#eafaff"}!important;font-size:${prefs.font}px!important}.bubble{font-size:${prefs.font}px!important}body{overflow:auto!important;font-family:Inter,ui-sans-serif,system-ui!important}
       .topbar,.sidebar{display:none!important}.app{display:block!important;height:100dvh!important;min-height:0!important;background:transparent!important}
       .workspace{display:block!important;width:100%!important;height:100dvh!important;overflow:auto!important;background:transparent!important}
       .page{padding:clamp(12px,2vw,26px)!important;scrollbar-color:${prefs.accent} #0a1425!important}
@@ -75,7 +75,7 @@ function App(){
       .btn.primary,.send,.welcome-mark{background:linear-gradient(125deg,${prefs.accent},${prefs.secondary})!important;color:#04101c!important;box-shadow:0 0 22px color-mix(in srgb,${prefs.accent} 28%,transparent)!important}
       .nav button.active,.user .bubble{border-color:${prefs.accent}!important}.eyebrow,.nav button.active{color:${prefs.accent}!important}
       input,textarea,select,.field input,.field textarea,.field select{background:rgba(5,12,25,.88)!important;color:#eafaff!important;border-color:rgba(0,229,255,.22)!important}
-      #customizer{background:#0b1425!important;color:#eafaff!important}
+      #customizer{background:${prefs.theme==="light"?"#f2f8fc":"#0b1425"}!important;color:${prefs.theme==="light"?"#14283b":"#eafaff"}!important}\n      ${prefs.theme==="light"?".card,.model-card,.list-item,.composer,.bubble,.usage-strip,.subtitle-panel{background:rgba(239,248,255,.92)!important;color:#17334a!important;border-color:#85c8d7!important}.field input,.field textarea,.field select{background:#f7fcff!important;color:#17334a!important}":""}
       ${prefs.compact?".page{padding:10px!important}.card{--pad:12px!important}.grid{--gap:10px!important}":""}
       ${prefs.motion?"": "*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}"}
       ${prefs.scanlines>0?"body:after{content:'';pointer-events:none;position:fixed;inset:0;z-index:9999;opacity:"+prefs.scanlines/500+";background:repeating-linear-gradient(0deg,transparent 0 2px,#7cecff 3px,transparent 4px)}":""}
@@ -108,7 +108,7 @@ function App(){
         <div className="sidebar-bottom"><div className="core-status"><span className="live-dot"/> <span>LOCAL ENGINE</span><b>READY</b></div><small>DRAG ITEMS TO REORDER</small></div>
       </aside>
       <main className="main-area">
-        <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / SESSION</div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" onClick={()=>frame.current?.contentDocument?.getElementById("customize-btn")?.click()}>ADVANCED UI</button><button className="small-action bright" onClick={()=>go("chat")}>＋ NEW CHAT</button></div></div>
+        <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / SESSION</div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" onClick={()=>frame.current?.contentDocument?.getElementById("customize-btn")?.click()}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>
         <div className="legacy-frame-wrap"><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
         {!legacyReady&&<div className="loading-cover"><div className="loader-orb"/><b>BOOTING NEURAL CORE</b><small>CONNECTING TO LOCAL AI SERVICES</small></div>}
       </main>
