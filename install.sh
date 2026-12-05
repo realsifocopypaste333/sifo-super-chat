@@ -810,11 +810,11 @@ else
 fi
 if [ -x /usr/local/bin/sifo-ecosystem ]; then
   echo ""
-  info "Menjalankan deteksi dan instalasi otomatis komponen pendamping yang belum ada..." "Automatically detecting and installing missing companion components..."
+  info "Memproses pilihan aplikasi pendamping satu per satu..." "Processing companion-app choices one by one..."
   if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL="$([ "$INSTALL_SELECTION_MODE" = "all" ] && printf 1 || printf 0)" /usr/local/bin/sifo-ecosystem auto; then
-    success "Deteksi dan penyiapan otomatis ekosistem selesai." "Automatic ecosystem detection and setup completed."
+    success "Pemrosesan pilihan aplikasi pendamping selesai." "Companion-app selection processing completed."
   else
-    warning "Sebagian komponen pendamping gagal disiapkan. SIFO utama tetap terpasang; periksa status dengan: sifo-ecosystem status" "Some companion components could not be set up. Core SIFO is installed; inspect with: sifo-ecosystem status"
+    warning "Sebagian tindakan komponen pendamping gagal. SIFO utama tetap terpasang; periksa status dengan: sifo-ecosystem status" "Some companion-app actions failed. SIFO core remains installed; inspect with: sifo-ecosystem status"
   fi
 fi
 
