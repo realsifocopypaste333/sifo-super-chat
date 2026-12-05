@@ -21,8 +21,10 @@ class _OllamaSearchParser(HTMLParser):
             return
         href = dict(attrs).get("href", "")
         match = re.fullmatch(r"/library/([A-Za-z0-9][A-Za-z0-9._-]*)", href)
+        if not match:
+            match = re.fullmatch(r"/([A-Za-z0-9][A-Za-z0-9._-]*)/([A-Za-z0-9][A-Za-z0-9._-]*)", href)
         if match:
-            self._href = match.group(1)
+            self._href = "/".join(match.groups())
             self._text = []
 
     def handle_data(self, data):
