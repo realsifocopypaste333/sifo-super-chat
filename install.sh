@@ -523,20 +523,13 @@ fi
 
 echo ""
 step "05" "Lingkungan Python dan dependensi aplikasi" "Python environment and application dependencies"
-if [ "$REINSTALL_ALL" -eq 1 ]; then
-  if [ -d "venv" ]; then
-    VENV_BACKUP="venv.backup.$(date +%Y%m%d-%H%M%S)"
-    mv -- venv "$VENV_BACKUP"
-    success "Virtualenv lama dicadangkan ke %s." "Previous virtualenv backed up to %s." "$VENV_BACKUP"
-  fi
+if [ ! -x "venv/bin/python3" ]; then
   python3 -m venv venv
 else
-  if [ ! -x "venv/bin/python3" ]; then
-    python3 -m venv venv
-  else
-    info "Virtualenv yang sudah ada dipertahankan; dependensinya akan diperbarui." "Existing virtual environment found. It will be preserved and its dependencies updated."
-    python3 -m venv --upgrade venv
-  fi
+  # Keep the existing virtualenv even in INSTALL ALL mode. This preserves an
+  # already-installed LiteLLM runtime and avoids reinstalling healthy packages.
+  info "Virtualenv yang sudah ada dipertahankan; hanya dependensi yang hilang/kedaluwarsa yang diproses." "Existing virtual environment is preserved; only missing/outdated dependencies are processed."
+  python3 -m venv --upgrade venv
 fi
 source venv/bin/activate
 pip install --upgrade pip
