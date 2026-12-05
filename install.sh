@@ -130,22 +130,20 @@ elif [ "$REINSTALL_ALL_SET" -eq 0 ]; then
   printf '%b\n' "$C_CYAN$C_BOLD  PILIH MODE INSTALASI / CHOOSE INSTALL MODE$C_RESET"
   say "  1) INSTALL ALL: instal ulang inti SIFO dan pasang semua aplikasi pendamping yang belum ada." "  1) INSTALL ALL: reinstall SIFO core and install every missing companion app."
   say "     Konfigurasi dan data komponen existing tetap dipertahankan." "     Existing component configuration and data are preserved."
-  say "  2) PILIH SATU PER SATU / MANUAL: tampilkan pilihan YA/TIDAK untuk setiap aplikasi pendamping." "  2) CHOOSE ONE BY ONE / MANUAL: show a YES/NO choice for each companion app."
-  say "  3) SKIP: lewati semua aplikasi pendamping tanpa install, repair, update, atau start." "  3) SKIP: do not install, repair, update, or start any companion app."
-  prompt "Pilihan [1/2/3] (default 3): " "Choice [1/2/3] (default 3): "
-  read -r INSTALL_MODE_ANSWER || INSTALL_MODE_ANSWER="3"
-  [ -n "$INSTALL_MODE_ANSWER" ] || INSTALL_MODE_ANSWER="3"
+  say "  2) PILIH SATU PER SATU / MANUAL: setiap aplikasi pendamping akan ditanyakan sendiri." "  2) CHOOSE ONE BY ONE / MANUAL: each companion app will be asked separately."
+  prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
+  read -r INSTALL_MODE_ANSWER || INSTALL_MODE_ANSWER="2"
+  [ -n "$INSTALL_MODE_ANSWER" ] || INSTALL_MODE_ANSWER="2"
   case "$INSTALL_MODE_ANSWER" in
     1) REINSTALL_ALL=1; INSTALL_SELECTION_MODE="all" ;;
     2) REINSTALL_ALL=0; INSTALL_SELECTION_MODE="manual" ;;
-    3) REINSTALL_ALL=0; INSTALL_SELECTION_MODE="skip" ;;
-    *) error "Pilihan tidak valid. Masukkan 1, 2, atau 3." "Invalid choice. Enter 1, 2, or 3."; exit 2 ;;
+    *) error "Pilihan tidak valid. Masukkan 1 atau 2." "Invalid choice. Enter 1 or 2."; exit 2 ;;
   esac
 fi
 case "$INSTALL_SELECTION_MODE" in
   all) success "Mode INSTALL ALL dipilih." "INSTALL ALL mode selected." ;;
   manual) info "Mode MANUAL dipilih: setiap aplikasi pendamping akan ditanyakan satu per satu." "MANUAL mode selected: each companion app will be offered one by one." ;;
-  skip) info "Mode SKIP dipilih: tidak ada aplikasi pendamping yang akan diproses." "SKIP mode selected: no companion apps will be processed." ;;
+
 esac
 
 # Stop only SIFO-owned application units before changing SIFO files.
@@ -801,7 +799,7 @@ if [ -f "$DIR/sifo-ecosystem.sh" ]; then
 else
   warning "sifo-ecosystem.sh tidak ditemukan; manager ekosistem dilewati." "sifo-ecosystem.sh not found; ecosystem manager skipped."
 fi
-if [ -x /usr/local/bin/sifo-ecosystem ] && [ "$INSTALL_SELECTION_MODE" != "skip" ]; then
+if [ -x /usr/local/bin/sifo-ecosystem ]; then
   echo ""
   info "Memproses pilihan aplikasi pendamping satu per satu..." "Processing companion-app choices one by one..."
   if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL="$([ "$INSTALL_SELECTION_MODE" = "all" ] && printf 1 || printf 0)" SIFO_AUTO_INSTALL_MODE="$INSTALL_SELECTION_MODE" /usr/local/bin/sifo-ecosystem auto; then
