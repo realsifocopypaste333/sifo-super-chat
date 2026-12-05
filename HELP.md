@@ -21,7 +21,7 @@ User and staff roles are different. Staff-only controls are hidden or disabled f
 | Chat AI | Text prompt, one file attachment, current-page in-memory context, model selector, microphone dictation and karaoke playback |
 | Overview | Knowledge counters, active provider and recent Git activity |
 | Mind Map | Concept list and relation count; this page is not yet a spatial graph canvas |
-| Debat Multi-AI | Choose at least two available models, choose 1–3 rounds, watch progress, reopen archived transcripts |
+| Debat Multi-AI | Choose 2–5 available models, choose 1–3 rounds or Unlimited, stop a live session, watch progress, reopen archived transcripts |
 | Agent Skills | Browse and run skills; no complete visual create/edit editor yet |
 | Knowledge & Files | List shared files, upload via file picker, text preview and download |
 | Terminal | Staff-only terminal surface governed by server-side `CLI_MODE`; keep `restricted` |
