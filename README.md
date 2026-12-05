@@ -310,9 +310,17 @@ Admin API: GET /api/suara/voices/, POST /api/suara/voices/save/ and POST /api/su
 
 ## 10. Multi-AI debate / Debat multi-AI
 
-**EN**: Open 🤝 Debat AI → write a topic → select 2+ brains → set rounds (1–3) → 🚀. Each brain sees the full transcript and must respond to the others by name. Progress streams live. When finished: the full transcript is committed to `vaults/debat/` (Git), the final synthesis is learned into SQLite + Mind Map, and the debate is archived in the `debat` table.
+**EN**: Open 🤝 Debat AI → enter any topic → select 2–5 available models → choose **1, 2, 3, or Unlimited** → Start. One round means every selected model gets one turn. Models respond to prior arguments and may explore related subtopics while keeping the main topic in view. Unlimited mode continues until **Stop debate** is pressed. Stop takes effect after an in-flight model response returns; it cannot forcibly interrupt a provider request already running. Each completed round is offered to the self-learning pipeline and the transcript is persisted incrementally in SQLite. The final transcript is archived under `vaults/debat/`; successful learning updates SQLite/FTS/vector memory and Mind Map, then the SQLite snapshot is committed to the core-brain Git repository. One failed model does not prevent the other participants from continuing; if every model fails in a round, the session ends with a visible failure.
 
-**ID**: Buka 🤝 Debat AI → tulis topik → pilih 2+ otak → atur ronde (1–3) → 🚀. Setiap otak melihat seluruh transkrip dan wajib menanggapi otak lain dengan menyebut nama. Progres mengalir langsung. Saat selesai: transkrip penuh di-commit ke `vaults/debat/` (Git), sintesis akhir dipelajari ke SQLite + Mind Map, dan debat diarsipkan di tabel `debat`.
+**ID**: Buka 🤝 Debat AI → masukkan tema bebas → pilih 2–5 model yang tersedia → pilih **1, 2, 3, atau Unlimited** → Mulai. Satu ronde berarti setiap model mendapat satu giliran. Model harus menanggapi argumen sebelumnya dan boleh mengembangkan subtema terkait tanpa kehilangan fokus topik utama. Mode Unlimited terus berjalan sampai tombol **Berhenti debat** ditekan. Perintah berhenti diproses setelah respons model yang sedang berjalan selesai; permintaan provider yang sedang berlangsung tidak dapat diputus paksa. Setiap ronde yang selesai dikirim ke proses pembelajaran dan transkrip langsung disimpan bertahap di SQLite. Transkrip akhir diarsipkan ke `vaults/debat/`; pembelajaran yang berhasil memperbarui SQLite/FTS/vector memory dan Mind Map, lalu snapshot SQLite di-commit ke Git core-brain. Kegagalan satu model tidak menghentikan peserta lain; jika semua model gagal dalam satu ronde, sesi dihentikan dan status kegagalannya ditampilkan.
+
+API debat:
+- `POST /api/debat/mulai/` — body: `{"topik":"...","peserta":["provider::model-a","provider::model-b"],"ronde":"unlimited"}`; `ronde` menerima `1`, `2`, `3`, atau `"unlimited"`.
+- `GET /api/debat/status/?id=<id>` — status, ronde, transkrip tersimpan, sintesis, dan jumlah pembelajaran.
+- `POST /api/debat/hentikan/` — body: `{"id":"<id>"}`; hanya pemilik sesi yang dapat meminta penghentian.
+- `GET /api/debat/riwayat/` — riwayat sesi milik akun.
+
+Catatan operasional: maksimal 3 sesi aktif bersamaan dan 2–5 model per sesi. Unlimited tidak memiliki batas ronde otomatis; gunakan tombol berhenti dan pantau konsumsi token/biaya provider. Pembelajaran tiap ronde membutuhkan layanan LLM dan model embedding yang berfungsi. Jika ekstraksi/embedding gagal, transkrip tetap tersimpan tetapi ronde itu mungkin tidak menambah indeks pengetahuan.
 
 ## 11. Skills & orchestration / Skill & orkestrasi
 
