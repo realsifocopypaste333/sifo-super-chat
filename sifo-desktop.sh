@@ -1,255 +1,142 @@
 #!/usr/bin/env bash
-# SIFO Super Chat (proyek: ai_otak_lokal) - sifo-desktop.sh
-# Lisensi skrip & komentar / License for script & comments: CC BY-SA 4.0 (lihat / see LICENSE.md)
-# Komponen yang dikendalikan mempertahankan lisensinya masing-masing / Controlled components
-# keep their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
-# ============================================================
-#  SIFO Desktop Shortcut (bilingual ID/EN)
-#  Memasang shortcut menu aplikasi freedesktop standar:
-#  bekerja di KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt,
-#  Budgie, dan desktop lain yang patuh freedesktop.
-#    - Ikon SVG + PNG (hicolor, semua ukuran bila ada konverter)
-#    - Entri menu + Desktop Actions (Buka / Stop / Status)
-#    - Refresh cache menu tiap DE (guarded, semua opsional)
-#
-#  Installs a freedesktop-standard application-menu shortcut:
-#  works on KDE Plasma, GNOME, MATE, Cinnamon, XFCE, LXQt,
-#  Budgie, and any freedesktop-compliant desktop.
-#
-#  Pemakaian / Usage:
-#    bash sifo-desktop.sh            (pasang / install)
-#    bash sifo-desktop.sh --remove   (hapus / remove)
-#    bash sifo-desktop.sh --status   (cek / check)
-# ============================================================
-set -u
+# SIFO Super Chat desktop launchers — freedesktop.org compliant.
+# The brain-circuit motif is based on Tabler Icons (MIT):
+# https://github.com/tabler/tabler-icons
+set -Eeuo pipefail
 
-DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-B="${SIFO_LANG:-id}"
-NAMA="sifo-super-chat"
-APP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications"
-ICON_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor"
+DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
+LANG_CODE="${SIFO_LANG:-id}"
+DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
+APP_DIR="$DATA_HOME/applications"
+ICON_DIR="$DATA_HOME/icons/hicolor/scalable/apps"
+MAIN_ID="super-sifo-chat"
+STOP_ID="super-sifo-chat-stop"
 
-if [ -t 1 ]; then
-  CYAN=$'\033[1;36m'; HIJAU=$'\033[1;32m'; MERAH=$'\033[1;31m'; KUNING=$'\033[1;33m'; MUDA=$'\033[2m'; TEBAL=$'\033[1m'; NOL=$'\033[0m'
-else
-  CYAN=""; HIJAU=""; MERAH=""; KUNING=""; MUDA=""; TEBAL=""; NOL=""
-fi
-
-m() { [ "$B" = "$1" ] && { shift; printf '%s\n' "$*"; }; return 0; }
-ok()   { printf '%s[OK]%s %s\n' "$HIJAU" "$NOL" "$*"; }
-gal()  { printf '%s[!!]%s %s\n' "$MERAH" "$NOL" "$*"; }
-info() { printf '%s[SIFO]%s %s\n' "$CYAN" "$NOL" "$*"; }
-
-SPIN_PID=""
-mulai_spin() {
-  [ -t 1 ] || return 0
-  local teks="$1"
-  (
-    tput civis 2>/dev/null || true
-    local i=0 frames='⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏'
-    while :; do
-      printf '\r%s%s %s%s' "$CYAN" "${frames:$((i % 10)):1}" "$teks" "$NOL"
-      i=$((i + 1)); sleep 0.08
-    done
-  ) &
-  SPIN_PID=$!
+say() {
+  if [ "$LANG_CODE" = "en" ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
 }
-henti_spin() {
-  if [ -n "$SPIN_PID" ]; then
-    kill "$SPIN_PID" 2>/dev/null || true
-    wait "$SPIN_PID" 2>/dev/null || true
-    SPIN_PID=""
-  fi
-  [ -t 1 ] && printf '\r\033[K'
-  return 0
-}
-
-banner() {
-  printf '%s' "$CYAN"
-  cat <<'BANNER'
-   ____  ___ ___________   ____  ____  __    ___  ____
-  / ___|/ _ \__  / ____| |  _ \|  _ \/  \  / _ \/ ___|
-  \___ \ (_) |/ /|  _|   | |_) | |_) / _ \ | | | \___ \
-   ___) \__, / / | |___  |  _ <|  __/ ___ \| |_| |___) |
-  |____/  /_//_/ |_____| |_| \_\_| /_/   \_\___/|____/
-BANNER
-  printf '%s        Desktop Shortcut  •  %s%s\n\n' "$MUDA" "$APP_DIR/$NAMA.desktop" "$NOL"
-}
-
-# ------------------------------------------------------------
-#  IKON: SVG (gradient + gelembung chat + node otak)
-#  ICON: SVG (gradient + chat bubble + brain nodes)
-# ------------------------------------------------------------
-pasang_ikon_svg() {
-  local svg_target="$ICON_DIR/scalable/apps/$NAMA.svg"
-  mulai_spin "$(m id "menulis ikon SVG..." && m en "writing SVG icon...")"
-  mkdir -p "$(dirname "$svg_target")"
-  cat > "$svg_target" <<'SVGEOF'
-<?xml version="1.0" encoding="UTF-8"?>
-<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-  <defs>
-    <linearGradient id="sifo-bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#0ea5e9"/>
-      <stop offset="0.5" stop-color="#2563eb"/>
-      <stop offset="1" stop-color="#7c3aed"/>
-    </linearGradient>
-    <radialGradient id="sifo-glow" cx="0.5" cy="0.4" r="0.6">
-      <stop offset="0" stop-color="#ffffff" stop-opacity="0.55"/>
-      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
-    </radialGradient>
-  </defs>
-  <rect x="8" y="8" width="240" height="240" rx="56" ry="56" fill="url(#sifo-bg)"/>
-  <rect x="8" y="8" width="240" height="240" rx="56" ry="56" fill="url(#sifo-glow)"/>
-  <g stroke="#ffffff" stroke-opacity="0.85" stroke-width="5" fill="none">
-    <path d="M128 84 L84 128 L128 172 L172 128 Z"/>
-    <path d="M128 84 L128 48"/>
-    <path d="M84 128 L48 128"/>
-    <path d="M172 128 L208 128"/>
-    <path d="M128 172 L128 208"/>
-  </g>
-  <g fill="#ffffff">
-    <circle cx="128" cy="48" r="14"/>
-    <circle cx="48" cy="128" r="14"/>
-    <circle cx="208" cy="128" r="14"/>
-    <circle cx="128" cy="208" r="14"/>
-    <circle cx="128" cy="128" r="26" fill-opacity="0.95"/>
-  </g>
-  <g transform="translate(56,28)">
-    <path d="M0 0 h96 a18 18 0 0 1 18 18 v52 a18 18 0 0 1 -18 18 h-58 l-24 22 v-22 h-14 a18 18 0 0 1 -18 -18 v-52 a18 18 0 0 1 18 -18 z"
-          fill="#0f172a" fill-opacity="0.82" stroke="#ffffff" stroke-opacity="0.9" stroke-width="5" transform="translate(4,4) scale(0.98)"/>
-    <g fill="#ffffff" transform="translate(28,30)">
-      <circle cx="0" cy="14" r="9"/>
-      <circle cx="30" cy="14" r="9"/>
-      <circle cx="60" cy="14" r="9"/>
-    </g>
-  </g>
-</svg>
-SVGEOF
-  henti_spin
-  ok "$(m id "ikon SVG: $svg_target" && m en "SVG icon: $svg_target")"
-}
-
-pasang_ikon_png() {
-  local svg_src="$ICON_DIR/scalable/apps/$NAMA.svg"
-  command -v rsvg-convert >/dev/null 2>&1 || command -v inkscape >/dev/null 2>&1 || \
-  command -v convert >/dev/null 2>&1 || command -v magick >/dev/null 2>&1 || return 0
-  local ukuran p out
-  for ukuran in 16 32 48 64 128 256; do
-    out="$ICON_DIR/${ukuran}x${ukuran}/apps/$NAMA.png"
-    mkdir -p "$(dirname "$out")"
-    if command -v rsvg-convert >/dev/null 2>&1; then
-      rsvg-convert -w "$ukuran" -h "$ukuran" "$svg_src" -o "$out" 2>/dev/null || true
-    elif command -v inkscape >/dev/null 2>&1; then
-      inkscape "$svg_src" --export-width="$ukuran" --export-height="$ukuran" --export-filename="$out" >/dev/null 2>&1 || true
-    elif command -v magick >/dev/null 2>&1; then
-      magick -background none "$svg_src" -resize "${ukuran}x${ukuran}" "$out" 2>/dev/null || true
-    else
-      convert -background none "$svg_src" -resize "${ukuran}x${ukuran}" "$out" 2>/dev/null || true
-    fi
-  done
-  ok "$(m id "ikon PNG 16-256px dibuat (bila konverter tersedia)" && m en "PNG icons 16-256px generated (when a converter is available)")"
-  p=""
-}
+ok() { printf '[OK] %s\n' "$*"; }
+fail() { printf '[ERROR] %s\n' "$*" >&2; exit 1; }
 
 refresh_cache() {
-  mulai_spin "$(m id "menyegarkan cache menu/ikon..." && m en "refreshing menu/icon caches...")"
-  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APP_DIR" >/dev/null 2>&1
-  command -v gtk-update-icon-cache   >/dev/null 2>&1 && gtk-update-icon-cache -tf "$ICON_DIR" >/dev/null 2>&1
-  command -v kbuildsycoca5           >/dev/null 2>&1 && kbuildsycoca5 >/dev/null 2>&1
-  command -v kbuildsycoca6           >/dev/null 2>&1 && kbuildsycoca6 >/dev/null 2>&1
-  henti_spin
-  ok "$(m id "cache menu & ikon disegarkan" && m en "menu & icon caches refreshed")"
+  command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APP_DIR" >/dev/null 2>&1 || true
+  command -v gtk-update-icon-cache >/dev/null 2>&1 && gtk-update-icon-cache -tf "$DATA_HOME/icons/hicolor" >/dev/null 2>&1 || true
+  command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 >/dev/null 2>&1 || true
+  command -v kbuildsycoca5 >/dev/null 2>&1 && kbuildsycoca5 >/dev/null 2>&1 || true
 }
 
-# ------------------------------------------------------------
-#  PASANG / INSTALL
-# ------------------------------------------------------------
-cmd_pasang() {
-  banner
-  info "$(m id "Memasang shortcut desktop SIFO Super Chat..." && m en "Installing SIFO Super Chat desktop shortcut...")"
+install_icons() {
+  mkdir -p "$ICON_DIR"
+  cat > "$ICON_DIR/$MAIN_ID.svg" <<'SVGMAIN'
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+ <defs>
+  <linearGradient id="bg" x1="18" y1="12" x2="236" y2="246" gradientUnits="userSpaceOnUse"><stop stop-color="#06B6D4"/><stop offset=".48" stop-color="#2563EB"/><stop offset="1" stop-color="#7C3AED"/></linearGradient>
+  <radialGradient id="glow" cx="0" cy="0" r="1" gradientTransform="matrix(0 176 -176 0 92 54)" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".42"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+  <filter id="shadow" x="28" y="26" width="204" height="210" color-interpolation-filters="sRGB" filterUnits="userSpaceOnUse"><feGaussianBlur stdDeviation="7"/></filter>
+ </defs>
+ <rect x="8" y="8" width="240" height="240" rx="58" fill="#07152F"/>
+ <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#bg)"/>
+ <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#glow)"/>
+ <path d="M53 66c0-13 10-23 23-23h104c13 0 23 10 23 23v88c0 13-10 23-23 23h-53l-40 31v-31H76c-13 0-23-10-23-23V66Z" fill="#07152F" fill-opacity=".32" filter="url(#shadow)"/>
+ <path d="M48 61c0-13 10-23 23-23h114c13 0 23 10 23 23v91c0 13-10 23-23 23h-48l-39 31v-31H71c-13 0-23-10-23-23V61Z" fill="#0B1738" fill-opacity=".88" stroke="#fff" stroke-opacity=".88" stroke-width="5" stroke-linejoin="round"/>
+ <g transform="translate(68 66) scale(5)" fill="none" stroke="#fff" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+  <!-- Tabler brain-circuit icon, MIT licensed -->
+  <path d="M8.5 13a3.5 3.5 0 0 1 3.5 3.5v1a3.5 3.5 0 0 1-7 0v-1.8"/>
+  <path d="M6.5 16a3.5 3.5 0 0 1 0-7h.5"/>
+  <path d="M5 9.3V6.5a3.5 3.5 0 0 1 7 0v10"/>
+  <path d="M12 8h4l1.586-1.586M12 12h5M12 16h4l1.586 1.586"/>
+  <circle cx="19" cy="5" r="2"/><circle cx="19" cy="12" r="2"/><circle cx="19" cy="19" r="2"/>
+ </g>
+ <circle cx="208" cy="202" r="17" fill="#22D3EE" stroke="#fff" stroke-width="4"/>
+ <path d="m200 202 6 6 11-13" fill="none" stroke="#082F49" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+SVGMAIN
+
+  cat > "$ICON_DIR/$STOP_ID.svg" <<'SVGSTOP'
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+ <defs>
+  <linearGradient id="bg" x1="18" y1="12" x2="238" y2="246" gradientUnits="userSpaceOnUse"><stop stop-color="#FB7185"/><stop offset=".48" stop-color="#DC2626"/><stop offset="1" stop-color="#7F1D1D"/></linearGradient>
+  <radialGradient id="shine" cx="0" cy="0" r="1" gradientTransform="matrix(0 160 -160 0 90 52)" gradientUnits="userSpaceOnUse"><stop stop-color="#fff" stop-opacity=".38"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
+ </defs>
+ <rect x="8" y="8" width="240" height="240" rx="58" fill="#2B0B16"/>
+ <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#bg)"/>
+ <rect x="8" y="8" width="240" height="240" rx="58" fill="url(#shine)"/>
+ <circle cx="128" cy="128" r="78" fill="#450A0A" fill-opacity=".28" stroke="#fff" stroke-opacity=".9" stroke-width="7"/>
+ <path d="M128 66v66" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+ <path d="M82 91a60 60 0 1 0 92 0" fill="none" stroke="#fff" stroke-width="16" stroke-linecap="round"/>
+ <path d="M94 184h68" stroke="#FEE2E2" stroke-width="7" stroke-linecap="round" opacity=".9"/>
+</svg>
+SVGSTOP
+}
+
+install_launchers() {
   mkdir -p "$APP_DIR"
-  pasang_ikon_svg
-  pasang_ikon_png
-  local desktop="$APP_DIR/$NAMA.desktop"
-  mulai_spin "$(m id "menulis entri menu aplikasi..." && m en "writing application menu entry...")"
-  cat > "$desktop" <<DESKTOPEOF
+  install_icons
+  cat > "$APP_DIR/$MAIN_ID.desktop" <<DESKTOPMAIN
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=SIFO Super Chat
-Name[id]=SIFO Super Chat
-GenericName=Local AI Chat
-GenericName[id]=Chat AI Lokal
-Comment=Self-learning local AI: Ollama + LiteLLM + SQLite-vec + Multi-Git + Mind Map
-Comment[id]=AI lokal yang belajar sendiri: Ollama + LiteLLM + SQLite-vec + Multi-Git + Mind Map
-Exec=$DIR/sifo-ctl.sh open
-Path=$DIR
-TryExec=$DIR/sifo-ctl.sh
-Icon=$NAMA
+Name=super-sifo-chat
+Name[id]=super-sifo-chat
+Name[en]=super-sifo-chat
+GenericName=Local AI Workspace
+GenericName[id]=Ruang Kerja AI Lokal
+Comment=Launch SIFO Super Chat and its required services
+Comment[id]=Jalankan SIFO Super Chat beserta layanan yang diperlukan
+Exec="/bin/bash" "$DIR/sifo-ctl.sh" open
+TryExec=/bin/bash
+Icon=$MAIN_ID
 Terminal=false
 StartupNotify=true
 StartupWMClass=sifo-super-chat
-Categories=Network;Chat;Development;Science;
-Keywords=SIFO;AI;Chat;Ollama;LiteLLM;LLM;Mind Map;Offline;
-Actions=stop;status;
+Categories=Network;Chat;Development;Science;Utility;
+Keywords=SIFO;AI;Chat;Ollama;LiteLLM;Local AI;
+DESKTOPMAIN
 
-[Desktop Action stop]
-Name=Stop All Services
-Name[id]=Matikan Semua Layanan
-Icon=process-stop
-Exec=$DIR/sifo-ctl.sh stop
-
-[Desktop Action status]
-Name=Service Status
-Name[id]=Status Layanan
-Icon=dialog-information
-Exec=$DIR/sifo-ctl.sh status
+  cat > "$APP_DIR/$STOP_ID.desktop" <<DESKTOPSTOP
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=super-sifo-chat-stop
+Name[id]=super-sifo-chat-stop
+Name[en]=super-sifo-chat-stop
+GenericName=Stop SIFO Services
+GenericName[id]=Matikan Layanan SIFO
+Comment=Stop SIFO, Ollama and related companion systemd services
+Comment[id]=Matikan SIFO, Ollama, dan layanan systemd pendamping terkait
+Exec="/bin/bash" "$DIR/sifo-ctl.sh" stop-all
+TryExec=/bin/bash
+Icon=$STOP_ID
 Terminal=true
-DESKTOPEOF
-  chmod 644 "$desktop"
-  henti_spin
-  ok "$(m id "shortcut: $desktop" && m en "shortcut: $desktop")"
+Categories=System;Utility;
+Keywords=SIFO;AI;Stop;Shutdown;Services;
+DESKTOPSTOP
+  chmod 0644 "$APP_DIR/$MAIN_ID.desktop" "$APP_DIR/$STOP_ID.desktop"
+  rm -f "$APP_DIR/sifo-super-chat.desktop"
   refresh_cache
-  echo
-  ok "$(m id "Shortcut terpasang: cari \"SIFO Super Chat\" di menu aplikasi" && m en "Shortcut installed: find \"SIFO Super Chat\" in your application menu")"
-  info "$(m id "(KDE/GNOME/MATE/Cinnamon/XFCE/LXQt/Budgie — freedesktop standar)" && m en "(KDE/GNOME/MATE/Cinnamon/XFCE/LXQt/Budgie — freedesktop standard)")"
+  ok "$(say "Menu terpasang: $MAIN_ID dan $STOP_ID" "Menu entries installed: $MAIN_ID and $STOP_ID")"
+  ok "$(say "Ikon SVG resolusi-vektor tersedia untuk semua skala layar." "Scalable SVG icons are installed for all display sizes.")"
 }
 
-# ------------------------------------------------------------
-#  HAPUS / REMOVE
-# ------------------------------------------------------------
-cmd_hapus() {
-  banner
-  info "$(m id "Menghapus shortcut desktop SIFO..." && m en "Removing SIFO desktop shortcut...")"
-  rm -f "$APP_DIR/$NAMA.desktop"
-  rm -rf "$ICON_DIR/scalable/apps/$NAMA.svg"
-  local u
-  for u in 16 32 48 64 128 256; do
-    rm -f "$ICON_DIR/${u}x${u}/apps/$NAMA.png"
+remove_launchers() {
+  rm -f "$APP_DIR/$MAIN_ID.desktop" "$APP_DIR/$STOP_ID.desktop" "$APP_DIR/sifo-super-chat.desktop"
+  rm -f "$ICON_DIR/$MAIN_ID.svg" "$ICON_DIR/$STOP_ID.svg"
+  refresh_cache
+  ok "$(say "Dua menu dan ikon SIFO dihapus; layanan dan data tidak disentuh." "Both SIFO menu entries and icons removed; services and data untouched.")"
+}
+
+status_launchers() {
+  for id in "$MAIN_ID" "$STOP_ID"; do
+    [ -f "$APP_DIR/$id.desktop" ] && ok "$id: installed" || printf '[MISSING] %s\n' "$id"
+    [ -f "$ICON_DIR/$id.svg" ] && ok "$id icon: installed" || printf '[MISSING] %s icon\n' "$id"
   done
-  refresh_cache
-  ok "$(m id "Shortcut & ikon dihapus. Layanan & data TIDAK disentuh." && m en "Shortcut & icons removed. Services & data are NOT touched.")"
-}
-
-cmd_status() {
-  banner
-  if [ -f "$APP_DIR/$NAMA.desktop" ]; then
-    ok "$(m id "shortcut terpasang: $APP_DIR/$NAMA.desktop" && m en "shortcut installed: $APP_DIR/$NAMA.desktop")"
-  else
-    gal "$(m id "shortcut belum terpasang" && m en "shortcut not installed")"
-  fi
-  [ -f "$ICON_DIR/scalable/apps/$NAMA.svg" ] && ok "$(m id "ikon SVG ada" && m en "SVG icon present")" || gal "$(m id "ikon SVG tidak ada" && m en "SVG icon missing")"
 }
 
 case "${1:-install}" in
-  install)  cmd_pasang ;;
-  --remove) cmd_hapus ;;
-  remove)   cmd_hapus ;;
-  --status) cmd_status ;;
-  status)   cmd_status ;;
-  *)
-    m id "Pemakaian: bash sifo-desktop.sh {install|--remove|--status}"
-    m en "Usage: bash sifo-desktop.sh {install|--remove|--status}"
-    exit 2
-    ;;
+  install) install_launchers ;;
+  --remove|remove) remove_launchers ;;
+  --status|status) status_launchers ;;
+  *) echo "Usage: bash sifo-desktop.sh {install|--remove|--status}" >&2; exit 2 ;;
 esac
