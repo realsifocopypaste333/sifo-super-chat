@@ -4,8 +4,14 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+import importlib.util
 from types import SimpleNamespace
-from sifo_vulkan_detect import detect_vulkan
+
+DETECTOR_PATH = ROOT / "sifo-vulkan-detect.py"
+DETECTOR_SPEC = importlib.util.spec_from_file_location("sifo_vulkan_detect", DETECTOR_PATH)
+detector = importlib.util.module_from_spec(DETECTOR_SPEC)
+DETECTOR_SPEC.loader.exec_module(detector)
+detect_vulkan = detector.detect_vulkan
 
 
 class VulkanDetectionTests(unittest.TestCase):
