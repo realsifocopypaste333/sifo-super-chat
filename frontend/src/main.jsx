@@ -80,6 +80,19 @@ function App(){
       ${prefs.compact?".page{padding:10px!important}.card{--pad:12px!important}.grid{--gap:10px!important}":""}
       ${prefs.motion?"": "*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}"}
       ${prefs.scanlines>0?"body:after{content:'';pointer-events:none;position:fixed;inset:0;z-index:9999;opacity:"+prefs.scanlines/500+";background:repeating-linear-gradient(0deg,transparent 0 2px,#7cecff 3px,transparent 4px)}":""}
+      /* Slim side rails; maximize the AI conversation width. */
+      @media(min-width:901px){:root{--sidebar-width:168px!important}.app{grid-template-columns:168px minmax(0,1fr) minmax(190px,218px)!important}.workspace{min-width:0!important}.chat-layout{width:100%!important;max-width:none!important;padding-inline:6px!important}.chat-stream{padding-inline:3px!important}.msg-row.ai{width:100%!important;max-width:none!important}.msg-row.user{max-width:100%!important}.chat-history.chat-history-panel{width:100%!important;min-width:0!important;padding:8px!important}.chat-history-heading{padding-inline:4px!important;font-size:9px!important;letter-spacing:1px!important}.chat-history-item{padding:7px!important}.nav button{min-height:35px!important;padding:6px 7px!important;gap:7px!important}.sidebar{padding:10px 7px!important;gap:8px!important}.nav-group{gap:3px!important}}
+      #page-chat .subtitle-panel{padding:4px 7px!important;margin:2px 0 0!important;border-radius:9px!important;box-shadow:none!important}
+      #page-chat .subtitle-head{margin:0 0 2px!important;font-size:9px!important;gap:6px!important}
+      #page-chat .subtitle-live{padding:2px 6px!important;font-size:8px!important}
+      #page-chat .karaoke-display{height:30px!important;min-height:30px!important;margin:0 0 3px!important;padding:0 7px!important;border-radius:7px!important;font-size:16px!important}
+      #page-chat .audio-controls{gap:4px!important;margin-top:2px!important}
+      #page-chat .audio-controls .btn{padding:4px 7px!important;font-size:10px!important}
+      #page-chat .audio-controls label{font-size:9px!important}
+      #page-chat .audio-controls .select{max-width:72px!important;padding:3px 5px!important;font-size:9px!important}
+      #page-chat .audio-controls #audio-seek{width:clamp(80px,11vw,145px)!important;min-width:65px!important}
+      @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr)!important}.chat-layout{padding-inline:6px!important}}
+
     `;
     doc.getElementById("sifo-neural-skin")?.remove();doc.head.appendChild(css);
     const oldNav=doc.querySelectorAll("[data-page]");oldNav.forEach(el=>{if(el.dataset.page===active)el.click()});
