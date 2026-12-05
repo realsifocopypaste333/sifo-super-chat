@@ -175,6 +175,64 @@ class DebateEngineTests(SimpleTestCase):
         self.assertEqual(transcript[0]["teks"], "Argumen uji")
 
 
+    def _create_debate(self, rounds):
+        from brain_app import debat
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db), \
+             patch("brain_app.debat.daftar_otak_tersedia", return_value=["ollama::model-a", "ollama::model-b"]), \
+             patch("brain_app.debat.threading.Thread.start"):
+            return debat.mulai_debat(
+                "Topik integrasi debat", ["ollama::model-a", "ollama::model-b"], rounds, owner_id=41
+            )
+
+    def test_finite_debate_runs_every_model_and_saves_synthesis(self):
+        from brain_app import debat
+        debate_id = self._create_debate(1)
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db), \
+             patch("brain_app.debat.chat_llm", side_effect=[
+                 {"content": "Argumen model A"}, {"content": "Sanggahan model B"},
+                 {"content": "Kesimpulan bersama"},
+             ]), \
+             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}), \
+             patch("brain_app.debat._arsipkan"):
+            debat._jalankan(debate_id)
+            status = debat.status_debat(debate_id, owner_id=41)
+        self.assertEqual(status["status"], "selesai")
+        self.assertEqual(len(status["transkrip"]), 2)
+        self.assertEqual(status["sintesis"], "Kesimpulan bersama")
+
+    def test_unlimited_debate_stops_after_stop_request(self):
+        from brain_app import debat
+        debate_id = self._create_debate("unlimited")
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db), \
+             patch("brain_app.debat._stop_diminta", side_effect=[False, False, False, True, True, True]), \
+             patch("brain_app.debat.chat_llm", side_effect=[
+                 {"content": "Argumen pertama"}, {"content": "Argumen kedua"},
+                 {"content": "Sintesis setelah berhenti"},
+             ]), \
+             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}), \
+             patch("brain_app.debat._arsipkan"):
+            debat._jalankan(debate_id)
+            status = debat.status_debat(debate_id, owner_id=41)
+        self.assertEqual(status["status"], "dihentikan")
+        self.assertEqual(status["ronde"], 1)
+        self.assertEqual(len(status["transkrip"]), 2)
+
+    def test_one_model_failure_does_not_stop_other_participant(self):
+        from brain_app import debat
+        debate_id = self._create_debate(1)
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db), \
+             patch("brain_app.debat.chat_llm", side_effect=[
+                 RuntimeError("provider offline"), {"content": "Model B tetap menjawab"},
+                 {"content": "Sintesis dengan satu model"},
+             ]), \
+             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}), \
+             patch("brain_app.debat._arsipkan"):
+            debat._jalankan(debate_id)
+            status = debat.status_debat(debate_id, owner_id=41)
+        self.assertEqual(status["status"], "selesai")
+        self.assertEqual([x["status"] for x in status["transkrip"]], ["gagal", "ok"])
+
+
 class RestrictedCliTests(SimpleTestCase):
     def test_blocks_shell_operators(self):
         with patch("brain_app.skills.CLI_MODE", "restricted"):
