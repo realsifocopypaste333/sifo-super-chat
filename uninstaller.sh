@@ -39,6 +39,7 @@ APP_USER="${SUDO_USER:-$(id -un)}"
 APP_HOME="$(getent passwd "$APP_USER" | cut -d: -f6)"
 [ -n "$APP_HOME" ] || APP_HOME="$HOME"
 APP_UID="$(id -u "$APP_USER")"
+APP_GROUP="$(id -gn "$APP_USER")"
 USER_RUNTIME="/run/user/$APP_UID"
 USER_BUS="$USER_RUNTIME/bus"
 STAMP="$(date +%Y%m%d-%H%M%S)"
@@ -124,8 +125,8 @@ fi
 
 # Full project archive before purge. Keep the backup outside the project tree.
 if [ "$PURGE" -eq 1 ]; then
-  mkdir -p "$BACKUP_ROOT"
-  chmod 700 "$BACKUP_ROOT"
+  as_app_user mkdir -p "$BACKUP_ROOT"
+  as_app_user chmod 700 "$BACKUP_ROOT"
   BACKUP_ROOT="$(realpath -m "$BACKUP_ROOT")"
   case "$BACKUP_ROOT/" in "$DIR/"*) fail "Backup directory must be outside the project folder." ;; esac
   ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$.tar.gz"
@@ -137,6 +138,7 @@ if [ "$PURGE" -eq 1 ]; then
   fi
   gzip -t "$ARCHIVE" || { rm -f "$ARCHIVE"; fail "Backup archive verification failed. Nothing was purged."; }
   chmod 600 "$ARCHIVE"
+  chown "$APP_USER:$APP_GROUP" "$ARCHIVE"
   ok "Verified project backup: $ARCHIVE"
 fi
 
