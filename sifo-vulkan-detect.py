@@ -12,7 +12,7 @@ import shutil
 import subprocess
 import sys
 
-MESA_DRIVERS = {"radv", "anv", "nvk"}
+SOFTWARE_DRIVERS = {"llvmpipe", "lavapipe", "swiftshader", "swrast"}
 SOFTWARE_DRIVERS = {"llvmpipe", "lavapipe", "swiftshader"}
 
 
@@ -33,33 +33,25 @@ def detect_vulkan(vulkaninfo_path=None, runner=subprocess.run):
     drivers = sorted(set(re.findall(
         r"(?im)^\s*driverName\s*=\s*([a-z0-9_-]+)\s*$", output
     )))
-    # Vulkan may enumerate a software adapter (llvmpipe/lavapipe) alongside
-    # the real AMD GPU (RADV). Software adapters must not veto supported Mesa
-    # hardware, but an unrelated vendor driver makes the device set ambiguous.
-    hardware_drivers = sorted(name for name in drivers if name.lower() in MESA_DRIVERS)
-    unsupported_drivers = sorted(
-        name for name in drivers
-        if name.lower() not in MESA_DRIVERS and name.lower() not in SOFTWARE_DRIVERS
+    # Vulkan is the required compute backend regardless of GPU vendor.
+    # Accept hardware Vulkan ICDs (AMD RADV, Intel ANV, NVIDIA, NVK, etc.).
+    # Software rasterizers must never be mistaken for GPU acceleration.
+    hardware_drivers = sorted(
+        name for name in drivers if name.lower() not in SOFTWARE_DRIVERS
     )
-    if unsupported_drivers:
-        return {
-            "backend": "cpu",
-            "reason": "non-mesa-or-mixed-vulkan-drivers",
-            "driver": ",".join(drivers),
-        }
     if hardware_drivers:
         return {
             "backend": "vulkan",
-            "reason": "hardware-mesa-driver-detected",
+            "reason": "hardware-vulkan-driver-detected",
             "driver": ",".join(drivers),
         }
     if drivers:
         return {
             "backend": "cpu",
-            "reason": "software-or-unsupported-vulkan-driver-only",
+            "reason": "software-vulkan-driver-only",
             "driver": ",".join(drivers),
         }
-    return {"backend": "cpu", "reason": "mesa-driver-not-detected", "driver": None}
+    return {"backend": "cpu", "reason": "hardware-vulkan-driver-not-detected", "driver": None}
 
 
 def main():
