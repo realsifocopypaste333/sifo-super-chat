@@ -207,20 +207,25 @@ fi
 # Ollama overrides and back them up before replacing this SIFO-owned file.
 if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
   OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
-  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
+  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/override.conf"
   OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
+  OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
   $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
+  # Rebuild the canonical override.conf from the selected SIFO profile.
+  # Keep the pre-existing user configuration as a timestamped backup.
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN" && ! $SUDO grep -q '^# Managed by SIFO:' "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
   # Migrate the previous SIFO-owned drop-in: preserve it as a backup, but
   # remove its stale non-Vulkan settings so they cannot affect the service.
-  if $SUDO test -f "$OLLAMA_LEGACY_DROPIN"; then
-    $SUDO cp -a "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_LEGACY_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
-    $SUDO rm -f "$OLLAMA_LEGACY_DROPIN"
-  fi
-  # Add GPU device permissions to the existing service without changing
-  # its user, binary, model path, network settings, or unrelated limits.
+  for OLD_OLLAMA_DROPIN in "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_PREVIOUS_DROPIN"; do
+    if $SUDO test -f "$OLD_OLLAMA_DROPIN"; then
+      $SUDO cp -a "$OLD_OLLAMA_DROPIN" "$OLD_OLLAMA_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
+      $SUDO rm -f "$OLD_OLLAMA_DROPIN"
+    fi
+  done
+  # Use the complete, explicit SIFO Vulkan service profile.
+  # SupplementaryGroups grants access to DRM devices without mutating the account.
   GPU_GROUPS=""
   for GPU_GROUP in render video; do
     if getent group "$GPU_GROUP" >/dev/null 2>&1; then
@@ -231,9 +236,28 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   if [ -n "$GPU_GROUPS" ]; then
     GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"
   fi
-  # OLLAMA_VULKAN=1 enables the Vulkan runner. Do not force an internal
-  # runner-library name: let Ollama select its installed Vulkan runner.
-  printf '# Managed by SIFO: Vulkan-only Ollama service settings\n[Service]\n%s\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\n' "$GPU_GROUP_DIRECTIVE" | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+  printf '%s\n' \
+    '# Managed by SIFO: strict Vulkan Ollama service configuration' \
+    '[Service]' \
+    "$GPU_GROUP_DIRECTIVE" \
+    'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
+    'Environment="OLLAMA_ORIGINS=*"' \
+    'Environment="OLLAMA_VULKAN=1"' \
+    'Environment="OLLAMA_IGPU_ENABLE=1"' \
+    'Environment="GGML_VK_VISIBLE_DEVICES="' \
+    'Environment="OLLAMA_FLASH_ATTENTION=1"' \
+    'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"' \
+    'Environment="OLLAMA_CONTEXT_LENGTH=262144"' \
+    'Environment="OLLAMA_MAX_LOADED_MODELS=1"' \
+    'Environment="OLLAMA_NUM_PARALLEL=1"' \
+    'Environment="OLLAMA_GPU_OVERHEAD=0"' \
+    'Environment="OLLAMA_KEEP_ALIVE=-1"' \
+    'Environment="OLLAMA_LOAD_TIMEOUT=5m"' \
+    'MemoryHigh=3300M' \
+    'MemoryMax=6500M' \
+    'MemorySwapMax=6144M' \
+    'OOMScoreAdjust=500' \
+    | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama

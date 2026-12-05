@@ -76,6 +76,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("tar -czf", source)
         self.assertIn("90-sifo-backend.conf", source)
         self.assertIn("zz-sifo-vulkan.conf", source)
+        self.assertIn("override.conf", source)
         self.assertLess(source.index("tar -czf"), source.index('rm -rf -- "$DIR"'))
 
     def test_system_shutdown_helper_is_allowlisted_and_escalates_stuck_units(self):
@@ -110,7 +111,7 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_installer_generates_real_newlines_for_sudoers_and_systemd_dropin(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\n", source)
-        self.assertIn("printf '[Service]\\n%s\\nEnvironment=", source)
+        self.assertIn("printf '%s\\n'", source)
         self.assertNotIn("NOPASSWD: /usr/local/sbin/sifo-system-stop\\\\n", source)
         self.assertIn("invalid-backup.", source)
 
@@ -212,9 +213,38 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("curl -fsSL https://ollama.com/install.sh | sh", source)
         self.assertNotIn('sistem_tool.py terapkan --profil', source)
         self.assertIn('GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"', source)
-        self.assertIn('OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"', source)
+        self.assertIn('OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/override.conf"', source)
+        self.assertIn('OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"', source)
         self.assertIn('OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"', source)
         self.assertNotIn('usermod -aG "$GPU_GROUP"', source)
+
+    def test_every_ollama_profile_enforces_the_same_vulkan_service_config(self):
+        import json
+        expected = [
+            "[Service]",
+            "SupplementaryGroups=render video",
+            'Environment="OLLAMA_HOST=0.0.0.0:11434"',
+            'Environment="OLLAMA_ORIGINS=*"',
+            'Environment="OLLAMA_VULKAN=1"',
+            'Environment="OLLAMA_IGPU_ENABLE=1"',
+            'Environment="GGML_VK_VISIBLE_DEVICES="',
+            'Environment="OLLAMA_FLASH_ATTENTION=1"',
+            'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"',
+            'Environment="OLLAMA_CONTEXT_LENGTH=262144"',
+            'Environment="OLLAMA_MAX_LOADED_MODELS=1"',
+            'Environment="OLLAMA_NUM_PARALLEL=1"',
+            'Environment="OLLAMA_GPU_OVERHEAD=0"',
+            'Environment="OLLAMA_KEEP_ALIVE=-1"',
+            'Environment="OLLAMA_LOAD_TIMEOUT=5m"',
+            "MemoryHigh=3300M",
+            "MemoryMax=6500M",
+            "MemorySwapMax=6144M",
+            "OOMScoreAdjust=500",
+        ]
+        for path in (ROOT / "profiles").glob("*.json"):
+            profile = json.loads(path.read_text(encoding="utf-8"))
+            with self.subTest(profile=profile.get("nama")):
+                self.assertEqual(profile["systemd_override"], expected)
 
     def test_installer_fails_closed_without_physical_vulkan_gpu(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
@@ -235,7 +265,7 @@ class InstallerSafetyTests(unittest.TestCase):
                 self.assertIn(item, source)
         self.assertNotIn('Environment="OLLAMA_VULKAN=0"', source)
         self.assertNotIn('Environment="OLLAMA_LLM_LIBRARY=vulkan"', source)
-        self.assertNotIn('Environment="OLLAMA_HOST=0.0.0.0:11434"', source)
+        self.assertIn('Environment="OLLAMA_HOST=0.0.0.0:11434"', source)
         self.assertIn("SIFO_FORCE_OLLAMA_VULKAN=1", source)
         self.assertIn("libggml-vulkan.so", source)
         self.assertIn("CPU mode is forbidden", source)
