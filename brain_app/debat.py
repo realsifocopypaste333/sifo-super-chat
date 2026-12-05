@@ -412,6 +412,8 @@ def _jalankan(debat_id):
                 synthesis = f"Sintesis otomatis gagal ({exc}). Kesimpulan dapat ditinjau dari transkrip lengkap."
         else:
             synthesis = "Tidak ada argumen model yang berhasil diselesaikan."
+        if _stop_diminta(debat_id):
+            final_status = "dihentikan"
         _ubah_sesi(debat_id, sintesis=synthesis)
         if synthesis and successful:
             try:
