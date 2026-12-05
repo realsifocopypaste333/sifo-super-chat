@@ -763,22 +763,27 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
 
-# Optional companion services: enable/start only if their units already exist.
-if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-  $SUDO systemctl enable --now hermes-lan-bridge.service || warning "Hermes LAN Bridge ditemukan tetapi gagal dinyalakan." "Hermes LAN Bridge exists but could not be started."
+# Optional companion services are auto-enabled only in INSTALL ALL mode.
+# In manual mode, only the components explicitly selected by the user may start.
+if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
+  if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
+    $SUDO systemctl enable --now hermes-lan-bridge.service || warning "Hermes LAN Bridge ditemukan tetapi gagal dinyalakan." "Hermes LAN Bridge exists but could not be started."
+  else
+    info "Hermes LAN Bridge tidak ditemukan; dilewati." "Hermes LAN Bridge not found; skipped."
+  fi
+  if [ -S "$USER_RUNTIME/bus" ]; then
+    for optional_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
+      if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
+        run_user_systemctl enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
+      else
+        info "Layanan user %s tidak ditemukan; dilewati." "User service %s not found; skipped."
+      fi
+    done
+  else
+    info "User systemd bus belum tersedia; layanan user opsional dilewati." "User systemd bus is unavailable; optional user services are skipped."
+  fi
 else
-  info "Hermes LAN Bridge tidak ditemukan; dilewati." "Hermes LAN Bridge not found; skipped."
-fi
-if [ -S "$USER_RUNTIME/bus" ]; then
-  for optional_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
-    if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
-      run_user_systemctl enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
-    else
-      info "Layanan user %s tidak ditemukan; dilewati." "User service %s not found; skipped." "$optional_user_unit"
-    fi
-  done
-else
-  info "User systemd bus belum tersedia; layanan user opsional diperiksa dashboard saat sesi aktif." "User systemd bus is unavailable; optional user services will be checked by the dashboard during an active session."
+  info "Mode manual: tidak menyalakan layanan opsional yang tidak kamu pilih." "Manual mode: optional services you did not select will not be started."
 fi
 sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
