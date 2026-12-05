@@ -75,7 +75,8 @@ function App(){
       .btn.primary,.send,.welcome-mark{background:linear-gradient(125deg,${prefs.accent},${prefs.secondary})!important;color:#04101c!important;box-shadow:0 0 22px color-mix(in srgb,${prefs.accent} 28%,transparent)!important}
       .nav button.active,.user .bubble{border-color:${prefs.accent}!important}.eyebrow,.nav button.active{color:${prefs.accent}!important}
       input,textarea,select,.field input,.field textarea,.field select{background:rgba(5,12,25,.88)!important;color:#eafaff!important;border-color:rgba(0,229,255,.22)!important}
-      #customizer{background:${prefs.theme==="light"?"#f2f8fc":"#0b1425"}!important;color:${prefs.theme==="light"?"#14283b":"#eafaff"}!important}\n      ${prefs.theme==="light"?".card,.model-card,.list-item,.composer,.bubble,.usage-strip,.subtitle-panel{background:rgba(239,248,255,.92)!important;color:#17334a!important;border-color:#85c8d7!important}.field input,.field textarea,.field select{background:#f7fcff!important;color:#17334a!important}":""}
+      #customizer{background:${prefs.theme==="light"?"#f2f8fc":"#0b1425"}!important;color:${prefs.theme==="light"?"#14283b":"#eafaff"}!important}
+      ${prefs.theme==="light"?".card,.model-card,.list-item,.composer,.bubble,.usage-strip,.subtitle-panel{background:rgba(239,248,255,.92)!important;color:#17334a!important;border-color:#85c8d7!important}.field input,.field textarea,.field select{background:#f7fcff!important;color:#17334a!important}":""}
       ${prefs.compact?".page{padding:10px!important}.card{--pad:12px!important}.grid{--gap:10px!important}":""}
       ${prefs.motion?"": "*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}"}
       ${prefs.scanlines>0?"body:after{content:'';pointer-events:none;position:fixed;inset:0;z-index:9999;opacity:"+prefs.scanlines/500+";background:repeating-linear-gradient(0deg,transparent 0 2px,#7cecff 3px,transparent 4px)}":""}
