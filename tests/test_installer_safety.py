@@ -219,6 +219,11 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"', source)
         self.assertNotIn('usermod -aG "$GPU_GROUP"', source)
 
+    def test_sifo_manual_ollama_start_forces_vulkan_and_unsets_cpu_library(self):
+        source = (ROOT / "sifo-ctl.sh").read_text(encoding="utf-8")
+        self.assertIn("env -u OLLAMA_LLM_LIBRARY OLLAMA_VULKAN=1", source)
+        self.assertIn("GGML_VK_VISIBLE_DEVICES=", source)
+
     def test_system_tool_uses_final_priority_vulkan_dropin_and_repairs_disabled_vulkan(self):
         source = (ROOT / "sistem_tool.py").read_text(encoding="utf-8")
         self.assertIn("zzzzzz-sifo-vulkan.conf", source)
