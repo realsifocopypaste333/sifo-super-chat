@@ -13,7 +13,7 @@ fi
 command -v systemctl >/dev/null 2>&1 || { echo "systemctl not found" >&2; exit 69; }
 # Let the HTTP response leave Gunicorn before stopping its own unit.
 sleep 2
-UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service ollama.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service)
+UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service ollama.service)
 log() { if command -v logger >/dev/null 2>&1; then logger -t sifo-system-stop -- "$*"; fi; printf '%s\n' "$*"; }
 
 # Request all stops without serially waiting on a possibly wedged LiteLLM.
