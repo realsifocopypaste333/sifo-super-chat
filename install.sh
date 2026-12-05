@@ -213,7 +213,8 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
-  # Grant DRM access through systemd without mutating the Ollama account.
+  # Add GPU device permissions to the existing service without changing
+  # its user, binary, model path, network settings, or unrelated limits.
   GPU_GROUPS=""
   for GPU_GROUP in render video; do
     if getent group "$GPU_GROUP" >/dev/null 2>&1; then
@@ -224,8 +225,9 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   if [ -n "$GPU_GROUPS" ]; then
     GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"
   fi
-  # Vulkan is the required compute backend; expose all Vulkan adapters.
-  printf '[Service]\\n%s\\nEnvironment="OLLAMA_HOST=0.0.0.0:11434"\\nEnvironment="OLLAMA_ORIGINS=*"\\nEnvironment="OLLAMA_VULKAN=1"\\nEnvironment="OLLAMA_LLM_LIBRARY=vulkan"\\nEnvironment="OLLAMA_IGPU_ENABLE=1"\\nEnvironment="GGML_VK_VISIBLE_DEVICES="\\nEnvironment="CUDA_VISIBLE_DEVICES=-1"\\nEnvironment="HIP_VISIBLE_DEVICES=-1"\\nEnvironment="ROCR_VISIBLE_DEVICES=-1"\\nEnvironment="OLLAMA_FLASH_ATTENTION=1"\\nEnvironment="OLLAMA_KV_CACHE_TYPE=q4_0"\\nEnvironment="OLLAMA_CONTEXT_LENGTH=8192"\\nEnvironment="OLLAMA_MAX_LOADED_MODELS=1"\\nEnvironment="OLLAMA_NUM_PARALLEL=1"\\nEnvironment="OLLAMA_GPU_OVERHEAD=0"\\nEnvironment="OLLAMA_KEEP_ALIVE=-1"\\nEnvironment="OLLAMA_LOAD_TIMEOUT=5m"\\nMemoryHigh=3300M\\nMemoryMax=6500M\\nMemorySwapMax=6144M\\nOOMScoreAdjust=500\\n' "$GPU_GROUP_DIRECTIVE" | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+  # OLLAMA_VULKAN=1 enables the Vulkan runner. Do not force an internal
+  # runner-library name: let Ollama select its installed Vulkan runner.
+  printf '[Service]\\n%s\\nEnvironment="OLLAMA_VULKAN=1"\\nEnvironment="OLLAMA_IGPU_ENABLE=1"\\nEnvironment="GGML_VK_VISIBLE_DEVICES="\\n' "$GPU_GROUP_DIRECTIVE" | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
