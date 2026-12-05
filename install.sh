@@ -207,10 +207,17 @@ fi
 # Ollama overrides and back them up before replacing this SIFO-owned file.
 if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
   OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
-  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
+  OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
+  OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
   $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
+  fi
+  # Migrate the previous SIFO-owned drop-in: preserve it as a backup, but
+  # remove its stale non-Vulkan settings so they cannot affect the service.
+  if $SUDO test -f "$OLLAMA_LEGACY_DROPIN"; then
+    $SUDO cp -a "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_LEGACY_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
+    $SUDO rm -f "$OLLAMA_LEGACY_DROPIN"
   fi
   # Add GPU device permissions to the existing service without changing
   # its user, binary, model path, network settings, or unrelated limits.
