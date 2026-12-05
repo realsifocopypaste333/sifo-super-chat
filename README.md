@@ -39,7 +39,7 @@ Komponen yang dikenali:
 - **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia.
 - **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `127.0.0.1:49374`. Port yang sedang dipakai proses lain tidak akan diganggu.
 
-`start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
+Komponen LiteLLM dan LAN Bridge yang tidak memiliki unit lokal tidak dibuat otomatis karena keduanya bergantung pada konfigurasi proxy, jaringan, sertifikat, dan target bridge milik mesin. Manager menampilkan kondisi tersebut dan tidak mengganti konfigurasi yang sudah ada. `start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
 
 Setelah memperbarui clone lokal dari branch master:
 ```bash
