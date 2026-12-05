@@ -249,3 +249,16 @@
 /* Align the language switch and its neighboring header controls closer to the right edge. */
 .top-actions{margin-right:-7px!important;gap:8px!important}
 @media(max-width:720px){.top-actions{margin-right:-4px!important;gap:5px!important}}
+
+
+/* Force the language control and every action after it to the far right. */
+.topbar{display:flex!important;width:100%!important;box-sizing:border-box!important}
+.topbar>.top-center{flex:1 1 auto!important;min-width:0!important;margin-left:12px!important;margin-right:12px!important;justify-content:center!important}
+.topbar>.top-actions{flex:0 0 auto!important;margin-left:auto!important;margin-right:0!important;justify-content:flex-end!important}
+@media(max-width:1000px){
+  .topbar>.top-actions{margin-left:auto!important;margin-right:0!important}
+}
+@media(max-width:520px){
+  .topbar{padding-right:8px!important}
+  .topbar>.top-actions{margin-left:auto!important;margin-right:0!important;gap:5px!important}
+}
