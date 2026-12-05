@@ -233,7 +233,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   fi
   # OLLAMA_VULKAN=1 enables the Vulkan runner. Do not force an internal
   # runner-library name: let Ollama select its installed Vulkan runner.
-  printf '[Service]\n%s\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\n' "$GPU_GROUP_DIRECTIVE" | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
+  printf '# Managed by SIFO: Vulkan-only Ollama service settings\n[Service]\n%s\nEnvironment="OLLAMA_VULKAN=1"\nEnvironment="OLLAMA_IGPU_ENABLE=1"\nEnvironment="GGML_VK_VISIBLE_DEVICES="\n' "$GPU_GROUP_DIRECTIVE" | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
