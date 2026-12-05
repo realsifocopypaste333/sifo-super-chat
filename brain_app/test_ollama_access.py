@@ -85,7 +85,7 @@ class EmergencyChatStopTests(SimpleTestCase):
         request.user = User()
         response = api_chat_stop(request)
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()["cancelled"])
+        self.assertTrue(json.loads(response.content)["cancelled"])
         cancel.assert_called_once_with(73, "stop-me")
 
     def test_stop_rejects_invalid_request_id(self):
