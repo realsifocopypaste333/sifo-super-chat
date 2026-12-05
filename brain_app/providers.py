@@ -7,6 +7,9 @@ import json
 import os
 import ipaddress
 import tempfile
+import contextvars
+import threading
+from contextlib import contextmanager
 from urllib.parse import urlsplit
 
 import requests
@@ -14,6 +17,59 @@ from django.conf import settings
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 CONFIG_PATH = os.path.join(settings.BASE_DIR, "brain_config.json")
+
+_ACTIVE_OLLAMA_REQUEST = contextvars.ContextVar("sifo_active_ollama_request", default=None)
+_OLLAMA_REQUESTS = {}
+_OLLAMA_REQUESTS_LOCK = threading.RLock()
+
+
+class OllamaRequestCancelled(RuntimeError):
+    """Raised when the user explicitly stops an in-flight Ollama generation."""
+
+
+def force_ollama_vulkan():
+    return os.environ.get("SIFO_FORCE_OLLAMA_VULKAN", "0").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@contextmanager
+def ollama_request_scope(user_id, request_id):
+    key = (str(user_id), str(request_id))
+    with _OLLAMA_REQUESTS_LOCK:
+        if key in _OLLAMA_REQUESTS:
+            raise RuntimeError("ID permintaan chat sedang digunakan.")
+        _OLLAMA_REQUESTS[key] = {"response": None, "cancelled": False}
+    token = _ACTIVE_OLLAMA_REQUEST.set(key)
+    try:
+        yield
+    finally:
+        with _OLLAMA_REQUESTS_LOCK:
+            state = _OLLAMA_REQUESTS.pop(key, None)
+        _ACTIVE_OLLAMA_REQUEST.reset(token)
+        if state and state.get("response") is not None:
+            state["response"].close()
+
+
+def cancel_ollama_request(user_id, request_id):
+    key = (str(user_id), str(request_id))
+    with _OLLAMA_REQUESTS_LOCK:
+        state = _OLLAMA_REQUESTS.get(key)
+        if state is None:
+            return False
+        state["cancelled"] = True
+        response = state.get("response")
+    if response is not None:
+        response.close()
+    return True
+
+
+def check_ollama_cancelled():
+    key = _ACTIVE_OLLAMA_REQUEST.get()
+    if key is None:
+        return
+    with _OLLAMA_REQUESTS_LOCK:
+        state = _OLLAMA_REQUESTS.get(key)
+        if state is None or state.get("cancelled"):
+            raise OllamaRequestCancelled("Generasi dihentikan oleh pengguna.")
 
 
 def load_env():
@@ -270,6 +326,12 @@ def konfig_aktif():
     if provider not in PROVIDERS:
         provider = "ollama"
     model = data.get("model") or (PROVIDERS[provider]["models"][0] if PROVIDERS[provider]["models"] else "qwen2.5:3b")
+    if force_ollama_vulkan():
+        # SIFO strict mode never routes chat to LiteLLM, CUDA, ROCm or a cloud API.
+        available = ollama_models()
+        if available and model not in available:
+            model = available[0]
+        return "ollama", model
     return provider, model
 
 
@@ -457,11 +519,36 @@ def generate_llm(prompt, json_mode=False):
 # ==========================================
 def _chat_ollama(model, messages, tools):
     payload = {"model": model, "messages": _to_openai_messages(messages), "stream": False}
+    if force_ollama_vulkan():
+        # Request every transformer layer on Vulkan and cap context to a
+        # realistic size so a huge KV cache does not push weights into RAM.
+        payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
     if tools:
         payload["tools"] = tools
-    res = requests.post(f"{OLLAMA_URL}/api/chat", json=payload, timeout=180)
-    res.raise_for_status()
-    msg = res.json().get("message", {})
+    check_ollama_cancelled()
+    response = requests.post(
+        f"{OLLAMA_URL}/api/chat", json=payload, timeout=180, stream=True
+    )
+    request_key = _ACTIVE_OLLAMA_REQUEST.get()
+    if request_key is not None:
+        with _OLLAMA_REQUESTS_LOCK:
+            state = _OLLAMA_REQUESTS.get(request_key)
+            if state is None or state.get("cancelled"):
+                response.close()
+                raise OllamaRequestCancelled("Generasi dihentikan oleh pengguna.")
+            state["response"] = response
+    try:
+        response.raise_for_status()
+        data = response.json()
+        check_ollama_cancelled()
+    finally:
+        if request_key is not None:
+            with _OLLAMA_REQUESTS_LOCK:
+                state = _OLLAMA_REQUESTS.get(request_key)
+                if state and state.get("response") is response:
+                    state["response"] = None
+        response.close()
+    msg = data.get("message", {})
     tool_calls = [{
         "id": f"call_{i}", "name": tc["function"]["name"],
         "arguments": tc["function"].get("arguments") or {},
