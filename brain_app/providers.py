@@ -326,12 +326,8 @@ def konfig_aktif():
     if provider not in PROVIDERS:
         provider = "ollama"
     model = data.get("model") or (PROVIDERS[provider]["models"][0] if PROVIDERS[provider]["models"] else "qwen2.5:3b")
-    if force_ollama_vulkan():
-        # SIFO strict mode never routes chat to LiteLLM, CUDA, ROCm or a cloud API.
-        available = ollama_models()
-        if available and model not in available:
-            model = available[0]
-        return "ollama", model
+    # Vulkan is enforced by the Ollama service itself. Keep every configured
+    # provider available; remote providers remain remote and do not use local GPU.
     return provider, model
 
 
