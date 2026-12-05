@@ -398,7 +398,7 @@ def _jalankan(debat_id):
                     pesan.append({"role": "assistant", "content": f"[{nama}, ronde {round_no}]: Model ini gagal merespons; peserta lain lanjutkan."})
             if round_success == 0 and final_status != "dihentikan":
                 raise RuntimeError("Semua model gagal pada ronde ini. Debat dihentikan agar tidak berulang tanpa hasil.")
-            if round_success:
+            if round_success and final_status != "dihentikan":
                 _ubah_sesi(debat_id, progres=f"Ronde {round_no} selesai · menyimpan pengetahuan ke basis data...")
                 with DEBAT_LOCK:
                     transcript = copy.deepcopy(DEBAT[debat_id]["transkrip"])
@@ -449,7 +449,7 @@ def _jalankan(debat_id):
         if _stop_diminta(debat_id):
             final_status = "dihentikan"
         _ubah_sesi(debat_id, sintesis=synthesis)
-        if synthesis and successful:
+        if synthesis and successful and final_status != "dihentikan":
             try:
                 learned = belajar_dari_interaksi(
                     f"Kesimpulan debat: {topik}", synthesis,
