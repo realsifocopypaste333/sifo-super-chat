@@ -756,10 +756,17 @@ else
 fi
 RUN_UID="$(id -u "$RUN_USER")"
 USER_RUNTIME="/run/user/$RUN_UID"
+run_user_systemctl() {
+  if [ "$(id -u)" -eq 0 ]; then
+    runuser -u "$RUN_USER" -- env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
+  else
+    env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
+  fi
+}
 if [ -S "$USER_RUNTIME/bus" ]; then
   for optional_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
-    if sudo -u "$RUN_USER" env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user cat "$optional_user_unit" >/dev/null 2>&1; then
-      sudo -u "$RUN_USER" env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
+    if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
+      run_user_systemctl enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
     else
       info "Layanan user %s tidak ditemukan; dilewati." "User service %s not found; skipped." "$optional_user_unit"
     fi
