@@ -64,6 +64,16 @@ class ProviderConfigurationTests(SimpleTestCase):
             with self.assertRaises(providers.OllamaRequestCancelled):
                 providers.check_ollama_cancelled()
 
+    def test_strict_ollama_generate_uses_vulkan_gpu_layers(self):
+        with patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"}):
+            with patch.object(providers, "konfig_aktif", return_value=("ollama", "fm3-nothink:latest")):
+                with patch("brain_app.providers.requests.post") as post:
+                    post.return_value.json.return_value = {"response": "ok"}
+                    post.return_value.raise_for_status.return_value = None
+                    self.assertEqual(providers.generate_llm("test"), "ok")
+                    self.assertEqual(post.call_args.kwargs["json"]["options"]["num_gpu"], 999)
+                    self.assertEqual(post.call_args.kwargs["json"]["options"]["num_ctx"], 8192)
+
     @patch("brain_app.providers.requests.post")
     @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
     def test_strict_ollama_chat_requests_all_gpu_layers_and_bounded_context(self, post):
