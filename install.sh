@@ -111,6 +111,15 @@ for arg in "$@"; do
     *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
   esac
 done
+if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
+  printf '%b\n' "$C_CYAN$C_BOLD  SELECT LANGUAGE / PILIH BAHASA$C_RESET"
+  printf '  %b1%b  Bahasa Indonesia\n' "$C_GREEN" "$C_RESET"
+  printf '  %b2%b  English\n' "$C_BLUE" "$C_RESET"
+  prompt "Pilihan [1/2] (default 1): " "Choice [1/2] (default 2): "
+  read -r LNUM
+  [ -n "$LNUM" ] || LNUM=1
+  if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
+fi
 if [ "$REINSTALL_ALL_SET" -eq 0 ]; then
   printf '%b\n' "$C_CYAN$C_BOLD  INSTALL MODE / MODE INSTALASI$C_RESET"
   say "  Ya  = instal ulang seluruh komponen aplikasi SIFO dan buat ulang virtualenv/dependensi Python." "  Yes = reinstall all SIFO application components and recreate the Python virtualenv/dependencies."
@@ -126,15 +135,6 @@ else
   info "Mode pemeliharaan dipilih. Virtualenv dan data yang ada akan dipertahankan." "Maintenance mode selected. Existing virtualenv and data will be preserved."
 fi
 
-if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
-  printf '%b\n' "$C_CYAN$C_BOLD  SELECT LANGUAGE / PILIH BAHASA$C_RESET"
-  printf '  %b1%b  Bahasa Indonesia\n' "$C_GREEN" "$C_RESET"
-  printf '  %b2%b  English\n' "$C_BLUE" "$C_RESET"
-  prompt "Pilihan [1/2] (default 1): " "Choice [1/2] (default 2): "
-  read -r LNUM
-  [ -n "$LNUM" ] || LNUM=1
-  if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
-fi
 if [ "$LC" = "id" ]; then
   M_DEPS="Memasang dependensi sistem..."; M_DONE="INSTALASI SELESAI!"
   TAGLINE="RUANG KERJA AI LOKAL  •  INSTALASI AMAN"
