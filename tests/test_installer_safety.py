@@ -4,6 +4,47 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 
 
+from types import SimpleNamespace
+from sifo_vulkan_detect import detect_vulkan
+
+
+class VulkanDetectionTests(unittest.TestCase):
+    def run_detector(self, output):
+        return detect_vulkan(
+            vulkaninfo_path="vulkaninfo",
+            runner=lambda *args, **kwargs: SimpleNamespace(
+                returncode=0, stdout=output, stderr=""
+            ),
+        )
+
+    def test_amd_radv_is_not_rejected_when_llvmpipe_is_also_enumerated(self):
+        result = self.run_detector(
+            "GPU0:\n    deviceName = AMD Radeon Graphics\n"
+            "    driverName = radv\n"
+            "GPU1:\n    deviceName = llvmpipe (LLVM 20.1.0)\n"
+            "    driverName = llvmpipe\n"
+        )
+        self.assertEqual(result["backend"], "vulkan")
+        self.assertEqual(result["reason"], "hardware-mesa-driver-detected")
+        self.assertEqual(result["driver"], "llvmpipe,radv")
+
+    def test_software_vulkan_only_does_not_claim_hardware_acceleration(self):
+        result = self.run_detector(
+            "GPU0:\n    deviceName = llvmpipe (LLVM 20.1.0)\n"
+            "    driverName = llvmpipe\n"
+        )
+        self.assertEqual(result["backend"], "cpu")
+        self.assertEqual(result["reason"], "software-or-unsupported-vulkan-driver-only")
+
+    def test_amd_radv_alone_enables_vulkan(self):
+        result = self.run_detector("driverName = radv\n")
+        self.assertEqual(result["backend"], "vulkan")
+
+    def test_intel_anv_alone_enables_vulkan(self):
+        result = self.run_detector("driverName = anv\n")
+        self.assertEqual(result["backend"], "vulkan")
+
+
 class InstallerSafetyTests(unittest.TestCase):
     def test_installer_does_not_kill_unknown_listener_or_stop_ollama(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
