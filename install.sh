@@ -184,9 +184,14 @@ elif [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then
   exit 2
 else
   if [ "$REINSTALL_OLLAMA_SET" -eq 0 ]; then
-    prompt "Ollama belum terpasang. Pasang versi terbaru Vulkan-only (tanpa ROCm/CUDA)? [Y/n]: " "Ollama is not installed. Install the latest Vulkan-only build (no ROCm/CUDA)? [Y/n]: "
-    read -r OLLAMA_INSTALL_ANSWER || OLLAMA_INSTALL_ANSWER="y"
-    [[ "$OLLAMA_INSTALL_ANSWER" =~ ^[Nn]([Oo])?$ ]] && SKIP_OLLAMA_INSTALL=1
+    prompt "Ollama belum terpasang. Unduh dan pasang Ollama Vulkan terbaru sekarang? [y/N]: " "Ollama is not installed. Download and install the latest Vulkan Ollama now? [y/N]: "
+    read -r OLLAMA_INSTALL_ANSWER || OLLAMA_INSTALL_ANSWER="n"
+    if [[ ! "$OLLAMA_INSTALL_ANSWER" =~ ^[Yy]([Ee][Ss])?$ ]]; then
+      SKIP_OLLAMA_INSTALL=1
+      OLLAMA_ACTION="skip"
+      error "Pemasangan Ollama dibatalkan oleh pengguna. Installer tidak akan mengunduh Ollama." "Ollama installation was declined. The installer will not download Ollama."
+      exit 2
+    fi
   fi
   if [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then OLLAMA_ACTION="skip"; else OLLAMA_ACTION="install-vulkan"; fi
 fi
