@@ -37,3 +37,14 @@
 
 .switch-row select{min-width:150px;padding:7px 9px;border:1px solid #24475d;border-radius:7px;background:#0a1829;color:#b9d3e4;font-size:11px}
 :root[data-theme="light"] .switch-row select{background:#f7fcff;color:#17334a}
+
+
+/* Desktop sidebar collapse and chat-first height fix */
+.hamburger{display:grid;place-items:center;flex:0 0 38px}
+.body-grid.sidebar-collapsed{grid-template-columns:0 minmax(0,1fr)}
+.body-grid.sidebar-collapsed>.sidebar{display:none}
+.body-grid>.sidebar{min-width:0}
+.main-area.chat-focused{padding-top:10px}
+.main-area.chat-focused .workspace-heading{display:none}
+.main-area.chat-focused .legacy-frame-wrap{flex:1;min-height:0}
+@media(max-width:720px){.body-grid.sidebar-collapsed{grid-template-columns:minmax(0,1fr)}.body-grid:not(.sidebar-collapsed){grid-template-columns:minmax(0,1fr)}.body-grid:not(.sidebar-collapsed)>.sidebar{display:flex}.main-area.chat-focused{padding-top:8px}}
