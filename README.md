@@ -411,7 +411,7 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 
 - **Installer** — sudo bash install.sh asks for language and, when Ollama already exists, separately asks whether you explicitly want to reinstall its runtime (default: No). Answer No to preserve the existing Ollama binary, service and models without download/update/reinstall. `--reinstall-all` applies only to SIFO; `--reinstall-ollama` is the explicit runtime-reinstall switch. If Ollama is missing, setup asks whether to install it. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install, --reinstall-ollama. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
 - **Service control** — sifo-ctl.sh start|stop|restart|status|foreground|open. Review service ownership before using foreground mode.
-- **Desktop shortcut** — sifo-desktop.sh installs a freedesktop menu entry and SVG/optional PNG icons for the current user. Use --remove or --status.
+- **Desktop launchers** — sifo-desktop.sh installs two freedesktop menu entries, `super-sifo-chat` and `super-sifo-chat-stop`, with custom scalable SVG icons for the current user. Use `--remove` or `--status`.
 - **Safe uninstaller** — uninstaller.sh removes only SIFO-owned systemd units and shortcuts. Project files, .env, databases, vaults and voice models are preserved by default. --yes is non-interactive and still keeps data. --purge explicitly requests removal of the project folder after creating a protected backup archive. uninstall.sh is a compatibility alias. Ollama and its model store are never removed.
 
 ```bash
@@ -426,7 +426,7 @@ bash uninstaller.sh --yes --purge   # back up then remove project folder
 
 - **Installer** — sudo bash install.sh menanyakan bahasa. Jika Ollama sudah terpasang, setup bertanya secara terpisah apakah runtime Ollama memang ingin dipasang ulang (default: Tidak). Jawab Tidak untuk mempertahankan binary, service, dan model tanpa download/update/instal ulang. `--reinstall-all` hanya memasang ulang komponen SIFO; `--reinstall-ollama` adalah persetujuan eksplisit untuk memasang ulang runtime. Jika Ollama belum ada, setup menanyakan apakah runtime baru ingin dipasang. Opsi: --help, --lang=id|en, --skip-voice, --skip-ollama-install, --reinstall-ollama. Installer hanya menghentikan layanan milik SIFO dan tidak membunuh proses asing di port 7779.
 - **Kendali layanan** — sifo-ctl.sh start|stop|restart|status|foreground|open. Periksa skrip dan kepemilikan proses sebelum memakai mode foreground.
-- **Shortcut desktop** — sifo-desktop.sh memasang menu freedesktop dan ikon SVG/PNG opsional untuk pengguna saat ini. Gunakan --remove atau --status.
+- **Shortcut desktop** — sifo-desktop.sh memasang dua menu freedesktop, `super-sifo-chat` dan `super-sifo-chat-stop`, dengan ikon SVG khusus yang dapat diskalakan untuk pengguna saat ini. Gunakan `--remove` atau `--status`.
 - **Uninstaller aman** — uninstaller.sh hanya menghapus unit systemd dan shortcut milik SIFO. Folder proyek, .env, database, vaults dan model suara dipertahankan secara default. --yes tanpa prompt tetap mempertahankan data. --purge meminta penghapusan folder proyek setelah membuat arsip backup terlindungi. uninstall.sh adalah alias kompatibilitas. Ollama dan modelnya tidak pernah dihapus.
 
 ---
@@ -672,6 +672,7 @@ Ringkasan cepat:
 sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install]
 bash sifo-ctl.sh start|stop|restart|status|foreground|open
 bash sifo-ctl.sh foreground        # web ditutup (Ctrl+C) -> SEMUA layanan ikut mati
+bash sifo-ctl.sh stop-all           # hentikan unit systemd sistem + user SIFO/Hermes/LiteLLM/Ollama
 bash sifo-desktop.sh               # pasang shortcut menu aplikasi (--remove / --status)
 bash uninstaller.sh --yes          # copot layanan saja, data tetap ada
 bash uninstaller.sh --yes --purge  # backup lalu hapus folder proyek
