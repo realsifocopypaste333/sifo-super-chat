@@ -823,7 +823,35 @@ async function deleteChatConversation(id){
 }
 $('chat-history-refresh').onclick=refreshChatHistory;
 $('sidebar-new-chat').onclick=()=>{resetChatView('Chat baru siap');status('Percakapan baru dimulai. Riwayat lama tetap tersimpan.')};
-async function send(){const message=$('msg-input').value.trim();if(!message&&!selectedFile)return;stopKaraokePlayback(false);const f=selectedFile;addMessage(message,'user',f?.name);const previous=[...history];history.push({role:'user',content:message});const data=new FormData();data.append('message',message);data.append('riwayat',JSON.stringify(previous));if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);$('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Menunggu karaoke…');$('subtitle-live-state').textContent='Waiting for AI answer';$('audio-play').disabled=true;const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;status('Menghubungi model AI…');try{const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';if(d.conversation_id)conversationId=d.conversation_id;pending.content.textContent=answer;history.push({role:'assistant',content:String(answer)});tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));$('subtitle-text').value=String(answer);activeSubtitle=String(answer);renderKaraokeLine($('karaoke-display'),'Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;const b=document.createElement('div');b.className='bubble-actions';const speak=document.createElement('button');speak.textContent='♫ Dengarkan';speak.onclick=()=>playKaraoke(String(answer),pending.content);b.append(speak);pending.bubble.append(b);await refreshChatHistory();status('')}catch(e){pending.content.textContent='Gagal: '+e.message;status('Permintaan gagal. Periksa layanan model.')}finally{$('send-btn').disabled=false;$('msg-input').focus()}}
+async function send(){
+ const message=$('msg-input').value.trim();
+ if((!message&&!selectedFile)||activeChatRequestId)return;
+ stopKaraokePlayback(false);
+ const requestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('sifo-'+Date.now()+'-'+Math.random().toString(16).slice(2));
+ activeChatRequestId=requestId;
+ const f=selectedFile;addMessage(message,'user',f?.name);const previous=[...history];history.push({role:'user',content:message});
+ const data=new FormData();data.append('message',message);data.append('riwayat',JSON.stringify(previous));data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);
+ $('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Menunggu karaoke…');$('subtitle-live-state').textContent='Waiting for AI answer';$('audio-play').disabled=true;
+ const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;status('Menghubungi Ollama Vulkan…');
+ try{
+  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
+  if(d.conversation_id)conversationId=d.conversation_id;pending.content.textContent=answer;history.push({role:'assistant',content:String(answer)});
+  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));$('subtitle-text').value=String(answer);activeSubtitle=String(answer);renderKaraokeLine($('karaoke-display'),'Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;
+  const b=document.createElement('div');b.className='bubble-actions';const speak=document.createElement('button');speak.textContent='♫ Dengarkan';speak.onclick=()=>playKaraoke(String(answer),pending.content);b.append(speak);pending.bubble.append(b);await refreshChatHistory();status('Selesai · Ollama Vulkan');
+ }catch(e){
+  pending.content.textContent='Gagal: '+e.message;
+  status(/dihentikan|cancel/i.test(e.message)?'Generasi dihentikan.':'Permintaan gagal: '+e.message);
+ }finally{
+  activeChatRequestId=null;$('send-btn').disabled=false;$('stop-btn').hidden=true;$('stop-btn').disabled=true;$('msg-input').focus();
+ }
+}
+async function stopChat(){
+ const requestId=activeChatRequestId;if(!requestId)return;
+ $('stop-btn').disabled=true;status('Mengirim perintah berhenti darurat ke Ollama…');
+ try{const d=await json('/api/chat/stop/',{request_id:requestId});status(d.cancelled?'Perintah stop diterima. Menghentikan generasi…':'Permintaan sudah tidak aktif.')}
+ catch(e){$('stop-btn').disabled=false;status('Stop gagal: '+e.message)}
+}
+$('stop-btn').onclick=stopChat;
 $('send-btn').onclick=send;$('msg-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});$('msg-input').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,160)+'px'});$('attach-btn').onclick=()=>$('file-input').click();$('file-input').onchange=e=>{selectedFile=e.target.files?.[0]||null;status(selectedFile?'Berkas terlampir: '+selectedFile.name:'')};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('msg-input').value=b.dataset.prompt;$('msg-input').focus()});
 async function loadCustomProvider(){
  try{const d=await(await api('/api/konfig/')).json();const x=d.custom||{};$('custom-provider-label').value=x.label||'';$('custom-provider-model').value=x.model||'';$('custom-provider-url').value=x.base_url||'';$('custom-provider-key').value='';$('custom-provider-current').textContent=x.model?'Tersimpan: '+x.label+' · '+x.model+' · '+(x.key_ada?'API key tersimpan':'tanpa API key'):'Belum ada Custom API tersimpan.'}
