@@ -2,7 +2,7 @@
 
 > Documentation and UI text: CC BY-SA 4.0. Third-party components keep their own licenses; see [LICENSE.md](LICENSE.md) and [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
-This guide describes the current Django Web UI in `brain_app/templates/brain_app/index.html`. Some older feature descriptions from earlier prototypes are intentionally not repeated because those controls are not present in the current page.
+This guide covers the current React workspace shell and the Django-backed legacy feature workspace/API. Some controls remain in the embedded legacy page; descriptions identify current behavior and do not imply that planned features are already implemented.
 
 ## 1. First login
 
@@ -219,3 +219,20 @@ Open **Preferences** from the gear icon, then open **ADVANCED UI / Customizer**.
 Use **Apply Changes** to apply the selected appearance. **Reset Defaults** returns appearance controls to their default values. Preferences are stored in the current browser profile; they are not shared across browsers or synchronized to the Django account.
 
 **Language is separate from voice:** the top-bar ID / EN selector changes the workspace interface. Piper voice profiles and dictation/STT language are configured independently in Voice Studio.
+
+
+## 16. Lisensi setiap bagian proyek dan aset
+
+SIFO tidak memakai satu lisensi untuk semua komponen. Batas lisensi yang berlaku saat ini:
+
+- **README, HELP, panduan tertulis, komentar kode asli, dan teks/string UI:** CC BY-SA 4.0 sesuai cakupan `LICENSE.md`.
+- **Kode program backend Python, frontend React/JSX/CSS, Express, installer, shell script, dan pengelola layanan:** lisensi proyek untuk kode yang dapat dieksekusi belum dinyatakan secara eksplisit. Jangan menganggap kode tersebut otomatis CC BY-SA 4.0 atau MIT. Pengelola proyek perlu menetapkan lisensi perangkat lunak secara terpisah.
+- **Paket Python dan Node.js:** masing-masing mempertahankan lisensi upstream. Contohnya Django, sqlite-vec, requests, ddgs, BeautifulSoup, Piper, faster-whisper, PyAV, Hugging Face Hub, LiteLLM, pypdf, Gunicorn, React, React DOM, Three.js, Express, http-proxy-middleware, dan Vite. Rincian lisensi serta versi/range yang tertera di repo ada di `THIRD-PARTY-NOTICES.md`.
+- **Font TTS:** `tts-fonts.json` berisi nama keluarga font. Script prebuild mengambil file WOFF2 dari Google Fonts. Setiap file font tetap mengikuti lisensi keluarga font upstream masing-masing; tidak semua font boleh diasumsikan memakai lisensi yang sama.
+- **Model AI, model Whisper, dan suara Piper:** setiap bobot model/voice memiliki ketentuan tersendiri dari penerbit atau pemiliknya. Periksa model card dan revisi yang tepat sebelum menyalin atau mendistribusikannya.
+- **Ikon launcher desktop:** artwork turunan Tabler Icons berlisensi MIT; pertahankan atribusi dan teks lisensinya.
+- **Paket Debian/GNU/Linux dan layanan eksternal:** tetap mengikuti lisensi/ketentuan masing-masing.
+
+Sebelum membagikan installer, image, atau paket gabungan, baca `LICENSE.md` dan `THIRD-PARTY-NOTICES.md`, sertakan seluruh notice yang diwajibkan, dan periksa kewajiban GPL/LGPL. Daftar saat ini adalah inventaris dependensi langsung dan komponen yang diketahui, bukan SBOM lengkap: versi Python masih berupa rentang dan seluruh dependensi transitif belum dicatat satu per satu.
+
+Lihat [LICENSE.md](LICENSE.md) dan [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) untuk detail dan checklist redistribusi.
