@@ -59,3 +59,20 @@
 .color-swatch:hover{z-index:1;transform:scale(1.13);border-color:#fff;box-shadow:0 0 13px #00e5ff55}
 .color-swatch.selected{outline:2px solid var(--neon);outline-offset:2px;box-shadow:0 0 13px var(--neon)}
 @media(max-width:520px){.color-palette-grid{grid-template-columns:repeat(8,minmax(0,1fr));max-height:190px}}
+
+
+/* Slimmer outer React navigation rail (default width is 124px). */
+@media(min-width:721px){
+  .body-grid{grid-template-columns:var(--sidebar-size,124px) minmax(0,1fr)!important}
+  .sidebar{padding:9px 5px!important;gap:7px!important}
+  .side-caption{padding-inline:4px!important;font-size:8px!important;letter-spacing:.8px!important}
+  .group-label{padding:4px 5px!important;font-size:8px!important;letter-spacing:1px!important}
+  .nav-item{min-height:34px!important;padding:5px 5px!important;gap:5px!important;border-radius:8px!important}
+  .nav-icon{width:22px!important;height:22px!important;border-radius:6px!important;font-size:13px!important}
+  .nav-copy{min-width:0!important}
+  .nav-copy b{font-size:10px!important;letter-spacing:0!important;overflow-wrap:anywhere}
+  .nav-copy small,.nav-arrow{display:none!important}
+  .sidebar-bottom{padding:7px!important}
+  .sidebar-bottom>small{display:none!important}
+}
+@media(max-width:720px){.sidebar{width:min(220px,84vw)!important}}
