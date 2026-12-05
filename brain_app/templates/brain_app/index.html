@@ -921,7 +921,7 @@ $('custom-provider-test').onclick=async()=>{
 $('custom-provider-save').onclick=async()=>{
  if(!IS_STAFF){$('custom-provider-status').textContent='Hanya administrator yang dapat mengubah provider.';return}
  const button=$('custom-provider-save');button.disabled=true;$('custom-provider-status').textContent='Menyimpan konfigurasi…';
- try{const d=await json('/api/konfig/',{provider:'custom_openai',label:$('custom-provider-label').value.trim(),model:$('custom-provider-model').value.trim(),base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value});$('custom-provider-key').value='';$('custom-provider-status').textContent='Tersimpan. '+d.label+' / '+d.model+' siap digunakan.';await loadModels();await loadCustomProvider()}
+ try{const d=await json('/api/konfig/',{provider:'custom_openai',label:$('custom-provider-label').value.trim(),model:$('custom-provider-model').value.trim(),base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value});$('custom-provider-key').value='';$('custom-provider-status').textContent='Tersimpan. '+d.label+' / '+d.model+' tersedia di menu Custom AI Model; jalur lokal tidak diubah.';await loadModels();await loadCustomProvider()}
  catch(e){$('custom-provider-status').textContent='Gagal menyimpan: '+e.message}
  finally{button.disabled=false}
 };
@@ -1029,14 +1029,16 @@ async function loadVoiceStatus(){
   const d=await(await api('/api/suara/voices/')).json();
   voiceCatalog=Array.isArray(d.voices)?d.voices:[];
   const languages=[...new Set(voiceCatalog.filter(v=>v.available).map(v=>v.language))].sort();
+  const chatLanguages=[...new Set(languages.map(code=>code.split(/[-_]/)[0]))].sort();
   if(!languages.length)languages.push('id','en');
   const ttsLang=$('tts-language'),chatLang=$('lang-select');
   const wantedTts=localStorage.getItem('sifo-tts-language')||ttsLang.value||'id';
   const wantedChat=localStorage.getItem('sifo-voice-language')||chatLang.value||'id';
   ttsLang.replaceChildren();chatLang.replaceChildren();
-  languages.forEach(code=>{const label=code==='id'?'Bahasa Indonesia':code==='en'?'English':code.toUpperCase();ttsLang.add(new Option(label,code));chatLang.add(new Option('🎙 '+code.toUpperCase(),code))});
+  languages.forEach(code=>{const label=code==='id'?'Bahasa Indonesia':code==='en'?'English':code.toUpperCase();ttsLang.add(new Option(label,code))});
+  chatLanguages.forEach(code=>chatLang.add(new Option('🎙 '+code.toUpperCase(),code)));
   ttsLang.value=languages.includes(wantedTts)?wantedTts:languages[0];
-  chatLang.value=languages.includes(wantedChat)?wantedChat:languages[0];
+  chatLang.value=chatLanguages.includes(wantedChat)?wantedChat:(chatLanguages[0]||'id');
   renderTtsVoiceOptions();
   $('voice-list').replaceChildren();
   voiceCatalog.forEach(v=>{const row=document.createElement('div');row.className='list-item';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=v.label;const meta=document.createElement('small');meta.textContent=v.language.toUpperCase()+' · '+(v.available?'Model tersedia':'Model belum tersedia')+' · '+(v.builtin?'Bawaan':'Custom');info.append(name,meta);row.append(info);if(!v.builtin&&IS_STAFF){const del=document.createElement('button');del.className='btn danger';del.textContent='Hapus';del.onclick=async()=>{if(!confirm('Hapus profil '+v.label+'? File model tidak ikut dihapus.'))return;try{await json('/api/suara/voices/delete/',{voice_id:v.id});await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}};row.append(del)}$('voice-list').append(row)});
