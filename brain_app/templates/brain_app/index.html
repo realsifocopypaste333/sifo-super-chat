@@ -950,22 +950,24 @@ async function loadModels(){
    if(g.children.length)local.append(g);
   });
   customProviders.forEach(p=>{
-   const g=document.createElement('optgroup');g.label=p.label||'Custom AI';
+   const g=document.createElement('optgroup');g.label='Custom AI · '+(p.label||'Endpoint');
    (p.models||[]).forEach(m=>{
-    const o=new Option(m,p.id+'::'+m);
-    if(d.active?.provider===p.id&&d.active?.model===m)o.selected=true;
-    g.append(o);
+    const value=p.id+'::'+m;
+    const mainOption=new Option(m,value);
+    const settingsOption=new Option(m,value);
+    if(d.active?.provider===p.id&&d.active?.model===m){mainOption.selected=true;settingsOption.selected=true;}
+    g.append(mainOption);
+    custom.append(settingsOption);
    });
-   if(g.children.length)custom.append(g);
+   if(g.children.length)local.append(g);
   });
-  if(!local.options.length)local.add(new Option('Belum ada model lokal · periksa Ollama',''));
+  if(!local.options.length)local.add(new Option('Belum ada model · periksa Ollama/LiteLLM',''));
   if(!custom.options.length)custom.add(new Option('Belum ada endpoint · atur Custom AI di Pengaturan',''));
-  if(['ollama','litellm'].includes(d.active?.provider)){
-   custom.selectedIndex=-1;
-  }else{
-   local.insertBefore(new Option('Custom AI aktif · pilih dari Pengaturan','',true,true),local.firstChild);
+  if(!['ollama','litellm','custom_openai'].includes(d.active?.provider)){
+   local.insertBefore(new Option('Provider lama tidak tersedia · pilih model','',true,true),local.firstChild);
    local.selectedIndex=0;
   }
+  if(['ollama','litellm'].includes(d.active?.provider))custom.selectedIndex=-1;
   if(previousLocal&&[...local.options].some(o=>o.value===previousLocal)&&['ollama','litellm'].includes(d.active?.provider))local.value=previousLocal;
   if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!['ollama','litellm'].includes(d.active?.provider))custom.value=previousCustom;
   const info=$('custom-ai-model-status');
