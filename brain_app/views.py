@@ -557,6 +557,35 @@ def api_suara_voices(request):
     return JsonResponse({"voices": media_engine.daftar_voice(), "status": media_engine.status_suara()})
 
 
+@require_GET
+@_authenticated_api_required
+def api_suara_voice_catalog(request):
+    query = request.GET.get("q", "")
+    language = request.GET.get("language", "")
+    try:
+        return JsonResponse(media_engine.katalog_voice_piper(query, language))
+    except Exception as exc:
+        logger.warning("Piper catalog unavailable: %s", exc.__class__.__name__)
+        return _bad("Katalog Piper tidak dapat dimuat. Periksa koneksi internet server.", status=503)
+
+
+@_staff_api_required
+@_authenticated_api_required
+@require_POST
+def api_suara_voice_download(request):
+    data = _json_body(request)
+    if data is None or not isinstance(data.get("key"), str):
+        return _bad("ID voice katalog wajib diisi.")
+    try:
+        voice = media_engine.unduh_voice_piper(data["key"])
+    except ValueError as exc:
+        return _bad(str(exc))
+    except Exception as exc:
+        logger.exception("Piper voice download failed")
+        return _bad(f"Gagal mengunduh voice: {exc}", status=502)
+    return JsonResponse({"status": "ok", "voice": voice})
+
+
 @_staff_api_required
 @_authenticated_api_required
 @require_POST
