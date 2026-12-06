@@ -470,27 +470,36 @@ body{position:relative}
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <div id="tts-resize-test-canvas" aria-label="Kanvas kosong untuk uji resize TTS"></div>
- <section class="subtitle-panel" id="subtitle-panel" aria-label="Karaoke Text to Speech">
-  <div class="tts-test-resize-handle" id="tts-test-resize-handle" role="separator" aria-orientation="horizontal" aria-label="Resize panel TTS" aria-valuemin="112" aria-valuemax="560" aria-valuenow="180" tabindex="0" title="Tarik garis ini ke atas atau bawah untuk mengubah tinggi TTS">
-   <span class="tts-test-resize-grip" aria-hidden="true"></span>
+ <section class="tts-karaoke-panel subtitle-panel" id="subtitle-panel" aria-label="Karaoke TTS Control Deck">
+  <div class="tts-karaoke-dragbar" id="tts-karaoke-dragbar" role="separator" aria-orientation="horizontal" aria-label="Tarik untuk mengubah tinggi panel Karaoke TTS" aria-valuemin="220" aria-valuemax="640" aria-valuenow="270" tabindex="0" title="Tarik garis ini ke atas atau bawah untuk mengubah tinggi panel">
+   <span class="tts-karaoke-grip" aria-hidden="true"></span><span class="tts-karaoke-drag-label">DRAG TO RESIZE</span>
   </div>
-  <div class="subtitle-head">
-   <div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div>
-   <span class="subtitle-live" id="subtitle-live-state">Ready</span>
+  <header class="tts-karaoke-header">
+   <div class="tts-karaoke-brand"><span class="tts-karaoke-icon" aria-hidden="true">♫</span><div><strong>KARAOKE TTS</strong><small>LIVE VOICE DISPLAY · CANVAS ENGINE</small></div></div>
+   <div class="tts-karaoke-header-tools">
+    <label class="tts-size-control" for="tts-panel-height"><span>UKURAN PANEL</span><input id="tts-panel-height" type="range" min="220" max="640" step="10" value="270" aria-label="Atur tinggi panel TTS"></label>
+    <span class="tts-karaoke-status" id="subtitle-live-state">READY</span>
+   </div>
+  </header>
+  <div class="tts-karaoke-stage" id="tts-karaoke-stage">
+   <canvas id="tts-karaoke-canvas" aria-label="Tampilan teks karaoke yang sedang dibacakan"></canvas>
+   <div class="tts-karaoke-source" id="karaoke-display" aria-live="polite" aria-atomic="true"><span class="karaoke-placeholder">Tekan Dengarkan untuk memulai karaoke TTS.</span></div>
   </div>
-  <div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div>
-  <div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div>
-  <div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div>
+  <div class="tts-karaoke-footer">
+   <div class="tts-karaoke-next"><span>NEXT PHRASE</span><div id="karaoke-next-line" aria-live="off">Menunggu teks berikutnya…</div></div>
+   <div class="tts-karaoke-progress" aria-hidden="true"><span id="karaoke-progress-fill"></span></div>
+  </div>
   <input id="subtitle-text" type="hidden" value="">
-  <div class="audio-controls">
-   <button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button>
-   <button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button>
-   <button class="btn" id="audio-stop" type="button" disabled>■ Stop</button>
-   <label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label>
-   <label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label>
-   <label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label>
-   <span class="audio-time" id="audio-time">00:00 / 00:00</span>
+  <div class="tts-karaoke-controls audio-controls">
+   <div class="tts-transport">
+    <button class="btn primary" id="audio-play" type="button" disabled>♫ PLAY</button>
+    <button class="btn" id="audio-pause" type="button" disabled>Ⅱ PAUSE</button>
+    <button class="btn" id="audio-stop" type="button" disabled>■ STOP</button>
+   </div>
+   <label class="tts-control-range" for="audio-seek"><span>POSITION</span><input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label>
+   <label class="tts-control-range tts-volume-control" for="audio-volume"><span>VOLUME</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume audio"></label>
+   <label class="tts-control-select" for="voice-speed"><span>SPEED</span><select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label>
+   <span class="audio-time tts-audio-time" id="audio-time">00:00 / 00:00</span>
   </div>
  </section>
 
@@ -966,8 +975,7 @@ applyLayout(prefs.layouts?.['page-chat']);
  const root=document.querySelector('.chat-layout');
  const stream=$('chat-container'),composer=root?.querySelector('.composer-wrap'),subtitle=$('subtitle-panel');
  const toolbar=root?.querySelector('.chat-toolbar'),usage=root?.querySelector('.usage-strip');
- const testCanvas=$("tts-resize-test-canvas");
- if(root&&toolbar&&usage&&stream&&composer&&testCanvas&&subtitle)root.append(toolbar,usage,stream,composer,testCanvas,subtitle);
+ if(root&&toolbar&&usage&&stream&&composer&&subtitle)root.append(toolbar,usage,stream,composer,subtitle);
 })();
 
 $('layout-edit-toggle').addEventListener('click',()=>activateLayoutEditor(!document.body.classList.contains('layout-editing')));
