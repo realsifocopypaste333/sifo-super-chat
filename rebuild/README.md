@@ -43,7 +43,7 @@ bash -n rebuild/tools/enable-ollama-vulkan.sh
 bash -n rebuild/tools/disable-ollama-vulkan.sh
 ```
 
-The GitHub Actions workflow runs backend tests and the zero-dependency frontend build.
+GitHub Actions runs the backend/API contract tests, validates the Node.js gateway and Podman YAML, and builds the offline Babylon bundle. The installer itself consumes committed assets without npm.
 
 ## Debian Testing isolated installation
 
