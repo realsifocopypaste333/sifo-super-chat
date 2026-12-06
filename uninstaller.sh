@@ -8,17 +8,27 @@ DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 LANG_CODE="${SIFO_LANG:-id}"
 ASSUME_YES=0
 PURGE=0
+UNINSTALL_MODE=""
+DO_SERVICES=1
+DO_OLLAMA=1
+DO_TOOLS=1
+DO_DESKTOP=1
+DO_CACHE=1
 for arg in "$@"; do
   case "$arg" in
     --yes|-y|--ya) ASSUME_YES=1 ;;
     --purge) PURGE=1 ;;
     --keep-data) PURGE=0 ;;
+    --mode=all) UNINSTALL_MODE=all ;;
+    --mode=manual) UNINSTALL_MODE=manual ;;
     --lang=id) LANG_CODE=id ;;
     --lang=en) LANG_CODE=en ;;
     --help|-h)
       cat <<'HELP'
-Usage: sudo bash uninstall.sh [--yes] [--purge|--keep-data] [--lang=id|--lang=en]
-  --yes        Non-interactive uninstall.
+Usage: sudo bash uninstaller.sh [--yes] [--mode=all|--mode=manual] [--purge|--keep-data] [--lang=id|--lang=en]
+  --yes        Non-interactive uninstall (all SIFO-owned components).
+  --mode=all   Remove all positively identified SIFO integrations (default).
+  --mode=manual Ask separately about each cleanup group.
   --keep-data  Keep source, .env, databases, vaults, AI/TTS models and backups (default).
   --purge      Create and verify a protected project archive, then delete the project folder.
   --lang=id|en Select output language.
@@ -74,6 +84,7 @@ case "$DIR" in
     fail "Refusing unsafe project path: $DIR"
     ;;
 esac
+if [ -n "$UNINSTALL_MODE" ] && [ "$UNINSTALL_MODE" != all ] && [ "$UNINSTALL_MODE" != manual ]; then fail "Invalid uninstall mode: $UNINSTALL_MODE"; fi
 if [ "$PURGE" -eq 1 ] && [ "$ASSUME_YES" -eq 0 ] && [ ! -t 0 ]; then
   fail "--purge needs an interactive terminal or explicit --yes."
 fi
@@ -106,8 +117,45 @@ if [ "$ASSUME_YES" -eq 0 ]; then
   fi
 fi
 
+# Select complete cleanup or review each SIFO-owned integration separately.
+if [ -z "$UNINSTALL_MODE" ]; then
+  if [ "$ASSUME_YES" -eq 1 ]; then
+    UNINSTALL_MODE=all
+  elif [ -t 0 ]; then
+    printf '\n=== MODE UNINSTALL SIFO ===\n'
+    printf '  1. HAPUS SEMUA — seluruh integrasi milik SIFO (default)\n'
+    printf '  2. PILIH SATU PER SATU — tentukan bagian yang dibersihkan\n'
+    printf '  3. BATAL\n'
+    read -r -p 'Pilihan [1/2/3] (default 1): ' mode_answer || mode_answer=1
+    case "$mode_answer" in
+      1|"") UNINSTALL_MODE=all ;;
+      2) UNINSTALL_MODE=manual ;;
+      3) say "Dibatalkan; tidak ada perubahan." "Cancelled; no changes made."; exit 0 ;;
+      *) fail "Pilihan tidak valid." ;;
+    esac
+  else
+    fail "Pilih --mode=all atau --mode=manual untuk penggunaan non-interaktif."
+  fi
+fi
+if [ "$UNINSTALL_MODE" = manual ]; then
+  [ -t 0 ] || fail "--mode=manual membutuhkan terminal interaktif."
+  ask_part() {
+    local prompt_text="$1" answer=""
+    read -r -p "$prompt_text [y/N]: " answer || answer=n
+    [[ "$answer" =~ ^[Yy]([Ee][Ss])?$ ]]
+  }
+  printf '\n=== PILIH BAGIAN YANG AKAN DIBERSIHKAN ===\n'
+  ask_part "Hapus service systemd utama SIFO dan unit LiteLLM yang dibuat SIFO?" && DO_SERVICES=1 || DO_SERVICES=0
+  ask_part "Hapus profil Vulkan/drop-in dan unit Ollama yang dibuat SIFO (binary/model tetap aman)?" && DO_OLLAMA=1 || DO_OLLAMA=0
+  ask_part "Hapus helper global, sudoers, dan manager SIFO?" && DO_TOOLS=1 || DO_TOOLS=0
+  ask_part "Hapus menu desktop dan ikon SIFO?" && DO_DESKTOP=1 || DO_DESKTOP=0
+  ask_part "Hapus virtualenv, node_modules, cache build, cache TTS dan runtime sementara?" && DO_CACHE=1 || DO_CACHE=0
+fi
+
+# Stop only SIFO-owned runtime units; never stop existing Ollama/Hermes services by name.
 # Stop all known runtime units first so SQLite and application files are quiescent.
-SYSTEM_UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service ollama.service)
+SYSTEM_UNITS=()
+if [ "$DO_SERVICES" -eq 1 ]; then SYSTEM_UNITS+=(sifo-super-chat.service sifo-litellm.service); fi
 if command -v systemctl >/dev/null 2>&1; then
   for unit in "${SYSTEM_UNITS[@]}"; do
     if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && $SUDO systemctl is-active --quiet "$unit"; then
@@ -118,8 +166,8 @@ if command -v systemctl >/dev/null 2>&1; then
   $SUDO systemctl daemon-reload || true
 fi
 if [ -S "$USER_BUS" ]; then
-  for unit in litellm.service hermes-gateway.service hermes-webui.service; do
-    if userctl cat "$unit" >/dev/null 2>&1 && userctl is-active --quiet "$unit"; then
+  for unit in litellm.service; do
+    if [ "$DO_SERVICES" -eq 1 ] && [ -f "$APP_HOME/.config/systemd/user/$unit" ] && grep -Fq 'Description=LiteLLM Proxy (SIFO existing config)' "$APP_HOME/.config/systemd/user/$unit" && userctl cat "$unit" >/dev/null 2>&1 && userctl is-active --quiet "$unit"; then
       info "Stopping user unit: $unit"
       userctl stop "$unit" || warn "Could not stop user unit $unit"
     fi
@@ -199,6 +247,7 @@ if [ "$PURGE" -eq 1 ]; then
   ok "SHA-256 checksum: $ARCHIVE.sha256"
 fi
 
+if [ "$DO_SERVICES" -eq 1 ]; then
 # Remove SIFO-owned system units only. Preserve any unexpected unit with a different owner.
 remove_system_unit() {
   local unit="$1" path="/etc/systemd/system/$1"
@@ -245,7 +294,9 @@ elif [ -f "$USER_LITELLM" ]; then
   info "Preserved user LiteLLM unit because it is not positively identified as SIFO-created."
 fi
 userctl daemon-reload >/dev/null 2>&1 || true
+fi
 
+if [ "$DO_OLLAMA" -eq 1 ]; then
 # Identify the current SIFO drop-in by its explicit marker when available, or
 # by the full distinctive profile written by install.sh (older installer versions
 # omitted the marker). Require several settings together to avoid deleting a
@@ -323,6 +374,9 @@ if $SUDO test -d /var/cache/sifo/ollama; then
   ok "Removed SIFO's cached Ollama installer archive."
 fi
 
+fi
+
+if [ "$DO_TOOLS" -eq 1 ]; then
 # Remove only SIFO-installed global utilities after verifying their identifying content.
 if $SUDO test -f /usr/local/bin/sifo-ecosystem && $SUDO grep -q 'SIFO' /usr/local/bin/sifo-ecosystem; then
   $SUDO rm -f /usr/local/bin/sifo-ecosystem
@@ -338,13 +392,18 @@ if $SUDO test -f "$SUDOERS_FILE" && $SUDO grep -q '/usr/local/sbin/sifo-system-s
   $SUDO rm -f "$SUDOERS_FILE"
 fi
 
+fi
+
+if [ "$DO_DESKTOP" -eq 1 ]; then
 # Remove launchers/icons for the application account and the obsolete system-wide entry.
 if [ -f "$DIR/sifo-desktop.sh" ]; then
   as_app_user env HOME="$APP_HOME" SIFO_LANG="$LANG_CODE" bash "$DIR/sifo-desktop.sh" --remove || warn "Desktop menu cleanup reported a warning."
 fi
 $SUDO rm -f /usr/share/applications/sifo-super-chat.desktop
 $SUDO systemctl daemon-reload || true
+fi
 
+if [ "$DO_CACHE" -eq 1 ]; then
 # Remove SIFO-only user cache/state directories; shared pip/npm/Hugging Face caches
 # are intentionally preserved because other applications may use them.
 rm -rf -- "$APP_HOME/.cache/sifo-super-chat" "$APP_HOME/.cache/sifo" 2>/dev/null || true
@@ -406,9 +465,12 @@ if [ "$PURGE" -eq 1 ]; then
   cd /
   rm -rf --one-file-system -- "$DIR"
   ok "Project directory removed after verified backup."
-else
+elif [ "$DO_CACHE" -eq 1 ]; then
   clean_project_caches
   say "Source dan data pengguna dipertahankan; cache lokal dan dependency hasil instalasi sudah dibersihkan: $DIR" "Source and user data preserved; local caches and installed dependencies were removed: $DIR"
+else
+  say "Cache dan dependency proyek dipertahankan sesuai pilihan." "Project caches and dependencies were preserved as selected."
+fi
 fi
 
-say "SIFO berhasil dicopot. Runtime Ollama/Hermes eksternal dan model AI tidak dihapus." "SIFO integration removed. External Ollama/Hermes runtimes and AI models were not deleted."
+say "Pembersihan SIFO selesai sesuai pilihan. Runtime Ollama/Hermes eksternal dan model AI tidak dihapus." "SIFO cleanup completed as selected. External Ollama/Hermes runtimes and AI models were not deleted."
