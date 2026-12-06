@@ -231,9 +231,17 @@
     border:0!important;
   }
   .body-grid.sidebar-collapsed>.main-area{
-    grid-column:2;
+    grid-column:3!important;
     width:100%;
     min-width:0;
+    min-height:0;
+    visibility:visible!important;
+    display:flex!important;
+  }
+  .body-grid.sidebar-collapsed>.main-area>.legacy-frame-wrap{
+    width:100%;
+    min-width:0;
+    flex:1 1 auto;
   }
 }
 
