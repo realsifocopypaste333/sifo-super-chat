@@ -1900,6 +1900,26 @@ function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan diev
  compressionText('compression-mode-value','hermes_vulkan');
  compressionText('compression-safety-value','Riwayat asli SQLite tidak dihapus atau ditimpa');
 }
+function setCompressionMonitorVisible(visible,save=true){
+ const panel=$('compression-monitor');
+ const button=$('toggle-compression-monitor');
+ if(!panel||!button)return;
+ const shown=Boolean(visible);
+ panel.hidden=!shown;
+ button.setAttribute('aria-expanded',shown?'true':'false');
+ button.setAttribute('aria-pressed',shown?'true':'false');
+ button.textContent=shown?'▤ Sembunyikan status':'▤ Status token';
+ button.title=shown?'Sembunyikan status token dan compressor':'Tampilkan status token dan compressor';
+ if(save){
+  try{localStorage.setItem('sifo-show-compression-monitor',shown?'1':'0')}catch(e){}
+ }
+}
+function loadCompressionMonitorPreference(){
+ let shown=false;
+ try{shown=localStorage.getItem('sifo-show-compression-monitor')==='1'}catch(e){}
+ setCompressionMonitorVisible(shown,false);
+}
+loadCompressionMonitorPreference();
 function setCompressionRunning(){
  setCompressionState('running','CHECKING','Memeriksa konteks dan GPU Vulkan','Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.');
  compressionText('compression-reason-value','Permintaan sedang dievaluasi oleh compressor.');
