@@ -490,14 +490,8 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 <div id="voice-catalog-results" class="list"></div>
 <div class="divider"></div><h3 class="section-title">Voice terpasang</h3><div id="voice-list" class="list"></div><div id="voice-health" class="status" role="status" aria-live="polite">Memeriksa layanan suara…</div><div class="divider"></div><div id="voice-admin-tools"><h3 class="section-title">Tambah / perbarui profil</h3><div class="field"><label for="voice-label">Nama tampilan</label><input id="voice-label" maxlength="60" placeholder="Contoh: Indonesian Female Warm"/></div><div class="field"><label for="voice-language">Bahasa</label><input id="voice-language" maxlength="6" value="id" placeholder="id, en, ja, en-US"/></div><div class="field"><label for="voice-path">Path model relatif ke models/</label><input id="voice-path" placeholder="voices/id/voice-name.onnx"/></div><div class="actions"><button class="btn primary" id="voice-save">Simpan profil</button><button class="btn" id="voice-refresh-list">Muat ulang</button></div><small class="hint">Tidak mengunggah model melalui browser. Salin file model ke folder models/ di server terlebih dahulu. Hanya administrator yang dapat mengubah katalog.</small></div></div></div></section>
 <section class="page" id="page-custom-models">
- <div class="page-head"><div><div class="eyebrow">ONLINE AI · PROVIDER MANAGER</div><h1>Custom AI Models</h1><p>Kelola model AI online dan endpoint khusus dari satu tempat. / Manage online AI models and custom endpoints in one place.</p></div></div>
- <div class="card" style="margin-top:14px" id="custom-ai-model-card">
- <h3 class="section-title">Custom AI Model</h3>
- <p class="muted">Ollama lokal dan LiteLLM tetap menjadi pilihan utama di toolbar chat. Provider eksternal atau endpoint khusus hanya diaktifkan dari menu ini.</p>
- <div class="field"><label for="custom-ai-model-select">Pilih provider / model eksternal</label><select class="select" id="custom-ai-model-select"><option value="">Memuat model custom…</option></select></div>
- <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
-</div>
-<div class="card custom-ai-manager" style="margin-top:14px" id="custom-ai-profiles-card">
+ <div class="page-head"><div><div class="eyebrow">ONLINE AI · PROVIDER MANAGER</div><h1>Custom AI Manager</h1><p>Pusat kendali API key, akun provider, endpoint, dan model eksternal. / Manage API credentials, provider accounts, endpoints, and external models.</p></div></div>
+ <div class="card custom-ai-manager" style="margin-top:14px" id="custom-ai-profiles-card">
    <div class="manager-heading"><div><div class="eyebrow">CREDENTIAL VAULT · PROVIDER CONTROL</div><h2 class="section-title">Custom AI API Key Manager</h2><p class="muted">Kelola beberapa akun provider, endpoint, model, dan API key dari satu panel. Key disimpan server-side dan tidak pernah ditampilkan kembali.</p></div><button class="btn" id="custom-ai-profiles-refresh" type="button">↻ Segarkan</button></div>
    <div class="manager-metrics"><div class="manager-metric"><strong id="custom-ai-profile-count">—</strong><span>Total profil</span></div><div class="manager-metric"><strong id="custom-ai-active-count">—</strong><span>Profil aktif</span></div><div class="manager-metric"><strong id="custom-ai-model-count">—</strong><span>Model terdaftar</span></div></div>
    <div class="manager-columns">
@@ -515,7 +509,13 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
    </div>
    <div id="custom-ai-profiles-status" class="status" role="status" aria-live="polite"></div>
   </div>
- <div class="card" style="margin-top:14px" id="custom-provider-card">
+ <div class="card" style="margin-top:14px" id="custom-ai-model-card">
+ <h3 class="section-title">Custom AI Model</h3>
+ <p class="muted">Ollama lokal dan LiteLLM tetap menjadi pilihan utama di toolbar chat. Provider eksternal atau endpoint khusus hanya diaktifkan dari menu ini.</p>
+ <div class="field"><label for="custom-ai-model-select">Pilih provider / model eksternal</label><select class="select" id="custom-ai-model-select"><option value="">Memuat model custom…</option></select></div>
+ <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
+</div>
+<div class="card" style="margin-top:14px" id="custom-provider-card">
  <h3 class="section-title">Hubungkan Custom AI otomatis</h3>
  <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
  <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
