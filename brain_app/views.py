@@ -1059,23 +1059,40 @@ def api_chat_upload(request):
         except (ValueError, OSError) as exc:
             return _bad(f"Upload gagal: {exc}")
 
-    raw_history = request.POST.get("riwayat", "[]")
-    try:
-        riwayat = json.loads(raw_history) if raw_history else []
-    except json.JSONDecodeError:
-        return _bad("Format riwayat chat tidak valid.")
-    if not isinstance(riwayat, list):
-        return _bad("Riwayat chat harus berupa array.")
-    riwayat = [m for m in riwayat[-6:] if isinstance(m, dict)
-               and m.get("role") in {"user", "assistant"}
-               and isinstance(m.get("content"), str) and m.get("content")][:6]
+    # The server-side SQLite transcript is authoritative. The browser no longer
+    # resends the whole conversation on every turn.
+    riwayat = []
+    summary_context = ""
+    summary_through = 0
+    if not is_new_conversation:
+        db = get_db()
+        try:
+            rows = db.execute(
+                """SELECT id, role, content FROM chat_messages
+                   WHERE conversation_id=? ORDER BY id""",
+                (conversation_id,),
+            ).fetchall()
+            state = db.execute(
+                """SELECT summary, through_message_id FROM chat_context_state
+                   WHERE conversation_id=?""",
+                (conversation_id,),
+            ).fetchone()
+        finally:
+            db.close()
+        riwayat = [
+            {"id": row[0], "role": row[1], "content": row[2]}
+            for row in rows
+        ]
+        if state:
+            summary_context = state[0] or ""
+            summary_through = state[1] or 0
 
     request_id = (request.POST.get("request_id") or uuid.uuid4().hex).strip()
     if not request_id or len(request_id) > 80 or not all(ch.isalnum() or ch in "-_" for ch in request_id):
         return _bad("ID permintaan chat tidak valid.")
     try:
         with ollama_request_scope(request.user.id, request_id):
-            hasil = proses_chat_ai(pesan, riwayat)
+            hasil = proses_chat_ai(pesan, riwayat, summary_context, summary_through)
     except OllamaRequestCancelled:
         return JsonResponse({"cancelled": True, "error": "Generasi dihentikan."}, status=409)
     except Exception as exc:
@@ -1085,6 +1102,7 @@ def api_chat_upload(request):
     if gpu_error is not None:
         return gpu_error
 
+    compression_state = hasil.pop("_compression_state", None)
     answer = hasil.get("jawaban") or hasil.get("response") or ""
     if not isinstance(answer, str):
         answer = str(answer)
@@ -1105,6 +1123,20 @@ def api_chat_upload(request):
             "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
             (conversation_id, answer),
         )
+        if compression_state:
+            db.execute(
+                """INSERT INTO chat_context_state(conversation_id, summary, through_message_id)
+                   VALUES(?,?,?)
+                   ON CONFLICT(conversation_id) DO UPDATE SET
+                       summary=excluded.summary,
+                       through_message_id=excluded.through_message_id,
+                       updated_at=CURRENT_TIMESTAMP""",
+                (
+                    conversation_id,
+                    compression_state["summary"],
+                    compression_state["through_message_id"],
+                ),
+            )
         title_row = db.execute(
             "SELECT title FROM chat_sessions WHERE id=? AND owner_id=?",
             (conversation_id, request.user.id),
