@@ -1,8 +1,8 @@
 {
   "nama": "sifo-laptop-4gb",
   "deskripsi": {
-    "id": "Profil Vulkan wajib: RADV/ANV/NVK, iGPU diaktifkan, context 4096 untuk RAM 4 GB, Flash Attention, KV cache q4_0, akses render/video, serta batas memori systemd yang konservatif.",
-    "en": "Vulkan-required profile: RADV/ANV/NVK, iGPU enabled, 4096 context for 4 GB RAM, Flash Attention, q4_0 KV cache, render/video access, and conservative systemd memory limits."
+    "id": "Profil Vulkan wajib dengan context 262144, Flash Attention, KV cache q4_0, akses render/video, serta batas memori systemd sesuai konfigurasi SIFO.",
+    "en": "Vulkan-required profile with 262144 context, Flash Attention, q4_0 KV cache, render/video access, and SIFO systemd memory limits."
   },
   "systemd_override": [
     "[Service]",
