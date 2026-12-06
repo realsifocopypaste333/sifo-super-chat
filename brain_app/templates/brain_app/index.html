@@ -1489,11 +1489,20 @@ async function loadDebate(){
   ]);
   $('debate-models').replaceChildren();
   (models.otak||[]).forEach(model=>{
-   const label=document.createElement('label');label.className='list-item';
-   const title=document.createElement('span');title.textContent=String(model);
-   const cb=document.createElement('input');cb.type='checkbox';cb.value=String(model);
-   label.append(title,cb);$('debate-models').append(label);
+   const label=document.createElement('label');label.className='collab-model-option';
+   const copy=document.createElement('span');copy.className='collab-model-copy';
+   const title=document.createElement('strong');title.textContent=(models.labels||{})[model]||String(model);
+   const sub=document.createElement('small');sub.textContent=String(model).startsWith('ollama::')?'LOCAL · OLLAMA':String(model).startsWith('custom_profile_')?'CUSTOM API PROFILE':'ONLINE / API';
+   copy.append(title,sub);
+   const cb=document.createElement('input');cb.type='checkbox';cb.value=String(model);cb.setAttribute('aria-label','Pilih '+title.textContent);
+   cb.addEventListener('change',()=>{
+    const selected=$('debate-models').querySelectorAll('input:checked').length;
+    if(selected>8){cb.checked=false;$('debate-status').textContent='Maksimal 8 model dalam satu sesi.'}
+    $('debate-models').querySelectorAll('input:not(:checked)').forEach(x=>{x.disabled=$('debate-models').querySelectorAll('input:checked').length>=8});
+   });
+   label.append(copy,cb);$('debate-models').append(label);
   });
+  $('debate-models').querySelectorAll('input').forEach(x=>{x.disabled=false});
   const historyPanel=$('debate-history');historyPanel.replaceChildren();
   const historyItems=history.debat||[];
   historyItems.forEach(item=>{
@@ -1524,47 +1533,57 @@ async function loadDebate(){
 let debatePoll=null,activeDebateId=null;
 async function pollDebate(id){
  if(debatePoll)clearInterval(debatePoll);
- activeDebateId=id;
+ debatePoll=null;activeDebateId=id;
  const refresh=async()=>{
   try{
    const response=await api('/api/debat/status/?id='+encodeURIComponent(id));
    const data=await response.json();
    if(!response.ok||data.status==='tidak-ada')throw Error(data.error||'Sesi tidak ditemukan atau bukan milik akun ini.');
-   const live=['jalan','menghentikan'].includes(data.status);
+   const live=['jalan','jeda','menghentikan'].includes(data.status);
+   const paused=data.status==='jeda';
    $('debate-stop').hidden=!live;
-   $('debate-stop').disabled=data.stop_requested||data.status==='menghentikan';
-   $('debate-stop').textContent=data.stop_requested?'⏳ Menunggu model berhenti…':'■ Berhenti debat';
+   $('debate-stop').disabled=data.status==='menghentikan'||data.stop_requested;
+   $('debate-stop').textContent=data.status==='menghentikan'?'⏳ Menghentikan…':'■ Stop';
+   $('debate-pause').hidden=!live||data.status==='menghentikan';
+   $('debate-pause').disabled=data.status==='menghentikan';
+   $('debate-pause').textContent=paused?'▶ Lanjutkan':'Ⅱ Jeda';
    $('debate-start').disabled=live;
-   const roundLabel=data.ronde_target==='unlimited'?'Unlimited':data.ronde_target+' ronde';
-   $('debate-status').textContent=(data.progres||data.status)+' · Ronde '+(data.ronde||0)+' · Target '+roundLabel+' · Pengetahuan baru '+(data.knowledge_count||0)+(data.error?' · Error: '+data.error:'');
+   const target=data.ronde_target==='consensus'?'Konsensus otomatis':data.ronde_target==='unlimited'?'Tanpa batas':data.ronde_target+' putaran';
+   $('debate-status').textContent=(data.progres||data.status)+' · Putaran '+(data.ronde||0)+' · '+target+' · '+(data.knowledge_count||0)+' temuan tersimpan'+(data.error?' · '+data.error:'');
+   const bar=$('debate-progress-bar');
+   if(bar)bar.style.width=data.ronde_target==='consensus'?Math.min(100,((data.ronde||0)/8)*100)+'%':data.ronde_target==='unlimited'?'8%':Math.min(100,((data.ronde||0)/Math.max(1,Number(data.ronde_target)||1))*100)+'%';
    const panel=$('debate-live');panel.replaceChildren();
-   (data.transkrip||[]).forEach(item=>{
-    const card=document.createElement('article');card.className='list-item';
-    const body=document.createElement('div');const title=document.createElement('strong');
-    title.textContent=(item.nama||'AI')+' · Ronde '+(item.ronde||'?')+(item.status==='gagal'?' · GAGAL':'');
+   const turns=data.transkrip||[];
+   $('debate-agent-count').textContent=turns.length+' respons · '+turns.filter(x=>x.status==='gagal').length+' gugur';
+   turns.forEach(item=>{
+    const card=document.createElement('article');card.className='collab-turn '+(item.status==='gagal'?'failed':'');
+    const head=document.createElement('div');head.className='collab-turn-head';
+    const title=document.createElement('strong');title.textContent=(item.nama||'AI')+' · Putaran '+(item.ronde||'?');
+    const vote=document.createElement('span');vote.className='collab-vote '+(item.vote==='agree'?'agree':item.status==='gagal'?'failed':'');
+    vote.textContent=item.status==='gagal'?'GUGUR':item.vote==='agree'?'SETUJU':item.vote==='revise'?'REVISI':item.vote==='disagree'?'TIDAK SETUJU':'RESPONS';
+    head.append(title,vote);
     const text=document.createElement('p');text.textContent=item.teks||'';text.style.whiteSpace='pre-wrap';
-    body.append(title,text);card.append(body);panel.append(card);
+    card.append(head,text);panel.append(card);
    });
-   if(data.sintesis){
-    const card=document.createElement('article');card.className='card';
-    const title=document.createElement('strong');title.textContent='Sintesis akhir';
-    const text=document.createElement('p');text.textContent=data.sintesis;text.style.whiteSpace='pre-wrap';
-    card.append(title,text);panel.append(card);
-   }
+   if(!turns.length)panel.innerHTML='<div class="empty">Menunggu respons pertama dari tim AI…</div>';
+   const synthesis=$('debate-synthesis');synthesis.replaceChildren();
+   if(data.sintesis){const text=document.createElement('div');text.className='collab-synthesis-text';text.textContent=data.sintesis;synthesis.append(text)}
+   else synthesis.innerHTML='<div class="empty">'+(live?'Kesimpulan disusun setelah proses analisis dan voting.':'Belum ada kesimpulan.')+'</div>';
    if(!live){
     if(debatePoll){clearInterval(debatePoll);debatePoll=null}
-    $('debate-start').disabled=false;$('debate-stop').hidden=true;
+    $('debate-start').disabled=false;$('debate-stop').hidden=true;$('debate-pause').hidden=true;
     await loadDebate();
    }
   }catch(error){
-   $('debate-status').textContent='Tidak dapat memuat status debat: '+error.message;
+   $('debate-status').textContent='Tidak dapat memuat sesi: '+error.message;
    if(debatePoll){clearInterval(debatePoll);debatePoll=null}
-   $('debate-stop').hidden=true;$('debate-start').disabled=false;
+   $('debate-stop').hidden=true;$('debate-pause').hidden=true;$('debate-start').disabled=false;
   }
  };
  await refresh();
- if(['jalan','menghentikan'].includes(($('debate-status').textContent||'').toLowerCase().split(' · ')[0])){}
- if(debatePoll===null&&activeDebateId===id&&$('debate-start').disabled)debatePoll=setInterval(refresh,2000);
+ if(['jalan','jeda','menghentikan'].includes((await api('/api/debat/status/?id='+encodeURIComponent(id)).then(r=>r.json()).catch(()=>({status:'gagal'}))).status)){
+  if(debatePoll===null&&activeDebateId===id)debatePoll=setInterval(refresh,1800);
+ }
 }
 $('debate-history-clear').onclick=async()=>{
  if(!confirm('Sembunyikan SEMUA riwayat debat dari daftar? Data debat, transkrip SQLite, dan seluruh pengetahuan hasil pembelajaran tetap disimpan.'))return;
@@ -1584,27 +1603,59 @@ $('debate-history-clear').onclick=async()=>{
 };
 $('debate-start').onclick=async()=>{
  const participants=[...$('debate-models').querySelectorAll('input:checked')].map(x=>x.value);
- const button=$('debate-start');button.disabled=true;
- $('debate-status').textContent='Memvalidasi model dan memulai sesi…';$('debate-live').replaceChildren();
+ const button=$('debate-start');
+ if(participants.length<2){$('debate-status').textContent='Pilih minimal dua model AI.';return}
+ if(participants.length>8){$('debate-status').textContent='Maksimal delapan model AI per sesi.';return}
+ button.disabled=true;$('debate-status').textContent='Menyiapkan tim agen dan memulai misi…';
+ $('debate-live').replaceChildren();$('debate-synthesis').innerHTML='<div class="empty">Kesimpulan akan disusun setelah analisis dan voting.</div>';
  try{
   const data=await json('/api/debat/mulai/',{
    topik:$('debate-topic').value,peserta:participants,ronde:$('debate-rounds').value
   });
-  $('debate-status').textContent='Sesi debat dibuat · ID '+data.id;
+  $('debate-status').textContent='Misi kolaborasi dimulai · '+data.id;
   await pollDebate(data.id);
- }catch(error){$('debate-status').textContent='Tidak dapat memulai debat: '+error.message;button.disabled=false}
+ }catch(error){$('debate-status').textContent='Tidak dapat memulai kolaborasi: '+error.message;button.disabled=false}
+};
+$('debate-pause').onclick=async()=>{
+ if(!activeDebateId)return;
+ const paused=$('debate-pause').textContent.includes('Lanjutkan');
+ const button=$('debate-pause');button.disabled=true;
+ try{
+  const result=await json(paused?'/api/debat/lanjutkan/':'/api/debat/jeda/',{id:activeDebateId});
+  $('debate-status').textContent=result.detail||'Status kolaborasi diperbarui.';
+  button.textContent=paused?'Ⅱ Jeda':'▶ Lanjutkan';
+ }catch(error){$('debate-status').textContent='Kontrol jeda gagal: '+error.message}
+ finally{button.disabled=false}
 };
 $('debate-stop').onclick=async()=>{
  if(!activeDebateId)return;
- const button=$('debate-stop');button.disabled=true;button.textContent='⏳ Mengirim perintah berhenti…';
+ const button=$('debate-stop');button.disabled=true;button.textContent='⏳ Menghentikan…';
  try{
   const result=await json('/api/debat/hentikan/',{id:activeDebateId});
-  $('debate-status').textContent=result.detail||'Permintaan berhenti diterima.';
+  $('debate-status').textContent=result.detail||'Perintah stop diterima.';
  }catch(error){
-  $('debate-status').textContent='Gagal meminta penghentian: '+error.message;
-  button.disabled=false;button.textContent='■ Berhenti debat';
+  $('debate-status').textContent='Gagal menghentikan sesi: '+error.message;
+  button.disabled=false;button.textContent='■ Stop';
  }
 };
+$('debate-reset').onclick=async()=>{
+ const id=activeDebateId;
+ if(id&&$('debate-start').disabled){
+  try{await json('/api/debat/hentikan/',{id})}catch(error){}
+ }
+ if(debatePoll){clearInterval(debatePoll);debatePoll=null}
+ activeDebateId=null;
+ $('debate-topic').value='';
+ $('debate-models').querySelectorAll('input').forEach(x=>{x.checked=false;x.disabled=false});
+ $('debate-rounds').value='consensus';
+ $('debate-live').innerHTML='<div class="empty">Sesi baru siap. Pilih model dan tulis masalah berikutnya.</div>';
+ $('debate-synthesis').innerHTML='<div class="empty">Kesimpulan sesi baru akan muncul di sini.</div>';
+ $('debate-agent-count').textContent='0 respons';
+ $('debate-status').textContent='Workspace direset. Riwayat sesi sebelumnya tetap tersimpan.';
+ $('debate-progress-bar').style.width='0%';
+ $('debate-start').disabled=false;$('debate-pause').hidden=true;$('debate-stop').hidden=true;
+};
+$('debate-model-refresh').onclick=loadDebate;
 $('terminal-run').onclick=async()=>{try{const d=await json('/api/cli/',{perintah:$('terminal-command').value});$('terminal-output').textContent=JSON.stringify(d,null,2)}catch(e){$('terminal-output').textContent='Perintah ditolak/gagal: '+e.message}};
 function renderTtsVoiceOptions(){
  const lang=$('tts-language').value||'id',select=$('tts-voice');
