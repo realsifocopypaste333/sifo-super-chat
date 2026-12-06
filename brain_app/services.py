@@ -580,57 +580,150 @@ def belajar_dari_interaksi(pertanyaan, jawaban_ai, konteks_baru=""):
 
 
 def pulihkan_sqlite_dari_git_snapshot(snapshot_path=None):
-    """Restore all SQLite data from a committed snapshot; caller must authorize it."""
-    snapshot = Path(snapshot_path or (Path(CORE_BRAIN_REPO) / "brain.sqlite3")).resolve()
+    """Restore SQLite from the verified 7z snapshot committed in the core-brain Git repo.
+
+    Legacy uncompressed snapshots remain readable. The current database is
+    preserved before replacement; the extracted archive is never trusted until
+    both its hashes and SQLite integrity have been checked.
+    """
+    repo = Path(CORE_BRAIN_REPO)
+    if snapshot_path is None:
+        compressed = repo / "brain.sqlite3.7z"
+        legacy = repo / "brain.sqlite3"
+        snapshot = compressed if compressed.is_file() else legacy
+    else:
+        snapshot = Path(snapshot_path).resolve()
     if not snapshot.is_file():
-        raise FileNotFoundError(f"Snapshot tidak ditemukan: {snapshot}")
+        raise FileNotFoundError(f"Snapshot Git tidak ditemukan: {snapshot}")
+
     manifest_path = snapshot.parent / "snapshot-manifest.json"
+    manifest = {}
     if manifest_path.is_file():
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-            expected_hash = manifest.get("snapshot", {}).get("sha256")
-            if expected_hash:
-                digest = hashlib.sha256()
-                with snapshot.open("rb") as stream:
-                    for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                        digest.update(chunk)
-                if digest.hexdigest() != expected_hash:
-                    raise RuntimeError("SHA-256 snapshot tidak cocok; restore dibatalkan.")
-        except (OSError, json.JSONDecodeError, AttributeError) as exc:
+        except (OSError, json.JSONDecodeError) as exc:
             raise RuntimeError(f"Manifest snapshot tidak valid: {exc}") from exc
-    # Preserve the current database before any destructive restore.
-    backup_path = Path(DB_PATH + ".pre-restore-" + __import__("time").strftime("%Y%m%d-%H%M%S"))
-    if os.path.isfile(DB_PATH):
-        current = sqlite3.connect(DB_PATH, timeout=30)
-        try:
-            current.enable_load_extension(True)
-            sqlite_vec.load(current)
-            current.enable_load_extension(False)
-            with sqlite3.connect(str(backup_path)) as backup:
-                current.backup(backup)
-        finally:
-            current.close()
+    metadata = manifest.get("snapshot", {}) if isinstance(manifest, dict) else {}
 
-    source = sqlite3.connect(f"file:{snapshot}?mode=ro", uri=True, timeout=30)
-    source.enable_load_extension(True)
-    sqlite_vec.load(source)
-    source.enable_load_extension(False)
-    os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
-    target = sqlite3.connect(DB_PATH, timeout=30)
-    target.execute("PRAGMA busy_timeout=30000")
-    target.enable_load_extension(True)
-    sqlite_vec.load(target)
-    target.enable_load_extension(False)
+    temp_context = tempfile.TemporaryDirectory(prefix="sifo-restore-")
     try:
-        source.backup(target)
-        result = target.execute("PRAGMA integrity_check").fetchone()[0]
-        if result != "ok":
-            raise RuntimeError(f"Database hasil pemulihan tidak valid: {result}")
+        source_path = snapshot
+        if snapshot.suffix.lower() == ".7z":
+            import shutil
+            seven_zip = shutil.which("7zz") or shutil.which("7z")
+            if not seven_zip:
+                raise RuntimeError("7-Zip tidak tersedia; pasang dengan: sudo apt install 7zip")
+            expected_archive_hash = metadata.get("sha256")
+            if expected_archive_hash and _sha256_file_for_restore(snapshot) != expected_archive_hash:
+                raise RuntimeError("SHA-256 arsip 7z tidak cocok; restore dibatalkan.")
+            tested = subprocess.run(
+                [seven_zip, "t", str(snapshot)], text=True, capture_output=True, timeout=600
+            )
+            if tested.returncode:
+                detail = (tested.stderr or tested.stdout or "archive test failed").strip()
+                raise RuntimeError(f"Arsip snapshot 7z rusak: {detail}")
+            extract_dir = Path(temp_context.name)
+            extracted = subprocess.run(
+                [seven_zip, "x", "-y", f"-o{extract_dir}", str(snapshot), "brain.sqlite3"],
+                text=True, capture_output=True, timeout=600,
+            )
+            if extracted.returncode:
+                detail = (extracted.stderr or extracted.stdout or "extract failed").strip()
+                raise RuntimeError(f"Gagal mengekstrak snapshot 7z: {detail}")
+            source_path = extract_dir / "brain.sqlite3"
+            if not source_path.is_file():
+                raise RuntimeError("Arsip 7z tidak berisi brain.sqlite3.")
+            expected_sqlite_hash = metadata.get("sqlite_sha256")
+            if expected_sqlite_hash and _sha256_file_for_restore(source_path) != expected_sqlite_hash:
+                raise RuntimeError("SHA-256 SQLite hasil ekstraksi tidak cocok; restore dibatalkan.")
+        else:
+            expected_hash = metadata.get("sqlite_sha256") or metadata.get("sha256")
+            if expected_hash and _sha256_file_for_restore(snapshot) != expected_hash:
+                raise RuntimeError("SHA-256 snapshot SQLite tidak cocok; restore dibatalkan.")
+
+        # Validate the extracted/source database before touching the live DB.
+        source = sqlite3.connect(f"file:{source_path}?mode=ro", uri=True, timeout=30)
+        try:
+            source.enable_load_extension(True)
+            sqlite_vec.load(source)
+            source.enable_load_extension(False)
+            integrity = source.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                raise RuntimeError(f"Snapshot SQLite tidak valid: {integrity}")
+        finally:
+            source.close()
+
+        # Preserve the current database with SQLite's online backup API where
+        # possible. If the live file is already damaged, retain a byte-for-byte
+        # forensic copy instead of blocking recovery.
+        backup_path = Path(DB_PATH + ".pre-restore-" + __import__("time").strftime("%Y%m%d-%H%M%S"))
+        if os.path.isfile(DB_PATH):
+            try:
+                current = sqlite3.connect(DB_PATH, timeout=30)
+                try:
+                    current.enable_load_extension(True)
+                    sqlite_vec.load(current)
+                    current.enable_load_extension(False)
+                    with sqlite3.connect(str(backup_path)) as backup:
+                        current.backup(backup)
+                finally:
+                    current.close()
+            except Exception:
+                try:
+                    if backup_path.exists():
+                        backup_path.unlink()
+                    import shutil
+                    shutil.copy2(DB_PATH, backup_path)
+                except OSError:
+                    pass
+
+        # Build and validate a replacement beside the live DB, then atomically
+        # swap it into place. This avoids partially overwriting a damaged file.
+        os.makedirs(os.path.dirname(DB_PATH), exist_ok=True)
+        fd, replacement_path = tempfile.mkstemp(prefix=".sifo-restored-", dir=os.path.dirname(DB_PATH))
+        os.close(fd)
+        try:
+            with sqlite3.connect(f"file:{source_path}?mode=ro", uri=True, timeout=30) as source:
+                source.enable_load_extension(True)
+                sqlite_vec.load(source)
+                source.enable_load_extension(False)
+                with sqlite3.connect(replacement_path, timeout=30) as target:
+                    target.enable_load_extension(True)
+                    sqlite_vec.load(target)
+                    target.enable_load_extension(False)
+                    source.backup(target)
+                    result = target.execute("PRAGMA integrity_check").fetchone()[0]
+                    if result != "ok":
+                        raise RuntimeError(f"Database hasil pemulihan tidak valid: {result}")
+            os.replace(replacement_path, DB_PATH)
+            for suffix in ("-wal", "-shm"):
+                try:
+                    os.unlink(DB_PATH + suffix)
+                except FileNotFoundError:
+                    pass
+        except Exception:
+            try:
+                os.unlink(replacement_path)
+            except OSError:
+                pass
+            raise
+        return {
+            "ok": True,
+            "snapshot": str(snapshot),
+            "snapshot_format": metadata.get("format", "legacy-sqlite"),
+            "integrity_check": "ok",
+            "pre_restore_backup": str(backup_path) if backup_path.exists() else None,
+        }
     finally:
-        target.close()
-        source.close()
-    return {"ok": True, "snapshot": str(snapshot), "integrity_check": "ok",
-            "pre_restore_backup": str(backup_path) if backup_path.exists() else None}
+        temp_context.cleanup()
+
+
+def _sha256_file_for_restore(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def rebuild_search_indexes(rebuild_vectors=True):
