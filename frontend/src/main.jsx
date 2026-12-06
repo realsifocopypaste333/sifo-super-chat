@@ -189,8 +189,9 @@ function Scene({prefs}) {
   return <div className="scene-layer" ref={host} aria-hidden="true"/>;
 }
 function App(){
-  const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[customWidth,setCustomWidth]=useState(470),[sidebar,setSidebar]=useState(true),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
+  const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[topbarHeight,setTopbarHeight]=useState(()=>{try{return Math.max(44,Math.min(140,Number(localStorage.getItem("sifo-topbar-height"))||66))}catch{return 66}}),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
   const frame=useRef(null);
+  useEffect(()=>{try{localStorage.setItem("sifo-topbar-height",String(topbarHeight))}catch{}document.documentElement.style.setProperty("--topbar-height",topbarHeight+"px")},[topbarHeight]);
   useEffect(()=>{localStorage.setItem("sifo-neural-prefs",JSON.stringify(prefs));document.documentElement.dataset.theme=prefs.themeMode||"dark";document.documentElement.dataset.uiStyle=prefs.uiStyle||"minimal";document.documentElement.lang=prefs.language==="en"?"en":"id";document.documentElement.style.setProperty("--neon",prefs.accent);document.documentElement.style.setProperty("--ui-bg",prefs.themeBg||"#080b16");document.documentElement.style.setProperty("--ui-surface",prefs.themeSurface||"#0c1323");document.documentElement.style.setProperty("--ui-surface-2",prefs.themeSurface2||"#101b2f");document.documentElement.style.setProperty("--ui-text",prefs.themeText||"#eafaff");document.documentElement.style.setProperty("--ui-muted",prefs.themeMuted||"#8ba5bd");document.documentElement.style.setProperty("--pink",prefs.secondary);document.documentElement.style.setProperty("--glow",String(prefs.glow/100));document.documentElement.style.setProperty("--sidebar-size",prefs.sidebar+"px");document.documentElement.style.setProperty("--font-size",prefs.font+"px");},[prefs]);
   const update=(key,value)=>setPrefs(p=>({...p,[key]:value}));
   const available=useMemo(()=>prefs.order.map(id=>NAV.find(n=>n.id===id)).filter(Boolean).filter(n=>!prefs.hidden.includes(n.id)),[prefs.order,prefs.hidden]);
@@ -319,86 +320,6 @@ function App(){
 
     `;
     doc.getElementById("sifo-neural-skin")?.remove();doc.head.appendChild(css);
-    // One delegated resize system for every legacy panel. Handles are installed
-    // whenever Django renders/re-renders a panel, not only during the first iframe load.
-    const installResizeHandles=()=>{
-      const history=doc.getElementById("chat-history");
-      if(history&&!doc.getElementById("sifo-history-resizer")){
-        const handle=doc.createElement("div");
-        handle.id="sifo-history-resizer";
-        handle.setAttribute("role","separator");
-        handle.setAttribute("aria-orientation","vertical");
-        handle.setAttribute("aria-label","Ubah lebar kolom riwayat chat");
-        handle.title="Seret untuk mengubah lebar kolom riwayat chat";
-        doc.body.appendChild(handle);
-      }
-      const subtitle=doc.querySelector("#page-chat .subtitle-panel");
-      if(subtitle&&!subtitle.querySelector(".sifo-subtitle-resizer")){
-        if(getComputedStyle(subtitle).position==="static")subtitle.style.position="relative";
-        const grip=doc.createElement("div");
-        grip.className="sifo-subtitle-resizer";
-        grip.setAttribute("role","separator");
-        grip.setAttribute("aria-orientation","vertical");
-        grip.setAttribute("aria-label","Ubah lebar panel TTS");
-        grip.title="Seret garis kiri untuk mengubah lebar panel TTS";
-        subtitle.appendChild(grip);
-      }
-    };
-    installResizeHandles();
-    if(!doc.body.dataset.sifoResizeObserver){
-      doc.body.dataset.sifoResizeObserver="1";
-      const observer=new MutationObserver(()=>installResizeHandles());
-      observer.observe(doc.body,{childList:true,subtree:true});
-      doc.defaultView.addEventListener("pagehide",()=>observer.disconnect(),{once:true});
-    }
-    if(!doc.body.dataset.sifoUnifiedResize){
-      doc.body.dataset.sifoUnifiedResize="1";
-      let mode=null,pointerId=null;
-      const begin=e=>{
-        if(e.button!==0&&e.pointerType!=="touch")return;
-        const target=e.target.closest?.("#sifo-history-resizer,.sifo-subtitle-resizer");
-        if(!target)return;
-        mode=target.id==="sifo-history-resizer"?"history":"subtitle";
-        pointerId=e.pointerId;
-        target.dataset.resizing="true";
-        doc.body.classList.add("sifo-resizing");
-        try{target.setPointerCapture(e.pointerId)}catch{}
-        e.preventDefault();
-      };
-      const move=e=>{
-        if(!mode||(pointerId!==null&&e.pointerId!==pointerId))return;
-        if(mode==="history"){
-          const width=Math.max(110,Math.min(460,Math.round(doc.defaultView.innerWidth-e.clientX)));
-          doc.documentElement.style.setProperty("--sifo-history-width",width+"px");
-          try{doc.defaultView.localStorage.setItem("sifo-history-width",String(width))}catch{}
-        }else{
-          const panel=doc.querySelector("#page-chat .subtitle-panel");
-          const layout=panel?.parentElement;
-          if(!panel||!layout)return;
-          const bounds=layout.getBoundingClientRect();
-          const width=Math.max(220,Math.min(bounds.width,Math.round(bounds.right-e.clientX)));
-          doc.documentElement.style.setProperty("--sifo-subtitle-width",width+"px");
-          try{doc.defaultView.localStorage.setItem("sifo-subtitle-width",String(width))}catch{}
-        }
-        e.preventDefault();
-      };
-      const stop=()=>{
-        if(!mode)return;
-        doc.querySelectorAll("#sifo-history-resizer,.sifo-subtitle-resizer").forEach(el=>delete el.dataset.resizing);
-        mode=null;pointerId=null;doc.body.classList.remove("sifo-resizing");
-      };
-      try{
-        const historyWidth=Number(doc.defaultView.localStorage.getItem("sifo-history-width"));
-        const subtitleWidth=Number(doc.defaultView.localStorage.getItem("sifo-subtitle-width"));
-        if(historyWidth>0)doc.documentElement.style.setProperty("--sifo-history-width",Math.max(110,Math.min(460,historyWidth))+"px");
-        if(subtitleWidth>0)doc.documentElement.style.setProperty("--sifo-subtitle-width",Math.max(220,subtitleWidth)+"px");
-      }catch{}
-      doc.addEventListener("pointerdown",begin,true);
-      doc.addEventListener("pointermove",move,true);
-      doc.addEventListener("pointerup",stop,true);
-      doc.addEventListener("pointercancel",stop,true);
-      doc.defaultView.addEventListener("blur",stop);
-    }
     const oldNav=doc.querySelectorAll("[data-page]");oldNav.forEach(el=>{if(el.dataset.page===active)el.click()});
     if(!doc.body.dataset.neuralBound){doc.body.dataset.neuralBound="1";doc.addEventListener("click",e=>{const nav=e.target.closest("[data-page]");if(nav)setActive(nav.dataset.page);});}
   },[prefs,active]);
@@ -422,6 +343,15 @@ function App(){
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
       <div className="top-actions"><div className="language-switch" role="group" aria-label="Language / Bahasa" title="Ganti bahasa antarmuka"><button type="button" className={"language-switch-btn "+((prefs.language||"id")==="id"?"active":"")} aria-pressed={(prefs.language||"id")==="id"} onClick={()=>update("language","id")}>🇮🇩 ID</button><button type="button" className={"language-switch-btn "+(prefs.language==="en"?"active":"")} aria-pressed={prefs.language==="en"} onClick={()=>update("language","en")}>🇬🇧 EN</button></div><span className="clock-label">LOCAL AI CORE</span><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
     </header>
+    <div
+      className="topbar-resizer" role="separator" aria-orientation="horizontal"
+      aria-label="Ubah tinggi kolom atas" aria-valuemin={44} aria-valuemax={140} aria-valuenow={topbarHeight}
+      title="Seret ke atas atau bawah untuk mengubah tinggi kolom atas"
+      onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.dataset.dragging="true";}}
+      onPointerMove={e=>{if(e.currentTarget.dataset.dragging!=="true")return;setTopbarHeight(Math.max(44,Math.min(140,Math.round(e.clientY))));}}
+      onPointerUp={e=>{delete e.currentTarget.dataset.dragging;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}}
+      onPointerCancel={e=>{delete e.currentTarget.dataset.dragging;}}
+    />
     <div className={"body-grid "+(!sidebar?"sidebar-collapsed":"")}>
       <aside className={"sidebar "+(sidebar?"":"collapsed")}>
         <div className="side-caption">NAVIGATION MATRIX <span>01</span></div>
@@ -430,25 +360,20 @@ function App(){
       </aside>
       <div
         className={"outer-sidebar-resizer "+(!sidebar?"is-disabled":"")}
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Ubah lebar sidebar"
-        aria-valuemin={110}
-        aria-valuemax={420}
-        aria-valuenow={prefs.sidebar}
-        title="Seret untuk mengubah lebar menu kiri"
-        onPointerDown={e=>{if(!sidebar)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.dataset.resizing="true";}}
-        onPointerMove={e=>{if(e.currentTarget.dataset.resizing!=="true"||!e.buttons)return;const bounds=e.currentTarget.parentElement.getBoundingClientRect();update("sidebar",Math.max(110,Math.min(420,Math.round(e.clientX-bounds.left))));}}
-        onPointerUp={e=>{e.currentTarget.dataset.resizing="false";if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}}
-        onPointerCancel={e=>{e.currentTarget.dataset.resizing="false";}}
-        onLostPointerCapture={e=>{e.currentTarget.dataset.resizing="false";}}
+        role="separator" aria-orientation="vertical" aria-label="Ubah lebar kolom kiri"
+        aria-valuemin={110} aria-valuemax={420} aria-valuenow={prefs.sidebar}
+        title="Seret ke kiri atau kanan untuk mengubah lebar kolom kiri"
+        onPointerDown={e=>{if(!sidebar)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.dataset.dragging="true";}}
+        onPointerMove={e=>{if(e.currentTarget.dataset.dragging!=="true")return;const rect=e.currentTarget.parentElement.getBoundingClientRect();update("sidebar",Math.max(110,Math.min(420,Math.round(e.clientX-rect.left))));}}
+        onPointerUp={e=>{delete e.currentTarget.dataset.dragging;if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}}
+        onPointerCancel={e=>{delete e.currentTarget.dataset.dragging;}}
       />
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
         <div className="legacy-frame-wrap"><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
         {!legacyReady&&<div className="loading-cover"><div className="loader-orb"/><b>BOOTING NEURAL CORE</b><small>CONNECTING TO LOCAL AI SERVICES</small></div>}
       </main>
     </div>
-    {customOpen&&<div className="custom-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCustomOpen(false)}}><section className="custom-panel" style={{"--custom-panel-width":customWidth+"px"}}><div className="custom-panel-resizer" role="separator" aria-orientation="vertical" aria-label="Ubah lebar panel pengaturan" title="Seret untuk mengubah lebar panel pengaturan" onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.dataset.resizing="true";}} onPointerMove={e=>{if(e.currentTarget.dataset.resizing!=="true")return;setCustomWidth(Math.max(300,Math.min(900,Math.round(window.innerWidth-e.clientX))));}} onPointerUp={e=>{e.currentTarget.dataset.resizing="false";if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}} onPointerCancel={e=>{e.currentTarget.dataset.resizing="false";}}/>
+    {customOpen&&<div className="custom-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCustomOpen(false)}}><section className="custom-panel">
       <div className="custom-head"><div><span className="overline">PERSONALIZATION ENGINE</span><h2>Customize your universe</h2><p>Atur hampir seluruh tampilan workspace.</p></div><button className="close" onClick={()=>setCustomOpen(false)}>×</button></div>
       <div className="custom-section"><h3>BAHASA ANTARMUKA / UI LANGUAGE</h3><label className="switch-row">Bahasa antarmuka<select value={prefs.language||"id"} onChange={e=>update("language",e.target.value)}><option value="id">🇮🇩 Bahasa Indonesia</option><option value="en">🇬🇧 English</option></select></label><p className="palette-caption">Pilihan ini mengubah bahasa Web UI. Bahasa suara TTS diatur terpisah.</p></div>
       <div className="preset-grid">{Object.entries(PRESETS).map(([id,p])=><button key={id} onClick={()=>applyPreset(id)} className={"preset "+(prefs.layout===id?"selected":"")}><span style={{background:p.accent,boxShadow:"0 0 15px "+p.accent}}/><b>{p.label}</b></button>)}</div>
