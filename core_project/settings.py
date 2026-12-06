@@ -60,7 +60,7 @@ def _persistent_secret_key(base_dir=BASE_DIR):
         return winner
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            stream.write(key + "\\n")
+            stream.write(key + "\n")
             stream.flush()
             os.fsync(stream.fileno())
     except Exception:
