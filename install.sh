@@ -159,7 +159,7 @@ fix_existing_hermes_bridge_unit() {
   unit_file="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
   execstart="$($SUDO systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
   if [[ -z "$unit_file" || ! "$unit_file" = /etc/systemd/system/* || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8787"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
-    info "LAN Bridge bukan unit socat SIFO 8888->8787/legacy 8787 yang dikenali; tidak diubah." "LAN Bridge is not the recognized SIFO socat 8888->8787/legacy 8787 unit; leaving it unchanged."
+    info "LAN Bridge bukan unit socat SIFO 8888->8787/legacy 8987 yang dikenali; tidak diubah." "LAN Bridge is not the recognized SIFO socat 8888->8787/legacy 8987 unit; leaving it unchanged."
     return 0
   fi
 
@@ -269,8 +269,7 @@ stop_system_unit() {
     printf '  [NOT ACTIVE]    system %s (before: %s)\n' "$unit" "$before"
   fi
   if [ "$unit" = "hermes-webui.service" ]; then
-    $SUDO systemctl disable "$unit" >/dev/null 2>&1 || true
-    printf '  [AUTOSTART OFF] system %s (unit file dipertahankan)\n' "$unit"
+    printf '  [AUTOSTART PRESERVED] system %s (status enablement tidak diubah)\n' "$unit"
   fi
   after="$(system_unit_state "$unit")"
   printf '  [AFTER]         system %s (%s)\n' "$unit" "$after"
@@ -297,8 +296,7 @@ stop_user_unit() {
     printf '  [NOT ACTIVE]    user %s (before: %s)\n' "$unit" "$before"
   fi
   if [ "$unit" = "hermes-webui.service" ]; then
-    run_user_systemctl disable "$unit" >/dev/null 2>&1 || true
-    printf '  [AUTOSTART OFF] user %s (unit file dipertahankan)\n' "$unit"
+    printf '  [AUTOSTART PRESERVED] user %s (status enablement tidak diubah)\n' "$unit"
   fi
   after="$(user_unit_state "$unit")"
   printf '  [AFTER]         user %s (%s)\n' "$unit" "$after"
@@ -307,13 +305,17 @@ stop_user_unit() {
     return 1
   fi
 }
+ sifo_modified_webui_healthy() {
+  command -v curl >/dev/null 2>&1 || return 1
+  curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:8787/health
+}
+
 wait_for_sifo_modified_webui_port() {
   local attempt
-  # The modified WebUI can take several seconds to bind after systemd start.
-  # Wait for its loopback listener before starting socat; do not start another
-  # WebUI process and do not treat unrelated Hermes services as the target.
-  for ((attempt=0; attempt<30; attempt++)); do
-    if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '127\.0\.0\.1:8787[[:space:]]|0\.0\.0\.0:8787[[:space:]]|\[::1\]:8787[[:space:]]|\[::\]:8787[[:space:]]|\*:8787[[:space:]]'; then
+  # A listening TCP socket is not enough; require the WebUI health endpoint.
+  for ((attempt=0; attempt<40; attempt++)); do
+    if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '127\.0\.0\.1:8787[[:space:]]|0\.0\.0\.0:8787[[:space:]]|\[::1\]:8787[[:space:]]|\[::\]:8787[[:space:]]|\*:8787[[:space:]]' \
+      && sifo_modified_webui_healthy; then
       return 0
     fi
     sleep 0.5
@@ -787,7 +789,7 @@ import ipaddress, os
 ipaddress.ip_network(os.environ["SIFO_LAN_CIDR"], strict=False)
 PYCIDR
   if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
-    LAN_TCP_PORTS=(7779 7780 11434 4000 8000 8787 8787 8888 49374)
+    LAN_TCP_PORTS=(7779 7780 11434 4000 8000 8787 8888 49374)
     for lan_port in "${LAN_TCP_PORTS[@]}"; do
       $SUDO ufw allow from "$LAN_CIDR" to any port "$lan_port" proto tcp
     done
@@ -1175,6 +1177,68 @@ if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
   fi
 fi
 
+# Preserve the native Hermes Dashboard Basic Auth signer across restarts.
+# This never disables auth or changes the existing username/password.
+ensure_hermes_dashboard_session_secret() {
+  local hermes_home="${HERMES_HOME:-$APP_HOME/.hermes}"
+  if ! run_as_app_user test -d "$hermes_home"; then return 0; fi
+  if ! run_as_app_user python3 - "$hermes_home" <<'PY'
+import pathlib, secrets, stat, sys
+home = pathlib.Path(sys.argv[1]).expanduser()
+env_path, config_path = home / ".env", home / "config.yaml"
+lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+env = {}
+for line in lines:
+    t = line.strip()
+    if t and not t.startswith("#") and "=" in t:
+        k, v = t.split("=", 1)
+        env[k.strip()] = v.strip().strip('"').strip("'")
+def valid(v):
+    v = (v or "").strip().strip('"').strip("'")
+    return len(v.encode()) >= 32 and not any(x in v for x in ("$(", "${"))
+config_secret, basic = "", False
+dashboard = basic_auth = False
+if config_path.exists():
+    for line in config_path.read_text(encoding="utf-8").splitlines():
+        raw = line.split("#", 1)[0].rstrip()
+        if not raw.strip() or ":" not in raw: continue
+        indent = len(raw) - len(raw.lstrip())
+        key, value = raw.strip().split(":", 1)
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if indent == 0:
+            dashboard, basic_auth = key == "dashboard", False
+        elif dashboard and indent == 2:
+            basic_auth = key == "basic_auth"
+        elif dashboard and basic_auth and indent >= 4:
+            if key in ("username", "password", "password_hash") and value: basic = True
+            if key == "secret" and value: config_secret = value
+basic = basic or (bool(env.get("HERMES_DASHBOARD_BASIC_AUTH_USERNAME")) and
+                  bool(env.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD") or env.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH")))
+if not basic:
+    print("Hermes Dashboard Basic Auth tidak dikonfigurasi; auth existing tidak diubah.")
+    raise SystemExit(0)
+current = env.get("HERMES_DASHBOARD_BASIC_AUTH_SECRET", "")
+if valid(current) or valid(config_secret):
+    print("Signing secret Hermes Dashboard sudah stabil; dipertahankan.")
+    raise SystemExit(0)
+secret = secrets.token_urlsafe(48)
+prefix = "HERMES_DASHBOARD_BASIC_AUTH_SECRET="
+out = [line for line in lines if not line.lstrip().startswith(prefix)]
+if out and out[-1].strip(): out.append("")
+out.extend(["# Stable signing key for Hermes Dashboard Basic Auth sessions (managed by SIFO).", prefix + secret])
+home.mkdir(parents=True, exist_ok=True)
+env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+env_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+print("Signing secret Hermes Dashboard dibuat; password dan metode autentikasi tetap.")
+PY
+  then
+    warning "Signing secret Hermes Dashboard gagal diverifikasi; file autentikasi tidak dihapus." "Hermes Dashboard signing secret could not be checked; auth files were not deleted."
+  fi
+}
+
+# Generate/preserve the native Dashboard signing key before Gateway restore.
+ensure_hermes_dashboard_session_secret
+
 # Restore previously active companion services other than the Bridge.
 # The Bridge has its own target-based startup below and is not tied to whether
 # the socat unit happened to be active before the installer ran.
@@ -1214,7 +1278,7 @@ if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
   BRIDGE_EXECSTART="$($SUDO systemctl show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
   if [[ "$BRIDGE_EXECSTART" != *"/usr/bin/socat"* || "$BRIDGE_EXECSTART" != *"TCP-LISTEN:8888"* || "$BRIDGE_EXECSTART" != *"TCP:127.0.0.1:8787"* ]]; then
     warning "Unit hermes-lan-bridge.service bukan konfigurasi SIFO 8888->8787; tidak dijalankan atau ditimpa." "hermes-lan-bridge.service is not the SIFO 8888->8787 configuration; it will not be started or overwritten."
-  elif $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
+  elif sifo_modified_webui_healthy; then
     if ! $SUDO systemctl is-active --quiet hermes-lan-bridge.service 2>/dev/null; then
       $SUDO systemctl start hermes-lan-bridge.service \
         || warning "socat LAN Bridge gagal dijalankan untuk SIFO WebUI modifan." "The socat LAN Bridge could not start for the modified SIFO WebUI."
