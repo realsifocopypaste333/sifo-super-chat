@@ -198,6 +198,10 @@ stop_system_unit() {
   else
     printf '  [NOT ACTIVE]    system %s (before: %s)\n' "$unit" "$before"
   fi
+  if [ "$unit" = "hermes-webui.service" ]; then
+    $SUDO systemctl disable "$unit" >/dev/null 2>&1 || true
+    printf '  [AUTOSTART OFF] system %s (unit file dipertahankan)\n' "$unit"
+  fi
   after="$(system_unit_state "$unit")"
   printf '  [AFTER]         system %s (%s)\n' "$unit" "$after"
   if [[ "$after" == *"/active/"* || "$after" == active/* ]]; then
@@ -221,6 +225,10 @@ stop_user_unit() {
     fi
   else
     printf '  [NOT ACTIVE]    user %s (before: %s)\n' "$unit" "$before"
+  fi
+  if [ "$unit" = "hermes-webui.service" ]; then
+    run_user_systemctl disable "$unit" >/dev/null 2>&1 || true
+    printf '  [AUTOSTART OFF] user %s (unit file dipertahankan)\n' "$unit"
   fi
   after="$(user_unit_state "$unit")"
   printf '  [AFTER]         user %s (%s)\n' "$unit" "$after"
