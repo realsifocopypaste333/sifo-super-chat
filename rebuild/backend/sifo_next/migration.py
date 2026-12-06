@@ -23,7 +23,7 @@ def _sha256(path: Path) -> str:
     return digest.hexdigest()
 
 
-def inventory(source_db: str | Path, vault_dir: str | Path) -> dict:
+def inventory(source_db: str | Path, vault_dir: str | Path, provider_key_file: str | Path | None = None) -> dict:
     db_path = Path(source_db).expanduser().resolve()
     vault = Path(vault_dir).expanduser().resolve()
     if not db_path.is_file():
@@ -50,7 +50,14 @@ def inventory(source_db: str | Path, vault_dir: str | Path) -> dict:
             rel = path.relative_to(vault).as_posix()
             files.append({"path": rel, "size": stat.st_size, "sha256": _sha256(path)})
             total_bytes += stat.st_size
+    key_info = {"present": False}
+    if provider_key_file:
+        key_path = Path(provider_key_file).expanduser()
+        if key_path.is_file() and not key_path.is_symlink():
+            key_info = {"present": True, "size": key_path.stat().st_size,
+                        "sha256": _sha256(key_path), "permissions": oct(key_path.stat().st_mode & 0o777)}
     return {
+        "provider_vault_key": key_info,
         "source_database": str(db_path), "database_size": db_path.stat().st_size,
         "database_sha256": _sha256(db_path), "sqlite_quick_check": quick_check,
         "tables": tables, "vault_directory": str(vault),
@@ -62,7 +69,7 @@ def inventory(source_db: str | Path, vault_dir: str | Path) -> dict:
 
 
 def create_backup(source_db: str | Path, vault_dir: str | Path,
-                  destination_dir: str | Path) -> dict:
+                  destination_dir: str | Path, provider_key_file: str | Path | None = None) -> dict:
     source = Path(source_db).expanduser().resolve()
     vault = Path(vault_dir).expanduser().resolve()
     destination = Path(destination_dir).expanduser().resolve()
@@ -72,8 +79,29 @@ def create_backup(source_db: str | Path, vault_dir: str | Path,
         raise ValueError("Direktori backup tidak boleh menimpa atau berada di dalam sumber.")
     if destination.exists():
         raise FileExistsError("Direktori backup sudah ada; pilih lokasi baru.")
-    destination.mkdir(parents=True)
+    destination.mkdir(parents=True, mode=0o700)
+    os.chmod(destination, 0o700)
+    key_path = Path(provider_key_file).expanduser() if provider_key_file else None
     try:
+        if key_path and key_path.exists():
+            if key_path.is_symlink() or not key_path.is_file():
+                raise ValueError("Provider vault key harus berupa file biasa, bukan symlink.")
+            key_copy = destination / "provider-vault.key"
+            key_copy.write_bytes(key_path.read_bytes())
+            os.chmod(key_copy, 0o600)
+        else:
+            check = sqlite3.connect("file:" + quote(str(source), safe="/") + "?mode=ro", uri=True)
+            try:
+                has_table = check.execute(
+                    "SELECT 1 FROM sqlite_master WHERE type='table' AND name='provider_profiles'"
+                ).fetchone()
+                has_secret = bool(has_table and check.execute(
+                    "SELECT 1 FROM provider_profiles WHERE length(api_key_encrypted)>0 LIMIT 1"
+                ).fetchone())
+            finally:
+                check.close()
+            if has_secret:
+                raise ValueError("Provider vault key diperlukan untuk backup karena database berisi credential terenkripsi.")
         source_uri = "file:" + quote(str(source), safe="/") + "?mode=ro"
         src = sqlite3.connect(source_uri, uri=True, timeout=30)
         dst = sqlite3.connect(destination / "legacy.sqlite3")
@@ -104,6 +132,10 @@ def create_backup(source_db: str | Path, vault_dir: str | Path,
             "vault_archive": archive_path.name,
             "vault_archive_sha256": _sha256(archive_path),
             "vault_files": archived,
+            "provider_vault_key": ({"file": "provider-vault.key",
+                "sha256": _sha256(destination / "provider-vault.key"),
+                "permissions": oct((destination / "provider-vault.key").stat().st_mode & 0o777)}
+                if (destination / "provider-vault.key").is_file() else {"present": False}),
             "source_modified": False,
             "migration_applied": False,
         }
