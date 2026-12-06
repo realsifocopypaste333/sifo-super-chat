@@ -39,6 +39,27 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertTrue(deleted["deleted"])
         self.assertEqual(providers.daftar_custom_profiles(), [])
 
+    def test_existing_custom_provider_key_is_imported_automatically(self):
+        env = {
+            "SIFO_CUSTOM_API_LABEL": "Existing OpenRouter",
+            "SIFO_CUSTOM_API_BASE_URL": "https://openrouter.ai/api/v1",
+            "SIFO_CUSTOM_API_MODEL": "meta-llama/llama-3.3-70b-instruct:free",
+            "SIFO_CUSTOM_API_MODELS": '["meta-llama/llama-3.3-70b-instruct:free"]',
+            "SIFO_CUSTOM_API_KEY": "sk-existing-secret",
+        }
+        with patch.dict("os.environ", env), patch.object(
+            providers, "konfig_aktif",
+            return_value=("custom_openai", "meta-llama/llama-3.3-70b-instruct:free"),
+        ):
+            profiles = providers.daftar_custom_profiles()
+        self.assertEqual(len(profiles), 1)
+        self.assertEqual(profiles[0]["label"], "Existing OpenRouter")
+        self.assertTrue(profiles[0]["active"])
+        self.assertEqual(profiles[0]["source"], "legacy_custom_provider")
+        self.assertTrue(profiles[0]["key_ada"])
+        self.assertNotIn("api_key", profiles[0])
+        self.assertNotIn("sk-existing-secret", repr(profiles))
+
     def test_invalid_profile_credentials_are_rejected(self):
         with self.assertRaises(ValueError):
             providers.tambah_custom_profile(
