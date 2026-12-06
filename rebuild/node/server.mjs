@@ -13,7 +13,7 @@ const publicPort=Number(process.env.SIFO_NEXT_PORT||8777);
 const bindHost=process.env.SIFO_NEXT_BIND_HOST||"127.0.0.1";
 const python=process.env.SIFO_NEXT_PYTHON||(fs.existsSync(path.join(root,".venv","bin","python"))?path.join(root,".venv","bin","python"):"python3");
 
-if(!fs.isFile?.(path.join(dist,"index.html"))&&!fs.existsSync(path.join(dist,"index.html"))){
+if(!fs.existsSync(path.join(dist,"index.html"))){
   console.error("[SIFO Next] Frontend dist tidak ditemukan. Build dan commit bundle offline terlebih dahulu.");
   process.exit(1);
 }
