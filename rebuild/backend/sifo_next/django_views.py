@@ -304,11 +304,11 @@ def chat(request):
                   for item in history[-30:] if item["role"] in {"user", "assistant"}]
         knowledge = _get_workbench().search_knowledge(owner, message.strip(), limit=5)
         if knowledge:
-            context = "\\n\\n".join(
-                f"Catatan: {item['title']}\\n{item['content']}" for item in knowledge
+            context = "\n\n".join(
+                f"Catatan: {item['title']}\n{item['content']}" for item in knowledge
             )
             prompt.append({"role": "system", "content":
-                           "Konteks Knowledge Base privat pengguna (gunakan hanya bila relevan; jangan mengarang):\\n" + context})
+                           "Konteks Knowledge Base privat pengguna (gunakan hanya bila relevan; jangan mengarang):\n" + context})
         prompt.append({"role": "user", "content": message.strip()})
         answer = _get_router().chat(provider_model, prompt)
         store.add_message(owner, str(conversation_id), "assistant", answer)
