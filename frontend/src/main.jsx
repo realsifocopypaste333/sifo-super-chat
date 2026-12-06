@@ -7,6 +7,22 @@ const NAV=[
  ["chat","Neural Chat","◈"],["collaborator","AI Collaborator","✧"],["overview","Command Center","▦"],["models","Model Matrix","⬡"],["custom","Custom AI API","◇"],["knowledge","Knowledge Graph","⌘"],["skills","Agent Skills","⌁"],["voice","Voice Studio","♫"],["files","Data Vault","▤"],["terminal","System Terminal","$"],["settings","Preferences","⚙"]
 ];
 
+const hslHex=(h,s,l)=>{
+  s/=100;l/=100;
+  const k=n=>(n+h/30)%12;
+  const a=s*Math.min(l,1-l);
+  const f=n=>Math.round(255*(l-a*Math.max(-1,Math.min(k(n)-3,Math.min(9-k(n),1)))));
+  return "#"+[f(0),f(8),f(4)].map(v=>v.toString(16).padStart(2,"0")).join("");
+};
+const CYBERPUNK_NAMES=["Neon Tokyo","Night City","Chrome Pulse","Synthwave","Quantum Pink","Toxic Circuit","Laser Rain","Holo District","Plasma Drive","Digital Dawn","Arcade Afterdark","Cyber Sakura","Electric Abyss","Ghost Protocol","Violet Grid","Neon Ronin"];
+const COLOR_PALETTE=Array.from({length:160},(_,i)=>{
+  const family=Math.floor(i/8),variant=i%8;
+  const hue=(family*18+(variant%4)*3.5)%360;
+  const accent=hslHex(hue,[94,100,88,96][variant%4],[52,58,48,64][Math.floor(variant/2)]);
+  const secondary=hslHex((hue+[148,172,205,132][variant%4])%360,[96,100,90,98][(variant+1)%4],[60,54,66,58][Math.floor(variant/2)]);
+  return {id:i+1,label:CYBERPUNK_NAMES[family%CYBERPUNK_NAMES.length]+" "+String(i+1).padStart(3,"0"),accent,secondary};
+});
+
 const THEME_BASES=[
   {name:"Cyberpunk Neon",mode:"dark",bg:"#080b16",surface:"#0c1323",surface2:"#101b2f",surface3:"#1b3150",text:"#eafaff",muted:"#8ba5bd",line:"#00e5ff",accent:"#00e5ff",secondary:"#ff2bd6"},
   {name:"Dracula",mode:"dark",bg:"#282a36",surface:"#343746",surface2:"#3d4052",surface3:"#44475a",text:"#f8f8f2",muted:"#a6accd",line:"#6272a4",accent:"#bd93f9",secondary:"#ff79c6"},
@@ -149,6 +165,7 @@ function App(){
     <div className="theme-filters"><input value={themeSearch} onChange={e=>setThemeSearch(e.target.value)} placeholder="Cari nama tema..." aria-label="Cari tema warna"/><select value={themeModeFilter} onChange={e=>setThemeModeFilter(e.target.value)}><option value="all">Semua mode</option><option value="dark">Dark</option><option value="light">Light</option></select><span>{filteredThemes.length} tema ditemukan</span></div>
     <div className="theme-grid">{filteredThemes.map(t=><button key={t.id} className={"theme-card "+(prefs.id===t.id?"selected":"")} onClick={()=>chooseTheme(t)} aria-pressed={prefs.id===t.id} style={{"--preview-bg":t.bg,"--preview-surface":t.surface,"--preview-accent":t.accent,"--preview-secondary":t.secondary,"--preview-text":t.text}}><span className="theme-preview"><i/><i/><i/></span><span className="theme-card-copy"><b>{t.name}</b><small>{t.mode==="dark"?"Dark":"Light"}</small></span>{prefs.id===t.id&&<span className="theme-check">✓</span>}</button>)}</div>
    </section>
+   <section className="theme-settings neon-palette-settings"><div className="theme-section-head"><div><h3>NEON ACCENT PALETTE · {COLOR_PALETTE.length} PILIHAN</h3><p>160 kombinasi warna neon tambahan. Ini mengganti aksen utama dan sekunder tanpa mengubah latar tema.</p></div></div><div className="neon-palette-grid">{COLOR_PALETTE.map(p=><button key={p.id} className={"neon-palette-card "+(prefs.accent===p.accent&&prefs.secondary===p.secondary?"selected":"")} title={p.label} aria-label={p.label} onClick={()=>setPrefs(v=>({...v,accent:p.accent,secondary:p.secondary}))}><span style={{background:"linear-gradient(135deg,"+p.accent+" 0 48%, "+p.secondary+" 52% 100%)"}}/><b>{p.label}</b></button>)}</div></section>
    <section className="theme-settings ui-style-settings"><div className="theme-section-head"><div><h3>GAYA ANTARMUKA · {UI_STYLE_OPTIONS.length} PILIHAN</h3><p>Gaya mengubah bentuk panel, sudut, bayangan, dan karakter tipografi tanpa mengganti palet warna.</p></div></div><div className="ui-style-grid">{UI_STYLE_OPTIONS.map(s=><button key={s.id} className={"ui-style-card "+(prefs.uiStyle===s.id?"selected":"")} onClick={()=>setPrefs(p=>({...p,uiStyle:s.id}))}><b>{s.label}</b><small>{s.desc}</small></button>)}</div></section>
   </Panel>;
  };
