@@ -6,6 +6,10 @@ from . import django_views as views
 urlpatterns = [
     path("session/", views.session_status, name="sifo_next_session"),
     path("providers/", views.providers, name="sifo_next_providers"),
+    path("provider-profiles/", views.provider_profiles, name="sifo_next_provider_profiles"),
+    path("provider-profiles/save/", views.provider_profile_save, name="sifo_next_provider_profile_save"),
+    path("provider-profiles/<str:provider_id>/test/", views.provider_profile_test, name="sifo_next_provider_profile_test"),
+    path("provider-profiles/<str:provider_id>/delete/", views.provider_profile_delete, name="sifo_next_provider_profile_delete"),
     path("models/", views.model_matrix_summary, name="sifo_next_models"),
     path("models/pull/", views.model_matrix_pull, name="sifo_next_model_pull"),
     path("models/delete/", views.model_matrix_delete, name="sifo_next_model_delete"),
