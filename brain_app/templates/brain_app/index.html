@@ -470,7 +470,28 @@ body{position:relative}
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <div class="subtitle-panel" id="subtitle-panel"><div class="tts-panel-resizer" id="tts-panel-resizer" role="separator" aria-orientation="horizontal" aria-label="Ubah tinggi panel Karaoke TTS" aria-valuemin="108" aria-valuemax="420" aria-valuenow="120" tabindex="0" title="Tarik batas atas untuk mengubah tinggi panel TTS"><span class="tts-panel-resizer-grip"></span></div><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
+ <section class="subtitle-panel" id="subtitle-panel" aria-label="Karaoke Text to Speech">
+  <div class="tts-resize-hit-zone" id="tts-panel-resize-handle" role="separator" aria-orientation="horizontal" aria-label="Ubah tinggi panel Karaoke TTS" aria-valuemin="112" aria-valuemax="520" aria-valuenow="156" tabindex="0" title="Tarik batas atas untuk mengubah tinggi panel TTS">
+   <span class="tts-resize-grip" aria-hidden="true"></span>
+  </div>
+  <div class="subtitle-head">
+   <div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div>
+   <span class="subtitle-live" id="subtitle-live-state">Ready</span>
+  </div>
+  <div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div>
+  <div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div>
+  <div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div>
+  <input id="subtitle-text" type="hidden" value="">
+  <div class="audio-controls">
+   <button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button>
+   <button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button>
+   <button class="btn" id="audio-stop" type="button" disabled>■ Stop</button>
+   <label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label>
+   <label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+   <label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label>
+   <span class="audio-time" id="audio-time">00:00 / 00:00</span>
+  </div>
+ </section>
 
 </div></section>
 <section class="page" id="page-overview">
