@@ -77,7 +77,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("90-sifo-backend.conf", source)
         self.assertIn("zz-sifo-vulkan.conf", source)
         self.assertIn("override.conf", source)
-        self.assertIn("zzzzzz-sifo-vulkan.conf", source)
+        self.assertIn("zzzzzzzz-sifo-vulkan.conf", source)
         self.assertLess(source.index("tar -czf"), source.index('rm -rf --one-file-system -- "$DIR"'))
 
     def test_system_shutdown_helper_is_allowlisted_and_escalates_stuck_units(self):
@@ -239,6 +239,8 @@ class InstallerSafetyTests(unittest.TestCase):
                 self.assertFalse(any("OLLAMA_ORIGINS=*" in line for line in override))
                 self.assertIn('Environment="OLLAMA_VULKAN=1"', override)
                 self.assertIn("UnsetEnvironment=OLLAMA_LLM_LIBRARY", override)
+                self.assertIn("UnsetEnvironment=OLLAMA_ORIGINS", override)
+                self.assertIn('Environment="OLLAMA_IGPU_ENABLE=1"', override)
                 self.assertIn('Environment="GGML_VK_VISIBLE_DEVICES="', override)
         self.assertTrue(profiles)
         self.assertTrue(all(item == profiles[0] for item in profiles[1:]))
@@ -252,9 +254,12 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_installer_forces_vulkan_and_grants_drm_access(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         required = [
+            'Environment="OLLAMA_HOST=127.0.0.1:11434"',
             'Environment="OLLAMA_VULKAN=1"',
-            'Environment="OLLAMA_LLM_LIBRARY=vulkan"',
-            'Environment="GGML_VK_VISIBLE_DEVICES=0"',
+            'Environment="OLLAMA_IGPU_ENABLE=1"',
+            'Environment="GGML_VK_VISIBLE_DEVICES="',
+            "UnsetEnvironment=OLLAMA_ORIGINS",
+            "UnsetEnvironment=OLLAMA_LLM_LIBRARY",
             'GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"',
         ]
         for item in required:
