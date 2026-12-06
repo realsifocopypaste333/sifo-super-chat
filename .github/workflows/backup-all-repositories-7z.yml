@@ -1,0 +1,62 @@
+name: GitHub Repositories 7z Backup
+
+on:
+  push:
+    branches:
+      - master
+  workflow_dispatch:
+  schedule:
+    - cron: "17 2 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - name: Install 7-Zip
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y 7zip
+
+      - name: Mirror all account repositories
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p backup-work
+          repos=(
+            sifo-e-library
+            sifo-cinema
+            sifo-player
+            sifo-player-binary
+            sifo-longclaw-shop
+            qtscrcpy-compiled-by-sifo
+            docker-full-os
+            sifo-super-chat
+          )
+          for repo in "${repos[@]}"; do
+            echo "Mirroring ${repo}..."
+            git clone --mirror "https://github.com/realsifocopypaste333/${repo}.git" "backup-work/${repo}.git"
+          done
+
+      - name: Create 7z archives and checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p backups
+          stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+          for repo in backup-work/*.git; do
+            name="$(basename "$repo" .git)"
+            7zz a -t7z -mx=7 "backups/${name}-${stamp}.7z" "$repo"
+          done
+          (cd backups && sha256sum *.7z > SHA256SUMS)
+
+      - name: Upload backup archives
+        uses: actions/upload-artifact@v4
+        with:
+          name: github-repositories-7z-backup-${{ github.run_id }}
+          path: backups/
+          if-no-files-found: error
+          retention-days: 90
