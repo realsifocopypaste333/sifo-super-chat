@@ -356,3 +356,11 @@
   .app-shell>.body-grid.sidebar-collapsed>.sidebar{display:none!important}
   .app-shell>.body-grid>.main-area{grid-column:1!important}
 }
+
+
+/* Keep language and utility controls anchored to the far right of the header. */
+.app-shell>.topbar{justify-content:flex-start!important}
+.app-shell>.topbar>.top-actions{margin-left:auto!important;margin-right:0!important;flex:0 0 auto!important;justify-content:flex-end!important}
+.app-shell>.topbar>.top-center{margin-left:auto!important;margin-right:0!important;flex:0 1 auto!important}
+.app-shell>.topbar>.top-actions>.language-switch{margin-left:0!important;flex:0 0 auto!important}
+@media(max-width:720px){.app-shell>.topbar>.top-actions{margin-left:auto!important;gap:4px!important}.app-shell>.topbar>.top-center{display:none!important}}
