@@ -3,7 +3,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from sifo_next.providers import ProviderConfig, ProviderError, ProviderRegistry
+from sifo_next.providers import ProviderConfig, ProviderError, ProviderRegistry, ProviderRouter
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -81,6 +81,19 @@ class ProviderTests(unittest.TestCase):
         registry = ProviderRegistry(ProviderConfig("ollama", self.base))
         with self.assertRaises(ValueError):
             registry.chat("model", [])
+
+    def test_router_selects_local_and_remote_providers_by_id(self):
+        router = ProviderRouter([
+            ProviderConfig("ollama", self.base),
+            ProviderConfig("custom_gateway", self.base + "/v1", "secret"),
+        ])
+        self.assertEqual(router.providers(), ["custom_gateway", "ollama"])
+        self.assertEqual(router.chat("ollama::tiny", [{"role": "user", "content": "hi"}]),
+                         "ollama response")
+        self.assertEqual(router.chat("custom_gateway::tiny", [{"role": "user", "content": "hi"}]),
+                         "mock response")
+        with self.assertRaises(ValueError):
+            router.chat("tiny", [{"role": "user", "content": "hi"}])
 
 
 if __name__ == "__main__":
