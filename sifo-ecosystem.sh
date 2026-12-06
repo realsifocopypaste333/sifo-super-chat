@@ -705,10 +705,22 @@ cmd_webui_restart() {
     say "STATUS AGENT / PROVIDER:"
     if webui_report_readiness; then
       say "OK: chat_ready=true; agent/provider siap."
-      return 0
     else
       say "WARN: WebUI hidup tetapi agent/provider belum siap. Koneksi chat dapat menampilkan 'Connection lost'."
     fi
+
+    # Repair the matching SIFO socat unit after the target is known healthy.
+    # Never start or rewrite an unrelated service named hermes-lan-bridge.
+    if has_sys_unit hermes-lan-bridge.service; then
+      local bridge_exec
+      bridge_exec="$(systemctl_root show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
+      if [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8787"* ]]; then
+        systemctl_root start hermes-lan-bridge.service || say "WARN: socat Bridge gagal start; jalankan sudo sifo-ecosystem bridge-fix."
+      else
+        say "WARN: Bridge unit bukan mapping SIFO 8888->8787; jalankan sudo sifo-ecosystem bridge-fix untuk unit legacy yang dikenali."
+      fi
+    fi
+    if webui_report_readiness >/dev/null 2>&1; then return 0; fi
   fi
   say "ERROR: port $WEBUI_PORT belum memberi health HTTP 200. Diagnosis service:"
   if has_user_unit hermes-webui.service; then
