@@ -97,7 +97,7 @@ function renderSettings(){return pageHead("APPLICATION SETTINGS","Settings","Pen
 async function loadProviders(){try{const d=await api("/providers/");state.providers=d.providers||[];return state.providers;}catch(e){state.providers=[];throw e;}}
 async function loadPage(page){
  try{
-  if(["chat","collaborator","providers"].includes(page)){await loadProviders();render();if(page==="providers")loadProviderPanel();if(page==="chat"){await loadSkills();render();loadHistory();}if(page==="collaborator")loadCollaboratorSessions();}
+  if(["chat","collaborator","providers"].includes(page)){await loadProviders();if(state.page!==page)return;render();if(page==="providers")loadProviderPanel();if(page==="chat"){await loadSkills();if(state.page!==page)return;render();loadHistory();}if(page==="collaborator")loadCollaboratorSessions();}
   if(page==="models")loadModels();
   if(page==="knowledge")loadKnowledge();
   if(page==="skills")loadSkills();
