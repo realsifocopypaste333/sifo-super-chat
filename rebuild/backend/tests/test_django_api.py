@@ -93,6 +93,11 @@ class DjangoApiTests(unittest.TestCase):
             }))
         self.assertEqual(response.status_code, 400)
 
+    def test_session_probe_reports_authenticated_user_for_node_gateway(self):
+        response = django_views.session_status(self.request("GET", "/api/next/session/"))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content), {"authenticated": True})
+
     def test_provider_endpoint_never_serializes_config_objects(self):
         with patch.object(django_views, "_get_router", return_value=FakeRouter()):
             response = django_views.providers(self.request("GET", "/api/next/providers/"))
