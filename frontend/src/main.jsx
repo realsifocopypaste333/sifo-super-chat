@@ -190,37 +190,45 @@ function Scene({prefs}) {
 }
 function App(){
   const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[topbarHeight,setTopbarHeight]=useState(()=>{try{return Math.max(44,Math.min(180,Number(localStorage.getItem("sifo-topbar-height"))||66))}catch{return 66}}),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
-  const frame=useRef(null),layoutDrag=useRef(null);
+  const frame=useRef(null),headerDrag=useRef(null),sidebarDrag=useRef(null);
   useEffect(()=>{
     try{localStorage.setItem("sifo-topbar-height",String(topbarHeight))}catch{}
     document.documentElement.style.setProperty("--topbar-height",topbarHeight+"px");
   },[topbarHeight]);
-  const applyLayoutPointerMove=e=>{
-    const d=layoutDrag.current;
-    if(!d||e.pointerId!==d.pointerId)return;
-    if(e.cancelable)e.preventDefault();
-    const value=Math.max(110,Math.min(520,Math.round(d.startValue+e.clientX-d.pointerStart)));
-    document.documentElement.style.setProperty("--sidebar-size",value+"px");
+  const startHeaderResize=e=>{
+    if(e.button!==0)return;
+    e.preventDefault();e.stopPropagation();
+    headerDrag.current={y:e.clientY,height:topbarHeight};
+    e.currentTarget.setPointerCapture(e.pointerId);
   };
-  const finishLayoutPointer=e=>{
-    const d=layoutDrag.current;
-    if(!d||(e&&e.pointerId!==d.pointerId))return;
-    layoutDrag.current=null;
-    window.removeEventListener("pointermove",applyLayoutPointerMove,true);
-    window.removeEventListener("pointerup",finishLayoutPointer,true);
-    window.removeEventListener("pointercancel",finishLayoutPointer,true);
-    const current=Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-size"))||d.startValue);
-    setPrefs(p=>({...p,sidebar:Math.max(110,Math.min(520,current))}));
+  const moveHeaderResize=e=>{
+    const drag=headerDrag.current;
+    if(!drag||!e.currentTarget.hasPointerCapture(e.pointerId))return;
+    e.preventDefault();
+    setTopbarHeight(Math.max(44,Math.min(180,Math.round(drag.height+e.clientY-drag.y))));
   };
-  const beginLayoutDrag=e=>{
-    if(e.button!==0||layoutDrag.current)return;
+  const stopHeaderResize=e=>{
+    if(!headerDrag.current)return;
+    headerDrag.current=null;
+    try{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}catch{}
+  };
+  const startSidebarResize=e=>{
+    if(e.button!==0||sidebarDrag.current)return;
     e.preventDefault();e.stopPropagation();
     const current=Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-size"))||prefs.sidebar);
-    layoutDrag.current={pointerId:e.pointerId,pointerStart:e.clientX,startValue:current};
-    try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
-    window.addEventListener("pointermove",applyLayoutPointerMove,{capture:true,passive:false});
-    window.addEventListener("pointerup",finishLayoutPointer,true);
-    window.addEventListener("pointercancel",finishLayoutPointer,true);
+    sidebarDrag.current={x:e.clientX,width:current};
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const moveSidebarResize=e=>{
+    const drag=sidebarDrag.current;
+    if(!drag||!e.currentTarget.hasPointerCapture(e.pointerId))return;
+    e.preventDefault();
+    setPrefs(p=>({...p,sidebar:Math.max(110,Math.min(520,Math.round(drag.width+e.clientX-drag.x)))}));
+  };
+  const stopSidebarResize=e=>{
+    if(!sidebarDrag.current)return;
+    sidebarDrag.current=null;
+    try{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}catch{}
   };
   useEffect(()=>{localStorage.setItem("sifo-neural-prefs",JSON.stringify(prefs));document.documentElement.dataset.theme=prefs.themeMode||"dark";document.documentElement.dataset.uiStyle=prefs.uiStyle||"minimal";document.documentElement.lang=prefs.language==="en"?"en":"id";document.documentElement.style.setProperty("--neon",prefs.accent);document.documentElement.style.setProperty("--ui-bg",prefs.themeBg||"#080b16");document.documentElement.style.setProperty("--ui-surface",prefs.themeSurface||"#0c1323");document.documentElement.style.setProperty("--ui-surface-2",prefs.themeSurface2||"#101b2f");document.documentElement.style.setProperty("--ui-text",prefs.themeText||"#eafaff");document.documentElement.style.setProperty("--ui-muted",prefs.themeMuted||"#8ba5bd");document.documentElement.style.setProperty("--pink",prefs.secondary);document.documentElement.style.setProperty("--glow",String(prefs.glow/100));document.documentElement.style.setProperty("--sidebar-size",prefs.sidebar+"px");document.documentElement.style.setProperty("--font-size",prefs.font+"px");},[prefs]);
   const update=(key,value)=>setPrefs(p=>({...p,[key]:value}));
@@ -370,7 +378,7 @@ function App(){
       <div className="brand" aria-label="SIFO"><div className="brand-logo">S</div><div className="brand-wordmark"><strong>SIFO</strong></div></div>
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
       <div className="top-actions"><div className="language-switch" role="group" aria-label="Language / Bahasa" title="Ganti bahasa antarmuka"><button type="button" className={"language-switch-btn "+((prefs.language||"id")==="id"?"active":"")} aria-pressed={(prefs.language||"id")==="id"} onClick={()=>update("language","id")}>🇮🇩 ID</button><button type="button" className={"language-switch-btn "+(prefs.language==="en"?"active":"")} aria-pressed={prefs.language==="en"} onClick={()=>update("language","en")}>🇬🇧 EN</button></div><span className="clock-label">LOCAL AI CORE</span><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
-      <input className="topbar-height-slider" type="range" min="44" max="180" step="1" value={topbarHeight} aria-label="Atur tinggi header SIFO" title={`Tinggi header: ${topbarHeight}px — geser ke atas atau bawah`} onChange={e=>setTopbarHeight(Number(e.target.value))}/>
+      <div className="topbar-resize-grip" role="separator" tabIndex={0} aria-orientation="horizontal" aria-label="Tarik untuk mengubah tinggi header SIFO" aria-valuemin={44} aria-valuemax={180} aria-valuenow={topbarHeight} title="TARIK GARIS INI KE ATAS / BAWAH UNTUK MENGUBAH TINGGI HEADER" onPointerDown={startHeaderResize} onPointerMove={moveHeaderResize} onPointerUp={stopHeaderResize} onPointerCancel={stopHeaderResize} onKeyDown={e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();setTopbarHeight(v=>Math.max(44,Math.min(180,v+(e.key==="ArrowDown"?4:-4))))}else if(e.key==="Home"){e.preventDefault();setTopbarHeight(44)}else if(e.key==="End"){e.preventDefault();setTopbarHeight(180)}}}><span/></div>
     </header>
     <div className={"body-grid "+(!sidebar?"sidebar-collapsed":"")}>
       <aside className={"sidebar "+(sidebar?"":"collapsed")}>
@@ -383,7 +391,7 @@ function App(){
         role="separator" tabIndex={sidebar?0:-1} aria-orientation="vertical" aria-label="Ubah lebar kolom kiri"
         aria-valuemin={110} aria-valuemax={520} aria-valuenow={prefs.sidebar}
         title="Seret ke kiri atau kanan untuk mengubah lebar kolom kiri"
-        onPointerDown={e=>{if(sidebar)beginLayoutDrag(e)}}
+        onPointerDown={e=>{if(sidebar)startSidebarResize(e)}} onPointerMove={moveSidebarResize} onPointerUp={stopSidebarResize} onPointerCancel={stopSidebarResize}
         onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();const delta=e.key==="ArrowRight"?8:-8;setPrefs(p=>({...p,sidebar:Math.max(110,Math.min(420,p.sidebar+delta))}))}else if(e.key==="Home"){e.preventDefault();setPrefs(p=>({...p,sidebar:110}))}else if(e.key==="End"){e.preventDefault();setPrefs(p=>({...p,sidebar:420}))}}}
       />
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
