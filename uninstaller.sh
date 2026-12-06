@@ -32,8 +32,8 @@ Usage: sudo bash uninstaller.sh [--yes] [--mode=all|--mode=manual] [--purge|--ke
   --keep-data  Keep source, .env, databases, vaults, AI/TTS models and backups (default).
   --purge      Create and verify a protected project archive, then delete the project folder.
   --lang=id|en Select output language.
-SIFO integration, local virtualenvs, node_modules, build output, Python caches, runtime
-logs/PIDs, generated font assets and SIFO download cache are removed.
+SIFO-owned integration, local virtualenvs, node_modules, build output, Python caches, runtime
+logs/PIDs, generated font assets and SIFO download cache are removed in all mode.
 Shared Ollama/Hermes runtimes, AI model stores and global package caches are preserved.
 HELP
       exit 0 ;;
@@ -97,7 +97,7 @@ cat <<'BANNER'
   |____/  /_//_/ |_____| | ||_| \_|____/
 BANNER
 say "Pencopotan SIFO yang hati-hati." "Careful SIFO removal."
-say "Akan dihentikan: layanan SIFO, Ollama, dan unit pendamping yang dikenal." "Will stop: SIFO services, Ollama, and known companion units."
+say "Akan dihentikan: hanya service SIFO dan proses OpenCode yang tercatat dikelola SIFO." "Will stop: only SIFO services and the OpenCode process recorded as SIFO-managed."
 say "Akan dihapus: integrasi systemd/shortcut/helper SIFO, cache lokal, virtualenv, node_modules, build output dan runtime sementara." "Will remove: SIFO systemd/desktop/helper integration, local caches, virtualenvs, node_modules, build output and temporary runtime files."
 say "Dipertahankan pada mode default: source, .env, database, vault, model suara, model AI, runtime Ollama/Hermes dan cache global bersama." "Preserved by default: source, .env, databases, vaults, voice/AI models, Ollama/Hermes runtimes and shared global caches."
 if [ "$PURGE" -eq 1 ]; then
