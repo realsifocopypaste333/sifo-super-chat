@@ -1,0 +1,3 @@
+# Optional only; not installed by the normal SIFO installer.
+# PyTorch/Transformers may be large; prepare/cache the model intentionally.
+llmlingua==0.2.2
