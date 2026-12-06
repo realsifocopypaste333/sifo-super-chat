@@ -273,13 +273,18 @@
 /* Approved draggable header: resize the complete header and scale every control. */
 .topbar{
   position:relative!important;
-  flex:0 0 auto!important;
+  display:flex!important;
+  flex:0 0 var(--sifo-header-height,72px)!important;
+  width:100%!important;
+  height:var(--sifo-header-height,72px)!important;
   min-height:28px!important;
-  height:var(--sifo-header-height,72px);
+  max-height:240px!important;
+  box-sizing:border-box!important;
   container-type:size;
   container-name:sifo-header;
   overflow:visible!important;
   padding-block:0!important;
+  transition:none!important;
 }
 .topbar> :not(.topbar-resizer){
   transform:scale(var(--header-scale,1));
