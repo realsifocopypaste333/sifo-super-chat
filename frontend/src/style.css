@@ -566,6 +566,7 @@ body:has(.app-shell.tts-only-mode){
   background:var(--ui-bg,#080b16)!important;
 }
 .app-shell.tts-only-mode>.topbar,
+.app-shell.tts-only-mode>#sifo-playcanvas-bg,
 .app-shell.tts-only-mode>.scene-layer,
 .app-shell.tts-only-mode>.ambient,
 .app-shell.tts-only-mode>.scan-overlay{
