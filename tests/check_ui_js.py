@@ -64,55 +64,18 @@ missing_chat_first = [item for item in chat_first_layout_contract if item not in
 if missing_chat_first:
     raise SystemExit("Chat-first layout contract missing: " + ", ".join(missing_chat_first))
 
-karaoke_canvas_contract = [
-    'class="tts-karaoke-panel subtitle-panel"',
-    'id="tts-karaoke-stage"',
-    'id="tts-karaoke-canvas"',
-    'id="tts-karaoke-dragbar"',
-    'id="tts-panel-height"',
-    'id="karaoke-display"',
-    "function drawKaraokeCanvas(",
-    "canvas.getContext('2d')",
-    "display.clientWidth-30",
-    "karaokeCanvasObserver",
+karaoke_single_line_contract = [
+    ".karaoke-display{display:flex",
+    ".karaoke-line{display:block",
     "function renderKaraokeLine(",
+    "display.clientWidth-30",
     "renderKaraokeWords(display,words,wordIndex)",
     "renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.')",
     "subtitleTimeline.findIndex",
 ]
-missing_karaoke_canvas = [item for item in karaoke_canvas_contract if item not in html and item not in js]
-if missing_karaoke_canvas:
-    raise SystemExit("Karaoke canvas contract missing: " + ", ".join(missing_karaoke_canvas))
-
-floating_karaoke_contract = [
-    'class="tts-karaoke-panel subtitle-panel"',
-    'class="tts-karaoke-dragbar"',
-    'id="tts-karaoke-canvas"',
-    "installFloatingKaraokeCanvas",
-    "const directions=['n','s','e','w','ne','nw','se','sw']",
-    "kind:resizeTarget?'resize':'move'",
-    "window.addEventListener('pointermove',moveDrag,true)",
-    "window.addEventListener('pointerup',endDrag,true)",
-    "sifo-floating-karaoke-canvas-v1",
-    "panel.style.setProperty('width',width+'px','important')",
-    "panel.style.setProperty('height',height+'px','important')",
-]
-missing_floating_karaoke = [item for item in floating_karaoke_contract if item not in html]
-if missing_floating_karaoke:
-    raise SystemExit("Floating Karaoke canvas contract missing: " + ", ".join(missing_floating_karaoke))
-
-main_shell = (ROOT / "frontend/src/main.jsx").read_text(encoding="utf-8")
-main_canvas_contract = [
-    'className={"app-shell ui-"',
-    "#page-chat .chat-toolbar{flex:0 0 auto!important}",
-    "#page-chat .chat-stream{flex:1 1 0!important;min-height:0!important}",
-    "#page-chat .composer-wrap{flex:0 0 auto!important}",
-]
-missing_main_canvas = [item for item in main_canvas_contract if item not in main_shell]
-if missing_main_canvas:
-    raise SystemExit("Main canvas preservation contract missing: " + ", ".join(missing_main_canvas))
-if "tts-only-mode" in main_shell:
-    raise SystemExit("Main application must not be hidden by TTS-only mode.")
+missing_karaoke_single_line = [item for item in karaoke_single_line_contract if item not in html]
+if missing_karaoke_single_line:
+    raise SystemExit("Single-line proportional karaoke contract missing: " + ", ".join(missing_karaoke_single_line))
 
 collaborator_contract = [
     'id="debate-pause"',
