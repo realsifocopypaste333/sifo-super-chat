@@ -7,7 +7,7 @@ const nav = [
   ["system","System Center","▦"],["settings","Settings","⚙"]
 ];
 const state = {page:"chat",sidebar:true,theme:"dark",providers:[],selectedConversation:null,
-  messages:[],busy:false,collabId:null,collabTimer:null,collabStatus:null,files:[],skills:[],knowledge:[]};
+  messages:[],busy:false,collabId:null,collabTimer:null,collabStatus:null,modelTimer:null,files:[],skills:[],knowledge:[]};
 const $ = (s,root=document)=>root.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pretty = v => JSON.stringify(v,null,2);
@@ -103,7 +103,8 @@ async function loadModels(){
  try{const d=await api("/models/");const h=$("#ollama-health");if(h)h.innerHTML=d.ollama?.online?`<span class="pulse"></span> ONLINE · Ollama ${esc(d.ollama.version||"")}`:`<span class="dot red"></span> OFFLINE · ${esc(d.ollama?.error||"Tidak terhubung")}`;
  const list=$("#model-list");if(list)list.innerHTML=(d.models||[]).map(m=>{const run=(d.gpu_residency||[]).find(x=>x.name===(m.name||m.model));return `<article class="model-card"><div class="model-card-top"><b>${esc(m.name||m.model)}</b><span class="tag">${run?"RUNNING":"INSTALLED"}</span></div><p>${esc(m.details?.parameter_size||"")}${m.size?" · "+(m.size/1e9).toFixed(1)+" GB":""}</p><div class="gpu-line">GPU VRAM: ${run?esc(run.gpu_percent??"unknown")+"%":"not resident"} ${run?.full_gpu?"· full VRAM":""}</div><div class="control-row"><button class="btn ghost small" data-model-show="${esc(m.name||m.model)}">Detail</button><button class="btn danger small" data-model-delete="${esc(m.name||m.model)}">Hapus</button></div></article>`}).join("")||'<p class="muted">Belum ada model terpasang atau Ollama offline.</p>';
  const p=$("#pull-progress");if(p&&d.pull)p.innerHTML=`<div class="progress-box"><b>${esc(d.pull.status)}</b> · ${esc(d.pull.model||"")} ${d.pull.total?"· "+Math.round(d.pull.completed*100/d.pull.total)+"%":""} ${d.pull.error?"· "+esc(d.pull.error):""}</div>`;
- const note=$("#gpu-note");if(note)note.textContent=d.gpu_note||"";
+ const note=$("#gpu-note");if(note){const vk=d.vulkan||{};const names=(vk.devices||[]).map(x=>x.deviceName+(x.driverName?" · "+x.driverName:"")).join("; ");note.textContent=(d.gpu_note||"")+" Vulkan loader: "+(vk.available?"device terdeteksi":"tidak terverifikasi")+(names?" · "+names:"");}
+ if(d.pull?.running){if(!state.modelTimer)state.modelTimer=setInterval(()=>{if(state.page==="models")loadModels();},1800);}else if(state.modelTimer){clearInterval(state.modelTimer);state.modelTimer=null;}
  }catch(e){notify(e.message,"error");}
 }
 async function loadProviderPanel(){try{const root=$("#provider-list");if(!root)return;root.innerHTML=state.providers.map(p=>`<article class="provider-card"><div class="model-card-top"><b>${esc(p.id)}</b><span class="tag ${p.available?"":"bad"}">${p.available?"AVAILABLE":"OFFLINE"}</span></div><p>${p.available?(p.models||[]).length+" model ditemukan":esc(p.error||"Tidak tersedia")}</p><div class="chips">${(p.models||[]).slice(0,12).map(m=>`<span>${esc(m.name||m.id)}</span>`).join("")}</div></article>`).join("")||'<p class="muted">Tidak ada provider dikonfigurasi.</p>';}catch(e){notify(e.message,"error");}}
