@@ -28,7 +28,51 @@ if _ENV_FILE.is_file():
             _key, _value = _line.split("=", 1)
             os.environ.setdefault(_key.strip(), _value.strip().strip('"').strip("'"))
 
-SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(48)
+def _persistent_secret_key(base_dir=BASE_DIR):
+    """Use the configured key, or create a private stable key for manual installs."""
+    configured = os.environ.get("DJANGO_SECRET_KEY", "").strip()
+    if configured:
+        return configured
+
+    key_file = Path(base_dir) / ".secret_key"
+    try:
+        key = key_file.read_text(encoding="utf-8").strip()
+        if len(key) < 32:
+            raise RuntimeError(f"Secret key file is empty or too short: {key_file}")
+        try:
+            os.chmod(key_file, 0o600)
+        except OSError as exc:
+            raise RuntimeError(f"Cannot secure Django secret key file: {key_file}") from exc
+        return key
+    except FileNotFoundError:
+        pass
+
+    key = secrets.token_urlsafe(64)
+    try:
+        fd = os.open(key_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    except FileExistsError:
+        # Another worker may have created the key concurrently; always read the
+        # winning file instead of using a process-local secret.
+        winner = key_file.read_text(encoding="utf-8").strip()
+        if len(winner) < 32:
+            raise RuntimeError(f"Secret key file is empty or too short: {key_file}")
+        os.chmod(key_file, 0o600)
+        return winner
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            stream.write(key + "\\n")
+            stream.flush()
+            os.fsync(stream.fileno())
+    except Exception:
+        try:
+            key_file.unlink()
+        except OSError:
+            pass
+        raise
+    return key
+
+
+SECRET_KEY = _persistent_secret_key()
 DEBUG = os.environ.get("DJANGO_DEBUG", "0").lower() in {"1", "true", "yes", "on"}
 # DHCP changes the server's LAN IP; the middleware below validates that wildcard
 # host matching is limited to localhost/private LAN IPs and local hostnames.
