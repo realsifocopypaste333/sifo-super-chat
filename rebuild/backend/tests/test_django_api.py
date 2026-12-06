@@ -124,6 +124,50 @@ class DjangoApiTests(unittest.TestCase):
         self.assertNotIn(b"secret-provider-key", response.content)
         self.assertEqual(vault.get_config("private-gateway").api_key, "secret-provider-key")
 
+    def test_provider_profiles_list_never_exposes_ciphertext_or_key(self):
+        from sifo_next.provider_vault import ProviderVault
+        vault = ProviderVault(self.store.database, Path(self.tmp.name) / "provider-vault.key")
+        vault.save("private", "Private Gateway", "openai",
+                   "http://127.0.0.1:1234/v1", "never-return-this-key")
+        with patch.object(django_views, "_get_provider_vault", return_value=vault):
+            response = django_views.provider_profiles(self.request("GET", "/api/next/provider-profiles/"))
+        payload = json.loads(response.content)
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(payload["can_manage"])
+        self.assertTrue(payload["profiles"][0]["has_api_key"])
+        self.assertNotIn("never-return-this-key", response.content.decode())
+        self.assertNotIn("api_key_encrypted", response.content.decode())
+
+    def test_admin_provider_profile_test_returns_model_catalogue(self):
+        from sifo_next.provider_vault import ProviderVault
+        from sifo_next.providers import ProviderConfig
+        vault = ProviderVault(self.store.database, Path(self.tmp.name) / "provider-vault.key")
+        vault.save("gateway", "Gateway", "openai", "http://127.0.0.1:1234/v1", "secret")
+        self.user.is_staff = True
+        with patch.object(django_views, "_get_provider_vault", return_value=vault), \
+             patch.object(django_views, "ProviderRouter") as router:
+            router.return_value.list_models.return_value = [{"id": "model-a", "name": "Model A"}]
+            response = django_views.provider_profile_test(
+                self.request("POST", "/api/next/provider-profiles/gateway/test/"), "gateway"
+            )
+        payload = json.loads(response.content)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(payload["model_count"], 1)
+        self.assertEqual(payload["models"][0]["id"], "model-a")
+        router.assert_called_once()
+
+    def test_admin_provider_profile_delete_removes_profile(self):
+        from sifo_next.provider_vault import ProviderVault
+        vault = ProviderVault(self.store.database, Path(self.tmp.name) / "provider-vault.key")
+        vault.save("remove-me", "Remove Me", "ollama", "http://127.0.0.1:11434")
+        self.user.is_staff = True
+        with patch.object(django_views, "_get_provider_vault", return_value=vault):
+            response = django_views.provider_profile_delete(
+                self.request("POST", "/api/next/provider-profiles/remove-me/delete/"), "remove-me"
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(vault.list_public(), [])
+
     def test_provider_endpoint_never_serializes_config_objects(self):
         with patch.object(django_views, "_get_router", return_value=FakeRouter()):
             response = django_views.providers(self.request("GET", "/api/next/providers/"))
