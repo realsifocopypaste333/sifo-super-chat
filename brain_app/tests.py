@@ -217,9 +217,9 @@ class DebateEngineTests(SimpleTestCase):
 
     def test_consensus_vote_parser_accepts_indonesian_and_english(self):
         from brain_app.debat import _vote_from_text
-        self.assertEqual(_vote_from_text("Analisis selesai.\\nVOTE: AGREE"), "agree")
-        self.assertEqual(_vote_from_text("Keputusan final\\nVOTE: SETUJU"), "agree")
-        self.assertEqual(_vote_from_text("Masih ada celah.\\nVOTE: REVISE"), "revise")
+        self.assertEqual(_vote_from_text("Analisis selesai.\nVOTE: AGREE"), "agree")
+        self.assertEqual(_vote_from_text("Keputusan final\nVOTE: SETUJU"), "agree")
+        self.assertEqual(_vote_from_text("Masih ada celah.\nVOTE: REVISE"), "revise")
         self.assertEqual(_vote_from_text("VOTE: DISAGREE"), "disagree")
         self.assertEqual(_vote_from_text("Jawaban biasa tanpa voting"), "unknown")
 
@@ -254,16 +254,16 @@ class DebateEngineTests(SimpleTestCase):
     def test_unanimous_votes_end_consensus_mode(self):
         from brain_app import debat
         debate_id = self._create_debate("consensus")
-        with patch("brain_app.debat.get_db", side_effect=self._fake_db), \\
-             patch("brain_app.debat.chat_llm", side_effect=[
-                 {"content": "Solusi sudah aman.\\nVOTE: AGREE"},
-                 {"content": "Saya setuju setelah menguji risiko.\\nVOTE: SETUJU"},
-                 {"content": "Konsensus valid."},
-             ]) as chat, \\
-             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}), \\
-             patch("brain_app.debat._arsipkan"):
-            debat._jalankan(debate_id)
-            status = debat.status_debat(debate_id, owner_id=41)
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db):
+            with patch("brain_app.debat.chat_llm", side_effect=[
+                {"content": "Solusi sudah aman.\nVOTE: AGREE"},
+                {"content": "Saya setuju setelah menguji risiko.\nVOTE: SETUJU"},
+                {"content": "Konsensus valid."},
+            ]) as chat:
+                with patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}):
+                    with patch("brain_app.debat._arsipkan"):
+                        debat._jalankan(debate_id)
+                        status = debat.status_debat(debate_id, owner_id=41)
         self.assertEqual(status["status"], "konsensus")
         self.assertEqual(status["ronde"], 1)
         self.assertIn("Konsensus valid", status["sintesis"])
@@ -272,17 +272,17 @@ class DebateEngineTests(SimpleTestCase):
     def test_all_remaining_agents_failing_keeps_last_successful_answer(self):
         from brain_app import debat
         debate_id = self._create_debate(2)
-        with patch("brain_app.debat.get_db", side_effect=self._fake_db), \\
-             patch("brain_app.debat.chat_llm", side_effect=[
-                 {"content": "Solusi awal dari model A"},
-                 {"content": "Jawaban terakhir yang valid dari model B"},
-                 RuntimeError("A offline"), RuntimeError("B offline"),
-                 RuntimeError("moderator B offline"), RuntimeError("moderator A offline"),
-             ]), \\
-             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}), \\
-             patch("brain_app.debat._arsipkan"):
-            debat._jalankan(debate_id)
-            status = debat.status_debat(debate_id, owner_id=41)
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db):
+            with patch("brain_app.debat.chat_llm", side_effect=[
+                {"content": "Solusi awal dari model A"},
+                {"content": "Jawaban terakhir yang valid dari model B"},
+                RuntimeError("A offline"), RuntimeError("B offline"),
+                RuntimeError("moderator B offline"), RuntimeError("moderator A offline"),
+            ]):
+                with patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}):
+                    with patch("brain_app.debat._arsipkan"):
+                        debat._jalankan(debate_id)
+                        status = debat.status_debat(debate_id, owner_id=41)
         self.assertEqual(status["status"], "parsial")
         self.assertIn("Jawaban terakhir yang valid dari model B", status["sintesis"])
         self.assertIn("Semua agen", status["error"])
