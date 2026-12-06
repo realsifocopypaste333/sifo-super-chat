@@ -668,7 +668,14 @@ cmd_native_webui_diagnose() {
     say "System unit hermes-gateway.service tidak ditemukan."
   fi
 
-  say "-- Recent Hermes Gateway logs (last 50 lines; credentials redacted)"
+  say "-- Hermes Gateway unit definition (8000 service only)"
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl show hermes-gateway.service -p FragmentPath -p DropInPaths -p User -p ExecStart -p EnvironmentFiles 2>&1 || true
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root show hermes-gateway.service -p FragmentPath -p DropInPaths -p User -p ExecStart -p EnvironmentFiles 2>&1 || true
+  fi
+
+  say "-- Recent Hermes Gateway logs (last 50 lines; review for secrets before sharing)"
   if has_user_unit hermes-gateway.service; then
     run_as_user journalctl --user -u hermes-gateway.service -n 50 --no-pager 2>&1
   elif has_sys_unit hermes-gateway.service; then
