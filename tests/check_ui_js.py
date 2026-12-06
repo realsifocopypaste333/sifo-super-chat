@@ -64,18 +64,42 @@ missing_chat_first = [item for item in chat_first_layout_contract if item not in
 if missing_chat_first:
     raise SystemExit("Chat-first layout contract missing: " + ", ".join(missing_chat_first))
 
-karaoke_single_line_contract = [
-    ".karaoke-display{display:flex",
-    ".karaoke-line{display:block",
-    "function renderKaraokeLine(",
+karaoke_canvas_contract = [
+    'class="tts-karaoke-panel subtitle-panel"',
+    'id="tts-karaoke-stage"',
+    'id="tts-karaoke-canvas"',
+    'id="tts-karaoke-dragbar"',
+    'id="tts-panel-height"',
+    'id="karaoke-display"',
+    "function drawKaraokeCanvas(",
+    "canvas.getContext('2d')",
     "display.clientWidth-30",
+    "karaokeCanvasObserver",
+    "function renderKaraokeLine(",
     "renderKaraokeWords(display,words,wordIndex)",
     "renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.')",
     "subtitleTimeline.findIndex",
 ]
-missing_karaoke_single_line = [item for item in karaoke_single_line_contract if item not in html]
-if missing_karaoke_single_line:
-    raise SystemExit("Single-line proportional karaoke contract missing: " + ", ".join(missing_karaoke_single_line))
+missing_karaoke_canvas = [item for item in karaoke_canvas_contract if item not in html and item not in js]
+if missing_karaoke_canvas:
+    raise SystemExit("Karaoke canvas contract missing: " + ", ".join(missing_karaoke_canvas))
+
+frontend_main = (ROOT / "frontend/src/main.jsx").read_text(encoding="utf-8")
+tts_resize_contract = [
+    ".tts-karaoke-dragbar",
+    "ttsBeginMouse",
+    "ttsMoveMouse",
+    "ttsEndMouse",
+    "ttsBeginTouch",
+    "ttsMoveTouch",
+    "ttsEndTouch",
+    'ttsSlider.addEventListener("input"',
+    'ttsSlider.addEventListener("change"',
+    'tts-karaoke-canvas-panel-height-v1',
+]
+missing_tts_resize = [item for item in tts_resize_contract if item not in frontend_main]
+if missing_tts_resize:
+    raise SystemExit("Karaoke canvas resize contract missing: " + ", ".join(missing_tts_resize))
 
 collaborator_contract = [
     'id="debate-pause"',
