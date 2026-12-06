@@ -28,41 +28,26 @@ def _safe_deduplicate(text):
 
 
 def _get_local_llmlingua():
-    """Load LLMLingua-2 only from an existing local Hugging Face cache."""
+    """Load LLMLingua-2 from a complete local cache snapshot; never access network."""
     global _LINGUA, _LINGUA_UNAVAILABLE
     with _LOCK:
         if _LINGUA is not None:
             return _LINGUA
         if _LINGUA_UNAVAILABLE:
             return None
-        old_hf = os.environ.get("HF_HUB_OFFLINE")
-        old_transformers = os.environ.get("TRANSFORMERS_OFFLINE")
         try:
-            from huggingface_hub import try_to_load_from_cache
-            cached = try_to_load_from_cache(_MODEL_NAME, "config.json")
-            if not isinstance(cached, str) or not os.path.isfile(cached):
-                _LINGUA_UNAVAILABLE = True
-                return None
-            os.environ["HF_HUB_OFFLINE"] = "1"
-            os.environ["TRANSFORMERS_OFFLINE"] = "1"
+            from huggingface_hub import snapshot_download
+            local_path = snapshot_download(
+                repo_id=_MODEL_NAME, local_files_only=True
+            )
             from llmlingua import PromptCompressor
             _LINGUA = PromptCompressor(
-                model_name=_MODEL_NAME, use_llmlingua2=True, device_map="cpu"
+                model_name=local_path, use_llmlingua2=True, device_map="cpu"
             )
             return _LINGUA
         except Exception:
             _LINGUA_UNAVAILABLE = True
             return None
-        finally:
-            if old_hf is None:
-                os.environ.pop("HF_HUB_OFFLINE", None)
-            else:
-                os.environ["HF_HUB_OFFLINE"] = old_hf
-            if old_transformers is None:
-                os.environ.pop("TRANSFORMERS_OFFLINE", None)
-            else:
-                os.environ["TRANSFORMERS_OFFLINE"] = old_transformers
-
 
 def _compress_text(text, mode):
     if not isinstance(text, str) or len(text) < 500:
