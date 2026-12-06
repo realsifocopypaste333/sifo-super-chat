@@ -52,7 +52,7 @@ class VoiceService:
             "tts": {"available": bool(piper and piper_model.is_file()),
                     "executable": piper, "model_configured": bool(os.getenv("SIFO_PIPER_MODEL")),
                     "model_exists": piper_model.is_file()},
-            "stt": {"available": bool(faster_whisper and whisper_model.is_dir()),
+            "stt": {"available": bool(os.getenv("SIFO_WHISPER_MODEL") and faster_whisper and whisper_model.is_dir()),
                     "engine": "faster-whisper" if faster_whisper else None,
                     "model_configured": bool(os.getenv("SIFO_WHISPER_MODEL")),
                     "model_exists": whisper_model.is_dir(), "device": whisper_device},
@@ -108,7 +108,7 @@ class VoiceService:
 
     def transcribe(self, owner: str, upload) -> dict:
         model_path = Path(os.getenv("SIFO_WHISPER_MODEL", "")).expanduser()
-        if not model_path.is_dir():
+        if not os.getenv("SIFO_WHISPER_MODEL") or not model_path.is_dir():
             raise VoiceError("SIFO_WHISPER_MODEL harus menunjuk direktori model Faster-Whisper lokal.")
         try:
             from faster_whisper import WhisperModel
