@@ -1131,6 +1131,16 @@ fi
 # is listening before starting the 8888 -> 8787 forwarder.
 restore_previously_active_optional_units
 
+# In INSTALL ALL, preserve the previous behavior of starting an existing
+# Bridge, but only after a previously-running WebUI has been restored.
+if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI" -eq 1 ]; then
+  if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1 \
+    && $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
+    $SUDO systemctl enable --now hermes-lan-bridge.service \
+      || warning "Hermes LAN Bridge gagal dijalankan setelah WebUI pulih." "Hermes LAN Bridge could not start after WebUI recovery."
+  fi
+fi
+
 # Hermes native Webapp and the separate/modified Hermes WebUI must never
 # be launched automatically by the SIFO installer. Explicitly keep the native
 # Webapp disabled; do not restart Gateway or mint/open a browser link here.
