@@ -19,7 +19,11 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def do_GET(self):
-        if self.path == "/v1/models":
+        if self.path == "/redirect":
+            self.send_response(302)
+            self.send_header("Location", "/v1/models")
+            self.end_headers()
+        elif self.path == "/v1/models":
             self._send(200, {"data": [{"id": "mock-model"}]})
         elif self.path == "/api/version":
             self._send(200, {"version": "0.test"})
@@ -96,6 +100,12 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(adapter.list_models()[0]["id"], "gemini-test")
         self.assertEqual(adapter.chat("gemini-test", [{"role": "user", "content": "hi"}]),
                          "gemini response")
+
+    def test_provider_client_does_not_follow_redirects(self):
+        from sifo_next.providers import _request_json
+        with self.assertRaises(ProviderError) as caught:
+            _request_json(self.base + "/redirect", provider="custom_gateway", operation="redirect")
+        self.assertEqual(caught.exception.status, 302)
 
     def test_provider_config_rejects_credentials_embedded_in_url(self):
         with self.assertRaises(ValueError):
