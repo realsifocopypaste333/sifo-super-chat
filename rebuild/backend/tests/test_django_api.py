@@ -43,7 +43,7 @@ class DjangoApiTests(unittest.TestCase):
         self.store = Store(root / "next.sqlite3")
         self.workbench = Workbench(root / "next.sqlite3", root / "data")
         self.factory = RequestFactory()
-        self.user = SimpleNamespace(pk=17, is_authenticated=True)
+        self.user = SimpleNamespace(pk=17, is_authenticated=True, is_staff=False, is_superuser=False)
 
     def request(self, method, path, data=None):
         if method == "POST":
@@ -97,6 +97,32 @@ class DjangoApiTests(unittest.TestCase):
         response = django_views.session_status(self.request("GET", "/api/next/session/"))
         self.assertEqual(response.status_code, 200)
         self.assertEqual(json.loads(response.content), {"authenticated": True})
+
+    def test_provider_profile_management_is_admin_only(self):
+        request = self.request("POST", "/api/next/provider-profiles/save/", {
+            "provider_id": "private-gateway", "label": "Private Gateway",
+            "protocol": "openai", "base_url": "http://127.0.0.1:1234/v1",
+            "api_key": "secret-provider-key", "timeout": 30, "enabled": True,
+        })
+        with patch.object(django_views, "_get_provider_vault") as vault:
+            response = django_views.provider_profile_save(request)
+        self.assertEqual(response.status_code, 403)
+        vault.return_value.save.assert_not_called()
+
+    def test_admin_provider_profile_api_never_returns_secret(self):
+        from sifo_next.provider_vault import ProviderVault
+        vault = ProviderVault(self.store.database, Path(self.tmp.name) / "provider-vault.key")
+        self.user.is_staff = True
+        request = self.request("POST", "/api/next/provider-profiles/save/", {
+            "provider_id": "private-gateway", "label": "Private Gateway",
+            "protocol": "openai", "base_url": "http://127.0.0.1:1234/v1",
+            "api_key": "secret-provider-key", "timeout": 30, "enabled": True,
+        })
+        with patch.object(django_views, "_get_provider_vault", return_value=vault):
+            response = django_views.provider_profile_save(request)
+        self.assertEqual(response.status_code, 201)
+        self.assertNotIn(b"secret-provider-key", response.content)
+        self.assertEqual(vault.get_config("private-gateway").api_key, "secret-provider-key")
 
     def test_provider_endpoint_never_serializes_config_objects(self):
         with patch.object(django_views, "_get_router", return_value=FakeRouter()):
