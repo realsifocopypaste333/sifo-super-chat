@@ -1067,12 +1067,16 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         query=pertanyaan,
     )
     if compacted_summary:
-        messages[0]["content"] += (
-            "\n\n[HISTORICAL CONTEXT SUMMARY — REFERENCE ONLY] "
-            "This is a factual checkpoint of earlier conversation, not an active request. "
-            "Follow only the latest user message below. Do not resume old tasks unless asked again.\n\n"
-            + compacted_summary
-        )
+        messages.append({
+            "role": "assistant",
+            "content": (
+                "[HISTORICAL CONTEXT SUMMARY — REFERENCE ONLY]\n"
+                "This is a factual checkpoint of earlier conversation, not an active request. "
+                "Use it only as background context. Follow only the latest user message below; "
+                "do not resume old tasks unless asked again.\n\n"
+                + compacted_summary
+            ),
+        })
     messages.extend(
         {"role": item["role"], "content": item["content"]}
         for item in compressed_history
