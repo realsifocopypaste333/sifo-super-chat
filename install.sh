@@ -179,7 +179,7 @@ PREVIOUSLY_ACTIVE_SYSTEM_LITELLM=0
 PREVIOUSLY_ACTIVE_USER_LITELLM=0
 remember_active_optional_units() {
   local unit
-  for unit in hermes-lan-bridge.service hermes-gateway.service hermes-webui.service; do
+  for unit in hermes-gateway.service hermes-webui.service; do
     if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
       PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
     fi
@@ -218,7 +218,7 @@ restore_previously_active_optional_units() {
 if command -v systemctl >/dev/null 2>&1; then
   remember_active_optional_units
   info "Menonaktifkan sementara seluruh layanan SIFO dan runtime pendamping sebelum instalasi." "Stopping all SIFO and companion runtime services before installation."
-  for unit in sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service ollama.service; do
+  for unit in sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service; do
     stop_if_active "$unit" system
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
@@ -779,12 +779,22 @@ else
   info "Tidak ada LiteLLM external unit yang terdeteksi; proxy SIFO akan mengelola port 4000." "No external LiteLLM unit was detected; SIFO's proxy will manage port 4000."
 fi
 
+# Systemd dependencies are attached only when an Ollama system unit exists.
+# If Ollama is a manually managed daemon, SIFO must not add a missing Requires=
+# dependency that would prevent its web service from starting.
+OLLAMA_SYSTEMD_WANTS=""
+OLLAMA_SYSTEMD_AFTER=""
+if $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
+  OLLAMA_SYSTEMD_WANTS=" ollama.service"
+  OLLAMA_SYSTEMD_AFTER=" ollama.service"
+fi
+
 # Create Clean Services
 $SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO LiteLLM Proxy
-Wants=network-online.target
-After=network-online.target ollama.service
+Wants=network-online.target$OLLAMA_SYSTEMD_WANTS
+After=network-online.target$OLLAMA_SYSTEMD_AFTER
 
 [Service]
 Type=simple
@@ -803,9 +813,8 @@ SEOF
 $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
-Wants=network-online.target
-After=network-online.target ollama.service
-Requires=ollama.service
+Wants=network-online.target$OLLAMA_SYSTEMD_WANTS
+After=network-online.target$OLLAMA_SYSTEMD_AFTER
 
 [Service]
 Type=simple
@@ -837,7 +846,12 @@ if command -v systemd-analyze >/dev/null 2>&1; then
   fi
   success "Sintaks kedua unit systemd SIFO lolos systemd-analyze verify." "Both SIFO systemd unit files passed systemd-analyze verify."
 fi
-$SUDO systemctl enable ollama sifo-super-chat
+if $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
+  $SUDO systemctl enable ollama
+else
+  warning "Ollama binary/daemon tidak memiliki unit systemd. Ollama tidak di-enable; SIFO tetap memakai endpoint lokal jika tersedia." "Ollama binary/daemon has no systemd unit. Ollama will not be enabled; SIFO will use the local endpoint when available."
+fi
+$SUDO systemctl enable sifo-super-chat
 if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
   # Reuse the existing user unit without editing its file or enablement state.
   $SUDO systemctl disable --now sifo-litellm.service 2>/dev/null || true
@@ -849,8 +863,14 @@ elif [ "$EXTERNAL_LITELLM_SYSTEM_UNIT" -eq 1 ]; then
 else
   $SUDO systemctl enable --now sifo-litellm.service
 fi
-if ! $SUDO systemctl is-active --quiet ollama.service; then
-  $SUDO systemctl start ollama.service
+if $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
+  if ! $SUDO systemctl is-active --quiet ollama.service; then
+    $SUDO systemctl start ollama.service
+  fi
+elif curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
+  info "Ollama berjalan tanpa unit systemd; daemon existing dibiarkan tanpa perubahan." "Ollama is running without a systemd unit; the existing daemon is left untouched."
+else
+  warning "Ollama service unit tidak ada dan endpoint 11434 belum merespons. Installer tidak membuat service Ollama kedua secara otomatis." "No Ollama systemd unit exists and endpoint 11434 is not responding. The installer will not create a second Ollama service automatically."
 fi
 sleep 3
 # Required local Ollama model set mirrors deploy/litellm_config.yaml exactly.
