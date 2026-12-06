@@ -179,7 +179,7 @@ fi
 # Stop only the OpenCode Web PID recorded by SIFO's own ecosystem manager.
 # Verify the process command line before signalling it; never use pkill by name.
 OPENCODE_PID_FILE="$APP_HOME/.local/state/sifo/opencode-web.pid"
-if [ -r "$OPENCODE_PID_FILE" ]; then
+if [ "$DO_CACHE" -eq 1 ] && [ -r "$OPENCODE_PID_FILE" ]; then
   OPENCODE_PID="$(cat "$OPENCODE_PID_FILE" 2>/dev/null || true)"
   if [[ "$OPENCODE_PID" =~ ^[0-9]+$ ]] && kill -0 "$OPENCODE_PID" 2>/dev/null; then
     OPENCODE_CMD="$(ps -p "$OPENCODE_PID" -o args= 2>/dev/null || true)"
