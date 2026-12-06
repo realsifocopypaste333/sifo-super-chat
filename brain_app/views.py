@@ -117,12 +117,23 @@ def api_chat_conversation_detail(request, conversation_id):
                FROM chat_messages WHERE conversation_id=? ORDER BY id""",
             (conversation_id,),
         ).fetchall()
+        state = db.execute(
+            "SELECT last_stats_json FROM chat_context_state WHERE conversation_id=?",
+            (conversation_id,),
+        ).fetchone()
     finally:
         db.close()
+    try:
+        compression_stats = json.loads(state[0] or "{}") if state else None
+        if not isinstance(compression_stats, dict):
+            compression_stats = None
+    except (TypeError, ValueError, json.JSONDecodeError):
+        compression_stats = None
     return JsonResponse({
         "id": session[0], "title": session[1],
         "messages": [{"role": r[0], "content": r[1],
                       "attachment_name": r[2], "created_at": r[3]} for r in rows],
+        "compression": compression_stats,
     })
 
 
@@ -1074,7 +1085,7 @@ def api_chat_upload(request):
                 (conversation_id,),
             ).fetchall()
             state = db.execute(
-                """SELECT summary, through_message_id FROM chat_context_state
+                """SELECT summary, through_message_id, last_stats_json FROM chat_context_state
                    WHERE conversation_id=?""",
                 (conversation_id,),
             ).fetchone()
@@ -1124,20 +1135,27 @@ def api_chat_upload(request):
             "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
             (conversation_id, answer),
         )
-        if compression_state:
-            db.execute(
-                """INSERT INTO chat_context_state(conversation_id, summary, through_message_id)
-                   VALUES(?,?,?)
-                   ON CONFLICT(conversation_id) DO UPDATE SET
-                       summary=excluded.summary,
-                       through_message_id=excluded.through_message_id,
-                       updated_at=CURRENT_TIMESTAMP""",
-                (
-                    conversation_id,
-                    compression_state["summary"],
-                    compression_state["through_message_id"],
-                ),
-            )
+        compression_stats = dict(hasil.get("compression") or {})
+        compression_stats["chat_model"] = hasil.get("otak")
+        compression_stats["chat_gpu"] = hasil.get("gpu")
+        saved_summary = compression_state["summary"] if compression_state else summary_context
+        saved_through = compression_state["through_message_id"] if compression_state else summary_through
+        db.execute(
+            """INSERT INTO chat_context_state(
+                   conversation_id, summary, through_message_id, last_stats_json
+               ) VALUES(?,?,?,?)
+               ON CONFLICT(conversation_id) DO UPDATE SET
+                   summary=excluded.summary,
+                   through_message_id=excluded.through_message_id,
+                   last_stats_json=excluded.last_stats_json,
+                   updated_at=CURRENT_TIMESTAMP""",
+            (
+                conversation_id,
+                saved_summary or "",
+                saved_through or 0,
+                json.dumps(compression_stats, ensure_ascii=False, separators=(",", ":")),
+            ),
+        )
         title_row = db.execute(
             "SELECT title FROM chat_sessions WHERE id=? AND owner_id=?",
             (conversation_id, request.user.id),
