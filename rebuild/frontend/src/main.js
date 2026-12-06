@@ -1,3 +1,4 @@
+import "./style.css";
 import {initScene} from "./scene3d.js";
 const API = "/api/next";
 const nav = [
