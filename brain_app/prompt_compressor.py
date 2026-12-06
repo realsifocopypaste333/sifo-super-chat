@@ -175,20 +175,20 @@ def _previous_user_quotes(summary):
     return quotes
 
 def _carry_user_quotes(previous_summary, middle):
-    """Prioritize newest verbatim user messages while carrying earlier retained quotes forward."""
-    newest = _verbatim_user_quotes(middle)
-    older = _previous_user_quotes(previous_summary)
-    selected = []
-    used = 0
-    seen = set()
-    for quote in list(reversed(newest)) + list(reversed(older)):
-        if quote in seen or used + len(quote) > 5000:
-            continue
-        seen.add(quote)
-        selected.append(quote)
-        used += len(quote)
-    selected.reverse()
-    return selected
+    """Carry earlier requirements forward while reserving space for new user messages."""
+    def fit_recent(items, budget):
+        selected = []
+        used = 0
+        for quote in reversed(items):
+            if quote not in selected and used + len(quote) <= budget:
+                selected.append(quote)
+                used += len(quote)
+        selected.reverse()
+        return selected
+
+    older = fit_recent(_previous_user_quotes(previous_summary), 2500)
+    newest = fit_recent(_verbatim_user_quotes(middle, char_budget=2500), 2500)
+    return older + [quote for quote in newest if quote not in older]
 
 
 def _align_to_user_boundary(messages, index):
@@ -344,7 +344,6 @@ def compress_chat_messages(messages, previous_summary="", compacted_through=0, q
         })
 
     head = normalized[:protect_first_n]
-    head_ids = {m.get("id") for m in head if m.get("id") is not None}
     try:
         cutoff = int(compacted_through or 0)
     except (TypeError, ValueError):
@@ -386,7 +385,7 @@ def compress_chat_messages(messages, previous_summary="", compacted_through=0, q
         "summary_updated": False,
     }
 
-    if raw_mode not in {"hermes", "1", "true", "on", "enabled"}:
+    if raw_mode not in {"hermes", "safe", "llmlingua2", "1", "true", "on", "enabled"}:
         return head + pending, active_summary, None, {**common_stats, "reason": "unknown_mode; safe default applied"}
 
     if base_tokens < int(context_tokens * threshold):
