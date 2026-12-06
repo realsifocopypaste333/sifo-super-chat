@@ -24,8 +24,10 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - name: Install Django for API contract tests
+        run: python -m pip install "Django>=4.2,<7"
       - name: Compile isolated backend
-        run: python -m compileall -q rebuild/backend/sifo_next
+        run: python -m compileall -q rebuild/backend/sifo_next rebuild/backend/sifo_next_project
       - name: Run isolated backend tests
         env:
           PYTHONPATH: rebuild/backend
