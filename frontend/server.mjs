@@ -58,7 +58,9 @@ const proxy = createProxyMiddleware({
     }
   }
 });
-// The React shell embeds the original Django workspace at /legacy/ so all existing API-backed tools remain available.\napp.use("/legacy", proxy);\napp.use(proxy);
+// The React shell embeds the original Django workspace at /legacy/ so all existing API-backed tools remain available.
+app.use("/legacy", proxy);
+app.use(proxy);
 const server = app.listen(publicPort, bindHost, () => {
   console.log(`[SIFO] Cyberpunk Node frontend: http://${bindHost}:${publicPort}`);
   console.log(`[SIFO] Django backend: 127.0.0.1:${backendPort}`);
