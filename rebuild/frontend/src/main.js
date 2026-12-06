@@ -17,7 +17,13 @@ async function api(path, options={}) {
   const headers={...(options.body&&!isFormData?{"Content-Type":"application/json"}:{}),...(csrf()?{"X-CSRFToken":csrf()}:{}),...(options.headers||{})};
   const response=await fetch(API+path,{credentials:"same-origin",...options,headers});
   const type=response.headers.get("content-type")||"";
-  const data=type.includes("json")?await response.json():await response.text();
+  if(response.redirected||response.url.includes("/accounts/login/")) throw new Error("Sesi login berakhir. Silakan masuk kembali.");
+  if(!type.includes("json")){
+    const body=await response.text();
+    if(!response.ok) throw new Error("Permintaan gagal (HTTP "+response.status+").");
+    throw new Error("Server mengembalikan respons non-JSON; periksa login dan log backend.");
+  }
+  const data=await response.json();
   if(!response.ok) throw new Error(data?.error||data?.detail||("HTTP "+response.status));
   return data;
 }
