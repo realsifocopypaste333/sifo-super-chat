@@ -79,7 +79,7 @@ Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Py
 - [ ] SQLite integrity, orchestrator check/sync, Git vault snapshot and restore.
 - [ ] TTS/STT with real audio hardware and downloaded models.
 - [ ] GPU inference validated from Ollama/runtime logs; Vulkan preflight alone is not proof of GPU inference.
-- [ ] CPU fallback tested.
+- [ ] A host without a supported physical Vulkan GPU is rejected by the strict installer; no silent CPU inference fallback is accepted.
 
 ## 6. Security and privacy
 
