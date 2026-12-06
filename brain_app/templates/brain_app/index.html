@@ -399,7 +399,7 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
 </aside>
 <main class="workspace">
 <section class="page active" id="page-chat"><div class="chat-layout">
- <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
+ <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
@@ -1173,11 +1173,12 @@ $('custom-provider-save').onclick=async()=>{
  finally{button.disabled=false}
 };
 async function loadModels(){
- const local=$('model-select'),custom=$('custom-ai-model-select');
- if(!local||!custom)return;
- const previousLocal=local.value,previousCustom=custom.value;
+ const local=$('model-select'),custom=$('custom-ai-model-select'),chatCustom=$('chat-custom-ai-select');
+ if(!local||!custom||!chatCustom)return;
+ const previousLocal=local.value,previousCustom=custom.value,previousChatCustom=chatCustom.value;
  local.replaceChildren(new Option('Memuat model…',''));
  custom.replaceChildren(new Option('Memuat Custom AI…',''));
+ chatCustom.replaceChildren(new Option('Memuat Custom AI…',''));
  const refresh=$('model-refresh');if(refresh)refresh.disabled=true;
  try{
   const response=await api('/api/models/');
@@ -1187,6 +1188,7 @@ async function loadModels(){
   const customProviders=d.providers.filter(p=>p.id==='custom_openai');
   local.replaceChildren();
   custom.replaceChildren();
+  chatCustom.replaceChildren(new Option('Custom AI · pilih model',''));
   localProviders.forEach(p=>{
    const g=document.createElement('optgroup');g.label=p.label||p.id;
    (p.models||[]).forEach(m=>{
@@ -1202,21 +1204,25 @@ async function loadModels(){
     const value=p.id+'::'+m;
     const mainOption=new Option(m,value);
     const settingsOption=new Option(m,value);
-    if(d.active?.provider===p.id&&d.active?.model===m){mainOption.selected=true;settingsOption.selected=true;}
+    const chatOption=new Option(m,value);
+    if(d.active?.provider===p.id&&d.active?.model===m){mainOption.selected=true;settingsOption.selected=true;chatOption.selected=true;}
     g.append(mainOption);
     custom.append(settingsOption);
+    chatCustom.append(chatOption);
    });
    if(g.children.length)local.append(g);
   });
   if(!local.options.length)local.add(new Option('Belum ada model · periksa Ollama/LiteLLM',''));
   if(!custom.options.length)custom.add(new Option('Belum ada endpoint · atur Custom AI di Pengaturan',''));
+  if(chatCustom.options.length===1)chatCustom.add(new Option('Belum ada model · buka Custom AI Models',''));
   if(!['ollama','litellm','custom_openai'].includes(d.active?.provider)){
    local.insertBefore(new Option('Provider lama tidak tersedia · pilih model','',true,true),local.firstChild);
    local.selectedIndex=0;
   }
-  if(['ollama','litellm'].includes(d.active?.provider))custom.selectedIndex=-1;
+  if(['ollama','litellm'].includes(d.active?.provider)){custom.selectedIndex=-1;chatCustom.selectedIndex=0;}
   if(previousLocal&&[...local.options].some(o=>o.value===previousLocal)&&['ollama','litellm'].includes(d.active?.provider))local.value=previousLocal;
   if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!['ollama','litellm'].includes(d.active?.provider))custom.value=previousCustom;
+  if(previousChatCustom&&[...chatCustom.options].some(o=>o.value===previousChatCustom)&&!['ollama','litellm'].includes(d.active?.provider))chatCustom.value=previousChatCustom;
   const info=$('custom-ai-model-status');
   if(info)info.textContent=['ollama','litellm'].includes(d.active?.provider)
    ?'Aktif: '+(d.active.provider==='ollama'?'Ollama lokal':'LiteLLM lokal')+' / '+d.active.model
@@ -1227,6 +1233,7 @@ async function loadModels(){
  }catch(e){
   local.replaceChildren(new Option('Gagal memuat model · tekan ↻ untuk coba lagi',''));
   custom.replaceChildren(new Option('Custom AI belum dapat dimuat',''));
+  chatCustom.replaceChildren(new Option('Custom AI gagal dimuat',''));
   status('Gagal memuat daftar model: '+e.message);
  }finally{
   if(refresh)refresh.disabled=false;
@@ -1239,6 +1246,7 @@ async function activateModel(value,target){
 }
 $('model-select').onchange=e=>activateModel(e.target.value,'local');
 $('custom-ai-model-select').onchange=e=>activateModel(e.target.value,'custom');
+$('chat-custom-ai-select').onchange=e=>{if(e.target.value)activateModel(e.target.value,'custom');};
 if($('model-refresh'))$('model-refresh').onclick=loadModels;
 const size=n=>{if(!Number.isFinite(Number(n)))return 'ukuran tidak diketahui';let v=Number(n),u=['B','KB','MB','GB','TB'],i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+u[i]};
 renderOllamaCatalog();
