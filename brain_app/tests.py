@@ -33,6 +33,7 @@ class TtsKaraokeEngineTests(SimpleTestCase):
     def test_engine_status_marks_only_installed_engines_available(self):
         profiles = [{"id": "id", "available": True}]
         with patch("importlib.util.find_spec", return_value=object()), \
+             patch("brain_app.media.daftar_voice_espeak_ng", return_value=[{"id": "id", "label": "Indonesian", "language": "id", "available": True}]), \
              patch("brain_app.media.shutil.which", side_effect=lambda name: "/usr/bin/espeak-ng" if name == "espeak-ng" else None):
             engines = media_engine.daftar_tts_engines(profiles)
 
@@ -63,7 +64,7 @@ class TtsKaraokeEngineTests(SimpleTestCase):
         self.assertEqual(timeline[0]["teks"], "Halo dunia.")
         self.assertEqual(timeline[0]["indeks_mulai"], 0)
         self.assertEqual(timeline[0]["indeks_selesai"], len("Halo dunia."))
-        resolve.assert_called_once_with("id")
+        resolve.assert_called_once_with("id", None)
         synth.assert_called_once_with("/usr/bin/espeak-ng", "id", "Halo dunia.")
 
     def test_karaoke_keeps_piper_as_default_engine(self):
@@ -83,6 +84,42 @@ class TtsKaraokeEngineTests(SimpleTestCase):
             media_engine.karaoke_wav("Halo dunia.", bahasa="id", engine="unknown")
 
 
+    def test_espeak_model_catalog_enumerates_installed_voice_file_ids(self):
+        output = (
+            "Pty Language Age/Gender VoiceName File Other Languages\n"
+            " 5 en --/M English en\n"
+            " 5 en-us --/M English_America en-us\n"
+            " 5 af --/M Afrikaans gmw/af\n"
+        ).encode()
+        with patch("brain_app.media.shutil.which", return_value="/usr/bin/espeak-ng"), \
+             patch("brain_app.media.subprocess.run", return_value=Mock(returncode=0, stdout=output)):
+            models = media_engine.daftar_voice_espeak_ng()
+
+        by_id = {item["id"]: item for item in models}
+        self.assertEqual(set(by_id), {"en", "en-us", "gmw/af"})
+        self.assertEqual(by_id["gmw/af"]["language"], "af")
+        self.assertEqual(by_id["gmw/af"]["label"], "Afrikaans")
+        self.assertTrue(all(item["available"] for item in models))
+
+    def test_language_validator_accepts_espeak_locale_and_variant_tags(self):
+        self.assertTrue(media_engine.bahasa_voice_valid("en-sc"))
+        self.assertTrue(media_engine.bahasa_voice_valid("zh-yue"))
+        self.assertTrue(media_engine.bahasa_voice_valid("pt-br"))
+        self.assertFalse(media_engine.bahasa_voice_valid("../etc/passwd"))
+
+    def test_espeak_resolver_uses_the_exact_selected_model_id(self):
+        output = (
+            "Pty Language Age/Gender VoiceName File Other Languages\n"
+            " 5 af --/M Afrikaans gmw/af\n"
+            " 5 en --/M English en\n"
+        ).encode()
+        with patch("brain_app.media.shutil.which", return_value="/usr/bin/espeak-ng"), \
+             patch("brain_app.media.subprocess.run", return_value=Mock(returncode=0, stdout=output)):
+            executable, voice = media_engine._resolve_espeak_ng("af", "gmw/af")
+
+        self.assertEqual(executable, "/usr/bin/espeak-ng")
+        self.assertEqual(voice, "gmw/af")
+
     def test_espeak_resolver_checks_installed_language_voice(self):
         voice_list = Mock(returncode=0, stdout=b"Pty Language Age/Gender VoiceName File\n 5 id --/M Indonesian id\n")
         with patch("brain_app.media.shutil.which", return_value="/usr/bin/espeak-ng"), \
@@ -91,7 +128,7 @@ class TtsKaraokeEngineTests(SimpleTestCase):
 
         self.assertEqual(executable, "/usr/bin/espeak-ng")
         self.assertEqual(voice, "id")
-        self.assertEqual(run.call_args.args[0], ["/usr/bin/espeak-ng", "--voices=id"])
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/espeak-ng", "--voices=all"])
 
     def test_espeak_synthesis_reads_complete_temp_wav(self):
         expected_audio = self._wav_bytes()
