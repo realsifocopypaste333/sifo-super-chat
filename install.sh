@@ -218,6 +218,9 @@ PY
 PREVIOUSLY_ACTIVE_SYSTEM_UNITS=()
 PREVIOUSLY_ACTIVE_USER_UNITS=()
 PREVIOUSLY_ACTIVE_HERMES_WEBUI=0
+PREVIOUSLY_ACTIVE_HERMES_WEBUI_SYSTEM=0
+PREVIOUSLY_ACTIVE_HERMES_WEBUI_USER=0
+PREVIOUSLY_ACTIVE_HERMES_WEBUI_PORT_ONLY=0
 SYSTEMD_SYSTEM_UNITS=(
   sifo-super-chat.service
   sifo-litellm.service
@@ -360,9 +363,23 @@ if command -v systemctl >/dev/null 2>&1; then
   if command -v ss >/dev/null 2>&1 && ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
     PREVIOUSLY_ACTIVE_HERMES_WEBUI=1
   fi
-  for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}" "${PREVIOUSLY_ACTIVE_USER_UNITS[@]}"; do
-    if [ "$unit" = "hermes-webui.service" ]; then PREVIOUSLY_ACTIVE_HERMES_WEBUI=1; fi
+  for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}"; do
+    if [ "$unit" = "hermes-webui.service" ]; then
+      PREVIOUSLY_ACTIVE_HERMES_WEBUI=1
+      PREVIOUSLY_ACTIVE_HERMES_WEBUI_SYSTEM=1
+    fi
   done
+  for unit in "${PREVIOUSLY_ACTIVE_USER_UNITS[@]}"; do
+    if [ "$unit" = "hermes-webui.service" ]; then
+      PREVIOUSLY_ACTIVE_HERMES_WEBUI=1
+      PREVIOUSLY_ACTIVE_HERMES_WEBUI_USER=1
+    fi
+  done
+  if [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI" -eq 1 ] \
+    && [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_SYSTEM" -eq 0 ] \
+    && [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_USER" -eq 0 ]; then
+    PREVIOUSLY_ACTIVE_HERMES_WEBUI_PORT_ONLY=1
+  fi
 
   printf '\n=== MENGHENTIKAN LAYANAN TERKAIT SIFO ===\n'
   # Stop every discovered unit in both scopes; unknown OS services are untouched.
@@ -1058,13 +1075,14 @@ if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
     info "Hermes LAN Bridge tidak ditemukan; dilewati." "Hermes LAN Bridge not found; skipped."
   fi
   if [ -S "$USER_RUNTIME/bus" ]; then
-    for optional_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
+    for optional_user_unit in litellm.service hermes-gateway.service; do
       if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
         run_user_systemctl enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
       else
         info "Layanan user %s tidak ditemukan; dilewati." "User service %s not found; skipped."
       fi
     done
+    # Hermes WebUI is manual-start only. Never enable/start it as part of INSTALL ALL.
   else
     info "User systemd bus belum tersedia; layanan user opsional dilewati." "User systemd bus is unavailable; optional user services are skipped."
   fi
@@ -1112,17 +1130,28 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
     fi
   fi
 fi
-# Restore the separate Hermes WebUI only if it was already running before
-# installation. Use the existing ctl.sh/systemd restart path; do not enable
-# boot autostart or start a previously stopped WebUI.
-if [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI" -eq 1 ]; then
-  if [ -f "$DIR/sifo-ecosystem.sh" ]; then
-    info "Memulihkan Hermes WebUI karena port 8787/service sebelumnya aktif." "Restoring Hermes WebUI because port 8787/service was active before installation."
-    if ! run_as_app_user env HOME="$APP_HOME" SIFO_ROOT="$DIR" bash "$DIR/sifo-ecosystem.sh" webui-restart; then
-      warning "Hermes WebUI sebelumnya aktif tetapi gagal dipulihkan. Jalankan restart WebUI secara manual." "Hermes WebUI was previously active but could not be restored. Restart it manually."
+# Restore Hermes WebUI only when a systemd-managed instance was active before
+# installation. Start (do not enable) that exact unit directly: never fall back
+# to ctl.sh while a systemd instance or another listener owns port 8787.
+if [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_SYSTEM" -eq 1 ]; then
+  if $SUDO systemctl cat hermes-webui.service >/dev/null 2>&1; then
+    info "Memulihkan Hermes WebUI melalui systemd system (tanpa mengaktifkan autostart)." "Restoring Hermes WebUI through systemd system (without enabling boot autostart)."
+    if ! $SUDO systemctl start hermes-webui.service; then
+      warning "hermes-webui.service system gagal dipulihkan." "System hermes-webui.service could not be restored."
     fi
+  fi
+elif [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_USER" -eq 1 ]; then
+  if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat hermes-webui.service >/dev/null 2>&1; then
+    info "Memulihkan Hermes WebUI melalui user systemd (tanpa mengaktifkan autostart)." "Restoring Hermes WebUI through user systemd (without enabling boot autostart)."
+    if ! run_user_systemctl start hermes-webui.service; then
+      warning "hermes-webui.service user gagal dipulihkan." "User hermes-webui.service could not be restored."
+    fi
+  fi
+elif [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_PORT_ONLY" -eq 1 ]; then
+  if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
+    info "Hermes WebUI pada port 8787 masih berjalan; proses yang ada dibiarkan tanpa membuat instance kedua." "Hermes WebUI is still listening on port 8787; preserving the existing process without creating a second instance."
   else
-    warning "Script pemulihan Hermes WebUI tidak tersedia; WebUI tidak dijalankan otomatis." "Hermes WebUI recovery script is unavailable; WebUI was not auto-started."
+    warning "Port 8787 sebelumnya aktif tetapi tidak ada unit systemd yang teridentifikasi; tidak menjalankan ctl.sh secara buta." "Port 8787 was previously active but no systemd unit was identified; refusing to launch ctl.sh blindly."
   fi
 fi
 
