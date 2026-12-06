@@ -463,8 +463,15 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
 </div>
 <div class="card" style="margin-top:14px" id="custom-provider-card">
- <h3 class="section-title">Hubungkan provider AI / Connect an AI provider</h3>
- <p class="muted">Pilih preset agar Base URL dan contoh Model ID terisi otomatis, atau gunakan endpoint OpenAI-compatible milik sendiri. / Choose a preset to auto-fill the endpoint and model example, or enter your own OpenAI-compatible endpoint. This connector uses the provider's API service, not a consumer chat subscription.</p>
+ <h3 class="section-title">Hubungkan Custom AI otomatis</h3>
+ <p class="muted">Tempel API key. SIFO akan mengenali provider yang didukung, mengambil daftar model, menyimpan konfigurasi, lalu langsung mengaktifkan model yang tersedia. Tidak perlu mengisi Base URL atau Model ID secara manual.</p>
+ <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
+ <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option></select></div>
+ <div class="actions"><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan & aktifkan otomatis</button></div>
+ <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
+ <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
+ <details style="margin-top:14px"><summary style="cursor:pointer">Pengaturan lanjutan / endpoint manual</summary>
+ <p class="muted">Gunakan ini hanya untuk server OpenAI-compatible khusus atau endpoint yang tidak dapat dikenali otomatis.</p>
  <div class="field"><label for="custom-provider-preset">Pilih layanan / Provider preset</label><select class="select" id="custom-provider-preset">
   <option value="">Pilih provider / Choose provider…</option>
   <option value="openrouter">OpenRouter · banyak model dalam satu API</option>
@@ -487,8 +494,7 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div class="field"><label for="custom-provider-url">Base URL API / API base URL</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.</small></div>
  <div class="field"><label for="custom-provider-key">API key <span class="muted">(opsional untuk server lokal)</span></label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan untuk mempertahankan key tersimpan"><small class="muted">Key tidak pernah dikirim kembali oleh endpoint GET. Disimpan di .env dengan izin file 0600.</small></div>
  <div class="actions"><button class="btn primary" id="custom-provider-save">Simpan Custom AI Model</button><button class="btn" id="custom-provider-test">Tes koneksi</button><button class="btn" id="custom-provider-refresh">Muat konfigurasi</button></div>
- <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
- <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
+ </details>
  </div>
  
  <div class="card" style="margin-top:14px"><h3 class="section-title">Panduan koneksi / Connection guide</h3><ol class="muted"><li>Pilih preset provider atau gunakan endpoint OpenAI-compatible.</li><li>Masukkan API key dari dashboard resmi provider. Key disimpan di server, bukan di browser.</li><li>Klik Deteksi model dari API; SIFO membaca model yang benar-benar tersedia dari endpoint /models.</li><li>Pilih model hasil deteksi, simpan, lalu aktifkan dari dropdown Custom AI di toolbar chat.</li></ol><p class="muted">Catatan: langganan ChatGPT konsumen tidak otomatis memberi akses OpenAI API. / A consumer ChatGPT subscription does not automatically include OpenAI API access.</p></div>
@@ -1143,6 +1149,21 @@ async function loadCustomProvider(){
  try{const d=await(await api('/api/konfig/')).json();const x=d.custom||{};$('custom-provider-label').value=x.label||'';$('custom-provider-model').value=x.model||'';$('custom-provider-url').value=x.base_url||'';$('custom-provider-key').value='';$('custom-provider-current').textContent=x.model?'Tersimpan: '+x.label+' · '+x.model+' · '+(x.key_ada?'API key tersimpan':'tanpa API key'):'Belum ada Custom API tersimpan.'}
  catch(e){$('custom-provider-status').textContent='Gagal memuat: '+e.message}
 }
+$('custom-provider-auto-connect').onclick=async()=>{
+ if(!IS_STAFF){$('custom-provider-status').textContent='Hanya administrator yang dapat menghubungkan API.';return}
+ const button=$('custom-provider-auto-connect'),key=$('custom-provider-auto-key').value.trim();
+ if(!key){$('custom-provider-status').textContent='Tempel API key terlebih dahulu.';return}
+ button.disabled=true;$('custom-provider-status').textContent='Mengenali provider, menguji API, dan mengambil daftar model…';
+ try{
+  const d=await json('/api/provider/auto-configure/',{api_key:key,provider:$('custom-provider-auto-hint').value});
+  $('custom-provider-auto-key').value='';
+  $('custom-provider-status').textContent='Berhasil terhubung: '+d.label+' · '+d.model+' · '+d.total+' model ditemukan. Model sudah langsung diaktifkan.';
+  await loadModels();await loadCustomProvider();
+  const chatChoice=$('chat-custom-ai-select');if(chatChoice)chatChoice.value='custom_openai::'+d.model;
+  const settingsChoice=$('custom-ai-model-select');if(settingsChoice)settingsChoice.value='custom_openai::'+d.model;
+ }catch(e){$('custom-provider-status').textContent='Belum berhasil: '+e.message}
+ finally{button.disabled=false}
+};
 $('custom-provider-refresh').onclick=loadCustomProvider;
 $('custom-provider-discover').onclick=async()=>{
  if(!IS_STAFF)return;
