@@ -453,50 +453,71 @@ body{position:relative}
 .app{position:relative;z-index:1}
 .workspace{background:color-mix(in srgb,var(--bg) 82%,transparent)}
 @media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
-/* KARAOKE FULL-TRANSCRIPT WINDOW */
+/* KARAOKE LIVE WINDOW — exactly two visible text rows */
 #page-chat .subtitle-panel{
- flex:0 1 auto!important;width:100%!important;
- height:clamp(230px,34vh,440px)!important;
- min-height:210px!important;max-height:62vh!important;
- resize:vertical!important;overflow:auto!important;overscroll-behavior:contain;
+ flex:0 0 auto!important;width:100%!important;
+ height:clamp(154px,20vh,208px)!important;
+ min-height:150px!important;max-height:30vh!important;
+ overflow:auto!important;overscroll-behavior:contain;
+ padding:8px 10px!important;margin:5px 0 3px!important;
+ position:relative;z-index:3;
  scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface-2);
- padding:10px 12px!important;margin:6px 0 4px!important;position:relative;z-index:3;
 }
-#page-chat .subtitle-head{
- position:sticky;top:-10px;z-index:5;padding:5px 2px 8px;background:var(--surface);
-}
+#page-chat .subtitle-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 5px!important}
 #page-chat .karaoke-display{
- display:block!important;width:100%!important;height:auto!important;
- min-height:150px!important;max-height:none!important;overflow:visible!important;
- white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:normal!important;
- text-align:left!important;padding:16px 18px!important;
- font-size:clamp(17px,1.35vw,22px)!important;line-height:1.75!important;
+ display:block!important;width:100%!important;
+ height:76px!important;min-height:76px!important;max-height:76px!important;
+ box-sizing:border-box!important;padding:7px 10px!important;margin:0 0 5px!important;
+ overflow:hidden!important;white-space:normal!important;
+ border-radius:9px!important;text-align:left!important;
+ font-size:clamp(16px,1.25vw,20px)!important;line-height:1.35!important;
+}
+#page-chat .karaoke-two-lines{
+ display:grid!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;
+ gap:3px!important;width:100%!important;height:100%!important;min-width:0!important;
+ align-content:center!important;overflow:hidden!important;
 }
 #page-chat .karaoke-line{
- display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
- white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:normal!important;
- text-align:left!important;line-height:1.75!important;font-size:inherit!important;transform:none!important;
+ display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+ height:1.35em!important;max-height:1.35em!important;
+ overflow:hidden!important;white-space:nowrap!important;text-overflow:clip!important;
+ line-height:1.35!important;font-size:inherit!important;transform:none!important;
 }
-#page-chat .karaoke-word{white-space:pre-wrap}
+#page-chat .karaoke-context-line{text-align:right!important;opacity:.68!important}
+#page-chat .karaoke-active-line{text-align:left!important;opacity:1!important}
+#page-chat .karaoke-word{white-space:nowrap!important}
 #page-chat .karaoke-active-word{
  display:inline!important;padding:2px 5px!important;border-radius:5px!important;
  color:#fff!important;background:var(--accent-2)!important;
- box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)!important;
- font-weight:850!important;
+ font-weight:900!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)!important;
 }
-#page-chat .karaoke-next-line{white-space:normal;overflow:visible;text-overflow:clip;opacity:.7}
+#page-chat .karaoke-next-line{
+ min-height:14px!important;max-height:14px!important;margin:0 3px 3px!important;
+ white-space:nowrap!important;overflow:hidden!important;text-overflow:ellipsis!important;
+ font-size:10px!important;line-height:1.25!important;
+}
+#page-chat .karaoke-progress-track{height:3px!important;margin:2px 0 4px!important}
 #page-chat .audio-controls{
- position:sticky;bottom:-10px;z-index:5;padding:8px 2px 5px;background:var(--surface);
+ display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+ gap:5px!important;margin:3px 0 0!important;overflow-x:auto!important;
+ white-space:nowrap!important;scrollbar-width:thin;
 }
+#page-chat .audio-controls .btn{padding:4px 7px!important;font-size:10px!important;flex:0 0 auto!important}
+#page-chat .audio-controls label{font-size:9px!important;gap:3px!important;flex:0 0 auto!important}
+#page-chat .audio-controls input[type=range]{width:48px!important}
+#page-chat .audio-controls #audio-seek{width:clamp(70px,12vw,130px)!important;min-width:55px!important}
+#page-chat .audio-controls .select{max-width:68px!important;padding:3px 5px!important;font-size:9px!important}
+#page-chat .audio-time{font-size:9px!important;margin-left:auto!important;flex:0 0 auto!important}
 @media(max-width:680px){
- #page-chat .subtitle-panel{
-  height:clamp(200px,36vh,380px)!important;min-height:190px!important;
-  max-height:62vh!important;padding:8px!important;
- }
- #page-chat .karaoke-display{min-height:125px!important;padding:12px!important;font-size:17px!important}
- #page-chat .karaoke-line{line-height:1.65!important}
+ #page-chat .subtitle-panel{height:clamp(154px,22vh,190px)!important;min-height:148px!important;max-height:28vh!important;padding:7px!important}
+ #page-chat .karaoke-display{height:70px!important;min-height:70px!important;max-height:70px!important;padding:6px 8px!important;font-size:16px!important}
+ #page-chat .karaoke-two-lines{gap:2px!important}
+ #page-chat .karaoke-line{height:1.35em!important;max-height:1.35em!important}
+ #page-chat .audio-controls{gap:4px!important}
+ #page-chat .audio-controls input[type=range]{width:38px!important}
+ #page-chat .audio-controls #audio-seek{width:68px!important;min-width:55px!important}
 }
-</style>
+</style></style>
 </head>
 <body>
 <canvas id="sifo-babylon-bg" aria-hidden="true"></canvas>
@@ -2073,38 +2094,73 @@ function renderKaraokeWords(display,fullText,segment,activeIndex){
  const start=Math.max(0,Number(segment?.indeks_mulai)||0);
  const end=Math.max(start,Number(segment?.indeks_selesai)||source.length);
  const segmentTokens=tokens.filter(token=>token.index>=start&&token.index<end);
- const activeToken=segmentTokens[activeIndex]||null;
- const line=document.createElement('span');line.className='karaoke-line';
- let cursor=0;
- tokens.forEach(token=>{
-  const tokenStart=token.index,tokenEnd=tokenStart+token[0].length;
-  if(tokenStart>cursor)line.append(document.createTextNode(source.slice(cursor,tokenStart)));
-  if(token===activeToken){
-   const mark=document.createElement('mark');mark.className='karaoke-active-word';mark.textContent=token[0];line.append(mark);
-  }else{
-   const span=document.createElement('span');span.className='karaoke-word';span.textContent=token[0];line.append(span);
+ const activeToken=segmentTokens[activeIndex]||segmentTokens[0]||null;
+ const activeGlobalIndex=activeToken?tokens.indexOf(activeToken):-1;
+
+ const wrapper=document.createElement('div');
+ wrapper.className='karaoke-two-lines';
+ const contextLine=document.createElement('div');
+ contextLine.className='karaoke-line karaoke-context-line';
+ const activeLine=document.createElement('div');
+ activeLine.className='karaoke-line karaoke-active-line';
+
+ if(activeGlobalIndex>=0){
+  const measure=document.createElement('span');
+  const computed=getComputedStyle(display);
+  measure.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;white-space:nowrap;padding:0;border:0;margin:0;font-weight:900';
+  measure.style.fontFamily=computed.fontFamily;
+  measure.style.fontSize=computed.fontSize;
+  measure.style.letterSpacing=computed.letterSpacing;
+  document.body.append(measure);
+  const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
+  const available=Math.max(32,display.clientWidth-30);
+
+  let previousStart=activeGlobalIndex;
+  for(let i=activeGlobalIndex-1;i>=0;i--){
+   const candidate=tokens.slice(i,activeGlobalIndex).map(token=>token[0]).join(' ');
+   if(textWidth(candidate)>available)break;
+   previousStart=i;
   }
-  cursor=tokenEnd;
- });
- if(cursor<source.length)line.append(document.createTextNode(source.slice(cursor)));
- display.replaceChildren(line);display.dataset.karaokeText=source;display.dataset.karaokeHighlight='1';
+  contextLine.textContent=tokens.slice(previousStart,activeGlobalIndex).map(token=>token[0]).join(' ');
+
+  let nextEnd=activeGlobalIndex+1;
+  for(let i=activeGlobalIndex+1;i<tokens.length;i++){
+   const candidate=tokens.slice(activeGlobalIndex,i+1).map(token=>token[0]).join(' ');
+   if(textWidth(candidate)+12>available)break;
+   nextEnd=i+1;
+  }
+  const activeWordWidth=textWidth(activeToken[0])+12;
+  measure.remove();
+
+  for(let i=activeGlobalIndex;i<nextEnd;i++){
+   if(i>activeGlobalIndex)activeLine.append(document.createTextNode(' '));
+   if(i===activeGlobalIndex){
+    const mark=document.createElement('mark');
+    mark.className='karaoke-active-word';
+    mark.textContent=tokens[i][0];
+    if(activeWordWidth>available){
+     mark.style.fontSize=Math.max(11,(parseFloat(computed.fontSize)||18)*available/activeWordWidth)+'px';
+    }
+    activeLine.append(mark);
+   }else{
+    const span=document.createElement('span');
+    span.className='karaoke-word';
+    span.textContent=tokens[i][0];
+    activeLine.append(span);
+   }
+  }
+ }else{
+  activeLine.textContent='Menunggu teks TTS…';
+ }
+ wrapper.append(contextLine,activeLine);
+ display.replaceChildren(wrapper);
+ display.dataset.karaokeText=source;
+ display.dataset.karaokeHighlight='1';
  display.dataset.karaokeFullTranscript=source;
  display.dataset.karaokeSegmentStart=String(start);
  display.dataset.karaokeSegmentEnd=String(end);
  display.dataset.karaokeActiveIndex=String(activeIndex);
- display.setAttribute('aria-label','Teks lengkap yang sedang dibacakan');
- requestAnimationFrame(()=>{
-  if(!line.isConnected||!activeToken)return;
-  const mark=line.querySelector('mark.karaoke-active-word');
-  const panel=display.closest('.subtitle-panel');
-  if(!mark||!panel)return;
-  const panelRect=panel.getBoundingClientRect(),wordRect=mark.getBoundingClientRect();
-  const topLimit=panelRect.top+Math.min(86,panel.clientHeight*.28);
-  const bottomLimit=panelRect.bottom-Math.min(70,panel.clientHeight*.22);
-  if(wordRect.top<topLimit||wordRect.bottom>bottomLimit){
-   panel.scrollBy({top:wordRect.top-(panelRect.top+panel.clientHeight*.52),behavior:'auto'});
-  }
- });
+ display.setAttribute('aria-label','Dua baris teks Karaoke TTS: konteks dan kata yang sedang dibaca');
 }
 window.addEventListener('resize',()=>{
  const display=$('karaoke-display');
@@ -2122,7 +2178,7 @@ function stopKaraokePlayback(resetDisplay=true){
  audioNow=null;releaseKaraokeUrl();audioSeeking=false;
  $('audio-play').disabled=!(($('subtitle-text')?.value||activeSubtitle||'').trim());
  $('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;$('audio-seek').value='0';$('audio-time').textContent='00:00 / 00:00';
- if(resetDisplay){renderKaraokeLine($('karaoke-display'),activeSubtitle||'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
+ if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Pemutaran dihentikan. Tekan Dengarkan untuk melanjutkan.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
 }
 async function playKaraoke(text,content){
  const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
@@ -2132,7 +2188,7 @@ async function playKaraoke(text,content){
  if(audioNow){audioNow.pause();audioNow=null}
  releaseKaraokeUrl();
  try{
-  $('subtitle-text').value=cleanText;activeSubtitle=cleanText;renderKaraokeLine($('karaoke-display'),cleanText);
+  $('subtitle-text').value=cleanText;activeSubtitle=cleanText;renderKaraokeLine($('karaoke-display'),'Menyiapkan teks TTS…');
   $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
   let lang=$('tts-language').value||'id';
   let voiceId=$('tts-voice').value||'';
@@ -2176,6 +2232,7 @@ async function playKaraoke(text,content){
   a.onerror=()=>{if(requestId!==audioRequestId)return;audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.')};
   await a.play();
   if(requestId!==audioRequestId)return;
+  paint();
   $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
  }catch(e){
   if(requestId!==audioRequestId)return;
