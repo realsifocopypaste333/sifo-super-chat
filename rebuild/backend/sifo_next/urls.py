@@ -27,6 +27,7 @@ urlpatterns = [
     path("conversations/<str:conversation_id>/", views.conversation_history, name="sifo_next_conversation_history"),
     path("conversations/<str:conversation_id>/delete/", views.conversation_delete, name="sifo_next_conversation_delete"),
     path("collaborator/", views.collaborator_start, name="sifo_next_collaborator_start"),
+    path("collaborator/sessions/", views.collaborator_sessions, name="sifo_next_collaborator_sessions"),
     path("collaborator/<str:session_id>/", views.collaborator_status, name="sifo_next_collaborator_status"),
     path("collaborator/<str:session_id>/pause/", views.collaborator_pause, name="sifo_next_collaborator_pause"),
     path("collaborator/<str:session_id>/resume/", views.collaborator_resume, name="sifo_next_collaborator_resume"),
