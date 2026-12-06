@@ -4,6 +4,7 @@ from __future__ import annotations
 import json
 import sqlite3
 import uuid
+from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
@@ -21,8 +22,17 @@ class Store:
         db.execute("PRAGMA busy_timeout=15000")
         return db
 
+    @contextmanager
+    def connection(self):
+        db = self.connect()
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
     def initialize(self) -> None:
-        with self.connect() as db:
+        with self.connection() as db:
             db.execute("PRAGMA journal_mode=WAL")
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS conversations (
@@ -49,7 +59,7 @@ class Store:
         if not owner_id or not title.strip():
             raise ValueError("owner_id dan title wajib diisi.")
         conversation_id = uuid.uuid4().hex
-        with self.connect() as db:
+        with self.connection() as db:
             db.execute("INSERT INTO conversations(id,owner_id,title) VALUES(?,?,?)",
                        (conversation_id, str(owner_id), title.strip()[:160]))
         return conversation_id
