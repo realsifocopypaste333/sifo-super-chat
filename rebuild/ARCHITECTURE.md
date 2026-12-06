@@ -3,10 +3,13 @@
 ## Runtime shape
 
 ```
-Browser (single bundled frontend)
+Browser (offline Babylon.js frontend)
         |
         v
-Django HTTP/API adapter (planned integration layer)
+Node.js gateway (static assets + session-gated API proxy)
+        |
+        v
+Django HTTP/API adapter
         |
         +---- Chat service ---- Provider registry
         |                         +-- Ollama (local)
@@ -20,7 +23,7 @@ Django HTTP/API adapter (planned integration layer)
         +---- Voice / files / skills / knowledge services (later phases)
 ```
 
-The independent Python core in `backend/sifo_next` is framework-neutral. Django is an adapter, not the place where provider logic or orchestration is implemented.
+The independent Python core in `backend/sifo_next` is framework-neutral. Django is the authenticated API adapter; Node.js serves the bundled frontend and forwards same-origin requests. Babylon.js is built into local static assets, so no browser CDN is required.
 
 ## Data preservation
 
