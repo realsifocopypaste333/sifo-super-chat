@@ -348,6 +348,12 @@ def conversations(request):
 
 
 @login_required(login_url="/accounts/login/")
+@require_GET
+def collaborator_sessions(request):
+    return JsonResponse({"sessions": _get_collaborator().list_sessions(str(request.user.pk))})
+
+
+@login_required(login_url="/accounts/login/")
 @require_POST
 def collaborator_start(request):
     data = _body(request)
