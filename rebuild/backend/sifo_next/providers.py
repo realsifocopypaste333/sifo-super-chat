@@ -11,6 +11,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
+from urllib.parse import urlsplit
 
 
 class ProviderError(RuntimeError):
@@ -30,6 +31,27 @@ class ProviderConfig:
     base_url: str
     api_key: str = ""
     timeout: float = 90.0
+
+    def __post_init__(self):
+        if not isinstance(self.provider_id, str) or not self.provider_id or len(self.provider_id) > 80:
+            raise ValueError("Provider ID tidak valid.")
+        if any(not (ch.isalnum() or ch in "_.-") for ch in self.provider_id):
+            raise ValueError("Provider ID hanya boleh berisi huruf, angka, titik, garis bawah, dan tanda hubung.")
+        if not isinstance(self.base_url, str) or len(self.base_url) > 1000:
+            raise ValueError("Base URL provider tidak valid.")
+        parsed = urlsplit(self.base_url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            raise ValueError("Base URL provider harus berupa URL HTTP(S) yang valid.")
+        if parsed.username or parsed.password or parsed.query or parsed.fragment:
+            raise ValueError("Base URL tidak boleh memuat kredensial, query, atau fragment.")
+        try:
+            parsed.port
+        except ValueError:
+            raise ValueError("Port pada Base URL provider tidak valid.") from None
+        if not isinstance(self.timeout, (int, float)) or self.timeout <= 0 or self.timeout > 3600:
+            raise ValueError("Timeout provider harus antara 0 dan 3600 detik.")
+        if not isinstance(self.api_key, str) or len(self.api_key) > 10000:
+            raise ValueError("API key provider tidak valid.")
 
     @classmethod
     def from_environment(cls) -> "ProviderConfig":
