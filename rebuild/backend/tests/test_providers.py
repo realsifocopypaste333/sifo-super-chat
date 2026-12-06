@@ -97,6 +97,12 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(adapter.chat("gemini-test", [{"role": "user", "content": "hi"}]),
                          "gemini response")
 
+    def test_provider_config_rejects_credentials_embedded_in_url(self):
+        with self.assertRaises(ValueError):
+            ProviderConfig("custom_bad", "https://user:password@example.test/v1")
+        with self.assertRaises(ValueError):
+            ProviderConfig("bad id", "https://example.test/v1")
+
     def test_invalid_empty_chat_input(self):
         registry = ProviderRegistry(ProviderConfig("ollama", self.base))
         with self.assertRaises(ValueError):
