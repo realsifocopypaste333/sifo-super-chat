@@ -624,57 +624,62 @@ cmd_webui_restart() {
 }
 
 cmd_native_webui_diagnose() {
-  say "=== HERMES BUILT-IN WEB UI DIAGNOSTIC (PORT 8000 ONLY) ==="
-  say "-- Port 8000 listener"
+  say "=== HERMES NATIVE WEBAPP DIAGNOSTIC (PORT 8000) ==="
+  say "-- Listener on 127.0.0.1:8000"
   ss -ltnp 'sport = :8000' 2>&1 || true
   if command -v sudo >/dev/null 2>&1; then
     sudo -n ss -ltnp 'sport = :8000' 2>&1 || true
   fi
-  say "-- HTTP probes"
-  curl -sS --max-time 3 -o /dev/null -w 'GET / -> HTTP %{http_code}; type=%{content_type}\n' http://127.0.0.1:8000/ 2>&1 || true
-  curl -sS --max-time 3 -o /dev/null -w 'GET /api/status -> HTTP %{http_code}; type=%{content_type}\n' http://127.0.0.1:8000/api/status 2>&1 || true
 
-  say "-- Hermes CLI (as $USER_NAME; no config is modified)"
+  say "-- HTTP response from native Webapp port"
+  curl -sS --max-time 4 -D - -o /dev/null http://127.0.0.1:8000/ 2>&1 | sed -n '1,14p' || true
+  curl -sS --max-time 4 -o /dev/null -w 'GET /api/status -> HTTP %{http_code}; type=%{content_type}\n' http://127.0.0.1:8000/api/status 2>&1 || true
+
+  say "-- Hermes native Webapp configuration/status (read-only)"
   if user_has_command hermes; then
     run_as_user bash -lc '
       set +e
-      echo "[version]"; timeout 8 hermes --version 2>&1
-      echo "[dashboard status: configured default]"; timeout 8 hermes dashboard --status 2>&1
-      echo "[dashboard status: port 8000]"; timeout 8 hermes dashboard --status --port 8000 2>&1
-      echo "[gateway webapp status]"; timeout 8 hermes webapp --status 2>&1
-      echo "[webapp.enabled]"; timeout 8 hermes config get webapp.enabled 2>&1
-      echo "[webapp.host]"; timeout 8 hermes config get webapp.host 2>&1
-      echo "[webapp.port]"; timeout 8 hermes config get webapp.port 2>&1
+      echo "[Hermes version]"
+      timeout 8 hermes --version 2>&1
+      echo "[Gateway service status]"
+      timeout 12 hermes gateway status 2>&1
+      echo "[Native Webapp status]"
+      timeout 12 hermes webapp --status 2>&1
+      echo "[webapp.enabled]"
+      timeout 8 hermes config get webapp.enabled 2>&1
+      echo "[webapp.host]"
+      timeout 8 hermes config get webapp.host 2>&1
+      echo "[webapp.port]"
+      timeout 8 hermes config get webapp.port 2>&1
     '
   else
     say "Hermes CLI tidak ditemukan pada PATH pengguna $USER_NAME."
   fi
 
-  say "-- systemd unit state"
+  say "-- Hermes Gateway systemd state"
   if has_user_unit hermes-gateway.service; then
-    user_systemctl --no-pager --full status hermes-gateway.service 2>&1 | tail -n 35 || true
+    user_systemctl --no-pager --full status hermes-gateway.service 2>&1 | tail -n 30 || true
   else
     say "User unit hermes-gateway.service tidak ditemukan."
   fi
   if has_sys_unit hermes-gateway.service; then
-    systemctl_root --no-pager --full status hermes-gateway.service 2>&1 | tail -n 35 || true
+    systemctl_root --no-pager --full status hermes-gateway.service 2>&1 | tail -n 30 || true
   else
     say "System unit hermes-gateway.service tidak ditemukan."
   fi
-  if has_user_unit hermes-dashboard.service; then
-    user_systemctl --no-pager --full status hermes-dashboard.service 2>&1 | tail -n 25 || true
-  fi
-  if has_sys_unit hermes-dashboard.service; then
-    systemctl_root --no-pager --full status hermes-dashboard.service 2>&1 | tail -n 25 || true
-  fi
 
-  say "-- recent Hermes Gateway logs (last 40 lines)"
+  say "-- Recent Hermes Gateway logs (last 50 lines; credentials redacted)"
   if has_user_unit hermes-gateway.service; then
-    run_as_user journalctl --user -u hermes-gateway.service -n 40 --no-pager 2>&1 || true
+    run_as_user journalctl --user -u hermes-gateway.service -n 50 --no-pager 2>&1
   elif has_sys_unit hermes-gateway.service; then
-    if (( EUID == 0 )); then journalctl -u hermes-gateway.service -n 40 --no-pager 2>&1 || true; else sudo journalctl -u hermes-gateway.service -n 40 --no-pager 2>&1 || true; fi
-  fi
-  say "Diagnostic selesai. Tidak ada layanan yang direstart atau konfigurasi yang diubah."
+    if (( EUID == 0 )); then
+      journalctl -u hermes-gateway.service -n 50 --no-pager 2>&1
+    else
+      sudo journalctl -u hermes-gateway.service -n 50 --no-pager 2>&1
+    fi
+  fi | sed -E 's/((token|api[_-]?key|password|secret)[=: ]+)[^ ,;]+/\1[REDACTED]/Ig; s/Bearer [A-Za-z0-9._~+\/-]+/Bearer [REDACTED]/g; s/sk-[A-Za-z0-9_-]{10,}/[REDACTED]/g' || true
+
+  say "Diagnostic selesai. Tidak ada service atau konfigurasi yang diubah."
 }
 
 usage() {
