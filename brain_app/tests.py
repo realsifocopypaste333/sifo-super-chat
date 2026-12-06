@@ -1,4 +1,6 @@
 from unittest.mock import Mock, patch
+import io
+import wave
 import requests
 import json
 import sqlite3
@@ -11,6 +13,145 @@ from django.urls import reverse
 
 from brain_app.skills import perintah_izinkan
 from brain_app.orchestrator import ensure_repo, atomic_write, commit_repo, create_sqlite_snapshot, run_git
+from brain_app import media as media_engine
+
+
+
+
+
+class TtsKaraokeEngineTests(SimpleTestCase):
+    @staticmethod
+    def _wav_bytes():
+        output = io.BytesIO()
+        with wave.open(output, "wb") as wav_file:
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(22050)
+            wav_file.writeframes(b"\x00\x00" * 220)
+        return output.getvalue()
+
+    def test_engine_status_marks_only_installed_engines_available(self):
+        profiles = [{"id": "id", "label": "Bahasa Indonesia · Piper", "language": "id", "path": "id_ID-news_tts-medium.onnx", "available": True}]
+        with patch("importlib.util.find_spec", return_value=object()), \
+             patch("brain_app.media.daftar_voice_espeak_ng", return_value=[{"id": "id", "label": "Indonesian", "language": "id", "available": True}]), \
+             patch("brain_app.media.shutil.which", side_effect=lambda name: "/usr/bin/espeak-ng" if name == "espeak-ng" else None):
+            engines = media_engine.daftar_tts_engines(profiles)
+
+        self.assertEqual([item["id"] for item in engines], ["piper", "espeak-ng"])
+        self.assertTrue(engines[0]["available"])
+        self.assertTrue(engines[1]["available"])
+        self.assertEqual([item["id"] for item in engines[0]["models"]], ["id"])
+        self.assertEqual([item["id"] for item in engines[1]["models"]], ["id"])
+
+    def test_engine_status_disables_espeak_when_system_binary_is_missing(self):
+        profiles = [{"id": "id", "label": "Bahasa Indonesia · Piper", "language": "id", "path": "id_ID-news_tts-medium.onnx", "available": True}]
+        with patch("importlib.util.find_spec", return_value=object()), \
+             patch("brain_app.media.shutil.which", return_value=None):
+            engines = media_engine.daftar_tts_engines(profiles)
+
+        self.assertTrue(engines[0]["available"])
+        self.assertFalse(engines[1]["available"])
+        self.assertIn("espeak-ng", engines[1]["hint"])
+
+    def test_karaoke_routes_to_espeak_and_keeps_source_offsets(self):
+        audio = self._wav_bytes()
+        with patch("brain_app.media._resolve_espeak_ng", return_value=("/usr/bin/espeak-ng", "id")) as resolve, \
+             patch("brain_app.media._sintesis_espeak_ng", return_value=audio) as synth:
+            wav, timeline = media_engine.karaoke_wav(
+                "Halo dunia.", bahasa="id", engine="espeak-ng"
+            )
+
+        self.assertTrue(wav.startswith(b"RIFF"))
+        self.assertEqual(len(timeline), 1)
+        self.assertEqual(timeline[0]["teks"], "Halo dunia.")
+        self.assertEqual(timeline[0]["indeks_mulai"], 0)
+        self.assertEqual(timeline[0]["indeks_selesai"], len("Halo dunia."))
+        resolve.assert_called_once_with("id", None)
+        synth.assert_called_once_with("/usr/bin/espeak-ng", "id", "Halo dunia.")
+
+    def test_karaoke_keeps_piper_as_default_engine(self):
+        audio = self._wav_bytes()
+        voice = object()
+        with patch("brain_app.media._muat_voice", return_value=voice) as load_voice, \
+             patch("brain_app.media._sintesis_piper", return_value=audio) as synth:
+            wav, timeline = media_engine.karaoke_wav("Halo dunia.", bahasa="id")
+
+        self.assertTrue(wav.startswith(b"RIFF"))
+        self.assertEqual(timeline[0]["teks"], "Halo dunia.")
+        load_voice.assert_called_once_with(None, "id")
+        synth.assert_called_once_with(voice, "Halo dunia.")
+
+    def test_karaoke_rejects_unknown_engine(self):
+        with self.assertRaisesRegex(ValueError, "Engine TTS tidak dikenal"):
+            media_engine.karaoke_wav("Halo dunia.", bahasa="id", engine="unknown")
+
+
+    def test_espeak_model_catalog_enumerates_installed_voice_file_ids(self):
+        output = (
+            "Pty Language Age/Gender VoiceName File Other Languages\n"
+            " 5 en --/M English en\n"
+            " 5 en-us --/M English_America en-us\n"
+            " 5 af --/M Afrikaans gmw/af\n"
+        ).encode()
+        with patch("brain_app.media.shutil.which", return_value="/usr/bin/espeak-ng"), \
+             patch("brain_app.media.subprocess.run", return_value=Mock(returncode=0, stdout=output)):
+            models = media_engine.daftar_voice_espeak_ng()
+
+        by_id = {item["id"]: item for item in models}
+        self.assertEqual(set(by_id), {"en", "en-us", "gmw/af"})
+        self.assertEqual(by_id["gmw/af"]["language"], "af")
+        self.assertEqual(by_id["gmw/af"]["label"], "Afrikaans")
+        self.assertTrue(all(item["available"] for item in models))
+
+    def test_language_validator_accepts_espeak_locale_and_variant_tags(self):
+        self.assertTrue(media_engine.bahasa_voice_valid("en-sc"))
+        self.assertTrue(media_engine.bahasa_voice_valid("zh-yue"))
+        self.assertTrue(media_engine.bahasa_voice_valid("pt-br"))
+        self.assertFalse(media_engine.bahasa_voice_valid("../etc/passwd"))
+
+    def test_espeak_resolver_uses_the_exact_selected_model_id(self):
+        output = (
+            "Pty Language Age/Gender VoiceName File Other Languages\n"
+            " 5 af --/M Afrikaans gmw/af\n"
+            " 5 en --/M English en\n"
+        ).encode()
+        with patch("brain_app.media.shutil.which", return_value="/usr/bin/espeak-ng"), \
+             patch("brain_app.media.subprocess.run", return_value=Mock(returncode=0, stdout=output)):
+            executable, voice = media_engine._resolve_espeak_ng("af", "gmw/af")
+
+        self.assertEqual(executable, "/usr/bin/espeak-ng")
+        self.assertEqual(voice, "gmw/af")
+
+    def test_espeak_resolver_checks_installed_language_voice(self):
+        voice_list = Mock(returncode=0, stdout=b"Pty Language Age/Gender VoiceName File\n 5 id --/M Indonesian id\n")
+        with patch("brain_app.media.shutil.which", return_value="/usr/bin/espeak-ng"), \
+             patch("brain_app.media.subprocess.run", return_value=voice_list) as run:
+            executable, voice = media_engine._resolve_espeak_ng("id")
+
+        self.assertEqual(executable, "/usr/bin/espeak-ng")
+        self.assertEqual(voice, "id")
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/espeak-ng", "--voices=all"])
+
+    def test_espeak_synthesis_reads_complete_temp_wav(self):
+        expected_audio = self._wav_bytes()
+
+        def fake_run(args, **kwargs):
+            Path(args[-1]).write_bytes(expected_audio)
+            return Mock(returncode=0, stderr=b"")
+
+        with patch("brain_app.media.subprocess.run", side_effect=fake_run) as run:
+            actual_audio = media_engine._sintesis_espeak_ng(
+                "/usr/bin/espeak-ng", "id", "Halo dunia."
+            )
+
+        self.assertEqual(actual_audio, expected_audio)
+        self.assertEqual(run.call_args.args[0][:4], [
+            "/usr/bin/espeak-ng", "-v", "id", "--stdin"
+        ])
+        self.assertEqual(run.call_args.args[0][-2], "-w")
+
+
+
 
 
 class OllamaToolCompatibilityTests(SimpleTestCase):
@@ -77,6 +218,68 @@ class ModelApiTests(TestCase):
         )
         self.client.defaults["HTTP_HOST"] = "localhost"
         self.client.force_login(user)
+
+
+
+    @patch("brain_app.views.media_engine.karaoke_wav", return_value=(b"RIFFfake", [{
+        "teks": "Hello world.", "mulai": 0, "selesai": 1.0,
+        "indeks_mulai": 0, "indeks_selesai": 12,
+    }]))
+    @patch("brain_app.views.media_engine.daftar_voice_espeak_ng", return_value=[{
+        "id": "en-us", "label": "English America", "language": "en-US", "available": True,
+    }])
+    def test_karaoke_api_routes_the_exact_selected_espeak_model(self, _models, synth):
+        response = self.client.post(
+            reverse("api_suara_karaoke"),
+            data=json.dumps({
+                "teks": "Hello world.", "engine": "espeak-ng",
+                "bahasa": "en-US", "voice_id": "en-us",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["engine"], "espeak-ng")
+        self.assertEqual(response.json()["voice_id"], "en-us")
+        synth.assert_called_once_with("Hello world.", "en-US", "en-us", engine="espeak-ng")
+
+    @patch("brain_app.views.media_engine.karaoke_wav", return_value=(b"RIFFfake", [{
+        "teks": "Halo dunia.", "mulai": 0, "selesai": 1.0,
+        "indeks_mulai": 0, "indeks_selesai": 11,
+    }]))
+    @patch("brain_app.views.media_engine.daftar_voice", return_value=[{
+        "id": "custom-indonesia", "label": "Indonesian Custom",
+        "language": "id", "available": True,
+    }])
+    def test_karaoke_api_routes_the_exact_selected_piper_profile(self, _profiles, synth):
+        response = self.client.post(
+            reverse("api_suara_karaoke"),
+            data=json.dumps({
+                "teks": "Halo dunia.", "engine": "piper",
+                "bahasa": "id", "voice_id": "custom-indonesia",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["voice_id"], "custom-indonesia")
+        synth.assert_called_once_with("Halo dunia.", "id", "custom-indonesia", engine="piper")
+
+    @patch("brain_app.views.media_engine.daftar_voice_espeak_ng", return_value=[{
+        "id": "en-us", "label": "English America", "language": "en-US", "available": True,
+    }])
+    def test_karaoke_api_rejects_an_uninstalled_espeak_model(self, _models):
+        response = self.client.post(
+            reverse("api_suara_karaoke"),
+            data=json.dumps({
+                "teks": "Hello world.", "engine": "espeak-ng",
+                "bahasa": "en-US", "voice_id": "not-installed",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("tidak terpasang", response.json()["error"].lower())
+
 
     @patch("brain_app.views.konfig_aktif", return_value=("ollama", "qwen2.5:3b"))
     @patch("brain_app.views.daftar_provider", return_value=[{"id": "ollama", "label": "Ollama", "models": ["qwen2.5:3b"]}])

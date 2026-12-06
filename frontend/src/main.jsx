@@ -186,6 +186,7 @@ function Scene({prefs}) {
 }
 function App(){
   const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
+  const [compressionVisible,setCompressionVisible]=useState(()=>{try{return localStorage.getItem("sifo-show-compression-monitor")==="1"}catch{return false}});
   const [headerHeight,setHeaderHeight]=useState(()=>{try{const n=Number(localStorage.getItem("sifo-header-height-v3"));return Number.isFinite(n)&&n>=28?Math.min(240,n):72}catch{return 72}});
   const headerDrag=useRef(null);
   const startHeaderResize=(event)=>{
@@ -226,6 +227,10 @@ function App(){
     try{localStorage.setItem("sifo-header-height-v3",String(next))}catch{}
   };
   const frame=useRef(null);
+  useEffect(()=>{
+    const panel=frame.current?.contentDocument?.getElementById("compression-monitor");
+    if(panel)panel.hidden=!compressionVisible;
+  },[compressionVisible,legacyReady]);
   useEffect(()=>{localStorage.setItem("sifo-neural-prefs",JSON.stringify(prefs));document.documentElement.dataset.theme=prefs.themeMode||"dark";document.documentElement.dataset.uiStyle=prefs.uiStyle||"minimal";document.documentElement.lang=prefs.language==="en"?"en":"id";document.documentElement.style.setProperty("--neon",prefs.accent);document.documentElement.style.setProperty("--ui-bg",prefs.themeBg||"#080b16");document.documentElement.style.setProperty("--ui-surface",prefs.themeSurface||"#0c1323");document.documentElement.style.setProperty("--ui-surface-2",prefs.themeSurface2||"#101b2f");document.documentElement.style.setProperty("--ui-text",prefs.themeText||"#eafaff");document.documentElement.style.setProperty("--ui-muted",prefs.themeMuted||"#8ba5bd");document.documentElement.style.setProperty("--pink",prefs.secondary);document.documentElement.style.setProperty("--glow",String(prefs.glow/100));document.documentElement.style.setProperty("--sidebar-size",prefs.sidebar+"px");document.documentElement.style.setProperty("--font-size",prefs.font+"px");},[prefs]);
   const update=(key,value)=>setPrefs(p=>({...p,[key]:value}));
   const available=useMemo(()=>prefs.order.map(id=>NAV.find(n=>n.id===id)).filter(Boolean).filter(n=>!prefs.hidden.includes(n.id)),[prefs.order,prefs.hidden]);
@@ -289,7 +294,8 @@ function App(){
       #page-chat .chat-toolbar{padding:2px 0 2px!important}
       #page-chat .chat-heading{min-height:28px!important;gap:4px!important}
       #page-chat .chat-toolbar-actions{display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;gap:4px!important;width:auto!important}
-      #page-chat .chat-toolbar-actions #model-select{width:100px!important;min-width:0!important;max-width:100px!important;padding:5px 6px!important;font-size:10px!important}
+      #page-chat .chat-toolbar-actions #model-select{width:120px!important;min-width:0!important;max-width:120px!important;padding:6px 7.2px!important;font-size:12px!important}
+      #page-chat .chat-toolbar-actions #chat-custom-ai-select{max-width:min(288px,38.4vw)!important;padding:5.6px 8px!important;font-size:80%!important}
       #page-chat .chat-toolbar-actions #model-refresh{width:26px!important;height:26px!important;flex:0 0 26px!important;font-size:12px!important}
       #page-chat .chat-toolbar-actions #new-chat-btn{width:28px!important;min-width:28px!important;max-width:28px!important;padding:5px 0!important;font-size:12px!important;line-height:1!important;white-space:nowrap!important}
       #page-chat .chat-toolbar-actions #chat-fullscreen{width:26px!important;height:26px!important;flex:0 0 26px!important}
@@ -317,7 +323,8 @@ function App(){
       .global-appearance-section .palette-section h3{margin-bottom:9px!important}
       @media(max-width:680px){
         #page-chat .chat-toolbar-actions{gap:3px!important}
-        #page-chat .chat-toolbar-actions #model-select{width:82px!important;max-width:82px!important;font-size:9px!important}
+        #page-chat .chat-toolbar-actions #model-select{width:98.4px!important;max-width:98.4px!important;padding:6px 7.2px!important;font-size:10.8px!important}
+        #page-chat .chat-toolbar-actions #chat-custom-ai-select{max-width:min(288px,38.4vw)!important;padding:5.6px 6.4px!important;font-size:80%!important}
         #page-chat .chat-toolbar-actions #new-chat-btn{width:26px!important;max-width:26px!important;min-width:26px!important;padding:4px 0!important;font-size:11px!important}
       }
       @media(max-width:900px){
@@ -354,7 +361,7 @@ function App(){
       <button className="hamburger" onClick={()=>setSidebar(v=>!v)} aria-label={sidebar?"Tutup navigasi":"Buka navigasi"} aria-expanded={sidebar} title={sidebar?"Tutup panel kiri":"Buka panel kiri"}>☰</button>
       <div className="brand" aria-label="SIFO"><div className="brand-logo">S</div><div className="brand-wordmark"><strong>SIFO</strong></div></div>
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
-      <div className="top-actions"><div className="language-switch" role="group" aria-label="Language / Bahasa" title="Ganti bahasa antarmuka"><button type="button" className={"language-switch-btn "+((prefs.language||"id")==="id"?"active":"")} aria-pressed={(prefs.language||"id")==="id"} onClick={()=>update("language","id")}>🇮🇩 ID</button><button type="button" className={"language-switch-btn "+(prefs.language==="en"?"active":"")} aria-pressed={prefs.language==="en"} onClick={()=>update("language","en")}>🇬🇧 EN</button></div><button type="button" className="top-icon tts-visibility-toggle" aria-label={prefs.ttsVisible===false?"Tampilkan panel TTS":"Sembunyikan panel TTS"} aria-pressed={prefs.ttsVisible!==false} title={prefs.ttsVisible===false?"Tampilkan TTS":"Sembunyikan TTS"} onClick={()=>update("ttsVisible",prefs.ttsVisible===false)}><span aria-hidden="true">♫</span><span className="tts-toggle-label">TTS</span></button><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
+      <div className="top-actions"><div className="language-switch" role="group" aria-label="Language / Bahasa" title="Ganti bahasa antarmuka"><button type="button" className={"language-switch-btn "+((prefs.language||"id")==="id"?"active":"")} aria-pressed={(prefs.language||"id")==="id"} onClick={()=>update("language","id")}>🇮🇩 ID</button><button type="button" className={"language-switch-btn "+(prefs.language==="en"?"active":"")} aria-pressed={prefs.language==="en"} onClick={()=>update("language","en")}>🇬🇧 EN</button></div><button type="button" className="top-icon tts-visibility-toggle" aria-label={prefs.ttsVisible===false?"Tampilkan panel TTS":"Sembunyikan panel TTS"} aria-pressed={prefs.ttsVisible!==false} title={prefs.ttsVisible===false?"Tampilkan TTS":"Sembunyikan TTS"} onClick={()=>update("ttsVisible",prefs.ttsVisible===false)}><span aria-hidden="true">♫</span><span className="tts-toggle-label">TTS</span></button><button type="button" className="top-icon token-status-toggle" aria-label={compressionVisible?"Sembunyikan status token dan compressor":"Tampilkan status token dan compressor"} aria-pressed={compressionVisible} title={compressionVisible?"Sembunyikan status token":"Tampilkan status token"} onClick={()=>{if(active!=="chat")go("chat");const next=!compressionVisible;try{localStorage.setItem("sifo-show-compression-monitor",next?"1":"0")}catch{}setCompressionVisible(next)}}><span aria-hidden="true">#</span></button><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
       <div className="topbar-resizer" role="separator" tabIndex={0} aria-orientation="horizontal" aria-label="Tarik batas bawah untuk mengubah tinggi header" aria-valuemin={28} aria-valuemax={240} aria-valuenow={headerHeight} title="Tarik area bawah header ke atas atau ke bawah" onPointerDown={startHeaderResize} onPointerMove={moveHeaderResize} onPointerUp={finishHeaderResize} onPointerCancel={cancelHeaderResize} onLostPointerCapture={cancelHeaderResize} onKeyDown={resizeHeaderKeyboard}><span className="resize-grip"/></div>
     </header>
     <div className={"body-grid "+(!sidebar?"sidebar-collapsed":"")}>

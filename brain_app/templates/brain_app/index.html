@@ -110,6 +110,36 @@ body.history-hidden #chat-history{display:none!important}
 .chat-toolbar-actions{justify-content:flex-end}.chat-toolbar-actions .select{max-width:min(310px,40vw)}
 .usage-strip{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:9px 13px;margin:0 0 11px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:11px;color:var(--muted)}
 .usage-strip b{color:var(--text);font-variant-numeric:tabular-nums}.usage-model{margin-left:auto}
+.context-monitor{width:50%;max-width:50%;box-sizing:border-box;margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--text);min-width:0}
+.context-monitor[hidden]{display:none!important}
+
+#subtitle-panel[hidden]{display:none!important}
+.voice-tts-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px}.voice-tts-actions .btn{min-height:38px}
+.context-monitor-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:11px}
+.context-monitor-title{display:flex;flex-direction:column;gap:3px;min-width:0}
+.context-monitor-title>strong{font-size:13px;font-weight:750;letter-spacing:.01em}
+.context-monitor-title>small{color:var(--muted);font-size:10px;line-height:1.5}
+.context-monitor-badge{flex:none;padding:4px 9px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.08em}
+.context-monitor[data-state="success"] .context-monitor-badge{border-color:color-mix(in srgb,#22c55e 45%,var(--line));color:#22c55e}
+.context-monitor[data-state="running"] .context-monitor-badge{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent)}
+.context-monitor[data-state="warning"] .context-monitor-badge{border-color:color-mix(in srgb,#e6a23c 55%,var(--line));color:#d89a35}
+.context-monitor[data-state="off"] .context-monitor-badge{opacity:.65}
+.context-monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}
+.context-metric{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 9px;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:9px;background:color-mix(in srgb,var(--surface-2) 68%,transparent)}
+.context-metric>span,.context-monitor-diagnostics>div>span{color:var(--muted);font-size:9px;line-height:1.3}
+.context-metric>strong{overflow-wrap:anywhere;font-size:11px;line-height:1.4;font-weight:700;font-variant-numeric:tabular-nums}
+.context-monitor-details{margin-top:9px;border-top:1px solid var(--line);padding-top:7px}
+.context-monitor-details summary{cursor:pointer;color:var(--muted);font-size:10px;font-weight:650;user-select:none}
+.context-monitor-diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin-top:9px}
+.context-monitor-diagnostics>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.context-monitor-diagnostics strong,.context-monitor-diagnostics code{font-size:10px;line-height:1.45;overflow-wrap:anywhere;color:var(--text)}
+.context-monitor-foot{margin-top:9px;color:var(--muted);font-size:9px;line-height:1.45}
+.compression-monitor-scroll{max-height:min(40vh,360px);min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface-2);scroll-behavior:smooth;padding-right:5px}
+.compression-scroll-controls{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+.compression-scroll-controls button{width:27px;height:27px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:14px;line-height:1}
+.compression-scroll-controls button:hover{border-color:var(--accent);color:var(--accent);background:var(--surface-3)}
+.compression-scroll-controls button:disabled{opacity:.35;cursor:default}
+@media(max-width:700px){.context-monitor{width:100%;max-width:100%;padding:10px}.context-monitor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.context-monitor-head{gap:8px}.context-monitor-title>small{max-width:100%}}
 .chat-stream{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:15px;padding:12px 5px 20px;scroll-behavior:smooth}
 .welcome{max-width:700px;margin:auto;padding:34px 12px;text-align:center}
 .welcome-mark{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 18px;border-radius:23px;background:linear-gradient(145deg,var(--accent),var(--accent-2));color:#fff;font-size:31px;box-shadow:0 12px 36px color-mix(in srgb,var(--accent) 25%,transparent)}
@@ -163,8 +193,8 @@ body.history-hidden #chat-history{display:none!important}
 .subtitle-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px;font-size:11px}
 .subtitle-head>div{display:grid;gap:3px}
 .subtitle-live{padding:4px 9px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:10px}
-.karaoke-display{display:flex;align-items:center;justify-content:center;min-height:48px;height:48px;width:100%;min-width:0;margin-bottom:9px;padding:0 14px;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:12px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 9%,var(--surface-2)),var(--surface-2));font-size:22px;font-weight:700;line-height:1.15;text-align:center;white-space:nowrap;overflow:hidden;animation:subtitle-arrive .24s ease-out}
-.karaoke-line{display:block;flex:0 0 auto;width:max-content;max-width:none;white-space:nowrap;text-align:center;line-height:1.15;transform-origin:center center;will-change:font-size,transform}
+.karaoke-display{display:flex;align-items:center;justify-content:center;min-height:clamp(72px,10vh,112px);max-height:clamp(150px,26vh,260px);height:auto;width:100%;min-width:0;margin-bottom:9px;padding:12px 14px;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:12px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 9%,var(--surface-2)),var(--surface-2));font-size:22px;font-weight:700;line-height:1.4;text-align:center;white-space:normal;overflow-x:hidden;overflow-y:auto;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface-2);animation:subtitle-arrive .24s ease-out}
+.karaoke-line{display:block;flex:1 1 auto;width:100%;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-align:center;line-height:1.4;transform-origin:center center;will-change:font-size,transform}
 .karaoke-line mark{padding:3px 9px;border-radius:8px;background:var(--accent);color:white;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 32%,transparent)}
 @keyframes subtitle-arrive{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .karaoke-placeholder{color:var(--muted);font-size:12px;font-weight:450}
@@ -272,7 +302,7 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 #page-chat .subtitle-head>div{display:flex;align-items:center;gap:8px}
 #page-chat .subtitle-head>div .muted{display:none}
 #page-chat .subtitle-live{padding:2px 7px;font-size:9px}
-#page-chat .karaoke-display{height:38px;min-height:38px;margin-bottom:4px;padding:0 10px;border-radius:9px;font-size:19px}
+#page-chat .karaoke-display{height:auto;min-height:clamp(68px,10vh,104px);max-height:clamp(140px,25vh,230px);margin-bottom:5px;padding:10px;border-radius:9px;font-size:19px}
 #page-chat .audio-controls{gap:6px;margin-top:4px}
 #page-chat .audio-controls .btn{padding:5px 9px;border-radius:8px;font-size:11px}
 #page-chat .audio-controls label{gap:4px;font-size:10px}
@@ -305,7 +335,7 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
  #page-chat .composer textarea{min-height:38px}
  #page-chat .send{padding:9px 11px;font-size:12px}
  #page-chat .subtitle-panel{padding:4px 6px}
- #page-chat .karaoke-display{height:34px;min-height:34px;font-size:17px}
+ #page-chat .karaoke-display{height:auto;min-height:clamp(64px,11vh,100px);max-height:30vh;padding:9px 8px;font-size:17px}
  #page-chat .audio-controls{gap:4px}
  #page-chat .audio-controls .btn{padding:4px 7px;font-size:10px}
  #page-chat .audio-controls input[type=range]{width:48px}
@@ -423,7 +453,80 @@ body{position:relative}
 .app{position:relative;z-index:1}
 .workspace{background:color-mix(in srgb,var(--bg) 82%,transparent)}
 @media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
-</style>
+/* KARAOKE LIVE WINDOW — exactly two visible text rows */
+#page-chat .subtitle-panel{
+ flex:0 0 auto!important;width:100%!important;
+ height:clamp(154px,20vh,208px)!important;
+ min-height:150px!important;max-height:30vh!important;
+ overflow:auto!important;overscroll-behavior:contain;
+ padding:8px 10px!important;margin:5px 0 3px!important;
+ position:relative;z-index:3;
+ scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface-2);
+}
+#page-chat .subtitle-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 5px!important}
+#page-chat .karaoke-display{
+ display:block!important;width:100%!important;
+ height:76px!important;min-height:76px!important;max-height:76px!important;
+ box-sizing:border-box!important;padding:7px 10px!important;margin:0 0 5px!important;
+ overflow:hidden!important;white-space:normal!important;
+ border-radius:9px!important;text-align:left!important;
+ font-size:clamp(16px,1.25vw,20px)!important;line-height:1.35!important;
+}
+#page-chat .karaoke-two-lines{
+ display:grid!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;
+ gap:3px!important;width:100%!important;height:100%!important;min-width:0!important;
+ align-content:center!important;overflow:hidden!important;
+}
+#page-chat .karaoke-line{
+ display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+ height:1.35em!important;max-height:1.35em!important;
+ overflow:hidden!important;white-space:nowrap!important;text-overflow:clip!important;
+ line-height:1.35!important;font-size:inherit!important;transform:none!important;
+}
+#page-chat .karaoke-context-line,
+#page-chat .karaoke-upcoming-line{text-align:left!important;opacity:.43!important;font-weight:650!important}
+#page-chat .karaoke-active-line{text-align:left!important;opacity:1!important;font-weight:750!important}
+#page-chat .karaoke-word{display:inline-block!important;white-space:nowrap!important}
+#page-chat .karaoke-two-lines .karaoke-line{transition:opacity .16s ease!important}
+#page-chat .karaoke-active-line{animation:karaoke-line-arrive .18s ease-out}
+@keyframes karaoke-line-arrive{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+#page-chat .karaoke-active-word{
+ display:inline!important;padding:2px 5px!important;border-radius:5px!important;
+ color:#fff!important;
+ background:linear-gradient(90deg,var(--accent-2) 0%,var(--accent) var(--karaoke-word-progress,0%),color-mix(in srgb,var(--surface-3) 70%,var(--surface-2)) var(--karaoke-word-progress,0%),color-mix(in srgb,var(--surface-3) 70%,var(--surface-2)) 100%)!important;
+ font-weight:900!important;
+ box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent),0 0 15px color-mix(in srgb,var(--accent) 30%,transparent)!important;
+ transition:background .035s linear,box-shadow .08s ease!important;
+ will-change:background;
+}
+#page-chat .karaoke-next-line{display:none!important}
+#page-chat .karaoke-progress-track{height:3px!important;margin:2px 0 4px!important}
+#page-chat .audio-controls{
+ display:flex!important;flex-wrap:nowrap!important;align-items:center!important;
+ gap:5px!important;margin:3px 0 0!important;overflow-x:auto!important;
+ white-space:nowrap!important;scrollbar-width:thin;
+}
+#page-chat .audio-controls .btn{padding:4px 7px!important;font-size:10px!important;flex:0 0 auto!important}
+#page-chat .audio-controls label{font-size:9px!important;gap:3px!important;flex:0 0 auto!important}
+#page-chat .audio-controls input[type=range]{width:48px!important}
+#page-chat .audio-controls #audio-seek{width:clamp(70px,12vw,130px)!important;min-width:55px!important}
+#page-chat .audio-controls .select{max-width:68px!important;padding:3px 5px!important;font-size:9px!important}
+#page-chat .audio-controls #karaoke-engine{width:88px!important;max-width:88px!important}
+#page-chat .audio-controls #karaoke-model{width:clamp(112px,15vw,176px)!important;max-width:176px!important}
+#page-chat .audio-controls label[for="karaoke-model"]{min-width:0!important}
+#page-chat .audio-controls label[for="karaoke-model"] .select{min-width:0!important}
+@media(max-width:680px){#page-chat .audio-controls #karaoke-model{width:126px!important;max-width:126px!important}}
+#page-chat .audio-time{font-size:9px!important;margin-left:auto!important;flex:0 0 auto!important}
+@media(max-width:680px){
+ #page-chat .subtitle-panel{height:clamp(154px,22vh,190px)!important;min-height:148px!important;max-height:28vh!important;padding:7px!important}
+ #page-chat .karaoke-display{height:70px!important;min-height:70px!important;max-height:70px!important;padding:6px 8px!important;font-size:16px!important}
+ #page-chat .karaoke-two-lines{gap:2px!important}
+ #page-chat .karaoke-line{height:1.35em!important;max-height:1.35em!important}
+ #page-chat .audio-controls{gap:4px!important}
+ #page-chat .audio-controls input[type=range]{width:38px!important}
+ #page-chat .audio-controls #audio-seek{width:68px!important;min-width:55px!important}
+}
+</style></style>
 </head>
 <body>
 <canvas id="sifo-babylon-bg" aria-hidden="true"></canvas>
@@ -434,7 +537,7 @@ body{position:relative}
  <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">SIFO Super Chat<small>Ultimate AI workspace</small></div></div>
  <div class="top-title" id="top-title">Chat Workspace</div><div class="top-spacer"></div>
  <div class="top-actions">
-  <select class="select" id="lang-select" aria-label="Bahasa dikte dan suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🎙 ID</option><option value="en">🎙 EN</option></select>
+  
   <button class="icon-btn" id="theme-toggle" title="Tema terang/gelap" aria-label="Ganti tema">◐</button>
   <button class="icon-btn" id="customize-btn" title="Kustomisasi tampilan" aria-label="Buka kustomisasi">⚙</button>
   <form method="post" action="/accounts/logout/">{% csrf_token %}<button class="icon-btn" title="Keluar" aria-label="Keluar">⇥</button></form>
@@ -466,11 +569,51 @@ body{position:relative}
 </aside>
 <main class="workspace">
 <section class="page active" id="page-chat"><div class="chat-layout">
- <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
+ <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><select class="select" id="lang-select" aria-label="Bahasa dikte dan suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🎙 ID</option><option value="en">🎙 EN</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
+ <div class="context-monitor" id="compression-monitor" data-state="idle" aria-live="polite" hidden>
+  <div class="context-monitor-head">
+   <div class="context-monitor-title"><span class="eyebrow">AI CONTEXT ENGINE · HERMES</span><strong id="compression-state-title">Compressor siap memantau</strong><small id="compression-state-description">Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia penuh di VRAM Vulkan.</small></div>
+   <div class="compression-scroll-controls" aria-label="Gulir panel Token Compressor">
+    <button id="compression-scroll-up" type="button" title="Gulir ke atas" aria-label="Gulir ke atas">↑</button>
+    <button id="compression-scroll-down" type="button" title="Gulir ke bawah" aria-label="Gulir ke bawah">↓</button>
+   </div>
+   <span class="context-monitor-badge" id="compression-state-badge">STANDBY</span>
+  </div>
+  <div class="compression-monitor-scroll" id="compression-monitor-scroll" tabindex="0">
+  <div class="context-monitor-grid">
+   <div class="context-metric"><span>Mesin compressor</span><strong id="compression-engine-value">Hermes ContextCompressor</strong></div>
+   <div class="context-metric"><span>Metode</span><strong id="compression-method-value">Structured context compaction</strong></div>
+   <div class="context-metric"><span>Backend</span><strong id="compression-backend-value">Ollama · Vulkan only</strong></div>
+   <div class="context-metric"><span>Model compressor</span><strong id="compression-model-value">Menunggu pemicu</strong></div>
+   <div class="context-metric"><span>Model chat</span><strong id="compression-chat-model-value">—</strong></div>
+   <div class="context-metric"><span>Ambang pemicu</span><strong id="compression-threshold-value">50%</strong></div>
+   <div class="context-metric"><span>Konteks sebelum → sesudah</span><strong id="compression-context-value">—</strong></div>
+   <div class="context-metric"><span>Token dihemat</span><strong id="compression-saved-value">0 (estimasi)</strong></div>
+   <div class="context-metric"><span>Efisiensi kompresi</span><strong id="compression-ratio-value">—</strong></div>
+   <div class="context-metric"><span>Pesan lama dipadatkan</span><strong id="compression-messages-value">0 pesan</strong></div>
+   <div class="context-metric"><span>Ringkasan tersimpan</span><strong id="compression-summary-value">Belum dibuat</strong></div>
+   <div class="context-metric"><span>Proteksi riwayat</span><strong id="compression-protection-value">3 awal · 20 terbaru</strong></div>
+   <div class="context-metric"><span>GPU compressor</span><strong id="compression-gpu-value">Belum diperiksa</strong></div>
+   <div class="context-metric"><span>GPU model chat</span><strong id="compression-chat-gpu-value">Belum diperiksa</strong></div>
+   <div class="context-metric"><span>Arsip percakapan</span><strong id="compression-archive-value">Riwayat asli dipertahankan</strong></div>
+  </div>
+  <details class="context-monitor-details">
+   <summary>Detail diagnostik compressor</summary>
+   <div class="context-monitor-diagnostics">
+    <div><span>Alasan / status</span><strong id="compression-reason-value">Menunggu permintaan pertama</strong></div>
+    <div><span>Kode diagnostik</span><code id="compression-reason-code">idle</code></div>
+    <div><span>Engine / mode</span><code id="compression-mode-value">hermes_vulkan</code></div>
+    <div><span>Perlakuan data</span><strong id="compression-safety-value">Konteks terbaru dan transkrip asli tidak dihapus</strong></div>
+   </div>
+  </details>
+  <div class="context-monitor-foot">Semua angka penghematan dan ukuran konteks di panel ini adalah estimasi lintas-model, bukan hitungan tokenizer vendor. Kompresor tidak memakai CPU fallback.</div>
+  </div>
+ </div>
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
+
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
+ <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><label for="karaoke-engine">Engine <select id="karaoke-engine" class="select"><option value="piper">Piper</option><option value="espeak-ng" disabled title="Pasang paket sistem espeak-ng untuk mengaktifkan engine ini">eSpeak NG · belum terpasang</option></select></label><label for="karaoke-model">Model <select id="karaoke-model" class="select" disabled><option value="">Memuat model…</option></select></label><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
 
 </div></section>
 <section class="page" id="page-overview">
@@ -534,7 +677,8 @@ body{position:relative}
 </div>
 <div class="card"><h3 class="section-title">Model terpasang / Installed models</h3><div id="ollama-model-list" class="model-grid"></div></div>
 </section>
-<section class="page" id="page-voice"><div class="page-head"><div><div class="eyebrow">Speech & audio</div><h1>Voice Studio</h1><p>Kelola suara Piper, uji TTS, dan gunakan dikte Whisper dari ruang chat.</p></div><button class="btn" id="voice-refresh">↻ Perbarui status</button></div><div class="split"><div class="card"><h3 class="section-title">Studio Text to Speech</h3><div class="field"><label for="tts-text">Teks untuk dibacakan</label><textarea id="tts-text" maxlength="12000" placeholder="Tulis atau tempel teks yang ingin dibacakan…"></textarea></div><div class="field"><label for="tts-language">Bahasa</label><select id="tts-language"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></div><div class="field"><label for="tts-voice">Profil suara</label><select id="tts-voice"></select><small class="hint">Daftar ini dapat berisi beberapa model suara yang kamu pasang sendiri.</small></div><button class="btn primary" id="tts-play">▶ Buat & putar suara</button><audio id="tts-audio" controls preload="none" style="width:100%;margin-top:15px"></audio><div id="voice-status" class="status" role="status" aria-live="polite"></div></div><div class="card"><h3 class="section-title">Katalog suara</h3><p class="muted">Cari dan unduh suara resmi Piper dari katalog multibahasa. File ONNX dan metadata JSON dipasang otomatis; kamu tidak perlu menyalin file manual.</p>
+<section class="page" id="page-voice"><div class="page-head"><div><div class="eyebrow">Speech & audio</div><h1>Voice Studio</h1><p>Kelola suara Piper, uji TTS, dan gunakan dikte Whisper dari ruang chat.</p></div><button class="btn" id="voice-refresh">↻ Perbarui status</button></div><div class="split"><div class="card"><h3 class="section-title">Studio Text to Speech</h3><div class="field"><label for="tts-text">Teks untuk dibacakan</label><textarea id="tts-text" maxlength="12000" placeholder="Tulis atau tempel teks yang ingin dibacakan…"></textarea></div><div class="field"><label for="tts-language">Bahasa</label><select id="tts-language"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></div><div class="field"><label for="tts-voice">Profil suara</label><select id="tts-voice"></select><small class="hint">Daftar ini dapat berisi beberapa model suara yang kamu pasang sendiri.</small></div><button class="btn primary" id="tts-play">▶ Buat & putar suara</button>
+ <audio id="tts-audio" controls preload="none" style="width:100%;margin-top:15px"></audio><div id="voice-status" class="status" role="status" aria-live="polite"></div></div><div class="card"><h3 class="section-title">Katalog suara</h3><p class="muted">Cari dan unduh suara resmi Piper dari katalog multibahasa. File ONNX dan metadata JSON dipasang otomatis; kamu tidak perlu menyalin file manual.</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
  <div class="field"><label for="voice-catalog-search">Cari nama voice / bahasa</label><input id="voice-catalog-search" placeholder="Contoh: Indonesian, Amy, Japanese"></div>
  <div class="field"><label for="voice-catalog-language">Filter bahasa</label><select id="voice-catalog-language"><option value="">Semua bahasa</option></select></div>
@@ -651,6 +795,7 @@ const json=async(url,body)=>{const r=await api(url,{method:'POST',headers:{'Cont
 const status=m=>{if($('status'))$('status').textContent=m||''};
 let activeChatRequestId=null;
 let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUrl=null,audioRequestId=0,audioSeeking=false,recorder=null,tokenUsage={prompt:0,output:0},activeSubtitle='',subtitleTimeline=[],voiceCatalog=[],ttsStudioObjectUrl=null;
+let karaokeEngineCatalog=[],karaokeModelCatalog={piper:[], 'espeak-ng':[]};
 const sidebarResizer=$('sidebar-resizer');
 if(sidebarResizer){
  const storedWidth=Number(localStorage.getItem('sifo-sidebar-width'));
@@ -944,7 +1089,7 @@ applyLayout(prefs.layouts?.['page-chat']);
  const root=document.querySelector('.chat-layout');
  const stream=$('chat-container'),composer=root?.querySelector('.composer-wrap'),subtitle=$('subtitle-panel');
  const toolbar=root?.querySelector('.chat-toolbar'),usage=root?.querySelector('.usage-strip');
- if(root&&toolbar&&usage&&stream&&composer&&subtitle)root.append(toolbar,usage,stream,composer,subtitle);
+ if(root&&toolbar&&usage&&stream&&composer&&subtitle)root.append(toolbar,usage,stream,subtitle,composer);
 })();
 $('layout-edit-toggle').addEventListener('click',()=>activateLayoutEditor(!document.body.classList.contains('layout-editing')));
 document.addEventListener('dragstart',e=>{
@@ -1110,7 +1255,7 @@ async function refreshChatHistory(){
 }
 function resetChatView(message='Chat baru siap'){
  stopKaraokePlayback(false);
- conversationId=null;history=[];tokenUsage={prompt:0,output:0};$('chat-container').replaceChildren();
+ conversationId=null;history=[];tokenUsage={prompt:0,output:0};resetCompressionStatus();$('chat-container').replaceChildren();
  const welcome=document.createElement('div');welcome.className='welcome';welcome.id = 'welcome';
  const mark=document.createElement('div');mark.className='welcome-mark';mark.textContent='✦';
  const heading=document.createElement('h2');heading.textContent=message;
@@ -1124,7 +1269,7 @@ async function openChatConversation(id){
   stopKaraokePlayback(false);
   $('audio-play').disabled=true;$('audio-pause').disabled=true;
   const d=await(await api('/api/chat/history/'+encodeURIComponent(id)+'/')).json();
-  conversationId=d.id;history=[];$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
+  conversationId=d.id;history=[];resetCompressionStatus('Riwayat dibuka. Status kompresi sesi ini diperbarui setelah permintaan berikutnya.');if(d.compression)renderCompressionStatus(d.compression,{otak:d.compression.chat_model,gpu:d.compression.chat_gpu});$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
   (d.messages||[]).forEach(item=>{
    const role=item.role==='assistant'?'ai':'user';const msg=addMessage(item.content,role,item.attachment_name||'');
    history.push({role:item.role,content:item.content});
@@ -1152,17 +1297,18 @@ async function send(){
  stopKaraokePlayback(false);
  const requestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('sifo-'+Date.now()+'-'+Math.random().toString(16).slice(2));
  activeChatRequestId=requestId;
- const f=selectedFile;addMessage(message,'user',f?.name);const previous=[...history];history.push({role:'user',content:message});
- const data=new FormData();data.append('message',message);data.append('riwayat',JSON.stringify(previous));data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);
+ const f=selectedFile;addMessage(message,'user',f?.name);history.push({role:'user',content:message});
+ const data=new FormData();data.append('message',message);data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);
  $('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Menunggu karaoke…');$('subtitle-live-state').textContent='Waiting for AI answer';$('audio-play').disabled=true;
- const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;status('Menghubungi Ollama Vulkan…');
+ const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();status('Menghubungi Ollama Vulkan…');
  try{
-  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
+  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();renderCompressionStatus(d.compression,d);const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
   tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));const speechText=extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=!speechText;
 await refreshChatHistory();status('Selesai · Ollama Vulkan');
  }catch(e){
   pending.content.textContent='Gagal: '+e.message;
+  setCompressionFailure(e.message);
   status(/dihentikan|cancel/i.test(e.message)?'Generasi dihentikan.':'Permintaan gagal: '+e.message);
  }finally{
   activeChatRequestId=null;$('send-btn').disabled=false;$('stop-btn').hidden=true;$('stop-btn').disabled=true;$('msg-input').focus();
@@ -1761,6 +1907,73 @@ $('voice-catalog-search-btn').onclick=loadPiperCatalog;
 $('voice-catalog-refresh').onclick=loadPiperCatalog;
 $('voice-catalog-search').addEventListener('keydown',e=>{if(e.key==='Enter')loadPiperCatalog()});
 $('voice-catalog-language').onchange=loadPiperCatalog;
+function renderKaraokeModelOptions(engine){
+ const select=$('karaoke-model');
+ if(!select)return;
+ const models=Array.isArray(karaokeModelCatalog[engine])?karaokeModelCatalog[engine]:[];
+ const saved=localStorage.getItem('sifo-karaoke-model-'+engine)||'';
+ select.replaceChildren();
+ models.forEach(model=>{
+  const available=Boolean(model.available);
+  const language=String(model.language||'').toUpperCase();
+  const label=String(model.label||model.id||'Model');
+  const option=new Option(label+' · '+language+(available?'':' · belum tersedia'),model.id);
+  option.disabled=!available;
+  option.title=available?(model.description||'Model suara siap digunakan'):'Model tidak tersedia di sistem ini';
+  option.dataset.language=String(model.language||'');
+  select.add(option);
+ });
+ if(!models.length){
+  select.add(new Option(engine==='piper'?'Tidak ada profil Piper':'Tidak ada voice eSpeak NG',''));
+  select.disabled=true;
+  return;
+ }
+ const available=models.filter(model=>model.available);
+ select.disabled=!available.length;
+ if(!available.length){select.value=models[0].id;return}
+ const preferred=engine==='piper'
+  ?(localStorage.getItem('sifo-tts-voice-'+($('tts-language')?.value||'id'))||'')
+  :'';
+ const chosen=available.find(model=>model.id===saved)
+  ||available.find(model=>model.id===preferred)
+  ||available.find(model=>model.language===($('tts-language')?.value||'id'))
+  ||available[0];
+ select.value=chosen.id;
+ localStorage.setItem('sifo-karaoke-model-'+engine,chosen.id);
+}
+function renderKaraokeEngineOptions(engines){
+ const select=$('karaoke-engine');
+ if(!select)return;
+ const items=Array.isArray(engines)?engines:[];
+ const saved=localStorage.getItem('sifo-karaoke-engine')||select.value||'piper';
+ karaokeEngineCatalog=items;
+ karaokeModelCatalog={piper:[], 'espeak-ng':[]};
+ select.replaceChildren();
+ items.forEach(engine=>{
+  karaokeModelCatalog[engine.id]=Array.isArray(engine.models)?engine.models:[];
+  const available=Boolean(engine.available);
+  const label=String(engine.label||engine.id||'TTS engine');
+  const option=new Option(available?label:label+' · belum terpasang',engine.id);
+  option.disabled=!available;
+  option.title=available?(engine.description||'Engine siap digunakan'):(engine.hint||'Engine belum tersedia pada sistem ini');
+  select.add(option);
+ });
+ if(!items.length){
+  select.add(new Option('Memeriksa engine…',''));
+  select.disabled=true;
+  renderKaraokeModelOptions('');
+  return;
+ }
+ const usable=items.filter(engine=>engine.available);
+ select.disabled=!usable.length;
+ if(usable.length){
+  select.value=usable.some(engine=>engine.id===saved)?saved:usable[0].id;
+  localStorage.setItem('sifo-karaoke-engine',select.value);
+ }else{
+  select.value=items[0].id;
+ }
+ renderKaraokeModelOptions(select.value);
+}
 async function loadVoiceStatus(){
  try{
   const d=await(await api('/api/suara/voices/')).json();
@@ -1777,19 +1990,160 @@ async function loadVoiceStatus(){
   ttsLang.value=languages.includes(wantedTts)?wantedTts:languages[0];
   chatLang.value=chatLanguages.includes(wantedChat)?wantedChat:(chatLanguages[0]||'id');
   renderTtsVoiceOptions();
+  renderKaraokeEngineOptions(d.status?.tts_engines||[]);
   $('voice-list').replaceChildren();
   voiceCatalog.forEach(v=>{const row=document.createElement('div');row.className='list-item';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=v.label;const meta=document.createElement('small');meta.textContent=v.language.toUpperCase()+' · '+(v.available?'Model tersedia':'Model belum tersedia')+' · '+(v.builtin?'Bawaan':'Custom');info.append(name,meta);row.append(info);if(!v.builtin&&IS_STAFF){const del=document.createElement('button');del.className='btn danger';del.textContent='Hapus';del.onclick=async()=>{if(!confirm('Hapus profil '+v.label+'? File model tidak ikut dihapus.'))return;try{await json('/api/suara/voices/delete/',{voice_id:v.id});await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}};row.append(del)}$('voice-list').append(row)});
-  $('voice-health').textContent='TTS: '+voiceCatalog.filter(v=>v.available).length+'/'+voiceCatalog.length+' model siap · STT Whisper: '+(d.status?.stt?'siap':'model belum tersedia')+' · Whisper '+(d.status?.stt_device||'cpu')+'/'+(d.status?.stt_compute_type||'int8')+' · Engine: Piper / faster-whisper';
+  $('voice-health').textContent='TTS: '+voiceCatalog.filter(v=>v.available).length+'/'+voiceCatalog.length+' model siap · Engine: '+(d.status?.tts_engines||[]).map(engine=>engine.label+' '+(engine.available?'siap':'belum terpasang')).join(' / ')+' · STT Whisper: '+(d.status?.stt?'siap':'model belum tersedia')+' · Whisper '+(d.status?.stt_device||'cpu')+'/'+(d.status?.stt_compute_type||'int8');
  }catch(e){$('voice-health').textContent='Status suara gagal dimuat: '+e.message}
 }
 $('voice-refresh').onclick=loadVoiceStatus;$('voice-refresh-list').onclick=loadVoiceStatus;
 $('tts-language').onchange=()=>{localStorage.setItem('sifo-tts-language',$('tts-language').value);renderTtsVoiceOptions()};
+$('karaoke-engine').onchange=()=>{const engine=$('karaoke-engine').value;localStorage.setItem('sifo-karaoke-engine',engine);renderKaraokeModelOptions(engine)};
+$('karaoke-model').onchange=()=>localStorage.setItem('sifo-karaoke-model-'+$('karaoke-engine').value,$('karaoke-model').value);
 $('tts-voice').onchange=()=>localStorage.setItem('sifo-tts-voice-'+$('tts-language').value,$('tts-voice').value);
 $('voice-save').onclick=async()=>{if(!IS_STAFF)return;const b=$('voice-save');b.disabled=true;try{await json('/api/suara/voices/save/',{label:$('voice-label').value,language:$('voice-language').value,path:$('voice-path').value.trim()});$('voice-label').value='';$('voice-path').value='';$('voice-status').textContent='Profil suara berhasil disimpan.';await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}finally{b.disabled=false}};
 $('tts-play').onclick=async()=>{const b=$('tts-play'),audio=$('tts-audio');b.disabled=true;$('voice-status').textContent='Membuat audio Piper…';try{if(!$('tts-voice').value)await loadVoiceStatus();const voiceId=$('tts-voice').value;if(!voiceId)throw Error('Tidak ada model Piper yang siap untuk bahasa ini. Periksa katalog suara dan file model.');const r=await api('/api/suara/tts/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({teks:$('tts-text').value,bahasa:$('tts-language').value,voice_id:voiceId})});if(ttsStudioObjectUrl)URL.revokeObjectURL(ttsStudioObjectUrl);const blob=await r.blob();ttsStudioObjectUrl=URL.createObjectURL(blob);audio.pause();audio.src=ttsStudioObjectUrl;audio.load();try{await audio.play();$('voice-status').textContent='Audio berhasil dibuat dan sedang diputar.'}catch(playError){$('voice-status').textContent='Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.'}}catch(e){$('voice-status').textContent='TTS gagal: '+e.message}finally{b.disabled=false}};
 function fmtTime(n){n=Math.max(0,Math.floor(Number(n)||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+const COMPRESSION_REASON_INFO={
+ compacted:{state:'success',badge:'COMPACTED',title:'Kompresi berhasil',text:'Riwayat lama sudah dipadatkan menjadi ringkasan terstruktur dan checkpoint disimpan.'},
+ below_compression_threshold:{state:'idle',badge:'STANDBY',title:'Belum perlu dikompres',text:'Estimasi konteks masih di bawah ambang pemicu. Riwayat lengkap dipakai tanpa pemadatan.'},
+ insufficient_middle_window:{state:'idle',badge:'STANDBY',title:'Riwayat belum cukup panjang',text:'Jumlah pesan lama belum memenuhi syarat untuk membentuk bagian tengah yang aman diringkas.'},
+ no_compressible_middle:{state:'idle',badge:'STANDBY',title:'Belum ada bagian tengah yang aman',text:'Riwayat yang perlu dipadatkan belum terpisah dari bagian awal dan pesan terbaru yang dilindungi.'},
+ no_fully_resident_vulkan_compressor_model:{state:'warning',badge:'GPU REQUIRED',title:'Model compressor Vulkan belum siap',text:'Tidak ada model Ollama yang sedang aktif dan terbukti 100% berada di VRAM. Kompresi dilewati; riwayat asli tetap dipakai.'},
+ summary_failed_original_history_preserved:{state:'warning',badge:'PRESERVED',title:'Kompresi gagal dengan aman',text:'Model ringkasan gagal dipanggil atau tidak memenuhi syarat GPU. Riwayat percakapan asli tidak dipadatkan.'},
+ summary_validation_failed_original_history_preserved:{state:'warning',badge:'VALIDATION',title:'Ringkasan tidak lolos validasi',text:'Struktur ringkasan tidak lengkap. Checkpoint lama dan seluruh riwayat tetap dipertahankan.'},
+ summary_not_compact_enough_original_history_preserved:{state:'warning',badge:'NO SAVING',title:'Ringkasan tidak cukup hemat',text:'Ringkasan baru tidak lebih kecil dari bagian tengah yang akan diganti. Tidak ada riwayat yang dibuang.'},
+ no_net_token_savings_original_history_preserved:{state:'idle',badge:'NO SAVING',title:'Tidak ada penghematan bersih',text:'Ukuran konteks setelah pemadatan tidak lebih kecil. Riwayat asli tetap digunakan.'},
+ history_has_no_persistent_message_ids:{state:'warning',badge:'ARCHIVE',title:'ID arsip tidak tersedia',text:'Kompresi bertahap membutuhkan ID pesan permanen agar tidak ada bagian riwayat yang terlewat.'},
+ persistent_message_ids_required:{state:'warning',badge:'ARCHIVE',title:'ID arsip belum tersedia',text:'Riwayat tidak memiliki ID pesan permanen. Kompresi tidak dijalankan untuk mencegah kehilangan konteks.'},
+ disabled_by_configuration:{state:'off',badge:'DISABLED',title:'Compressor dinonaktifkan',text:'SIFO_PROMPT_COMPRESSION sedang dimatikan melalui konfigurasi.'},
+ vulkan_requirement_not_enabled:{state:'warning',badge:'VULKAN',title:'Mode Vulkan tidak aktif',text:'Kompresi membutuhkan runtime Ollama Vulkan sesuai kebijakan GPU-only.'},
+ no_local_ollama_chat_model_available:{state:'warning',badge:'NO MODEL',title:'Model lokal tidak ditemukan',text:'Tidak ada model Ollama lokal yang dapat dipakai sebagai model ringkasan.'},
+ invalid_selection_response:{state:'warning',badge:'INVALID',title:'Respons compressor tidak valid',text:'Keluaran model tidak dapat dipakai dengan aman; riwayat asli dipertahankan.'},
+ no_safe_prose_candidates:{state:'idle',badge:'SAFE SKIP',title:'Tidak ada konteks aman untuk dikompres',text:'Konten yang tersedia dipertahankan karena tidak memenuhi syarat kompresi aman.'},
+ no_net_token_savings:{state:'idle',badge:'NO SAVING',title:'Tidak ada penghematan bersih',text:'Kompresi tidak menghasilkan pengurangan token.'}
+};
+function compressionText(id,value){const node=$(id);if(node)node.textContent=value==null||value===''?'—':String(value)}
+function compressionNumber(value){const number=Number(value);return Number.isFinite(number)?Math.max(0,Math.round(number)).toLocaleString('id-ID'):'—'}
+function compressionGpuText(gpu){
+ if(!gpu)return 'Tidak dilaporkan';
+ const percent=Number(gpu.gpu_percent);
+ const residency=gpu.full_gpu===true?'VRAM penuh':gpu.full_gpu===false?'VRAM parsial':'residensi belum terverifikasi';
+ return (Number.isFinite(percent)?percent+'%':'—')+' · '+residency;
+}
+function setCompressionState(state,badge,title,description){
+ const panel=$('compression-monitor');
+ if(panel)panel.dataset.state=state;
+ compressionText('compression-state-badge',badge);
+ compressionText('compression-state-title',title);
+ compressionText('compression-state-description',description);
+}
+function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan dievaluasi ketika pesan terkumpul dan ambang tercapai.'){
+ setCompressionState('idle','STANDBY','Compressor siap memantau',message);
+ compressionText('compression-engine-value','Hermes ContextCompressor');
+ compressionText('compression-method-value','Structured context compaction');
+ compressionText('compression-backend-value','Ollama · Vulkan only');
+ compressionText('compression-model-value','Menunggu pemicu');
+ compressionText('compression-chat-model-value','—');
+ compressionText('compression-threshold-value','50% · 8.192 token');
+ compressionText('compression-context-value','—');
+ compressionText('compression-saved-value','0 (estimasi)');
+ compressionText('compression-ratio-value','—');
+ compressionText('compression-messages-value','0 pesan');
+ compressionText('compression-summary-value','Belum dibuat');
+ compressionText('compression-protection-value','3 awal · 20 terbaru');
+ compressionText('compression-gpu-value','Belum diperiksa');
+ compressionText('compression-chat-gpu-value','Belum diperiksa');
+ compressionText('compression-archive-value','Riwayat asli dipertahankan');
+ compressionText('compression-reason-value','Menunggu permintaan pertama');
+ compressionText('compression-reason-code','idle');
+ compressionText('compression-mode-value','hermes_vulkan');
+ compressionText('compression-safety-value','Riwayat asli SQLite tidak dihapus atau ditimpa');
+}
+function setCompressionMonitorVisible(visible,save=true){
+ const panel=$('compression-monitor');
+ if(!panel)return;
+ panel.hidden=!Boolean(visible);
+ if(save){
+  try{localStorage.setItem('sifo-show-compression-monitor',visible?'1':'0')}catch(e){}
+ }
+}
+function loadCompressionMonitorPreference(){
+ let shown=false;
+ try{shown=localStorage.getItem('sifo-show-compression-monitor')==='1'}catch(e){}
+ setCompressionMonitorVisible(shown,false);
+}
+loadCompressionMonitorPreference();
+const compressionMonitorScroll=$('compression-monitor-scroll');
+$('compression-scroll-up')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:-Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
+$('compression-scroll-down')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
+function setCompressionRunning(){
+ setCompressionState('running','CHECKING','Memeriksa konteks dan GPU Vulkan','Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.');
+ compressionText('compression-reason-value','Permintaan sedang dievaluasi oleh compressor.');
+ compressionText('compression-reason-code','evaluating_context_and_vulkan');
+}
+function setCompressionFailure(message){
+ setCompressionState('warning','REQUEST ERROR','Permintaan compressor belum selesai','Permintaan chat gagal sebelum statistik compressor diterima.');
+ compressionText('compression-reason-value',message||'Kesalahan permintaan tidak diketahui.');
+ compressionText('compression-reason-code','request_failed');
+}
+function renderCompressionStatus(stats,response={}){
+ if(!stats){setCompressionFailure('Respons API tidak menyertakan objek compression.');return}
+ const reason=String(stats.reason||'unknown');
+ const info=COMPRESSION_REASON_INFO[reason]||{
+  state:stats.summary_updated?'success':'warning',
+  badge:stats.summary_updated?'COMPACTED':'CHECK',
+  title:stats.summary_updated?'Kompresi berhasil':'Status compressor perlu diperiksa',
+  text:'SIFO mengembalikan status kompresi tanpa keterangan khusus untuk kode ini.'
+ };
+ const state=stats.enabled===false?'off':(stats.summary_updated===true?'success':info.state);
+ const saved=Number(stats.estimated_tokens_saved)||0;
+ const before=Number(stats.estimated_tokens_before)||0;
+ const after=Number(stats.estimated_tokens_after)||0;
+ const ratio=before>0?((saved/before)*100):0;
+ const limit=Number(stats.context_window_tokens)||8192;
+ const threshold=Number(stats.threshold);
+ const chatGpu=response.gpu||stats.chat_gpu||null;
+ const compressorGpu=stats.gpu_percent;
+ const summaryTokens=Number(stats.summary_tokens)||0;
+ const method=String(stats.engine||'Hermes ContextCompressor port');
+ const mode=String(stats.mode||'hermes_vulkan');
+ const model=String(stats.compressor_model||'Belum dipanggil pada permintaan ini');
+ const chatModel=String(response.otak||stats.chat_model||'Tidak dilaporkan');
+ const contextPressure=limit>0&&before>0?' · '+Math.min(999,Math.round(before/limit*100))+'% dari window':'';
+ setCompressionState(
+  state,
+  stats.summary_updated?'COMPACTED':(stats.enabled===false?'DISABLED':info.badge),
+  stats.summary_updated?'Kompresi berhasil':(stats.enabled===false?'Compressor nonaktif':info.title),
+  stats.summary_updated
+   ?'Ringkasan checkpoint diperbarui. Pesan asli tetap tersimpan di arsip SQLite.'
+   :info.text
+ );
+ compressionText('compression-engine-value',method);
+ compressionText('compression-method-value',mode==='hermes_vulkan'?'Hermes structured summary + protected window':mode);
+ compressionText('compression-backend-value',stats.backend||'Ollama Vulkan · CPU fallback dilarang');
+ compressionText('compression-model-value',model);
+ compressionText('compression-chat-model-value',chatModel);
+ compressionText('compression-threshold-value',Number.isFinite(threshold)?Math.round(threshold*100)+'% · '+compressionNumber(limit)+' token':'—');
+ compressionText('compression-context-value',before>0?compressionNumber(before)+' → '+compressionNumber(after)+' tok'+contextPressure:'Belum dihitung');
+ compressionText('compression-saved-value',compressionNumber(saved)+' tok (estimasi)');
+ compressionText('compression-ratio-value',before>0?ratio.toFixed(1)+'% dari konteks sebelum':'—');
+ compressionText('compression-messages-value',compressionNumber(stats.messages_compressed)+' pesan');
+ compressionText('compression-summary-value',stats.summary_updated?'Checkpoint aktif · '+compressionNumber(summaryTokens)+' tok':(summaryTokens>0?compressionNumber(summaryTokens)+' tok':'Belum diperbarui'));
+ compressionText('compression-protection-value',compressionNumber(stats.protect_first_messages??3)+' awal · '+compressionNumber(stats.protect_last_messages??20)+' terbaru');
+ compressionText('compression-gpu-value',compressorGpu==null?'Tidak dipakai / belum dipastikan':compressionNumber(compressorGpu)+'% · '+(Number(compressorGpu)>=100?'VRAM penuh':'tidak penuh'));
+ compressionText('compression-chat-gpu-value',compressionGpuText(chatGpu));
+ compressionText('compression-archive-value',stats.archive==='original_messages_retained_in_sqlite'||stats.summary_updated?'Transkrip asli tetap di SQLite':'Riwayat asli tidak dipotong');
+ compressionText('compression-reason-value',info.text+(stats.error?' · '+stats.error:''));
+ compressionText('compression-reason-code',reason);
+ compressionText('compression-mode-value',mode);
+ compressionText('compression-safety-value','Pesan awal dan terbaru dilindungi; transkrip asli SQLite tidak ditimpa; tanpa CPU fallback');
+}
+
 function estimateTokens(value){return Math.max(0,Math.ceil(String(value||'').length/4))}
 function updateTokenMeter(promptText='',outputText=''){if(promptText||outputText){$('prompt-token-count').textContent=tokenUsage.prompt.toLocaleString('id-ID');$('output-token-count').textContent=tokenUsage.output.toLocaleString('id-ID');$('total-token-count').textContent=(tokenUsage.prompt+tokenUsage.output).toLocaleString('id-ID')}$('token-model-label').textContent='Model: '+($('model-select').selectedOptions[0]?.textContent||'—')}
+let karaokeAnimationFrame=0;
+function stopKaraokeAnimation(){if(karaokeAnimationFrame){cancelAnimationFrame(karaokeAnimationFrame);karaokeAnimationFrame=0}}
 function releaseKaraokeUrl(){if(audioObjectUrl){URL.revokeObjectURL(audioObjectUrl);audioObjectUrl=null}}
 function setAudioControls(a){
  const duration=Number.isFinite(a.duration)&&a.duration>0?a.duration:0;
@@ -1801,9 +2155,11 @@ function setAudioControls(a){
  $('audio-stop').disabled=false;
 }
 function renderKaraokeLine(display,text,highlight=false){
- const clean=String(text||'').replace(/\s+/g,' ').trim();
+ display.__karaokeLayout=null;display.__karaokeFullTranscript='';
+  delete display.dataset.karaokeCurrentLine;delete display.dataset.karaokeActiveGlobalIndex;delete display.dataset.karaokeWordProgress;
+  const clean=String(text||'').trim();
  display.replaceChildren();
- const shown=!highlight&&clean.length>100?clean.slice(0,97)+'…':clean;
+ const shown=clean;
  display.dataset.karaokeText=shown;
  display.dataset.karaokeHighlight=highlight?'1':'0';
  const line=document.createElement('span');line.className='karaoke-line';
@@ -1811,107 +2167,281 @@ function renderKaraokeLine(display,text,highlight=false){
  display.append(line);
  const fit=()=>{
   if(!line.isConnected)return;
-  const available=Math.max(24,display.clientWidth-30),base=22;
-  line.style.fontSize=base+'px';line.style.transform='none';
-  const natural=line.getBoundingClientRect().width;
-  if(natural>available&&natural>0){
-   line.style.fontSize=Math.max(10,base*(available/natural))+'px';
-   const remaining=line.getBoundingClientRect().width;
-   if(remaining>available&&remaining>0)line.style.transform='scaleX('+Math.max(.35,available/remaining)+')';
+  line.style.fontSize='';
+  line.style.transform='none';
+ };
+ requestAnimationFrame(fit);
+}
+function karaokeWordWeights(words){
+  return words.map(word=>{
+   const plain=String(word||'').replace(/[^\p{L}\p{N}]/gu,'');
+   const letters=Array.from(plain).length;
+   const vowelGroups=(plain.toLocaleLowerCase().match(/[aeiouy]+/gu)||[]).length;
+   const syllables=Math.max(1,vowelGroups);
+   let weight=.9+syllables*1.4+Math.max(0,letters-syllables*2)*.13;
+   if(/[,:;]/u.test(word))weight+=.85;
+   if(/[.!?…]+["'”’)\]]*$/u.test(word))weight+=1.55;
+   if(/[—–]$/u.test(word))weight+=.45;
+   return weight;
+  });
+ }
+ function karaokeWordAtProgress(words,progress){
+  if(!words.length)return {index:0,progress:0};
+  const weights=karaokeWordWeights(words);
+  const total=weights.reduce((sum,value)=>sum+value,0)||1;
+  const position=Math.max(0,Math.min(.999999,Number(progress)||0))*total;
+  let consumed=0;
+  for(let i=0;i<weights.length;i++){
+   const end=consumed+weights[i];
+   if(position<end||i===weights.length-1){
+    return {index:i,progress:Math.max(0,Math.min(1,(position-consumed)/weights[i]))};
+   }
+   consumed=end;
   }
- };
- requestAnimationFrame(fit);
-}
-function renderKaraokeWords(display,words,activeIndex){
- const line=document.createElement('span');line.className='karaoke-line';
- words.forEach((word,index)=>{
-  if(index)line.append(document.createTextNode(' '));
-  if(index===activeIndex){const mark=document.createElement('mark');mark.textContent=word;line.append(mark)}
-  else{const span=document.createElement('span');span.className='karaoke-word';span.textContent=word;line.append(span)}
+  return {index:words.length-1,progress:1};
+ }
+ function buildKaraokeLayout(display,fullText){
+  const source=String(fullText||'');
+  const tokens=Array.from(source.matchAll(/\S+/gu),match=>({text:match[0],index:match.index}));
+  const codepointOffsets=[0];
+  let utf16Length=0;
+  for(const character of source){utf16Length+=character.length;codepointOffsets.push(utf16Length)}
+  const toUtf16=offset=>codepointOffsets[Math.max(0,Math.min(codepointOffsets.length-1,Math.trunc(Number(offset)||0)))];
+
+  const measure=document.createElement('span');
+  const computed=getComputedStyle(display);
+  measure.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;white-space:nowrap;padding:0;border:0;margin:0;font-weight:750';
+  measure.style.fontFamily=computed.fontFamily;
+  measure.style.fontSize=computed.fontSize;
+  measure.style.letterSpacing=computed.letterSpacing;
+  document.body.append(measure);
+  const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
+  const available=Math.max(48,display.clientWidth-34);
+  const lines=[];
+  let current=[],currentText='';
+  for(let i=0;i<tokens.length;i++){
+   const token=tokens[i];
+   const previous=current.length?tokens[current[current.length-1]]:null;
+   const gap=previous?source.slice(previous.index+previous.text.length,token.index):'';
+   const paragraphBreak=Boolean(previous&&/\n\s*\n/u.test(gap));
+   const candidate=currentText?currentText+' '+token.text:token.text;
+   if(current.length&&(paragraphBreak||textWidth(candidate)>available)){
+    lines.push(current);current=[];currentText='';
+   }
+   current.push(i);
+   currentText=currentText?currentText+' '+token.text:token.text;
+  }
+  measure.remove();
+  if(current.length)lines.push(current);
+  const tokenToLine=new Array(tokens.length).fill(0);
+  lines.forEach((line,lineIndex)=>line.forEach(tokenIndex=>{tokenToLine[tokenIndex]=lineIndex}));
+  return {source,tokens,lines,tokenToLine,toUtf16,available,fontSize:parseFloat(computed.fontSize)||18};
+ }
+ function appendKaraokeLine(element,indices,layout){
+  element.replaceChildren();
+  indices.forEach((tokenIndex,position)=>{
+   if(position)element.append(document.createTextNode(' '));
+   const token=layout.tokens[tokenIndex];
+   const word=document.createElement('span');
+   word.className='karaoke-word';
+   word.dataset.karaokeIndex=String(tokenIndex);
+   word.textContent=token.text;
+   element.append(word);
+  });
+ }
+ function setKaraokeActiveWord(display,activeIndex,progress){
+  const previous=display.querySelector('.karaoke-active-word');
+  if(previous&&Number(previous.dataset.karaokeIndex)===activeIndex){
+   previous.style.setProperty('--karaoke-word-progress',(Math.max(0,Math.min(1,progress))*100).toFixed(1)+'%');
+   display.dataset.karaokeWordProgress=String(progress);
+   return;
+  }
+  if(previous){
+   previous.classList.remove('karaoke-active-word');
+   previous.style.setProperty('--karaoke-word-progress','0%');
+  }
+  const next=display.querySelector('[data-karaoke-index="'+activeIndex+'"]');
+  if(next){
+   next.classList.add('karaoke-active-word');
+   next.style.setProperty('--karaoke-word-progress',(Math.max(0,Math.min(1,progress))*100).toFixed(1)+'%');
+  }
+  display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
+  display.dataset.karaokeWordProgress=String(progress);
+ }
+ function renderKaraokeWindow(display,layout,currentLine,activeIndex,wordProgress=0){
+  const wrapper=document.createElement('div');
+  wrapper.className='karaoke-two-lines';
+  const activeLine=document.createElement('div');
+  activeLine.className='karaoke-line karaoke-active-line';
+  const upcomingLine=document.createElement('div');
+  upcomingLine.className='karaoke-line karaoke-context-line karaoke-upcoming-line';
+  appendKaraokeLine(activeLine,layout.lines[currentLine]||[],layout);
+  appendKaraokeLine(upcomingLine,layout.lines[currentLine+1]||[],layout);
+  wrapper.append(activeLine,upcomingLine);
+  display.replaceChildren(wrapper);
+  display.__karaokeLayout=layout;
+  display.__karaokeFullTranscript=layout.source;
+  display.dataset.karaokeText=layout.source;
+  display.dataset.karaokeHighlight='1';
+  display.dataset.karaokeCurrentLine=String(currentLine);
+  display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
+  display.dataset.karaokeWordProgress=String(wordProgress);
+  display.setAttribute('aria-label','Dua baris lirik Karaoke TTS: baris aktif dan baris berikutnya');
+  setKaraokeActiveWord(display,activeIndex,wordProgress);
+ }
+ function updateKaraokeWindow(display,layout,activeIndex,wordProgress=0){
+  if(activeIndex<0||activeIndex>=layout.tokens.length)return;
+  const currentLine=layout.tokenToLine[activeIndex]||0;
+  const alreadyShowing=display.dataset.karaokeHighlight==='1'&&
+   Number(display.dataset.karaokeCurrentLine)===currentLine&&
+   display.__karaokeLayout===layout;
+  if(!alreadyShowing){
+   renderKaraokeWindow(display,layout,currentLine,activeIndex,wordProgress);
+  }else{
+   setKaraokeActiveWord(display,activeIndex,wordProgress);
+  }
+ }
+ window.addEventListener('resize',()=>{
+  const display=$('karaoke-display');
+  if(!display)return;
+  if(display.dataset.karaokeHighlight==='1'&&display.__karaokeFullTranscript){
+   const activeIndex=Math.max(0,Number(display.dataset.karaokeActiveGlobalIndex)||0);
+   const progress=Math.max(0,Number(display.dataset.karaokeWordProgress)||0);
+   const layout=buildKaraokeLayout(display,display.__karaokeFullTranscript);
+   updateKaraokeWindow(display,layout,activeIndex,progress);
+  }else if(display.dataset.karaokeText){
+   renderKaraokeLine(display,display.dataset.karaokeText,false);
+  }
  });
- display.replaceChildren(line);display.dataset.karaokeText=words.join(' ');display.dataset.karaokeHighlight='1';
- const fit=()=>{
-  if(!line.isConnected)return;
-  const available=Math.max(24,display.clientWidth-30),base=22;
-  line.style.fontSize=base+'px';line.style.transform='none';
-  const natural=line.getBoundingClientRect().width;
-  if(natural>available&&natural>0)line.style.fontSize=Math.max(10,base*(available/natural))+'px';
- };
- requestAnimationFrame(fit);
-}
-window.addEventListener('resize',()=>{
- const display=$('karaoke-display');
- if(display?.dataset.karaokeText)renderKaraokeLine(display,display.dataset.karaokeText,display.dataset.karaokeHighlight==='1');
-});
-function stopKaraokePlayback(resetDisplay=true){
+ function stopKaraokePlayback(resetDisplay=true){
+ stopKaraokeAnimation();
  audioRequestId++;
- if(audioNow){audioNow.onended=null;audioNow.onerror=null;audioNow.pause();try{audioNow.currentTime=0}catch(e){}audioNow.removeAttribute('src');audioNow.load()}
+ if(audioNow){audioNow.onended=null;audioNow.onerror=null;audioNow.onplay=null;audioNow.onpause=null;audioNow.onseeked=null;audioNow.ontimeupdate=null;audioNow.pause();try{audioNow.currentTime=0}catch(e){}audioNow.removeAttribute('src');audioNow.load()}
  audioNow=null;releaseKaraokeUrl();audioSeeking=false;
  $('audio-play').disabled=!(($('subtitle-text')?.value||activeSubtitle||'').trim());
  $('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;$('audio-seek').value='0';$('audio-time').textContent='00:00 / 00:00';
- if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
+ if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Pemutaran dihentikan. Tekan Dengarkan untuk melanjutkan.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
 }
 async function playKaraoke(text,content){
- const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
- const cleanText=String(fromRenderedChat||text||'').trim();
- if(!cleanText){status('Tidak ada teks untuk diputar.');return}
- const requestId=++audioRequestId;
- if(audioNow){audioNow.pause();audioNow=null}
- releaseKaraokeUrl();
- try{
-  renderKaraokeLine($('karaoke-display'),'Menyiapkan karaoke…');$('subtitle-text').value=cleanText;activeSubtitle=cleanText;
-  $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
-  let lang=$('tts-language').value||'id';
-  let voiceId=$('tts-voice').value||'';
-  if(!voiceId){await loadVoiceStatus();if(requestId!==audioRequestId)return;lang=$('tts-language').value||'id';voiceId=$('tts-voice').value||''}
-  if(!voiceId)throw Error('Tidak ada model suara yang siap untuk bahasa '+lang+'. Buka Voice Studio dan periksa katalog model.');
-  const d=await json('/api/suara/karaoke/',{teks:cleanText,bahasa:lang,voice_id:voiceId});
-  if(requestId!==audioRequestId)return;
-  if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');
-  const bytes=Uint8Array.from(atob(d.audio_b64),ch=>ch.charCodeAt(0));
-  const blob=new Blob([bytes],{type:'audio/wav'});
-  audioObjectUrl=URL.createObjectURL(blob);
-  const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
-  a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
-  const display=$('karaoke-display');
-  let activeSegment=-1,activeWord=-1;
-  $('karaoke-next-line').textContent=subtitleTimeline[0]?.teks||'';
-  const paint=()=>{
-   const time=a.currentTime;
-   const index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
-   if(index!==activeSegment){
-    activeSegment=index;activeWord=-1;
-    $('karaoke-next-line').textContent=subtitleTimeline[index+1]?.teks||'';
+  stopKaraokeAnimation();
+  const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
+  const cleanText=String(fromRenderedChat||text||'').trim();
+  if(!cleanText){status('Tidak ada teks untuk diputar.');return}
+  const requestId=++audioRequestId;
+  if(audioNow){
+   audioNow.onended=null;audioNow.onerror=null;audioNow.onplay=null;audioNow.onpause=null;audioNow.onseeked=null;audioNow.ontimeupdate=null;
+   audioNow.pause();audioNow=null;
+  }
+  releaseKaraokeUrl();
+  try{
+   $('subtitle-text').value=cleanText;activeSubtitle=cleanText;renderKaraokeLine($('karaoke-display'),'Menyiapkan teks TTS…');
+   $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
+   let engine=$('karaoke-engine').value||'piper';
+   if(!karaokeEngineCatalog.length||!karaokeModelCatalog[engine]?.length){
+    await loadVoiceStatus();
+    if(requestId!==audioRequestId)return;
+    engine=$('karaoke-engine').value||'piper';
    }
-   if(index>=0){
-    const segment=subtitleTimeline[index];
-    const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
-    const progress=Math.max(0,Math.min(.999,(time-Number(segment.mulai))/duration));
-    const words=String(segment.teks||'').trim().split(/\s+/).filter(Boolean);
-    const weights=words.map(word=>Math.max(1,word.replace(/[^\p{L}\p{N}]/gu,'').length));
-    const total=weights.reduce((sum,value)=>sum+value,0)||1;
-    let remaining=progress*total,wordIndex=0;
-    while(wordIndex<weights.length-1&&remaining>=weights[wordIndex]){remaining-=weights[wordIndex];wordIndex++}
-    if(wordIndex!==activeWord){activeWord=wordIndex;renderKaraokeWords(display,words,wordIndex)}
+   let modelId=$('karaoke-model').value||'';
+   let activeModel=(karaokeModelCatalog[engine]||[]).find(model=>model.id===modelId&&model.available);
+   if(!activeModel){
+    await loadVoiceStatus();
+    if(requestId!==audioRequestId)return;
+    engine=$('karaoke-engine').value||engine;
+    modelId=$('karaoke-model').value||'';
+    activeModel=(karaokeModelCatalog[engine]||[]).find(model=>model.id===modelId&&model.available);
    }
-   const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
-   const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
+   if(!activeModel)throw Error('Pilih model/voice TTS yang tersedia pada engine ini.');
+   const lang=activeModel.language;
+   const voiceId=activeModel.id;
+   const d=await json('/api/suara/karaoke/',{teks:cleanText,bahasa:lang,voice_id:voiceId,engine});
+   if(requestId!==audioRequestId)return;
+   if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');
+   const bytes=Uint8Array.from(atob(d.audio_b64),ch=>ch.charCodeAt(0));
+   const blob=new Blob([bytes],{type:'audio/wav'});
+   audioObjectUrl=URL.createObjectURL(blob);
+   const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
+   a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
+   const display=$('karaoke-display');
+    const karaokeLayout=buildKaraokeLayout(display,cleanText);
+    let activeSegment=-1,segmentGlobalIndices=[],segmentWords=[],lastControlsUpdate=0;
+    const paint=()=>{
+     if(requestId!==audioRequestId||audioNow!==a)return;
+     const time=a.currentTime;
+     let index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
+     if(index<0&&time<Number(subtitleTimeline[0]?.mulai||0))index=0;
+     if(index<0&&time>=Number(subtitleTimeline[subtitleTimeline.length-1]?.selesai||0))index=subtitleTimeline.length-1;
+     if(index<0){
+      const nextIndex=subtitleTimeline.findIndex(x=>time<Number(x.mulai));
+      if(nextIndex>0)index=nextIndex-1;
+     }
+     if(index>=0){
+      if(index!==activeSegment){
+       activeSegment=index;
+       const segment=subtitleTimeline[index];
+       const start=karaokeLayout.toUtf16(segment.indeks_mulai);
+       const end=karaokeLayout.toUtf16(segment.indeks_selesai);
+       segmentGlobalIndices=[];
+       for(let i=0;i<karaokeLayout.tokens.length;i++){
+        const token=karaokeLayout.tokens[i];
+        if(token.index>=start&&token.index<end)segmentGlobalIndices.push(i);
+       }
+       segmentWords=segmentGlobalIndices.map(tokenIndex=>karaokeLayout.tokens[tokenIndex].text);
+      }
+      const segment=subtitleTimeline[index];
+      const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
+      const progress=Math.max(0,Math.min(.999999,(time-Number(segment.mulai))/duration));
+      const wordState=karaokeWordAtProgress(segmentWords,progress);
+      const activeGlobalIndex=segmentGlobalIndices[wordState.index];
+      if(Number.isInteger(activeGlobalIndex)){
+       updateKaraokeWindow(display,display.__karaokeLayout||karaokeLayout,activeGlobalIndex,wordState.progress);
+      }
+     }
+     const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
+     const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
+     const now=performance.now();
+     if(now-lastControlsUpdate>=100||time===0){setAudioControls(a);lastControlsUpdate=now}
+     $('subtitle-live-state').textContent=a.paused?'Dijeda':'Memutar karaoke';
+    };
+    const animate=()=>{
+    karaokeAnimationFrame=0;
+    if(requestId!==audioRequestId||audioNow!==a||a.paused||a.ended)return;
+    paint();
+    karaokeAnimationFrame=requestAnimationFrame(animate);
+   };
+   const startAnimation=()=>{if(!karaokeAnimationFrame&&!a.paused&&!a.ended)karaokeAnimationFrame=requestAnimationFrame(animate)};
+   a.onplay=()=>{startAnimation();$('subtitle-live-state').textContent='Memutar karaoke'};
+   a.onpause=()=>{stopKaraokeAnimation();if(!a.ended){paint();setAudioControls(a);$('subtitle-live-state').textContent='Dijeda'}};
+   a.onseeked=()=>{paint();if(!a.paused)startAnimation()};
+   a.ontimeupdate=()=>{paint();if(!a.paused)startAnimation()};
+   a.onended=()=>{
+    stopKaraokeAnimation();paint();
+    const mark=display.querySelector('.karaoke-active-word');
+    if(mark)mark.style.setProperty('--karaoke-word-progress','100%');
+    $('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(1)';
+    audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';
+    $('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;
+    $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;
+   };
+   a.onerror=()=>{
+    if(requestId!==audioRequestId)return;
+    stopKaraokeAnimation();audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';
+    $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;
+    status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.');
+   };
+   await a.play();
+   if(requestId!==audioRequestId)return;
+   paint();startAnimation();
    $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
-  };
-  a.ontimeupdate=paint;
-  a.onended=()=>{renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(1)';audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
-  a.onerror=()=>{if(requestId!==audioRequestId)return;audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.')};
-  await a.play();
-  if(requestId!==audioRequestId)return;
-  $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
- }catch(e){
-  if(requestId!==audioRequestId)return;
-  if(audioNow){audioNow.pause();audioNow=null}
-  releaseKaraokeUrl();$('subtitle-live-state').textContent='TTS gagal';
-  $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;
-  status('TTS: '+e.message);
+  }catch(e){
+   if(requestId!==audioRequestId)return;
+   stopKaraokeAnimation();
+   if(audioNow){audioNow.pause();audioNow=null}
+   releaseKaraokeUrl();$('subtitle-live-state').textContent='TTS gagal';
+   $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;
+   status('TTS: '+e.message);
+  }
  }
-}
 $('audio-play').onclick=()=>{if(audioNow){audioNow.play().then(()=>{ $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(audioNow)}).catch(e=>status('Gagal melanjutkan audio: '+e.message));return}const text=$('subtitle-text').value.trim()||activeSubtitle;if(!text){status('Isi subtitle/teks terlebih dahulu.');return}const target=document.querySelector('.msg-row.ai:last-child .message-content')||$('subtitle-text');playKaraoke(text,target)};
 $('audio-pause').onclick=()=>{if(audioNow){audioNow.pause();setAudioControls(audioNow);$('subtitle-live-state').textContent='Dijeda'}};
 $('audio-stop').onclick=()=>stopKaraokePlayback(true);

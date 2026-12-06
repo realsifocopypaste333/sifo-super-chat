@@ -6,7 +6,10 @@
 import io
 import json
 import os
+import re
+import shutil
 import subprocess
+import tempfile
 import threading
 import wave
 import hashlib
@@ -49,8 +52,12 @@ _BUILTIN_VOICES = {
 
 
 def bahasa_voice_valid(language):
-    import re
-    return isinstance(language, str) and re.fullmatch(r"[a-z]{2,3}(?:[-_][A-Z]{2})?", language) is not None
+    """Accept BCP-47-like language tags used by installed Piper and eSpeak NG voices."""
+    return isinstance(language, str) and re.fullmatch(
+        r"[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*",
+        language,
+        flags=re.IGNORECASE,
+    ) is not None
 
 
 def _voice_path(relative_path):
@@ -504,11 +511,122 @@ def sinkronkan_berkas_dari_git():
 # ==========================================
 # TTS (PIPER, OFFLINE)
 # ==========================================
+def _normalize_tts_language(language):
+    parts = str(language or "").strip().replace("_", "-").split("-", 1)
+    if len(parts) == 2:
+        return parts[0].lower() + "-" + parts[1].upper()
+    return parts[0].lower()
+
+
+def daftar_voice_espeak_ng():
+    """Enumerate all installed eSpeak NG voices; each entry is selectable by its exact voice-file ID."""
+    executable = shutil.which("espeak-ng")
+    if not executable:
+        return []
+    try:
+        result = subprocess.run(
+            [executable, "--voices=all"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=12,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode != 0:
+        return []
+
+    voices = []
+    seen = set()
+    for line in result.stdout.decode("utf-8", errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) < 5 or not parts[0].isdigit():
+            continue
+        try:
+            priority = int(parts[0])
+        except ValueError:
+            continue
+        language = _normalize_tts_language(parts[1])
+        if not bahasa_voice_valid(language):
+            continue
+        # eSpeak NG's File column is the exact identifier accepted by -v.
+        model_id = parts[4].replace("\\", "/").strip("/")
+        if not model_id or model_id in seen:
+            continue
+        seen.add(model_id)
+        name = parts[3].replace("_", " ").strip()
+        needs_mbrola = model_id.lower().startswith(("mb/", "mb\\"))
+        mbrola_available = bool(shutil.which("mbrola")) if needs_mbrola else True
+        voices.append({
+            "id": model_id,
+            "label": name or model_id,
+            "language": language,
+            "available": mbrola_available,
+            "priority": priority,
+            "description": (
+                f"eSpeak NG voice · {language}"
+                if mbrola_available
+                else f"MBROLA voice · {language} · dependency mbrola belum terpasang"
+            ),
+            "model": model_id,
+        })
+    voices.sort(key=lambda item: (item["language"], item["priority"], item["label"].casefold()))
+    return voices
+
+
+def daftar_tts_engines(profiles=None, espeak_models=None):
+    """Report each runtime engine plus every registered/installed selectable voice model."""
+    if profiles is None:
+        profiles = daftar_voice()
+    if espeak_models is None:
+        espeak_models = daftar_voice_espeak_ng()
+    try:
+        import importlib.util
+        piper_module = any(
+            importlib.util.find_spec(module_name) is not None
+            for module_name in ("piper", "piper_tts")
+        )
+    except (ImportError, ModuleNotFoundError, ValueError):
+        piper_module = False
+
+    piper_models = [
+        {
+            "id": item["id"],
+            "label": item["label"],
+            "language": item["language"],
+            "available": bool(item.get("available")),
+            "model": item.get("path", ""),
+            "description": f"Piper ONNX voice · {item['language']}",
+        }
+        for item in profiles
+    ]
+    piper_available = bool(piper_module and any(item["available"] for item in piper_models))
+    return [
+        {
+            "id": "piper",
+            "label": "Piper Neural",
+            "available": piper_available,
+            "description": "Neural TTS offline · semua profil suara ONNX",
+            "hint": "Pasang dependensi Piper dan minimal satu profil suara ONNX.",
+            "models": piper_models,
+        },
+        {
+            "id": "espeak-ng",
+            "label": "eSpeak NG",
+            "available": any(bool(item.get("available")) for item in espeak_models),
+            "description": "TTS offline ringan · semua voice sistem yang terpasang",
+            "hint": "Pasang paket sistem espeak-ng untuk mengaktifkan engine ini.",
+            "models": espeak_models,
+        },
+    ]
+
+
 def status_suara():
     profiles = daftar_voice()
     return {
         "voices": profiles,
         "tts": {item["id"]: item["available"] for item in profiles},
+        "tts_engines": daftar_tts_engines(profiles),
         "stt": os.path.isdir(WHISPER_DIR) and os.path.exists(os.path.join(WHISPER_DIR, "model.bin")),
         "stt_model": os.path.basename(WHISPER_DIR),
         "stt_device": WHISPER_DEVICE,
@@ -516,7 +634,6 @@ def status_suara():
         "stt_beam_size": WHISPER_BEAM_SIZE,
         "mode": "offline",
     }
-
 
 def _muat_voice(voice_id=None, bahasa="id"):
     profile = _voice_profile(voice_id, bahasa)
@@ -563,37 +680,124 @@ def _sintesis_piper(voice, teks):
     return buf.getvalue()
 
 
-def karaoke_wav(teks, bahasa="id", voice_id=None):
-    """Create a WAV and a sentence/phrase timeline using the selected Piper voice."""
+def _resolve_espeak_ng(language, model_id=None):
+    """Resolve an installed eSpeak NG model by exact voice-file ID."""
+    if not bahasa_voice_valid(language):
+        raise ValueError("Kode bahasa TTS tidak valid.")
+    models = daftar_voice_espeak_ng()
+    if not models:
+        raise RuntimeError(
+            "Tidak ada voice eSpeak NG yang terdeteksi. Pasang paket sistem: sudo apt install espeak-ng"
+        )
+
+    normalized_language = _normalize_tts_language(language)
+    if model_id:
+        selected = next((item for item in models if item["id"] == model_id), None)
+        if selected is None:
+            raise ValueError("Model/voice eSpeak NG tidak ditemukan atau sudah tidak terpasang. Muat ulang daftar model.")
+        if selected["language"].lower() != normalized_language.lower():
+            raise ValueError(
+                f"Model eSpeak NG '{selected['label']}' memakai bahasa {selected['language']}, "
+                f"bukan {normalized_language}."
+            )
+        return shutil.which("espeak-ng"), selected["id"]
+
+    candidates = [
+        item for item in models
+        if item["language"].lower() == normalized_language.lower()
+    ]
+    if not candidates:
+        base_language = normalized_language.split("-", 1)[0]
+        candidates = [item for item in models if item["language"].lower() == base_language]
+    if not candidates:
+        raise ValueError(f"Tidak ada model/voice eSpeak NG untuk bahasa '{normalized_language}'.")
+    return shutil.which("espeak-ng"), candidates[0]["id"]
+
+
+def _sintesis_espeak_ng(executable, voice_name, teks):
+    """Synthesize one karaoke phrase to a complete PCM WAV without invoking a shell."""
+    try:
+        with tempfile.TemporaryDirectory(prefix="sifo-espeak-") as temp_dir:
+            output_path = os.path.join(temp_dir, "phrase.wav")
+            result = subprocess.run(
+                [executable, "-v", voice_name, "--stdin", "-w", output_path],
+                input=teks.encode("utf-8"),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                timeout=90,
+                check=False,
+            )
+            if result.returncode != 0:
+                detail = result.stderr.decode("utf-8", errors="replace").strip()[-500:]
+                raise RuntimeError(
+                    "eSpeak NG gagal menghasilkan WAV."
+                    + (f" Detail: {detail}" if detail else "")
+                )
+            try:
+                audio = Path(output_path).read_bytes()
+            except OSError as exc:
+                raise RuntimeError("eSpeak NG tidak membuat berkas WAV keluaran.") from exc
+    except subprocess.TimeoutExpired as exc:
+        raise RuntimeError("Sintesis eSpeak NG melewati batas waktu 90 detik.") from exc
+    except OSError as exc:
+        raise RuntimeError(f"Gagal menjalankan eSpeak NG: {exc}") from exc
+
+    if not audio.startswith(b"RIFF"):
+        raise RuntimeError("eSpeak NG menghasilkan berkas WAV yang tidak valid.")
+    return audio
+
+
+def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
+    """Create offline karaoke audio plus source offsets using the selected TTS engine."""
     if not isinstance(teks, str) or not teks.strip():
         raise ValueError("Teks karaoke kosong.")
     teks = teks.strip()
     if len(teks) > 12000:
         raise ValueError("Teks karaoke maksimal 12.000 karakter.")
+    if not bahasa_voice_valid(bahasa):
+        raise ValueError("Kode bahasa TTS tidak valid.")
 
-    voice = _muat_voice(voice_id, bahasa)
+    engine = str(engine or "piper").strip().lower()
+    voice = None
+    espeak_executable = None
+    espeak_voice = None
+    if engine == "piper":
+        voice = _muat_voice(voice_id, bahasa)
+    elif engine == "espeak-ng":
+        espeak_executable, espeak_voice = _resolve_espeak_ng(bahasa, voice_id)
+    else:
+        raise ValueError("Engine TTS tidak dikenal. Pilih Piper Neural atau eSpeak NG.")
+
     frames = []
     params = None
     timeline = []
     offset = 0.0
 
     for segment, char_start, char_end in _pecah_segment_dengan_offset(teks):
-        audio = _sintesis_piper(voice, segment)
-        with wave.open(io.BytesIO(audio), "rb") as wav_file:
-            current_params = (
-                wav_file.getnchannels(),
-                wav_file.getsampwidth(),
-                wav_file.getframerate(),
-                wav_file.getcomptype(),
-            )
-            if params is None:
-                params = current_params
-            elif current_params != params:
-                raise RuntimeError("Format audio antarsegmen TTS tidak konsisten.")
-            raw_frames = wav_file.readframes(wav_file.getnframes())
-            duration = wav_file.getnframes() / float(wav_file.getframerate())
+        if engine == "piper":
+            audio = _sintesis_piper(voice, segment)
+        else:
+            audio = _sintesis_espeak_ng(espeak_executable, espeak_voice, segment)
+
+        try:
+            with wave.open(io.BytesIO(audio), "rb") as wav_file:
+                current_params = (
+                    wav_file.getnchannels(),
+                    wav_file.getsampwidth(),
+                    wav_file.getframerate(),
+                    wav_file.getcomptype(),
+                )
+                if params is None:
+                    params = current_params
+                elif current_params != params:
+                    raise RuntimeError("Format audio antarsegmen TTS tidak konsisten.")
+                raw_frames = wav_file.readframes(wav_file.getnframes())
+                duration = wav_file.getnframes() / float(wav_file.getframerate())
+        except (wave.Error, EOFError) as exc:
+            raise RuntimeError(f"Engine {engine} menghasilkan WAV yang tidak valid: {exc}") from exc
+
         if not raw_frames or duration <= 0:
-            raise RuntimeError("Mesin Piper menghasilkan segmen audio kosong.")
+            raise RuntimeError(f"Engine {engine} menghasilkan segmen audio kosong.")
         frames.append(raw_frames)
         timeline.append({
             "teks": segment,
@@ -605,7 +809,7 @@ def karaoke_wav(teks, bahasa="id", voice_id=None):
         offset += duration
 
     if not params or not frames:
-        raise RuntimeError("Mesin Piper tidak menghasilkan audio.")
+        raise RuntimeError(f"Engine {engine} tidak menghasilkan audio.")
 
     output = io.BytesIO()
     with wave.open(output, "wb") as wav_file:
@@ -615,7 +819,6 @@ def karaoke_wav(teks, bahasa="id", voice_id=None):
         wav_file.setcomptype(params[3], "not compressed")
         wav_file.writeframes(b"".join(frames))
     return output.getvalue(), timeline
-
 
 def tts_ke_wav(teks, bahasa="id", voice_id=None):
     """Synthesize up to the API's 12,000-character limit without silent truncation."""
