@@ -2,6 +2,7 @@
 # SIFO Super Chat conservative uninstaller.
 # Removes SIFO-owned integration only. External AI runtimes and user data are preserved.
 set -Eeuo pipefail
+umask 077
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 LANG_CODE="${SIFO_LANG:-id}"
@@ -67,7 +68,12 @@ userctl() {
 }
 
 [ -d "$DIR" ] || fail "Project directory not found: $DIR"
-case "$DIR" in /|/home|/root|/usr|/etc|/var|/opt) fail "Refusing unsafe project path: $DIR" ;; esac
+[ -f "$DIR/manage.py" ] && [ -d "$DIR/brain_app" ] && [ -f "$DIR/uninstaller.sh" ] || fail "The script is not inside a recognizable SIFO project directory: $DIR"
+case "$DIR" in
+  /|/home|/root|/usr|/etc|/var|/opt|"$APP_HOME")
+    fail "Refusing unsafe project path: $DIR"
+    ;;
+esac
 if [ "$PURGE" -eq 1 ] && [ "$ASSUME_YES" -eq 0 ] && [ ! -t 0 ]; then
   fail "--purge needs an interactive terminal or explicit --yes."
 fi
@@ -148,8 +154,9 @@ if [ "$PURGE" -eq 1 ]; then
   as_app_user mkdir -p "$BACKUP_ROOT"
   as_app_user chmod 700 "$BACKUP_ROOT"
   BACKUP_ROOT="$(realpath -m "$BACKUP_ROOT")"
+  [ "$BACKUP_ROOT" != "/" ] || fail "Backup directory cannot be the filesystem root."
   case "$BACKUP_ROOT/" in "$DIR/"*) fail "Backup directory must be outside the project folder." ;; esac
-  ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$APP_UID.tar.gz"
+  ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$APP_UID-$.tar.gz"
   ARCHIVE_EXCLUDES=(
     --exclude='./venv' --exclude='./.venv' --exclude='*/venv' --exclude='*/.venv'
     --exclude='./node_modules' --exclude='*/node_modules'
@@ -181,13 +188,13 @@ if [ "$PURGE" -eq 1 ]; then
     fail "Backup archive verification failed. Nothing was purged."
   fi
   chmod 600 "$ARCHIVE"
-  chown "$APP_USER:$APP_GROUP" "$ARCHIVE"
+  if [ "$(id -u)" -eq 0 ]; then chown "$APP_USER:$APP_GROUP" "$ARCHIVE"; fi
   if ! sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"; then
     rm -f "$ARCHIVE" "$ARCHIVE.sha256"
     fail "Could not write backup checksum. Nothing was purged."
   fi
   chmod 600 "$ARCHIVE.sha256"
-  chown "$APP_USER:$APP_GROUP" "$ARCHIVE.sha256"
+  if [ "$(id -u)" -eq 0 ]; then chown "$APP_USER:$APP_GROUP" "$ARCHIVE.sha256"; fi
   ok "Verified source/data/Git backup: $ARCHIVE"
   ok "SHA-256 checksum: $ARCHIVE.sha256"
 fi
