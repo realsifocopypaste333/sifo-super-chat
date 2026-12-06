@@ -823,19 +823,37 @@ def api_suara_karaoke(request):
         return _bad("Engine TTS tidak dikenal. Pilih Piper Neural atau eSpeak NG.")
 
     language = data.get("bahasa", "id")
+    voice_id = data.get("voice_id")
+    if not isinstance(voice_id, str) or not voice_id.strip():
+        return _bad("Pilih model/voice TTS terlebih dahulu.")
+    voice_id = voice_id.strip()
     if not media_engine.bahasa_voice_valid(language):
         return _bad("Kode bahasa TTS tidak valid.")
 
     if engine == "piper":
-        allowed_languages = {item["language"] for item in media_engine.daftar_voice()}
-        if language not in allowed_languages:
-            return _bad("Bahasa harus sesuai dengan profil voice Piper yang terdaftar.")
+        selected = next(
+            (item for item in media_engine.daftar_voice() if item["id"] == voice_id),
+            None,
+        )
+        if selected is None or not selected["available"]:
+            return _bad("Model Piper yang dipilih tidak terpasang atau sudah tidak tersedia.")
+        if selected["language"] != language:
+            return _bad("Bahasa tidak sesuai dengan model Piper yang dipilih.")
+    else:
+        selected = next(
+            (item for item in media_engine.daftar_voice_espeak_ng() if item["id"] == voice_id),
+            None,
+        )
+        if selected is None:
+            return _bad("Model/voice eSpeak NG yang dipilih tidak terpasang atau sudah tidak tersedia.")
+        if media_engine._normalize_tts_language(selected["language"]).lower() != media_engine._normalize_tts_language(language).lower():
+            return _bad("Bahasa tidak sesuai dengan voice eSpeak NG yang dipilih.")
 
     try:
         wav, timeline = media_engine.karaoke_wav(
             data["teks"],
             language,
-            data.get("voice_id") if engine == "piper" else None,
+            voice_id,
             engine=engine,
         )
     except RuntimeError as e:
@@ -852,6 +870,8 @@ def api_suara_karaoke(request):
         "timeline": timeline,
         "durasi": timeline[-1]["selesai"] if timeline else 0,
         "engine": engine,
+        "voice_id": voice_id,
+        "bahasa": language,
     })
 
 # ===================== TERMINAL CLI =====================
