@@ -261,7 +261,7 @@ install_one() {
       fi
       ;;
     webui)
-      if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
+      if has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
         say "Hermes WebUI/service atau port $WEBUI_PORT sudah ditemukan; tidak clone atau install ulang."
         return 0
       fi
