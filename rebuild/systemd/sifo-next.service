@@ -11,7 +11,7 @@ WorkingDirectory=/opt/sifo-next
 EnvironmentFile=-/etc/sifo-next/sifo-next.env
 Environment=PYTHONPATH=/opt/sifo-next/backend
 Environment=DJANGO_SETTINGS_MODULE=sifo_next_project.settings
-ExecStart=/opt/sifo-next/.venv/bin/gunicorn --workers 1 --threads 8 --timeout 180 --bind 127.0.0.1:8777 sifo_next_project.wsgi:application
+ExecStart=/opt/sifo-next/.venv/bin/python -m gunicorn --workers 1 --threads 8 --timeout 180 --bind 127.0.0.1:8777 sifo_next_project.wsgi:application
 Restart=on-failure
 RestartSec=4
 NoNewPrivileges=true
