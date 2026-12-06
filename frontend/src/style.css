@@ -218,106 +218,51 @@
 .app-shell:not(.ui-cyberpunk) .scan-overlay{display:none}
 
 
-/* Hide only the left navigation; keep the main workspace in explicit grid column 3. */
+
+
+
+
+
+/* Stable two-column shell: the legacy/React resize handle is intentionally
+   removed. Sidebar width remains configurable through Preferences. */
 @media(min-width:721px){
+  .body-grid{
+    display:grid!important;
+    grid-template-columns:minmax(110px,var(--sidebar-size,124px)) minmax(0,1fr)!important;
+    grid-template-rows:minmax(0,1fr)!important;
+    gap:0!important;
+    min-width:0!important;
+  }
+  .body-grid>.sidebar{
+    grid-column:1!important;
+    grid-row:1!important;
+    min-width:0!important;
+    width:auto!important;
+  }
+  .body-grid>.main-area{
+    grid-column:2!important;
+    grid-row:1!important;
+    min-width:0!important;
+    width:auto!important;
+  }
   .body-grid.sidebar-collapsed{
-    grid-template-columns:0 0 minmax(0,1fr)!important;
-    width:100%;
-    min-width:0;
+    grid-template-columns:0 minmax(0,1fr)!important;
   }
   .body-grid.sidebar-collapsed>.sidebar{
     display:none!important;
-    min-width:0!important;
     width:0!important;
+    min-width:0!important;
     padding:0!important;
     margin:0!important;
     border:0!important;
   }
-  .body-grid.sidebar-collapsed>.outer-sidebar-resizer{
-    display:none!important;
-    width:0!important;
-    min-width:0!important;
-    padding:0!important;
-    margin:0!important;
-  }
   .body-grid.sidebar-collapsed>.main-area{
-    grid-column:3!important;
+    grid-column:2!important;
     grid-row:1!important;
-    width:100%!important;
-    max-width:100%;
-    min-width:0!important;
-    min-height:0;
-    visibility:visible!important;
     display:flex!important;
-  }
-  .body-grid.sidebar-collapsed>.main-area>.legacy-frame-wrap{
-    width:100%;
-    min-width:0;
-    flex:1 1 auto;
-  }
-}
-
-
-/* Always-visible language toggle in the application top bar. */
-.language-switch{display:inline-flex;align-items:center;gap:3px;padding:3px;border:1px solid var(--neon,#00e5ff);border-radius:10px;background:var(--ui-surface-2,#0b1a2c);flex:0 0 auto}
-.language-switch-btn{min-width:43px;padding:6px 8px;border:0;border-radius:7px;background:transparent;color:var(--ui-muted,#8ba5bd);font:inherit;font-size:11px;font-weight:700;line-height:1.2;cursor:pointer;white-space:nowrap;transition:background .18s ease,color .18s ease,box-shadow .18s ease}
-.language-switch-btn:hover{color:var(--ui-text,#eafaff);background:color-mix(in srgb,var(--neon,#00e5ff) 12%,transparent)}
-.language-switch-btn.active{color:#06111b;background:var(--neon,#00e5ff);box-shadow:0 0 12px color-mix(in srgb,var(--neon,#00e5ff) 35%,transparent)}
-@media(max-width:520px){.language-switch{gap:2px;padding:2px}.language-switch-btn{min-width:36px;padding:6px 5px;font-size:10px}}
-
-
-/* Align the language switch and its neighboring header controls closer to the right edge. */
-.top-actions{margin-right:-7px!important;gap:8px!important}
-@media(max-width:720px){.top-actions{margin-right:-4px!important;gap:5px!important}}
-
-
-/* Force the language control and every action after it to the far right. */
-.topbar{display:flex!important;width:100%!important;box-sizing:border-box!important}
-.topbar>.top-center{flex:1 1 auto!important;min-width:0!important;margin-left:12px!important;margin-right:12px!important;justify-content:center!important}
-.topbar>.top-actions{flex:0 0 auto!important;margin-left:auto!important;margin-right:0!important;justify-content:flex-end!important}
-@media(max-width:1000px){
-  .topbar>.top-actions{margin-left:auto!important;margin-right:0!important}
-}
-@media(max-width:520px){
-  .topbar{padding-right:8px!important}
-  .topbar>.top-actions{margin-left:auto!important;margin-right:0!important;gap:5px!important}
-}
-
-/* Main React shell: persistent, keyboard-accessible left navigation resizer. */
-@media(min-width:721px){
-  .body-grid{grid-template-columns:var(--sidebar-size,124px) 8px minmax(0,1fr)!important;transition:none!important}
-  .outer-sidebar-resizer{position:relative;z-index:12;width:8px;min-width:8px;cursor:col-resize;touch-action:none;user-select:none;background:transparent;outline:none}
-  .outer-sidebar-resizer:after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;border-radius:2px;background:transparent;transition:background .15s,box-shadow .15s}
-  .outer-sidebar-resizer:hover:after,.outer-sidebar-resizer:focus-visible:after{background:var(--neon);box-shadow:0 0 12px var(--neon)}
-  .outer-sidebar-resizer:active:after{background:var(--pink);box-shadow:0 0 16px var(--pink)}
-  .body-grid.sidebar-collapsed{grid-template-columns:0 0 minmax(0,1fr)!important}
-  .body-grid.sidebar-collapsed .outer-sidebar-resizer{display:none}
-}
-@media(max-width:720px){.outer-sidebar-resizer{display:none!important}}
-
-
-/* Keep sidebar resizing functional without rendering a stray vertical guide.
-   The guide was intermittently visible on hover/focus and looked like a
-   duplicate divider inside the left half of the workspace. */
-@media(min-width:721px){
-  .body-grid>.outer-sidebar-resizer{
-    background:transparent!important;
-    outline:0!important;
-    box-shadow:none!important;
-  }
-  .body-grid>.outer-sidebar-resizer::before,
-  .body-grid>.outer-sidebar-resizer::after{
-    display:none!important;
-    content:none!important;
-    background:transparent!important;
-    box-shadow:none!important;
-  }
-  .body-grid>.outer-sidebar-resizer:hover,
-  .body-grid>.outer-sidebar-resizer:focus,
-  .body-grid>.outer-sidebar-resizer:focus-visible,
-  .body-grid>.outer-sidebar-resizer:active{
-    background:transparent!important;
-    outline:0!important;
-    box-shadow:none!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    min-height:0!important;
   }
 }
