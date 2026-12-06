@@ -13,7 +13,7 @@ Status definitions:
 | Chat persistence | SQLite round-trip, owner isolation, delete, API contract tests | TESTED |
 | AI Collaborator | sequential rounds, unanimous vote, moderator fallback, interrupted-session recovery tests; explicit pause/resume/stop race tests and real provider integration still needed | IN PROGRESS |
 | Django/API adapter | authenticated view contract tests for chat, providers, and Knowledge Base; full browser/session integration pending | IN PROGRESS |
-| Node.js + Babylon frontend | Node gateway, local Babylon 8 bundle, responsive fallback and offline CI build; browser E2E and GPU performance on target hardware pending | IN PROGRESS |
+| Node.js + Babylon frontend | Node gateway, local Babylon 8 bundle, responsive fallback, offline CI build and authenticated gateway smoke test; browser E2E and GPU performance on target hardware pending | IN PROGRESS |
 | Model Matrix | mocked Ollama list/VRAM probe tests; real pull/delete/show against local Ollama pending | IN PROGRESS |
 | Vulkan | host loader/device probe and truthful VRAM reporting; real RADV/ANV/NVIDIA runner proof pending | IN PROGRESS |
 | Knowledge Base | owner-scoped CRUD and FTS5/LIKE search tests; semantic/vector retrieval pending | IN PROGRESS |
@@ -22,7 +22,7 @@ Status definitions:
 | Voice | Piper WAV and Faster-Whisper STT workflows with local-only model paths; mocked service tests pass, real audio/model/target-host tests pending | IN PROGRESS |
 | System Center | read-only host diagnostics implementation; API/browser integration pending | IN PROGRESS |
 | Migration | read-only inventory, SQLite backup, vault archive and checksum tests; record importer and rollback rehearsal pending | IN PROGRESS |
-| Node.js gateway | authenticated static asset delivery, same-origin API proxy and health endpoint; real reverse-proxy/browser session tests pending | IN PROGRESS |
+| Node.js gateway | authenticated static asset delivery, same-origin API proxy, health endpoint and CI login/session/CSRF logout smoke test; reverse-proxy/browser tests pending | IN PROGRESS |
 | Debian/Podman installer | isolated Node.js + Django Debian systemd installer and shell syntax checks; clean Debian Testing VM install/upgrade and Podman deployment tests pending | IN PROGRESS |
 | Data preservation | legacy DB/vault paths untouched; inventory/backup tooling added; import not enabled | IN PROGRESS |
 
