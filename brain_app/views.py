@@ -559,7 +559,18 @@ def api_skill_contoh(request):
 @require_GET
 @_authenticated_api_required
 def api_debat_otak(request):
-    return JsonResponse({"otak": debat_engine.daftar_otak_tersedia()})
+    from .providers import daftar_custom_profiles
+    models = debat_engine.daftar_otak_tersedia()
+    labels = {}
+    profiles = {item["id"]: item for item in daftar_custom_profiles()}
+    for value in models:
+        provider, model = value.split("::", 1)
+        if provider.startswith("custom_profile_"):
+            profile = profiles.get(provider.removeprefix("custom_profile_"), {})
+            labels[value] = f"{profile.get('label', 'Custom AI')} · {model}"
+        else:
+            labels[value] = f"{provider} · {model}"
+    return JsonResponse({"otak": models, "labels": labels})
 
 
 @require_POST
