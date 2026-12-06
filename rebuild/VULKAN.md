@@ -8,7 +8,19 @@ SIFO Next deliberately separates three facts:
 
 The first fact is not proof of the second or third. VRAM use alone does not prove Vulkan; other GPU backends can use VRAM.
 
-For an Ollama systemd deployment, create an override (do not replace the unit):
+A reversible helper is included. It creates only a dedicated drop-in file and refuses to overwrite an existing one:
+
+```sh
+sudo bash rebuild/tools/enable-ollama-vulkan.sh
+```
+
+Rollback only that drop-in with:
+
+```sh
+sudo bash rebuild/tools/disable-ollama-vulkan.sh
+```
+
+For manual configuration, or to inspect the generated override, create an override (do not replace the unit):
 
 ```sh
 sudo systemctl edit ollama
