@@ -13,7 +13,7 @@ _MODEL_NAME = "microsoft/llmlingua-2-bert-base-multilingual-cased-meetingbank"
 
 def _safe_deduplicate(text):
     """Remove exact duplicate paragraphs only; preserve order and unique text."""
-    paragraphs = re.split(r"\\n\\s*\\n", text)
+    paragraphs = re.split(r"\n\\s*\n", text)
     seen = set()
     output = []
     for paragraph in paragraphs:
@@ -24,7 +24,7 @@ def _safe_deduplicate(text):
         if key not in seen:
             seen.add(key)
             output.append(paragraph)
-    return "\\n\\n".join(output).strip()
+    return "\n\n".join(output).strip()
 
 
 def _get_local_llmlingua():
@@ -80,7 +80,7 @@ def _compress_text(text, mode):
     if compressor is None:
         return safe, "llmlingua_unavailable_safe_fallback"
     try:
-        result = compressor.compress_prompt(text, rate=0.65, force_tokens=["\\n", code_fence])
+        result = compressor.compress_prompt(text, rate=0.65, force_tokens=["\n", code_fence])
         compressed = result.get("compressed_prompt") if isinstance(result, dict) else None
         if not isinstance(compressed, str) or not compressed.strip():
             return safe, "llmlingua_rejected_safe_fallback"
