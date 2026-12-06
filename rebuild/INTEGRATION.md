@@ -59,7 +59,7 @@ The browser receives provider IDs and model catalogs, never API keys. Provider I
 - Knowledge Base is owner-scoped and searchable with SQLite text matching, not semantic vector retrieval.
 - Data Vault stores text files only, max 2 MB, with path traversal and symlink checks.
 - Agent Skills store prompt definitions only; arbitrary shell/Python execution is intentionally disabled.
-- Voice Studio reports local Piper/Whisper executable/model configuration. End-to-end audio generation and transcription are not implemented.
+- Voice Studio synthesizes WAV with a configured local Piper binary and transcribes audio with Faster-Whisper when a local model directory is configured. TTS/STT uploads are bounded; models are never downloaded automatically. Real model/audio integration tests on target hardware remain required.
 - System Center exposes read-only host diagnostics. It does not execute arbitrary terminal commands.
 - Provider secrets are environment-only; no in-browser secret editor is exposed.
 
