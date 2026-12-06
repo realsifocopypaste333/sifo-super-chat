@@ -7,6 +7,8 @@ from __future__ import annotations
 
 import json
 import re
+import os
+import socket
 import sqlite3
 import threading
 import uuid
@@ -35,6 +37,7 @@ class Collaborator:
                     status TEXT NOT NULL, transcript TEXT NOT NULL DEFAULT '[]',
                     synthesis TEXT NOT NULL DEFAULT '', consensus INTEGER NOT NULL DEFAULT 0,
                     synthesis_mode TEXT NOT NULL DEFAULT 'none', error TEXT NOT NULL DEFAULT '',
+                    worker_pid INTEGER, worker_host TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
@@ -44,6 +47,22 @@ class Collaborator:
                 db.execute("ALTER TABLE collaborator_sessions ADD COLUMN consensus INTEGER NOT NULL DEFAULT 0")
             if "synthesis_mode" not in columns:
                 db.execute("ALTER TABLE collaborator_sessions ADD COLUMN synthesis_mode TEXT NOT NULL DEFAULT 'none'")
+            if "worker_pid" not in columns:
+                db.execute("ALTER TABLE collaborator_sessions ADD COLUMN worker_pid INTEGER")
+            if "worker_host" not in columns:
+                db.execute("ALTER TABLE collaborator_sessions ADD COLUMN worker_host TEXT NOT NULL DEFAULT ''")
+            stale = db.execute(
+                "SELECT id,worker_pid,worker_host FROM collaborator_sessions WHERE status IN ('running','queued','stopping')"
+            ).fetchall()
+            for session in stale:
+                if session["worker_host"] == socket.gethostname() and session["worker_pid"]:
+                    try:
+                        os.kill(int(session["worker_pid"]), 0)
+                    except ProcessLookupError:
+                        db.execute("UPDATE collaborator_sessions SET status='interrupted',updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                                   (session["id"],))
+                    except PermissionError:
+                        pass
 
     def start(self, owner_id: str, topic: str, participants: list[dict[str, str]],
               rounds: int = 2) -> str:
@@ -69,9 +88,10 @@ class Collaborator:
         with self.store.connection() as db:
             db.execute(
                 """INSERT INTO collaborator_sessions
-                   (id,owner_id,topic,participants,rounds,status)
-                   VALUES(?,?,?,?,?,'queued')""",
-                (session_id, str(owner_id), topic.strip(), json.dumps(normalized), rounds),
+                   (id,owner_id,topic,participants,rounds,status,worker_pid,worker_host)
+                   VALUES(?,?,?,?,?,'queued',?,?)""",
+                (session_id, str(owner_id), topic.strip(), json.dumps(normalized), rounds,
+                 os.getpid(), socket.gethostname()),
             )
         thread = threading.Thread(target=self._run, args=(session_id,), daemon=True,
                                   name=f"sifo-collab-{session_id[:10]}")
@@ -111,7 +131,7 @@ class Collaborator:
             transitions = {
                 "pause": {"running": "paused", "queued": "paused"},
                 "resume": {"paused": "running"},
-                "stop": {"queued": "stopping", "running": "stopping", "paused": "stopped"},
+                "stop": {"queued": "stopping", "running": "stopping", "paused": "stopped", "interrupted": "stopped"},
             }
             if current not in transitions[target]:
                 raise ValueError(f"Sesi berstatus {current}; perintah {target} tidak berlaku.")
@@ -124,10 +144,37 @@ class Collaborator:
         return self._control(owner_id, session_id, "pause")
 
     def resume(self, owner_id: str, session_id: str) -> dict:
-        return self._control(owner_id, session_id, "resume")
+        with self.store.connection() as db:
+            row = db.execute("SELECT status FROM collaborator_sessions WHERE id=? AND owner_id=?",
+                             (session_id, str(owner_id))).fetchone()
+            if row is None:
+                raise LookupError("Sesi tidak ditemukan.")
+            if row["status"] not in {"paused", "interrupted"}:
+                raise ValueError(f"Sesi berstatus {row['status']}; tidak dapat dilanjutkan.")
+            db.execute(
+                "UPDATE collaborator_sessions SET status='running',worker_pid=?,worker_host=?,updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (os.getpid(), socket.gethostname(), session_id),
+            )
+        with self._lock:
+            thread = self._threads.get(session_id)
+            if thread is None or not thread.is_alive():
+                thread = threading.Thread(target=self._run, args=(session_id,), daemon=True,
+                                          name=f"sifo-collab-resume-{session_id[:10]}")
+                self._threads[session_id] = thread
+                thread.start()
+        return self.get(owner_id, session_id)
 
     def stop(self, owner_id: str, session_id: str) -> dict:
         return self._control(owner_id, session_id, "stop")
+
+    def list_sessions(self, owner_id: str, limit: int = 30) -> list[dict]:
+        with self.store.connection() as db:
+            rows = db.execute(
+                "SELECT id,topic,rounds,status,consensus,synthesis_mode,created_at,updated_at "
+                "FROM collaborator_sessions WHERE owner_id=? ORDER BY updated_at DESC LIMIT ?",
+                (str(owner_id), max(1, min(int(limit), 100))),
+            ).fetchall()
+            return [{**dict(item), "consensus": bool(item["consensus"])} for item in rows]
 
     def get(self, owner_id: str, session_id: str) -> dict:
         with self.store.connection() as db:
@@ -164,12 +211,18 @@ class Collaborator:
             # before the thread starts is therefore never overwritten.
             with self.store.connection() as db:
                 db.execute(
-                    "UPDATE collaborator_sessions SET status='running', updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='queued'",
-                    (session_id,),
+                    "UPDATE collaborator_sessions SET status='running',worker_pid=?,worker_host=?,updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('queued','running','interrupted')",
+                    (os.getpid(), socket.gethostname(), session_id),
                 )
             consensus = False
             for round_no in range(1, row["rounds"] + 1):
                 for participant in participants:
+                    already_done = any(
+                        item.get("round") == round_no and item.get("provider") == participant["provider"]
+                        and item.get("model") == participant["model"] for item in transcript
+                    )
+                    if already_done:
+                        continue
                     if self._wait_control(session_id) == "stopped":
                         self._update(session_id, status="stopped", transcript=transcript)
                         return
