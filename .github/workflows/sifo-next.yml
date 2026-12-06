@@ -66,7 +66,7 @@ jobs:
         with:
           node-version: 22
       - name: Install pinned local frontend dependencies
-        run: npm install --prefix rebuild/frontend --no-audit --no-fund
+        run: npm ci --prefix rebuild/frontend --no-audit --no-fund
       - name: Build standalone frontend with bundled Babylon.js
         run: npm run build --prefix rebuild/frontend
       - name: Verify local assets only
