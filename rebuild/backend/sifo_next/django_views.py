@@ -11,13 +11,14 @@ import threading
 from pathlib import Path
 
 from django.contrib.auth.decorators import login_required
-from django.http import JsonResponse
+from django.http import FileResponse, JsonResponse
 from django.views.decorators.http import require_GET, require_POST
 
 from .collaborator import Collaborator
 from .providers import ProviderConfig, ProviderRouter
 from .storage import Store
 from .workbench import Workbench
+from .voice import VoiceService, VoiceError
 from . import model_matrix
 
 _lock = threading.RLock()
@@ -75,10 +76,18 @@ def _get_collaborator() -> Collaborator:
         return _collaborator
 
 
+def _data_directory() -> Path:
+    configured = os.getenv("SIFO_NEXT_DATA_DIR", "").strip()
+    return Path(configured).expanduser() if configured else _database_path().parent / "sifo-next-data"
+
+
 def _get_workbench() -> Workbench:
     store = _get_store()
-    data_dir = Path(os.getenv("SIFO_NEXT_DATA_DIR", "")).expanduser() if os.getenv("SIFO_NEXT_DATA_DIR") else _database_path().parent / "sifo-next-data"
-    return Workbench(store.database, data_dir)
+    return Workbench(store.database, _data_directory())
+
+
+def _get_voice() -> VoiceService:
+    return VoiceService(_data_directory())
 
 
 @login_required(login_url="/accounts/login/")
@@ -247,7 +256,51 @@ def system_status(request):
 @login_required(login_url="/accounts/login/")
 @require_GET
 def voice_status(request):
-    return JsonResponse(_get_workbench().voice_status())
+    return JsonResponse(_get_voice().status())
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def voice_tts(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        result = _get_voice().synthesize(str(request.user.pk), data.get("text"))
+        result["url"] = f"/api/next/voice/audio/{result['audio_id']}/"
+        return JsonResponse({"ok": True, **result}, status=201)
+    except ValueError as exc:
+        return _error(str(exc))
+    except VoiceError as exc:
+        return _error(str(exc), 503)
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def voice_audio(request, audio_id):
+    try:
+        path = _get_voice().audio_path(str(request.user.pk), audio_id)
+        return FileResponse(path.open("rb"), content_type="audio/wav",
+                            filename=path.name, as_attachment=False)
+    except (ValueError, LookupError) as exc:
+        return _error(str(exc), 404)
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def voice_stt(request):
+    upload = request.FILES.get("audio")
+    if upload is None:
+        return _error("Pilih file audio terlebih dahulu.")
+    if upload.size <= 0 or upload.size > 25_000_000:
+        return _error("Ukuran audio harus antara 1 byte dan 25 MB.")
+    content_type = getattr(upload, "content_type", "") or ""
+    if not (content_type.startswith("audio/") or content_type == "application/octet-stream"):
+        return _error("Format upload harus berupa audio.", 415)
+    try:
+        return JsonResponse({"ok": True, **_get_voice().transcribe(str(request.user.pk), upload)})
+    except VoiceError as exc:
+        return _error(str(exc), 503)
 
 
 def _error(message: str, status: int = 400):
