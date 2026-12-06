@@ -231,25 +231,24 @@ function App(){
       ${prefs.motion?"": "*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}"}
       ${prefs.uiStyle==="cyberpunk"&&prefs.scanlines>0?"body:after{content:'';pointer-events:none;position:fixed;inset:0;z-index:9999;opacity:"+prefs.scanlines/500+";background:repeating-linear-gradient(0deg,transparent 0 2px,#7cecff 3px,transparent 4px)}":""}
       ${UI_STYLE_CSS[prefs.uiStyle]||UI_STYLE_CSS.minimal}
-      /* SIFO typography system — single hierarchy, no stacked font overrides. */
+      /* Fresh iframe typography + title geometry. Prevent glyph and line clipping. */
 :root{--sifo-font-base:${prefs.font||16}px!important}
-html,body{font-size:var(--sifo-font-base)!important;line-height:1.55!important}
-body,.page,.workspace,.chat-layout,.card,.model-card,.list-item{font-size:var(--sifo-font-base)!important;line-height:1.55!important}
-h1,.page h1,.card h1{font-size:34px!important;line-height:1.2!important;font-weight:700!important;letter-spacing:-.02em!important}
-h2,.page h2,.card h2,.chat-heading h2{font-size:28px!important;line-height:1.25!important;font-weight:700!important;letter-spacing:-.015em!important}
-h3,.page h3,.card h3{font-size:22px!important;line-height:1.3!important;font-weight:650!important}
-h4,.page h4,.card h4,h5,.page h5,h6,.page h6{font-size:19px!important;line-height:1.35!important;font-weight:650!important}
-p,li,dd,dt,.bubble,.msg-row .bubble,.article-body,.article-body p,.article-body li,.article-body td,.article-body th{font-size:16px!important;line-height:1.65!important}
-label,.field label,.description,.subtitle,.help-text,.empty-state,.status-text,.hint,.muted{font-size:14px!important;line-height:1.5!important}
-small,.small,.eyebrow,.overline,.badge,.tag,.chip,.meta,.timestamp,.counter,.section-caption,.form-hint{font-size:12px!important;line-height:1.45!important;letter-spacing:normal!important}
-button,.btn,input,textarea,select,.field input,.field textarea,.field select,.nav button,.nav a,.tab,.tab button{font-size:15px!important;line-height:1.4!important}
-.chat-heading,.chat-toolbar,.chat-toolbar button,.chat-toolbar select{font-size:15px!important}
-.composer textarea,.composer input,.composer button{font-size:16px!important;line-height:1.5!important}
-.audio-controls,.audio-controls button,.audio-controls label,.audio-controls select{font-size:13px!important}
-#customizer h1,#customizer h2{font-size:28px!important;line-height:1.25!important}
-#customizer h3{font-size:18px!important;line-height:1.35!important}
-#customizer label,#customizer p,#customizer button,#customizer input,#customizer select{font-size:15px!important;line-height:1.5!important}
-@media(max-width:720px){h1,.page h1,.card h1{font-size:29px!important}h2,.page h2,.card h2{font-size:25px!important}h3,.page h3,.card h3{font-size:20px!important}body,.page,.workspace,.chat-layout,p,li,.bubble{font-size:15px!important}}
+html,body{font-size:var(--sifo-font-base)!important;line-height:1.6!important}
+body,.page,.workspace,.chat-layout,.card,.model-card,.list-item{font-size:var(--sifo-font-base)!important;line-height:1.6!important}
+h1,h2,h3,h4,h5,h6,.page h1,.page h2,.page h3,.card h1,.card h2,.card h3{display:block!important;height:auto!important;min-height:0!important;max-height:none!important;overflow:visible!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;text-overflow:clip!important;letter-spacing:normal!important;padding-block:.08em!important;margin-block:.45em!important}
+h1,.page h1,.card h1{font-size:clamp(30px,3vw,38px)!important;line-height:1.32!important;font-weight:750!important}
+h2,.page h2,.card h2{font-size:clamp(25px,2.4vw,30px)!important;line-height:1.34!important;font-weight:720!important}
+h3,.page h3,.card h3{font-size:22px!important;line-height:1.4!important;font-weight:700!important}
+h4,h5,h6{font-size:19px!important;line-height:1.4!important;font-weight:650!important}
+p,li,dd,dt,.bubble,.msg-row .bubble,.article-body,.article-body p,.article-body li,.article-body td,.article-body th{font-size:var(--sifo-font-base)!important;line-height:1.7!important}
+label,.field label,.description,.subtitle,.help-text,.empty-state,.status-text,.hint,.muted{font-size:14px!important;line-height:1.55!important}
+small,.small,.eyebrow,.overline,.badge,.tag,.chip,.meta,.timestamp,.counter,.section-caption,.form-hint{font-size:12px!important;line-height:1.5!important;letter-spacing:normal!important}
+button,.btn,input,textarea,select,.field input,.field textarea,.field select,.nav button,.nav a,.tab,.tab button{font-size:15px!important;line-height:1.5!important}
+.composer textarea,.composer input,.composer button{font-size:16px!important;line-height:1.55!important}
+#customizer h1,#customizer h2{font-size:28px!important;line-height:1.35!important}
+#customizer h3{font-size:18px!important;line-height:1.4!important}
+#customizer label,#customizer p,#customizer button,#customizer input,#customizer select{font-size:15px!important;line-height:1.55!important}
+@media(max-width:720px){h1,.page h1,.card h1{font-size:29px!important;line-height:1.35!important}h2,.page h2,.card h2{font-size:25px!important;line-height:1.35!important}h3,.page h3,.card h3{font-size:20px!important;line-height:1.4!important}}
 /* Slim the actual left navigation and dock a narrow history rail beside chat. */
       @media(min-width:901px){
         /* History is an overlay, never a grid column that steals chat width. */
