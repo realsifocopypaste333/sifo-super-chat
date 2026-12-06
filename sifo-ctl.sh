@@ -27,6 +27,14 @@ set -u
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$DIR"
+SUDO=""
+if [ "$(id -u)" -ne 0 ]; then
+  command -v sudo >/dev/null 2>&1 || { echo "sudo diperlukan untuk mengelola layanan systemd sistem." >&2; exit 77; }
+  SUDO="sudo"
+fi
+systemctl_root() {
+  if [ "$(id -u)" -eq 0 ]; then systemctl "$@"; else sudo systemctl "$@"; fi
+}
 # Load private settings for manually launched LiteLLM and Django processes.
 if [ -f "$DIR/.env" ]; then
   set -a
@@ -82,7 +90,8 @@ port_aktif() {
   return 0
 }
 unit_aktif()   { systemctl is-active --quiet "$1" 2>/dev/null; }
-unit_ada()     { systemctl list-unit-files "$1" >/dev/null 2>&1 && [ -f "/etc/systemd/system/$1" ]; }
+# Recognize vendor units in /lib and /usr/lib as well as /etc overrides.
+unit_ada()     { systemctl cat "$1" >/dev/null 2>&1; }
 tunggu_port()  { local p="$1" n=0; while [ $n -lt 100 ]; do port_aktif "$p" && return 0; sleep 0.2; n=$((n+1)); done; return 1; }
 
 # The installed product UI is the React + PlayCanvas shell served by Node.
@@ -139,7 +148,7 @@ mulai_ollama() {
   fi
   if unit_ada ollama.service; then
     mulai_spin "$(m id "memulai ollama via systemd..." && m en "starting ollama via systemd...")"
-    if "${SUDO:-}" systemctl start ollama.service 2>/dev/null; then
+    if systemctl_root start ollama.service 2>/dev/null; then
       tunggu_port "$PORT_OLLAMA" && { henti_spin; ok "$(m id "ollama: dimulai via systemd" && m en "ollama: started via systemd")"; return 0; }
     fi
     henti_spin
@@ -172,7 +181,7 @@ mulai_litellm() {
   if [ -x "$DIR/venv/bin/litellm" ] && [ -f "$DIR/deploy/litellm_config.yaml" ]; then
     mulai_spin "$(m id "memulai litellm proxy..." && m en "starting litellm proxy...")"
     nohup "$DIR/venv/bin/litellm" --config "$DIR/deploy/litellm_config.yaml" \
-      --host 127.0.0.1 --port "$PORT_LITELLM" >"$RUN/litellm.log" 2>&1 &
+      --host 0.0.0.0 --port "$PORT_LITELLM" >"$RUN/litellm.log" 2>&1 &
     echo $! > "$RUN/litellm.pid"
     touch "$RUN/litellm.kita"
     if tunggu_port "$PORT_LITELLM"; then
@@ -205,7 +214,7 @@ mulai_web() {
   # legacy runserver route.
   if unit_ada sifo-super-chat.service; then
     mulai_spin "$(m id "memulai UI Node React + PlayCanvas melalui systemd..." && m en "starting the Node React + PlayCanvas UI through systemd...")"
-    if ! "${SUDO:-}" systemctl start sifo-super-chat.service 2>/dev/null; then
+    if ! systemctl_root start sifo-super-chat.service 2>/dev/null; then
       henti_spin
       gal "$(m id "Gagal memulai sifo-super-chat.service. Periksa: sudo journalctl -u sifo-super-chat.service -b -n 100" && m en "Could not start sifo-super-chat.service. Inspect: sudo journalctl -u sifo-super-chat.service -b -n 100")"
       return 1
@@ -231,8 +240,8 @@ mulai_web() {
     return 1
   fi
   mulai_spin "$(m id "memulai frontend Node React + PlayCanvas..." && m en "starting the Node React + PlayCanvas frontend...")"
-  WEB_BIND_HOST="${WEB_BIND_HOST:-0.0.0.0}" WEB_PORT="$PORT_WEB" \
-    SIFO_DJANGO_PORT="${SIFO_DJANGO_PORT:-7780}" NODE_ENV=production \
+  WEB_BIND_HOST=0.0.0.0 WEB_PORT="$PORT_WEB" \
+    SIFO_DJANGO_BIND_HOST=0.0.0.0 SIFO_DJANGO_PORT="${SIFO_DJANGO_PORT:-7780}" NODE_ENV=production \
     nohup node "$DIR/frontend/server.mjs" >"$RUN/web.log" 2>&1 &
   echo $! > "$RUN/web.pid"
   touch "$RUN/web.kita"
@@ -249,8 +258,8 @@ mulai_web() {
 cmd_start() {
   banner
   info "$(m id "Memulai semua aplikasi dan server SIFO..." && m en "Starting all SIFO applications and servers...")"
-  mulai_ollama
-  mulai_litellm
+  # The ecosystem manager owns Ollama/LiteLLM/Hermes/Bridge/OpenCode startup.
+  # Do not start fallback LiteLLM processes here before checking existing units.
   if ! run_ecosystem start; then
     gal "$(m id "Sebagian aplikasi pendamping gagal dimulai; lihat pesan di atas." && m en "Some companion applications failed to start; inspect the messages above.")"
   fi
@@ -271,7 +280,7 @@ hentikan_unit() {
   local unit="$1" nama="$2"
   if unit_ada "$unit" && unit_aktif "$unit"; then
     mulai_spin "$(m id "menghentikan $nama (systemd)..." && m en "stopping $nama (systemd)...")"
-    "${SUDO:-}" systemctl stop "$unit" 2>/dev/null
+    systemctl_root stop "$unit" 2>/dev/null
     henti_spin; ok "$(m id "$nama: dihentikan" && m en "$nama: stopped")"
   elif [ -f "$RUN/$3.kita" ] && [ -f "$RUN/$3.pid" ]; then
     local pid; pid="$(cat "$RUN/$3.pid" 2>/dev/null || true)"
