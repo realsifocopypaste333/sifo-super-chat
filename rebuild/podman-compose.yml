@@ -13,9 +13,6 @@ services:
       SIFO_NEXT_STATE_DIR: /var/lib/sifo-next
       SIFO_NEXT_DB_PATH: /var/lib/sifo-next/sifo-next.sqlite3
       SIFO_NEXT_DATA_DIR: /var/lib/sifo-next/data
-      SIFO_NEXT_PROVIDER: ollama
-      SIFO_NEXT_OLLAMA_URL: http://127.0.0.1:11434
-      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1
       DJANGO_DEBUG: "0"
     volumes:
       - ./data:/var/lib/sifo-next:Z
