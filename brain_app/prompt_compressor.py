@@ -306,10 +306,20 @@ def compress_chat_messages(messages, previous_summary="", compacted_through=0, q
     except (TypeError, ValueError):
         cutoff = 0
     pending = [
-        m for m in normalized
-        if (m.get("id") is None or int(m.get("id") or 0) > cutoff)
-        and m.get("id") not in head_ids
+        message for index, message in enumerate(normalized)
+        if index >= len(head)
+        and message.get("id") is not None
+        and int(message.get("id") or 0) > cutoff
     ]
+    if any(message.get("id") is None for message in normalized):
+        return normalized, str(previous_summary or ""), None, {
+            "enabled": True,
+            "mode": mode,
+            "engine": "Hermes ContextCompressor port",
+            "backend": "Ollama Vulkan",
+            "reason": "persistent_message_ids_required",
+            "estimated_tokens_saved": 0,
+        }
     active_summary = str(previous_summary or "")
 
     base_tokens = (
