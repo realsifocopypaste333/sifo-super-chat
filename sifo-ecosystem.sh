@@ -70,7 +70,7 @@ sifo_root() {
 
 status_one() {
   local label="$1" unit_kind="$2" unit="$3" port="$4" extra="${5:-}"
-  local state="TIDAK ADA" unit_state=""
+  local state="TIDAK ADA" unit_state=""; 
   if [[ "$unit_kind" == system ]] && has_sys_unit "$unit"; then
     unit_state="$(systemctl_root is-active "$unit" 2>/dev/null || true)"
     state="TERPASANG / ${unit_state:-mati}"
@@ -82,32 +82,15 @@ status_one() {
   fi
   if [[ -n "$port" ]] && port_open "$port"; then state="$state; port $port AKTIF"; fi
   printf '  %-22s %s\n' "$label" "$state"
-  if [[ "$unit_state" == failed ]]; then
-    if [[ "$unit_kind" == system ]]; then
-      say "    DIAG: sudo systemctl status $unit --no-pager"
-      say "          sudo journalctl -u $unit -b -n 80 --no-pager"
-    else
-      say "    DIAG: systemctl --user status $unit --no-pager"
-      say "          journalctl --user -u $unit -b -n 80 --no-pager"
-    fi
-  fi
 }
 
 cmd_status() {
   say "=== SIFO ECOSYSTEM STATUS ==="
   status_one "Ollama (Vulkan existing)" system ollama.service 11434
   if has_user_unit litellm.service; then
-    status_one "LiteLLM user unit" user litellm.service 4000
-    if has_sys_unit litellm.service; then
-      status_one "LiteLLM system unit" system litellm.service ""
-      say "    PERHATIAN: ada unit LiteLLM pada dua scope; pastikan hanya satu yang diaktifkan pada port 4000."
-    fi
-  elif has_sys_unit litellm.service; then
-    status_one "LiteLLM system unit" system litellm.service 4000
-  elif has_sys_unit sifo-litellm.service; then
-    status_one "LiteLLM SIFO unit" system sifo-litellm.service 4000
+    status_one "LiteLLM existing" user litellm.service 4000
   else
-    status_one "LiteLLM" system litellm.service 4000
+    status_one "LiteLLM SIFO unit" system sifo-litellm.service 4000
   fi
   if has_user_unit hermes-gateway.service; then
     status_one "Hermes Gateway existing" user hermes-gateway.service 8000
@@ -116,8 +99,6 @@ cmd_status() {
   fi
   if has_user_unit hermes-webui.service; then
     status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
-  elif has_sys_unit hermes-webui.service; then
-    status_one "Hermes WebUI" system hermes-webui.service "$WEBUI_PORT"
   elif d="$(webui_dir 2>/dev/null)"; then
     "$d/ctl.sh" status 2>/dev/null || true
   else
@@ -163,9 +144,6 @@ cmd_start() {
   if has_user_unit litellm.service; then
     user_systemctl start litellm.service
     say "OK: litellm.service (user; konfigurasi existing)."
-  elif has_sys_unit litellm.service; then
-    systemctl_root start litellm.service
-    say "OK: litellm.service (system; konfigurasi existing)."
   elif has_sys_unit sifo-litellm.service; then
     systemctl_root start sifo-litellm.service
     say "OK: sifo-litellm.service (system; konfigurasi existing)."
@@ -186,9 +164,6 @@ cmd_start() {
 
   if has_user_unit hermes-webui.service; then
     user_systemctl start hermes-webui.service
-  elif has_sys_unit hermes-webui.service; then
-    systemctl_root start hermes-webui.service
-    say "OK: Hermes WebUI (systemd system)."
   elif d="$(webui_dir 2>/dev/null)"; then
     if user_has_command hermes; then
       run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
@@ -201,13 +176,7 @@ cmd_start() {
     say "SKIP: Hermes WebUI belum terpasang. Gunakan: $0 install webui"
   fi
 
-  # LAN Bridge is an external, LAN-exposing integration. Keep its current state;
-  # never start it from the generic ecosystem command. Inspect it with status.
-  if has_sys_unit hermes-lan-bridge.service; then
-    say "SKIP: Hermes LAN Bridge tidak dinyalakan otomatis (unit eksternal); cek status/journal melalui perintah status."
-  else
-    say "SKIP: Hermes LAN Bridge belum terpasang."
-  fi
+  start_unit_if_present system hermes-lan-bridge.service
   # OpenCode is optional; general ecosystem startup must not launch it.
   say "SKIP: OpenCode Web tidak dijalankan otomatis. Gunakan perintah khusus jika ingin menjalankannya."
 }
@@ -220,19 +189,11 @@ cmd_stop() {
   for unit in litellm.service hermes-webui.service; do
     has_user_unit "$unit" && user_systemctl stop "$unit" || true
   done
-  if ! has_user_unit hermes-webui.service && has_sys_unit hermes-webui.service; then
-    systemctl_root stop hermes-webui.service || true
-  fi
   if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
   elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
   fi
-  if ! has_user_unit litellm.service && has_sys_unit litellm.service; then
-    systemctl_root stop litellm.service || true
-  fi
   has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
-  if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service && ! has_sys_unit hermes-webui.service; then
-    run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true
-  fi
+  if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true; fi
   local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
   if [[ -r "$pfile" ]]; then
     p="$(cat "$pfile" 2>/dev/null || true)"
@@ -261,7 +222,7 @@ install_one() {
       fi
       ;;
     webui)
-      if has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
+      if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
         say "Hermes WebUI/service atau port $WEBUI_PORT sudah ditemukan; tidak clone atau install ulang."
         return 0
       fi
@@ -355,7 +316,7 @@ EOF
 component_exists() {
   case "$1" in
     agent|hermes-agent) user_has_command hermes ;;
-    webui) has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
+    webui) has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
     gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service ;;
     opencode) user_has_command opencode ;;
     litellm) has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000 ;;
@@ -389,31 +350,18 @@ manage_existing() {
         run_as_user git -C "$d" pull --ff-only
         run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
       elif has_user_unit hermes-webui.service; then
-        say "Checkout WebUI tidak ditemukan; hanya mengaktifkan unit user existing tanpa menghapus konfigurasi."
-        user_systemctl restart hermes-webui.service
-      elif has_sys_unit hermes-webui.service; then
-        say "Checkout WebUI tidak ditemukan; hanya me-restart unit system existing tanpa mengubah konfigurasi."
-        systemctl_root restart hermes-webui.service
+        say "Checkout WebUI tidak ditemukan; hanya mengaktifkan unit existing tanpa menghapus konfigurasi."
+        user_systemctl start hermes-webui.service
       else
         say "Checkout Hermes WebUI tidak ditemukan; tidak ada yang dapat diperbarui."
         return 1
       fi
       ;;
     gateway)
-      if has_user_unit hermes-gateway.service; then
-        user_has_command hermes || { say "Hermes Agent CLI belum tersedia; tidak dapat memperbaiki unit user."; return 1; }
-        run_as_user bash -lc 'hermes gateway install'
-        run_as_user bash -lc 'hermes gateway start'
-        say "OK: Hermes Gateway user diperbaiki/dijalankan."
-      elif has_sys_unit hermes-gateway.service; then
-        systemctl_root restart hermes-gateway.service
-        say "OK: Hermes Gateway system existing direstart tanpa membuat unit user kedua."
-      else
-        user_has_command hermes || { say "Hermes Agent CLI belum tersedia; pasang Agent dahulu."; return 1; }
-        run_as_user bash -lc 'hermes gateway install'
-        run_as_user bash -lc 'hermes gateway start'
-        say "OK: Hermes Gateway user dipasang/dijalankan."
-      fi
+      user_has_command hermes || { say "Hermes Agent CLI belum tersedia; pasang Agent dahulu."; return 1; }
+      run_as_user bash -lc 'hermes gateway install'
+      run_as_user bash -lc 'hermes gateway start'
+      say "OK: Hermes Gateway dipasang ulang/diaktifkan atas pilihan pengguna."
       ;;
     opencode)
       say "Memperbarui OpenCode CLI melalui installer upstream. OpenCode Web TIDAK dijalankan."
@@ -511,10 +459,15 @@ cmd_auto() {
     done
   fi
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
-    say "Hermes LAN Bridge tidak dikelola installer ini dan tidak akan di-enable/start otomatis."
-    # Components installed/repaired above start themselves. Existing components
-    # selected KEEP retain their previous state; do not bulk-start unrelated units.
-    say "Semua komponen yang dipilih sudah diproses; status akhir:"
+    if has_sys_unit hermes-lan-bridge.service; then
+      systemctl_root enable --now hermes-lan-bridge.service
+      say "START: Hermes LAN Bridge existing (mode install semua)."
+    else
+      say "SKIP: LAN Bridge tidak dibuat otomatis; perlu konfigurasi autentikasi dan jaringan terlebih dahulu."
+    fi
+    # Automatic service startup is intentionally exclusive to INSTALL ALL.
+    # This includes OpenCode Web; selecting OpenCode manually installs its CLI only.
+    cmd_start
   else
     say "MODE MANUAL selesai: hanya komponen yang kamu pilih untuk dipasang/diperbaiki/dijalankan yang diproses."
     say "Tidak ada layanan opsional yang dinyalakan otomatis tanpa pilihan. OpenCode Web tidak pernah dibuka dari menu manual."
