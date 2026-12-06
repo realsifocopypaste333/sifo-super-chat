@@ -292,7 +292,7 @@ case "$OLLAMA_ACTION" in
     fi
     # Install the official standard Linux AMD64 archive as published.
     # The archive may include CPU runner files; they are not selected because
-    # OLLAMA_LLM_LIBRARY=vulkan is forced in the systemd drop-in below.
+    # the exact user-approved Vulkan profile is written in the systemd drop-in below.
     # Keep the upstream filename unchanged and never fetch ROCm or MLX archives.
     $SUDO tar --zstd -tf "$OLLAMA_ARCHIVE" > "$OLLAMA_TMP/archive.list"
     if ! grep -Eq '(^|/)bin/ollama$' "$OLLAMA_TMP/archive.list"; then
@@ -434,7 +434,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
   done
   # Apply the exact Ollama Vulkan systemd profile supplied by the user.
   printf '%s\n' \
-    '[Service' \
+    '[Service]' \
     'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
     'Environment="OLLAMA_ORIGINS=*"' \
     'Environment="OLLAMA_VULKAN=1"' \
