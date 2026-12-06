@@ -969,75 +969,7 @@ applyLayout(prefs.layouts?.['page-chat']);
  const testCanvas=$("tts-resize-test-canvas");
  if(root&&toolbar&&usage&&stream&&composer&&testCanvas&&subtitle)root.append(toolbar,usage,stream,composer,testCanvas,subtitle);
 })();
-(function installTtsResizeTestFromZero(){
- const layout=document.querySelector('#page-chat .chat-layout');
- const canvas=$('tts-resize-test-canvas');
- const panel=$('subtitle-panel');
- const handle=$('tts-test-resize-handle');
- if(!layout||!canvas||!panel||!handle||handle.dataset.resizeTest==='v3')return;
- handle.dataset.resizeTest='v3';
- const STORAGE_KEY='sifo-tts-resize-test-height-v3';
- const MIN_HEIGHT=112;
- const DEFAULT_HEIGHT=180;
- const maxHeight=()=>Math.max(MIN_HEIGHT,Math.min(560,Math.floor(window.innerHeight*.65)));
- const clamp=value=>Math.max(MIN_HEIGHT,Math.min(maxHeight(),Math.round(Number(value)||DEFAULT_HEIGHT)));
- const applyHeight=(value,save=false)=>{
-  const height=clamp(value);
-  layout.style.setProperty('--sifo-tts-test-height',height+'px');
-  handle.setAttribute('aria-valuenow',String(height));
-  handle.setAttribute('aria-valuemax',String(maxHeight()));
-  if(save){try{localStorage.setItem(STORAGE_KEY,String(height))}catch(error){}}
-  return height;
- };
- let initial=DEFAULT_HEIGHT;
- try{
-  const saved=Number(localStorage.getItem(STORAGE_KEY));
-  if(Number.isFinite(saved)&&saved>=MIN_HEIGHT)initial=saved;
- }catch(error){}
- applyHeight(initial,false);
- let drag=null;
- const onMove=event=>{
-  if(!drag||event.pointerId!==drag.pointerId)return;
-  applyHeight(drag.startHeight+(drag.startY-event.clientY),false);
-  event.preventDefault();
- };
- const onUp=event=>{
-  if(!drag||event.pointerId!==drag.pointerId)return;
-  const current=layout.style.getPropertyValue('--sifo-tts-test-height').replace('px','');
-  applyHeight(current,true);
-  drag=null;
-  handle.classList.remove('is-dragging');
-  document.documentElement.classList.remove('sifo-tts-resize-active');
- };
- handle.addEventListener('pointerdown',event=>{
-  if(event.isPrimary===false||(event.pointerType==='mouse'&&event.button!==0))return;
-  drag={pointerId:event.pointerId,startY:event.clientY,startHeight:parseFloat(layout.style.getPropertyValue('--sifo-tts-test-height'))||DEFAULT_HEIGHT};
-  handle.classList.add('is-dragging');
-  document.documentElement.classList.add('sifo-tts-resize-active');
-  event.preventDefault();
- });
- document.addEventListener('pointermove',onMove,true);
- document.addEventListener('pointerup',onUp,true);
- document.addEventListener('pointercancel',onUp,true);
- handle.addEventListener('keydown',event=>{
-  const current=parseFloat(layout.style.getPropertyValue('--sifo-tts-test-height'))||DEFAULT_HEIGHT;
-  let next=current;
-  if(event.key==='ArrowUp')next=current+12;
-  else if(event.key==='ArrowDown')next=current-12;
-  else if(event.key==='PageUp')next=current+36;
-  else if(event.key==='PageDown')next=current-36;
-  else if(event.key==='Home')next=MIN_HEIGHT;
-  else if(event.key==='End')next=maxHeight();
-  else return;
-  event.preventDefault();
-  applyHeight(next,true);
- });
- handle.addEventListener('dblclick',()=>applyHeight(DEFAULT_HEIGHT,true));
- window.addEventListener('resize',()=>{
-  const current=parseFloat(layout.style.getPropertyValue('--sifo-tts-test-height'))||DEFAULT_HEIGHT;
-  applyHeight(current,true);
- });
-})();
+
 $('layout-edit-toggle').addEventListener('click',()=>activateLayoutEditor(!document.body.classList.contains('layout-editing')));
 document.addEventListener('dragstart',e=>{
  const el=e.target.closest('[data-layout-item]');
