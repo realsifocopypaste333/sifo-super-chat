@@ -444,3 +444,19 @@
   .app-shell .topbar .brand-wordmark strong{font-size:15px!important;letter-spacing:1px!important}
   .app-shell .topbar .brand-wordmark::after{display:none!important}
 }
+
+
+/* Small responsive clearance between the menu control and SIFO branding. */
+.app-shell .topbar .brand{
+  margin-left:5px!important;
+}
+@media(max-width:720px){
+  .app-shell .topbar .brand{
+    margin-left:10px!important;
+  }
+}
+@media(max-width:380px){
+  .app-shell .topbar .brand{
+    margin-left:8px!important;
+  }
+}
