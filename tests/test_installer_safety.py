@@ -223,7 +223,7 @@ class InstallerSafetyTests(unittest.TestCase):
 
     def test_system_tool_uses_final_priority_vulkan_dropin_and_repairs_disabled_vulkan(self):
         source = (ROOT / "sistem_tool.py").read_text(encoding="utf-8")
-        self.assertIn("zzzzzz-sifo-vulkan.conf", source)
+        self.assertIn("zzzzzzzz-sifo-vulkan.conf", source)
         self.assertIn('env_lama.get("OLLAMA_VULKAN") != "1"', source)
         self.assertIn("_isi_override(profil)", source)
 
