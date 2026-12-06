@@ -176,7 +176,7 @@ class AnthropicAdapter:
                 for item in models if isinstance(item, dict) and isinstance(item.get("id"), str)]
 
     def chat(self, model, messages):
-        system = "\\n".join(x["content"] for x in messages if x.get("role") == "system")
+        system = "\n".join(x["content"] for x in messages if x.get("role") == "system")
         conversation = [{"role": x["role"], "content": x["content"]}
                         for x in messages if x.get("role") in {"user", "assistant"}]
         data = _request_json(self.base_url + "/messages", {
@@ -185,7 +185,7 @@ class AnthropicAdapter:
         }, headers=self._headers(), provider="anthropic", operation="chat",
            timeout=self.config.timeout)
         blocks = data.get("content", [])
-        answer = "\\n".join(x.get("text", "") for x in blocks
+        answer = "\n".join(x.get("text", "") for x in blocks
                             if isinstance(x, dict) and x.get("type") == "text")
         if not answer.strip():
             raise ProviderError("anthropic", "chat", "model returned an empty response")
@@ -214,7 +214,7 @@ class GeminiAdapter:
                 and "generateContent" in item.get("supportedGenerationMethods", [])]
 
     def chat(self, model, messages):
-        system = "\\n".join(x["content"] for x in messages if x.get("role") == "system")
+        system = "\n".join(x["content"] for x in messages if x.get("role") == "system")
         contents = []
         for item in messages:
             role = item.get("role")
@@ -229,7 +229,7 @@ class GeminiAdapter:
                              payload, headers=self._headers(), provider="gemini",
                              operation="chat", timeout=self.config.timeout)
         try:
-            answer = "\\n".join(x.get("text", "") for x in
+            answer = "\n".join(x.get("text", "") for x in
                                  data["candidates"][0]["content"]["parts"])
         except (KeyError, IndexError, TypeError):
             answer = ""
