@@ -8,7 +8,7 @@ const NAV=[
 ];
 const API="/api/";
 async function request(path,options={}){
- const headers={...(options.body?{"Content-Type":"application/json"}:{}),...(options.headers||{})};
+ const csrf=document.cookie.split("; ").find(v=>v.startsWith("csrftoken="))?.split("=").slice(1).join("=")||"";\n const headers={...(options.body?{"Content-Type":"application/json"}:{}),...(csrf?{"X-CSRFToken":decodeURIComponent(csrf)}:{}),...(options.headers||{})};
  const response=await fetch(API+path,{credentials:"same-origin",...options,headers});
  const type=response.headers.get("content-type")||"";
  const data=type.includes("json")?await response.json():await response.text();
