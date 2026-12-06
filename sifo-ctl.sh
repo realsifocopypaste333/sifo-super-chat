@@ -85,6 +85,34 @@ unit_aktif()   { systemctl is-active --quiet "$1" 2>/dev/null; }
 unit_ada()     { systemctl list-unit-files "$1" >/dev/null 2>&1 && [ -f "/etc/systemd/system/$1" ]; }
 tunggu_port()  { local p="$1" n=0; while [ $n -lt 100 ]; do port_aktif "$p" && return 0; sleep 0.2; n=$((n+1)); done; return 1; }
 
+# The installed product UI is the React + PlayCanvas shell served by Node.
+# Never treat the legacy Django runserver response as a successful SIFO launch.
+frontend_node_ready() {
+  command -v curl >/dev/null 2>&1 || return 1
+  local response
+  response="$(curl -fsS --max-time 3 "http://127.0.0.1:$PORT_WEB/healthz" 2>/dev/null || true)"
+  [[ "$response" == *'"frontend":"node-react-playcanvas"'* && "$response" == *'"ok":true'* ]]
+}
+tunggu_frontend_node() {
+  local n=0
+  while [ "$n" -lt 60 ]; do
+    frontend_node_ready && return 0
+    sleep 0.5
+    n=$((n+1))
+  done
+  return 1
+}
+run_ecosystem() {
+  if [ -f "$DIR/sifo-ecosystem.sh" ]; then
+    bash "$DIR/sifo-ecosystem.sh" "$1"
+  elif command -v sifo-ecosystem >/dev/null 2>&1; then
+    sifo-ecosystem "$1"
+  else
+    gal "$(m id "Manager layanan pendamping tidak ditemukan; hanya layanan inti yang diproses." && m en "Companion service manager not found; only core services were handled.")"
+    return 1
+  fi
+}
+
 banner() {
   printf '%s' "$CYAN"
   cat <<'BANNER'
@@ -159,36 +187,81 @@ mulai_litellm() {
 }
 
 mulai_web() {
-  if unit_aktif sifo-super-chat.service; then
-    ok "$(m id "web: berjalan (systemd) di http://127.0.0.1:$PORT_WEB" && m en "web: running (systemd) at http://127.0.0.1:$PORT_WEB")"
+  # If Node is already serving the current frontend build, leave it running.
+  if frontend_node_ready; then
+    ok "$(m id "web: React + PlayCanvas aktif di http://127.0.0.1:$PORT_WEB" && m en "web: React + PlayCanvas is active at http://127.0.0.1:$PORT_WEB")"
     return 0
   fi
+
+  # An unrelated/legacy server on the same port must never be mistaken for
+  # the new UI and must never be killed by this launcher.
   if port_aktif "$PORT_WEB"; then
-    ok "$(m id "web: sudah berjalan di http://127.0.0.1:$PORT_WEB" && m en "web: already running at http://127.0.0.1:$PORT_WEB")"
-    return 0
+    gal "$(m id "Port $PORT_WEB sudah dipakai server lain atau UI lama. Tidak akan menimpa proses tersebut. Periksa: sudo ss -ltnp | grep :$PORT_WEB" && m en "Port $PORT_WEB is already used by another server or legacy UI. It will not be overwritten. Check: sudo ss -ltnp | grep :$PORT_WEB")"
+    return 1
   fi
-  mulai_spin "$(m id "memulai web SIFO Super Chat..." && m en "starting SIFO Super Chat web...")"
-  SIFO_ALLOW_SHUTDOWN=1 nohup "$DIR/venv/bin/python" "$DIR/manage.py" runserver "127.0.0.1:$PORT_WEB" --noreload \
-    >"$RUN/web.log" 2>&1 &
+
+  # Normal installations always use the systemd unit created by install.sh.
+  # Its ExecStart launches frontend/server.mjs (Node + Gunicorn), not Django's
+  # legacy runserver route.
+  if unit_ada sifo-super-chat.service; then
+    mulai_spin "$(m id "memulai UI Node React + PlayCanvas melalui systemd..." && m en "starting the Node React + PlayCanvas UI through systemd...")"
+    if ! "${SUDO:-}" systemctl start sifo-super-chat.service 2>/dev/null; then
+      henti_spin
+      gal "$(m id "Gagal memulai sifo-super-chat.service. Periksa: sudo journalctl -u sifo-super-chat.service -b -n 100" && m en "Could not start sifo-super-chat.service. Inspect: sudo journalctl -u sifo-super-chat.service -b -n 100")"
+      return 1
+    fi
+    if tunggu_frontend_node; then
+      henti_spin
+      ok "$(m id "UI terbaru Node React + PlayCanvas aktif di http://127.0.0.1:$PORT_WEB" && m en "Latest Node React + PlayCanvas UI is active at http://127.0.0.1:$PORT_WEB")"
+      return 0
+    fi
+    henti_spin
+    gal "$(m id "Service berjalan tetapi health check UI React gagal. Periksa: sudo journalctl -u sifo-super-chat.service -b -n 100" && m en "The service started but the React UI health check failed. Inspect: sudo journalctl -u sifo-super-chat.service -b -n 100")"
+    return 1
+  fi
+
+  # Development/checkouts without a system unit still use the same production
+  # Node server and generated Vite assets. Never fall back to manage.py runserver.
+  if ! command -v node >/dev/null 2>&1 || \
+     [ ! -s "$DIR/frontend/server.mjs" ] || \
+     [ ! -s "$DIR/brain_app/static/brain_app/frontend/app.js" ] || \
+     [ ! -s "$DIR/brain_app/static/brain_app/frontend/index.html" ] || \
+     [ ! -x "$DIR/venv/bin/gunicorn" ]; then
+    gal "$(m id "Build UI Node atau Gunicorn tidak lengkap. Jalankan sudo bash install.sh untuk membangun UI terbaru." && m en "Node UI build or Gunicorn is incomplete. Run sudo bash install.sh to build the latest UI.")"
+    return 1
+  fi
+  mulai_spin "$(m id "memulai frontend Node React + PlayCanvas..." && m en "starting the Node React + PlayCanvas frontend...")"
+  WEB_BIND_HOST="${WEB_BIND_HOST:-0.0.0.0}" WEB_PORT="$PORT_WEB" \
+    SIFO_DJANGO_PORT="${SIFO_DJANGO_PORT:-7780}" NODE_ENV=production \
+    nohup node "$DIR/frontend/server.mjs" >"$RUN/web.log" 2>&1 &
   echo $! > "$RUN/web.pid"
   touch "$RUN/web.kita"
-  if tunggu_port "$PORT_WEB"; then
-    henti_spin; ok "$(m id "web: http://127.0.0.1:$PORT_WEB (pid $(cat "$RUN/web.pid"))" && m en "web: http://127.0.0.1:$PORT_WEB (pid $(cat "$RUN/web.pid"))")"
-  else
-    henti_spin; gal "$(m id "web: gagal start (lihat run/web.log)" && m en "web: failed to start (see run/web.log)")"
+  if tunggu_frontend_node; then
+    henti_spin
+    ok "$(m id "UI Node React + PlayCanvas aktif di http://127.0.0.1:$PORT_WEB (pid $(cat "$RUN/web.pid"))" && m en "Node React + PlayCanvas UI is active at http://127.0.0.1:$PORT_WEB (pid $(cat "$RUN/web.pid"))")"
+    return 0
   fi
-  return 0
+  henti_spin
+  gal "$(m id "Frontend Node gagal start. Periksa run/web.log." && m en "Node frontend failed to start. Inspect run/web.log.")"
+  return 1
 }
 
 cmd_start() {
   banner
-  info "$(m id "Memulai semua layanan SIFO..." && m en "Starting all SIFO services...")"
+  info "$(m id "Memulai semua aplikasi dan server SIFO..." && m en "Starting all SIFO applications and servers...")"
   mulai_ollama
   mulai_litellm
+  if ! run_ecosystem start; then
+    gal "$(m id "Sebagian aplikasi pendamping gagal dimulai; lihat pesan di atas." && m en "Some companion applications failed to start; inspect the messages above.")"
+  fi
   mulai_web
   echo
-  info "$(m id "Buka: http://127.0.0.1:$PORT_WEB" && m en "Open: http://127.0.0.1:$PORT_WEB")"
-  info "$(m id "Status: bash sifo-ctl.sh status  |  Matikan: bash sifo-ctl.sh stop" && m en "Status: bash sifo-ctl.sh status  |  Stop: bash sifo-ctl.sh stop")"
+  if frontend_node_ready; then
+    info "$(m id "UI terbaru: http://127.0.0.1:$PORT_WEB" && m en "Latest UI: http://127.0.0.1:$PORT_WEB")"
+  else
+    gal "$(m id "UI belum siap; lihat log sifo-super-chat.service." && m en "The UI is not ready; inspect the sifo-super-chat.service journal.")"
+  fi
+  info "$(m id "Shortcut matikan semuanya: super-sifo-chat-stop" && m en "Stop everything shortcut: super-sifo-chat-stop")"
 }
 
 # ------------------------------------------------------------
@@ -254,6 +327,15 @@ cmd_stop_all() {
   else
     gal "$(m id "Helper shutdown SIFO tidak ditemukan: $helper" && m en "SIFO shutdown helper not found: $helper")"
     result=1
+  fi
+
+  # Stop the exact SIFO-managed OpenCode/WebUI helper processes and companion
+  # services as well as the system-level units stopped by the root helper.
+  if [ -f "$DIR/sifo-ecosystem.sh" ]; then
+    bash "$DIR/sifo-ecosystem.sh" stop || {
+      gal "$(m id "Sebagian proses pendamping gagal dihentikan melalui manager ekosistem." && m en "Some companion processes could not be stopped by the ecosystem manager.")"
+      result=1
+    }
   fi
 
   # Stop companion units owned by the current desktop user's systemd session.
@@ -323,8 +405,13 @@ cmd_foreground() {
 
 cmd_open() {
   cmd_start
-  if command -v xdg-open >/dev/null 2>&1; then
-    xdg-open "http://127.0.0.1:$PORT_WEB" >/dev/null 2>&1 || true
+  if frontend_node_ready; then
+    if command -v xdg-open >/dev/null 2>&1; then
+      xdg-open "http://127.0.0.1:$PORT_WEB" >/dev/null 2>&1 || true
+    fi
+  else
+    gal "$(m id "Browser tidak dibuka karena UI Node terbaru belum siap." && m en "The browser was not opened because the latest Node UI is not ready.")"
+    return 1
   fi
 }
 
