@@ -225,7 +225,13 @@ function App(){
         .app{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;height:100dvh!important;width:100%!important;min-width:0!important}
         .workspace{grid-column:1!important;grid-row:1!important;min-width:0!important;width:100%!important;height:100dvh!important}
         #chat-history.chat-history-panel{display:grid!important;position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;z-index:80!important;width:var(--sifo-history-width, 148px)!important;min-width:110px!important;max-width:420px!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:6px!important;border:0!important;border-left:1px solid var(--line)!important;border-radius:0!important;box-shadow:-18px 0 40px #0008!important;overflow:hidden!important}
-        #sifo-history-resizer{position:fixed;top:0;bottom:0;left:calc(100vw - var(--sifo-history-width,148px) - 4px);width:8px;z-index:81;cursor:col-resize;touch-action:none;background:transparent}
+        #sifo-history-resizer{position:fixed;top:0;bottom:0;left:calc(100vw - var(--sifo-history-width,148px) - 4px);width:10px;z-index:1000;cursor:col-resize;background:transparent}
+        #sifo-history-resizer:after{content:"";position:absolute;top:0;bottom:0;left:4px;width:2px;background:var(--neon);opacity:.45}
+        #sifo-history-resizer:hover:after{opacity:1;box-shadow:0 0 12px var(--neon)}
+        .sifo-subtitle-resizer{position:absolute;top:0;bottom:0;left:0;width:10px;z-index:20;cursor:col-resize;background:transparent}
+        .sifo-subtitle-resizer:after{content:"";position:absolute;top:0;bottom:0;left:4px;width:2px;background:var(--accent);opacity:.5}
+        .sifo-subtitle-resizer:hover:after{opacity:1;box-shadow:0 0 10px var(--accent)}
+        body.sifo-resizing,body.sifo-resizing *{cursor:col-resize!important;user-select:none!important}
         #sifo-history-resizer:after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background .15s}
         #sifo-history-resizer:hover:after,#sifo-history-resizer[data-resizing="true"]:after{background:var(--neon);box-shadow:0 0 12px var(--neon)}
         body.history-hidden #sifo-history-resizer{display:none!important}
@@ -245,7 +251,7 @@ function App(){
       #page-chat .chat-stream{flex:1 1 0!important;min-height:0!important}
       #page-chat .composer-wrap{flex:0 0 auto!important}
       /* Cut the complete TTS dock footprint roughly in half so the chat stream gets the space. */
-      #page-chat .subtitle-panel{flex:0 0 auto!important;align-self:stretch!important;width:100%!important;margin:auto 0 0!important;padding:2px 5px!important;border-radius:7px 7px 0 0!important;box-shadow:none!important;gap:2px!important}
+      #page-chat .subtitle-panel{position:relative!important;flex:0 0 auto!important;align-self:flex-end!important;width:var(--sifo-subtitle-width,100%)!important;max-width:100%!important;box-sizing:border-box!important;margin:auto 0 0!important;padding:2px 5px 2px 13px!important;border-radius:7px 7px 0 0!important;box-shadow:none!important;gap:2px!important}
       #page-chat .subtitle-head{margin:0 0 1px!important;font-size:8px!important;gap:4px!important;line-height:1!important}
       #page-chat .subtitle-live{padding:1px 4px!important;font-size:7px!important;line-height:1!important}
       #page-chat .karaoke-display{height:${Math.max(18,Math.round((prefs.ttsHeight||43)/2))}px!important;min-height:${Math.max(18,Math.round((prefs.ttsHeight||43)/2))}px!important;max-height:${Math.max(18,Math.round((prefs.ttsHeight||43)/2))}px!important;margin:0 0 1px!important;padding:2px 4px!important;border-radius:5px!important;font-size:${Math.max(10,Math.round((prefs.ttsFontSize||14)*.85))}px!important;font-family:${prefs.ttsFont||"Arial, sans-serif"}!important;font-weight:${prefs.ttsWeight||600}!important;color:${prefs.ttsColor||"#eafaff"}!important;line-height:1.05!important;white-space:normal!important}\n      #page-chat .karaoke-line{display:-webkit-box!important;width:100%!important;max-width:100%!important;white-space:normal!important;overflow-wrap:anywhere!important;word-break:normal!important;-webkit-box-orient:vertical!important;-webkit-line-clamp:2!important;overflow:hidden!important;text-align:${prefs.ttsAlign||"center"}!important;line-height:1.15!important;font-size:${prefs.ttsFontSize||14}px!important;font-family:${prefs.ttsFont||"Arial, sans-serif"}!important;font-weight:${prefs.ttsWeight||600}!important;color:${prefs.ttsColor||"#eafaff"}!important}\n      #page-chat .karaoke-line mark{padding:1px 3px!important}
@@ -302,25 +308,58 @@ function App(){
 
     `;
     doc.getElementById("sifo-neural-skin")?.remove();doc.head.appendChild(css);
-    // Resizable chat-title/history rail, matching the left navigation drag handle.
-    if(!doc.body.dataset.sifoHistoryResizeBound){
-      doc.body.dataset.sifoHistoryResizeBound="1";
-      const history=doc.getElementById("chat-history");
-      if(history){
-        const handle=doc.createElement("div");
-        handle.id="sifo-history-resizer";
-        handle.setAttribute("role","separator");
-        handle.setAttribute("aria-orientation","vertical");
-        handle.setAttribute("aria-label","Ubah lebar kolom judul chat");
-        handle.title="Seret untuk memperbesar atau memperkecil kolom judul chat";
-        doc.body.appendChild(handle);
-        handle.addEventListener("pointerdown",e=>{e.preventDefault();handle.setPointerCapture(e.pointerId);handle.dataset.resizing="true";});
-        handle.addEventListener("pointermove",e=>{if(handle.dataset.resizing!=="true"||!e.buttons)return;const width=Math.max(110,Math.min(420,Math.round(doc.defaultView.innerWidth-e.clientX)));doc.documentElement.style.setProperty("--sifo-history-width",width+"px");history.style.width=width+"px";});
-        const stop=()=>{handle.dataset.resizing="false";};
-        handle.addEventListener("pointerup",stop);
-        handle.addEventListener("pointercancel",stop);
-        handle.addEventListener("lostpointercapture",stop);
-      }
+    // Stable mouse-based resizers. Avoid pointer capture: it was unreliable in Firefox.
+    const history=doc.getElementById("chat-history");
+    if(history&&!doc.getElementById("sifo-history-resizer")){
+      const handle=doc.createElement("div");
+      handle.id="sifo-history-resizer";
+      handle.setAttribute("role","separator");
+      handle.setAttribute("aria-orientation","vertical");
+      handle.setAttribute("aria-label","Ubah lebar kolom judul chat");
+      handle.title="Seret garis ini untuk memperbesar atau memperkecil kolom judul chat";
+      doc.body.appendChild(handle);
+    }
+    const subtitle=doc.querySelector("#page-chat .subtitle-panel");
+    if(subtitle&&!subtitle.querySelector(".sifo-subtitle-resizer")){
+      subtitle.style.position="relative";
+      const grip=doc.createElement("div");
+      grip.className="sifo-subtitle-resizer";
+      grip.setAttribute("role","separator");
+      grip.setAttribute("aria-orientation","vertical");
+      grip.setAttribute("aria-label","Ubah lebar panel subtitle");
+      grip.title="Seret garis kiri untuk mengubah lebar panel subtitle";
+      subtitle.appendChild(grip);
+    }
+    if(!doc.body.dataset.sifoMouseResizeBound){
+      doc.body.dataset.sifoMouseResizeBound="1";
+      let resizeMode=null;
+      const move=e=>{
+        if(!resizeMode)return;
+        if(resizeMode==="history"){
+          const width=Math.max(110,Math.min(420,Math.round(doc.defaultView.innerWidth-e.clientX)));
+          doc.documentElement.style.setProperty("--sifo-history-width",width+"px");
+        }else if(resizeMode==="subtitle"){
+          const panel=doc.querySelector("#page-chat .subtitle-panel");
+          const layout=panel?.parentElement;
+          if(!panel||!layout)return;
+          const bounds=layout.getBoundingClientRect();
+          const width=Math.max(260,Math.min(bounds.width,Math.round(bounds.right-e.clientX)));
+          doc.documentElement.style.setProperty("--sifo-subtitle-width",width+"px");
+        }
+        e.preventDefault();
+      };
+      const stop=()=>{resizeMode=null;doc.body.classList.remove("sifo-resizing");};
+      doc.addEventListener("mousedown",e=>{
+        if(e.button!==0)return;
+        if(e.target.closest("#sifo-history-resizer"))resizeMode="history";
+        else if(e.target.closest(".sifo-subtitle-resizer"))resizeMode="subtitle";
+        else return;
+        doc.body.classList.add("sifo-resizing");
+        e.preventDefault();
+      });
+      doc.addEventListener("mousemove",move);
+      doc.defaultView.addEventListener("mouseup",stop);
+      doc.defaultView.addEventListener("blur",stop);
     }
     const oldNav=doc.querySelectorAll("[data-page]");oldNav.forEach(el=>{if(el.dataset.page===active)el.click()});
     if(!doc.body.dataset.neuralBound){doc.body.dataset.neuralBound="1";doc.addEventListener("click",e=>{const nav=e.target.closest("[data-page]");if(nav)setActive(nav.dataset.page);});}
