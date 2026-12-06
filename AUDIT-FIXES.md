@@ -132,7 +132,7 @@ python manage.py sifo_orchestrator status
 - All Markdown relative links (no broken relative links found).
 - API route/view references and frontend DOM/API static checks.
 - GitHub Actions is configured to run shell syntax, Python compilation, Django checks/tests, standalone unit tests and the production frontend build. The baseline exposed 11 failed tests and 2 errors; the corrected final-head CI run must pass before merge.
-- Ollama Vulkan configuration checked against upstream environment-variable definitions and device-selection documentation.
+- Ollama Vulkan configuration cross-checked across the installer, shipped profiles, system tool, manual service control and regression tests.
 
 ### Release checks that still require a real target machine or maintainer decision
 
