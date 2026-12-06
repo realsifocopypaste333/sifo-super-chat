@@ -205,7 +205,7 @@ Ollama :11434                LiteLLM :4000 (optional)
 - **Python 3.10+**, **Git**, **curl** (installer installs these)
 - **Ollama** (installer installs it) — for local LLMs and the `nomic-embed-text` embedding model
 - RAM: ≥ 4 GB works with the recommended 1–2 GB models; disk: ~3 GB for voice models + DB, plus your LLMs
-- **Optional**: a GPU/iGPU (Ollama override enables Vulkan) — CPU-only works fine
+- **Required for the strict installer**: a physical Vulkan-capable GPU/iGPU with working Mesa/Vulkan drivers; CPU-only mode is deliberately rejected by the installer and chat inference guard
 - **Optional API keys** for cloud brains (OpenAI/Anthropic/Gemini/Groq/DeepSeek/OpenRouter/Mistral/Together) — the system is fully usable with Ollama only
 - A modern browser (Chrome/Firefox/Edge). Mic access requires `localhost` or HTTPS — `127.0.0.1` is fine.
 
