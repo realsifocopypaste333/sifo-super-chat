@@ -57,6 +57,8 @@ The isolated rebuild also includes a Podman Compose deployment. It uses host net
 cd rebuild
 cp .env.example .env
 sudo install -d -o 10001 -g 10001 -m 0750 data
+sudo bash tools/refresh-vulkan-snapshot.sh data/vulkan-summary.txt
+sudo chown 10001:10001 data/vulkan-summary.txt
 sudo podman-compose -f podman-compose.yml up -d --build
 sudo podman logs -f sifo-next
 ```
@@ -67,7 +69,7 @@ Open `http://127.0.0.1:8777`. Stop it with:
 sudo podman-compose -f podman-compose.yml down
 ```
 
-The container image contains the static offline frontend and Debian Django/Gunicorn packages. Persistent SQLite and Data Vault files are stored only in `rebuild/data/`, which is git-ignored. The container runs as UID/GID 10001, drops Linux capabilities, uses a read-only root filesystem, and does not mount GPU devices: inference remains on the host Ollama service.
+The container image contains the static offline frontend and Debian Django/Gunicorn packages. Persistent SQLite and Data Vault files are stored only in `rebuild/data/`, which is git-ignored. The container runs as UID/GID 10001, drops Linux capabilities, uses a read-only root filesystem, and does not mount GPU devices: inference remains on the host Ollama service. Vulkan device details are read from a host-captured snapshot; refresh it after driver changes with the helper above. The snapshot confirms host loader/device visibility only, not the Ollama runner backend.
 
 ## Legacy data preservation
 
