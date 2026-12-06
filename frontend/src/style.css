@@ -605,3 +605,15 @@
   box-shadow:none!important;
 }
 
+/* Push all header utility controls to the far-right edge. */
+.topbar .top-actions{
+  margin-left:auto!important;
+  margin-right:-10px!important;
+  flex:0 0 auto!important;
+  justify-content:flex-end!important;
+  transform-origin:right center!important;
+}
+@media(max-width:720px){
+  .topbar .top-actions{margin-right:-4px!important}
+}
+
