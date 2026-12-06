@@ -13,3 +13,29 @@ input,textarea,select{width:100%;min-width:0;border:1px solid rgba(132,174,210,.
 .collapsed .sidebar{width:78px;flex-basis:78px;padding-left:12px;padding-right:12px}.collapsed .brand{justify-content:center;padding-left:0;padding-right:0}.collapsed .brand>div:last-child,.collapsed .nav-label,.collapsed .nav-item span,.collapsed .side-foot small{display:none}.collapsed .nav-item{justify-content:center;padding:0}.collapsed .side-foot{font-size:0;text-align:center}.collapsed .side-foot .pulse{margin:0}
 @media(max-width:980px){.sidebar{width:232px;flex-basis:232px}.two-col{grid-template-columns:1fr}.content{padding:24px 18px}.chat-workspace{height:calc(100dvh - 160px)}}@media(max-width:640px){.sidebar{position:fixed;z-index:8;inset:0 auto 0 0;width:270px;box-shadow:24px 0 70px rgba(0,0,0,.55)}.collapsed .sidebar{transform:translateX(-105%);display:flex}.topbar{height:58px;flex-basis:58px;padding:0 12px}.privacy{display:none}.content{padding:18px 12px 30px}.page-head{display:block;margin-bottom:18px}.panel{padding:16px;border-radius:14px}.chat-workspace{height:calc(100dvh - 145px);min-height:420px}.chat-toolbar{flex-wrap:wrap}.chat-toolbar select{max-width:none;flex:1 1 44%}.msg{max-width:100%}.composer{align-items:stretch;flex-direction:column}.composer .btn{align-self:flex-end}.data-row{align-items:flex-start}.data-row>div{min-width:0}.data-row .control-row{flex-direction:column}.provider-form{grid-template-columns:1fr}.top-actions{gap:7px}.crumb{font-size:10px}.chat-stream{padding:16px 12px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}#sifo-playcanvas-bg{opacity:.18}}
+
+.mobile-nav-close{display:none}
+@media(max-width:640px){.mobile-nav-close{display:inline-grid;place-items:center;flex:0 0 34px;width:34px;height:34px;font-size:20px}.brand{justify-content:space-between}.brand>div:nth-child(2){margin-right:auto}}
+.shell[data-theme=light]{--line:rgba(45,83,112,.18);--text:#172b40;--muted:#536c82;--accent:#087e99;--success:#168b68;--danger:#b83d5a;--shadow:0 20px 54px rgba(38,67,91,.14);background:rgba(237,245,250,.91);color:var(--text)}
+.shell[data-theme=light] .sidebar{background:rgba(232,241,248,.96);box-shadow:12px 0 38px rgba(35,62,84,.1)}
+.shell[data-theme=light] .brand b{color:#142d43}
+.shell[data-theme=light] .brand small,.shell[data-theme=light] .nav-label,.shell[data-theme=light] .side-foot{color:#617b91}
+.shell[data-theme=light] .nav-item{color:#49657c}
+.shell[data-theme=light] .nav-item i{color:#147f99}
+.shell[data-theme=light] .nav-item.active{color:#15344a;background:linear-gradient(100deg,rgba(26,160,181,.16),rgba(94,92,177,.08));border-color:rgba(25,137,160,.25)}
+.shell[data-theme=light] .topbar{background:rgba(242,248,252,.9)}
+.shell[data-theme=light] .crumb{color:#49657c}
+.shell[data-theme=light] .icon-btn{background:rgba(255,255,255,.76);color:#34546e;border-color:rgba(45,83,112,.2)}
+.shell[data-theme=light] .panel,.shell[data-theme=light] .chat-workspace{background:rgba(249,252,255,.94);box-shadow:var(--shadow)}
+.shell[data-theme=light] .panel:before{opacity:.5}
+.shell[data-theme=light] input,.shell[data-theme=light] textarea,.shell[data-theme=light] select{background:#fff;color:#172b40;border-color:rgba(45,83,112,.22)}
+.shell[data-theme=light] input::placeholder,.shell[data-theme=light] textarea::placeholder{color:#8195a6}
+.shell[data-theme=light] .btn{background:linear-gradient(145deg,#f7fbff,#e9f1f7);color:#23445d;border-color:rgba(45,83,112,.2)}
+.shell[data-theme=light] .btn.ghost{background:rgba(255,255,255,.5)}
+.shell[data-theme=light] .btn.primary{background:linear-gradient(115deg,#087f99,#3767b5 55%,#6853b5);color:#fff}
+.shell[data-theme=light] .model-card,.shell[data-theme=light] .provider-card,.shell[data-theme=light] .data-row,.shell[data-theme=light] .metric,.shell[data-theme=light] .scene-toggle,.shell[data-theme=light] .model-checks{background:rgba(239,246,251,.88)}
+.shell[data-theme=light] .msg-body,.shell[data-theme=light] .msg.user .msg-body{background:#edf4f9}
+.shell[data-theme=light] .msg-body p,.shell[data-theme=light] .discussion-entry p{color:#253f56}
+.shell[data-theme=light] .discussion pre,.shell[data-theme=light] .panel pre{background:#edf4f9;color:#20394f}
+.shell[data-theme=light] .progress-box,.shell[data-theme=light] .callout{background:#edf4f9}
+.shell[data-theme=light] #sifo-playcanvas-bg{opacity:.15}
