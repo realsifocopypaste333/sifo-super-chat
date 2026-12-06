@@ -152,7 +152,7 @@ SIFO Super Chat is a **local-first AI platform** that runs on your own GNU/Linux
 - a **GNU/Linux terminal** inside the web UI,
 - versioned **file management**, and a **self-evolving mind map** of everything it learns.
 
-Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed in **SQLite**. This does not mean every chat transcript is retained: chat history currently lives in browser memory for the active page session.
+Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed in **SQLite**. Chat history is persisted in SQLite per authenticated user; deleting a conversation removes only its chat session and messages, not Knowledge Base records, embeddings, mind maps, files or Git vault data.
 
 ## 2. Features / Fitur
 
