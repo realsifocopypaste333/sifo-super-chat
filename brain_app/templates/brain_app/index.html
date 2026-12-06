@@ -370,7 +370,7 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 
 .karaoke-next-line{min-height:18px;margin:0 4px 5px;color:var(--muted);font-size:12px;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
 .karaoke-progress-track{height:4px;width:100%;overflow:hidden;border-radius:99px;background:color-mix(in srgb,var(--accent) 13%,var(--surface-3));}
-.karaoke-progress-track>span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--pink));transform:scaleX(0);transform-origin:left center;transition:transform .08s linear;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 55%,transparent)}
+.karaoke-progress-track>span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--accent-2));transform:scaleX(0);transform-origin:left center;transition:transform .08s linear;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 55%,transparent)}
 .karaoke-line .karaoke-word{color:var(--text);opacity:.8}
 .karaoke-display mark{padding:3px 8px;border-radius:7px;background:linear-gradient(120deg,var(--accent),var(--pink));color:#07101d;box-shadow:0 0 20px color-mix(in srgb,var(--accent) 42%,transparent)}
 .custom-ai-profile-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
@@ -1551,7 +1551,7 @@ async function loadDebate(){
   if(!historyItems.length)historyPanel.innerHTML='<div class="empty">Belum ada riwayat debat.</div>';
  }catch(error){$('debate-status').textContent='Gagal memuat daftar debat: '+error.message}
 }
-let debatePoll=null,activeDebateId=null;
+let debatePoll=null,activeDebateId=null,activeDebatePaused=false;
 async function pollDebate(id){
  if(debatePoll)clearInterval(debatePoll);
  debatePoll=null;activeDebateId=id;
@@ -1563,7 +1563,7 @@ async function pollDebate(id){
    if(!response.ok||data.status==='tidak-ada')throw Error(data.error||'Sesi tidak ditemukan atau bukan milik akun ini.');
    currentStatus=data.status;
    const live=['jalan','jeda','menghentikan'].includes(data.status);
-   const paused=data.status==='jeda';
+   const paused=data.status==='jeda';activeDebatePaused=paused;
    $('debate-stop').hidden=!live;
    $('debate-stop').disabled=data.status==='menghentikan'||data.stop_requested;
    $('debate-stop').textContent=data.status==='menghentikan'?'⏳ Menghentikan…':'■ Stop';
@@ -1641,7 +1641,7 @@ $('debate-start').onclick=async()=>{
 };
 $('debate-pause').onclick=async()=>{
  if(!activeDebateId)return;
- const paused=$('debate-pause').textContent.includes('Lanjutkan');
+ const paused=activeDebatePaused;
  const button=$('debate-pause');button.disabled=true;
  try{
   const result=await json(paused?'/api/debat/lanjutkan/':'/api/debat/jeda/',{id:activeDebateId});
@@ -1667,7 +1667,7 @@ $('debate-reset').onclick=async()=>{
   try{await json('/api/debat/hentikan/',{id})}catch(error){}
  }
  if(debatePoll){clearInterval(debatePoll);debatePoll=null}
- activeDebateId=null;
+ activeDebateId=null;activeDebatePaused=false;
  $('debate-topic').value='';
  $('debate-models').querySelectorAll('input').forEach(x=>{x.checked=false;x.disabled=false});
  $('debate-rounds').value='consensus';
