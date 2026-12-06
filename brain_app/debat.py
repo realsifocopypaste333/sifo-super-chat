@@ -9,7 +9,7 @@ import threading
 import uuid
 
 from .providers import chat_llm, PROVIDERS, daftar_custom_profiles
-from .services import get_db, simpan_markdown_ke_repo, belajar_dari_interaksi, commit_sqlite_dan_mindmap_ke_git
+from .services import get_db, simpan_markdown_ke_repo, belajar_dari_interaksi, commit_sqlite_dan_mindmap_ke_git, tool_cari_lokal
 
 DEBAT = {}
 DEBAT_LOCK = threading.RLock()
@@ -478,6 +478,10 @@ def _jalankan(debat_id):
     topik, peserta, target = initial["topik"], initial["peserta"], initial["ronde_target"]
     active_participants = list(peserta)
     eliminated = []
+    try:
+        local_knowledge = tool_cari_lokal(topik)
+    except Exception:
+        local_knowledge = "Knowledge Base lokal tidak tersedia untuk sesi ini."
     pesan = [
         {"role": "system", "content": (
             "Kamu adalah agen ahli dalam sebuah tim AI lintas-provider. Tujuan tim adalah "
@@ -494,8 +498,11 @@ def _jalankan(debat_id):
             "verifikasi. Jangan setuju hanya demi mencapai konsensus."
         )},
         {"role": "user", "content": (
-            f"MASALAH UTAMA: {topik}\nMulai dengan analisis masalah, akar penyebab yang mungkin, "
-            "dan solusi awal yang dapat diverifikasi. Sertakan asumsi yang masih perlu dikonfirmasi."
+            f"MASALAH UTAMA: {topik}\n"
+            "KONTEKS KNOWLEDGE BASE SIFO (referensi awal, bukan fakta yang otomatis benar):\n"
+            f"{local_knowledge}\n\n"
+            "Mulai dengan analisis masalah, akar penyebab yang mungkin, dan solusi awal "
+            "yang dapat diverifikasi. Sertakan asumsi yang masih perlu dikonfirmasi."
         )},
     ]
     round_no = 0
