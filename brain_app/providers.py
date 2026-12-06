@@ -246,6 +246,73 @@ def discover_custom_provider_models(base_url, api_key=""):
         raise RuntimeError("Respons endpoint tidak valid atau bukan JSON model OpenAI-compatible.") from exc
 
 
+def detect_custom_provider(api_key, provider_hint=""):
+    """Resolve common API-key formats to an OpenAI-compatible provider endpoint."""
+    presets = {
+        "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1"),
+        "google": ("Google AI Studio / Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
+        "openai": ("OpenAI API", "https://api.openai.com/v1"),
+        "deepseek": ("DeepSeek", "https://api.deepseek.com/v1"),
+        "groq": ("Groq", "https://api.groq.com/openai/v1"),
+        "mistral": ("Mistral AI", "https://api.mistral.ai/v1"),
+        "together": ("Together AI", "https://api.together.xyz/v1"),
+        "fireworks": ("Fireworks AI", "https://api.fireworks.ai/inference/v1"),
+        "cerebras": ("Cerebras", "https://api.cerebras.ai/v1"),
+        "xai": ("xAI", "https://api.x.ai/v1"),
+    }
+    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
+        raise ValueError("Tempel API key terlebih dahulu.")
+    key = api_key.strip()
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
+        raise ValueError("Format API key tidak valid.")
+    provider = str(provider_hint or "").strip().lower()
+    if not provider:
+        if key.startswith("sk-or-v1-"):
+            provider = "openrouter"
+        elif key.startswith("gsk_"):
+            provider = "groq"
+        elif key.startswith("AIza"):
+            provider = "google"
+        elif key.startswith(("xai-", "xai_")):
+            provider = "xai"
+        elif key.startswith(("csk-", "csk_")):
+            provider = "cerebras"
+        elif key.startswith("fw_"):
+            provider = "fireworks"
+        elif key.startswith("sk-proj-") or key.startswith("sk-svcacct-"):
+            provider = "openai"
+        elif key.startswith("sk-"):
+            raise ValueError("API key berawalan sk- tidak cukup untuk membedakan OpenAI dan DeepSeek. Pilih provider pada opsi deteksi.")
+        else:
+            raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
+    if provider not in presets:
+        raise ValueError("Provider belum didukung untuk deteksi otomatis.")
+    label, base_url = presets[provider]
+    return provider, label, base_url
+
+
+def auto_configure_custom_provider(api_key, provider_hint=""):
+    """Discover models, save the endpoint and activate the first available model."""
+    provider, label, base_url = detect_custom_provider(api_key, provider_hint)
+    models = discover_custom_provider_models(base_url, api_key)
+    preferred = {
+        "openrouter": ("openai/gpt-4o-mini", "google/gemini-2.5-flash"),
+        "google": ("gemini-2.5-flash", "gemini-2.0-flash"),
+        "openai": ("gpt-4o-mini", "gpt-4.1-mini"),
+        "deepseek": ("deepseek-chat", "deepseek-reasoner"),
+        "groq": ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
+        "mistral": ("mistral-small-latest",),
+        "together": ("meta-llama/Llama-3.3-70B-Instruct-Turbo",),
+        "fireworks": ("accounts/fireworks/models/llama-v3p3-70b-instruct",),
+        "cerebras": ("llama3.3-70b",),
+        "xai": ("grok-3-mini", "grok-3"),
+    }.get(provider, ())
+    model = next((candidate for candidate in preferred if candidate in models), models[0])
+    saved = simpan_custom_provider(label, base_url, model, api_key)
+    simpan_konfig("custom_openai", model)
+    return {**saved, "models": models, "total": len(models), "active": True, "detected_provider": provider}
+
+
 def simpan_custom_provider(label, base_url, model, api_key=None):
     """Save one OpenAI-compatible endpoint; secret is stored only in a mode-0600 .env."""
     label = label.strip() if isinstance(label, str) else ""
