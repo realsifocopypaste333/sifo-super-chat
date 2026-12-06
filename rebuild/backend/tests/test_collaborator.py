@@ -1,5 +1,6 @@
 import json
 import os
+import threading
 import socket
 import tempfile
 import time
@@ -100,6 +101,50 @@ class CollaboratorTests(unittest.TestCase):
         self.assertEqual(len(result["transcript"]), 4)
         self.assertEqual(calls.count("custom::two"), 2)
         self.assertIn(session_id, [x["id"] for x in recovered.list_sessions("alice")])
+
+    def test_pause_then_resume_waits_for_inflight_call(self):
+        entered, release = threading.Event(), threading.Event()
+        calls = []
+        def slow_chat(model, messages):
+            calls.append(model)
+            if len(calls) == 1:
+                entered.set()
+                release.wait(3)
+            return f"proposal from {model}\\nVERDICT: DISAGREE"
+        service = Collaborator(Path(self.tmp.name) / "pause.sqlite3", slow_chat)
+        sid = service.start("alice", "Pause test", [
+            {"provider": "ollama", "model": "one"},
+            {"provider": "custom", "model": "two"},
+        ], rounds=1)
+        self.assertTrue(entered.wait(2))
+        service.pause("alice", sid)
+        release.set()
+        deadline = time.monotonic() + 2
+        while time.monotonic() < deadline and service.get("alice", sid)["status"] != "paused":
+            time.sleep(0.02)
+        self.assertEqual(service.get("alice", sid)["status"], "paused")
+        service.resume("alice", sid)
+        result = self.wait_with_service(service, "alice", sid)
+        self.assertEqual(result["status"], "completed")
+        self.assertIn("custom::two", calls)
+
+    def test_stop_waits_for_inflight_call_then_marks_stopped(self):
+        entered, release = threading.Event(), threading.Event()
+        def slow_chat(model, messages):
+            entered.set()
+            release.wait(3)
+            return "partial response"
+        service = Collaborator(Path(self.tmp.name) / "stop.sqlite3", slow_chat)
+        sid = service.start("alice", "Stop test", [
+            {"provider": "ollama", "model": "one"},
+            {"provider": "custom", "model": "two"},
+        ], rounds=1)
+        self.assertTrue(entered.wait(2))
+        service.stop("alice", sid)
+        release.set()
+        result = self.wait_with_service(service, "alice", sid)
+        self.assertEqual(result["status"], "stopped")
+        self.assertEqual(len(result["transcript"]), 1)
 
     def test_rejects_duplicate_participants(self):
         with self.assertRaises(ValueError):
