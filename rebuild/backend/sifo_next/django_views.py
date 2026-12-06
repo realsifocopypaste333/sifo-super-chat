@@ -392,7 +392,7 @@ def chat(request):
         if skill_name:
             skill = workbench.get_skill(str(skill_name))
             prompt.append({"role": "system", "content":
-                           "Active SIFO Skill: " + skill["name"] + "\\n" + skill["prompt"]})
+                           "Active SIFO Skill: " + skill["name"] + "\n" + skill["prompt"]})
         knowledge = workbench.search_knowledge(owner, message.strip(), limit=5)
         if knowledge:
             context = "\n\n".join(
