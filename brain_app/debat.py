@@ -680,7 +680,7 @@ def _jalankan(debat_id):
                 )
             if target == "consensus" and not consensus_reached:
                 synthesis = (
-                    "BATAS PUTARAN TERCAPAI TANPA KESEPAKATAN BULAT. Ini adalah solusi terbaik "
+                    "TIDAK ADA KONSENSUS BULAT. Ini adalah solusi terbaik "
                     "berdasarkan argumen yang berhasil, bukan klaim bahwa semua AI setuju.\n\n"
                     + synthesis
                 )
