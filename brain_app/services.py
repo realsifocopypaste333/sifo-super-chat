@@ -24,6 +24,7 @@ from ddgs import DDGS
 from django.conf import settings
 
 from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_ollama_cancelled, OllamaRequestCancelled, force_ollama_vulkan, provider_uses_local_ollama, ollama_model_target, _ollama_post_json
+from .prompt_compressor import compress_chat_messages
 from . import ollama_manager
 from .orchestrator import (OrchestrationError, ensure_repo, run_git, commit_repo,
                            atomic_write, create_sqlite_snapshot, write_manifest)
@@ -904,7 +905,8 @@ def proses_chat_ai(pertanyaan, riwayat=None):
     for _ in range(MAX_TOOL_ROUNDS):
         check_ollama_cancelled()
         try:
-            resp = chat_llm(messages, tools=TOOLS)
+            compressed_messages, compression_stats = compress_chat_messages(messages)
+            resp = chat_llm(compressed_messages, tools=TOOLS)
         except OllamaRequestCancelled:
             raise
         except Exception as e:
@@ -957,6 +959,7 @@ def proses_chat_ai(pertanyaan, riwayat=None):
             "jejak": jejak_proses or ["💡 Dijawab dari pengetahuan dasar"],
             "belajar": hasil_belajar,
             "gpu": gpu_status.get("selected") if gpu_status else None,
+            "compression": compression_stats,
         }
 
     return {
