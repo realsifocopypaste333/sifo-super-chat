@@ -56,7 +56,7 @@ The browser receives provider IDs and model catalogs, never API keys. Provider I
 - Chat persists messages and can add relevant owner-scoped Knowledge Base snippets to the model context.
 - Collaborator runs sequentially across selected models, asks for explicit agree/disagree verdicts, detects unanimous agreement only when all selected models explicitly agree in the same round, and requests moderator synthesis. Pause/stop are cooperative between provider calls; interrupted sessions are persisted and can be resumed.
 - Model Matrix uses Ollama's HTTP API for list, pull, show, delete, and progress. VRAM percentages derive from `size_vram/size` in `/api/ps`; this is not proof that Vulkan was selected.
-- Knowledge Base is owner-scoped and searchable with SQLite text matching, not semantic vector retrieval.
+- Knowledge Base is owner-scoped and searchable with SQLite FTS5 when available (LIKE fallback otherwise); vector/semantic embeddings are not yet implemented.
 - Data Vault stores text files up to 2 MB and binary uploads/downloads up to 20 MB, owner-scoped with path traversal and symlink checks. Large media preview/streaming is not implemented.
 - Agent Skills store prompt definitions only; arbitrary shell/Python execution is intentionally disabled.
 - Voice Studio synthesizes WAV with a configured local Piper binary and transcribes audio with Faster-Whisper when a local model directory is configured. TTS/STT uploads are bounded; models are never downloaded automatically. Real model/audio integration tests on target hardware remain required.
