@@ -23,6 +23,7 @@ if(!fs.existsSync(assets)||!fs.statSync(assets).isDirectory()){
 }
 
 let stopping=false;
+const authCache=new Map();
 const backend=spawn(python,["-m","gunicorn","--workers","1","--threads","8","--timeout","600",
   "--bind",`127.0.0.1:${backendPort}`,"sifo_next_project.wsgi:application"],{
   cwd:root,env:{...process.env,PYTHONPATH:path.join(root,"backend"),
@@ -44,13 +45,21 @@ function mime(file){
  return ({".html":"text/html; charset=utf-8",".js":"text/javascript; charset=utf-8",".mjs":"text/javascript; charset=utf-8",".css":"text/css; charset=utf-8",".svg":"image/svg+xml",".png":"image/png",".jpg":"image/jpeg",".jpeg":"image/jpeg",".webp":"image/webp",".ico":"image/x-icon",".woff2":"font/woff2",".woff":"font/woff",".ttf":"font/ttf",".json":"application/json"})[ext]||"application/octet-stream";
 }
 async function authenticated(req){
+  const cookie=req.headers.cookie||"";
+  if(!cookie)return false;
+  const cached=authCache.get(cookie);
+  if(cached&&cached.until>Date.now())return cached.ok;
+  let ok=false;
   try{
     const response=await fetch(`http://127.0.0.1:${backendPort}/api/next/session/`,{
-      headers:{cookie:req.headers.cookie||"",accept:"application/json"},
-      redirect:"manual",signal:AbortSignal.timeout(5000)
+      headers:{cookie,accept:"application/json"},
+      redirect:"manual",signal:AbortSignal.timeout(15000)
     });
-    return response.status===200;
-  }catch{return false;}
+    ok=response.status===200;
+  }catch{ok=false;}
+  authCache.set(cookie,{ok,until:Date.now()+(ok?10000:1000)});
+  if(authCache.size>256){const first=authCache.keys().next().value;if(first)authCache.delete(first);}
+  return ok;
 }
 function safeStaticPath(urlPath){
   let decoded;
