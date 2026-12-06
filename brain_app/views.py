@@ -817,26 +817,42 @@ def api_suara_karaoke(request):
         return _bad("Teks wajib diisi.")
     if len(data["teks"]) > 12000:
         return _bad("Teks karaoke maksimal 12.000 karakter.", status=413)
+
+    engine = str(data.get("engine") or "piper").strip().lower()
+    if engine not in {"piper", "espeak-ng"}:
+        return _bad("Engine TTS tidak dikenal. Pilih Piper Neural atau eSpeak NG.")
+
     language = data.get("bahasa", "id")
-    allowed_languages = {item["language"] for item in media_engine.daftar_voice()}
-    if not media_engine.bahasa_voice_valid(language) or language not in allowed_languages:
-        return _bad("Bahasa harus sesuai dengan profil voice yang terdaftar.")
+    if not media_engine.bahasa_voice_valid(language):
+        return _bad("Kode bahasa TTS tidak valid.")
+
+    if engine == "piper":
+        allowed_languages = {item["language"] for item in media_engine.daftar_voice()}
+        if language not in allowed_languages:
+            return _bad("Bahasa harus sesuai dengan profil voice Piper yang terdaftar.")
+
     try:
-        wav, timeline = media_engine.karaoke_wav(data["teks"], data.get("bahasa", "id"), data.get("voice_id"))
+        wav, timeline = media_engine.karaoke_wav(
+            data["teks"],
+            language,
+            data.get("voice_id") if engine == "piper" else None,
+            engine=engine,
+        )
     except RuntimeError as e:
         return _bad(str(e), status=503)
     except ValueError as e:
         return _bad(str(e))
     except Exception as e:
-        logger.exception("Piper karaoke synthesis failed")
-        return _bad(f"Gagal membuat audio karaoke: {e}", status=503)
+        logger.exception("%s karaoke synthesis failed", engine)
+        return _bad(f"Gagal membuat audio karaoke dengan {engine}: {e}", status=503)
+
     import base64
     return JsonResponse({
         "audio_b64": base64.b64encode(wav).decode(),
         "timeline": timeline,
         "durasi": timeline[-1]["selesai"] if timeline else 0,
+        "engine": engine,
     })
-
 
 # ===================== TERMINAL CLI =====================
 
