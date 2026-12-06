@@ -29,7 +29,26 @@ class ProviderVault:
         self._fernet = Fernet(self._load_or_create_key())
         self.initialize()
 
+    def _has_encrypted_profiles(self) -> bool:
+        if not Path(self.database).is_file():
+            return False
+        db = self.connect()
+        try:
+            table = db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='provider_profiles'"
+            ).fetchone()
+            if not table:
+                return False
+            row = db.execute(
+                "SELECT 1 FROM provider_profiles WHERE length(api_key_encrypted)>0 LIMIT 1"
+            ).fetchone()
+            return row is not None
+        finally:
+            db.close()
+
     def _load_or_create_key(self) -> bytes:
+        if not self.key_file.exists() and self._has_encrypted_profiles():
+            raise RuntimeError("Provider vault key hilang sementara credential terenkripsi masih ada. Pulihkan key dari backup aman.")
         try:
             fd = os.open(self.key_file, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         except FileExistsError:
