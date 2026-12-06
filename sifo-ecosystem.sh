@@ -276,10 +276,10 @@ cmd_start() {
 
   if has_user_unit hermes-webui.service; then
     start_existing_webui_unit user
-    say "OK: Hermes WebUI user systemd memakai HERMES_WEBUI_HOST=0.0.0.0 pada port $WEBUI_PORT."
+    say "OK: Hermes WebUI user systemd aktif; konfigurasi asli dipertahankan."
   elif has_sys_unit hermes-webui.service; then
     start_existing_webui_unit system
-    say "OK: Hermes WebUI system systemd memakai HERMES_WEBUI_HOST=0.0.0.0 pada port $WEBUI_PORT."
+    say "OK: Hermes WebUI system systemd aktif; konfigurasi asli dipertahankan."
   elif d="$(webui_dir 2>/dev/null)"; then
     if user_has_command hermes; then
       # Let upstream ctl.sh honor the checkout's own .env and default host.
