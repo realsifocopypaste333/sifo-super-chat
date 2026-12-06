@@ -15,9 +15,10 @@ The installer uses DHCP-safe host validation: Django's wildcard host setting is
 bounded by `LanHostValidationMiddleware`, which accepts loopback/private IP
 addresses and local hostnames while rejecting public DNS hosts and malformed
 authorities. The installer does not need a fixed LAN IP or hostname. It can add
-a UFW rule restricted to an optional LAN CIDR when UFW is active. The
-`DJANGO_ALLOWED_HOSTS` entry written by the installer is a compatibility
-setting; the middleware is the effective network boundary.
+a UFW rule restricted to an optional LAN CIDR when UFW is active.
+`DJANGO_ALLOWED_HOSTS` is honored as a second, exact Django host allowlist;
+when the installer uses `*` for DHCP-safe LAN access, the middleware remains
+the effective private-network boundary.
 
 ## Accounts and roles
 
