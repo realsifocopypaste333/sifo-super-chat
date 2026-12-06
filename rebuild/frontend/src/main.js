@@ -152,5 +152,5 @@ function bind(){
  document.querySelectorAll("[data-file-delete]").forEach(b=>b.addEventListener("click",async()=>{try{await post("/files/delete/",{name:b.dataset.fileDelete});loadFiles();}catch(e){notify(e.message,"error");}}));
  document.querySelectorAll("[data-file-read]").forEach(b=>b.addEventListener("click",async()=>{try{const d=await post("/files/read/",{name:b.dataset.fileRead});alert(d.content);}catch(e){notify(e.message,"error");}}));
 }
-function start(){render();bind();loadPage("chat");}
+function start(){render();loadPage("chat");}
 document.addEventListener("DOMContentLoaded",start);
