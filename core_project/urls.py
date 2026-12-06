@@ -70,5 +70,4 @@ urlpatterns = [
     path("api/ollama/show/", views.api_ollama_show, name="api_ollama_show"),
     path("api/models/", views.api_models, name="api_models"),
     path("api/set-model/", views.api_set_model, name="api_set_model"),
-    path("api/next/", include("sifo_next.urls")),
 ]
