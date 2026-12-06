@@ -198,7 +198,7 @@ status_one() {
 
 bridge_diagnose() {
   local unit="hermes-lan-bridge.service" state fragment execstart userstate target_port="8787"
-  say "=== DIAGNOSTIK HERMES LAN BRIDGE (SYSTEM) ==="
+  say "=== DIAGNOSTIK SOCAT LAN BRIDGE SIFO (SYSTEM) ==="
   if ! has_sys_unit "$unit"; then
     say "UNIT: TIDAK DITEMUKAN di system scope."
     return 1
@@ -230,7 +230,7 @@ bridge_diagnose() {
   fi
   case "$state" in
     *failed*) say "HASIL: systemd mencatat unit FAILED. Penyebab pastinya ada pada journal di atas; tidak menebak atau mengubah unit." ;;
-    *) say "HASIL: gunakan status, ExecStart, port dan journal di atas untuk menentukan masalah." ;;
+    *) say "HASIL: Bridge hanya meneruskan LAN TCP/8888 ke SIFO WebUI modifan TCP/8787; periksa status target dan journal di atas." ;;
   esac
 }
 
@@ -248,7 +248,7 @@ cmd_status() {
     status_one "Hermes Gateway existing" system hermes-gateway.service 8000
   fi
   if has_user_unit hermes-webui.service; then
-    status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
+    status_one "SIFO WebUI modifan" user hermes-webui.service "$WEBUI_PORT"
   elif d="$(webui_dir 2>/dev/null)"; then
     "$d/ctl.sh" status 2>/dev/null || true
   else
@@ -316,7 +316,7 @@ cmd_start() {
   # Neither the upstream Hermes WebUI service nor a checkout launched by ctl.sh
   # is started by the ecosystem-wide start command. Start it explicitly only
   # when the user asks for it.
-  say "SKIP: Hermes WebUI (bawaan/modifikasi) tidak pernah dijalankan otomatis; gunakan perintah start khusus bila diperlukan."
+  say "INFO: SIFO WebUI modifan dikelola terpisah; socat LAN Bridge hanya meneruskan port 8888 ke 127.0.0.1:8787 saat WebUI tersebut aktif."
 
   # The Bridge is only useful while its Hermes WebUI target is listening.
   # Keep WebUI manual-only; never start it from this ecosystem-wide command.
@@ -326,7 +326,7 @@ cmd_start() {
     if has_sys_unit hermes-lan-bridge.service && systemctl_root is-active --quiet hermes-lan-bridge.service; then
       systemctl_root stop hermes-lan-bridge.service || true
     fi
-    say "SKIP: Hermes LAN Bridge tidak dinyalakan karena Hermes WebUI port $WEBUI_PORT belum aktif. Jalankan WebUI secara manual terlebih dahulu."
+    say "SKIP: socat LAN Bridge menunggu SIFO WebUI modifan pada 127.0.0.1:$WEBUI_PORT; Bridge tidak terkait Hermes Gateway atau native Webapp."
   fi
   # OpenCode uses the upstream foreground server command so SIFO can track the
   # exact PID, stop it safely, and keep its listener restricted to localhost.
@@ -713,7 +713,7 @@ PY
   systemctl daemon-reload
   systemctl reset-failed "$unit" || true
   if ! port_open "$WEBUI_PORT"; then
-    say "GAGAL: Hermes WebUI port $WEBUI_PORT belum aktif. Bridge tidak dijalankan; hidupkan WebUI secara manual lalu ulangi bridge-fix."
+    say "GAGAL: SIFO WebUI modifan pada 127.0.0.1:$WEBUI_PORT belum aktif. socat Bridge tidak dijalankan sebelum target tersedia."
     return 1
   fi
   if ! systemctl restart "$unit"; then
