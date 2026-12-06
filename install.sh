@@ -982,6 +982,8 @@ configure_hermes_native_webapp() {
     hermes config set webapp.enabled true
     hermes config set webapp.host 127.0.0.1
     hermes config set webapp.port 8000
+    # A retained public_url activates dashboard login even on loopback.
+    hermes config unset webapp.public_url >/dev/null 2>&1 || true
   '; then
     warning "Konfigurasi Webapp Hermes gagal ditulis; layanan lain tetap dipertahankan." "Hermes Webapp configuration could not be written; other services are left untouched."
     return 0
@@ -997,6 +999,12 @@ configure_hermes_native_webapp() {
       warning "Restart Hermes Gateway system gagal; periksa journalctl -u hermes-gateway.service." "Hermes Gateway system restart failed; inspect journalctl -u hermes-gateway.service."
       return 0
     fi
+  fi
+
+  # Generate the official one-use local browser link. This avoids the
+  # dashboard username/password gate; the link itself is minted for this OS user.
+  if ! run_as_app_user bash -lc 'hermes webapp'; then
+    warning "Hermes Webapp aktif, tetapi tautan lokal tidak dapat dibuka otomatis. Jalankan 'hermes webapp' sebagai pengguna biasa." "Hermes Webapp is enabled, but its local access link could not be opened automatically. Run 'hermes webapp' as the regular user."
   fi
 
   for ((attempt=0; attempt<10; attempt++)); do
