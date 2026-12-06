@@ -84,22 +84,23 @@ missing_karaoke_canvas = [item for item in karaoke_canvas_contract if item not i
 if missing_karaoke_canvas:
     raise SystemExit("Karaoke canvas contract missing: " + ", ".join(missing_karaoke_canvas))
 
-frontend_main = (ROOT / "frontend/src/main.jsx").read_text(encoding="utf-8")
 tts_resize_contract = [
     ".tts-karaoke-dragbar",
-    "ttsBeginMouse",
-    "ttsMoveMouse",
-    "ttsEndMouse",
-    "ttsBeginTouch",
-    "ttsMoveTouch",
-    "ttsEndTouch",
-    'ttsSlider.addEventListener("input"',
-    'ttsSlider.addEventListener("change"',
-    'sifo-tts-canvas-panel-height-v1',
+    "installNativeKaraokePanelResize",
+    "beginMouse",
+    "moveMouse",
+    "endMouse",
+    "beginTouch",
+    "moveTouch",
+    "endTouch",
+    "slider.addEventListener('input'",
+    "slider.addEventListener('change'",
+    "sifo-tts-panel-height-native-v1",
+    "panel.style.setProperty('height',height+'px','important')",
 ]
-missing_tts_resize = [item for item in tts_resize_contract if item not in frontend_main]
+missing_tts_resize = [item for item in tts_resize_contract if item not in html and item not in js]
 if missing_tts_resize:
-    raise SystemExit("Karaoke canvas resize contract missing: " + ", ".join(missing_tts_resize))
+    raise SystemExit("Karaoke native resize contract missing: " + ", ".join(missing_tts_resize))
 
 collaborator_contract = [
     'id="debate-pause"',
