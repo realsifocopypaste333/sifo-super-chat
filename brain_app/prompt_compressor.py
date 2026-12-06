@@ -13,7 +13,7 @@ _MODEL_NAME = "microsoft/llmlingua-2-bert-base-multilingual-cased-meetingbank"
 
 def _safe_deduplicate(text):
     """Remove exact duplicate paragraphs only; preserve order and unique text."""
-    paragraphs = re.split(r"\n\\s*\n", text)
+    paragraphs = re.split(r"\n\s*\n", text)
     seen = set()
     output = []
     for paragraph in paragraphs:
