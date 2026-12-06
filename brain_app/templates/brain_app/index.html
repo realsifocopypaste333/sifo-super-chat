@@ -478,7 +478,7 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
   <section class="card collab-setup">
    <div class="collab-section-head"><div><div class="eyebrow">01 · MISSION BRIEF</div><h2 class="section-title">Tentukan masalah</h2></div><span class="collab-live-pill">MULTI-AGENT</span></div>
    <div class="field"><label for="debate-topic">Masalah / tujuan yang ingin dipecahkan</label><textarea id="debate-topic" maxlength="4000" placeholder="Jelaskan masalah, kondisi saat ini, batasan, hasil yang diharapkan, dan bukti yang sudah tersedia. Contoh: Rancang arsitektur AI lokal Vulkan yang stabil untuk Debian Testing dengan beberapa GPU AMD/Intel."></textarea><small class="hint">Semakin jelas konteks dan batasannya, semakin baik kualitas analisis. Jangan masukkan API key atau rahasia pribadi.</small></div>
-   <div class="field"><div class="collab-field-head"><label>Tim AI · pilih minimal 2, maksimal 8 model</label><div class="collab-model-tools"><input id="debate-model-search" type="search" placeholder="Cari model / provider…" aria-label="Cari model AI"><button class="btn ghost" id="debate-model-refresh" type="button">↻ Muat model</button></div></div><div id="debate-models" class="collab-model-grid"><div class="empty">Memuat model lokal dan provider…</div></div><button class="btn ghost collab-model-more" id="debate-model-more" type="button" hidden>Muat 100 model berikutnya</button><small class="hint">Mendukung Ollama lokal, provider online yang sudah terkonfigurasi, LiteLLM, dan seluruh profil Custom AI API yang tersimpan. Setiap model bekerja dengan kredensial profilnya sendiri.</small></div>
+   <div class="field"><div class="collab-field-head"><label>Tim AI · pilih minimal 2, maksimal 8 model</label><div class="collab-model-tools"><span id="debate-model-selected-count" class="muted">0/8 dipilih</span><input id="debate-model-search" type="search" placeholder="Cari model / provider…" aria-label="Cari model AI"><button class="btn ghost" id="debate-model-refresh" type="button">↻ Muat model</button></div></div><div id="debate-models" class="collab-model-grid"><div class="empty">Memuat model lokal dan provider…</div></div><button class="btn ghost collab-model-more" id="debate-model-more" type="button" hidden>Muat 100 model berikutnya</button><small class="hint">Mendukung Ollama lokal, provider online yang sudah terkonfigurasi, LiteLLM, dan seluruh profil Custom AI API yang tersimpan. Setiap model bekerja dengan kredensial profilnya sendiri.</small></div>
    <div class="field"><label for="debate-rounds">Strategi kolaborasi</label><select id="debate-rounds"><option value="consensus" selected>✧ Konsensus otomatis — sampai sepakat (maks. 8 putaran)</option><option value="1">1 putaran cepat</option><option value="2">2 putaran</option><option value="3">3 putaran</option><option value="unlimited">∞ Tanpa batas — sampai dihentikan manual</option></select><small class="hint">Mode konsensus meminta setiap agen memberi suara SETUJU / REVISI / TIDAK SETUJU. Tidak ada persetujuan palsu: jika belum bulat setelah 8 putaran, hasil diberi label rekomendasi terbaik sementara.</small></div>
    <div class="collab-controls"><button class="btn primary" id="debate-start" type="button">✧ Mulai kolaborasi</button><button class="btn" id="debate-pause" type="button" hidden>Ⅱ Jeda</button><button class="btn danger" id="debate-stop" type="button" hidden>■ Stop</button><button class="btn ghost" id="debate-reset" type="button">↺ Reset</button></div>
    <div id="debate-status" class="collab-status" role="status" aria-live="polite">Siap menerima misi. Pilih beberapa AI lalu mulai kolaborasi.</div>
@@ -1503,28 +1503,52 @@ async function loadSkills(){try{const d=await(await api('/api/skill/')).json();$
 $('skills-refresh').onclick=loadSkills;$('skills-examples').onclick=async()=>{try{const d=await json('/api/skill/contoh/',{});$('skill-output').textContent='Contoh skill dibuat: '+d.total;loadSkills()}catch(e){$('skill-output').textContent=e.message}};$('skill-run').onclick=async()=>{try{const d=await json('/api/skill/run/',{nama:$('skill-name').value,input:$('skill-input').value});$('skill-output').textContent=JSON.stringify(d,null,2)}catch(e){$('skill-output').textContent=e.message}};
 async function loadFiles(){try{const d=await(await api('/api/file/')).json();$('files-list').replaceChildren();(d.files||[]).forEach(f=>{const el=document.createElement('div');el.className='list-item';const left=document.createElement('div');const n=document.createElement('strong');n.textContent=f.nama||f.name||'File';const sm=document.createElement('small');sm.textContent=f.ukuran?size(f.ukuran):'Knowledge file';left.append(n,sm);const actions=document.createElement('div');actions.className='actions';const dl=document.createElement('a');dl.className='btn';dl.textContent='Unduh';dl.href='/api/file/download/?id='+encodeURIComponent(f.id);const preview=document.createElement('button');preview.className='btn';preview.textContent='Preview';preview.onclick=async()=>{try{const d=await(await api('/api/file/preview/?id='+encodeURIComponent(f.id))).json();alert(d.nama+'\n\n'+d.teks.slice(0,5000))}catch(e){status(e.message)}};actions.append(dl,preview);el.append(left,actions);$('files-list').append(el)});if(!d.files?.length)$('files-list').innerHTML='<div class="empty">Belum ada berkas.</div>'}catch(e){$('files-list').textContent=e.message}}
 $('file-upload-trigger').onclick=()=>$('library-upload').click();$('library-upload').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;const fd=new FormData();fd.append('file',f);try{await api('/api/file/upload/',{method:'POST',body:fd});loadFiles()}catch(err){alert('Upload gagal: '+err.message)}e.target.value=''};
+let debateModelCatalog=[],debateModelLabels={},selectedDebateModels=new Set(),debateModelLimit=100;
+function renderDebateModels(resetLimit=false){
+ if(resetLimit)debateModelLimit=100;
+ const panel=$('debate-models');
+ const query=($('debate-model-search').value||'').trim().toLowerCase();
+ const filtered=debateModelCatalog.filter(model=>{
+  const label=debateModelLabels[model]||String(model);
+  return !query||(String(model)+' '+label).toLowerCase().includes(query);
+ });
+ panel.replaceChildren();
+ const visible=filtered.slice(0,debateModelLimit);
+ visible.forEach(model=>{
+  const label=document.createElement('label');label.className='collab-model-option';
+  const copy=document.createElement('span');copy.className='collab-model-copy';
+  const title=document.createElement('strong');title.textContent=debateModelLabels[model]||String(model);
+  const sub=document.createElement('small');sub.textContent=String(model).startsWith('ollama::')?'LOCAL · OLLAMA':String(model).startsWith('custom_profile_')?'CUSTOM API PROFILE':'ONLINE / API';
+  copy.append(title,sub);
+  const cb=document.createElement('input');cb.type='checkbox';cb.value=String(model);cb.checked=selectedDebateModels.has(model);cb.setAttribute('aria-label','Pilih '+title.textContent);
+  cb.addEventListener('change',()=>{
+   if(cb.checked){
+    if(selectedDebateModels.size>=8){cb.checked=false;$('debate-status').textContent='Maksimal 8 model dalam satu sesi.';return}
+    selectedDebateModels.add(model);
+   }else selectedDebateModels.delete(model);
+   $('debate-models').querySelectorAll('input:not(:checked)').forEach(x=>{x.disabled=selectedDebateModels.size>=8});
+   $('debate-model-selected-count').textContent=selectedDebateModels.size+'/8 dipilih';
+  });
+  cb.disabled=selectedDebateModels.size>=8&&!cb.checked;
+  label.append(copy,cb);panel.append(label);
+ });
+ if(!visible.length)panel.innerHTML='<div class="empty">Tidak ada model yang cocok dengan pencarian.</div>';
+ $('debate-model-more').hidden=visible.length>=filtered.length;
+ $('debate-model-more').textContent='Muat '+Math.min(100,filtered.length-visible.length)+' model berikutnya ('+visible.length+'/'+filtered.length+')';
+ $('debate-model-selected-count').textContent=selectedDebateModels.size+'/8 dipilih';
+}
+$('debate-model-search').addEventListener('input',()=>renderDebateModels(true));
+$('debate-model-more').addEventListener('click',()=>{debateModelLimit+=100;renderDebateModels()});
 async function loadDebate(){
  try{
   const [models,history]=await Promise.all([
    api('/api/debat/otak/').then(r=>r.json()),
    api('/api/debat/riwayat/').then(r=>r.json())
   ]);
-  $('debate-models').replaceChildren();
-  (models.otak||[]).forEach(model=>{
-   const label=document.createElement('label');label.className='collab-model-option';
-   const copy=document.createElement('span');copy.className='collab-model-copy';
-   const title=document.createElement('strong');title.textContent=(models.labels||{})[model]||String(model);
-   const sub=document.createElement('small');sub.textContent=String(model).startsWith('ollama::')?'LOCAL · OLLAMA':String(model).startsWith('custom_profile_')?'CUSTOM API PROFILE':'ONLINE / API';
-   copy.append(title,sub);
-   const cb=document.createElement('input');cb.type='checkbox';cb.value=String(model);cb.setAttribute('aria-label','Pilih '+title.textContent);
-   cb.addEventListener('change',()=>{
-    const selected=$('debate-models').querySelectorAll('input:checked').length;
-    if(selected>8){cb.checked=false;$('debate-status').textContent='Maksimal 8 model dalam satu sesi.'}
-    $('debate-models').querySelectorAll('input:not(:checked)').forEach(x=>{x.disabled=$('debate-models').querySelectorAll('input:checked').length>=8});
-   });
-   label.append(copy,cb);$('debate-models').append(label);
-  });
-  $('debate-models').querySelectorAll('input').forEach(x=>{x.disabled=false});
+  debateModelCatalog=models.otak||[];
+  debateModelLabels=models.labels||{};
+  selectedDebateModels=new Set([...selectedDebateModels].filter(model=>debateModelCatalog.includes(model)));
+  renderDebateModels(true);
   const historyPanel=$('debate-history');historyPanel.replaceChildren();
   const historyItems=history.debat||[];
   historyItems.forEach(item=>{
@@ -1626,7 +1650,7 @@ $('debate-history-clear').onclick=async()=>{
  }
 };
 $('debate-start').onclick=async()=>{
- const participants=[...$('debate-models').querySelectorAll('input:checked')].map(x=>x.value);
+ const participants=[...selectedDebateModels];
  const button=$('debate-start');
  if(participants.length<2){$('debate-status').textContent='Pilih minimal dua model AI.';return}
  if(participants.length>8){$('debate-status').textContent='Maksimal delapan model AI per sesi.';return}
@@ -1670,7 +1694,7 @@ $('debate-reset').onclick=async()=>{
  if(debatePoll){clearInterval(debatePoll);debatePoll=null}
  activeDebateId=null;activeDebatePaused=false;
  $('debate-topic').value='';
- $('debate-models').querySelectorAll('input').forEach(x=>{x.checked=false;x.disabled=false});
+ selectedDebateModels.clear();$('debate-model-search').value='';renderDebateModels(true);
  $('debate-rounds').value='consensus';
  $('debate-live').innerHTML='<div class="empty">Sesi baru siap. Pilih model dan tulis masalah berikutnya.</div>';
  $('debate-synthesis').innerHTML='<div class="empty">Kesimpulan sesi baru akan muncul di sini.</div>';
