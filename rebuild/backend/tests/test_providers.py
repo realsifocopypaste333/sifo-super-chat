@@ -114,6 +114,12 @@ class ProviderTests(unittest.TestCase):
             _request_json(self.base + "/redirect", provider="custom_gateway", operation="redirect")
         self.assertEqual(caught.exception.status, 302)
 
+    def test_provider_config_rejects_non_finite_timeouts(self):
+        for timeout in (float("nan"), float("inf"), float("-inf")):
+            with self.subTest(timeout=timeout):
+                with self.assertRaises(ValueError):
+                    ProviderConfig("custom", "http://127.0.0.1:1234/v1", timeout=timeout)
+
     def test_provider_config_rejects_credentials_embedded_in_url(self):
         with self.assertRaises(ValueError):
             ProviderConfig("custom_bad", "https://user:password@example.test/v1")
