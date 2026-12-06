@@ -1,8 +1,8 @@
 {
   "nama": "sifo-laptop-4gb",
   "deskripsi": {
-    "id": "Profil Vulkan wajib: RADV/ANV/NVK, iGPU diaktifkan, context 262144, Flash Attention, KV cache q4_0, akses render/video, serta batas memori systemd.",
-    "en": "Vulkan-required profile: RADV/ANV/NVK, iGPU enabled, 262144 context, Flash Attention, q4_0 KV cache, render/video access, and systemd memory limits."
+    "id": "Profil Vulkan wajib: RADV/ANV/NVK, iGPU diaktifkan, context 4096 untuk RAM 4 GB, Flash Attention, KV cache q4_0, akses render/video, serta batas memori systemd yang konservatif.",
+    "en": "Vulkan-required profile: RADV/ANV/NVK, iGPU enabled, 4096 context for 4 GB RAM, Flash Attention, q4_0 KV cache, render/video access, and conservative systemd memory limits."
   },
   "systemd_override": [
     "[Service]",
@@ -23,9 +23,9 @@
     "Environment=\"OLLAMA_LOAD_TIMEOUT=5m\"",
     "",
     "# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)",
-    "MemoryHigh=3300M",
-    "MemoryMax=6500M",
-    "MemorySwapMax=6144M",
+    "MemoryHigh=2800M",
+    "MemoryMax=3500M",
+    "MemorySwapMax=4096M",
     "OOMScoreAdjust=500"
   ],
   "ollama_models": [
