@@ -798,6 +798,9 @@ else
   info "Provider '%s' aktif. Langkah unduh model Ollama dilewati." "Provider '%s' is active. The Ollama model download step is skipped." "$ACTIVE_PROVIDER"
 fi
 
+# Recover a missing/damaged operational SQLite database from its verified Git/7-Zip snapshot before Django migrations.
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator recover
+
 # Initialize Django and SIFO's raw SQLite/Git storage as the service account.
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" migrate --noinput
 HAS_STAFF="$(run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from django.contrib.auth import get_user_model; print('yes' if get_user_model().objects.filter(is_staff=True).exists() else 'no')" | tail -n 1)"
