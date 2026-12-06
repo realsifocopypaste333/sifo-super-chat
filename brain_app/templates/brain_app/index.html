@@ -358,6 +358,7 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  body.mobile-nav-open:not(.history-hidden) #chat-history{grid-column:3;grid-row:2}
 }
 
+ #custom-models-open.ui-hidden{display:inline-flex!important}
 </style>
 </head>
 <body>
@@ -368,6 +369,7 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">SIFO Super Chat<small>Ultimate AI workspace</small></div></div>
  <div class="top-title" id="top-title">Chat Workspace</div><div class="top-spacer"></div>
  <div class="top-actions">
+  <button class="btn" id="custom-models-open" type="button" data-ui-key="top:custom-models" title="Buka Custom AI Models" style="white-space:nowrap">✧ Custom AI</button>
   <select class="select" id="lang-select" aria-label="Bahasa dikte dan suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🎙 ID</option><option value="en">🎙 EN</option></select>
   <button class="icon-btn" id="theme-toggle" title="Tema terang/gelap" aria-label="Ganti tema">◐</button>
   <button class="icon-btn" id="customize-btn" title="Kustomisasi tampilan" aria-label="Buka kustomisasi">⚙</button>
@@ -541,7 +543,8 @@ let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUr
 const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Ollama Model Center','custom-models':'Custom AI Models',voice:'Voice Studio',settings:'Pengaturan'};
 function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));if(typeof applyLayout==='function')applyLayout(prefs.layouts?.['page-'+page]);document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='custom-models')loadCustomProvider();if(page==='debate')loadDebate();if(page==='voice'){loadVoiceStatus();loadPiperCatalog()}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
-$('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed));if(typeof prefs!=='undefined'){prefs.sidebar=collapsed?'collapsed':'expanded';persistPrefs();applyPrefs(prefs)}}});
+$('custom-models-open').addEventListener('click',()=>go('custom-models'));
+ $('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed));if(typeof prefs!=='undefined'){prefs.sidebar=collapsed?'collapsed':'expanded';persistPrefs();applyPrefs(prefs)}}});
 
 const prefsKey='sifo-ui-preferences';
 const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryHidden:false,motion:'system',sidebarWidth:224,messageWidth:96,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
@@ -1594,7 +1597,7 @@ $('shutdown-all-services').onclick=async()=>{
  try{const d=await json('/api/shutdown/',{});$('shutdown-status').textContent=d.detail||'Perintah shutdown dikirim.';b.textContent='⏳ Shutdown berjalan';}
  catch(e){$('shutdown-status').textContent='Shutdown gagal: '+e.message;b.disabled=false}
 };
-refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
+refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;$('custom-models-open').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
 })();
 </script>
 </body></html>
