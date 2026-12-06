@@ -248,6 +248,9 @@ def discover_custom_provider_models(base_url, api_key=""):
 
 def detect_custom_provider(api_key, provider_hint=""):
     """Resolve common API-key formats to an OpenAI-compatible provider endpoint."""
+    # Registry for providers exposing the OpenAI Chat Completions + /models API.
+    # Native-only APIs (AWS Bedrock, Azure deployments, Cohere native, etc.) are
+    # intentionally not mislabeled as compatible; they need dedicated adapters.
     presets = {
         "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1"),
         "google": ("Google AI Studio / Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
@@ -259,6 +262,19 @@ def detect_custom_provider(api_key, provider_hint=""):
         "fireworks": ("Fireworks AI", "https://api.fireworks.ai/inference/v1"),
         "cerebras": ("Cerebras", "https://api.cerebras.ai/v1"),
         "xai": ("xAI", "https://api.x.ai/v1"),
+        "perplexity": ("Perplexity", "https://api.perplexity.ai"),
+        "nvidia": ("NVIDIA NIM", "https://integrate.api.nvidia.com/v1"),
+        "novita": ("Novita AI", "https://api.novita.ai/v3/openai"),
+        "sambanova": ("SambaNova", "https://api.sambanova.ai/v1"),
+        "deepinfra": ("DeepInfra", "https://api.deepinfra.com/v1/openai"),
+        "siliconflow": ("SiliconFlow", "https://api.siliconflow.com/v1"),
+        "hyperbolic": ("Hyperbolic", "https://api.hyperbolic.xyz/v1"),
+        "nebius": ("Nebius AI Studio", "https://api.studio.nebius.ai/v1"),
+        "lambda": ("Lambda AI", "https://api.lambdalabs.com/v1"),
+        "venice": ("Venice AI", "https://api.venice.ai/api/v1"),
+        "friendli": ("Friendli AI", "https://api.friendli.ai/serverless/v1"),
+        "inference_net": ("Inference.net", "https://api.inference.net/v1"),
+        "01ai": ("01.AI", "https://api.01.ai/v1"),
     }
     if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
         raise ValueError("Tempel API key terlebih dahulu.")
@@ -279,10 +295,14 @@ def detect_custom_provider(api_key, provider_hint=""):
             provider = "cerebras"
         elif key.startswith("fw_"):
             provider = "fireworks"
+        elif key.startswith("pplx-"):
+            provider = "perplexity"
+        elif key.startswith("nvapi-"):
+            raise ValueError("Key nvapi- digunakan lebih dari satu layanan. Pilih NVIDIA NIM atau Novita pada opsi provider.")
         elif key.startswith("sk-proj-") or key.startswith("sk-svcacct-"):
             provider = "openai"
         elif key.startswith("sk-"):
-            raise ValueError("API key berawalan sk- tidak cukup untuk membedakan OpenAI dan DeepSeek. Pilih provider pada opsi deteksi.")
+            raise ValueError("API key berawalan sk- dipakai beberapa layanan. Pilih provider pada opsi deteksi.")
         else:
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
     if provider not in presets:
@@ -306,6 +326,19 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
         "fireworks": ("accounts/fireworks/models/llama-v3p3-70b-instruct",),
         "cerebras": ("llama3.3-70b",),
         "xai": ("grok-3-mini", "grok-3"),
+        "perplexity": ("sonar", "sonar-pro"),
+        "nvidia": ("meta/llama-3.1-70b-instruct",),
+        "novita": (),
+        "sambanova": (),
+        "deepinfra": (),
+        "siliconflow": (),
+        "hyperbolic": (),
+        "nebius": (),
+        "lambda": (),
+        "venice": (),
+        "friendli": (),
+        "inference_net": (),
+        "01ai": (),
     }.get(provider, ())
     model = next((candidate for candidate in preferred if candidate in models), models[0])
     saved = simpan_custom_provider(label, base_url, model, api_key)
