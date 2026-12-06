@@ -588,16 +588,19 @@ def _jalankan(debat_id):
             except Exception:
                 pass
 
-            if active_participants and len(round_votes) == len(active_participants) and all(
+            if len(active_participants) >= 2 and len(round_votes) == len(active_participants) and all(
                 vote == "agree" for vote in round_votes.values()
             ):
                 consensus_reached = True
                 final_status = "konsensus"
                 _ubah_sesi(debat_id, progres="Semua agen yang masih aktif menyatakan SETUJU. Memvalidasi kesimpulan akhir...")
                 break
-            if not active_participants:
+            if len(active_participants) < 2:
                 final_status = "parsial"
-                _ubah_sesi(debat_id, error="Semua agen telah gugur; kesimpulan memakai jawaban valid terakhir.")
+                _ubah_sesi(
+                    debat_id,
+                    error="Kurang dari dua agen sehat tersisa; kesepakatan lintas-AI tidak dapat diverifikasi. Jawaban valid terakhir dipertahankan.",
+                )
                 break
 
         if _stop_diminta(debat_id):
