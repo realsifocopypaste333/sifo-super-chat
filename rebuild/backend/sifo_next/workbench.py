@@ -135,7 +135,7 @@ class Workbench:
     def save_upload(self, owner: str, upload, max_bytes: int = 20_000_000):
         name = getattr(upload, "name", "")
         if (not isinstance(name, str) or name in {"", ".", ".."} or
-                Path(name).name != name or "/" in name or "\\\\" in name or len(name) > 180):
+                Path(name).name != name or "/" in name or chr(92) in name or len(name) > 180):
             raise ValueError("Nama file upload tidak valid.")
         if int(getattr(upload, "size", 0) or 0) <= 0 or int(upload.size) > max_bytes:
             raise ValueError("Ukuran file harus antara 1 byte dan 20 MB.")
