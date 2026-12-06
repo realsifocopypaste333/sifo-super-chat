@@ -85,7 +85,7 @@ if missing_karaoke_canvas:
     raise SystemExit("Karaoke canvas contract missing: " + ", ".join(missing_karaoke_canvas))
 
 tts_resize_contract = [
-    ".tts-karaoke-dragbar",
+    'class="tts-karaoke-dragbar"',
     "installNativeKaraokePanelResize",
     "beginMouse",
     "moveMouse",
