@@ -48,7 +48,7 @@ class Command(BaseCommand):
             self.stdout.write(self.style.SUCCESS("Snapshot Git dibuat.") if changed else "Snapshot tidak berubah.")
         elif action == "restore":
             if not opts["yes"]:
-                raise CommandError("Restore menimpa database aktif. Ulangi dengan --yes setelah membuat backup.")
+                raise CommandError("Restore menimpa database aktif. Hentikan layanan SIFO dahulu, lalu ulangi dengan --yes; snapshot Git/7-Zip akan diverifikasi dan database lama dipertahankan otomatis.")
             result = pulihkan_sqlite_dari_git_snapshot()
             self.stdout.write(self.style.SUCCESS(json.dumps(result, ensure_ascii=False)))
         elif action == "rebuild-index":
@@ -61,18 +61,51 @@ class Command(BaseCommand):
     def check_system(self):
         errors = []
         db = None
+        sqlite_corrupt = False
+        sqlite_error = None
         try:
             db = get_db()
             integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
             if integrity != "ok":
-                errors.append(f"SQLite integrity_check: {integrity}")
-            db.execute("SELECT rowid FROM fts_catatan LIMIT 1").fetchall()
-            db.execute("SELECT rowid FROM memori LIMIT 1").fetchall()
+                sqlite_corrupt = True
+                sqlite_error = f"integrity_check: {integrity}"
+            else:
+                db.execute("SELECT rowid FROM fts_catatan LIMIT 1").fetchall()
+                db.execute("SELECT rowid FROM memori LIMIT 1").fetchall()
         except Exception as exc:
-            errors.append(f"SQLite/FTS5/sqlite-vec: {exc}")
+            sqlite_error = str(exc)
+            lowered = sqlite_error.lower()
+            sqlite_corrupt = any(marker in lowered for marker in (
+                "database disk image is malformed", "file is not a database",
+                "database corruption", "malformed database", "sqlite_corrupt",
+            ))
         finally:
             if db:
                 db.close()
+
+        if sqlite_corrupt:
+            # A known-bad runtime database is recovered from the last verified
+            # 7z snapshot committed in core-brain. Restore itself validates both
+            # archive and SQLite hashes and preserves the previous DB file.
+            try:
+                restored = pulihkan_sqlite_dari_git_snapshot()
+                db = get_db()
+                try:
+                    integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+                    if integrity != "ok":
+                        raise RuntimeError(f"integrity_check setelah restore: {integrity}")
+                    db.execute("SELECT rowid FROM fts_catatan LIMIT 1").fetchall()
+                    db.execute("SELECT rowid FROM memori LIMIT 1").fetchall()
+                finally:
+                    db.close()
+                self.stdout.write(self.style.WARNING(
+                    "SQLite rusak terdeteksi; pemulihan otomatis dari Git/7-Zip berhasil: "
+                    + json.dumps(restored, ensure_ascii=False)
+                ))
+            except Exception as exc:
+                errors.append(f"SQLite rusak ({sqlite_error}); pemulihan otomatis gagal: {exc}")
+        elif sqlite_error:
+            errors.append(f"SQLite/FTS5/sqlite-vec: {sqlite_error}")
         try:
             ensure_repo(CORE_BRAIN_REPO)
             vault_root = Path(CORE_BRAIN_REPO).parent
