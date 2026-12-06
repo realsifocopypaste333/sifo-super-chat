@@ -232,6 +232,19 @@ class Workbench:
         os.replace(tmp, path)
         return payload
 
+    def get_skill(self, name: str) -> dict:
+        slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in str(name)).strip("-")
+        path = self.skills_dir / (slug + ".json")
+        if not path.is_file() or path.is_symlink():
+            raise LookupError("Skill tidak ditemukan.")
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            raise LookupError("Skill tidak dapat dibaca.") from None
+        if not isinstance(data, dict) or not isinstance(data.get("prompt"), str):
+            raise LookupError("Definisi skill tidak valid.")
+        return data
+
     def delete_skill(self, name: str):
         slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in str(name)).strip("-")
         path = self.skills_dir / (slug + ".json")
