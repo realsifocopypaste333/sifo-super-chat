@@ -2,19 +2,21 @@ name: SIFO frontend build
 
 on:
   push:
-    paths:
-      - "frontend/**"
-      - "brain_app/templates/brain_app/frontend_shell.html"
-      - ".github/workflows/frontend-build.yml"
+    branches: ["**"]
   pull_request:
-    paths:
-      - "frontend/**"
-      - "brain_app/templates/brain_app/frontend_shell.html"
-      - ".github/workflows/frontend-build.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sifo-frontend-${{ github.ref }}
+  cancel-in-progress: true
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
