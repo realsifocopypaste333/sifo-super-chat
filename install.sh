@@ -179,19 +179,25 @@ PREVIOUSLY_ACTIVE_SYSTEM_LITELLM=0
 PREVIOUSLY_ACTIVE_USER_LITELLM=0
 remember_active_optional_units() {
   local unit
-  for unit in litellm.service hermes-lan-bridge.service hermes-gateway.service; do
+  for unit in hermes-lan-bridge.service hermes-gateway.service; do
     if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-      if [ "$unit" = "litellm.service" ]; then PREVIOUSLY_ACTIVE_SYSTEM_LITELLM=1; fi
       PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
     fi
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
-    for unit in litellm.service hermes-gateway.service hermes-webui.service; do
+    for unit in hermes-gateway.service hermes-webui.service; do
       if run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
-        if [ "$unit" = "litellm.service" ]; then PREVIOUSLY_ACTIVE_USER_LITELLM=1; fi
         PREVIOUSLY_ACTIVE_USER_UNITS+=("$unit")
       fi
     done
+  fi
+  # LiteLLM active-before-install flags are used only to choose one runtime;
+  # do not also restore both scopes after the selected service has started.
+  if $SUDO systemctl is-active --quiet litellm.service 2>/dev/null; then
+    PREVIOUSLY_ACTIVE_SYSTEM_LITELLM=1
+  fi
+  if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl is-active --quiet litellm.service 2>/dev/null; then
+    PREVIOUSLY_ACTIVE_USER_LITELLM=1
   fi
 }
 restore_previously_active_optional_units() {
