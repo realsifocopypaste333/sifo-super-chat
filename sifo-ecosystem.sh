@@ -606,12 +606,30 @@ cmd_auto() {
   fi
   cmd_status
 }
+cmd_webui_restart() {
+  say "=== RESTART HERMES WEBUI ONLY ==="
+  if has_user_unit hermes-webui.service; then
+    start_existing_webui_unit user
+    user_systemctl status hermes-webui.service --no-pager || true
+  elif has_sys_unit hermes-webui.service; then
+    start_existing_webui_unit system
+    systemctl_root status hermes-webui.service --no-pager || true
+  elif d="$(webui_dir 2>/dev/null)"; then
+    user_has_command hermes || { say "Hermes Agent CLI tidak ditemukan; WebUI tidak diubah."; return 1; }
+    run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh restart && ./ctl.sh status' _ "$d"
+  else
+    say "Hermes WebUI unit/checkout tidak ditemukan. Tidak ada layanan lain yang disentuh."
+    return 1
+  fi
+}
+
 usage() {
   cat <<'EOF'
 SIFO Ecosystem Manager
   ./sifo-ecosystem.sh status
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
+  ./sifo-ecosystem.sh webui-restart
   ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
@@ -624,6 +642,7 @@ case "${1:-status}" in
   status) cmd_status ;;
   start) cmd_start ;;
   stop) cmd_stop ;;
+  webui-restart) cmd_webui_restart ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
     say "=== PILIH INSTALASI KOMPONEN ==="
