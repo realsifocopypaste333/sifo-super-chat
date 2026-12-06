@@ -164,7 +164,7 @@ const readPrefs=()=>{try{
   accent:saved("accent",selected.accent),
   secondary:saved("secondary",selected.secondary)
  });
- if(!stored.sidebarSlimV2){merged.sidebar=124;merged.sidebarSlimV2=true;}
+ if(!stored.sidebarResizeV3){merged.sidebar=260;merged.sidebarResizeV3=true;}
  return merged;
 }catch{return {...DEFAULTS,order:[...NAV.map(x=>x.id)],hidden:[]}}};
 function Scene({prefs}) {
