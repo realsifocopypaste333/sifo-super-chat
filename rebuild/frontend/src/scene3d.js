@@ -56,12 +56,12 @@ export function initScene(){
  const stars=[];const starCount=lowPower?45:120;
  for(let i=0;i<starCount;i++){const star=MeshBuilder.CreateSphere("star-"+i,{diameter:.025+random()*.035,segments:6},scene);star.position.set((random()-.5)*36,(random()-.5)*18,-5-random()*22);star.material=i%4===0?violet:(i%3===0?blue:cyan);stars.push({mesh:star,phase:random()*6.28});}
  const pylons=[];for(let i=0;i<(lowPower?5:10);i++){const a=i/(lowPower?5:10)*Math.PI*2;const p=MeshBuilder.CreateBox("pylon-"+i,{width:.13,height:1.1+(i%3)*.35,depth:.13},scene);p.position.set(Math.cos(a)*10.2,-1.9,Math.sin(a)*10.2-2);p.material=i%2?violet:blue;pylons.push(p);}
- const resize=()=>engine.resize();const observer=new ResizeObserver(resize);observer.observe(canvas);window.addEventListener("resize",resize,{passive:true});
+ const resize=()=>engine.resize();const observer=typeof ResizeObserver!=="undefined"?new ResizeObserver(resize):null;observer?.observe(canvas);window.addEventListener("resize",resize,{passive:true});
  let frame=0;scene.onBeforeRenderObservable.add(()=>{if(reduced||document.hidden)return;const t=performance.now()*.00032;reactor.rotation.y=t*.42;reactor.rotation.x=Math.sin(t)*.06;knot.rotation.z=-t*.75;ringA.rotation.z=t*.22;ringB.rotation.y=t*.18;drones.forEach(({pivot,drone,phase})=>{pivot.rotation.y=t*.38+phase;drone.rotation.x=t+phase;drone.rotation.z=t*.7;});if(!lowPower)stars.forEach(({mesh,phase})=>{mesh.position.y+=Math.sin(t*2+phase)*.0005;});pylons.forEach((p,i)=>{p.scaling.y=.85+(Math.sin(t*2+i)+1)*.1;});});
  const render=()=>{if(!document.hidden){scene.render();frame++;}};
  engine.runRenderLoop(render);
  const visibility=()=>{if(document.hidden)engine.stopRenderLoop(render);else engine.runRenderLoop(render);};
  document.addEventListener("visibilitychange",visibility);
- const dispose=()=>{observer.disconnect();window.removeEventListener("resize",resize);document.removeEventListener("visibilitychange",visibility);engine.stopRenderLoop();scene.dispose();engine.dispose();};
+ const dispose=()=>{observer?.disconnect();window.removeEventListener("resize",resize);document.removeEventListener("visibilitychange",visibility);engine.stopRenderLoop();scene.dispose();engine.dispose();};
  activeDispose=dispose;return dispose;
 }
