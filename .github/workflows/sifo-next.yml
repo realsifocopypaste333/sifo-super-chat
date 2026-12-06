@@ -25,9 +25,12 @@ jobs:
         with:
           python-version: "3.12"
       - name: Install Django for API contract tests
-        run: python -m pip install "Django>=4.2,<7"
+        run: python -m pip install "Django>=4.2,<7" PyYAML
       - name: Compile isolated backend
         run: python -m compileall -q rebuild/backend/sifo_next rebuild/backend/sifo_next_project
+      - name: Validate rootful Podman Compose YAML
+        run: |
+          python -c 'import yaml; data=yaml.safe_load(open("rebuild/podman-compose.yml")); assert "sifo-next" in data["services"]'
       - name: Check installer and helper shell syntax
         run: |
           bash -n rebuild/install.sh
