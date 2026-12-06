@@ -1,11 +1,11 @@
 # SIFO Super Chat — Release & Verification Checklist
 
-This checklist is the release gate for the `ultimate-foundation` branch. A green source CI is necessary but does not prove that a target Debian host, GPU, audio devices, or external provider works.
+This checklist is the release gate for a release-candidate branch targeting `master`. A green source CI is necessary but does not prove that a target Debian host, GPU, audio devices, or external provider works.
 
 ## 1. Repository integrity
 
-- [ ] Confirm all work is on `ultimate-foundation`.
-- [ ] Confirm protected `master` has not been modified.
+- [ ] Confirm the release candidate is based on the latest `master`.
+- [ ] Confirm the release diff contains only reviewed changes and `master` is updated only through an approved merge.
 - [ ] Review the branch diff and commit history.
 - [ ] Check for secrets, local databases, model weights, logs and generated uploads in the diff.
 - [ ] Confirm license and third-party notices for added dependencies/assets.
@@ -79,7 +79,7 @@ Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Py
 - [ ] SQLite integrity, orchestrator check/sync, Git vault snapshot and restore.
 - [ ] TTS/STT with real audio hardware and downloaded models.
 - [ ] GPU inference validated from Ollama/runtime logs; Vulkan preflight alone is not proof of GPU inference.
-- [ ] CPU fallback tested.
+- [ ] A host without a supported physical Vulkan GPU is rejected by the strict installer; no silent CPU inference fallback is accepted.
 
 ## 6. Security and privacy
 

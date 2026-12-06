@@ -16,7 +16,7 @@ npm install
 npm run build
 ```
 
-The normal `install.sh` flow installs Node.js/npm, builds the React/Three.js frontend, and launches the Node server on port 7779. Node starts the Django/Gunicorn backend privately on 127.0.0.1:7780; users continue to access SIFO at the same URL and port. Restart using `sudo systemctl restart sifo-super-chat`.
+The normal `install.sh` flow targets Debian/Ubuntu with APT, installs Node.js/npm, builds the React/Three.js frontend, and launches the Node server on port 7779. The build attempts to cache the 100-font catalog from Google Fonts; a first-time build without internet uses system-font fallbacks unless the WOFF2 assets are already cached. Node starts the Django/Gunicorn backend privately on 127.0.0.1:7780; users continue to access SIFO at the same URL and port. Restart using `sudo systemctl restart sifo-super-chat`.
 
 ## Local AI Service Control Center
 
@@ -152,13 +152,13 @@ SIFO Super Chat is a **local-first AI platform** that runs on your own GNU/Linux
 - a **GNU/Linux terminal** inside the web UI,
 - versioned **file management**, and a **self-evolving mind map** of everything it learns.
 
-Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed in **SQLite**. This does not mean every chat transcript is retained: chat history currently lives in browser memory for the active page session.
+Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed in **SQLite**. Chat history is persisted in SQLite per authenticated user; deleting a conversation removes only its chat session and messages, not Knowledge Base records, embeddings, mind maps, files or Git vault data.
 
 ## 2. Features / Fitur
 
 | Area | Capabilities |
 |------|--------------|
-| 💬 Chat | Multi-provider (Ollama, LiteLLM proxy, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, one custom OpenAI-compatible endpoint), in-page multi-turn context, automatic web search tool, self-learning to SQLite+Git |
+| 💬 Chat | Multi-provider (Ollama, LiteLLM proxy, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, multiple named Custom AI profiles (one active at a time)), in-page multi-turn context, automatic web search tool, self-learning to SQLite+Git |
 | 🤝 Debat AI | 2–N models debate in rounds, live progress, transcript → Git, synthesis → memory + Mind Map |
 | 🎧 Voice | Offline-capable STT/TTS when local model assets are installed; karaoke speech highlighting |
 | 🧩 Skills | 4 skill types (shell/python/prompt/pipeline), Git-versioned JSON files, run history in SQLite, example skills |
@@ -166,7 +166,11 @@ Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed 
 | 📁 Files | File picker upload, text preview and download, up to 200 MB default, auto Git commit |
 | 🗺️ Mind Map | Knowledge concepts and relation data; current page renders a concept list and relation count (spatial graph UI is pending) |
 | 🎨 UI | Responsive sidebar workspace, **dark/light theme**, accent colors, compact/comfortable density, sidebar layout and reduced-motion preferences; UI copy is primarily Indonesian |
-| ⚙️ Ops | One-command installer for all major distros, systemd services, Ollama override tuned for low-RAM iGPU machines |
+| ⚙️ Ops | Interactive APT-based installer for Debian/Ubuntu, systemd services, and strict Vulkan/iGPU configuration |
+
+## Legacy standalone prototype
+
+The repository-root `index.html` is an older standalone demonstration, not the production UI served by `install.sh`. It loads Tailwind from a CDN and calls external provider APIs directly, so it is not suitable for offline deployment. The production application uses the React/Vite build under `frontend/` and the authenticated Django API.
 
 ## 3. Architecture / Arsitektur
 
@@ -205,14 +209,14 @@ Ollama :11434                LiteLLM :4000 (optional)
 - **Python 3.10+**, **Git**, **curl** (installer installs these)
 - **Ollama** (installer installs it) — for local LLMs and the `nomic-embed-text` embedding model
 - RAM: ≥ 4 GB works with the recommended 1–2 GB models; disk: ~3 GB for voice models + DB, plus your LLMs
-- **Optional**: a GPU/iGPU (Ollama override enables Vulkan) — CPU-only works fine
+- **Required for the strict installer**: a physical Vulkan-capable GPU/iGPU with working Mesa/Vulkan drivers; CPU-only mode is deliberately rejected by the installer and chat inference guard
 - **Optional API keys** for cloud brains (OpenAI/Anthropic/Gemini/Groq/DeepSeek/OpenRouter/Mistral/Together) — the system is fully usable with Ollama only
 - A modern browser (Chrome/Firefox/Edge). Mic access requires `localhost` or HTTPS — `127.0.0.1` is fine.
 
 ## 5. Quick install (automatic) / Instalasi cepat (otomatis)
 
 ```bash
-git clone --branch ultimate-foundation --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
+git clone --branch master --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
 cd sifo-super-chat
 sudo bash install.sh
 ```
@@ -299,7 +303,7 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 
 The current workspace has ten destinations in the sidebar:
 
-1. **Chat AI** — send text or one file with a request; conversation context is held in browser memory for the current page session. It is not a saved per-user conversation archive yet. Voice dictation uses the browser microphone and the configured STT service; answer playback can use karaoke TTS.
+1. **Chat AI** — send text or one file with a request; the current page keeps recent turn context in browser memory, while conversation sessions and messages are also persisted in SQLite per authenticated user. Voice dictation uses the browser microphone and the configured STT service; answer playback can use karaoke TTS.
 2. **Overview** — shows knowledge counters, active provider and recent Git activity.
 3. **Mind Map** — currently presents a list of returned concepts and relation counts; a spatial interactive graph is not yet implemented in this page.
 4. **Debat Multi-AI** — choose at least two available models, set rounds, watch progress and open archived transcripts.
@@ -308,9 +312,9 @@ The current workspace has ten destinations in the sidebar:
 7. **Terminal** — staff-only command surface, governed by CLI_MODE; keep it restricted.
 8. **Ollama Model Center** — inspect, pull, choose and delete local Ollama models (privileged actions are staff-only).
 9. **Voice Studio** — check voice service status and generate/play TTS audio.
-10. **Pengaturan** — UI Customizer, one custom OpenAI-compatible endpoint (staff only) and Django Admin link.
+10. **Pengaturan** — UI Customizer, multiple saved Custom AI API profiles (staff only; one active provider at a time) and Django Admin link.
 
-The top bar language control selects **voice/dictation language (ID/EN)**, not interface translation. Use the UI Customizer for dark/light theme, accent color, density, sidebar layout and reduced motion. **Advanced Layout & Visibility** lets you hide/show individual buttons, input fields, panels, cards and navigation items, with search and a show-all action. **Layout Studio** adds drag-and-drop reordering of panels, corner resizing, per-page layout persistence, named layout presets (save/apply/delete), and page reset. Layouts and presets are stored locally in the current browser, not in the user account. Enable **Edit layout** in the UI Customizer to move panels; drag a panel's lower-right corner to resize it.
+The top bar language control switches the **interface language (ID/EN)** using the UI translation dictionary. TTS voice language and STT recognition language remain separate settings. Use the UI Customizer for dark/light theme, accent color, density, sidebar layout and reduced motion. **Advanced Layout & Visibility** lets you hide/show individual buttons, input fields, panels, cards and navigation items, with search and a show-all action. **Layout Studio** adds drag-and-drop reordering of panels, corner resizing, per-page layout persistence, named layout presets (save/apply/delete), and page reset. Layouts and presets are stored locally in the current browser, not in the user account. Enable **Edit layout** in the UI Customizer to move panels; drag a panel's lower-right corner to resize it.
 
 The main chat also includes a collapsible full-width workspace, new-chat action, estimated prompt/output token meter, editable subtitle/caption text and audio transport controls for start, pause, stop, volume, voice speed and subtitle speed. Token figures are estimates based on text length, not exact provider billing/tokenizer usage.
 ## 9. Voice: STT, TTS, Karaoke / Suara
@@ -377,7 +381,7 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 
 ## 14. Ollama & LiteLLM services / Layanan
 
-All shipped Ollama profiles (`sifo-default` and `sifo-laptop-4gb`) require Vulkan. The installer writes the complete configuration to `/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf`, a final-priority drop-in intended to override earlier systemd settings that disable Vulkan. It sets `OLLAMA_VULKAN=1`, removes any forced `OLLAMA_LLM_LIBRARY` CPU/vendor override with `UnsetEnvironment=OLLAMA_LLM_LIBRARY`, keeps the Vulkan device list unfiltered, and applies the full Ollama runtime and memory settings listed in the profiles. The system tool also uses this final-priority file and automatically replaces it if it would disable Vulkan. Existing Ollama runtime is never downloaded, updated, or reinstalled unless the setup prompt is explicitly answered yes (or `--reinstall-ollama` is supplied). `--reinstall-all` applies only to SIFO and does not reinstall Ollama. Previous configuration is backed up.
+All shipped Ollama profiles (`sifo-default` and `sifo-laptop-4gb`) require Vulkan. The installer writes the complete configuration to `/etc/systemd/system/ollama.service.d/zzzzzzzz-sifo-vulkan.conf`, a final-priority drop-in intended to override earlier systemd settings that disable Vulkan. It binds the Ollama API to `127.0.0.1:11434`, clears inherited wildcard CORS with `UnsetEnvironment=OLLAMA_ORIGINS`, sets `OLLAMA_VULKAN=1` and `OLLAMA_IGPU_ENABLE=1`, removes any forced `OLLAMA_LLM_LIBRARY` CPU/vendor override, leaves `GGML_VK_VISIBLE_DEVICES` empty so all Vulkan adapters are visible, and applies the profile-specific runtime and memory settings. The system tool also uses this final-priority file and automatically replaces it if it would disable Vulkan. Existing Ollama runtime is never downloaded, updated, or reinstalled unless the setup prompt is explicitly answered yes (or `--reinstall-ollama` is supplied). `--reinstall-all` applies only to SIFO and does not reinstall Ollama. Previous configuration is backed up.
 
 `deploy/litellm_config.yaml` defines the aliases `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` with a **full sequential failover chain** between them.
 
@@ -436,8 +440,8 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 
 | Profile / Profil | Who is it for / Untuk siapa |
 |---|---|
-| `sifo-laptop-4gb` | 4 GB RAM laptop with VULKAN iGPU: VULKAN=1, flash-attention, context 262144, systemd memory guards (MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500), 7 LiteLLM models + full failover chain. / Laptop RAM 4 GB dengan iGPU VULKAN: VULKAN=1, flash-attention, context 262144, guard memori systemd, 7 model LiteLLM + rantai failover penuh. |
-| `sifo-default` | Generic GPU or CPU-only: no VULKAN/memory guards, context 32768, same LiteLLM models. / GPU umum atau hanya CPU: tanpa VULKAN/guard memori, context 32768, model LiteLLM sama. |
+| `sifo-laptop-4gb` | 4 GB RAM laptop: Vulkan + iGPU enabled, 4096 context, 5-minute model keep-alive, MemoryHigh 2800M / MemoryMax 3500M / SwapMax 4096M. / Laptop RAM 4 GB: Vulkan + iGPU aktif, context 4096, model keep-alive 5 menit, batas memori konservatif. |
+| `sifo-default` | General Vulkan profile: all visible Vulkan adapters including iGPU, context 262144, Flash Attention, q4_0 KV cache and MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M. / Profil Vulkan umum: semua perangkat Vulkan yang terlihat termasuk iGPU, context 262144, Flash Attention, KV cache q4_0 dan batas memori systemd. |
 
 **EN** — `install.sh` uses the same tool: it first checks your existing configuration, asks `SAFE` (default) vs `PROFILE`, and always backs up before writing. Backups live in `backup/<timestamp>/` with a `manifest.json` (paths + SHA-256), so you can verify and restore exactly.
 **ID** — `install.sh` memakai alat yang sama: dia cek dulu konfigurasi yang sudah ada, menanyakan `AMAN` (default) vs `PROFIL`, dan selalu backup sebelum menulis. Backup tersimpan di `backup/<timestamp>/` lengkap dengan `manifest.json` (jalur + SHA-256), jadi kamu bisa memverifikasi dan mengembalikannya persis.
@@ -520,7 +524,7 @@ File inti: `services.py` (chat + memori + belajar), `providers.py` (router LLM),
 ## 5. Instalasi cepat (otomatis)
 
 ```bash
-git clone --branch ultimate-foundation --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
+git clone --branch master --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
 cd sifo-super-chat
 sudo bash install.sh
 ```
@@ -651,7 +655,7 @@ Pilih berkas untuk mengunggah hingga `MAX_UPLOAD_MB` (default 200 MB). UI saat i
 
 ## 14. Layanan Ollama & LiteLLM
 
-Perintah `sistem_tool.py terapkan` menggunakan `/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf` sebagai drop-in prioritas terakhir. Jika file tersebut berisi `OLLAMA_VULKAN` selain `1`, tool otomatis mencadangkan lalu memperbaikinya. Installer juga menulis drop-in yang sama agar pengaturan systemd lama tidak mematikan Vulkan.
+Perintah `sistem_tool.py terapkan` menggunakan `/etc/systemd/system/ollama.service.d/zzzzzzzz-sifo-vulkan.conf` sebagai drop-in prioritas terakhir. Jika file tersebut berisi `OLLAMA_VULKAN` selain `1`, tool otomatis mencadangkan lalu memperbaikinya. Installer juga menulis drop-in yang sama agar pengaturan systemd lama tidak mematikan Vulkan.
 
 `deploy/litellm_config.yaml` mendefinisikan alias `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` dengan **rantai failover berurutan penuh** di antara mereka.
 
@@ -694,8 +698,8 @@ Mode terapkan / apply:
 - `interaktif` — ditanya per komponen: `[1] pertahankan yang ada` / `[2] samakan dengan profil`.
 
 Profil:
-- `sifo-laptop-4gb` — laptop + iGPU Vulkan: `OLLAMA_VULKAN=1`, Flash Attention, context 262144, q4_0 KV cache, dan batas memori systemd.
-- `sifo-default` — profil umum; juga wajib Vulkan dengan pengaturan runtime yang sama. Tidak ada profil CPU-only.
+- `sifo-laptop-4gb` — laptop RAM 4 GB + iGPU Vulkan: `OLLAMA_VULKAN=1`, iGPU diaktifkan, semua perangkat Vulkan terlihat, context 4096, keep-alive 5 menit, q4_0 KV cache, `MemoryHigh=2800M`, `MemoryMax=3500M`, dan `MemorySwapMax=4096M`.
+- `sifo-default` — profil Vulkan umum untuk sistem dengan memori lebih besar: context 262144, Flash Attention, q4_0 KV cache, `MemoryHigh=3300M`, `MemoryMax=6500M`, dan `MemorySwapMax=6144M`. Kedua profil wajib Vulkan; tidak ada profil CPU-only.
 
 `sistem_tool.py` tetap tersedia untuk pemeriksaan, backup, restore, dan penerapan profil secara manual. Semua jalur penerapan profil memakai drop-in Vulkan prioritas terakhir; mode aman tidak boleh mempertahankan nilai `OLLAMA_VULKAN=0`.
 
@@ -767,7 +771,7 @@ sudo bash uninstall.sh --yes --purge  # non-interaktif; backup penuh lalu hapus 
 ---
 ## 20. Menambahkan AI API lain dari Web UI
 
-Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). Hanya **satu endpoint custom aktif** yang dapat dikonfigurasi saat ini; katalog multi-endpoint, pengeditan/hapus banyak koneksi, dan fallback lintas custom provider belum tersedia. SIFO mendukung endpoint **OpenAI Chat Completions-compatible**, sehingga dapat dipakai dengan layanan seperti vLLM, LM Studio, llama.cpp server, LocalAI, gateway internal, dan layanan hosted yang menyediakan format API tersebut.
+Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). Manager Custom AI dapat menyimpan beberapa profil endpoint (maksimum 100) dan mengaktifkan satu profil pada satu waktu. Profil dapat ditambahkan, diaktifkan, dan dihapus; edit inline dan failover otomatis lintas profil belum tersedia. SIFO mendukung endpoint **OpenAI Chat Completions-compatible**, sehingga dapat dipakai dengan layanan seperti vLLM, LM Studio, llama.cpp server, LocalAI, gateway internal, dan layanan hosted yang menyediakan format API tersebut.
 
 1. Isi nama layanan untuk label di UI.
 2. Masukkan Base URL, misalnya `https://api.example.com/v1` atau `http://127.0.0.1:1234/v1`.

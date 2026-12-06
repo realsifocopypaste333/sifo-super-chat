@@ -27,7 +27,7 @@ User and staff roles are different. Staff-only controls are hidden or disabled f
 | Terminal | Staff-only terminal surface governed by server-side `CLI_MODE`; keep `restricted` |
 | Ollama Model Center | Ollama health/model list, model details, pull, select and delete; privileged actions require staff |
 | Voice Studio | Voice-service status and standalone TTS generation/playback |
-| Pengaturan | UI preferences, one custom OpenAI-compatible endpoint and Django Admin link |
+| Pengaturan | UI preferences, multiple named Custom AI profiles (one active at a time) and Django Admin link |
 
 ## 3. Chat
 
@@ -51,7 +51,7 @@ To configure one additional compatible endpoint, open **Pengaturan → Hubungkan
 4. Enter an API key if required.
 5. Save and activate, then use **Tes koneksi**.
 
-Only one custom endpoint can be saved at a time. The endpoint must support OpenAI Chat Completions at `POST /chat/completions`. Public endpoints require HTTPS; HTTP is allowed only for localhost/private IPs. The API key is stored server-side in `.env` with permission `0600`; it is not encrypted at rest and is never returned by the configuration GET endpoint. See [Provider Configuration](docs/PROVIDER-CONFIGURATION.md).
+Up to 100 named Custom AI endpoint profiles can be saved; one profile is active at a time. Profiles can be added, activated and deleted. Each endpoint must support OpenAI Chat Completions at `POST /chat/completions`. Public endpoints require HTTPS; HTTP is allowed only for localhost/private IPs. The API key is stored server-side in `.env` with permission `0600`; it is not encrypted at rest and is never returned by the configuration GET endpoint. See [Provider Configuration](docs/PROVIDER-CONFIGURATION.md).
 
 ## 5. Debat Multi-AI
 

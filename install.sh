@@ -292,7 +292,7 @@ case "$OLLAMA_ACTION" in
     fi
     # Install the official standard Linux AMD64 archive as published.
     # The archive may include CPU runner files; they are not selected because
-    # OLLAMA_LLM_LIBRARY=vulkan is forced in the systemd drop-in below.
+    # the exact user-approved Vulkan profile is written in the systemd drop-in below.
     # Keep the upstream filename unchanged and never fetch ROCm or MLX archives.
     $SUDO tar --zstd -tf "$OLLAMA_ARCHIVE" > "$OLLAMA_TMP/archive.list"
     if ! grep -Eq '(^|/)bin/ollama$' "$OLLAMA_TMP/archive.list"; then
@@ -432,43 +432,43 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
       $SUDO rm -f "$OLD_OLLAMA_DROPIN"
     fi
   done
-  # Use the complete, explicit SIFO Vulkan service profile.
-  # SupplementaryGroups grants access to DRM devices without mutating the account.
-  GPU_GROUPS=""
-  for GPU_GROUP in render video; do
-    if getent group "$GPU_GROUP" >/dev/null 2>&1; then
-      GPU_GROUPS="${GPU_GROUPS:+$GPU_GROUPS }$GPU_GROUP"
-    fi
-  done
-  GPU_GROUP_DIRECTIVE=""
-  if [ -n "$GPU_GROUPS" ]; then
-    GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"
-  fi
+  # Apply the exact Ollama Vulkan systemd profile supplied by the user.
   printf '%s\n' \
-    '# Managed by SIFO: proven Vulkan Ollama service configuration' \
     '[Service]' \
-    "$GPU_GROUP_DIRECTIVE" \
-    'ExecStart=' \
-    'ExecStart=/usr/local/bin/ollama serve' \
+    'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
+    'Environment="OLLAMA_ORIGINS=*"' \
     'Environment="OLLAMA_VULKAN=1"' \
-    'Environment="OLLAMA_LLM_LIBRARY=vulkan"' \
-    'Environment="GGML_VK_VISIBLE_DEVICES=0"' \
+    'Environment="OLLAMA_IGPU_ENABLE=1"' \
+    'Environment="OLLAMA_FLASH_ATTENTION=1"' \
+    'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"' \
+    'Environment="OLLAMA_CONTEXT_LENGTH=262144"' \
+    'Environment="OLLAMA_MAX_LOADED_MODELS=1"' \
+    'Environment="OLLAMA_NUM_PARALLEL=1"' \
+    'Environment="OLLAMA_GPU_OVERHEAD=0"' \
+    'Environment="OLLAMA_KEEP_ALIVE=-1"' \
+    'Environment="OLLAMA_LOAD_TIMEOUT=5m"' \
+    '' \
+    '# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)' \
+    'MemoryHigh=3300M' \
+    'MemoryMax=6500M' \
+    'MemorySwapMax=6144M' \
+    'OOMScoreAdjust=500' \
     | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
-  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_LLM_LIBRARY=vulkan'; then
-    error "OLLAMA_LLM_LIBRARY=vulkan tidak aktif pada layanan Ollama; instalasi dihentikan." "OLLAMA_LLM_LIBRARY=vulkan is not active in the Ollama service; installation is aborted."
-    exit 1
-  fi
-  if ! $SUDO systemctl show ollama.service -p ExecStart --value | grep -Fq '/usr/local/bin/ollama serve'; then
-    error "Layanan Ollama tidak memakai /usr/local/bin/ollama serve." "Ollama service is not using /usr/local/bin/ollama serve."
-    exit 1
-  fi
-  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'GGML_VK_VISIBLE_DEVICES=0'; then
-    error "GGML_VK_VISIBLE_DEVICES=0 tidak aktif pada layanan Ollama." "GGML_VK_VISIBLE_DEVICES=0 is not active in the Ollama service."
-    exit 1
-  fi
+  for required in "OLLAMA_HOST=0.0.0.0:11434" "OLLAMA_ORIGINS=*" "OLLAMA_VULKAN=1" "OLLAMA_IGPU_ENABLE=1" "OLLAMA_FLASH_ATTENTION=1" "OLLAMA_KV_CACHE_TYPE=q4_0" "OLLAMA_CONTEXT_LENGTH=262144" "OLLAMA_MAX_LOADED_MODELS=1" "OLLAMA_NUM_PARALLEL=1" "OLLAMA_GPU_OVERHEAD=0" "OLLAMA_KEEP_ALIVE=-1" "OLLAMA_LOAD_TIMEOUT=5m"; do
+    if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq -- "$required"; then
+      error "Konfigurasi Ollama tidak sesuai profil Vulkan SIFO: %s" "Ollama configuration does not match the SIFO Vulkan profile: %s" "$required"
+      exit 1
+    fi
+  done
+  for required in "MemoryHigh=3300M" "MemoryMax=6500M" "MemorySwapMax=6144M" "OOMScoreAdjust=500"; do
+    if ! $SUDO grep -Fqx "$required" "$OLLAMA_BACKEND_DROPIN"; then
+      error "Batas memori systemd tidak sesuai profil Vulkan SIFO: %s" "Systemd memory limit does not match the SIFO Vulkan profile: %s" "$required"
+      exit 1
+    fi
+  done
   success "Ollama memakai /usr/local/bin/ollama, llama-server, dan Vulkan dipaksa." "Ollama uses /usr/local/bin/ollama, llama-server, and forced Vulkan."
 else
   error "Layanan systemd Ollama tidak ditemukan. Mode Vulkan ketat tidak dapat diterapkan." "The Ollama systemd service was not detected. Strict Vulkan mode cannot be applied."
@@ -702,6 +702,7 @@ $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 Description=SIFO Super Chat AI
 After=network.target ollama.service sifo-litellm.service
 Requires=ollama.service
+PropagatesStopTo=sifo-litellm.service litellm.service ollama.service
 
 [Service]
 Type=simple

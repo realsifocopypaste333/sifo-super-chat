@@ -13,4 +13,5 @@ class ProfileNetworkSecurityTests(unittest.TestCase):
                 profile = json.loads((ROOT / "profiles" / name).read_text(encoding="utf-8"))
                 override = profile["systemd_override"]
                 self.assertIn('Environment="OLLAMA_HOST=127.0.0.1:11434"', override)
+                self.assertIn("UnsetEnvironment=OLLAMA_ORIGINS", override)
                 self.assertFalse(any("OLLAMA_ORIGINS=*" in line for line in override))

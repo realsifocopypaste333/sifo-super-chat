@@ -38,7 +38,7 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 - Python source compilation.
 
 The GitHub Actions workflow runs these checks on pushes, pull requests, and
-manual dispatches. The inline UI JavaScript has also been syntax-checked separately after replacing Django template placeholders; that check is not currently part of CI. See the Actions tab for the commit-specific result.
+manual dispatches. The current frontend build workflow, when triggered by frontend changes, also validates the production Vite build. The inline UI JavaScript is syntax-checked in CI after replacing Django template placeholders. See the Actions tab for the commit-specific result.
 
 ## Runtime checks still required on Debian
 
@@ -54,7 +54,7 @@ model files. On the target Debian machine, additionally verify:
 5. Confirm Ollama logs and runtime process information for the actual
    inference backend. `vulkaninfo` detecting a Mesa driver alone is not proof
    that Ollama used Vulkan.
-6. Test CPU fallback on a machine without a supported Mesa Vulkan driver.
+6. Verify that a machine without a physical supported Vulkan GPU is rejected by the strict installer and that chat never silently falls back to CPU inference.
 7. Exercise TTS, STT, file upload/download, backup/restore, and service control.
 8. Verify that remote API requests are denied unless the caller is an
    authenticated Django staff user, and that loopback UI requests work.

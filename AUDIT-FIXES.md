@@ -100,7 +100,7 @@ python manage.py sifo_orchestrator status
 - Rewrote `HELP.md` to describe the actual Django workspace, current navigation and current control behavior rather than prototype-only controls.
 - Added `docs/UI-UX-GUIDE.md` with the current design system, navigation, keyboard behavior, accessibility baseline and explicitly unfinished UX milestones.
 - Added `docs/PROVIDER-CONFIGURATION.md`, `docs/RELEASE-CHECKLIST.md` and an Nginx HTTPS example.
-- Corrected README claims: the ID/EN selector controls voice language, not UI translation; chat history is page-session memory rather than a saved per-user archive; the current Mind Map page is a concept list rather than a spatial graph; skills page is browse/run, not a full visual editor; file page does not expose drag-and-drop or delete controls; only one custom endpoint can be configured.
+- Corrected README claims: the ID/EN selector translates the interface, while voice/dictation language is configured separately; chat history is persisted per authenticated user in SQLite; the current Mind Map page is a concept list rather than a spatial graph; skills page is browse/run, not a full visual editor; file page does not expose drag-and-drop or delete controls; multiple named Custom AI profiles can be saved, with one active at a time.
 - Fixed custom provider `.env` serialization to write actual newline-separated entries and strengthened the regression test to reject literal backslash-n serialization.
 - Added optional secure session/CSRF cookie settings for a trusted HTTPS reverse proxy. The proxy must overwrite `X-Forwarded-Proto`; documented `SIFO_HTTPS_COOKIES`, `SIFO_TRUST_PROXY_HTTPS`, CSRF origin configuration and Nginx sample.
 - Changed both shipped Ollama profiles to bind `127.0.0.1:11434` and removed wildcard `OLLAMA_ORIGINS=*`. Changed the client default to explicit IPv4 loopback. Added profile regression tests.
@@ -108,3 +108,41 @@ python manage.py sifo_orchestrator status
 - Improved UI accessibility: navigation control semantics, current-page announcement, Escape close for mobile navigation, and keyboard focus containment in the customizer.
 - Static audit on the current UI: 88 unique HTML IDs with no duplicates; 76 static JavaScript ID references with no missing targets; JavaScript syntax PASS after Django placeholder substitution; 39 URL patterns resolve to defined views; 27 literal UI API paths match registered routes.
 - README relative-link check: PASS. These static checks do not replace browser end-to-end, screen-reader, Debian host, provider and security tests.
+
+
+## Comprehensive repository audit — 2026-12-06
+
+### Remediations in the audit branch
+
+- Corrected standalone unit-test initialization and replaced obsolete installer assertions with checks for the current installer contract.
+- Added regression coverage for Django secret-key persistence, explicit host allowlists, systemd override repair, and tracked SQLite runtime artifacts.
+- Made Django honor `DJANGO_ALLOWED_HOSTS`; wildcard DHCP mode is still bounded by `LanHostValidationMiddleware`.
+- Added a persistent `.secret_key` fallback for manual development installs, stored with mode `0600`.
+- Aligned installer, shipped profiles, system tool and uninstaller on the same final-priority Ollama drop-in path.
+- Bound Ollama to loopback, removed inherited wildcard origins, enabled Vulkan and iGPU selection, and left the Vulkan device filter empty so Ollama can see all available Vulkan adapters.
+- Tuned the 4 GB laptop profile to 4096 context, five-minute model keep-alive and conservative systemd memory/swap limits.
+- Added stop propagation from the SIFO web service to its AI runtime units.
+- Removed tracked transient SQLite WAL/SHM files and added source-repository ignore rules for future runtime database and full-backup artifacts.
+- Expanded frontend production-build CI to run on all branch pushes and pull requests.
+- Reconciled README, Help, Security, UI/UX, provider, release and orchestrator documentation with current behavior.
+
+### Verified source-level scope
+
+- Repository tree and tracked runtime-artifact scan.
+- All Markdown relative links (no broken relative links found).
+- API route/view references and frontend DOM/API static checks.
+- GitHub Actions is configured to run shell syntax, Python compilation, Django checks/tests, standalone unit tests and the production frontend build. The baseline exposed 11 failed tests and 2 errors; the corrected final-head CI run must pass before merge.
+- Ollama Vulkan configuration cross-checked across the installer, shipped profiles, system tool, manual service control and regression tests.
+
+### Release checks that still require a real target machine or maintainer decision
+
+- Physical Ollama inference on the target Debian Testing machine with its actual Vulkan ICDs, iGPU/dGPU ordering, VRAM and models. CI cannot prove real GPU residency.
+- Browser end-to-end, keyboard/screen-reader, responsive layout and audio hardware testing.
+- A verified full `brain.sqlite3.7z` recovery snapshot in the user's local core-brain vault. The GitHub source tree does not ship a live database or full recovery archive; the tracked `knowledge_dump.sql` is a legacy partial export and is not a supported full restore source.
+- Reproducible dependency locking is not complete: Python requirements are version ranges and the frontend package-lock is not yet committed. The ignore rule was removed so a lockfile can be added.
+- The executable application source still has no explicit source-code license. `LICENSE.md` covers documentation/UI text; the maintainer must choose a source-code license before describing the entire repository as FLOSS.
+- The repository-root `index.html` remains a legacy standalone demo using Tailwind CDN; it is not used by the production installer. First-time local font caching also attempts Google Fonts; runtime font assets are offline only after successfully cached.
+- The LAN deployment remains a trusted shared workspace, not a tenant-isolated service. Files, knowledge and provider/model configuration are shared across authenticated users.
+- No complete SBOM, pinned transitive dependency lock, automated dependency vulnerability gate or browser E2E suite is currently committed.
+
+Do not merge this audit branch until the final-head CI matrix is green. Do not mark the release production-ready until the target-host checks, backup verification, dependency/license decisions and final commit-specific CI are complete.
