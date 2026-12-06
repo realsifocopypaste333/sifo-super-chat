@@ -221,12 +221,16 @@ function App(){
   const grouped=useMemo(()=>["CORE","AI TOOLS","WORKSPACE","SYSTEM"].map(group=>({group,items:available.filter(n=>n.group===group)})).filter(g=>g.items.length),[available]);
   const injectLegacy=useCallback(()=>{
     const doc=frame.current?.contentDocument;if(!doc)return;
+    // The React shell owns the only visible navigation and resize control.
+    // Remove the legacy iframe resizer (including its already-bound handlers)
+    // so the old and new sidebars can never compete for pointer events.
+    doc.getElementById("sidebar-resizer")?.remove();
     translateDocument(doc,prefs.language||"id");
     const css=doc.createElement("style");css.id="sifo-neural-skin";
     css.textContent=offlineTtsFontCss+`
       :root{--bg:${prefs.themeBg||"#080b16"}!important;--surface:${prefs.themeSurface||"#0c1323"}!important;--surface-2:${prefs.themeSurface2||"#101b2f"}!important;--surface-3:${prefs.themeSurface3||"#1b3150"}!important;--text:${prefs.themeText||"#eafaff"}!important;--muted:${prefs.themeMuted||"#8ba5bd"}!important;--line:${prefs.themeLine||"#00e5ff"}!important;--accent:${prefs.accent}!important;--accent-2:${prefs.secondary}!important;--radius:16px!important;--shadow:0 15px 48px #0009,0 0 24px color-mix(in srgb,${prefs.accent} 9%,transparent)!important;color-scheme:${prefs.themeMode||"dark"}!important}
       html,body{background:transparent!important;color:${prefs.themeText||"#eafaff"}!important;font-size:${prefs.font}px!important}.bubble{font-size:${prefs.font}px!important}body{overflow:auto!important;font-family:Inter,ui-sans-serif,system-ui!important}
-      .topbar,.sidebar{display:none!important}.app{display:block!important;height:100dvh!important;min-height:0!important;background:transparent!important}
+      .topbar,.sidebar,#sidebar-resizer{display:none!important;pointer-events:none!important}.app{display:block!important;height:100dvh!important;min-height:0!important;background:transparent!important}
       .workspace{display:block!important;width:100%!important;height:100dvh!important;overflow:auto!important;background:transparent!important}
       .page{padding:clamp(12px,2vw,26px)!important;scrollbar-color:${prefs.accent} #0a1425!important}
       .card,.model-card,.list-item,.composer,.bubble,.usage-strip,.subtitle-panel,.server-card{backdrop-filter:blur(${prefs.glass/10}px)!important;background:${prefs.themeSurface}!important;color:${prefs.themeText}!important;border-color:${prefs.themeLine}!important;box-shadow:0 0 24px color-mix(in srgb,${prefs.accent} 7%,transparent)!important}
