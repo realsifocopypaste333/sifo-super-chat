@@ -39,7 +39,7 @@ function shell(){
    <div class="nav-label">WORKSPACE</div><nav>${nav.map(([id,label,ico])=>`<button class="nav-item ${state.page===id?"active":""}" data-page="${id}"><i>${ico}</i><span>${label}</span></button>`).join("")}</nav>
    <div class="side-foot"><span class="pulse"></span> ISOLATED REBUILD <small>0.1</small></div>
   </aside>
-  <main class="main"><header class="topbar"><button class="icon-btn" id="toggle-nav" aria-label="Toggle sidebar">☰</button><div class="crumb">SIFO <span>/</span> ${nav.find(x=>x[0]===state.page)?.[1]}</div><div class="top-actions"><span class="privacy"><i></i> LOCAL-FIRST</span><button class="icon-btn" id="theme-toggle" title="Ganti tema">◐</button></div></header>
+  <main class="main"><header class="topbar"><button class="icon-btn" id="toggle-nav" aria-label="Toggle sidebar">☰</button><div class="crumb">SIFO <span>/</span> ${nav.find(x=>x[0]===state.page)?.[1]}</div><div class="top-actions"><span class="privacy"><i></i> LOCAL-FIRST</span><button class="icon-btn" id="theme-toggle" title="Ganti tema">◐</button><button class="icon-btn" id="logout" title="Keluar">↪</button></div></header>
    <div class="content"><div id="page-content"></div></div>
   </main><div id="toast" class="toast"></div></div>`;
 }
@@ -142,6 +142,13 @@ async function pollCollaborator(){if(!state.collabId)return;try{const d=await ap
 function bind(){
  $("#toggle-nav")?.addEventListener("click",()=>{state.sidebar=!state.sidebar;$(".shell").classList.toggle("collapsed",!state.sidebar);});
  $("#theme-toggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";render();});
+ $("#logout")?.addEventListener("click",async()=>{
+  try{
+   const response=await fetch("/accounts/logout/",{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":csrf(),"Accept":"text/html"}});
+   if(!response.ok)throw new Error("Logout gagal (HTTP "+response.status+").");
+   window.location.assign("/accounts/login/");
+  }catch(error){notify(error.message,"error");}
+ });
  $("#sidebar-toggle")?.addEventListener("click",()=>{$(".shell").classList.toggle("collapsed");});
  $("#theme-dark")?.addEventListener("click",()=>{state.theme="dark";render();});
  $("#theme-light")?.addEventListener("click",()=>{state.theme="light";render();});
