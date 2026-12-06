@@ -142,8 +142,6 @@ function bind(){
  $("#collab-form")?.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const participants=fd.getAll("participant").map(v=>{const [provider,...model]=v.split("::");return {provider,model:model.join("::")};});try{const d=await post("/collaborator/",{topic:fd.get("topic"),participants,rounds:Number(fd.get("rounds"))});state.collabId=d.session_id;notify("Sesi kolaborasi dimulai.");clearInterval(state.collabTimer);state.collabTimer=setInterval(pollCollaborator,1200);pollCollaborator();render();}catch(err){notify(err.message,"error");}});
  for(const [id,action] of [["collab-pause","pause"],["collab-resume","resume"],["collab-stop","stop"]])$("#"+id)?.addEventListener("click",async()=>{if(!state.collabId)return;try{await post("/collaborator/"+state.collabId+"/"+action+"/",{});pollCollaborator();}catch(e){notify(e.message,"error");}});
  $("#refresh-collab-sessions")?.addEventListener("click",loadCollaboratorSessions);
- document.querySelectorAll("[data-collab-open]").forEach(b=>b.addEventListener("click",()=>{state.collabId=b.dataset.collabOpen;render();pollCollaborator();}));
- document.querySelectorAll("[data-collab-resume]").forEach(b=>b.addEventListener("click",async()=>{try{state.collabId=b.dataset.collabResume;await post("/collaborator/"+state.collabId+"/resume/",{});render();clearInterval(state.collabTimer);state.collabTimer=setInterval(pollCollaborator,1200);pollCollaborator();}catch(e){notify(e.message,"error");}}));
  $("#pull-form")?.addEventListener("submit",async e=>{e.preventDefault();const model=new FormData(e.currentTarget).get("model");try{await post("/models/pull/",{model});notify("Download dimulai.");loadModels();}catch(err){notify(err.message,"error");}});
  $("#refresh-models")?.addEventListener("click",loadModels);
  $("#refresh-providers")?.addEventListener("click",async()=>{try{await loadProviders();loadProviderPanel();}catch(e){notify(e.message,"error");}});
@@ -156,12 +154,43 @@ function bind(){
  $("#knowledge-search")?.addEventListener("submit",async e=>{e.preventDefault();try{const d=await post("/knowledge/search/",{query:new FormData(e.currentTarget).get("query")});drawKnowledge(d.results);}catch(err){notify(err.message,"error");}});
  $("#skill-form")?.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post("/skills/save/",{name:f.get("name"),description:f.get("description"),prompt:f.get("prompt")});e.currentTarget.reset();loadSkills();notify("Skill disimpan.");}catch(err){notify(err.message,"error");}});
  $("#file-form")?.addEventListener("submit",async e=>{e.preventDefault();const f=new FormData(e.currentTarget);try{await post("/files/write/",{name:f.get("name"),content:f.get("content")});e.currentTarget.reset();loadFiles();notify("File disimpan.");}catch(err){notify(err.message,"error");}});
- document.querySelectorAll("[data-model-delete]").forEach(b=>b.addEventListener("click",async()=>{if(!confirm("Hapus model "+b.dataset.modelDelete+" dari Ollama?"))return;try{await post("/models/delete/",{model:b.dataset.modelDelete});loadModels();notify("Model dihapus.");}catch(e){notify(e.message,"error");}}));
- document.querySelectorAll("[data-model-show]").forEach(b=>b.addEventListener("click",async()=>{try{const d=await post("/models/show/",{model:b.dataset.modelShow});alert(pretty(d));}catch(e){notify(e.message,"error");}}));
- document.querySelectorAll("[data-knowledge-delete]").forEach(b=>b.addEventListener("click",async()=>{try{await post("/knowledge/"+b.dataset.knowledgeDelete+"/delete/",{});loadKnowledge();}catch(e){notify(e.message,"error");}}));
- document.querySelectorAll("[data-skill-delete]").forEach(b=>b.addEventListener("click",async()=>{try{await post("/skills/delete/",{name:b.dataset.skillDelete});loadSkills();}catch(e){notify(e.message,"error");}}));
- document.querySelectorAll("[data-file-delete]").forEach(b=>b.addEventListener("click",async()=>{try{await post("/files/delete/",{name:b.dataset.fileDelete});loadFiles();}catch(e){notify(e.message,"error");}}));
- document.querySelectorAll("[data-file-read]").forEach(b=>b.addEventListener("click",async()=>{try{const d=await post("/files/read/",{name:b.dataset.fileRead});alert(d.content);}catch(e){notify(e.message,"error");}}));
 }
-function start(){render();loadPage("chat");}
+function bindDelegated(){
+ document.addEventListener("click",async event=>{
+  const button=event.target.closest?.("button");
+  if(!button)return;
+  try{
+   if(button.dataset.modelDelete!==undefined){
+    const model=button.dataset.modelDelete;
+    if(!confirm("Hapus model "+model+" dari Ollama?"))return;
+    await post("/models/delete/",{model});loadModels();notify("Model dihapus.");return;
+   }
+   if(button.dataset.modelShow!==undefined){
+    const data=await post("/models/show/",{model:button.dataset.modelShow});alert(pretty(data));return;
+   }
+   if(button.dataset.knowledgeDelete!==undefined){
+    await post("/knowledge/"+button.dataset.knowledgeDelete+"/delete/",{});loadKnowledge();return;
+   }
+   if(button.dataset.skillDelete!==undefined){
+    await post("/skills/delete/",{name:button.dataset.skillDelete});loadSkills();return;
+   }
+   if(button.dataset.fileDelete!==undefined){
+    await post("/files/delete/",{name:button.dataset.fileDelete});loadFiles();return;
+   }
+   if(button.dataset.fileRead!==undefined){
+    const data=await post("/files/read/",{name:button.dataset.fileRead});alert(data.content);return;
+   }
+   if(button.dataset.collabOpen!==undefined){
+    state.collabId=button.dataset.collabOpen;render();pollCollaborator();return;
+   }
+   if(button.dataset.collabResume!==undefined){
+    state.collabId=button.dataset.collabResume;
+    await post("/collaborator/"+state.collabId+"/resume/",{});
+    render();clearInterval(state.collabTimer);
+    state.collabTimer=setInterval(pollCollaborator,1200);pollCollaborator();return;
+   }
+  }catch(error){notify(error.message,"error");}
+ });
+}
+function start(){bindDelegated();render();loadPage("chat");}
 document.addEventListener("DOMContentLoaded",start);
