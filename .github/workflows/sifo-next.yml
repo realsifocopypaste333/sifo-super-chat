@@ -33,6 +33,8 @@ jobs:
           bash -n rebuild/install.sh
           bash -n rebuild/tools/enable-ollama-vulkan.sh
           bash -n rebuild/tools/disable-ollama-vulkan.sh
+          bash -n rebuild/tools/refresh-vulkan-snapshot.sh
+          sh -n rebuild/container-entrypoint.sh
           sh -n rebuild/frontend/build.sh
       - name: Run isolated backend tests
         env:
