@@ -15,15 +15,23 @@ SIFO Next is being rebuilt in this directory on `rebuild/sifo-next-foundation`. 
 - Read-only legacy data inventory and verified SQLite/vault backup tools.
 - Separate Debian installer and systemd unit. No legacy service or data path is overwritten.
 
-## Offline frontend
+## Node.js + Babylon.js offline frontend
 
-The frontend has no CDN, npm dependencies, Node.js, Vite, remote fonts, or external UI runtime.
+The workspace is served by a small dependency-free Node.js gateway. The visual layer uses Babylon.js 8.0.0 as a real 3D scene engine. Babylon and all UI assets are bundled into local files; the running application does not load a CDN, remote fonts, or third-party scripts.
+
+- Node.js serves the frontend and proxies authenticated API/session requests to Django.
+- Babylon.js draws the animated reactor, orbital objects, grid arena, and procedural starfield.
+- The scene reduces geometry and glow on smaller/mobile devices and respects reduced-motion preferences.
+- GitHub Actions builds the Vite bundle and commits the generated `frontend/dist/` assets to this branch.
+- The Debian installer installs Node.js but does not run npm or download frontend packages. It consumes the already bundled files.
+
+To rebuild frontend source during development (Node.js + npm required):
 
 ```sh
 sh rebuild/frontend/build.sh
 ```
 
-This writes static files to `rebuild/frontend/dist/`.
+The generated `rebuild/frontend/dist/` directory is committed for offline installation.
 
 ## Tests
 
@@ -45,7 +53,7 @@ From the repository root:
 sudo bash rebuild/install.sh
 ```
 
-The installer copies only `rebuild/` to `/opt/sifo-next`, creates the dedicated `sifo-next` service account, uses Debian Django/Gunicorn packages, builds the static frontend offline, and stores new state under `/var/lib/sifo-next`. It binds Gunicorn to `127.0.0.1:8777`. Create an administrator after installation using the command printed by the installer.
+The installer copies only `rebuild/` to `/opt/sifo-next`, creates the dedicated `sifo-next` service account, installs Debian Node.js/Django/Gunicorn packages, and stores new state under `/var/lib/sifo-next`. Node.js serves the offline Babylon frontend on `127.0.0.1:8777` and proxies to Gunicorn on `127.0.0.1:8778`. No npm install or CDN request is needed on the target machine. Create an administrator after installation using the command printed by the installer.
 
 Edit `/etc/sifo-next/sifo-next.env` for provider endpoints and allowed host names. API keys belong only in this protected server-side environment.
 
@@ -69,7 +77,7 @@ Open `http://127.0.0.1:8777`. Stop it with:
 sudo podman-compose -f podman-compose.yml down
 ```
 
-The container image contains the static offline frontend and Debian Django/Gunicorn packages. Persistent SQLite and Data Vault files are stored only in `rebuild/data/`, which is git-ignored. The container runs as UID/GID 10001, drops Linux capabilities, uses a read-only root filesystem, and does not mount GPU devices: inference remains on the host Ollama service. Vulkan device details are read from a host-captured snapshot; refresh it after driver changes with the helper above. The snapshot confirms host loader/device visibility only, not the Ollama runner backend.
+The container image contains the prebuilt offline Babylon frontend plus Debian Node.js/Django/Gunicorn packages. Node.js serves the static workspace and starts/proxies the isolated Django backend. Persistent SQLite and Data Vault files are stored only in `rebuild/data/`, which is git-ignored. The container runs as UID/GID 10001, drops Linux capabilities, uses a read-only root filesystem, and does not mount GPU devices: inference remains on the host Ollama service. Vulkan device details are read from a host-captured snapshot; refresh it after driver changes with the helper above. The snapshot confirms host loader/device visibility only, not the Ollama runner backend.
 
 ## Legacy data preservation
 
