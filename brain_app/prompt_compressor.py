@@ -185,7 +185,7 @@ def _tail_start(messages, context_tokens):
 def _build_summary_prompt(previous_summary, middle, query, summary_budget):
     anchor_source = list(middle)
     if previous_summary:
-        anchor_source.append({\"role\": \"assistant\", \"content\": previous_summary})
+        anchor_source.append({"role": "assistant", "content": previous_summary})
     anchors = _extract_anchors(anchor_source)
     user_quotes = _verbatim_user_quotes(middle)
     transcript = [
