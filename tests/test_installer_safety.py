@@ -229,11 +229,11 @@ class InstallerSafetyTests(unittest.TestCase):
 
     def test_every_ollama_profile_enforces_the_same_vulkan_service_config(self):
         import json
-        profiles = []
+        profiles = {}
         for path in sorted((ROOT / "profiles").glob("*.json")):
             profile = json.loads(path.read_text(encoding="utf-8"))
             override = profile["systemd_override"]
-            profiles.append(override)
+            profiles[profile["nama"]] = override
             with self.subTest(profile=profile.get("nama")):
                 self.assertIn('Environment="OLLAMA_HOST=127.0.0.1:11434"', override)
                 self.assertFalse(any("OLLAMA_ORIGINS=*" in line for line in override))
@@ -242,8 +242,17 @@ class InstallerSafetyTests(unittest.TestCase):
                 self.assertIn("UnsetEnvironment=OLLAMA_ORIGINS", override)
                 self.assertIn('Environment="OLLAMA_IGPU_ENABLE=1"', override)
                 self.assertIn('Environment="GGML_VK_VISIBLE_DEVICES="', override)
-        self.assertTrue(profiles)
-        self.assertTrue(all(item == profiles[0] for item in profiles[1:]))
+        self.assertIn("sifo-default", profiles)
+        self.assertIn("sifo-laptop-4gb", profiles)
+        default = profiles["sifo-default"]
+        laptop = profiles["sifo-laptop-4gb"]
+        self.assertIn('Environment="OLLAMA_CONTEXT_LENGTH=262144"', default)
+        self.assertIn("MemoryMax=6500M", default)
+        self.assertIn('Environment="OLLAMA_CONTEXT_LENGTH=4096"', laptop)
+        self.assertIn('Environment="OLLAMA_KEEP_ALIVE=5m"', laptop)
+        self.assertIn("MemoryHigh=2800M", laptop)
+        self.assertIn("MemoryMax=3500M", laptop)
+        self.assertIn("MemorySwapMax=4096M", laptop)
 
     def test_installer_fails_closed_without_physical_vulkan_gpu(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
