@@ -11,6 +11,15 @@
 
 Git remotes are deliberately not pulled or pushed automatically. A remote pull can change or delete local knowledge and can introduce conflicts; remote synchronization must be an explicit operator action.
 
+The application source repository must not carry live SQLite databases, WAL/SHM files,
+or full `brain.sqlite3.7z` recovery archives. Those are runtime/user data and belong
+only in the local core-brain vault repository or a separately protected backup.
+The source-tree `knowledge_dump.sql` is a legacy partial export; the restore command
+does not use it as a verified full-database recovery source. A valid restore point
+exists only after a complete online snapshot has been compressed, integrity-tested,
+hashed, and committed together with its matching manifest in the core-brain vault.
+
+
 ## Commands
 
 Run from the project directory with the virtual environment active:
