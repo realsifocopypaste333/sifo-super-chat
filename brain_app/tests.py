@@ -22,7 +22,7 @@ class OllamaToolCompatibilityTests(SimpleTestCase):
         http_error = requests.HTTPError("Ollama HTTP 400", response=error_response)
         success = {"message": {"content": "Jawaban langsung", "tool_calls": []}}
 
-        with patch("brain_app.providers.force_ollama_vulkan", return_value=False), \\
+        with patch("brain_app.providers.force_ollama_vulkan", return_value=False), \
              patch("brain_app.providers._ollama_post_json", side_effect=[http_error, success]) as post:
             result = providers._chat_ollama(
                 "lfm3-nothink:latest",
@@ -45,7 +45,7 @@ class OllamaToolCompatibilityTests(SimpleTestCase):
         error_response = Mock(status_code=400)
         error_response.text = '{"error":"model not found"}'
         http_error = requests.HTTPError("Ollama HTTP 400", response=error_response)
-        with patch("brain_app.providers.force_ollama_vulkan", return_value=False), \\
+        with patch("brain_app.providers.force_ollama_vulkan", return_value=False), \
              patch("brain_app.providers._ollama_post_json", side_effect=http_error) as post:
             with self.assertRaises(requests.HTTPError):
                 providers._chat_ollama("model", [{"role": "user", "content": "Halo"}], [{"type": "function"}])
