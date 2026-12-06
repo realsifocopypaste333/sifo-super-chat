@@ -1,4 +1,6 @@
 import json
+import os
+import tempfile
 import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -56,6 +58,21 @@ class ModelMatrixTests(unittest.TestCase):
         self.assertEqual(result["models"][0]["name"], "tiny:latest")
         self.assertEqual(result["gpu_residency"][0]["gpu_percent"], 75)
         self.assertFalse(result["gpu_residency"][0]["full_gpu"])
+
+    def test_vulkan_probe_reads_host_snapshot_for_container(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            snapshot = Path(tmp) / "vulkan-summary.txt"
+            snapshot.write_text(
+                "Devices:\\n========\\nGPU0:\\n  deviceName = AMD Radeon Graphics\\n  driverName = radv\\n",
+                encoding="utf-8",
+            )
+            with patch.dict(os.environ, {"SIFO_NEXT_VULKAN_SUMMARY_FILE": str(snapshot)}), patch.object(
+                model_matrix.shutil, "which", return_value=None
+            ):
+                result = model_matrix.vulkan_probe()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["source"], "host-snapshot")
+        self.assertEqual(result["devices"][0]["driverName"], "radv")
 
     def test_vulkan_probe_parses_device_and_driver_fields(self):
         fake = type("Completed", (), {
