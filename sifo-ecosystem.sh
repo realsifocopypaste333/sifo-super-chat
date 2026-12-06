@@ -43,6 +43,28 @@ webui_healthy() {
   command -v curl >/dev/null 2>&1 || return 1
   curl -fsS --max-time 3 -o /dev/null "http://127.0.0.1:${WEBUI_PORT}/health"
 }
+webui_report_readiness() {
+  local payload
+  payload="$(curl -fsS --max-time 5 "http://127.0.0.1:${WEBUI_PORT}/api/onboarding/status" 2>/dev/null)" || {
+    say "WEBUI API: /api/onboarding/status tidak tersedia; periksa log WebUI."
+    return 1
+  }
+  printf '%s' "$payload" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    system = d.get("system", {}) or {}
+    fields = ("hermes_found", "imports_ok", "provider_configured", "provider_ready", "chat_ready")
+    for key in fields:
+        value = system.get(key, "unknown")
+        print(f"  {key}: {value}")
+    ready = system.get("chat_ready") is True
+    raise SystemExit(0 if ready else 1)
+except (ValueError, TypeError, AttributeError):
+    print("  onboarding payload tidak valid")
+    raise SystemExit(2)
+'
+}
 wait_for_webui_health() {
   local attempt
   for ((attempt=0; attempt<40; attempt++)); do
@@ -658,6 +680,13 @@ cmd_auto() {
 }
 cmd_webui_restart() {
   say "=== START / REPAIR SIFO MODIFIED HERMES WEBUI ==="
+  # The modified WebUI executes the Hermes agent on this host. Bring up the
+  # existing gateway unit too when one is installed; do not create a duplicate.
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl start hermes-gateway.service || say "WARN: Hermes Gateway user service gagal start."
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root start hermes-gateway.service || say "WARN: Hermes Gateway system service gagal start."
+  fi
   if has_user_unit hermes-webui.service; then
     start_existing_webui_unit user
     user_systemctl status hermes-webui.service --no-pager || true
@@ -672,8 +701,14 @@ cmd_webui_restart() {
     return 1
   fi
   if wait_for_webui_health; then
-    say "OK: Hermes WebUI modifan sehat di http://127.0.0.1:$WEBUI_PORT/ (health HTTP 200)."
-    return 0
+    say "OK: Hermes WebUI modifan menjawab /health di http://127.0.0.1:$WEBUI_PORT/."
+    say "STATUS AGENT / PROVIDER:"
+    if webui_report_readiness; then
+      say "OK: chat_ready=true; agent/provider siap."
+      return 0
+    else
+      say "WARN: WebUI hidup tetapi agent/provider belum siap. Koneksi chat dapat menampilkan 'Connection lost'."
+    fi
   fi
   say "ERROR: port $WEBUI_PORT belum memberi health HTTP 200. Diagnosis service:"
   if has_user_unit hermes-webui.service; then
@@ -685,6 +720,30 @@ cmd_webui_restart() {
     run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh logs --lines 35' _ "$d" 2>/dev/null || true
   fi
   return 1
+}
+
+
+webui_diagnose() {
+  say "=== DIAGNOSTIK SIFO MODIFIED WEBUI :$WEBUI_PORT ==="
+  printf '[HEALTH] '
+  if webui_healthy; then say "OK"; else say "FAILED"; fi
+  say "[ONBOARDING / AGENT READINESS]"
+  webui_report_readiness || true
+  say "[LISTENER]"
+  ss -ltnp 2>/dev/null | grep -E '[:.]8787[[:space:]]' || say "PORT 8787 CLOSED"
+  say "[LOG WEBUI]"
+  if has_user_unit hermes-webui.service; then
+    run_as_user journalctl --user -u hermes-webui.service -n 60 --no-pager 2>/dev/null || true
+  elif has_sys_unit hermes-webui.service; then
+    if (( EUID == 0 )); then journalctl -u hermes-webui.service -n 60 --no-pager 2>/dev/null || true
+    else sudo journalctl -u hermes-webui.service -n 60 --no-pager 2>/dev/null || true; fi
+  elif d="$(webui_dir 2>/dev/null)"; then
+    run_as_user tail -n 60 "$HERMES_HOME/webui.log" 2>/dev/null || true
+    run_as_user tail -n 60 "$HERMES_HOME/webui/bootstrap-8787.log" 2>/dev/null || true
+    say "Checkout: $d"
+  else
+    say "Checkout Hermes WebUI tidak ditemukan."
+  fi
 }
 
 
