@@ -192,6 +192,7 @@ def api_chat(request):
     gpu_error = _require_full_vulkan_gpu(hasil)
     if gpu_error is not None:
         return gpu_error
+    hasil.pop("_compression_state", None)
     return JsonResponse(hasil)
 
 
