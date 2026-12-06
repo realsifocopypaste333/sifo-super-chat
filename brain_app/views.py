@@ -562,7 +562,10 @@ def api_debat_otak(request):
     from .providers import daftar_custom_profiles
     models = debat_engine.daftar_otak_tersedia()
     labels = {}
-    profiles = {item["id"]: item for item in daftar_custom_profiles()}
+    try:
+        profiles = {item["id"]: item for item in daftar_custom_profiles()}
+    except Exception:
+        profiles = {}
     for value in models:
         provider, model = value.split("::", 1)
         if provider.startswith("custom_profile_"):
