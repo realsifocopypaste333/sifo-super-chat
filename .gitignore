@@ -46,7 +46,6 @@ vaults/core-brain/.brain.sqlite3.*-wal
 # Node.js frontend dependencies and generated Vite build
 frontend/node_modules/
 brain_app/static/brain_app/frontend/
-frontend/package-lock.json
 
 # Locally cached offline Karaoke TTS font files (downloaded once during frontend build)
 frontend/public/fonts/tts/
