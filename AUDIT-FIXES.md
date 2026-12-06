@@ -131,7 +131,7 @@ python manage.py sifo_orchestrator status
 - Repository tree and tracked runtime-artifact scan.
 - All Markdown relative links (no broken relative links found).
 - API route/view references and frontend DOM/API static checks.
-- Shell syntax, Python compilation, Django checks/tests and production frontend build through GitHub Actions.
+- GitHub Actions is configured to run shell syntax, Python compilation, Django checks/tests, standalone unit tests and the production frontend build. The baseline exposed 11 failed tests and 2 errors; the corrected final-head CI run must pass before merge.
 - Ollama Vulkan configuration checked against upstream environment-variable definitions and device-selection documentation.
 
 ### Release checks that still require a real target machine or maintainer decision
@@ -145,4 +145,4 @@ python manage.py sifo_orchestrator status
 - The LAN deployment remains a trusted shared workspace, not a tenant-isolated service. Files, knowledge and provider/model configuration are shared across authenticated users.
 - No complete SBOM, pinned transitive dependency lock, automated dependency vulnerability gate or browser E2E suite is currently committed.
 
-Do not mark the release production-ready until the target-host checks, backup verification, dependency/license decisions and final commit-specific CI are complete.
+Do not merge this audit branch until the final-head CI matrix is green. Do not mark the release production-ready until the target-host checks, backup verification, dependency/license decisions and final commit-specific CI are complete.
