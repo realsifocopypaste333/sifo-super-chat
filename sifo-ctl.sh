@@ -118,7 +118,7 @@ mulai_ollama() {
   fi
   if command -v ollama >/dev/null 2>&1; then
     mulai_spin "$(m id "memulai ollama (proses SIFO)..." && m en "starting ollama (SIFO-owned process)...")"
-    env -u OLLAMA_LLM_LIBRARY OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1 GGML_VK_VISIBLE_DEVICES= OLLAMA_HOST="127.0.0.1:$PORT_OLLAMA" nohup ollama serve >"$RUN/ollama.log" 2>&1 &
+    env OLLAMA_HOST="0.0.0.0:11434" OLLAMA_ORIGINS="*" OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_CONTEXT_LENGTH=262144 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_GPU_OVERHEAD=0 OLLAMA_KEEP_ALIVE=-1 OLLAMA_LOAD_TIMEOUT=5m nohup ollama serve >"$RUN/ollama.log" 2>&1 &
     echo $! > "$RUN/ollama.pid"
     touch "$RUN/ollama.kita"
     if tunggu_port "$PORT_OLLAMA"; then
