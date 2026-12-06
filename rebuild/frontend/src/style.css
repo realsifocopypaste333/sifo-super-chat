@@ -9,3 +9,10 @@
 .sidebar,.topbar,.panel,.chat-workspace,.model-card,.provider-card{background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(13px)}
 .content{position:relative}
 @media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
+
+
+.scene-toggle{display:flex!important;flex-direction:row!important;align-items:center;gap:12px!important;padding:13px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text)!important}
+.scene-toggle input{width:17px;height:17px;flex:0 0 17px;accent-color:var(--accent)}
+.scene-toggle span{display:grid;gap:4px}
+.scene-toggle b{font-size:11px;color:var(--text)}
+.scene-toggle small{font-size:10px;color:var(--muted)}
