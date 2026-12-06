@@ -1,3 +1,4 @@
+import hashlib
 import sqlite3
 import tempfile
 import unittest
@@ -48,7 +49,7 @@ class MigrationTests(unittest.TestCase):
         self.assertEqual(copied.read_bytes(), key_file.read_bytes())
         self.assertEqual(copied.stat().st_mode & 0o777, 0o600)
         self.assertEqual(destination.stat().st_mode & 0o777, 0o700)
-        self.assertEqual(result["provider_vault_key"]["sha256"], result["provider_vault_key"]["sha256"])
+        self.assertEqual(result["provider_vault_key"]["sha256"], hashlib.sha256(key_file.read_bytes()).hexdigest())
         with ZipFile(destination / "legacy-vault.zip") as archive:
             self.assertNotIn("provider-vault.key", archive.namelist())
 
