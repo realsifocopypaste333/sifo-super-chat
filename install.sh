@@ -159,7 +159,7 @@ fix_existing_hermes_bridge_unit() {
   unit_file="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
   execstart="$($SUDO systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
   if [[ -z "$unit_file" || ! "$unit_file" = /etc/systemd/system/* || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8787"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
-    info "LAN Bridge bukan unit socat SIFO 8888->8987/legacy 8787 yang dikenali; tidak diubah." "LAN Bridge is not the recognized SIFO socat 8888->8987/legacy 8787 unit; leaving it unchanged."
+    info "LAN Bridge bukan unit socat SIFO 8888->8787/legacy 8787 yang dikenali; tidak diubah." "LAN Bridge is not the recognized SIFO socat 8888->8787/legacy 8787 unit; leaving it unchanged."
     return 0
   fi
 
@@ -184,7 +184,7 @@ for line in lines:
         in_service = stripped == "[Service]"
         service_found = service_found or in_service
     if in_service and stripped.startswith("ExecStart="):
-        line = line.replace("TCP:127.0.0.1:8787", "TCP:127.0.0.1:8987")
+        line = line.replace("TCP:127.0.0.1:8987", "TCP:127.0.0.1:8787")
         stripped = line.strip()
     if in_service and stripped.startswith("SuccessExitStatus="):
         values = stripped.split("=", 1)[1].split()
@@ -228,7 +228,6 @@ SYSTEMD_SYSTEM_UNITS=(
   sifo-super-chat.service
   sifo-litellm.service
   litellm.service
-  hermes-gateway.service
   hermes-webui.service
   hermes-lan-bridge.service
   ollama.service
@@ -314,7 +313,7 @@ wait_for_sifo_modified_webui_port() {
   # Wait for its loopback listener before starting socat; do not start another
   # WebUI process and do not treat unrelated Hermes services as the target.
   for ((attempt=0; attempt<30; attempt++)); do
-    if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '127\.0\.0\.1:8987[[:space:]]|0\.0\.0\.0:8987[[:space:]]|\[::1\]:8987[[:space:]]|\[::\]:8987[[:space:]]|\*:8987[[:space:]]'; then
+    if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '127\.0\.0\.1:8787[[:space:]]|0\.0\.0\.0:8787[[:space:]]|\[::1\]:8787[[:space:]]|\[::\]:8787[[:space:]]|\*:8787[[:space:]]'; then
       return 0
     fi
     sleep 0.5
@@ -367,9 +366,9 @@ if command -v systemctl >/dev/null 2>&1; then
   fi
 
   # Remember whether the SIFO-modified WebUI (the target of the socat LAN
-  # forwarder on 127.0.0.1:8987) was running before companion units are stopped.
+  # forwarder on 127.0.0.1:8787) was running before companion units are stopped.
   # Restore only that WebUI when previously active; never enable boot autostart.
-  if command -v ss >/dev/null 2>&1 && ss -H -ltn 2>/dev/null | grep -Eq '[:.]8987[[:space:]]'; then
+  if command -v ss >/dev/null 2>&1 && ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
     PREVIOUSLY_ACTIVE_MODIFIED_WEBUI=1
   fi
   for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}"; do
@@ -788,13 +787,13 @@ import ipaddress, os
 ipaddress.ip_network(os.environ["SIFO_LAN_CIDR"], strict=False)
 PYCIDR
   if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
-    LAN_TCP_PORTS=(7779 7780 11434 4000 8000 8787 8987 8888 49374)
+    LAN_TCP_PORTS=(7779 7780 11434 4000 8000 8787 8787 8888 49374)
     for lan_port in "${LAN_TCP_PORTS[@]}"; do
       $SUDO ufw allow from "$LAN_CIDR" to any port "$lan_port" proto tcp
     done
     success "Firewall UFW: semua port layanan SIFO diizinkan hanya dari %s." "UFW firewall: all SIFO service ports are allowed only from %s." "$LAN_CIDR"
   else
-    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, 4000, 8000, 8987, 8888, dan 49374." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, 4000, 8000, 8787, 8987, 8888, and 49374."
+    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, 4000, 8000, 8787, 8888, dan 49374." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, 4000, 8000, 8787, 8787, 8888, and 49374."
   fi
 fi
 
@@ -1079,7 +1078,7 @@ $SUDO systemctl restart sifo-super-chat
 # In manual mode, only optional components explicitly selected by the user may start.
 if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
   if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-    info "socat LAN Bridge ditemukan; startup ditunda sampai SIFO WebUI port 8987 siap." "socat LAN Bridge found; startup is deferred until SIFO WebUI port 8987 is ready."
+    info "socat LAN Bridge ditemukan; startup ditunda sampai SIFO WebUI port 8787 siap." "socat LAN Bridge found; startup is deferred until SIFO WebUI port 8787 is ready."
   else
     info "socat LAN Bridge tidak ditemukan; tidak membuat unit baru." "socat LAN Bridge not found; no new unit will be created."
   fi
@@ -1141,7 +1140,7 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
 fi
 # Restore Hermes WebUI only when a systemd-managed instance was active before
 # installation. Start (do not enable) that exact unit directly: never fall back
-# to ctl.sh while a systemd instance or another listener owns port 8987.
+# to ctl.sh while a systemd instance or another listener owns port 8787.
 if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM" -eq 1 ]; then
   if $SUDO systemctl cat hermes-webui.service >/dev/null 2>&1; then
     info "Memulihkan SIFO WebUI modifan melalui systemd system (tanpa mengaktifkan autostart)." "Restoring the modified SIFO WebUI through systemd system (without enabling boot autostart)."
@@ -1157,22 +1156,22 @@ elif [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER" -eq 1 ]; then
     fi
   fi
 elif [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY" -eq 1 ]; then
-  if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8987[[:space:]]'; then
-    info "SIFO WebUI modifan pada port 8987 masih berjalan; proses yang ada dipertahankan tanpa membuat instance kedua." "Modified SIFO WebUI is still listening on port 8987; preserving the existing process without creating a second instance."
+  if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
+    info "SIFO WebUI modifan pada port 8787 masih berjalan; proses yang ada dipertahankan tanpa membuat instance kedua." "Modified SIFO WebUI is still listening on port 8787; preserving the existing process without creating a second instance."
   else
-    warning "Port SIFO WebUI modifan 8987 sebelumnya aktif tetapi unit tidak teridentifikasi; proses tidak diluncurkan ulang secara membabi buta." "Modified SIFO WebUI port 8987 was previously active but no unit was identified; refusing to relaunch it blindly."
+    warning "Port SIFO WebUI modifan 8787 sebelumnya aktif tetapi unit tidak teridentifikasi; proses tidak diluncurkan ulang secara membabi buta." "Modified SIFO WebUI port 8787 was previously active but no unit was identified; refusing to relaunch it blindly."
   fi
 fi
 
 # Give the SIFO-modified WebUI time to finish binding after its exact
 # previously-active systemd unit has been restored. The socat Bridge depends
-# only on this local WebUI listener (127.0.0.1:8987), not Hermes Gateway or the
+# only on this local WebUI listener (127.0.0.1:8787), not Hermes Gateway or the
 # native Hermes Webapp.
 if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
   if wait_for_sifo_modified_webui_port; then
-    info "SIFO WebUI modifan siap di 127.0.0.1:8987; LAN Bridge dapat diteruskan." "Modified SIFO WebUI is ready at 127.0.0.1:8987; the LAN Bridge can be started."
+    info "SIFO WebUI modifan siap di 127.0.0.1:8787; LAN Bridge dapat diteruskan." "Modified SIFO WebUI is ready at 127.0.0.1:8787; the LAN Bridge can be started."
   else
-    warning "SIFO WebUI modifan belum membuka port 8987 setelah pemulihan; Bridge tidak akan dijalankan sebelum target tersedia." "Modified SIFO WebUI has not opened port 8987 after restoration; the Bridge will remain stopped until its target is available."
+    warning "SIFO WebUI modifan belum membuka port 8787 setelah pemulihan; Bridge tidak akan dijalankan sebelum target tersedia." "Modified SIFO WebUI has not opened port 8787 after restoration; the Bridge will remain stopped until its target is available."
   fi
 fi
 
@@ -1187,12 +1186,12 @@ if ! $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
   if command -v socat >/dev/null 2>&1; then
     $SUDO tee /etc/systemd/system/hermes-lan-bridge.service >/dev/null <<'SIFOBRIDGE'
 [Unit]
-Description=SIFO Modified WebUI LAN Bridge (TCP 8888 to 8987)
+Description=SIFO Modified WebUI LAN Bridge (TCP 8888 to 8787)
 After=network.target
 
 [Service]
 Type=simple
-ExecStart=/usr/bin/socat TCP-LISTEN:8888,bind=0.0.0.0,reuseaddr,fork TCP:127.0.0.1:8987
+ExecStart=/usr/bin/socat TCP-LISTEN:8888,bind=0.0.0.0,reuseaddr,fork TCP:127.0.0.1:8787
 Restart=on-failure
 RestartSec=2
 SuccessExitStatus=143
@@ -1202,40 +1201,33 @@ WantedBy=multi-user.target
 SIFOBRIDGE
     $SUDO systemctl daemon-reload
     $SUDO systemctl enable hermes-lan-bridge.service
-    info "Unit socat LAN Bridge dibuat dan diaktifkan untuk port 8888 -> 8987." "socat LAN Bridge unit created and enabled for port 8888 -> 8987."
+    info "Unit socat LAN Bridge dibuat dan diaktifkan untuk port 8888 -> 8787." "socat LAN Bridge unit created and enabled for port 8888 -> 8787."
   else
     warning "socat belum terpasang; LAN Bridge tidak dapat dibuat." "socat is not installed; the LAN Bridge cannot be created."
   fi
 fi
 
 # socat is exclusively the LAN forwarder for the modified SIFO WebUI:
-# LAN TCP/8888 -> 127.0.0.1:8987. Start it whenever that target is ready,
+# LAN TCP/8888 -> 127.0.0.1:8787. Start it whenever that target is ready,
 # in MANUAL and INSTALL ALL alike. It is never coupled to Gateway/native Webapp.
 if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
   BRIDGE_EXECSTART="$($SUDO systemctl show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
-  if [[ "$BRIDGE_EXECSTART" != *"/usr/bin/socat"* || "$BRIDGE_EXECSTART" != *"TCP-LISTEN:8888"* || "$BRIDGE_EXECSTART" != *"TCP:127.0.0.1:8987"* ]]; then
-    warning "Unit hermes-lan-bridge.service bukan konfigurasi SIFO 8888->8987; tidak dijalankan atau ditimpa." "hermes-lan-bridge.service is not the SIFO 8888->8987 configuration; it will not be started or overwritten."
-  elif $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8987[[:space:]]'; then
+  if [[ "$BRIDGE_EXECSTART" != *"/usr/bin/socat"* || "$BRIDGE_EXECSTART" != *"TCP-LISTEN:8888"* || "$BRIDGE_EXECSTART" != *"TCP:127.0.0.1:8787"* ]]; then
+    warning "Unit hermes-lan-bridge.service bukan konfigurasi SIFO 8888->8787; tidak dijalankan atau ditimpa." "hermes-lan-bridge.service is not the SIFO 8888->8787 configuration; it will not be started or overwritten."
+  elif $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
     if ! $SUDO systemctl is-active --quiet hermes-lan-bridge.service 2>/dev/null; then
       $SUDO systemctl start hermes-lan-bridge.service \
         || warning "socat LAN Bridge gagal dijalankan untuk SIFO WebUI modifan." "The socat LAN Bridge could not start for the modified SIFO WebUI."
     else
-      info "socat LAN Bridge sudah aktif untuk SIFO WebUI modifan (8888 -> 8987)." "The socat LAN Bridge is already active for the modified SIFO WebUI (8888 -> 8987)."
+      info "socat LAN Bridge sudah aktif untuk SIFO WebUI modifan (8888 -> 8787)." "The socat LAN Bridge is already active for the modified SIFO WebUI (8888 -> 8787)."
     fi
   elif [[ " ${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[*]} ${PREVIOUSLY_ACTIVE_USER_UNITS[*]} " == *" hermes-lan-bridge.service "* ]]; then
-    warning "SIFO WebUI modifan belum listening di 127.0.0.1:8987; socat Bridge tetap menunggu target." "Modified SIFO WebUI is not listening on 127.0.0.1:8987; the socat Bridge remains stopped until its target is ready."
+    warning "SIFO WebUI modifan belum listening di 127.0.0.1:8787; socat Bridge tetap menunggu target." "Modified SIFO WebUI is not listening on 127.0.0.1:8787; the socat Bridge remains stopped until its target is ready."
   fi
 fi
 
-# The Hermes native Webapp is separate from the modified SIFO WebUI and its
-# socat LAN Bridge. Keep only the native Webapp disabled; do not restart Gateway.
-if run_as_app_user bash -lc 'command -v hermes >/dev/null 2>&1'; then
-  if run_as_app_user bash -lc 'hermes config set webapp.enabled false'; then
-    info "Hermes Webapp bawaan dinonaktifkan; tidak dijalankan otomatis." "Hermes native Webapp is disabled and will not be auto-started."
-  else
-    warning "Tidak dapat memastikan Hermes Webapp bawaan nonaktif. Periksa konfigurasi Hermes secara manual." "Could not ensure Hermes native Webapp is disabled. Check Hermes configuration manually."
-  fi
-fi
+# Preserve Hermes native Webapp configuration and authentication on port 8000.
+# The installer must not toggle webapp.enabled or reset the user's existing login/session setup.
 
 # Remove the obsolete system-wide launcher created by older SIFO installers.
 LEGACY_DESKTOP="/usr/share/applications/sifo-super-chat.desktop"
