@@ -37,7 +37,7 @@ function notify(message,type="ok"){
 function setPage(page){state.page=page;render();loadPage(page);}
 function shell(){
  return `<div class="shell ${state.sidebar?"":"collapsed"}" data-theme="${state.theme}">
-  <aside class="sidebar"><div class="brand"><div class="brand-mark">S</div><div><b>SIFO</b><small>SUPER CHAT · NEXT</small></div></div>
+  <aside class="sidebar"><div class="brand"><div class="brand-mark">S</div><div><b>SIFO</b><small>SUPER CHAT · NEXT</small></div><button class="icon-btn mobile-nav-close" id="close-nav" aria-label="Tutup menu">×</button></div>
    <div class="nav-label">WORKSPACE</div><nav>${nav.map(([id,label,ico])=>`<button class="nav-item ${state.page===id?"active":""}" data-page="${id}"><i>${ico}</i><span>${label}</span></button>`).join("")}</nav>
    <div class="side-foot"><span class="pulse"></span> ISOLATED REBUILD <small>0.1</small></div>
   </aside>
