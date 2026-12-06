@@ -66,7 +66,7 @@ def _json(path: str, payload: dict | None = None, method: str | None = None,
 
 def _parse_vulkan_summary(text: str, source: str, captured_at=None):
     text = text[:200000]
-    blocks = re.split(r"(?m)^\\s*GPU\\d+:\\s*$", text)
+    blocks = re.split(r"(?m)^\s*GPU\d+:\s*$", text)
     if len(blocks) == 1 and "deviceName" in text:
         blocks = [text]
     keys = ("deviceName", "deviceType", "driverName", "driverInfo", "apiVersion")
@@ -74,7 +74,7 @@ def _parse_vulkan_summary(text: str, source: str, captured_at=None):
     for block in blocks[1:] if len(blocks) > 1 else blocks:
         item = {}
         for key in keys:
-            match = re.search(r"(?m)^\\s*" + key + r"\\s*=\\s*(.+?)\\s*$", block)
+            match = re.search(r"(?m)^\s*" + key + r"\s*=\s*(.+?)\s*$", block)
             if match:
                 item[key] = match.group(1).strip().strip('"')
         if item.get("deviceName"):
