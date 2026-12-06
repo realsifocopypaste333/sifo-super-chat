@@ -464,12 +464,21 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     error "OLLAMA_VULKAN=1 tidak aktif pada layanan Ollama; instalasi dihentikan." "OLLAMA_VULKAN=1 is not active in the Ollama service; installation is aborted."
     exit 1
   fi
-  if ! $SUDO systemctl show ollama.service -p UnsetEnvironment --value | grep -Fq 'OLLAMA_LLM_LIBRARY'; then
-    error "Override backend CPU/vendor lama tidak dibersihkan dari layanan Ollama." "A stale CPU/vendor backend override was not cleared from the Ollama service."
+  if ! $SUDO grep -Fq 'UnsetEnvironment=OLLAMA_LLM_LIBRARY' "$OLLAMA_BACKEND_DROPIN" ||
+     ! $SUDO grep -Fq 'UnsetEnvironment=OLLAMA_ORIGINS' "$OLLAMA_BACKEND_DROPIN"; then
+    error "Override backend lama atau CORS wildcard tidak dibersihkan dari layanan Ollama." "A stale backend override or wildcard CORS setting was not cleared from the Ollama service."
     exit 1
   fi
   if ! $SUDO systemctl show ollama.service -p ExecStart --value | grep -Fq '/usr/local/bin/ollama serve'; then
     error "Layanan Ollama tidak memakai /usr/local/bin/ollama serve." "Ollama service is not using /usr/local/bin/ollama serve."
+    exit 1
+  fi
+  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_HOST=127.0.0.1:11434'; then
+    error "API Ollama tidak terikat ke loopback." "Ollama API is not bound to loopback."
+    exit 1
+  fi
+  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_IGPU_ENABLE=1'; then
+    error "OLLAMA_IGPU_ENABLE=1 tidak aktif pada layanan Ollama." "OLLAMA_IGPU_ENABLE=1 is not active in the Ollama service."
     exit 1
   fi
   if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'GGML_VK_VISIBLE_DEVICES='; then
