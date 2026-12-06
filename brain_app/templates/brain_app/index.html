@@ -488,8 +488,12 @@ body{position:relative}
 #page-chat .karaoke-word{white-space:nowrap!important}
 #page-chat .karaoke-active-word{
  display:inline!important;padding:2px 5px!important;border-radius:5px!important;
- color:#fff!important;background:var(--accent-2)!important;
- font-weight:900!important;box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent)!important;
+ color:#fff!important;
+ background:linear-gradient(90deg,var(--accent-2) 0%,var(--accent) var(--karaoke-word-progress,0%),color-mix(in srgb,var(--surface-3) 70%,var(--surface-2)) var(--karaoke-word-progress,0%),color-mix(in srgb,var(--surface-3) 70%,var(--surface-2)) 100%)!important;
+ font-weight:900!important;
+ box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 25%,transparent),0 0 15px color-mix(in srgb,var(--accent) 30%,transparent)!important;
+ transition:background .035s linear,box-shadow .08s ease!important;
+ will-change:background;
 }
 #page-chat .karaoke-next-line{display:none!important}
 #page-chat .karaoke-progress-track{height:3px!important;margin:2px 0 4px!important}
@@ -2058,6 +2062,8 @@ function renderCompressionStatus(stats,response={}){
 
 function estimateTokens(value){return Math.max(0,Math.ceil(String(value||'').length/4))}
 function updateTokenMeter(promptText='',outputText=''){if(promptText||outputText){$('prompt-token-count').textContent=tokenUsage.prompt.toLocaleString('id-ID');$('output-token-count').textContent=tokenUsage.output.toLocaleString('id-ID');$('total-token-count').textContent=(tokenUsage.prompt+tokenUsage.output).toLocaleString('id-ID')}$('token-model-label').textContent='Model: '+($('model-select').selectedOptions[0]?.textContent||'—')}
+let karaokeAnimationFrame=0;
+function stopKaraokeAnimation(){if(karaokeAnimationFrame){cancelAnimationFrame(karaokeAnimationFrame);karaokeAnimationFrame=0}}
 function releaseKaraokeUrl(){if(audioObjectUrl){URL.revokeObjectURL(audioObjectUrl);audioObjectUrl=null}}
 function setAudioControls(a){
  const duration=Number.isFinite(a.duration)&&a.duration>0?a.duration:0;
@@ -2084,160 +2090,227 @@ function renderKaraokeLine(display,text,highlight=false){
  };
  requestAnimationFrame(fit);
 }
-function renderKaraokeWords(display,fullText,segment,activeIndex){
- const source=String(fullText||'');
- const tokens=Array.from(source.matchAll(/\S+/g));
- const start=Math.max(0,Number(segment?.indeks_mulai)||0);
- const end=Math.max(start,Number(segment?.indeks_selesai)||source.length);
- const segmentTokens=tokens.filter(token=>token.index>=start&&token.index<end);
- const activeToken=segmentTokens[activeIndex]||segmentTokens[0]||null;
- const activeGlobalIndex=activeToken?tokens.indexOf(activeToken):-1;
-
- const wrapper=document.createElement('div');
- wrapper.className='karaoke-two-lines';
- const contextLine=document.createElement('div');
- contextLine.className='karaoke-line karaoke-context-line';
- const activeLine=document.createElement('div');
- activeLine.className='karaoke-line karaoke-active-line';
-
- if(activeGlobalIndex>=0){
-  const measure=document.createElement('span');
-  const computed=getComputedStyle(display);
-  measure.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;white-space:nowrap;padding:0;border:0;margin:0;font-weight:900';
-  measure.style.fontFamily=computed.fontFamily;
-  measure.style.fontSize=computed.fontSize;
-  measure.style.letterSpacing=computed.letterSpacing;
-  document.body.append(measure);
-  const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
-  const available=Math.max(32,display.clientWidth-30);
-
-  let previousStart=activeGlobalIndex;
-  for(let i=activeGlobalIndex-1;i>=0;i--){
-   const candidate=tokens.slice(i,activeGlobalIndex).map(token=>token[0]).join(' ');
-   if(textWidth(candidate)>available)break;
-   previousStart=i;
-  }
-  contextLine.textContent=tokens.slice(previousStart,activeGlobalIndex).map(token=>token[0]).join(' ');
-
-  let nextEnd=activeGlobalIndex+1;
-  for(let i=activeGlobalIndex+1;i<tokens.length;i++){
-   const candidate=tokens.slice(activeGlobalIndex,i+1).map(token=>token[0]).join(' ');
-   if(textWidth(candidate)+12>available)break;
-   nextEnd=i+1;
-  }
-  const activeWordWidth=textWidth(activeToken[0])+12;
-  measure.remove();
-
-  for(let i=activeGlobalIndex;i<nextEnd;i++){
-   if(i>activeGlobalIndex)activeLine.append(document.createTextNode(' '));
-   if(i===activeGlobalIndex){
-    const mark=document.createElement('mark');
-    mark.className='karaoke-active-word';
-    mark.textContent=tokens[i][0];
-    if(activeWordWidth>available){
-     mark.style.fontSize=Math.max(11,(parseFloat(computed.fontSize)||18)*available/activeWordWidth)+'px';
-    }
-    activeLine.append(mark);
-   }else{
-    const span=document.createElement('span');
-    span.className='karaoke-word';
-    span.textContent=tokens[i][0];
-    activeLine.append(span);
-   }
-  }
- }else{
-  activeLine.textContent='Menunggu teks TTS…';
+function karaokeWordWeights(words){
+  return words.map(word=>{
+   const plain=String(word||'').replace(/[^\p{L}\p{N}]/gu,'');
+   const letters=Array.from(plain).length;
+   const vowelGroups=(plain.toLocaleLowerCase().match(/[aeiouy]+/gu)||[]).length;
+   const syllables=Math.max(1,vowelGroups);
+   let weight=.9+syllables*1.4+Math.max(0,letters-syllables*2)*.13;
+   if(/[,:;]/u.test(word))weight+=.85;
+   if(/[.!?…]+["'”’)\]]*$/u.test(word))weight+=1.55;
+   if(/[—–]$/u.test(word))weight+=.45;
+   return weight;
+  });
  }
- wrapper.append(contextLine,activeLine);
- display.replaceChildren(wrapper);
- display.dataset.karaokeText=source;
- display.dataset.karaokeHighlight='1';
- display.dataset.karaokeFullTranscript=source;
- display.dataset.karaokeSegmentStart=String(start);
- display.dataset.karaokeSegmentEnd=String(end);
- display.dataset.karaokeActiveIndex=String(activeIndex);
- display.setAttribute('aria-label','Dua baris teks Karaoke TTS: konteks dan kata yang sedang dibaca');
-}
-window.addEventListener('resize',()=>{
+ function karaokeWordAtProgress(words,progress){
+  if(!words.length)return {index:0,progress:0};
+  const weights=karaokeWordWeights(words);
+  const total=weights.reduce((sum,value)=>sum+value,0)||1;
+  const position=Math.max(0,Math.min(.999999,Number(progress)||0))*total;
+  let consumed=0;
+  for(let i=0;i<weights.length;i++){
+   const end=consumed+weights[i];
+   if(position<end||i===weights.length-1){
+    return {index:i,progress:Math.max(0,Math.min(1,(position-consumed)/weights[i]))};
+   }
+   consumed=end;
+  }
+  return {index:words.length-1,progress:1};
+ }
+ function renderKaraokeWords(display,fullText,segment,activeIndex,wordProgress=0){
+  const source=String(fullText||'');
+  const tokens=Array.from(source.matchAll(/\S+/gu));
+  const cpToUtf16=cpIndex=>Array.from(source).slice(0,Math.max(0,cpIndex)).join('').length;
+  const start=cpToUtf16(Number(segment?.indeks_mulai)||0);
+  const end=cpToUtf16(Number(segment?.indeks_selesai)||Array.from(source).length);
+  const segmentTokens=tokens.filter(token=>token.index>=start&&token.index<end);
+  const activeToken=segmentTokens[activeIndex]||segmentTokens[0]||null;
+  const activeGlobalIndex=activeToken?tokens.indexOf(activeToken):-1;
+
+  const wrapper=document.createElement('div');
+  wrapper.className='karaoke-two-lines';
+  const contextLine=document.createElement('div');
+  contextLine.className='karaoke-line karaoke-context-line';
+  const activeLine=document.createElement('div');
+  activeLine.className='karaoke-line karaoke-active-line';
+
+  if(activeGlobalIndex>=0){
+   const measure=document.createElement('span');
+   const computed=getComputedStyle(display);
+   measure.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;white-space:nowrap;padding:0;border:0;margin:0;font-weight:900';
+   measure.style.fontFamily=computed.fontFamily;
+   measure.style.fontSize=computed.fontSize;
+   measure.style.letterSpacing=computed.letterSpacing;
+   document.body.append(measure);
+   const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
+   const available=Math.max(32,display.clientWidth-30);
+
+   let previousStart=activeGlobalIndex;
+   for(let i=activeGlobalIndex-1;i>=0;i--){
+    const candidate=tokens.slice(i,activeGlobalIndex).map(token=>token[0]).join(' ');
+    if(textWidth(candidate)>available)break;
+    previousStart=i;
+   }
+   contextLine.textContent=tokens.slice(previousStart,activeGlobalIndex).map(token=>token[0]).join(' ');
+
+   let nextEnd=activeGlobalIndex+1;
+   for(let i=activeGlobalIndex+1;i<tokens.length;i++){
+    const candidate=tokens.slice(activeGlobalIndex,i+1).map(token=>token[0]).join(' ');
+    if(textWidth(candidate)+12>available)break;
+    nextEnd=i+1;
+   }
+   const activeWordWidth=textWidth(activeToken[0])+12;
+   measure.remove();
+
+   for(let i=activeGlobalIndex;i<nextEnd;i++){
+    if(i>activeGlobalIndex)activeLine.append(document.createTextNode(' '));
+    if(i===activeGlobalIndex){
+     const mark=document.createElement('mark');
+     mark.className='karaoke-active-word';
+     mark.textContent=tokens[i][0];
+     mark.style.setProperty('--karaoke-word-progress',Math.max(0,Math.min(1,Number(wordProgress)||0))*100+'%');
+     if(activeWordWidth>available){
+      mark.style.fontSize=Math.max(11,(parseFloat(computed.fontSize)||18)*available/activeWordWidth)+'px';
+     }
+     activeLine.append(mark);
+    }else{
+     const span=document.createElement('span');
+     span.className='karaoke-word';
+     span.textContent=tokens[i][0];
+     activeLine.append(span);
+    }
+   }
+  }else{
+   activeLine.textContent='Menunggu teks TTS…';
+  }
+  wrapper.append(contextLine,activeLine);
+  display.replaceChildren(wrapper);
+  display.dataset.karaokeText=source;
+  display.dataset.karaokeHighlight='1';
+  display.dataset.karaokeFullTranscript=source;
+  display.dataset.karaokeSegmentStart=String(segment?.indeks_mulai??0);
+  display.dataset.karaokeSegmentEnd=String(segment?.indeks_selesai??Array.from(source).length);
+  display.dataset.karaokeActiveIndex=String(activeIndex);
+  display.dataset.karaokeWordProgress=String(wordProgress);
+  display.setAttribute('aria-label','Dua baris teks Karaoke TTS: konteks dan kata yang sedang dibaca');
+ }
+ window.addEventListener('resize',()=>{
  const display=$('karaoke-display');
  if(!display)return;
  if(display.dataset.karaokeHighlight==='1'&&display.dataset.karaokeFullTranscript){
   const segment={indeks_mulai:Number(display.dataset.karaokeSegmentStart)||0,indeks_selesai:Number(display.dataset.karaokeSegmentEnd)||0};
-  renderKaraokeWords(display,display.dataset.karaokeFullTranscript,segment,Number(display.dataset.karaokeActiveIndex)||0);
+  renderKaraokeWords(display,display.dataset.karaokeFullTranscript,segment,Number(display.dataset.karaokeActiveIndex)||0,Number(display.dataset.karaokeWordProgress)||0);
  }else if(display.dataset.karaokeText){
   renderKaraokeLine(display,display.dataset.karaokeText,false);
  }
 });
 function stopKaraokePlayback(resetDisplay=true){
+ stopKaraokeAnimation();
  audioRequestId++;
- if(audioNow){audioNow.onended=null;audioNow.onerror=null;audioNow.pause();try{audioNow.currentTime=0}catch(e){}audioNow.removeAttribute('src');audioNow.load()}
+ if(audioNow){audioNow.onended=null;audioNow.onerror=null;audioNow.onplay=null;audioNow.onpause=null;audioNow.onseeked=null;audioNow.ontimeupdate=null;audioNow.pause();try{audioNow.currentTime=0}catch(e){}audioNow.removeAttribute('src');audioNow.load()}
  audioNow=null;releaseKaraokeUrl();audioSeeking=false;
  $('audio-play').disabled=!(($('subtitle-text')?.value||activeSubtitle||'').trim());
  $('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;$('audio-seek').value='0';$('audio-time').textContent='00:00 / 00:00';
  if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Pemutaran dihentikan. Tekan Dengarkan untuk melanjutkan.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
 }
 async function playKaraoke(text,content){
- const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
- const cleanText=String(fromRenderedChat||text||'').trim();
- if(!cleanText){status('Tidak ada teks untuk diputar.');return}
- const requestId=++audioRequestId;
- if(audioNow){audioNow.pause();audioNow=null}
- releaseKaraokeUrl();
- try{
-  $('subtitle-text').value=cleanText;activeSubtitle=cleanText;renderKaraokeLine($('karaoke-display'),'Menyiapkan teks TTS…');
-  $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
-  let lang=$('tts-language').value||'id';
-  let voiceId=$('tts-voice').value||'';
-  if(!voiceId){await loadVoiceStatus();if(requestId!==audioRequestId)return;lang=$('tts-language').value||'id';voiceId=$('tts-voice').value||''}
-  if(!voiceId)throw Error('Tidak ada model suara yang siap untuk bahasa '+lang+'. Buka Voice Studio dan periksa katalog model.');
-  const d=await json('/api/suara/karaoke/',{teks:cleanText,bahasa:lang,voice_id:voiceId});
-  if(requestId!==audioRequestId)return;
-  if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');
-  const bytes=Uint8Array.from(atob(d.audio_b64),ch=>ch.charCodeAt(0));
-  const blob=new Blob([bytes],{type:'audio/wav'});
-  audioObjectUrl=URL.createObjectURL(blob);
-  const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
-  a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
-  const display=$('karaoke-display');
-  let activeSegment=-1,activeWord=-1;
-  $('karaoke-next-line').textContent=subtitleTimeline[0]?.teks||'';
-  const paint=()=>{
-   const time=a.currentTime;
-   const index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
-   if(index!==activeSegment){
-    activeSegment=index;activeWord=-1;
-    $('karaoke-next-line').textContent=subtitleTimeline[index+1]?.teks||'';
-   }
-   if(index>=0){
-    const segment=subtitleTimeline[index];
-    const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
-    const progress=Math.max(0,Math.min(.999,(time-Number(segment.mulai))/duration));
-    const words=String(segment.teks||'').trim().split(/\s+/).filter(Boolean);
-    const weights=words.map(word=>Math.max(1,word.replace(/[^\p{L}\p{N}]/gu,'').length));
-    const total=weights.reduce((sum,value)=>sum+value,0)||1;
-    let remaining=progress*total,wordIndex=0;
-    while(wordIndex<weights.length-1&&remaining>=weights[wordIndex]){remaining-=weights[wordIndex];wordIndex++}
-    if(wordIndex!==activeWord){activeWord=wordIndex;renderKaraokeWords(display,cleanText,segment,wordIndex)}
-   }
-   const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
-   const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
+  stopKaraokeAnimation();
+  const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
+  const cleanText=String(fromRenderedChat||text||'').trim();
+  if(!cleanText){status('Tidak ada teks untuk diputar.');return}
+  const requestId=++audioRequestId;
+  if(audioNow){
+   audioNow.onended=null;audioNow.onerror=null;audioNow.onplay=null;audioNow.onpause=null;audioNow.onseeked=null;audioNow.ontimeupdate=null;
+   audioNow.pause();audioNow=null;
+  }
+  releaseKaraokeUrl();
+  try{
+   $('subtitle-text').value=cleanText;activeSubtitle=cleanText;renderKaraokeLine($('karaoke-display'),'Menyiapkan teks TTS…');
+   $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
+   let lang=$('tts-language').value||'id';
+   let voiceId=$('tts-voice').value||'';
+   if(!voiceId){await loadVoiceStatus();if(requestId!==audioRequestId)return;lang=$('tts-language').value||'id';voiceId=$('tts-voice').value||''}
+   if(!voiceId)throw Error('Tidak ada model suara yang siap untuk bahasa '+lang+'. Buka Voice Studio dan periksa katalog model.');
+   const d=await json('/api/suara/karaoke/',{teks:cleanText,bahasa:lang,voice_id:voiceId});
+   if(requestId!==audioRequestId)return;
+   if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');
+   const bytes=Uint8Array.from(atob(d.audio_b64),ch=>ch.charCodeAt(0));
+   const blob=new Blob([bytes],{type:'audio/wav'});
+   audioObjectUrl=URL.createObjectURL(blob);
+   const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
+   a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
+   const display=$('karaoke-display');
+   let activeSegment=-1,activeWord=-1,lastControlsUpdate=0;
+   const paint=()=>{
+    if(requestId!==audioRequestId||audioNow!==a)return;
+    const time=a.currentTime;
+    let index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
+    if(index<0&&time<Number(subtitleTimeline[0]?.mulai||0))index=0;
+    if(index<0&&time>=Number(subtitleTimeline[subtitleTimeline.length-1]?.selesai||0))index=subtitleTimeline.length-1;
+    if(index<0){
+     const nextIndex=subtitleTimeline.findIndex(x=>time<Number(x.mulai));
+     if(nextIndex>0)index=nextIndex-1;
+    }
+    if(index>=0){
+     if(index!==activeSegment){activeSegment=index;activeWord=-1}
+     const segment=subtitleTimeline[index];
+     const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
+     const progress=Math.max(0,Math.min(.999999,(time-Number(segment.mulai))/duration));
+     const words=Array.from(String(segment.teks||'').matchAll(/\S+/gu),match=>match[0]);
+     const wordState=karaokeWordAtProgress(words,progress);
+     if(wordState.index!==activeWord){
+      activeWord=wordState.index;
+      renderKaraokeWords(display,cleanText,segment,wordState.index,wordState.progress);
+     }
+     const activeMark=display.querySelector('.karaoke-active-word');
+     if(activeMark)activeMark.style.setProperty('--karaoke-word-progress',(wordState.progress*100).toFixed(1)+'%');
+    }
+    const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
+    const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
+    const now=performance.now();
+    if(now-lastControlsUpdate>=100||time===0){setAudioControls(a);lastControlsUpdate=now}
+    $('subtitle-live-state').textContent=a.paused?'Dijeda':'Memutar karaoke';
+   };
+   const animate=()=>{
+    karaokeAnimationFrame=0;
+    if(requestId!==audioRequestId||audioNow!==a||a.paused||a.ended)return;
+    paint();
+    karaokeAnimationFrame=requestAnimationFrame(animate);
+   };
+   const startAnimation=()=>{if(!karaokeAnimationFrame&&!a.paused&&!a.ended)karaokeAnimationFrame=requestAnimationFrame(animate)};
+   a.onplay=()=>{startAnimation();$('subtitle-live-state').textContent='Memutar karaoke'};
+   a.onpause=()=>{stopKaraokeAnimation();if(!a.ended){paint();setAudioControls(a);$('subtitle-live-state').textContent='Dijeda'}};
+   a.onseeked=()=>{paint();if(!a.paused)startAnimation()};
+   a.ontimeupdate=()=>{paint();if(!a.paused)startAnimation()};
+   a.onended=()=>{
+    stopKaraokeAnimation();paint();
+    const mark=display.querySelector('.karaoke-active-word');
+    if(mark)mark.style.setProperty('--karaoke-word-progress','100%');
+    $('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(1)';
+    audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';
+    $('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;
+    $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;
+   };
+   a.onerror=()=>{
+    if(requestId!==audioRequestId)return;
+    stopKaraokeAnimation();audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';
+    $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;
+    status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.');
+   };
+   await a.play();
+   if(requestId!==audioRequestId)return;
+   paint();startAnimation();
    $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
-  };
-  a.ontimeupdate=paint;
-  a.onended=()=>{$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(1)';audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
-  a.onerror=()=>{if(requestId!==audioRequestId)return;audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.')};
-  await a.play();
-  if(requestId!==audioRequestId)return;
-  paint();
-  $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
- }catch(e){
-  if(requestId!==audioRequestId)return;
-  if(audioNow){audioNow.pause();audioNow=null}
-  releaseKaraokeUrl();$('subtitle-live-state').textContent='TTS gagal';
-  $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;
-  status('TTS: '+e.message);
+  }catch(e){
+   if(requestId!==audioRequestId)return;
+   stopKaraokeAnimation();
+   if(audioNow){audioNow.pause();audioNow=null}
+   releaseKaraokeUrl();$('subtitle-live-state').textContent='TTS gagal';
+   $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;
+   status('TTS: '+e.message);
+  }
  }
-}
 $('audio-play').onclick=()=>{if(audioNow){audioNow.play().then(()=>{ $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(audioNow)}).catch(e=>status('Gagal melanjutkan audio: '+e.message));return}const text=$('subtitle-text').value.trim()||activeSubtitle;if(!text){status('Isi subtitle/teks terlebih dahulu.');return}const target=document.querySelector('.msg-row.ai:last-child .message-content')||$('subtitle-text');playKaraoke(text,target)};
 $('audio-pause').onclick=()=>{if(audioNow){audioNow.pause();setAudioControls(audioNow);$('subtitle-live-state').textContent='Dijeda'}};
 $('audio-stop').onclick=()=>stopKaraokePlayback(true);
