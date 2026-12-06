@@ -46,6 +46,17 @@ install_packages() {
     apk)
       apk add --no-cache python3 py3-pip python3-dev build-base openssl-dev pkgconf nodejs rsync curl ca-certificates util-linux shadow
       ;;
+    xbps)
+      xbps-install -Syu -y
+      xbps-install -y python3 python3-pip python3-devel base-devel openssl-devel nodejs rsync curl ca-certificates util-linux
+      ;;
+    emerge)
+      emerge --ask=n dev-lang/python dev-python/pip dev-lang/nodejs dev-libs/openssl net-misc/rsync net-misc/curl app-misc/ca-certificates sys-apps/util-linux
+      ;;
+    eopkg)
+      eopkg upgrade -y
+      eopkg install -y python3 python3-pip python3-devel nodejs rsync curl ca-certs util-linux system.devel
+      ;;
     *)
       return 1
       ;;
@@ -59,7 +70,10 @@ elif command -v yum >/dev/null 2>&1; then PM=yum
 elif command -v zypper >/dev/null 2>&1; then PM=zypper
 elif command -v pacman >/dev/null 2>&1; then PM=pacman
 elif command -v apk >/dev/null 2>&1; then PM=apk
-else fail "Package manager tidak didukung. Didukung: apt, dnf, yum, zypper, pacman, apk."
+elif command -v xbps-install >/dev/null 2>&1; then PM=xbps
+elif command -v emerge >/dev/null 2>&1; then PM=emerge
+elif command -v eopkg >/dev/null 2>&1; then PM=eopkg
+else fail "Package manager tidak didukung. Didukung: apt, dnf, yum, zypper, pacman, apk, xbps, emerge, eopkg."
 fi
 
 info "1/9" "Memasang runtime Linux melalui package manager: $PM"
