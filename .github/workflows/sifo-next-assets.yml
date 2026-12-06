@@ -49,10 +49,13 @@ jobs:
           ! grep -Eqi 'https?://' rebuild/frontend/dist/index.html
           test "$(du -sb rebuild/frontend/dist | cut -f1)" -lt 12000000
       - name: Commit generated offline assets to rebuild branch
-        if: github.event_name == 'push'
+        if: github.event_name == 'push' && github.ref == 'refs/heads/rebuild/sifo-next-foundation'
         run: |
+          BRANCH="rebuild/sifo-next-foundation"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git fetch origin "$BRANCH"
+          git rebase "origin/$BRANCH"
           git add -f rebuild/frontend/dist
           git add rebuild/frontend/package-lock.json
           if git diff --cached --quiet; then
@@ -60,4 +63,11 @@ jobs:
             exit 0
           fi
           git commit -m "Build offline Babylon.js frontend assets"
-          git push origin HEAD:${{ github.ref_name }}
+          for attempt in 1 2 3; do
+            if git push origin HEAD:"$BRANCH"; then exit 0; fi
+            git fetch origin "$BRANCH"
+            git rebase "origin/$BRANCH"
+            sleep 2
+          done
+          echo "Could not push generated bundle after three fast-forward attempts." >&2
+          exit 1
