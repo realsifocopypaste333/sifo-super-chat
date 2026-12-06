@@ -701,6 +701,7 @@ Environment=NODE_ENV=production
 Environment=WEB_BIND_HOST=$WEB_BIND_HOST
 Environment=WEB_PORT=7779
 Environment=SIFO_DJANGO_PORT=7780
+ExecStartPre=$DIR/venv/bin/python3 $DIR/manage.py sifo_orchestrator recover
 ExecStart=/usr/bin/node $DIR/frontend/server.mjs
 Restart=on-failure
 RestartSec=5
