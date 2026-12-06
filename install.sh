@@ -1212,7 +1212,10 @@ fi
 # LAN TCP/8888 -> 127.0.0.1:8987. Start it whenever that target is ready,
 # in MANUAL and INSTALL ALL alike. It is never coupled to Gateway/native Webapp.
 if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-  if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8987[[:space:]]'; then
+  BRIDGE_EXECSTART="$($SUDO systemctl show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
+  if [[ "$BRIDGE_EXECSTART" != *"/usr/bin/socat"* || "$BRIDGE_EXECSTART" != *"TCP-LISTEN:8888"* || "$BRIDGE_EXECSTART" != *"TCP:127.0.0.1:8987"* ]]; then
+    warning "Unit hermes-lan-bridge.service bukan konfigurasi SIFO 8888->8987; tidak dijalankan atau ditimpa." "hermes-lan-bridge.service is not the SIFO 8888->8987 configuration; it will not be started or overwritten."
+  elif $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8987[[:space:]]'; then
     if ! $SUDO systemctl is-active --quiet hermes-lan-bridge.service 2>/dev/null; then
       $SUDO systemctl start hermes-lan-bridge.service \
         || warning "socat LAN Bridge gagal dijalankan untuk SIFO WebUI modifan." "The socat LAN Bridge could not start for the modified SIFO WebUI."
