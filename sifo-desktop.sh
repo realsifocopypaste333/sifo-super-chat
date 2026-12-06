@@ -78,17 +78,17 @@ install_launchers() {
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=super-sifo-chat
-Name[id]=super-sifo-chat
-Name[en]=super-sifo-chat
-GenericName=Local AI Workspace
-GenericName[id]=Ruang Kerja AI Lokal
-Comment=Launch SIFO Super Chat and its required services
-Comment[id]=Jalankan SIFO Super Chat beserta layanan yang diperlukan
+Name=Start All SIFO
+Name[id]=Mulai Semua SIFO
+Name[en]=Start All SIFO
+GenericName=Local AI Applications and Servers
+GenericName[id]=Semua Aplikasi dan Server AI Lokal
+Comment=Start Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge and OpenCode Web
+Comment[id]=Mulai Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge, dan OpenCode Web
 Exec="/bin/bash" "$DIR/sifo-ctl.sh" open
 TryExec=/bin/bash
 Icon=$MAIN_ID
-Terminal=false
+Terminal=true
 StartupNotify=true
 StartupWMClass=sifo-super-chat
 Categories=Network;Chat;Development;Science;Utility;
@@ -99,13 +99,13 @@ DESKTOPMAIN
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=super-sifo-chat-stop
-Name[id]=super-sifo-chat-stop
-Name[en]=super-sifo-chat-stop
-GenericName=Stop SIFO Services
-GenericName[id]=Matikan Layanan SIFO
-Comment=Stop SIFO, Ollama and related companion systemd services
-Comment[id]=Matikan SIFO, Ollama, dan layanan systemd pendamping terkait
+Name=Stop All SIFO
+Name[id]=Matikan Semua SIFO
+Name[en]=Stop All SIFO
+GenericName=Stop All AI Applications and Servers
+GenericName[id]=Matikan Semua Aplikasi dan Server AI
+Comment=Stop SIFO, Ollama, LiteLLM, Hermes, OpenCode Web and managed companion services
+Comment[id]=Matikan SIFO, Ollama, LiteLLM, Hermes, OpenCode Web, dan seluruh layanan pendamping terkelola
 Exec="/bin/bash" "$DIR/sifo-ctl.sh" stop-all
 TryExec=/bin/bash
 Icon=$STOP_ID
