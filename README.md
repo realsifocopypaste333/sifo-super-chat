@@ -760,13 +760,19 @@ sudo bash uninstall.sh --yes --purge  # non-interaktif; backup penuh lalu hapus 
 
 `uninstall.sh` adalah entry point kompatibilitas yang meneruskan ke `uninstaller.sh`.
 
-**Yang dibersihkan:** unit systemd SIFO yang teridentifikasi, unit LiteLLM user yang dibuat oleh SIFO (hanya jika penanda kepemilikan cocok), helper `/usr/local/sbin/sifo-system-stop`, aturan sudoers khusus helper tersebut, perintah global `sifo-ecosystem` dan `sifo-control-center`, dua menu desktop beserta ikon, dan drop-in Vulkan milik SIFO. Jika ada backup drop-in Ollama, versi terbaru dipulihkan.
+**Yang dibersihkan pada mode default:**
 
-**Yang dipertahankan:** binary/runtime Ollama dan Hermes, model AI Ollama, state `~/.hermes`, unit pihak ketiga yang tidak terbukti dibuat SIFO, `.env`, database, vaults, model suara, backup, dan seluruh folder proyek pada mode default. Layanan pendamping yang dikenal dapat dihentikan, tetapi instalasi pihak ketiga tidak dihapus.
+- Integrasi systemd SIFO, unit LiteLLM user yang terbukti dibuat SIFO, dan unit Ollama hanya bila memiliki penanda unit khusus SIFO.
+- Helper sifo-system-stop, sifo-ecosystem, sifo-control-center, aturan sudoers milik helper, menu desktop dan ikon SIFO.
+- Drop-in Vulkan SIFO. Jika ada backup konfigurasi sebelumnya, versi backup terbaru dipulihkan.
+- Virtualenv venv/.venv, node_modules, cache Python, cache/build Vite, hasil build frontend, staticfiles, cache font offline Karaoke, folder runtime run/ (log/PID), dan arsip unduhan installer Ollama di /var/cache/sifo/ollama.
+- Cache khusus SIFO di ~/.cache/sifo* dan penanda PID OpenCode Web yang dikelola SIFO.
 
-`--purge` membuat arsip `sifo-project-*.tar.gz` di `~/sifo-backups` (atau `SIFO_BACKUP_DIR`), memverifikasi arsip dengan `gzip -t`, lalu menghapus folder proyek. Arsip dibuat di luar folder proyek dan izin direktori/arsip dibatasi. Cache, `.git`, dan virtualenv tidak dimasukkan ke arsip karena bukan data aplikasi; salin sendiri jika ingin menyimpannya. Jangan gunakan `--purge` sebelum memastikan arsip dan data penting dapat dipulihkan.
+**Yang dipertahankan pada mode default:** source dan riwayat Git proyek, .env, database, vaults, model suara, data pengguna, runtime/binary Ollama dan Hermes, model AI Ollama, state ~/.hermes, unit pihak ketiga yang tidak terbukti dibuat SIFO, serta cache global bersama seperti pip, npm, dan Hugging Face. Paket APT sistem juga tidak dihapus otomatis karena bisa dipakai aplikasi lain atau sudah terpasang sebelum SIFO.
 
-**EN:** The uninstaller removes only positively identified SIFO-owned integration. It stops known SIFO/companion units, removes SIFO system services and launchers, restores a prior SIFO-managed Ollama drop-in when a backup exists, and removes SIFO's fixed shutdown helper/sudoers rule. External Ollama/Hermes software, model stores, user configuration, and unrelated systemd units are preserved. Default removal keeps the project directory and data. `--purge` creates and verifies a protected archive outside the project before deleting the project directory; `.git`, caches, and virtualenv are excluded.
+--purge membuat arsip sifo-project-*.tar.gz di ~/sifo-backups (atau SIFO_BACKUP_DIR) yang berisi source, riwayat Git, konfigurasi, database, vaults, dan model/data proyek. Arsip mengecualikan dependency/cache/build yang dapat dibuat ulang. Arsip diuji dengan gzip -t dan tar -tzf, diberi checksum SHA-256, disimpan di luar folder proyek, lalu seluruh folder proyek dihapus. Jangan gunakan --purge sebelum memastikan arsip dan data penting dapat dipulihkan.
+
+**EN:** The uninstaller removes positively identified SIFO-owned integration and all project-local rebuildable environments/caches/build artifacts. Default removal preserves source, Git history, .env, databases, vaults, voice/AI models, external Ollama/Hermes runtimes, shared package caches, and unrelated services. It does not purge shared APT packages. --purge creates a protected source/Git/data archive, excludes only rebuildable dependency/cache/build output, verifies the archive and SHA-256 checksum, then removes the project directory.
 
 ---
 ## 20. Menambahkan AI API lain dari Web UI
