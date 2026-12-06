@@ -10,7 +10,7 @@ SIFO Next is being rebuilt in this directory on `rebuild/sifo-next-foundation`. 
 - AI Collaborator with 2–8 models, sequential rounds, explicit `VERDICT: AGREE/DISAGREE`, unanimous consensus detection, moderator synthesis, pause/resume/stop, persistent transcripts, session history, and interrupted-session recovery.
 - Ollama Model Matrix endpoints for list, pull, show, delete, live download progress, and `/api/ps` VRAM reporting.
 - Vulkan loader/device probe via `vulkaninfo --summary`; it does not falsely claim that Ollama selected Vulkan.
-- Owner-scoped text Data Vault (2 MB per file), prompt-only Skills, read-only System Center, and Piper/Whisper executable status.
+- Owner-scoped text Data Vault (2 MB) and binary uploads/downloads (20 MB), prompt-based Skills, read-only System Center, and optional local Piper TTS/Faster-Whisper STT.
 - Standalone authenticated Django project, API routes, login page, and a single offline JavaScript/CSS frontend.
 - Read-only legacy data inventory and verified SQLite/vault backup tools.
 - Separate Debian installer and systemd unit. No legacy service or data path is overwritten.
