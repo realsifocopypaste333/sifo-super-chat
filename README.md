@@ -377,7 +377,7 @@ Four skill types — placeholders `{{input}}` and `{{prev}}` are substituted at 
 
 ## 14. Ollama & LiteLLM services / Layanan
 
-All shipped Ollama profiles (`sifo-default` and `sifo-laptop-4gb`) require Vulkan. The installer writes the complete configuration to `/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf`, a final-priority drop-in intended to override earlier systemd settings that disable Vulkan. It sets `OLLAMA_VULKAN=1`, removes any forced `OLLAMA_LLM_LIBRARY` CPU/vendor override with `UnsetEnvironment=OLLAMA_LLM_LIBRARY`, keeps the Vulkan device list unfiltered, and applies the full Ollama runtime and memory settings listed in the profiles. The system tool also uses this final-priority file and automatically replaces it if it would disable Vulkan. Existing Ollama runtime is never downloaded, updated, or reinstalled unless the setup prompt is explicitly answered yes (or `--reinstall-ollama` is supplied). `--reinstall-all` applies only to SIFO and does not reinstall Ollama. Previous configuration is backed up.
+All shipped Ollama profiles (`sifo-default` and `sifo-laptop-4gb`) require Vulkan. The installer writes the complete configuration to `/etc/systemd/system/ollama.service.d/zzzzzzzz-sifo-vulkan.conf`, a final-priority drop-in intended to override earlier systemd settings that disable Vulkan. It sets `OLLAMA_VULKAN=1`, removes any forced `OLLAMA_LLM_LIBRARY` CPU/vendor override with `UnsetEnvironment=OLLAMA_LLM_LIBRARY`, keeps the Vulkan device list unfiltered, and applies the full Ollama runtime and memory settings listed in the profiles. The system tool also uses this final-priority file and automatically replaces it if it would disable Vulkan. Existing Ollama runtime is never downloaded, updated, or reinstalled unless the setup prompt is explicitly answered yes (or `--reinstall-ollama` is supplied). `--reinstall-all` applies only to SIFO and does not reinstall Ollama. Previous configuration is backed up.
 
 `deploy/litellm_config.yaml` defines the aliases `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` with a **full sequential failover chain** between them.
 
@@ -436,8 +436,8 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 
 | Profile / Profil | Who is it for / Untuk siapa |
 |---|---|
-| `sifo-laptop-4gb` | 4 GB RAM laptop with VULKAN iGPU: VULKAN=1, flash-attention, context 262144, systemd memory guards (MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M / OOM 500), 7 LiteLLM models + full failover chain. / Laptop RAM 4 GB dengan iGPU VULKAN: VULKAN=1, flash-attention, context 262144, guard memori systemd, 7 model LiteLLM + rantai failover penuh. |
-| `sifo-default` | Generic GPU or CPU-only: no VULKAN/memory guards, context 32768, same LiteLLM models. / GPU umum atau hanya CPU: tanpa VULKAN/guard memori, context 32768, model LiteLLM sama. |
+| `sifo-laptop-4gb` | 4 GB RAM laptop: Vulkan + iGPU enabled, 4096 context, 5-minute model keep-alive, MemoryHigh 2800M / MemoryMax 3500M / SwapMax 4096M. / Laptop RAM 4 GB: Vulkan + iGPU aktif, context 4096, model keep-alive 5 menit, batas memori konservatif. |
+| `sifo-default` | General Vulkan profile: all visible Vulkan adapters including iGPU, context 262144, Flash Attention, q4_0 KV cache and MemoryHigh 3300M / MemoryMax 6500M / SwapMax 6144M. / Profil Vulkan umum: semua perangkat Vulkan yang terlihat termasuk iGPU, context 262144, Flash Attention, KV cache q4_0 dan batas memori systemd. |
 
 **EN** — `install.sh` uses the same tool: it first checks your existing configuration, asks `SAFE` (default) vs `PROFILE`, and always backs up before writing. Backups live in `backup/<timestamp>/` with a `manifest.json` (paths + SHA-256), so you can verify and restore exactly.
 **ID** — `install.sh` memakai alat yang sama: dia cek dulu konfigurasi yang sudah ada, menanyakan `AMAN` (default) vs `PROFIL`, dan selalu backup sebelum menulis. Backup tersimpan di `backup/<timestamp>/` lengkap dengan `manifest.json` (jalur + SHA-256), jadi kamu bisa memverifikasi dan mengembalikannya persis.
@@ -651,7 +651,7 @@ Pilih berkas untuk mengunggah hingga `MAX_UPLOAD_MB` (default 200 MB). UI saat i
 
 ## 14. Layanan Ollama & LiteLLM
 
-Perintah `sistem_tool.py terapkan` menggunakan `/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf` sebagai drop-in prioritas terakhir. Jika file tersebut berisi `OLLAMA_VULKAN` selain `1`, tool otomatis mencadangkan lalu memperbaikinya. Installer juga menulis drop-in yang sama agar pengaturan systemd lama tidak mematikan Vulkan.
+Perintah `sistem_tool.py terapkan` menggunakan `/etc/systemd/system/ollama.service.d/zzzzzzzz-sifo-vulkan.conf` sebagai drop-in prioritas terakhir. Jika file tersebut berisi `OLLAMA_VULKAN` selain `1`, tool otomatis mencadangkan lalu memperbaikinya. Installer juga menulis drop-in yang sama agar pengaturan systemd lama tidak mematikan Vulkan.
 
 `deploy/litellm_config.yaml` mendefinisikan alias `lfm3-agent`, `lfm3-code`, `lfm3-fast`, `lfm3-nothink`, `granite-agent`, `qwen-agent`, `ministral-agent` dengan **rantai failover berurutan penuh** di antara mereka.
 
@@ -694,8 +694,8 @@ Mode terapkan / apply:
 - `interaktif` — ditanya per komponen: `[1] pertahankan yang ada` / `[2] samakan dengan profil`.
 
 Profil:
-- `sifo-laptop-4gb` — laptop + iGPU Vulkan: `OLLAMA_VULKAN=1`, Flash Attention, context 262144, q4_0 KV cache, dan batas memori systemd.
-- `sifo-default` — profil umum; juga wajib Vulkan dengan pengaturan runtime yang sama. Tidak ada profil CPU-only.
+- `sifo-laptop-4gb` — laptop RAM 4 GB + iGPU Vulkan: `OLLAMA_VULKAN=1`, iGPU diaktifkan, semua perangkat Vulkan terlihat, context 4096, keep-alive 5 menit, q4_0 KV cache, `MemoryHigh=2800M`, `MemoryMax=3500M`, dan `MemorySwapMax=4096M`.
+- `sifo-default` — profil Vulkan umum untuk sistem dengan memori lebih besar: context 262144, Flash Attention, q4_0 KV cache, `MemoryHigh=3300M`, `MemoryMax=6500M`, dan `MemorySwapMax=6144M`. Kedua profil wajib Vulkan; tidak ada profil CPU-only.
 
 `sistem_tool.py` tetap tersedia untuk pemeriksaan, backup, restore, dan penerapan profil secara manual. Semua jalur penerapan profil memakai drop-in Vulkan prioritas terakhir; mode aman tidak boleh mempertahankan nilai `OLLAMA_VULKAN=0`.
 
