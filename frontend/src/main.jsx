@@ -175,7 +175,7 @@ function Scene({prefs}) {
     let dispose = null;
     import("./scene3d.js").then(({ initScene }) => {
       if (cancelled) return;
-      initScene().then(cleanup => {
+      initScene(canvas.current, prefs).then(cleanup => {
         if (cancelled) cleanup?.();
         else dispose = cleanup;
       }).catch(error => console.warn("[SIFO PlayCanvas] Scene unavailable:", error));
