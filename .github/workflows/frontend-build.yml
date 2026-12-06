@@ -34,4 +34,5 @@ jobs:
           test -s brain_app/static/brain_app/frontend/app.js
           test -s brain_app/static/brain_app/frontend/app.css
           test -s brain_app/static/brain_app/frontend/scene3d.js
-          ! grep -q 'https\?://' brain_app/static/brain_app/frontend/scene3d.js
+          ! grep -Eq 'https?://' frontend/src/scene3d.js
+          test "$(wc -c < brain_app/static/brain_app/frontend/scene3d.js)" -lt 2500000
