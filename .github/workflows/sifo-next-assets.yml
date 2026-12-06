@@ -9,6 +9,7 @@ on:
       - "rebuild/frontend/package.json"
       - "rebuild/frontend/vite.config.js"
       - "rebuild/frontend/build.sh"
+      - ".github/workflows/sifo-next-assets.yml"
   pull_request:
     paths:
       - "rebuild/frontend/index.html"
