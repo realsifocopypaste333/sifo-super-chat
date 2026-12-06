@@ -1941,6 +1941,81 @@ function renderKaraokeLine(display,text,highlight=false){
  if(highlight){const mark=document.createElement('mark');mark.textContent=shown;line.append(mark)}else line.textContent=shown;
  display.append(line);
  requestAnimationFrame(drawKaraokeCanvas);
+
+/* Native same-document resize controller: the iframe owns its own TTS panel. */
+(function installNativeKaraokePanelResize(){
+ const panel=$('subtitle-panel');
+ const handle=$('tts-karaoke-dragbar');
+ const slider=$('tts-panel-height');
+ if(!panel||!handle||!slider||handle.dataset.nativeResize==='v1')return;
+ handle.dataset.nativeResize='v1';
+ const MIN=220,DEFAULT=270,KEY='sifo-tts-panel-height-native-v1';
+ const maximum=()=>Math.max(MIN,Math.min(640,Math.floor((document.documentElement.clientHeight||window.innerHeight)*.75)));
+ const clamp=value=>Math.max(MIN,Math.min(maximum(),Math.round(Number(value)||DEFAULT)));
+ const current=()=>parseFloat(panel.style.getPropertyValue('height'))||panel.getBoundingClientRect().height||DEFAULT;
+ const apply=(value,save=false)=>{
+  const height=clamp(value);
+  panel.style.setProperty('height',height+'px','important');
+  panel.style.setProperty('max-height',maximum()+'px','important');
+  slider.max=String(maximum());slider.value=String(height);
+  handle.setAttribute('aria-valuenow',String(height));
+  handle.setAttribute('aria-valuemax',String(maximum()));
+  if(save){try{localStorage.setItem(KEY,String(height))}catch(error){}}
+  requestAnimationFrame(drawKaraokeCanvas);
+  return height;
+ };
+ let saved=DEFAULT;
+ try{const value=Number(localStorage.getItem(KEY));if(Number.isFinite(value)&&value>=MIN)saved=value}catch(error){}
+ apply(saved,false);
+ let drag=null;
+ const beginMouse=event=>{
+  if(event.button!==0||!handle.contains(event.target)||drag)return;
+  drag={mode:'mouse',y:event.clientY,height:current()};
+  handle.classList.add('is-dragging');document.documentElement.classList.add('sifo-tts-resize-active');
+  event.preventDefault();event.stopPropagation();
+ };
+ const moveMouse=event=>{
+  if(!drag||drag.mode!=='mouse')return;
+  apply(drag.height+(drag.y-event.clientY),false);event.preventDefault();
+ };
+ const endMouse=()=>{
+  if(!drag||drag.mode!=='mouse')return;
+  apply(current(),true);drag=null;handle.classList.remove('is-dragging');
+  document.documentElement.classList.remove('sifo-tts-resize-active');
+ };
+ const beginTouch=event=>{
+  if(!handle.contains(event.target)||event.touches.length!==1||drag)return;
+  const touch=event.touches[0];drag={mode:'touch',y:touch.clientY,height:current()};
+  handle.classList.add('is-dragging');document.documentElement.classList.add('sifo-tts-resize-active');
+  event.preventDefault();
+ };
+ const moveTouch=event=>{
+  if(!drag||drag.mode!=='touch'||!event.touches.length)return;
+  const touch=event.touches[0];apply(drag.height+(drag.y-touch.clientY),false);event.preventDefault();
+ };
+ const endTouch=()=>{
+  if(!drag||drag.mode!=='touch')return;
+  apply(current(),true);drag=null;handle.classList.remove('is-dragging');
+  document.documentElement.classList.remove('sifo-tts-resize-active');
+ };
+ handle.addEventListener('mousedown',beginMouse);
+ window.addEventListener('mousemove',moveMouse,true);window.addEventListener('mouseup',endMouse,true);
+ handle.addEventListener('touchstart',beginTouch,{passive:false});
+ window.addEventListener('touchmove',moveTouch,{passive:false,capture:true});
+ window.addEventListener('touchend',endTouch,true);window.addEventListener('touchcancel',endTouch,true);
+ slider.addEventListener('input',()=>apply(slider.value,false));
+ slider.addEventListener('change',()=>apply(slider.value,true));
+ handle.addEventListener('keydown',event=>{
+  const height=current();let next=height;
+  if(event.key==='ArrowUp')next=height+12;else if(event.key==='ArrowDown')next=height-12;
+  else if(event.key==='PageUp')next=height+40;else if(event.key==='PageDown')next=height-40;
+  else if(event.key==='Home')next=MIN;else if(event.key==='End')next=maximum();else return;
+  event.preventDefault();apply(next,true);
+ });
+ handle.addEventListener('dblclick',()=>apply(DEFAULT,true));
+ window.addEventListener('resize',()=>apply(current(),true));
+ window.addEventListener('blur',()=>{if(drag?.mode==='mouse')endMouse();else if(drag?.mode==='touch')endTouch()});
+})();
 }
 function renderKaraokeWords(display,words,activeIndex){
  const line=document.createElement('span');line.className='karaoke-line';
