@@ -7,6 +7,9 @@ loopback/private IPs and local hostnames.
 import ipaddress
 from urllib.parse import urlsplit
 
+from django.conf import settings
+from django.utils.http import is_same_domain
+
 
 class LanHostValidationMiddleware:
     def __init__(self, get_response):
@@ -40,6 +43,9 @@ class LanHostValidationMiddleware:
                         "." not in normalized
                         or normalized.endswith((".local", ".lan", ".home", ".home.arpa"))
                     )
+
+        if allowed and "*" not in settings.ALLOWED_HOSTS:
+            allowed = any(is_same_domain(normalized, pattern) for pattern in settings.ALLOWED_HOSTS)
 
         if not allowed:
             from django.http import HttpResponseBadRequest
