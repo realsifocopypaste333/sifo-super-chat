@@ -425,6 +425,18 @@ function App(){
       #page-chat .tts-window-resize.nw{left:-6px!important;top:-6px!important;cursor:nwse-resize!important}
       #page-chat .tts-window-resize.se{right:-6px!important;bottom:-6px!important;cursor:nwse-resize!important}
       #page-chat .tts-window-resize.sw{left:-6px!important;bottom:-6px!important;cursor:nesw-resize!important}
+      #page-chat .tts-window-resize.n:after,#page-chat .tts-window-resize.s:after{
+        content:""!important;position:absolute!important;left:calc(50% - 34px)!important;width:68px!important;height:3px!important;
+        border-radius:99px!important;background:${prefs.accent}!important;box-shadow:0 0 9px ${prefs.accent}!important;
+      }
+      #page-chat .tts-window-resize.n:after{top:3px!important}
+      #page-chat .tts-window-resize.s:after{bottom:3px!important}
+      #page-chat .tts-window-resize.e:after,#page-chat .tts-window-resize.w:after{
+        content:""!important;position:absolute!important;top:calc(50% - 34px)!important;width:3px!important;height:68px!important;
+        border-radius:99px!important;background:${prefs.accent}!important;box-shadow:0 0 9px ${prefs.accent}!important;
+      }
+      #page-chat .tts-window-resize.e:after{right:3px!important}
+      #page-chat .tts-window-resize.w:after{left:3px!important}
       #page-chat .tts-window-resize.ne:after,#page-chat .tts-window-resize.nw:after,#page-chat .tts-window-resize.se:after,#page-chat .tts-window-resize.sw:after{
         content:""!important;position:absolute!important;inset:4px!important;border:1px solid ${prefs.accent}!important;border-radius:3px!important;background:color-mix(in srgb,${prefs.accent} 34%,transparent)!important;
       }
