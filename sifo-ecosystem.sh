@@ -10,7 +10,7 @@ USER_HOME="${USER_HOME:-$HOME}"
 HERMES_HOME="${HERMES_HOME:-$USER_HOME/.hermes}"
 WEBUI_DIR="${SIFO_HERMES_WEBUI_DIR:-$USER_HOME/hermes-webui}"
 OPENCODE_PORT="${SIFO_OPENCODE_PORT:-49374}"
-WEBUI_PORT="${SIFO_MODIFIED_WEBUI_PORT:-8987}"
+WEBUI_PORT="${SIFO_MODIFIED_WEBUI_PORT:-8787}"
 RUNTIME="/run/user/$(id -u "$USER_NAME" 2>/dev/null || id -u)"
 
 user_systemctl() {
@@ -197,7 +197,7 @@ status_one() {
 }
 
 bridge_diagnose() {
-  local unit="hermes-lan-bridge.service" state fragment execstart userstate target_port="8987"
+  local unit="hermes-lan-bridge.service" state fragment execstart userstate target_port="8787"
   say "=== DIAGNOSTIK SOCAT LAN BRIDGE SIFO (SYSTEM) ==="
   if ! has_sys_unit "$unit"; then
     say "UNIT: TIDAK DITEMUKAN di system scope."
@@ -215,8 +215,8 @@ bridge_diagnose() {
   if command -v ss >/dev/null 2>&1; then
     printf 'PORT 8888     : '
     ss -ltnp 2>/dev/null | awk '$4 ~ /:8888$/ {print; found=1} END {if (!found) print "CLOSED"}'
-    printf 'PORT 8987     : '
-    ss -ltnp 2>/dev/null | awk '$4 ~ /:8987$/ {print; found=1} END {if (!found) print "CLOSED"}'
+    printf 'PORT 8787     : '
+    ss -ltnp 2>/dev/null | awk '$4 ~ /:8787$/ {print; found=1} END {if (!found) print "CLOSED"}'
   fi
   printf '\n--- UNIT CONTENT ---\n'
   systemctl_root cat "$unit" --no-pager 2>&1 || true
@@ -226,11 +226,11 @@ bridge_diagnose() {
   fi
   printf '\n--- TARGET WEBUI LOOPBACK ---\n'
   if command -v curl >/dev/null 2>&1; then
-    curl -sS --max-time 3 -o /dev/null -w '127.0.0.1:8987 HTTP %{http_code}\n' http://127.0.0.1:8987/ 2>&1 || true
+    curl -sS --max-time 3 -o /dev/null -w '127.0.0.1:8787 HTTP %{http_code}\n' http://127.0.0.1:8787/ 2>&1 || true
   fi
   case "$state" in
     *failed*) say "HASIL: systemd mencatat unit FAILED. Penyebab pastinya ada pada journal di atas; tidak menebak atau mengubah unit." ;;
-    *) say "HASIL: Bridge hanya meneruskan LAN TCP/8888 ke SIFO WebUI modifan TCP/8987; periksa status target dan journal di atas." ;;
+    *) say "HASIL: Bridge hanya meneruskan LAN TCP/8888 ke SIFO WebUI modifan TCP/8787; periksa status target dan journal di atas." ;;
   esac
 }
 
@@ -316,7 +316,7 @@ cmd_start() {
   # Neither the upstream Hermes WebUI service nor a checkout launched by ctl.sh
   # is started by the ecosystem-wide start command. Start it explicitly only
   # when the user asks for it.
-  say "INFO: SIFO WebUI modifan dikelola terpisah; socat LAN Bridge hanya meneruskan port 8888 ke 127.0.0.1:8987 saat WebUI tersebut aktif."
+  say "INFO: SIFO WebUI modifan dikelola terpisah; socat LAN Bridge hanya meneruskan port 8888 ke 127.0.0.1:8787 saat WebUI tersebut aktif."
 
   # The socat Bridge is only useful while the modified SIFO WebUI target is listening.
   # Keep WebUI manual-only; never start it from this ecosystem-wide command.
@@ -673,7 +673,7 @@ bridge_fix() {
   unit_file="$(systemctl show "$unit" -p FragmentPath --value)"
   execstart="$(systemctl show "$unit" -p ExecStart --value)"
   if [[ -z "$unit_file" || ! -f "$unit_file" || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8787"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
-    say "GAGAL: ExecStart bukan konfigurasi socat SIFO 8888->8987/legacy 8787 yang dikenali. Unit tidak diubah."
+    say "GAGAL: ExecStart bukan konfigurasi socat SIFO 8888->8787/legacy 8787 yang dikenali. Unit tidak diubah."
     return 1
   fi
 
@@ -694,7 +694,7 @@ for line in lines:
         in_service = stripped == "[Service]"
         service_found = service_found or in_service
     if in_service and stripped.startswith("ExecStart="):
-        line = line.replace("TCP:127.0.0.1:8787", "TCP:127.0.0.1:8987")
+        line = line.replace("TCP:127.0.0.1:8987", "TCP:127.0.0.1:8787")
         stripped = line.strip()
     if in_service and stripped.startswith("SuccessExitStatus="):
         success_line = len(out)
