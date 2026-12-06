@@ -70,7 +70,7 @@ sifo_root() {
 
 status_one() {
   local label="$1" unit_kind="$2" unit="$3" port="$4" extra="${5:-}"
-  local state="TIDAK ADA" unit_state=""; 
+  local state="TIDAK ADA" unit_state=""
   if [[ "$unit_kind" == system ]] && has_sys_unit "$unit"; then
     unit_state="$(systemctl_root is-active "$unit" 2>/dev/null || true)"
     state="TERPASANG / ${unit_state:-mati}"
@@ -81,16 +81,33 @@ status_one() {
     state="TERSEDIA"
   fi
   if [[ -n "$port" ]] && port_open "$port"; then state="$state; port $port AKTIF"; fi
-  printf '  %-22s %s\n' "$label" "$state"
+  printf '  %-22s %s\\n' "$label" "$state"
+  if [[ "$unit_state" == failed ]]; then
+    if [[ "$unit_kind" == system ]]; then
+      say "    DIAG: sudo systemctl status $unit --no-pager"
+      say "          sudo journalctl -u $unit -b -n 80 --no-pager"
+    else
+      say "    DIAG: systemctl --user status $unit --no-pager"
+      say "          journalctl --user -u $unit -b -n 80 --no-pager"
+    fi
+  fi
 }
 
 cmd_status() {
   say "=== SIFO ECOSYSTEM STATUS ==="
   status_one "Ollama (Vulkan existing)" system ollama.service 11434
   if has_user_unit litellm.service; then
-    status_one "LiteLLM existing" user litellm.service 4000
-  else
+    status_one "LiteLLM user unit" user litellm.service 4000
+    if has_sys_unit litellm.service; then
+      status_one "LiteLLM system unit" system litellm.service ""
+      say "    PERHATIAN: ada unit LiteLLM pada dua scope; pastikan hanya satu yang diaktifkan pada port 4000."
+    fi
+  elif has_sys_unit litellm.service; then
+    status_one "LiteLLM system unit" system litellm.service 4000
+  elif has_sys_unit sifo-litellm.service; then
     status_one "LiteLLM SIFO unit" system sifo-litellm.service 4000
+  else
+    status_one "LiteLLM" system litellm.service 4000
   fi
   if has_user_unit hermes-gateway.service; then
     status_one "Hermes Gateway existing" user hermes-gateway.service 8000
@@ -144,6 +161,9 @@ cmd_start() {
   if has_user_unit litellm.service; then
     user_systemctl start litellm.service
     say "OK: litellm.service (user; konfigurasi existing)."
+  elif has_sys_unit litellm.service; then
+    systemctl_root start litellm.service
+    say "OK: litellm.service (system; konfigurasi existing)."
   elif has_sys_unit sifo-litellm.service; then
     systemctl_root start sifo-litellm.service
     say "OK: sifo-litellm.service (system; konfigurasi existing)."
@@ -176,7 +196,13 @@ cmd_start() {
     say "SKIP: Hermes WebUI belum terpasang. Gunakan: $0 install webui"
   fi
 
-  start_unit_if_present system hermes-lan-bridge.service
+  # LAN Bridge is an external, LAN-exposing integration. Keep its current state;
+  # never start it from the generic ecosystem command. Inspect it with status.
+  if has_sys_unit hermes-lan-bridge.service; then
+    say "SKIP: Hermes LAN Bridge tidak dinyalakan otomatis (unit eksternal); cek status/journal melalui perintah status."
+  else
+    say "SKIP: Hermes LAN Bridge belum terpasang."
+  fi
   # OpenCode is optional; general ecosystem startup must not launch it.
   say "SKIP: OpenCode Web tidak dijalankan otomatis. Gunakan perintah khusus jika ingin menjalankannya."
 }
@@ -459,15 +485,10 @@ cmd_auto() {
     done
   fi
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
-    if has_sys_unit hermes-lan-bridge.service; then
-      systemctl_root enable --now hermes-lan-bridge.service
-      say "START: Hermes LAN Bridge existing (mode install semua)."
-    else
-      say "SKIP: LAN Bridge tidak dibuat otomatis; perlu konfigurasi autentikasi dan jaringan terlebih dahulu."
-    fi
-    # Automatic service startup is intentionally exclusive to INSTALL ALL.
-    # This includes OpenCode Web; selecting OpenCode manually installs its CLI only.
-    cmd_start
+    say "Hermes LAN Bridge tidak dikelola installer ini dan tidak akan di-enable/start otomatis."
+    # Components installed/repaired above start themselves. Existing components
+    # selected KEEP retain their previous state; do not bulk-start unrelated units.
+    say "Semua komponen yang dipilih sudah diproses; status akhir:"
   else
     say "MODE MANUAL selesai: hanya komponen yang kamu pilih untuk dipasang/diperbaiki/dijalankan yang diproses."
     say "Tidak ada layanan opsional yang dinyalakan otomatis tanpa pilihan. OpenCode Web tidak pernah dibuka dari menu manual."
