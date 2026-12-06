@@ -1254,7 +1254,7 @@ async function loadCustomProfiles(){
    const row=document.createElement('div');row.className='list-item custom-ai-profile-row';
    const info=document.createElement('span');info.className='custom-ai-profile-info';
    const title=document.createElement('strong');title.textContent=profile.label+(profile.active?' · AKTIF':'');
-   const detail=document.createElement('small');detail.textContent=profile.base_url+' · '+profile.model_total+' model · '+(profile.key_ada?'API key tersimpan':'tanpa key');
+   const detail=document.createElement('small');detail.textContent=profile.base_url+' · '+profile.model_total+' model · '+(profile.key_ada?'API key tersimpan':'tanpa key')+(profile.source==='legacy_custom_provider'?' · Diimpor otomatis dari konfigurasi lama':'');
    info.append(title,detail);
    const actions=document.createElement('span');actions.className='custom-ai-profile-actions';
    const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?'Aktif':'Aktifkan';activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
