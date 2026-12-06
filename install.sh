@@ -957,6 +957,63 @@ if [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
   restore_previously_active_optional_units
 fi
 
+# Enable only Hermes Agent's native Webapp when its Gateway is already active.
+# The SIFO-modified WebUI on 8787 is intentionally not touched by this block.
+configure_hermes_native_webapp() {
+  local gateway_scope="" http_status="" attempt=0
+
+  if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+    gateway_scope="user"
+  elif $SUDO systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+    gateway_scope="system"
+  else
+    info "Hermes Gateway tidak aktif/dipilih; konfigurasi Webapp bawaan tidak diubah." "Hermes Gateway is not active/selected; native Webapp configuration is left unchanged."
+    return 0
+  fi
+
+  if ! run_as_app_user bash -lc 'command -v hermes >/dev/null 2>&1'; then
+    warning "Hermes Gateway aktif, tetapi CLI hermes tidak ditemukan; Webapp bawaan dilewati." "Hermes Gateway is active, but the hermes CLI was not found; native Webapp setup is skipped."
+    return 0
+  fi
+
+  info "Mengaktifkan Webapp bawaan Hermes pada 127.0.0.1:8000." "Enabling Hermes built-in Webapp at 127.0.0.1:8000."
+  if ! run_as_app_user bash -lc '
+    set -e
+    hermes config set webapp.enabled true
+    hermes config set webapp.host 127.0.0.1
+    hermes config set webapp.port 8000
+  '; then
+    warning "Konfigurasi Webapp Hermes gagal ditulis; layanan lain tetap dipertahankan." "Hermes Webapp configuration could not be written; other services are left untouched."
+    return 0
+  fi
+
+  if [ "$gateway_scope" = "user" ]; then
+    if ! run_as_app_user bash -lc 'hermes gateway restart'; then
+      warning "Restart Hermes Gateway user gagal; periksa: journalctl --user -u hermes-gateway.service -n 30 --no-pager" "Hermes Gateway user restart failed; inspect: journalctl --user -u hermes-gateway.service -n 30 --no-pager"
+      return 0
+    fi
+  else
+    if ! $SUDO systemctl restart hermes-gateway.service; then
+      warning "Restart Hermes Gateway system gagal; periksa journalctl -u hermes-gateway.service." "Hermes Gateway system restart failed; inspect journalctl -u hermes-gateway.service."
+      return 0
+    fi
+  fi
+
+  for ((attempt=0; attempt<10; attempt++)); do
+    http_status="$(curl -sS --max-time 2 -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ 2>/dev/null || true)"
+    case "$http_status" in
+      200|301|302|303|307|308)
+        success "Webapp bawaan Hermes aktif di http://127.0.0.1:8000." "Hermes native Webapp is available at http://127.0.0.1:8000."
+        return 0
+        ;;
+    esac
+    sleep 1
+  done
+
+  warning "Gateway sudah direstart, tetapi port 8000 belum memberi HTTP sukses (status %s). Periksa log hermes-gateway.service." "Gateway restarted, but port 8000 did not return a successful HTTP response (status %s). Inspect hermes-gateway.service logs." "${http_status:-000}"
+}
+configure_hermes_native_webapp
+
 # Remove the obsolete system-wide launcher created by older SIFO installers.
 LEGACY_DESKTOP="/usr/share/applications/sifo-super-chat.desktop"
 if $SUDO test -f "$LEGACY_DESKTOP"; then
