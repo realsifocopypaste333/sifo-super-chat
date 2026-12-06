@@ -967,62 +967,81 @@ applyLayout(prefs.layouts?.['page-chat']);
  const toolbar=root?.querySelector('.chat-toolbar'),usage=root?.querySelector('.usage-strip');
  if(root&&toolbar&&usage&&stream&&composer&&subtitle)root.append(toolbar,usage,stream,composer,subtitle);
 })();
-(function installTtsPanelResizer(){
- const panel=$('subtitle-panel'),handle=$('tts-panel-resizer');
- if(!panel||!handle||panel.dataset.ttsResizeBound==='1')return;
- panel.dataset.ttsResizeBound='1';
- const STORAGE_KEY='sifo-tts-panel-height-v1',MIN_HEIGHT=108;
- const maxHeight=()=>Math.max(MIN_HEIGHT,Math.min(420,Math.floor(window.innerHeight*.48)));
- const clampHeight=value=>Math.max(MIN_HEIGHT,Math.min(maxHeight(),Math.round(Number(value)||MIN_HEIGHT)));
+(function installTtsPanelResizerV2(){
+ const panel=$('subtitle-panel');
+ const handle=$('tts-panel-resize-handle');
+ if(!panel||!handle||handle.dataset.resizeBound==='v2')return;
+ handle.dataset.resizeBound='v2';
+ const STORAGE_KEY='sifo-tts-panel-height-v2';
+ const MIN_HEIGHT=112;
+ const DEFAULT_HEIGHT=156;
+ const maxHeight=()=>Math.max(MIN_HEIGHT,Math.min(520,Math.round(window.innerHeight*.58)));
+ const clampHeight=value=>Math.max(MIN_HEIGHT,Math.min(maxHeight(),Math.round(Number(value)||DEFAULT_HEIGHT)));
  const applyHeight=(value,save=false)=>{
   const height=clampHeight(value);
-  panel.style.setProperty('--sifo-tts-panel-height',height+'px');
+  const px=height+'px';
+  panel.style.setProperty('--sifo-tts-panel-height',px);
+  panel.style.setProperty('flex','0 0 '+px,'important');
+  panel.style.setProperty('height',px,'important');
+  panel.style.setProperty('min-height',MIN_HEIGHT+'px','important');
+  panel.style.setProperty('max-height',maxHeight()+'px','important');
+  panel.style.setProperty('box-sizing','border-box','important');
   handle.setAttribute('aria-valuenow',String(height));
+  handle.setAttribute('aria-valuemax',String(maxHeight()));
   if(save){try{localStorage.setItem(STORAGE_KEY,String(height))}catch(error){}}
   return height;
  };
+ let initial=DEFAULT_HEIGHT;
  try{
   const stored=Number(localStorage.getItem(STORAGE_KEY));
-  if(Number.isFinite(stored)&&stored>=MIN_HEIGHT)applyHeight(stored);
+  if(Number.isFinite(stored)&&stored>=MIN_HEIGHT)initial=stored;
  }catch(error){}
+ applyHeight(initial,false);
  let drag=null;
- handle.addEventListener('pointerdown',event=>{
-  if(event.button!==0)return;
-  drag={pointerId:event.pointerId,startY:event.clientY,startHeight:panel.getBoundingClientRect().height};
-  panel.classList.add('tts-panel-resizing');
-  try{handle.setPointerCapture(event.pointerId)}catch(error){}
-  event.preventDefault();
- });
- handle.addEventListener('pointermove',event=>{
+ const moveResize=event=>{
   if(!drag||event.pointerId!==drag.pointerId)return;
-  applyHeight(drag.startHeight+(drag.startY-event.clientY));
- });
+  const next=drag.startHeight+(drag.startY-event.clientY);
+  applyHeight(next,false);
+  event.preventDefault();
+ };
  const finishResize=event=>{
   if(!drag||event.pointerId!==drag.pointerId)return;
-  const current=parseFloat(panel.style.getPropertyValue('--sifo-tts-panel-height'))||panel.getBoundingClientRect().height;
+  const current=panel.getBoundingClientRect().height;
   applyHeight(current,true);
   drag=null;
   panel.classList.remove('tts-panel-resizing');
+  handle.classList.remove('is-dragging');
  };
+ handle.addEventListener('pointerdown',event=>{
+  if(event.isPrimary===false||(event.pointerType==='mouse'&&event.button!==0))return;
+  drag={pointerId:event.pointerId,startY:event.clientY,startHeight:panel.getBoundingClientRect().height};
+  panel.classList.add('tts-panel-resizing');
+  handle.classList.add('is-dragging');
+  try{handle.setPointerCapture(event.pointerId)}catch(error){}
+  event.preventDefault();
+ });
+ handle.addEventListener('pointermove',moveResize);
  handle.addEventListener('pointerup',finishResize);
  handle.addEventListener('pointercancel',finishResize);
  handle.addEventListener('lostpointercapture',finishResize);
  handle.addEventListener('keydown',event=>{
-  const current=parseFloat(panel.style.getPropertyValue('--sifo-tts-panel-height'))||panel.getBoundingClientRect().height;
+  const current=panel.getBoundingClientRect().height;
   let next=current;
-  if(event.key==='ArrowUp')next=current+10;
-  else if(event.key==='ArrowDown')next=current-10;
-  else if(event.key==='PageUp')next=current+30;
-  else if(event.key==='PageDown')next=current-30;
+  if(event.key==='ArrowUp')next=current+12;
+  else if(event.key==='ArrowDown')next=current-12;
+  else if(event.key==='PageUp')next=current+36;
+  else if(event.key==='PageDown')next=current-36;
   else if(event.key==='Home')next=MIN_HEIGHT;
   else if(event.key==='End')next=maxHeight();
   else return;
   event.preventDefault();
   applyHeight(next,true);
  });
+ handle.addEventListener('dblclick',()=>applyHeight(DEFAULT_HEIGHT,true));
+ handle.addEventListener('contextmenu',event=>event.preventDefault());
  window.addEventListener('resize',()=>{
-  const current=parseFloat(panel.style.getPropertyValue('--sifo-tts-panel-height'));
-  if(Number.isFinite(current))applyHeight(current,true);
+  const current=panel.getBoundingClientRect().height;
+  applyHeight(current,true);
  });
 })();
 $('layout-edit-toggle').addEventListener('click',()=>activateLayoutEditor(!document.body.classList.contains('layout-editing')));
