@@ -347,11 +347,11 @@ function App(){
       #page-chat .composer-wrap,
       #page-chat #tts-resize-test-canvas{display:none!important}
       #page-chat #subtitle-panel{
-        position:absolute!important;display:flex!important;flex-direction:column!important;
+        position:fixed!important;display:flex!important;flex-direction:column!important;
         left:0!important;right:0!important;bottom:0!important;top:auto!important;
-        width:100%!important;height:var(--sifo-tts-test-height,180px)!important;
+        z-index:9000!important;width:auto!important;height:180px!important;
         min-width:0!important;min-height:112px!important;max-height:65vh!important;
-        margin:0!important;padding:31px 10px 8px!important;box-sizing:border-box!important;
+        margin:0!important;padding:42px 10px 8px!important;box-sizing:border-box!important;
         overflow:auto!important;flex:none!important;align-self:stretch!important;
         border:1px solid color-mix(in srgb,${prefs.accent} 36%,var(--line))!important;
         border-left:0!important;border-right:0!important;border-bottom:0!important;
@@ -361,11 +361,11 @@ function App(){
         isolation:isolate!important;
       }
       #page-chat .tts-test-resize-handle{
-        position:absolute!important;top:0!important;left:0!important;right:0!important;z-index:100!important;
+        position:absolute!important;top:0!important;left:0!important;right:0!important;z-index:10000!important;
         display:flex!important;align-items:center!important;justify-content:center!important;
-        width:100%!important;height:25px!important;min-height:25px!important;
+        width:100%!important;height:36px!important;min-height:36px!important;
         margin:0!important;padding:0!important;border:0!important;border-radius:12px 12px 0 0!important;
-        background:linear-gradient(180deg,color-mix(in srgb,${prefs.accent} 18%,var(--surface-2)),transparent)!important;
+        background:linear-gradient(180deg,color-mix(in srgb,${prefs.accent} 22%,var(--surface-2)),transparent)!important;
         cursor:ns-resize!important;touch-action:none!important;user-select:none!important;
         pointer-events:auto!important;outline:none!important;
       }
@@ -400,6 +400,84 @@ function App(){
 
     `;
     doc.getElementById("sifo-neural-skin")?.remove();doc.head.appendChild(css);
+    // Bind the resize controller only after the iframe DOM and panel are ready.
+    const ttsPanel=doc.getElementById("subtitle-panel");
+    const ttsHandle=doc.getElementById("tts-test-resize-handle");
+    if(ttsPanel&&ttsHandle&&ttsHandle.dataset.resizeTest!=="v4"){
+      ttsHandle.dataset.resizeTest="v4";
+      const ttsWindow=doc.defaultView;
+      const ttsMinHeight=112;
+      const ttsDefaultHeight=180;
+      const ttsStorageKey="sifo-tts-resize-test-height-v4";
+      const ttsOldStorageKey="sifo-tts-resize-test-height-v3";
+      const ttsMaxHeight=()=>Math.max(ttsMinHeight,Math.min(560,Math.floor((doc.documentElement.clientHeight||ttsWindow.innerHeight)*.65)));
+      const ttsClamp=value=>Math.max(ttsMinHeight,Math.min(ttsMaxHeight(),Math.round(Number(value)||ttsDefaultHeight)));
+      const ttsSetHeight=(value,save=false)=>{
+        const height=ttsClamp(value);
+        ttsPanel.style.setProperty("height",height+"px","important");
+        ttsPanel.style.setProperty("bottom","0px","important");
+        ttsHandle.setAttribute("aria-valuenow",String(height));
+        ttsHandle.setAttribute("aria-valuemax",String(ttsMaxHeight()));
+        if(save){try{ttsWindow.localStorage.setItem(ttsStorageKey,String(height));}catch(error){}}
+        return height;
+      };
+      let ttsInitialHeight=ttsDefaultHeight;
+      try{
+        const stored=ttsWindow.localStorage.getItem(ttsStorageKey)||ttsWindow.localStorage.getItem(ttsOldStorageKey);
+        if(stored!==null&&Number.isFinite(Number(stored))&&Number(stored)>=ttsMinHeight)ttsInitialHeight=Number(stored);
+      }catch(error){}
+      ttsSetHeight(ttsInitialHeight,false);
+      let ttsDrag=null;
+      const ttsPointerDown=event=>{
+        if(!ttsHandle.contains(event.target)||!event.isPrimary||(event.pointerType==="mouse"&&event.button!==0))return;
+        ttsDrag={
+          pointerId:event.pointerId,
+          startY:event.clientY,
+          startHeight:ttsPanel.getBoundingClientRect().height||ttsDefaultHeight
+        };
+        ttsHandle.classList.add("is-dragging");
+        doc.documentElement.classList.add("sifo-tts-resize-active");
+        try{ttsHandle.setPointerCapture(event.pointerId);}catch(error){}
+        event.preventDefault();
+        event.stopPropagation();
+      };
+      const ttsPointerMove=event=>{
+        if(!ttsDrag||event.pointerId!==ttsDrag.pointerId)return;
+        ttsSetHeight(ttsDrag.startHeight+(ttsDrag.startY-event.clientY),false);
+        event.preventDefault();
+      };
+      const ttsPointerEnd=event=>{
+        if(!ttsDrag||event.pointerId!==ttsDrag.pointerId)return;
+        const finalHeight=parseFloat(ttsPanel.style.getPropertyValue("height"))||ttsDefaultHeight;
+        ttsSetHeight(finalHeight,true);
+        ttsDrag=null;
+        ttsHandle.classList.remove("is-dragging");
+        doc.documentElement.classList.remove("sifo-tts-resize-active");
+      };
+      doc.addEventListener("pointerdown",ttsPointerDown,true);
+      doc.addEventListener("pointermove",ttsPointerMove,true);
+      doc.addEventListener("pointerup",ttsPointerEnd,true);
+      doc.addEventListener("pointercancel",ttsPointerEnd,true);
+      ttsHandle.addEventListener("keydown",event=>{
+        const current=parseFloat(ttsPanel.style.getPropertyValue("height"))||ttsDefaultHeight;
+        let next=current;
+        if(event.key==="ArrowUp")next=current+12;
+        else if(event.key==="ArrowDown")next=current-12;
+        else if(event.key==="PageUp")next=current+36;
+        else if(event.key==="PageDown")next=current-36;
+        else if(event.key==="Home")next=ttsMinHeight;
+        else if(event.key==="End")next=ttsMaxHeight();
+        else return;
+        event.preventDefault();
+        ttsSetHeight(next,true);
+      });
+      ttsHandle.addEventListener("dblclick",()=>ttsSetHeight(ttsDefaultHeight,true));
+      ttsWindow.addEventListener("resize",()=>{
+        const current=parseFloat(ttsPanel.style.getPropertyValue("height"))||ttsDefaultHeight;
+        ttsSetHeight(current,true);
+      });
+    }
+
     const oldNav=doc.querySelectorAll("[data-page]");oldNav.forEach(el=>{if(el.dataset.page===active)el.click()});
     if(!doc.body.dataset.neuralBound){doc.body.dataset.neuralBound="1";doc.addEventListener("click",e=>{const nav=e.target.closest("[data-page]");if(nav)setActive(nav.dataset.page);});}
   },[prefs,active]);
