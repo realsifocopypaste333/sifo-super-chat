@@ -18,15 +18,15 @@ SIFO ships adapters for Ollama, LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSe
 
 Model discovery queries provider model-list endpoints where supported: OpenAI-compatible `GET /models`, Anthropic `GET /v1/models`, and Gemini `GET /v1beta/models`. If listing is disabled or unavailable, SIFO uses its bundled catalog as a fallback. Ollama models are discovered from its local tags endpoint. A model appearing in a catalog does not guarantee support for every optional feature (such as tool calling, vision, or audio); compatibility depends on the model and provider API. Provider/model selection is global to the SIFO installation, not per user. When Vulkan enforcement is enabled by the installer, both direct local Ollama and the bundled local LiteLLM aliases are checked against the actual Ollama model's VRAM residency; remote Custom AI providers are not misreported as local GPU inference.
 
-## One custom OpenAI-compatible endpoint
+## Multiple custom OpenAI-compatible profiles
 
-An administrator can configure one custom endpoint in **Pengaturan → Hubungkan AI API lain**. Ollama and the existing local LiteLLM proxy remain in the main chat model selector; non-local providers are grouped under **Custom AI Model** in Settings.
+An administrator can save up to 100 named endpoint profiles in **Pengaturan → Custom AI Models / Hubungkan AI API lain**. Each profile stores its own Base URL, API key, model ID and optional discovered model list. One profile is active at a time. Ollama and the local LiteLLM proxy remain available independently.
 
-1. Give the endpoint a display label.
+1. Give the profile a display label.
 2. Enter the API base URL, for example `https://gateway.example/v1`.
 3. Enter the exact model ID expected by that server.
-4. Enter the optional API key.
-5. Save the endpoint, then use **Tes koneksi**. It appears in **Custom AI Model**; selecting it there switches the active provider. Saving the endpoint does not change the local Ollama/LiteLLM default.
+4. Enter the API key.
+5. Save the profile, then activate it when ready. The manager can add, activate and delete profiles. Use the model-discovery action to populate models where the endpoint supports `GET /models`.
 
 The custom adapter calls `POST {base_url}/chat/completions` using the OpenAI Chat Completions request/response shape. It does not implement every vendor's native API. A provider that only offers a proprietary protocol must be connected through an OpenAI-compatible gateway or a dedicated adapter.
 
@@ -52,8 +52,9 @@ The test sends one short prompt with an 8-token maximum and a 25-second request 
 
 ### Current limitations
 
-- Only one custom endpoint can be saved at a time.
-- No custom endpoint catalog, per-endpoint model discovery, edit/delete of multiple endpoints or custom-provider failover.
+- Up to 100 named profiles can be stored; only one Custom AI profile is active at a time.
+- Profiles can be added, activated and deleted. In-place editing is not currently provided; add a replacement profile instead.
+- Custom-provider failover across saved profiles is not implemented.
 - The custom model ID is entered manually.
 - Provider/model selection is global for all authenticated users.
 - The connection test requires outbound network access for hosted providers.
