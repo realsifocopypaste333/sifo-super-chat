@@ -10,7 +10,7 @@ from . import prompt_compressor
 class PromptCompressionTests(SimpleTestCase):
     def test_system_latest_user_and_tool_messages_are_never_changed(self):
         system = {"role": "system", "content": "SYSTEM " * 100}
-        old = {"role": "user", "content": ("Context paragraph.\\n\\n" * 80)}
+        old = {"role": "user", "content": ("Context paragraph.\n\n" * 80)}
         tool = {"role": "tool", "content": "TOOL " * 100}
         latest = {"role": "user", "content": "Latest exact request " * 100}
         result, stats = prompt_compressor.compress_chat_messages([system, old, tool, latest])
@@ -29,7 +29,7 @@ class PromptCompressionTests(SimpleTestCase):
         self.assertFalse(stats["enabled"])
 
     def test_llmlingua_unavailable_falls_back_without_network_or_failure(self):
-        text = "Repeated paragraph.\\n\\n" * 80
+        text = "Repeated paragraph.\n\n" * 80
         with patch.dict("os.environ", {"SIFO_PROMPT_COMPRESSION": "llmlingua2"}), patch.object(
             prompt_compressor, "_get_local_llmlingua", return_value=None
         ):
