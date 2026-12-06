@@ -1,5 +1,10 @@
 from pathlib import Path
+import json
+import tempfile
 import unittest
+from unittest.mock import patch
+
+import sistem_tool
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -278,6 +283,25 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("libggml-vulkan.so", source)
         self.assertIn("CPU mode is forbidden", source)
         self.assertNotIn("ollama.com/install.sh", source)
+
+
+
+class SystemToolSecurityTests(unittest.TestCase):
+    def test_override_repair_detects_missing_cors_unset_and_old_wildcard(self):
+        profile = json.loads((ROOT / "profiles" / "sifo-default.json").read_text(encoding="utf-8"))
+        lines = [line for line in profile["systemd_override"] if line != "UnsetEnvironment=OLLAMA_ORIGINS"]
+        lines.append('Environment="OLLAMA_ORIGINS=*"')
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as stream:
+            stream.write("\\n".join(lines) + "\\n")
+            path = stream.name
+        try:
+            with patch.object(sistem_tool, "OVERRIDE_PATH", path):
+                status, missing, _extra = sistem_tool.cek_override(profile)
+            self.assertEqual(status, "beda")
+            self.assertIn("__unset_environment_OLLAMA_ORIGINS", missing)
+            self.assertIn("__clear_ollama_origins", missing)
+        finally:
+            Path(path).unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
