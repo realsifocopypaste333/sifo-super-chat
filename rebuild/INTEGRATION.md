@@ -2,13 +2,13 @@
 
 ## Standalone runtime
 
-SIFO Next now includes its own isolated Django project under `backend/sifo_next_project`. On Debian Testing, use:
+SIFO Next includes an isolated Django project under `backend/sifo_next_project`, a Node.js gateway, and a locally bundled Babylon.js 8.0.0 frontend. On Debian Testing, use:
 
 ```sh
 sudo bash rebuild/install.sh
 ```
 
-The installer mounts the API at `/api/next/`, serves the static frontend at `/`, creates a separate login/authentication database, and binds Gunicorn to `127.0.0.1:8777`. Create the first administrator with the command printed by the installer.
+The installer creates a separate login/authentication database. Node.js serves the frontend at `127.0.0.1:8777`, checks the Django session before serving private assets, and proxies API/login requests to Gunicorn at `127.0.0.1:8778`. Create the first administrator with the command printed by the installer.
 
 For a manual integration into another Django host, include:
 
@@ -20,7 +20,7 @@ urlpatterns = [
 ]
 ```
 
-Set `PYTHONPATH` to include `rebuild/backend`. The frontend is built without npm or Node:
+Set `PYTHONPATH` to include `rebuild/backend`. The prebuilt frontend is bundled offline in Git. Rebuilding source during development requires Node.js/npm and runs:
 
 ```sh
 sh rebuild/frontend/build.sh
