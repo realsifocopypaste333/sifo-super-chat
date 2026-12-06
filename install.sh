@@ -1117,6 +1117,8 @@ if not basic:
     raise SystemExit(0)
 current = env.get("HERMES_DASHBOARD_BASIC_AUTH_SECRET", "")
 if valid(current) or valid(config_secret):
+    if env_path.exists():
+        env_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
     print("Signing secret Hermes Dashboard sudah stabil; dipertahankan.")
     raise SystemExit(0)
 secret = secrets.token_urlsafe(48)
@@ -1202,6 +1204,13 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
     fi
   fi
 fi
+# Ensure the modified Hermes WebUI is live after installation, even when it
+# was previously stopped. This is a one-time start only: no enable/autostart
+# operation is performed on hermes-webui.service.
+if [ -x /usr/local/bin/sifo-ecosystem ]; then
+  /usr/local/bin/sifo-ecosystem webui-restart || warning "SIFO WebUI modifan belum siap sepenuhnya; lihat diagnosis sifo-ecosystem webui-diagnose." "Modified SIFO WebUI is not fully ready; run sifo-ecosystem webui-diagnose."
+fi
+
 # Restore Hermes WebUI only when a systemd-managed instance was active before
 # installation. Start (do not enable) that exact unit directly: never fall back
 # to ctl.sh while a systemd instance or another listener owns port 8787.
