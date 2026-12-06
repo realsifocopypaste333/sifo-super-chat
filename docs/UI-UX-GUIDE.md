@@ -1,6 +1,6 @@
 # SIFO Super Chat — UI/UX Guide
 
-This guide describes the interface that exists in the current `ultimate-foundation` branch. It intentionally distinguishes shipped behavior from work that is still planned.
+This guide describes the current React shell and its embedded Django workspace on `master`. It intentionally distinguishes shipped behavior from work that is still planned.
 
 ## Product direction
 
@@ -56,11 +56,11 @@ This is a baseline, not a formal WCAG conformance claim. Screen-reader testing, 
 
 ## Known UX gaps (not represented as finished)
 
-1. **Conversation management:** chat messages are held in browser memory for the active page session. There is no persistent per-user conversation list, search, rename, archive or delete.
+1. **Conversation management:** conversation sessions and messages are persisted per authenticated user in SQLite and exposed in the chat-history drawer. Search, rename and archive are not currently provided.
 2. **Markdown rendering:** chat content is rendered as text, not a complete safe Markdown renderer with code highlighting, tables and copy-code controls.
 3. **Mind Map visualization:** the current page renders concept rows and counts, not an interactive spatial node/edge graph.
 4. **Skills authoring:** API capabilities exist, but the UI is currently a browser/runner rather than a full create/edit/version editor.
-5. **Provider catalog:** one custom OpenAI-compatible endpoint can be configured at a time. Multiple named endpoint profiles, per-endpoint model discovery, edit/delete and custom-provider failover are not implemented.
+5. **Provider catalog:** multiple named Custom AI profiles can be saved (up to 100), with add, activate and delete actions. One profile is active at a time; in-place edit and failover across profiles are not implemented.
 6. **Interface translation:** most UI labels are Indonesian. The voice-language selector controls speech language only; a complete English interface pack is not shipped.
 7. **Live status:** service health and model pull status refresh when the relevant page is loaded or refreshed; there is no global real-time system-health center.
 8. **Voice management:** multiple Piper voice profiles are now supported; STT still uses one Whisper model and has no model catalog.
@@ -68,11 +68,11 @@ This is a baseline, not a formal WCAG conformance claim. Screen-reader testing, 
 
 ## Recommended next UX milestones
 
-- Add persistent, owner-scoped conversations before building a conversation history sidebar.
+- Add conversation search, rename and archive actions to the existing owner-scoped conversation history.
 - Add safe Markdown rendering and accessible code blocks.
 - Build a real graph visualization with keyboard-accessible node details and list fallback.
 - Add a complete skill editor with validation, diff preview and run history.
-- Replace the single custom provider slot with a multi-endpoint catalog and explicit test/activate controls.
+- Add in-place editing and optional failover policies to the existing multi-profile Custom AI manager.
 - Add a multi-model STT catalog and managed download/verification UI.
 - Add a complete translation dictionary and language switch for all interface strings.
 - Add browser automation for desktop/mobile flows and accessibility checks.
