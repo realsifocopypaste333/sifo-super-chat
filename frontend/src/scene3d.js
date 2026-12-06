@@ -1,230 +1,150 @@
-import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera.js";
-import { Engine } from "@babylonjs/core/Engines/engine.js";
-import { Scene } from "@babylonjs/core/scene.js";
-import { GlowLayer } from "@babylonjs/core/Layers/glowLayer.js";
-import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight.js";
-import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight.js";
-import { Color3, Color4 } from "@babylonjs/core/Maths/math.color.js";
-import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
-import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder.js";
-import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
-import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
-import "@babylonjs/core/Meshes/Builders/groundBuilder.js";
-import "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
-import "@babylonjs/core/Meshes/Builders/torusBuilder.js";
-import "@babylonjs/core/Meshes/Builders/torusKnotBuilder.js";
-import "@babylonjs/core/Meshes/Builders/polyhedronBuilder.js";
-import "@babylonjs/core/Meshes/Builders/boxBuilder.js";
-import "@babylonjs/core/Meshes/Builders/linesBuilder.js";
-
-/*
- * SIFO Babylon.js scene.
- * A lightweight real-time 3D game-engine environment, bundled locally by Vite.
- * No CDN, remote textures, or external runtime assets are used.
+/* PlayCanvas renderer is imported by main.jsx and bundled into app.js.
+ * Kept as a source module so the scene lifecycle remains isolated from React UI.
  */
-(() => {
-  const canvas = document.getElementById("sifo-babylon-bg");
-  if (!canvas || !Engine.isSupported()) {
-    if (canvas) canvas.hidden = true;
-    return;
-  }
+import * as pc from "playcanvas";
 
-  let engine;
-  try {
-    engine = new Engine(canvas, true, {
-      alpha: true,
-      antialias: true,
-      stencil: true,
-      preserveDrawingBuffer: false,
-      powerPreference: "high-performance"
+/* SIFO procedural 3D environment — PlayCanvas Engine 2.24.3.
+ * Locally bundled; tries WebGPU first and falls back to WebGL2.
+ * No CDN, remote texture, or runtime asset dependency.
+ */
+let activeDispose=null;
+
+function hexColor(value,fallback){
+  const raw=String(value||fallback||"#00e5ff").replace("#","");
+  const full=raw.length===3?raw.split("").map(c=>c+c).join(""):raw;
+  const n=Number.parseInt(full,16);
+  if(!Number.isFinite(n))return new pc.Color(.02,.55,.72);
+  return new pc.Color(((n>>16)&255)/255,((n>>8)&255)/255,(n&255)/255);
+}
+
+export async function initScene(canvas,prefs={}){
+  if(!canvas)return()=>{};
+  activeDispose?.();activeDispose=null;
+  const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches??false;
+  const lowPower=Boolean(reduced||window.innerWidth<760||(navigator.deviceMemory&&navigator.deviceMemory<=4));
+  let device=null,app=null,disposed=false,resizeObserver=null;
+  try{
+    device=await pc.createGraphicsDevice(canvas,{
+      deviceTypes:[pc.DEVICETYPE_WEBGPU,pc.DEVICETYPE_WEBGL2],
+      antialias:!lowPower,alpha:true,depth:true,stencil:false,powerPreference:"high-performance"
     });
-  } catch (error) {
-    console.warn("SIFO Babylon.js engine unavailable:", error);
-    canvas.hidden = true;
-    return;
+    device.maxPixelRatio=Math.min(window.devicePixelRatio||1,lowPower?1:1.6);
+    const options=new pc.AppOptions();
+    options.graphicsDevice=device;
+    options.componentSystems=[pc.RenderComponentSystem,pc.CameraComponentSystem,pc.LightComponentSystem];
+    app=new pc.AppBase(canvas);
+    app.init(options);
+    app.setCanvasFillMode(pc.FILLMODE_FILL_WINDOW);
+    app.setCanvasResolution(pc.RESOLUTION_AUTO);
+    app.scene.ambientLight=new pc.Color(.18,.22,.32);
+
+    const camera=new pc.Entity("sifo-camera");
+    camera.addComponent("camera",{clearColor:new pc.Color(.008,.016,.034,0),fov:47,nearClip:.1,farClip:100,priority:-1});
+    camera.setPosition(0,2.4,18);camera.lookAt(0,0,0);app.root.addChild(camera);
+
+    const light=(name,color,intensity,angles)=>{
+      const e=new pc.Entity(name);
+      e.addComponent("light",{type:"directional",color:new pc.Color(...color),intensity,castShadows:false});
+      e.setEulerAngles(...angles);app.root.addChild(e);
+    };
+    light("sifo-key-light",[.38,.82,1],1.35,[42,28,0]);
+    light("sifo-fill-light",[.48,.28,1],.55,[-28,-138,0]);
+
+    const accent=hexColor(prefs.accent,"#00e5ff");
+    const secondary=hexColor(prefs.secondary,"#ff2bd6");
+    const blend=(a,b,t)=>new pc.Color(a.r*(1-t)+b.r*t,a.g*(1-t)+b.g*t,a.b*(1-t)+b.b*t);
+    const mat=(name,diffuse,emissive,metalness=.55,gloss=.72)=>{
+      const m=new pc.StandardMaterial();m.name=name;m.diffuse=diffuse;m.emissive=emissive;
+      m.metalness=metalness;m.gloss=gloss;m.useMetalness=true;m.update();return m;
+    };
+    const cyan=mat("SIFO accent alloy",blend(accent,new pc.Color(.02,.16,.22),.68),blend(accent,new pc.Color(.01,.34,.48),.38),.8);
+    const ice=mat("SIFO energy core",blend(accent,new pc.Color(.08,.24,.34),.55),blend(accent,new pc.Color(.08,.62,.92),.28),.45,.9);
+    const violet=mat("SIFO secondary alloy",blend(secondary,new pc.Color(.12,.055,.25),.68),blend(secondary,new pc.Color(.25,.06,.56),.38),.72);
+    const blue=mat("SIFO deep alloy",[.025,.07,.2],[.025,.16,.5],.8);
+    const dark=mat("SIFO graphite",[.012,.025,.045],[.004,.018,.03],.5,.4);
+    const gridMat=mat("SIFO floor grid",[.012,.028,.045],[.008,.045,.075],.25,.4);
+    const add=(name,type,material,pos,scale,parent=app.root)=>{
+      const e=new pc.Entity(name);e.addComponent("render",{type,material});
+      e.setLocalPosition(...pos);e.setLocalScale(...scale);parent.addChild(e);return e;
+    };
+
+    add("sifo-arena-floor","plane",dark,[0,-2.65,-1],[34,1,34]);
+    const gridPower=Math.max(0,Math.min(100,Number(prefs.grid??65)))/100;
+    const gridSteps=Math.round(8+gridPower*16);
+    for(let i=-gridSteps;i<=gridSteps;i++){
+      const n=i*(30/(gridSteps*2));
+      const material=i%4===0?cyan:gridMat;
+      const alphaScale=Math.max(.18,gridPower);
+      const x=add("grid-x-"+i,"box",material,[n,-2.62,-1],[.009*alphaScale,.008,30]);
+      const z=add("grid-z-"+i,"box",material,[0,-2.62,n-1],[30,.008,.009*alphaScale]);
+    }
+
+    const reactor=new pc.Entity("sifo-reactor");reactor.setLocalPosition(0,.1,-.5);app.root.addChild(reactor);
+    add("reactor-shell","sphere",dark,[0,0,0],[2.35,2.35,2.35],reactor);
+    add("reactor-inner-core","sphere",ice,[0,0,0],[.76,.76,.76],reactor);
+    add("reactor-shell-ring","torus",cyan,[0,0,0],[2.95,2.95,2.95],reactor);
+    const ringA=add("reactor-orbit-a","torus",violet,[0,0,0],[4.25,4.25,4.25],reactor);ringA.setLocalEulerAngles(42,0,18);
+    const ringB=add("reactor-orbit-b","torus",blue,[0,0,0],[5.05,5.05,5.05],reactor);ringB.setLocalEulerAngles(72,24,0);
+    const ringC=add("reactor-orbit-c","torus",ice,[0,0,0],[5.75,5.75,5.75],reactor);ringC.setLocalEulerAngles(12,64,42);
+
+    const orbiters=[],count=lowPower?4:7;
+    for(let i=0;i<count;i++){
+      const pivot=new pc.Entity("sifo-orbit-pivot-"+i);app.root.addChild(pivot);
+      const angle=Math.PI*2*i/count,radius=4.7+(i%3)*.62;
+      const drone=add("sifo-drone-"+i,i%2?"box":"sphere",i%2?violet:cyan,
+        [Math.cos(angle)*radius,Math.sin(i*1.8)*1.05,Math.sin(angle)*radius-.5],
+        i%2?[.34,.34,.34]:[.24,.24,.24],pivot);
+      orbiters.push({pivot,drone,angle,radius});
+    }
+
+    const monoliths=[],pylonCount=lowPower?5:9;
+    for(let i=0;i<pylonCount;i++){
+      const a=Math.PI*2*i/pylonCount,h=1.25+(i%3)*.48;
+      const p=add("sifo-monolith-"+i,"box",i%2?blue:violet,[Math.cos(a)*10.8,-1.85+h*.5,Math.sin(a)*10.8-1],[.16,h,.16]);
+      p.setLocalEulerAngles(0,-a*57.2958,0);monoliths.push({entity:p,height:h});
+    }
+
+    let seed=918273;const random=()=>{seed=seed*16807%2147483647;return(seed-1)/2147483646;};
+    const requested=Math.max(12,Math.min(180,Number(prefs.particles)||70));
+    const starCount=lowPower?Math.max(18,Math.round(requested*.48)):requested;
+    const stars=[];
+    for(let i=0;i<starCount;i++){
+      const size=.018+random()*.025,y=(random()-.5)*15;
+      const e=add("sifo-star-"+i,"sphere",i%5===0?violet:(i%3===0?ice:blue),
+        [(random()-.5)*34,y,-5-random()*28],[size,size,size]);
+      stars.push({entity:e,phase:random()*Math.PI*2,baseY:y});
+    }
+
+    let elapsed=0;
+    const update=dt=>{
+      if(disposed||document.hidden||reduced||prefs.motion===false)return;
+      elapsed+=Math.min(dt,.05);reactor.rotate(0,dt*7.5,dt*1.1);
+      ringA.rotate(dt*2.4,dt*3.1,0);ringB.rotate(-dt*1.4,dt*2.1,dt*.7);ringC.rotate(dt*.8,-dt*1.7,dt*1.3);
+      orbiters.forEach(({pivot,drone,angle,radius},i)=>{
+        const a=angle+elapsed*(.18+i*.012);pivot.setLocalPosition(0,0,0);
+        drone.setLocalPosition(Math.cos(a)*radius,Math.sin(elapsed*.8+i)*1.2,Math.sin(a)*radius-.5);
+        drone.rotate(dt*24,dt*31,dt*18);
+      });
+      if(!lowPower)stars.forEach(({entity,phase,baseY})=>{
+        const p=entity.getLocalPosition();entity.setLocalPosition(p.x,baseY+Math.sin(elapsed*1.25+phase)*.16,p.z);
+      });
+      monoliths.forEach(({entity,height},i)=>entity.setLocalScale(.16,height*(.92+(Math.sin(elapsed*1.35+i)+1)*.05),.16));
+    };
+    app.on("update",update);
+    app.start();canvas.hidden=false;app.resizeCanvas();
+    const resize=()=>app?.resizeCanvas();
+    resizeObserver=new ResizeObserver(resize);
+    if(canvas.parentElement)resizeObserver.observe(canvas.parentElement);
+    window.addEventListener("resize",resize,{passive:true});
+    const dispose=()=>{
+      if(disposed)return;disposed=true;window.removeEventListener("resize",resize);
+      resizeObserver?.disconnect();app?.off("update",update);app?.destroy();activeDispose=null;
+    };
+    activeDispose=dispose;return dispose;
+  }catch(error){
+    console.warn("[SIFO 3D] PlayCanvas initialization failed; UI remains available:",error);
+    canvas.hidden=true;
+    try{app?.destroy();if(!app)device?.destroy();}catch{}
+    return()=>{};
   }
-
-  const scene = new Scene(engine);
-  scene.clearColor = new Color4(0.008, 0.014, 0.032, 0);
-  scene.ambientColor = new Color3(0.18, 0.24, 0.38);
-
-  const camera = new ArcRotateCamera(
-    "sifo-camera",
-    -Math.PI / 2.2,
-    1.18,
-    18,
-    new Vector3(0, 0.15, 0),
-    scene
-  );
-  camera.lowerRadiusLimit = 15;
-  camera.upperRadiusLimit = 22;
-  camera.wheelPrecision = 80;
-  camera.panningSensibility = 0;
-  camera.inputs.clear();
-
-  const hemi = new HemisphericLight("sifo-hemi", new Vector3(0, 1, 0), scene);
-  hemi.intensity = 0.72;
-  const key = new DirectionalLight("sifo-key", new Vector3(-0.4, -1, 0.55), scene);
-  key.position = new Vector3(8, 12, -8);
-  key.intensity = 0.8;
-
-  const glow = new GlowLayer("sifo-glow", scene, { blurKernelSize: 48 });
-  glow.intensity = 0.62;
-
-  function material(name, color, emissive = color, alpha = 1) {
-    const m = new StandardMaterial(name, scene);
-    m.diffuseColor = color;
-    m.emissiveColor = emissive;
-    m.specularColor = new Color3(0.7, 0.85, 1);
-    m.alpha = alpha;
-    return m;
-  }
-
-  const cyan = material("sifo-cyan", new Color3(0.025, 0.34, 0.48), new Color3(0.02, 0.78, 1));
-  const violet = material("sifo-violet", new Color3(0.22, 0.08, 0.48), new Color3(0.46, 0.18, 1));
-  const blue = material("sifo-blue", new Color3(0.035, 0.15, 0.4), new Color3(0.08, 0.38, 1));
-  const coreMat = material("sifo-core", new Color3(0.025, 0.1, 0.17), new Color3(0.12, 0.82, 1));
-  const gridMat = material("sifo-grid", new Color3(0.025, 0.08, 0.13), new Color3(0.025, 0.17, 0.28), 0.48);
-
-  const world = new TransformNode("sifo-world", scene);
-  const orbital = new TransformNode("sifo-orbital-system", scene);
-  orbital.parent = world;
-
-  // A real 3D arena floor with a generated grid (no image texture).
-  const floor = MeshBuilder.CreateGround("sifo-arena", { width: 54, height: 54, subdivisions: 1 }, scene);
-  floor.position.y = -2.8;
-  floor.material = gridMat;
-  floor.parent = world;
-
-  const gridLines = [];
-  for (let i = -18; i <= 18; i++) {
-    const n = i * 1.5;
-    gridLines.push([new Vector3(n, -2.77, -27), new Vector3(n, -2.77, 27)]);
-    gridLines.push([new Vector3(-27, -2.77, n), new Vector3(27, -2.77, n)]);
-  }
-  const grid = MeshBuilder.CreateLineSystem("sifo-grid-lines", { lines: gridLines }, scene);
-  grid.color = new Color3(0.025, 0.3, 0.43);
-  grid.alpha = 0.34;
-  grid.parent = world;
-
-  // Central reactor: nested geometry, metallic shell, and animated energy rings.
-  const reactor = new TransformNode("sifo-reactor", scene);
-  reactor.parent = world;
-  const shell = MeshBuilder.CreateSphere("sifo-reactor-shell", { diameter: 2.15, segments: 48 }, scene);
-  shell.material = coreMat;
-  shell.parent = reactor;
-  const core = MeshBuilder.CreateSphere("sifo-reactor-light", { diameter: 0.82, segments: 32 }, scene);
-  core.material = cyan;
-  core.parent = reactor;
-
-  const knot = MeshBuilder.CreateTorusKnot("sifo-reactor-knot", {
-    radius: 1.58,
-    tube: 0.045,
-    radialSegments: 160,
-    tubularSegments: 12,
-    p: 2,
-    q: 3
-  }, scene);
-  knot.material = cyan;
-  knot.parent = reactor;
-
-  const ringA = MeshBuilder.CreateTorus("sifo-ring-a", { diameter: 5.1, thickness: 0.035, tessellation: 144 }, scene);
-  ringA.material = violet;
-  ringA.rotation.x = Math.PI * 0.37;
-  ringA.parent = reactor;
-  const ringB = MeshBuilder.CreateTorus("sifo-ring-b", { diameter: 6.3, thickness: 0.022, tessellation: 160 }, scene);
-  ringB.material = blue;
-  ringB.rotation.x = Math.PI * 0.62;
-  ringB.rotation.y = Math.PI * 0.12;
-  ringB.parent = reactor;
-
-  // Six orbital drones with animated 3D movement.
-  const drones = [];
-  for (let i = 0; i < 6; i++) {
-    const pivot = new TransformNode("sifo-drone-orbit-" + i, scene);
-    pivot.parent = orbital;
-    const drone = MeshBuilder.CreatePolyhedron("sifo-drone-" + i, { type: 2, size: 0.24 }, scene);
-    drone.material = i % 2 ? violet : cyan;
-    drone.position.x = 4.4 + (i % 2) * 0.7;
-    drone.position.y = Math.sin(i * 1.7) * 0.7;
-    drone.parent = pivot;
-    const beacon = MeshBuilder.CreateSphere("sifo-drone-beacon-" + i, { diameter: 0.09, segments: 12 }, scene);
-    beacon.material = blue;
-    beacon.position.copyFrom(drone.position);
-    beacon.position.y += 0.32;
-    beacon.parent = pivot;
-    drones.push({ pivot, drone, phase: i * Math.PI / 3 });
-  }
-
-  // Procedural starfield made from native Babylon meshes.
-  let seed = 741;
-  const random = () => {
-    seed = (seed * 16807) % 2147483647;
-    return (seed - 1) / 2147483646;
-  };
-  const stars = [];
-  for (let i = 0; i < 150; i++) {
-    const star = MeshBuilder.CreateSphere("sifo-star-" + i, {
-      diameter: 0.025 + random() * 0.045,
-      segments: 6
-    }, scene);
-    star.position.set((random() - 0.5) * 38, (random() - 0.5) * 19, -5 - random() * 24);
-    star.material = i % 4 === 0 ? violet : (i % 3 === 0 ? blue : cyan);
-    stars.push({ mesh: star, phase: random() * Math.PI * 2 });
-  }
-
-  // Distant architectural pylons make the scene read like a game environment.
-  const pylons = [];
-  for (let i = 0; i < 10; i++) {
-    const angle = (i / 10) * Math.PI * 2;
-    const pylon = MeshBuilder.CreateBox("sifo-pylon-" + i, {
-      width: 0.16,
-      height: 1.2 + (i % 3) * 0.45,
-      depth: 0.16
-    }, scene);
-    pylon.position.set(Math.cos(angle) * 10.5, -1.8 + (i % 2) * 0.18, Math.sin(angle) * 10.5 - 2);
-    pylon.material = i % 2 ? violet : blue;
-    pylons.push(pylon);
-  }
-
-  const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;
-  const resize = () => engine.resize();
-  const observer = new ResizeObserver(resize);
-  observer.observe(canvas);
-  window.addEventListener("resize", resize, { passive: true });
-
-  scene.onBeforeRenderObservable.add(() => {
-    if (reducedMotion || document.hidden) return;
-    const t = performance.now() * 0.00035;
-    reactor.rotation.y = t * 0.42;
-    reactor.rotation.x = Math.sin(t * 0.8) * 0.08;
-    knot.rotation.z = -t * 0.8;
-    ringA.rotation.z = t * 0.24;
-    ringB.rotation.y = t * 0.19;
-    orbital.rotation.y = -t * 0.18;
-    drones.forEach(({ pivot, drone, phase }) => {
-      pivot.rotation.y = t * 0.42 + phase;
-      drone.rotation.x = t * 1.4 + phase;
-      drone.rotation.z = t * 0.9;
-    });
-    stars.forEach(({ mesh, phase }) => {
-      mesh.position.y += Math.sin(t * 3 + phase) * 0.0007;
-    });
-    pylons.forEach((pylon, i) => {
-      pylon.scaling.y = 0.82 + (Math.sin(t * 2 + i) + 1) * 0.12;
-    });
-  });
-
-  engine.runRenderLoop(() => {
-    if (!document.hidden) scene.render();
-  });
-
-  const dispose = () => {
-    observer.disconnect();
-    window.removeEventListener("resize", resize);
-    engine.stopRenderLoop();
-    scene.dispose();
-    engine.dispose();
-  };
-  window.addEventListener("pagehide", dispose, { once: true });
-})();
+}

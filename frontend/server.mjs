@@ -42,7 +42,7 @@ const app = express();
 app.disable("x-powered-by");
 app.use("/static/brain_app/frontend", express.static(built, { index: false, fallthrough: true, maxAge: 0, setHeaders: (res) => res.setHeader("Cache-Control", "no-cache") }));
 app.get("/", (_req, res) => res.sendFile(path.join(built, "index.html")));
-app.get("/healthz", (_req, res) => res.json({ ok: true, frontend: "node-react-three", backend: backend.exitCode === null }));
+app.get("/healthz", (_req, res) => res.json({ ok: true, frontend: "node-react-playcanvas", backend: backend.exitCode === null }));
 const proxy = createProxyMiddleware({
   target: `http://127.0.0.1:${backendPort}`,
   changeOrigin: false,
@@ -58,7 +58,7 @@ const proxy = createProxyMiddleware({
     }
   }
 });
-app.use(proxy);
+// The React shell embeds the original Django workspace at /legacy/ so all existing API-backed tools remain available.\napp.use("/legacy", proxy);\napp.use(proxy);
 const server = app.listen(publicPort, bindHost, () => {
   console.log(`[SIFO] Cyberpunk Node frontend: http://${bindHost}:${publicPort}`);
   console.log(`[SIFO] Django backend: 127.0.0.1:${backendPort}`);
