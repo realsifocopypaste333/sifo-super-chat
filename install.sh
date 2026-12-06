@@ -158,7 +158,7 @@ fix_existing_hermes_bridge_unit() {
   fi
   unit_file="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
   execstart="$($SUDO systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
-  if [[ -z "$unit_file" || ! "$unit_file" = /etc/systemd/system/* || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8987"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
+  if [[ -z "$unit_file" || ! "$unit_file" = /etc/systemd/system/* || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8787"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
     info "LAN Bridge bukan unit socat SIFO 8888->8987/legacy 8787 yang dikenali; tidak diubah." "LAN Bridge is not the recognized SIFO socat 8888->8987/legacy 8787 unit; leaving it unchanged."
     return 0
   fi
@@ -184,7 +184,7 @@ for line in lines:
         in_service = stripped == "[Service]"
         service_found = service_found or in_service
     if in_service and stripped.startswith("ExecStart="):
-        line = line.replace("TCP:127.0.0.1:8987", "TCP:127.0.0.1:8987")
+        line = line.replace("TCP:127.0.0.1:8787", "TCP:127.0.0.1:8987")
         stripped = line.strip()
     if in_service and stripped.startswith("SuccessExitStatus="):
         values = stripped.split("=", 1)[1].split()
@@ -1141,7 +1141,7 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
 fi
 # Restore Hermes WebUI only when a systemd-managed instance was active before
 # installation. Start (do not enable) that exact unit directly: never fall back
-# to ctl.sh while a systemd instance or another listener owns port 8787.
+# to ctl.sh while a systemd instance or another listener owns port 8987.
 if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM" -eq 1 ]; then
   if $SUDO systemctl cat hermes-webui.service >/dev/null 2>&1; then
     info "Memulihkan SIFO WebUI modifan melalui systemd system (tanpa mengaktifkan autostart)." "Restoring the modified SIFO WebUI through systemd system (without enabling boot autostart)."
@@ -1158,9 +1158,9 @@ elif [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER" -eq 1 ]; then
   fi
 elif [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY" -eq 1 ]; then
   if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8987[[:space:]]'; then
-    info "SIFO WebUI modifan pada port 8787 masih berjalan; proses yang ada dipertahankan tanpa membuat instance kedua." "Modified SIFO WebUI is still listening on port 8787; preserving the existing process without creating a second instance."
+    info "SIFO WebUI modifan pada port 8987 masih berjalan; proses yang ada dipertahankan tanpa membuat instance kedua." "Modified SIFO WebUI is still listening on port 8987; preserving the existing process without creating a second instance."
   else
-    warning "Port SIFO WebUI modifan 8787 sebelumnya aktif tetapi unit tidak teridentifikasi; proses tidak diluncurkan ulang secara membabi buta." "Modified SIFO WebUI port 8787 was previously active but no unit was identified; refusing to relaunch it blindly."
+    warning "Port SIFO WebUI modifan 8987 sebelumnya aktif tetapi unit tidak teridentifikasi; proses tidak diluncurkan ulang secara membabi buta." "Modified SIFO WebUI port 8987 was previously active but no unit was identified; refusing to relaunch it blindly."
   fi
 fi
 
@@ -1172,7 +1172,7 @@ if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
   if wait_for_sifo_modified_webui_port; then
     info "SIFO WebUI modifan siap di 127.0.0.1:8987; LAN Bridge dapat diteruskan." "Modified SIFO WebUI is ready at 127.0.0.1:8987; the LAN Bridge can be started."
   else
-    warning "SIFO WebUI modifan belum membuka port 8787 setelah pemulihan; Bridge tidak akan dijalankan sebelum target tersedia." "Modified SIFO WebUI has not opened port 8787 after restoration; the Bridge will remain stopped until its target is available."
+    warning "SIFO WebUI modifan belum membuka port 8987 setelah pemulihan; Bridge tidak akan dijalankan sebelum target tersedia." "Modified SIFO WebUI has not opened port 8987 after restoration; the Bridge will remain stopped until its target is available."
   fi
 fi
 
