@@ -21,7 +21,10 @@ tts_ui_contract = [
     'id="subtitle-text" type="hidden"',
     'Menampilkan frasa yang sedang diucapkan saja',
     "let lang=$('tts-language').value||'id'",
-    "let voiceId=$('tts-voice').value||''",
+    "let voiceId=engine==='piper'?($('tts-voice').value||''):''",
+    'id="karaoke-engine"',
+    "function renderKaraokeEngineOptions(engines)",
+    "voice_id:voiceId,engine",
     "function stopKaraokePlayback(",
     "audioRequestId",
     "URL.revokeObjectURL(audioObjectUrl)",
@@ -64,18 +67,21 @@ missing_chat_first = [item for item in chat_first_layout_contract if item not in
 if missing_chat_first:
     raise SystemExit("Chat-first layout contract missing: " + ", ".join(missing_chat_first))
 
-karaoke_single_line_contract = [
-    ".karaoke-display{display:flex",
-    ".karaoke-line{display:block",
-    "function renderKaraokeLine(",
-    "display.clientWidth-30",
-    "renderKaraokeWords(display,words,wordIndex)",
-    "renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.')",
+karaoke_stable_lines_contract = [
+    "grid-template-rows:repeat(2,minmax(0,1fr))",
+    "function buildKaraokeLayout(",
+    "function setKaraokeActiveWord(",
+    "function renderKaraokeWindow(",
+    "Number(display.dataset.karaokeCurrentLine)===currentLine",
+    "appendKaraokeLine(activeLine,layout.lines[currentLine]||[],layout)",
+    "appendKaraokeLine(upcomingLine,layout.lines[currentLine+1]||[],layout)",
+    "requestAnimationFrame(animate)",
+    "var(--karaoke-word-progress,0%)",
     "subtitleTimeline.findIndex",
 ]
-missing_karaoke_single_line = [item for item in karaoke_single_line_contract if item not in html]
-if missing_karaoke_single_line:
-    raise SystemExit("Single-line proportional karaoke contract missing: " + ", ".join(missing_karaoke_single_line))
+missing_stable_lines = [item for item in karaoke_stable_lines_contract if item not in html and item not in js]
+if missing_stable_lines:
+    raise SystemExit("Stable two-line karaoke contract missing: " + ", ".join(missing_stable_lines))
 
 collaborator_contract = [
     'id="debate-pause"',
@@ -90,7 +96,6 @@ collaborator_contract = [
     "activeDebatePaused",
     "/api/debat/jeda/",
     "/api/debat/lanjutkan/",
-    "renderKaraokeWords(display,words,wordIndex)",
 ]
 missing_collaborator = [item for item in collaborator_contract if item not in html and item not in js]
 if missing_collaborator:
