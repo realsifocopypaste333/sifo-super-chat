@@ -470,9 +470,10 @@ body{position:relative}
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
+ <div id="tts-resize-test-canvas" aria-label="Kanvas kosong untuk uji resize TTS"></div>
  <section class="subtitle-panel" id="subtitle-panel" aria-label="Karaoke Text to Speech">
-  <div class="tts-resize-hit-zone" id="tts-panel-resize-handle" role="separator" aria-orientation="horizontal" aria-label="Ubah tinggi panel Karaoke TTS" aria-valuemin="112" aria-valuemax="520" aria-valuenow="156" tabindex="0" title="Tarik batas atas untuk mengubah tinggi panel TTS">
-   <span class="tts-resize-grip" aria-hidden="true"></span>
+  <div class="tts-test-resize-handle" id="tts-test-resize-handle" role="separator" aria-orientation="horizontal" aria-label="Resize panel TTS" aria-valuemin="112" aria-valuemax="560" aria-valuenow="180" tabindex="0" title="Tarik garis ini ke atas atau bawah untuk mengubah tinggi TTS">
+   <span class="tts-test-resize-grip" aria-hidden="true"></span>
   </div>
   <div class="subtitle-head">
    <div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div>
@@ -965,27 +966,24 @@ applyLayout(prefs.layouts?.['page-chat']);
  const root=document.querySelector('.chat-layout');
  const stream=$('chat-container'),composer=root?.querySelector('.composer-wrap'),subtitle=$('subtitle-panel');
  const toolbar=root?.querySelector('.chat-toolbar'),usage=root?.querySelector('.usage-strip');
- if(root&&toolbar&&usage&&stream&&composer&&subtitle)root.append(toolbar,usage,stream,composer,subtitle);
+ const testCanvas=$("tts-resize-test-canvas");
+ if(root&&toolbar&&usage&&stream&&composer&&testCanvas&&subtitle)root.append(toolbar,usage,stream,composer,testCanvas,subtitle);
 })();
-(function installTtsPanelResizerV2(){
+(function installTtsResizeTestFromZero(){
+ const layout=document.querySelector('#page-chat .chat-layout');
+ const canvas=$('tts-resize-test-canvas');
  const panel=$('subtitle-panel');
- const handle=$('tts-panel-resize-handle');
- if(!panel||!handle||handle.dataset.resizeBound==='v2')return;
- handle.dataset.resizeBound='v2';
- const STORAGE_KEY='sifo-tts-panel-height-v2';
+ const handle=$('tts-test-resize-handle');
+ if(!layout||!canvas||!panel||!handle||handle.dataset.resizeTest==='v3')return;
+ handle.dataset.resizeTest='v3';
+ const STORAGE_KEY='sifo-tts-resize-test-height-v3';
  const MIN_HEIGHT=112;
- const DEFAULT_HEIGHT=156;
- const maxHeight=()=>Math.max(MIN_HEIGHT,Math.min(520,Math.round(window.innerHeight*.58)));
- const clampHeight=value=>Math.max(MIN_HEIGHT,Math.min(maxHeight(),Math.round(Number(value)||DEFAULT_HEIGHT)));
+ const DEFAULT_HEIGHT=180;
+ const maxHeight=()=>Math.max(MIN_HEIGHT,Math.min(560,Math.floor(layout.clientHeight-80),Math.floor(window.innerHeight*.72)));
+ const clamp=value=>Math.max(MIN_HEIGHT,Math.min(maxHeight(),Math.round(Number(value)||DEFAULT_HEIGHT)));
  const applyHeight=(value,save=false)=>{
-  const height=clampHeight(value);
-  const px=height+'px';
-  panel.style.setProperty('--sifo-tts-panel-height',px);
-  panel.style.setProperty('flex','0 0 '+px,'important');
-  panel.style.setProperty('height',px,'important');
-  panel.style.setProperty('min-height',MIN_HEIGHT+'px','important');
-  panel.style.setProperty('max-height',maxHeight()+'px','important');
-  panel.style.setProperty('box-sizing','border-box','important');
+  const height=clamp(value);
+  layout.style.setProperty('--sifo-tts-test-height',height+'px');
   handle.setAttribute('aria-valuenow',String(height));
   handle.setAttribute('aria-valuemax',String(maxHeight()));
   if(save){try{localStorage.setItem(STORAGE_KEY,String(height))}catch(error){}}
@@ -993,39 +991,36 @@ applyLayout(prefs.layouts?.['page-chat']);
  };
  let initial=DEFAULT_HEIGHT;
  try{
-  const stored=Number(localStorage.getItem(STORAGE_KEY));
-  if(Number.isFinite(stored)&&stored>=MIN_HEIGHT)initial=stored;
+  const saved=Number(localStorage.getItem(STORAGE_KEY));
+  if(Number.isFinite(saved)&&saved>=MIN_HEIGHT)initial=saved;
  }catch(error){}
  applyHeight(initial,false);
  let drag=null;
- const moveResize=event=>{
+ const onMove=event=>{
   if(!drag||event.pointerId!==drag.pointerId)return;
-  const next=drag.startHeight+(drag.startY-event.clientY);
-  applyHeight(next,false);
+  applyHeight(drag.startHeight+(drag.startY-event.clientY),false);
   event.preventDefault();
  };
- const finishResize=event=>{
+ const onUp=event=>{
   if(!drag||event.pointerId!==drag.pointerId)return;
-  const current=panel.getBoundingClientRect().height;
+  const current=layout.style.getPropertyValue('--sifo-tts-test-height').replace('px','');
   applyHeight(current,true);
   drag=null;
-  panel.classList.remove('tts-panel-resizing');
   handle.classList.remove('is-dragging');
+  document.documentElement.classList.remove('sifo-tts-resize-active');
  };
  handle.addEventListener('pointerdown',event=>{
   if(event.isPrimary===false||(event.pointerType==='mouse'&&event.button!==0))return;
-  drag={pointerId:event.pointerId,startY:event.clientY,startHeight:panel.getBoundingClientRect().height};
-  panel.classList.add('tts-panel-resizing');
+  drag={pointerId:event.pointerId,startY:event.clientY,startHeight:parseFloat(layout.style.getPropertyValue('--sifo-tts-test-height'))||DEFAULT_HEIGHT};
   handle.classList.add('is-dragging');
-  try{handle.setPointerCapture(event.pointerId)}catch(error){}
+  document.documentElement.classList.add('sifo-tts-resize-active');
   event.preventDefault();
  });
- handle.addEventListener('pointermove',moveResize);
- handle.addEventListener('pointerup',finishResize);
- handle.addEventListener('pointercancel',finishResize);
- handle.addEventListener('lostpointercapture',finishResize);
+ document.addEventListener('pointermove',onMove,true);
+ document.addEventListener('pointerup',onUp,true);
+ document.addEventListener('pointercancel',onUp,true);
  handle.addEventListener('keydown',event=>{
-  const current=panel.getBoundingClientRect().height;
+  const current=parseFloat(layout.style.getPropertyValue('--sifo-tts-test-height'))||DEFAULT_HEIGHT;
   let next=current;
   if(event.key==='ArrowUp')next=current+12;
   else if(event.key==='ArrowDown')next=current-12;
@@ -1038,9 +1033,8 @@ applyLayout(prefs.layouts?.['page-chat']);
   applyHeight(next,true);
  });
  handle.addEventListener('dblclick',()=>applyHeight(DEFAULT_HEIGHT,true));
- handle.addEventListener('contextmenu',event=>event.preventDefault());
  window.addEventListener('resize',()=>{
-  const current=panel.getBoundingClientRect().height;
+  const current=parseFloat(layout.style.getPropertyValue('--sifo-tts-test-height'))||DEFAULT_HEIGHT;
   applyHeight(current,true);
  });
 })();
