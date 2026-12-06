@@ -106,16 +106,16 @@ fi
 if sys_exists "$HM-lan-bridge.service"; then
   BRIDGE_STATE="$(sysctl is-active "$HM-lan-bridge.service" 2>/dev/null || true)"
   if [ "$BRIDGE_STATE" = active ]; then
-    printf " ✅ Hermes LAN Bridge sudah aktif — dibiarkan tanpa restart.\\n"
+    printf " ✅ Hermes LAN Bridge sudah aktif — dibiarkan tanpa restart.\n"
   else
-    printf " 💤 Hermes LAN Bridge external berstatus %s — tidak dipaksa start.\\n" "${BRIDGE_STATE:-unknown}"
+    printf " 💤 Hermes LAN Bridge external berstatus %s — tidak dipaksa start.\n" "${BRIDGE_STATE:-unknown}"
     if [ "$BRIDGE_STATE" = failed ]; then
-      printf "    Diagnosis: sudo systemctl status %s --no-pager\\n" "$HM-lan-bridge.service"
-      printf "    Log: sudo journalctl -u %s -b -n 100 --no-pager\\n" "$HM-lan-bridge.service"
+      printf "    Diagnosis: sudo systemctl status %s --no-pager\n" "$HM-lan-bridge.service"
+      printf "    Log: sudo journalctl -u %s -b -n 100 --no-pager\n" "$HM-lan-bridge.service"
     fi
   fi
 else
-  printf " 💤 Hermes LAN Bridge belum terpasang — dilewati\\n"
+  printf " 💤 Hermes LAN Bridge belum terpasang — dilewati\n"
 fi
 if usr_exists "litellm.service"; then
   start_usr_optional "litellm.service" "Start LiteLLM Proxy"
@@ -124,8 +124,16 @@ elif sys_exists "litellm.service"; then
 else
   start_sys_optional "sifo-litellm.service" "Start SIFO LiteLLM Proxy"
 fi
-start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway"
-start_usr_optional "$HM-webui.service" "Start Hermes WebUI (nesquena)"
+if usr_exists "$HM-gateway.service"; then
+  start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway (user)"
+else
+  start_sys_optional "$HM-gateway.service" "Start Hermes Agent Gateway (system)"
+fi
+if usr_exists "$HM-webui.service"; then
+  start_usr_optional "$HM-webui.service" "Start Hermes WebUI (user)"
+else
+  start_sys_optional "$HM-webui.service" "Start Hermes WebUI (system)"
+fi
 
 echo
 echo " 🧩 $(rb "Tidak ada proses pengguna yang dihentikan secara paksa" 6)"
@@ -180,13 +188,21 @@ elif sys_exists "litellm.service"; then
 else
   optional_row_sys "sifo-litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys sifo-litellm.service)" ":4000" 4000 226
 fi
-optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
-optional_row_usr "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
+if usr_exists "$HM-gateway.service"; then
+  optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
+else
+  optional_row_sys "$HM-gateway.service" "🤖" "Agent Gateway" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
+fi
+if usr_exists "$HM-webui.service"; then
+  optional_row_usr "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
+else
+  optional_row_sys "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" system "$(chk_sys "$HM-webui.service")" ":8787" 8787 51
+fi
 optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8787" 8888 207
 if [ "$(chk_sys "$HM-lan-bridge.service")" = FAILED ]; then
-  printf " ⚠️  Hermes LAN Bridge berstatus FAILED.\\n"
-  printf "    Jalankan: sudo systemctl status %s --no-pager\\n" "$HM-lan-bridge.service"
-  printf "    Log:      sudo journalctl -u %s -b -n 100 --no-pager\\n" "$HM-lan-bridge.service"
+  printf " ⚠️  Hermes LAN Bridge berstatus FAILED.\n"
+  printf "    Jalankan: sudo systemctl status %s --no-pager\n" "$HM-lan-bridge.service"
+  printf "    Log:      sudo journalctl -u %s -b -n 100 --no-pager\n" "$HM-lan-bridge.service"
 fi
 line 66 14
 
