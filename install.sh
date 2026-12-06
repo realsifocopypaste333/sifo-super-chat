@@ -148,6 +148,70 @@ if [ -S "$USER_RUNTIME/bus" ]; then
   run_user_systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 
+
+# Normalize only the known Hermes LAN Bridge unit before stopping services.
+# socat exits with 143 when systemd sends SIGTERM; classify that as a clean stop.
+fix_existing_hermes_bridge_unit() {
+  local unit="hermes-lan-bridge.service" unit_file execstart backup
+  if ! $SUDO systemctl cat "$unit" >/dev/null 2>&1; then
+    return 0
+  fi
+  unit_file="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
+  execstart="$($SUDO systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
+  if [[ -z "$unit_file" || ! "$unit_file" = /etc/systemd/system/* || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || "$execstart" != *"TCP:127.0.0.1:8787"* ]]; then
+    info "Hermes LAN Bridge bukan unit socat 8888->8787 yang dikenali; tidak diubah." "Hermes LAN Bridge is not the recognized socat 8888->8787 unit; leaving it unchanged."
+    return 0
+  fi
+
+  backup="${unit_file}.sifo-backup"
+  if ! $SUDO test -e "$backup"; then
+    $SUDO cp -a -- "$unit_file" "$backup"
+  fi
+  if ! $SUDO python3 - "$unit_file" <<'PY'
+import pathlib
+import sys
+
+path = pathlib.Path(sys.argv[1])
+lines = path.read_text().splitlines()
+out = []
+in_service = False
+service_found = False
+success_found = False
+
+for line in lines:
+    stripped = line.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        in_service = stripped == "[Service]"
+        service_found = service_found or in_service
+    if in_service and stripped.startswith("SuccessExitStatus="):
+        values = stripped.split("=", 1)[1].split()
+        if "143" not in values:
+            values.append("143")
+        line = "SuccessExitStatus=" + " ".join(values)
+        success_found = True
+    out.append(line)
+
+if not service_found:
+    raise SystemExit("Unit tidak memiliki section [Service]; file tidak diubah.")
+
+if not success_found:
+    service_index = next(i for i, line in enumerate(out) if line.strip() == "[Service]")
+    insert_at = service_index + 1
+    while insert_at < len(out) and not (out[insert_at].strip().startswith("[") and out[insert_at].strip().endswith("]")):
+        insert_at += 1
+    out.insert(insert_at, "SuccessExitStatus=143")
+
+path.write_text("\\n".join(out) + "\\n")
+PY
+  then
+    warning "Hermes LAN Bridge gagal diperbarui; unit asli tetap dicadangkan." "Hermes LAN Bridge could not be updated; the original unit remains backed up."
+    return 0
+  fi
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl reset-failed "$unit" >/dev/null 2>&1 || true
+  info "Hermes LAN Bridge: SIGTERM exit 143 dikenali sebagai penghentian normal." "Hermes LAN Bridge: SIGTERM exit 143 is recognized as a normal stop."
+}
+
 # Record and stop only SIFO plus its declared companion runtimes.
 # Do NOT stop unrelated operating-system services (networking, DBus, SSH, etc.).
 # Print real systemd LoadState/ActiveState/SubState before and after each action.
@@ -283,6 +347,7 @@ if command -v systemctl >/dev/null 2>&1; then
 
   printf '\n=== MENGHENTIKAN LAYANAN TERKAIT SIFO ===\n'
   # Stop every discovered unit in both scopes; unknown OS services are untouched.
+  fix_existing_hermes_bridge_unit
   for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do stop_system_unit "$unit" || exit 1; done
   if [ -S "$USER_RUNTIME/bus" ]; then
     for unit in "${SYSTEMD_USER_UNITS[@]}"; do stop_user_unit "$unit" || exit 1; done
