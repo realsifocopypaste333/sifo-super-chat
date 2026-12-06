@@ -113,6 +113,10 @@ def _pesan_otak(p):
 def daftar_otak_tersedia():
     hasil = []
     for pid, info in PROVIDERS.items():
+        if pid == "custom_openai":
+            # Saved profiles below are listed independently; do not duplicate
+            # the active profile under a global alias.
+            continue
         if info["type"] == "ollama":
             from .providers import ollama_models
             try:
