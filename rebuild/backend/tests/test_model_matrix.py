@@ -63,7 +63,7 @@ class ModelMatrixTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             snapshot = Path(tmp) / "vulkan-summary.txt"
             snapshot.write_text(
-                "Devices:\\n========\\nGPU0:\\n  deviceName = AMD Radeon Graphics\\n  driverName = radv\\n",
+                "Devices:\n========\nGPU0:\n  deviceName = AMD Radeon Graphics\n  driverName = radv\n",
                 encoding="utf-8",
             )
             with patch.dict(os.environ, {"SIFO_NEXT_VULKAN_SUMMARY_FILE": str(snapshot)}), patch.object(
