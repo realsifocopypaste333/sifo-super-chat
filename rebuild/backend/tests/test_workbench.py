@@ -6,6 +6,16 @@ from pathlib import Path
 from sifo_next.workbench import Workbench
 
 
+class FakeUpload:
+    def __init__(self, name, payload):
+        self.name = name
+        self.payload = payload
+        self.size = len(payload)
+
+    def chunks(self):
+        yield self.payload
+
+
 class WorkbenchTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -45,6 +55,19 @@ class WorkbenchTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.work.write_file("alice", "linked.txt", "overwrite attempt")
         self.assertEqual(outside.read_text(encoding="utf-8"), "do not touch")
+
+    def test_binary_upload_download_and_collision_protection(self):
+        payload = b"\\x00\\x01SIFO\\xff"
+        result = self.work.save_upload("alice", FakeUpload("binary.bin", payload))
+        self.assertEqual(result["size"], len(payload))
+        path = self.work.download_file("alice", "binary.bin")
+        self.assertEqual(path.read_bytes(), payload)
+        with self.assertRaises(FileExistsError):
+            self.work.save_upload("alice", FakeUpload("binary.bin", payload))
+        with self.assertRaises(LookupError):
+            self.work.download_file("bob", "binary.bin")
+        with self.assertRaises(ValueError):
+            self.work.save_upload("alice", FakeUpload("..\\\\secret.txt", payload))
 
     def test_skill_round_trip(self):
         self.work.save_skill("Review Code", "Review helper", "Inspect correctness and tests.")
