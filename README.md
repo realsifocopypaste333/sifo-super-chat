@@ -85,7 +85,7 @@ python manage.py sifo_orchestrator sync
 python manage.py sifo_orchestrator status
 ```
 
-Snapshot database lengkap disimpan di `vaults/core-brain/brain.sqlite3` dan dicatat ke Git lokal. Untuk membangun ulang indeks FTS5/vector setelah sinkronisasi:
+Snapshot database lengkap disimpan sebagai `vaults/core-brain/brain.sqlite3.7z` di Git lokal (arsip berisi SQLite utuh, dikompresi LZMA2 level 5 dan diuji otomatis). Manifest mencatat SHA-256 arsip serta database hasil ekstraksi. Saat layanan SIFO berhenti, perintah `check` otomatis memulihkan database yang hilang/rusak dari snapshot 7-Zip terverifikasi. Untuk membangun ulang indeks FTS5/vector setelah sinkronisasi:
 
 ```bash
 python manage.py sifo_orchestrator rebuild-index
@@ -101,7 +101,7 @@ python manage.py sifo_orchestrator restore --yes
 sudo systemctl start sifo-super-chat
 ```
 
-Catatan: hentikan web worker sebelum restore agar tidak ada request yang menulis ke database selama pemulihan.  Git lokal bukan backup off-site. Backup seluruh direktori `vaults/` atau push repository vault ke remote privat secara terpisah. Instalasi manual harus mengisi `LITELLM_API_KEY` di `.env`; installer otomatis membuat key privat dan mengonfigurasi `sifo-litellm.service`.
+Catatan: hentikan web worker sebelum restore/check otomatis agar tidak ada request yang menulis ke database selama pemulihan. Git lokal bukan backup off-site. Backup seluruh direktori `vaults/` atau push repository vault ke remote privat secara terpisah. Instalasi manual harus mengisi `LITELLM_API_KEY` di `.env`; installer otomatis membuat key privat dan mengonfigurasi `sifo-litellm.service`.
 
 
 **Self-Improving Local-First Super Chat** — a local AI platform: multi-AI debates, Piper TTS with configurable voice profiles, faster-whisper STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a growing knowledge map, and a responsive dark/light web UI.
