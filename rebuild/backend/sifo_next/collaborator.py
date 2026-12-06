@@ -68,6 +68,8 @@ class Collaborator:
               rounds: int = 2) -> str:
         if not str(owner_id).strip() or not isinstance(topic, str) or not topic.strip():
             raise ValueError("Pemilik dan topik wajib diisi.")
+        if len(topic) > 12000:
+            raise ValueError("Topik maksimal 12.000 karakter.")
         if not isinstance(participants, list) or len(participants) < 2:
             raise ValueError("AI Collaborator membutuhkan minimal dua peserta.")
         if len(participants) > 8:
@@ -77,7 +79,13 @@ class Collaborator:
         for item in participants:
             if not isinstance(item, dict) or not item.get("model") or not item.get("provider"):
                 raise ValueError("Setiap peserta harus memiliki provider dan model.")
-            key = (str(item["provider"]), str(item["model"]))
+            if not isinstance(item["provider"], str) or not isinstance(item["model"], str):
+                raise ValueError("Provider dan model peserta harus berupa teks.")
+            if len(item["provider"]) > 64 or len(item["model"]) > 256:
+                raise ValueError("Nama provider atau model terlalu panjang.")
+            key = (item["provider"].strip(), item["model"].strip())
+            if not key[0] or not key[1]:
+                raise ValueError("Provider dan model tidak boleh kosong.")
             if key in seen:
                 raise ValueError("Peserta AI tidak boleh duplikat.")
             seen.add(key)
