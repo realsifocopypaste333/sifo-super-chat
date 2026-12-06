@@ -39,6 +39,11 @@ class Collaborator:
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
             """)
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(collaborator_sessions)")}
+            if "consensus" not in columns:
+                db.execute("ALTER TABLE collaborator_sessions ADD COLUMN consensus INTEGER NOT NULL DEFAULT 0")
+            if "synthesis_mode" not in columns:
+                db.execute("ALTER TABLE collaborator_sessions ADD COLUMN synthesis_mode TEXT NOT NULL DEFAULT 'none'")
 
     def start(self, owner_id: str, topic: str, participants: list[dict[str, str]],
               rounds: int = 2) -> str:
@@ -171,8 +176,8 @@ class Collaborator:
                     provider, model = participant["provider"], participant["model"]
                     prompt = [
                         {"role": "system", "content": "You are an independent member of a multi-model problem-solving panel. Analyze the issue, critique prior reasoning, and propose evidence-based improvements. End with exactly one line: VERDICT: AGREE or VERDICT: DISAGREE. AGREE only if the best current solution is sound and you have no material objection."},
-                        {"role": "user", "content": f"Problem: {row['topic']}\\nRound: {round_no}\\nPrevious discussion:\\n" +
-                         "\\n\\n".join(f"{x['provider']}::{x['model']}: {x['content']}" for x in transcript)},
+                        {"role": "user", "content": f"Problem: {row['topic']}\nRound: {round_no}\nPrevious discussion:\n" +
+                         "\n\n".join(f"{x['provider']}::{x['model']}: {x['content']}" for x in transcript)},
                     ]
                     try:
                         content = self.chat(f"{provider}::{model}", prompt)
@@ -191,7 +196,7 @@ class Collaborator:
                 consensus = (
                     len(round_entries) == len(participants)
                     and all(item["status"] == "ok" and
-                            re.search(r"(?im)^\\s*VERDICT\\s*:\\s*AGREE\\s*$", item["content"])
+                            re.search(r"(?im)^\s*VERDICT\s*:\s*AGREE\s*$", item["content"])
                             for item in round_entries)
                 )
                 if consensus:
@@ -201,8 +206,8 @@ class Collaborator:
                 self._update(session_id, status="failed", transcript=transcript,
                              error="Kurang dari dua model berhasil merespons.")
             else:
-                discussion = "\\n\\n".join(
-                    f"{x['provider']}::{x['model']} (ronde {x['round']}):\\n{x['content']}"
+                discussion = "\n\n".join(
+                    f"{x['provider']}::{x['model']} (ronde {x['round']}):\n{x['content']}"
                     for x in successful
                 )
                 moderator = participants[0]
@@ -211,12 +216,12 @@ class Collaborator:
                         f"{moderator['provider']}::{moderator['model']}",
                         [
                             {"role": "system", "content": "You are the neutral moderator. Produce a concise final solution, list remaining caveats, and distinguish agreement from disagreement. Do not claim consensus unless every participant explicitly voted AGREE."},
-                            {"role": "user", "content": f"Problem: {row['topic']}\\nUnanimous explicit consensus: {consensus}\\nDiscussion:\\n{discussion}"},
+                            {"role": "user", "content": f"Problem: {row['topic']}\nUnanimous explicit consensus: {consensus}\nDiscussion:\n{discussion}"},
                         ],
                     )
                     synthesis_mode = "moderator"
                 except Exception:
-                    synthesis = "Moderator synthesis unavailable; this is a transcript summary, not a consensus claim.\\n\\n" + discussion
+                    synthesis = "Moderator synthesis unavailable; this is a transcript summary, not a consensus claim.\n\n" + discussion
                     synthesis_mode = "fallback"
                 self._update(session_id, status="completed", transcript=transcript,
                              synthesis=synthesis, consensus=int(consensus),
