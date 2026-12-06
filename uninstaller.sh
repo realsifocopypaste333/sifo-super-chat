@@ -170,7 +170,7 @@ if [ "$PURGE" -eq 1 ]; then
     --exclude='./.parcel-cache' --exclude='*/.parcel-cache'
     --exclude='./.turbo' --exclude='*/.turbo'
     --exclude='./.next' --exclude='*/.next'
-    --exclude='./frontend/dist' --exclude='./rebuild/frontend/dist'
+    --exclude='./frontend/dist'
     --exclude='./brain_app/static/brain_app/frontend'
     --exclude='./staticfiles' --exclude='./run'
     --exclude='./frontend/public/fonts/tts'
@@ -334,7 +334,7 @@ clean_project_caches() {
     "$DIR/.pytest_cache" "$DIR/.mypy_cache" "$DIR/.ruff_cache"
     "$DIR/.tox" "$DIR/.nox" "$DIR/.cache" "$DIR/.coverage_cache"
     "$DIR/frontend/.vite" "$DIR/frontend/.cache"
-    "$DIR/frontend/dist" "$DIR/rebuild/frontend/dist"
+    $DIR/frontend/dist
     "$DIR/brain_app/static/brain_app/frontend" "$DIR/staticfiles"
     "$DIR/frontend/public/fonts/tts"
     "$DIR/frontend/src/generated-tts-fonts.css"
