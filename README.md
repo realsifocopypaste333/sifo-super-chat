@@ -75,6 +75,46 @@ git pull --ff-only origin master
 bash sifo-ecosystem.sh status
 ```
 
+## Automatic Complete Backup (Git + SQLite + 7-Zip)
+
+Installer SIFO menyiapkan backup lokal otomatis: satu arsip `.7z` berisi
+working tree repository, metadata/riwayat Git (termasuk repository Git bersarang),
+dan snapshot online yang konsisten dari seluruh database SQLite yang ditemukan
+(`brain.db`, `db.sqlite3`, `vaults/core-brain/brain.sqlite3`, dan database
+SQLite lain yang terdeteksi). Database tidak di-commit ke GitHub; database
+dimasukkan ke arsip backup lokal agar data privat tidak terpublikasi.
+
+- Lokasi default: `~/Backups/SIFO/`
+- Jadwal: sekali sehari melalui systemd user timer (Persistent).
+- Retensi: 7 arsip terbaru; arsip lama buatan helper saja yang dirotasi.
+- Kompresi: 7-Zip LZMA2 standar level 5, dictionary 16 MiB, satu thread,
+  solid nonaktif; arsip diuji otomatis dan dibuat dengan izin file privat.
+- Cache model besar, virtualenv, `node_modules`, cache Python, dan `staticfiles`
+  tidak disalin; source code, `.git`, vault, konfigurasi lokal, dan SQLite tetap masuk.
+- Backup tidak diunggah ke remote dan tidak mengubah/commit working tree.
+
+Perintah manual:
+
+```bash
+# Buat backup sekarang
+bash tools/sifo-backup.sh backup
+
+# Aktifkan jadwal otomatis (biasanya sudah diaktifkan installer)
+bash tools/sifo-backup.sh install-timer
+
+# Lihat status dan arsip yang tersedia
+bash tools/sifo-backup.sh status
+
+# Uji arsip tertentu
+bash tools/sifo-archive.sh test ~/Backups/SIFO/NAMA-ARSIP.7z
+```
+
+Untuk memindahkan lokasi backup: `SIFO_BACKUP_DIR=/path/aman bash tools/sifo-backup.sh backup`.
+Untuk mempertahankan jumlah arsip berbeda: `SIFO_BACKUP_KEEP=14 bash tools/sifo-backup.sh backup`.
+Backup mengandung konfigurasi privat seperti `.env`; simpan di lokasi yang aman dan
+jangan unggah ke repository publik. Untuk menjalankan timer saat tidak login,
+installer mengaktifkan systemd user lingering bagi akun aplikasi.
+
 ## Git + SQLite Unified Orchestrator (perbaikan)
 
 Dokumentasi operasional lengkap ada di [`ORCHESTRATOR.md`](ORCHESTRATOR.md). Setelah instalasi dan Ollama embedding siap, jalankan:
