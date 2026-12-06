@@ -1,0 +1,25 @@
+[Unit]
+Description=SIFO Super Chat Next (isolated rebuild)
+After=network.target ollama.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=sifo-next
+Group=sifo-next
+WorkingDirectory=/opt/sifo-next
+EnvironmentFile=-/etc/sifo-next/sifo-next.env
+Environment=PYTHONPATH=/opt/sifo-next/backend
+Environment=DJANGO_SETTINGS_MODULE=sifo_next_project.settings
+ExecStart=/opt/sifo-next/.venv/bin/gunicorn --workers 1 --threads 8 --timeout 180 --bind 127.0.0.1:8777 sifo_next_project.wsgi:application
+Restart=on-failure
+RestartSec=4
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=/var/lib/sifo-next
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target
