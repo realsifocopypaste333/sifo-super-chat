@@ -85,7 +85,7 @@ python manage.py sifo_orchestrator sync
 python manage.py sifo_orchestrator status
 ```
 
-Snapshot database lengkap disimpan sebagai `vaults/core-brain/brain.sqlite3.7z` di Git lokal (arsip berisi SQLite utuh, dikompresi LZMA2 level 5 dan diuji otomatis). Manifest mencatat SHA-256 arsip serta database hasil ekstraksi. Saat layanan SIFO berhenti, perintah `check` otomatis memulihkan database yang hilang/rusak dari snapshot 7-Zip terverifikasi. Untuk membangun ulang indeks FTS5/vector setelah sinkronisasi:
+Snapshot database lengkap disimpan sebagai `vaults/core-brain/brain.sqlite3.7z` di Git lokal (arsip berisi SQLite utuh, dikompresi LZMA2 level 5 dan diuji otomatis). Manifest mencatat SHA-256 arsip serta database hasil ekstraksi. Sebelum web worker dimulai, systemd menjalankan recovery otomatis untuk memulihkan database yang hilang/rusak dari snapshot 7-Zip terverifikasi; perintah `check` juga dapat melakukan pemeriksaan dan recovery saat layanan berhenti. Untuk membangun ulang indeks FTS5/vector setelah sinkronisasi:
 
 ```bash
 python manage.py sifo_orchestrator rebuild-index
