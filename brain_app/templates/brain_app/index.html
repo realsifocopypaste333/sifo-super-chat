@@ -193,8 +193,8 @@ body.history-hidden #chat-history{display:none!important}
 .subtitle-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px;font-size:11px}
 .subtitle-head>div{display:grid;gap:3px}
 .subtitle-live{padding:4px 9px;border:1px solid var(--line);border-radius:20px;color:var(--muted);font-size:10px}
-.karaoke-display{display:flex;align-items:center;justify-content:center;min-height:48px;height:48px;width:100%;min-width:0;margin-bottom:9px;padding:0 14px;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:12px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 9%,var(--surface-2)),var(--surface-2));font-size:22px;font-weight:700;line-height:1.15;text-align:center;white-space:nowrap;overflow:hidden;animation:subtitle-arrive .24s ease-out}
-.karaoke-line{display:block;flex:0 0 auto;width:max-content;max-width:none;white-space:nowrap;text-align:center;line-height:1.15;transform-origin:center center;will-change:font-size,transform}
+.karaoke-display{display:flex;align-items:center;justify-content:center;min-height:clamp(72px,10vh,112px);max-height:clamp(150px,26vh,260px);height:auto;width:100%;min-width:0;margin-bottom:9px;padding:12px 14px;box-sizing:border-box;border:1px solid color-mix(in srgb,var(--accent) 28%,var(--line));border-radius:12px;background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 9%,var(--surface-2)),var(--surface-2));font-size:22px;font-weight:700;line-height:1.4;text-align:center;white-space:normal;overflow-x:hidden;overflow-y:auto;overflow-wrap:anywhere;scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface-2);animation:subtitle-arrive .24s ease-out}
+.karaoke-line{display:block;flex:1 1 auto;width:100%;max-width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere;word-break:normal;text-align:center;line-height:1.4;transform-origin:center center;will-change:font-size,transform}
 .karaoke-line mark{padding:3px 9px;border-radius:8px;background:var(--accent);color:white;box-shadow:0 0 18px color-mix(in srgb,var(--accent) 32%,transparent)}
 @keyframes subtitle-arrive{from{opacity:.45;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
 .karaoke-placeholder{color:var(--muted);font-size:12px;font-weight:450}
@@ -302,7 +302,7 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 #page-chat .subtitle-head>div{display:flex;align-items:center;gap:8px}
 #page-chat .subtitle-head>div .muted{display:none}
 #page-chat .subtitle-live{padding:2px 7px;font-size:9px}
-#page-chat .karaoke-display{height:38px;min-height:38px;margin-bottom:4px;padding:0 10px;border-radius:9px;font-size:19px}
+#page-chat .karaoke-display{height:auto;min-height:clamp(68px,10vh,104px);max-height:clamp(140px,25vh,230px);margin-bottom:5px;padding:10px;border-radius:9px;font-size:19px}
 #page-chat .audio-controls{gap:6px;margin-top:4px}
 #page-chat .audio-controls .btn{padding:5px 9px;border-radius:8px;font-size:11px}
 #page-chat .audio-controls label{gap:4px;font-size:10px}
@@ -335,7 +335,7 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
  #page-chat .composer textarea{min-height:38px}
  #page-chat .send{padding:9px 11px;font-size:12px}
  #page-chat .subtitle-panel{padding:4px 6px}
- #page-chat .karaoke-display{height:34px;min-height:34px;font-size:17px}
+ #page-chat .karaoke-display{height:auto;min-height:clamp(64px,11vh,100px);max-height:30vh;padding:9px 8px;font-size:17px}
  #page-chat .audio-controls{gap:4px}
  #page-chat .audio-controls .btn{padding:4px 7px;font-size:10px}
  #page-chat .audio-controls input[type=range]{width:48px}
@@ -2011,7 +2011,7 @@ function setAudioControls(a){
 function renderKaraokeLine(display,text,highlight=false){
  const clean=String(text||'').replace(/\s+/g,' ').trim();
  display.replaceChildren();
- const shown=!highlight&&clean.length>100?clean.slice(0,97)+'…':clean;
+ const shown=clean;
  display.dataset.karaokeText=shown;
  display.dataset.karaokeHighlight=highlight?'1':'0';
  const line=document.createElement('span');line.className='karaoke-line';
@@ -2040,10 +2040,14 @@ function renderKaraokeWords(display,words,activeIndex){
  display.replaceChildren(line);display.dataset.karaokeText=words.join(' ');display.dataset.karaokeHighlight='1';
  const fit=()=>{
   if(!line.isConnected)return;
-  const available=Math.max(24,display.clientWidth-30),base=22;
-  line.style.fontSize=base+'px';line.style.transform='none';
-  const natural=line.getBoundingClientRect().width;
-  if(natural>available&&natural>0)line.style.fontSize=Math.max(10,base*(available/natural))+'px';
+  line.style.fontSize='';line.style.transform='none';
+  const activeMark=line.querySelector('mark');
+  if(activeMark){
+   const boxRect=display.getBoundingClientRect(),wordRect=activeMark.getBoundingClientRect();
+   if(wordRect.top<boxRect.top+8||wordRect.bottom>boxRect.bottom-8){
+    display.scrollTop+=wordRect.top-boxRect.top-(display.clientHeight-wordRect.height)/2;
+   }
+  }
  };
  requestAnimationFrame(fit);
 }
