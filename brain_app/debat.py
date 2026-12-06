@@ -95,6 +95,16 @@ def _nama_otak(p):
     return f"{provider}:{model.split('/')[-1]}"
 
 
+def _pesan_error_aman(exc):
+    """Keep provider diagnostics useful without persisting URLs, tokens or API keys."""
+    response = getattr(exc, "response", None)
+    status_code = getattr(response, "status_code", None)
+    detail = exc.__class__.__name__
+    if isinstance(status_code, int):
+        detail += f" (HTTP {status_code})"
+    return detail
+
+
 def _vote_from_text(text):
     match = re.search(
         r"(?im)^\s*(?:VOTE|KEPUTUSAN)\s*:\s*(AGREE|SETUJU|REVISE|REVISI|DISAGREE|TIDAK SETUJU)(?:\s|$)",
@@ -576,7 +586,7 @@ def _jalankan(debat_id):
                     round_success += 1
                     round_votes[participant] = vote
                 except Exception as exc:
-                    error_text = f"Model dinyatakan gugur pada putaran {round_no}: {str(exc)[:500]}"
+                    error_text = f"Model dinyatakan gugur pada putaran {round_no}: {_pesan_error_aman(exc)}"
                     _tambah_transkrip(debat_id, {
                         "nama": nama, "provider_model": participant, "ronde": round_no,
                         "teks": error_text, "status": "gagal", "vote": "failed", "role": agent_role,
@@ -743,7 +753,7 @@ def _jalankan(debat_id):
         )
         _ubah_sesi(
             debat_id, status="parsial" if successful else "gagal",
-            sintesis=fallback, error=str(exc)[:1000],
+            sintesis=fallback, error=_pesan_error_aman(exc),
             progres="Terjadi kesalahan orkestrasi. Hasil terakhir yang valid dipertahankan.",
         )
         if not archive_attempted:
