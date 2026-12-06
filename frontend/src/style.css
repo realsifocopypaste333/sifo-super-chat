@@ -644,3 +644,10 @@
   }
 }
 
+/* Shrink only the ID/EN language selector by 20% relative to the current header controls. */
+.topbar .language-switch{
+  transform:scale(.8)!important;
+  transform-origin:right center!important;
+  flex:0 0 auto!important;
+}
+\n
