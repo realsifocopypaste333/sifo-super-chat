@@ -40,8 +40,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send({"modelinfo": {"name": payload.get("model"), "family": "mock"}})
         elif self.path == "/api/pull":
             body = (
-                b'{"status":"downloading","completed":1,"total":2}\\n'
-                b'{"status":"success","completed":2,"total":2}\\n'
+                b'{"status":"downloading","completed":1,"total":2}\n'
+                b'{"status":"success","completed":2,"total":2}\n'
             )
             self.send_response(200)
             self.send_header("Content-Type", "application/x-ndjson")
