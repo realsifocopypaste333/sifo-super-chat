@@ -40,6 +40,8 @@ class TtsKaraokeEngineTests(SimpleTestCase):
         self.assertEqual([item["id"] for item in engines], ["piper", "espeak-ng"])
         self.assertTrue(engines[0]["available"])
         self.assertTrue(engines[1]["available"])
+        self.assertEqual([item["id"] for item in engines[0]["models"]], ["id"])
+        self.assertEqual([item["id"] for item in engines[1]["models"]], ["id"])
 
     def test_engine_status_disables_espeak_when_system_binary_is_missing(self):
         profiles = [{"id": "id", "available": True}]
@@ -147,6 +149,69 @@ class TtsKaraokeEngineTests(SimpleTestCase):
             "/usr/bin/espeak-ng", "-v", "id", "--stdin"
         ])
         self.assertEqual(run.call_args.args[0][-2], "-w")
+
+
+
+
+
+    @patch("brain_app.views.media_engine.karaoke_wav", return_value=(b"RIFFfake", [{
+        "teks": "Hello world.", "mulai": 0, "selesai": 1.0,
+        "indeks_mulai": 0, "indeks_selesai": 12,
+    }]))
+    @patch("brain_app.views.media_engine.daftar_voice_espeak_ng", return_value=[{
+        "id": "en-us", "label": "English America", "language": "en-US", "available": True,
+    }])
+    def test_karaoke_api_routes_the_exact_selected_espeak_model(self, _models, synth):
+        response = self.client.post(
+            reverse("api_suara_karaoke"),
+            data=json.dumps({
+                "teks": "Hello world.", "engine": "espeak-ng",
+                "bahasa": "en-US", "voice_id": "en-us",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["engine"], "espeak-ng")
+        self.assertEqual(response.json()["voice_id"], "en-us")
+        synth.assert_called_once_with("Hello world.", "en-US", "en-us", engine="espeak-ng")
+
+    @patch("brain_app.views.media_engine.karaoke_wav", return_value=(b"RIFFfake", [{
+        "teks": "Halo dunia.", "mulai": 0, "selesai": 1.0,
+        "indeks_mulai": 0, "indeks_selesai": 11,
+    }]))
+    @patch("brain_app.views.media_engine.daftar_voice", return_value=[{
+        "id": "custom-indonesia", "label": "Indonesian Custom",
+        "language": "id", "available": True,
+    }])
+    def test_karaoke_api_routes_the_exact_selected_piper_profile(self, _profiles, synth):
+        response = self.client.post(
+            reverse("api_suara_karaoke"),
+            data=json.dumps({
+                "teks": "Halo dunia.", "engine": "piper",
+                "bahasa": "id", "voice_id": "custom-indonesia",
+            }),
+            content_type="application/json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["voice_id"], "custom-indonesia")
+        synth.assert_called_once_with("Halo dunia.", "id", "custom-indonesia", engine="piper")
+
+    @patch("brain_app.views.media_engine.daftar_voice_espeak_ng", return_value=[{
+        "id": "en-us", "label": "English America", "language": "en-US", "available": True,
+    }])
+    def test_karaoke_api_rejects_an_uninstalled_espeak_model(self, _models):
+        response = self.client.post(
+            reverse("api_suara_karaoke"),
+            data=json.dumps({
+                "teks": "Hello world.", "engine": "espeak-ng",
+                "bahasa": "en-US", "voice_id": "not-installed",
+            }),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("tidak terpasang", response.json()["error"].lower())
 
 
 class OllamaToolCompatibilityTests(SimpleTestCase):
