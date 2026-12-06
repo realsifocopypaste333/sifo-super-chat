@@ -628,7 +628,7 @@ cmd_native_webui_diagnose() {
   say "-- Port 8000 listener"
   ss -ltnp 'sport = :8000' 2>&1 || true
   if command -v sudo >/dev/null 2>&1; then
-    sudo ss -ltnp 'sport = :8000' 2>&1 || true
+    sudo -n ss -ltnp 'sport = :8000' 2>&1 || true
   fi
   say "-- HTTP probes"
   curl -sS --max-time 3 -o /dev/null -w 'GET / -> HTTP %{http_code}; type=%{content_type}\n' http://127.0.0.1:8000/ 2>&1 || true
@@ -670,9 +670,9 @@ cmd_native_webui_diagnose() {
 
   say "-- recent Hermes Gateway logs (last 40 lines)"
   if has_user_unit hermes-gateway.service; then
-    user_systemctl journalctl -u hermes-gateway.service -n 40 --no-pager 2>&1 || true
+    run_as_user journalctl --user -u hermes-gateway.service -n 40 --no-pager 2>&1 || true
   elif has_sys_unit hermes-gateway.service; then
-    systemctl_root journalctl -u hermes-gateway.service -n 40 --no-pager 2>&1 || true
+    if (( EUID == 0 )); then journalctl -u hermes-gateway.service -n 40 --no-pager 2>&1 || true; else sudo journalctl -u hermes-gateway.service -n 40 --no-pager 2>&1 || true; fi
   fi
   say "Diagnostic selesai. Tidak ada layanan yang direstart atau konfigurasi yang diubah."
 }
