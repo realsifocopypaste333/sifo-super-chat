@@ -28,8 +28,8 @@ Run these commands from the repository directory. This restores the complete tem
 
 ```bash
 git fetch origin
-git diff -- brain_app/templates/brain_app/index.html > /tmp/sifo-karaoke-template-before-restore.patch
-git restore --source=origin/backup/karaoke-pro-stable-lines-2026-12-06 -- brain_app/templates/brain_app/index.html
+git diff HEAD -- brain_app/templates/brain_app/index.html > /tmp/sifo-karaoke-template-before-restore.patch
+git restore --source=origin/backup/karaoke-pro-stable-lines-2026-12-06 --staged --worktree -- brain_app/templates/brain_app/index.html
 sudo systemctl restart sifo-super-chat
 ```
 
