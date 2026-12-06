@@ -11,7 +11,7 @@ if ! command -v apt-get >/dev/null 2>&1; then echo "apt-get tidak ditemukan." >&
 
 echo "[1/8] Memasang paket Debian (tanpa npm, Node, CDN, atau unduhan aset frontend)…"
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-venv python3-django gunicorn rsync curl ca-certificates
+DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-venv python3-django gunicorn rsync curl ca-certificates vulkan-tools mesa-vulkan-drivers
 
 echo "[2/8] Membuat akun layanan terpisah…"
 if ! getent group sifo-next >/dev/null; then groupadd --system sifo-next; fi
