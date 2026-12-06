@@ -112,11 +112,14 @@ class ProviderTests(unittest.TestCase):
         router = ProviderRouter([
             ProviderConfig("ollama", self.base),
             ProviderConfig("custom_gateway", self.base + "/v1", "secret"),
+            ProviderConfig("lmstudio", self.base + "/v1"),
         ])
-        self.assertEqual(router.providers(), ["custom_gateway", "ollama"])
+        self.assertEqual(router.providers(), ["custom_gateway", "lmstudio", "ollama"])
         self.assertEqual(router.chat("ollama::tiny", [{"role": "user", "content": "hi"}]),
                          "ollama response")
         self.assertEqual(router.chat("custom_gateway::tiny", [{"role": "user", "content": "hi"}]),
+                         "mock response")
+        self.assertEqual(router.chat("lmstudio::tiny", [{"role": "user", "content": "hi"}]),
                          "mock response")
         with self.assertRaises(ValueError):
             router.chat("tiny", [{"role": "user", "content": "hi"}])
