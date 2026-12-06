@@ -203,9 +203,6 @@ def cek_override(profil):
     ada = _parse_env_lines(_norm_baris(isi_ada))
     butuh = _parse_env_lines(_norm_baris("\n".join(profil.get("systemd_override", []))))
     hilang = {k: v for k, v in butuh.items() if ada.get(k) != v}
-    lines = set(isi_ada.splitlines())
-    for variable in ("OLLAMA_LLM_LIBRARY", "OLLAMA_ORIGINS"):
-        
     ekstra = {k: v for k, v in ada.items() if k not in butuh}
     status = "ok" if not hilang else "beda"
     return status, hilang, ekstra
