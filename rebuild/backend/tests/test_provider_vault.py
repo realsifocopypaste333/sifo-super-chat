@@ -50,6 +50,13 @@ class ProviderVaultTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.vault.save("valid", "Bad", "openai", "file:///etc/passwd")
 
+    def test_missing_encryption_key_does_not_silently_replace_existing_key(self):
+        self.vault.save("encrypted", "Encrypted", "openai",
+                        "https://example.invalid/v1", "secret")
+        self.key_file.unlink()
+        with self.assertRaises(RuntimeError):
+            ProviderVault(self.database, self.key_file)
+
     def test_delete_removes_profile(self):
         self.vault.save("delete-me", "Delete me", "ollama", "http://127.0.0.1:11434")
         self.assertTrue(self.vault.delete("delete-me"))
