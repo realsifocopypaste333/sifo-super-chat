@@ -190,29 +190,33 @@ function App(){
   const headerDrag=useRef(null);
   const startHeaderResize=(event)=>{
     if(event.button!==0&&event.pointerType==="mouse")return;
-    if(headerDrag.current)return;
     event.preventDefault();
-    const startHeight=document.querySelector(".topbar")?.getBoundingClientRect().height||headerHeight;
-    const startY=event.clientY,pointerId=event.pointerId;
-    headerDrag.current={startHeight,startY,pointerId};
-    const move=ev=>{
-      if(ev.pointerId!==pointerId)return;
-      ev.preventDefault();
-      setHeaderHeight(Math.max(28,Math.min(240,Math.round(startHeight+ev.clientY-startY))));
-    };
-    const end=ev=>{
-      if(ev.pointerId!==pointerId)return;
-      window.removeEventListener("pointermove",move);
-      window.removeEventListener("pointerup",end);
-      window.removeEventListener("pointercancel",end);
-      headerDrag.current=null;
-      const finalHeight=Math.max(28,Math.min(240,Math.round(document.querySelector(".topbar")?.getBoundingClientRect().height||headerHeight)));
-      setHeaderHeight(finalHeight);
-      try{localStorage.setItem("sifo-header-height-v3",String(finalHeight))}catch{}
-    };
-    window.addEventListener("pointermove",move,{passive:false});
-    window.addEventListener("pointerup",end);
-    window.addEventListener("pointercancel",end);
+    event.stopPropagation();
+    const handle=event.currentTarget;
+    const header=document.querySelector(".topbar");
+    if(!header||headerDrag.current)return;
+    try{handle.setPointerCapture(event.pointerId)}catch{}
+    headerDrag.current={pointerId:event.pointerId,startY:event.clientY,startHeight:header.getBoundingClientRect().height};
+  };
+  const moveHeaderResize=(event)=>{
+    const drag=headerDrag.current;
+    if(!drag||drag.pointerId!==event.pointerId)return;
+    event.preventDefault();
+    const next=Math.max(28,Math.min(240,Math.round(drag.startHeight+event.clientY-drag.startY)));
+    setHeaderHeight(next);
+  };
+  const finishHeaderResize=(event)=>{
+    const drag=headerDrag.current;
+    if(!drag||drag.pointerId!==event.pointerId)return;
+    const next=Math.max(28,Math.min(240,Math.round(document.querySelector(".topbar")?.getBoundingClientRect().height||headerHeight)));
+    headerDrag.current=null;
+    setHeaderHeight(next);
+    try{localStorage.setItem("sifo-header-height-v3",String(next))}catch{}
+    try{if(event.currentTarget.hasPointerCapture(event.pointerId))event.currentTarget.releasePointerCapture(event.pointerId)}catch{}
+  };
+  const cancelHeaderResize=(event)=>{
+    if(headerDrag.current?.pointerId!==event.pointerId)return;
+    headerDrag.current=null;
   };
   const resizeHeaderKeyboard=event=>{
     if(event.key!=="ArrowUp"&&event.key!=="ArrowDown")return;
@@ -350,7 +354,7 @@ function App(){
       <div className="brand" aria-label="SIFO"><div className="brand-logo">S</div><div className="brand-wordmark"><strong>SIFO</strong></div></div>
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
       <div className="top-actions"><div className="language-switch" role="group" aria-label="Language / Bahasa" title="Ganti bahasa antarmuka"><button type="button" className={"language-switch-btn "+((prefs.language||"id")==="id"?"active":"")} aria-pressed={(prefs.language||"id")==="id"} onClick={()=>update("language","id")}>🇮🇩 ID</button><button type="button" className={"language-switch-btn "+(prefs.language==="en"?"active":"")} aria-pressed={prefs.language==="en"} onClick={()=>update("language","en")}>🇬🇧 EN</button></div><span className="clock-label">LOCAL AI CORE</span><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
-      <div className="topbar-resizer" role="separator" tabIndex={0} aria-orientation="horizontal" aria-label="Tarik untuk mengubah ukuran seluruh header" aria-valuemin={28} aria-valuemax={240} aria-valuenow={headerHeight} title="Tarik batas bawah header ke atas atau ke bawah" onPointerDown={startHeaderResize} onKeyDown={resizeHeaderKeyboard}><span className="resize-grip"/></div>
+      <div className="topbar-resizer" role="separator" tabIndex={0} aria-orientation="horizontal" aria-label="Tarik batas bawah untuk mengubah tinggi header" aria-valuemin={28} aria-valuemax={240} aria-valuenow={headerHeight} title="Tarik area bawah header ke atas atau ke bawah" onPointerDown={startHeaderResize} onPointerMove={moveHeaderResize} onPointerUp={finishHeaderResize} onPointerCancel={cancelHeaderResize} onLostPointerCapture={cancelHeaderResize} onKeyDown={resizeHeaderKeyboard}><span className="resize-grip"/></div>
     </header>
     <div className={"body-grid "+(!sidebar?"sidebar-collapsed":"")}>
       <aside className={"sidebar "+(sidebar?"":"collapsed")}>
