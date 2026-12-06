@@ -5,9 +5,9 @@
 - `vaults/<repo>/**/*.md` is the durable source for Markdown knowledge.
 - `vaults/skills/*.json` is the durable source for skill definitions.
 - `vaults/berkas/*` is the durable source for uploaded file bytes.
-- `vaults/core-brain/brain.sqlite3` is a complete SQLite online-backup snapshot. It includes the operational tables and the `sqlite-vec` virtual table when the installed extension supports SQLite backup.
+- `vaults/core-brain/brain.sqlite3.7z` is the canonical, verified SQLite online-backup snapshot committed with Git. The archive contains `brain.sqlite3`, including operational tables and the `sqlite-vec` virtual table when the installed extension supports SQLite backup. Compression uses LZMA2 level 5, a 16 MiB dictionary, one thread and non-solid mode.
 - SQLite `catatan`, FTS5 and sqlite-vec are runtime indexes. Markdown identity is `(repo, relative_path)`, so duplicate names such as `README.md` in different repositories no longer collide.
-- `snapshot-manifest.json` records snapshot format, time, file size and table row counts.
+- `snapshot-manifest.json` records the 7-Zip archive hash, the uncompressed SQLite hash, compression settings, snapshot time and table row counts. Restore verifies the archive and extracted database before replacing the live database.
 
 Git remotes are deliberately not pulled or pushed automatically. A remote pull can change or delete local knowledge and can introduce conflicts; remote synchronization must be an explicit operator action.
 
@@ -29,7 +29,7 @@ Jika model embedding diganti ke model dengan dimensi berbeda, set `EMBEDDING_DIM
 python manage.py sifo_orchestrator rebuild-vector-dimension
 ```
 
-Restore is destructive and requires explicit confirmation. Stop the web worker first so no request writes to the database during restore. The command also creates a `brain.db.pre-restore-*` backup before replacing the database:
+Restore is destructive and requires explicit confirmation. Stop the web worker first so no request writes to the database during restore. The restore command preserves the current database as `brain.db.pre-restore-*` where possible, and retains a byte-for-byte copy if the live database is already damaged:
 
 ```bash
 sudo systemctl stop sifo-super-chat
