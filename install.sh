@@ -59,7 +59,7 @@ for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; e
 
 for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
-    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all]"
+    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
     say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
     exit 0
   fi
@@ -109,7 +109,7 @@ for arg in "$@"; do
     --reinstall-all) REINSTALL_ALL=1; REINSTALL_ALL_SET=1 ;;
     --keep-existing) REINSTALL_ALL=0; REINSTALL_ALL_SET=1 ;;
     --help|-h)
-      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all]"
+      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
       printf '%s\n' "Choose Bahasa Indonesia or English. All installer messages follow your selection."
       exit 0 ;;
     *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
@@ -190,17 +190,48 @@ fi
 # The intro animation runs only after services have been stopped.
 # Ask both questions explicitly and independently before changing the system.
 animate_intro
-printf '\n%bPERTANYAAN 1 — MAU INSTALL ULANG SEMUA?%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
-say "  1. YA  — pasang ulang/perbarui semua komponen yang sudah ada." "  1. YES — reinstall/update every component already present."
-say "  2. TIDAK — pertahankan komponen yang sudah ada; pasang hanya yang belum ada." "  2. NO — keep existing components; install only missing ones."
-prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
-read -r REINSTALL_ALL_ANSWER || REINSTALL_ALL_ANSWER="2"
-case "$REINSTALL_ALL_ANSWER" in
-  1) REINSTALL_ALL=1; success "INSTALL ULANG SEMUA dipilih." "REINSTALL ALL selected." ;;
-  2|"") REINSTALL_ALL=0; success "Komponen existing akan dipertahankan." "Existing components will be kept." ;;
-  *) REINSTALL_ALL=0; warning "Jawaban tidak valid; dianggap TIDAK." "Invalid answer; treating as NO." ;;
-esac
-INSTALL_SELECTION_MODE="all"
+# Choose companion-app behavior explicitly. Manual is the safe default:
+# only components approved in their individual prompts may be installed/repaired.
+if [ "$REINSTALL_ALL_SET" -eq 1 ] && [ "$REINSTALL_ALL" -eq 1 ]; then
+  INSTALL_SELECTION_MODE="all"
+  success "Flag --reinstall-all memilih INSTALL ALL dan memperbarui komponen existing." "--reinstall-all selects INSTALL ALL and updates existing components."
+else
+  printf '\n%bPERTANYAAN 1 — MODE INSTALASI KOMPONEN PENDAMPING%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
+  say "  1. INSTALL ALL — pasang otomatis semua komponen pendamping yang belum ada." "  1. INSTALL ALL — automatically install every missing companion component."
+  say "  2. MANUAL — tanyakan setiap komponen satu per satu; hanya pilihan YA yang diproses." "  2. MANUAL — ask about each component separately; process only approved choices."
+  prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
+  read -r INSTALL_MODE_ANSWER || INSTALL_MODE_ANSWER="2"
+  case "$INSTALL_MODE_ANSWER" in
+    1) INSTALL_SELECTION_MODE="all"; success "Mode INSTALL ALL dipilih." "INSTALL ALL mode selected." ;;
+    2|"") INSTALL_SELECTION_MODE="manual"; success "Mode MANUAL dipilih; setiap komponen akan ditanyakan terpisah." "MANUAL mode selected; each component will be asked separately." ;;
+    *) INSTALL_SELECTION_MODE="manual"; warning "Jawaban tidak valid; mode MANUAL dipilih demi keamanan." "Invalid choice; MANUAL mode selected for safety." ;;
+  esac
+fi
+
+# Reinstalling all existing companion applications is relevant only in INSTALL ALL.
+# In MANUAL mode, the per-component prompts provide the explicit approval instead.
+if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
+  if [ "$REINSTALL_ALL_SET" -eq 1 ]; then
+    if [ "$REINSTALL_ALL" -eq 1 ]; then
+      success "Pembaruan semua komponen existing diaktifkan oleh flag." "Updating all existing components was enabled by the command-line flag."
+    else
+      success "Komponen existing dipertahankan; hanya komponen yang belum ada akan dipasang." "Existing components will be kept; only missing components will be installed."
+    fi
+  else
+    printf '\n%bPERTANYAAN 2 — MAU INSTALL ULANG KOMPONEN EXISTING?%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
+    say "  1. YA  — pasang ulang/perbarui semua komponen pendamping yang sudah ada." "  1. YES — reinstall/update all existing companion components."
+    say "  2. TIDAK — pertahankan semua komponen existing." "  2. NO — keep all existing components."
+    prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
+    read -r REINSTALL_ALL_ANSWER || REINSTALL_ALL_ANSWER="2"
+    case "$REINSTALL_ALL_ANSWER" in
+      1) REINSTALL_ALL=1; success "Pembaruan semua komponen existing dipilih." "Updating all existing components selected." ;;
+      2|"") REINSTALL_ALL=0; success "Komponen existing akan dipertahankan." "Existing components will be kept." ;;
+      *) REINSTALL_ALL=0; warning "Jawaban tidak valid; komponen existing dipertahankan." "Invalid answer; existing components will be kept." ;;
+    esac
+  fi
+else
+  REINSTALL_ALL=0
+fi
 
 
 # All related system and user units were stopped immediately after language selection above.
@@ -254,7 +285,7 @@ esac
 # Execution
 echo ""
 step "02" "$M_DEPS" "$M_DEPS"
-$SUDO apt update && $SUDO apt install -y nodejs npm python3-venv python3-pip git curl wget mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd 7zip
+$SUDO apt update && $SUDO apt install -y sudo iproute2 procps ca-certificates nodejs npm python3-venv python3-pip git curl wget espeak-ng mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd 7zip
 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
@@ -392,7 +423,7 @@ if ! printf '%s\n' "$BACKEND_INFO" | grep -qx 'SIFO_BACKEND=vulkan'; then
   error "GPU Vulkan fisik tidak terdeteksi. Mode CPU dilarang; installer dihentikan tanpa fallback." "No physical Vulkan GPU was detected. CPU mode is forbidden; the installer stops without fallback."
   exit 1
 fi
-success "Hardware Vulkan terdeteksi. SIFO memaksa pemilihan library Vulkan Ollama (OLLAMA_LLM_LIBRARY=vulkan)." "Hardware Vulkan detected. SIFO forces Ollama's Vulkan library selection (OLLAMA_LLM_LIBRARY=vulkan)."
+success "Hardware Vulkan terdeteksi. Backend Vulkan Ollama diaktifkan melalui OLLAMA_VULKAN=1." "Hardware Vulkan detected. Ollama's Vulkan backend is enabled through OLLAMA_VULKAN=1."
 info "Konfigurasi lama dipertahankan; drop-in prioritas terakhir memaksa OLLAMA_VULKAN=1." "Existing configuration is preserved; the final-priority drop-in enforces OLLAMA_VULKAN=1."
 # Verify the exact runner location used by the proven /usr/local/bin/ollama path.
 if [ ! -x /usr/local/lib/ollama/llama-server ] || [ ! -f /usr/local/lib/ollama/vulkan/libggml-vulkan.so ]; then
@@ -587,7 +618,7 @@ if [ "$NODE_MAJOR" -lt 18 ]; then
   error "Node.js versi 18 atau lebih baru diperlukan (terdeteksi %s)." "Node.js 18 or newer is required (detected %s)." "$(node --version)"
   exit 1
 fi
-info "Memasang dependensi React, Three.js, Express, dan Vite..." "Installing React, Three.js, Express, and Vite dependencies..."
+info "Memasang dependensi React, PlayCanvas, Express, dan Vite..." "Installing React, PlayCanvas, Express, and Vite dependencies..."
 run_as_app_user npm install --prefix "$DIR/frontend" --no-audit --no-fund
 info "Membangun frontend cyberpunk 3D..." "Building the cyberpunk 3D frontend..."
 run_as_app_user npm run build --prefix "$DIR/frontend"
@@ -595,7 +626,7 @@ if [ ! -s "$DIR/brain_app/static/brain_app/frontend/app.js" ] || [ ! -s "$DIR/br
   error "Build frontend Node.js gagal atau artefak tidak lengkap." "Node.js frontend build failed or its artifacts are incomplete."
   exit 1
 fi
-success "Frontend Node.js + React + Babylon.js 3D game engine berhasil dibangun." "Node.js + React + Babylon.js 3D game engine frontend built successfully."
+success "Frontend Node.js + React + PlayCanvas berhasil dibangun." "Node.js + React + PlayCanvas frontend built successfully."
 
 # Optional offline voice assets; Whisper small is a large download.
 DL_VOICE="n"
@@ -864,30 +895,20 @@ else
 fi
 if [ -x /usr/local/bin/sifo-ecosystem ]; then
   echo ""
-  info "Tahap INSTALL ALL: memasang semua aplikasi pendamping yang belum tersedia." "INSTALL ALL phase: installing every missing companion app."
-  if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_REINSTALL_EXISTING="$REINSTALL_ALL" SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
-    success "Tahap INSTALL ALL selesai." "INSTALL ALL phase completed."
+  if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
+    info "Tahap INSTALL ALL: memasang otomatis semua aplikasi pendamping yang belum tersedia." "INSTALL ALL phase: automatically installing every missing companion app."
+    if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_REINSTALL_EXISTING="$REINSTALL_ALL" SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
+      success "Tahap INSTALL ALL selesai." "INSTALL ALL phase completed."
+    else
+      warning "Sebagian aplikasi pendamping gagal diproses. SIFO utama tetap terpasang." "Some companion apps could not be processed. SIFO core remains installed."
+    fi
   else
-    warning "Sebagian aplikasi pendamping gagal diproses. SIFO utama tetap terpasang." "Some companion apps could not be processed. SIFO core remains installed."
-  fi
-
-  echo ""
-  say "INSTALL ALL sudah selesai. Mau memilih/memasang aplikasi satu per satu lagi?" "INSTALL ALL is complete. Would you also like to choose/process apps one by one?"
-  say "  1) YA — masuk ke pilihan setiap aplikasi (1=YA, 2=TIDAK)." "  1) YES — open the per-app choices (1=YES, 2=NO)."
-  say "  2) TIDAK — selesai, jangan jalankan mode manual." "  2) NO — finish without entering manual mode."
-  prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
-  read -r RUN_MANUAL_AFTER_ALL || RUN_MANUAL_AFTER_ALL="2"
-  if [ "$RUN_MANUAL_AFTER_ALL" = "1" ]; then
-    info "Mode manual: setiap aplikasi akan ditanyakan secara terpisah." "Manual mode: each app will be asked separately."
+    info "Tahap MANUAL: setiap aplikasi pendamping akan ditanyakan satu per satu." "MANUAL phase: each companion app will be offered one at a time."
     if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual /usr/local/bin/sifo-ecosystem auto; then
       success "Pilihan manual selesai." "Manual choices completed."
     else
-      warning "Sebagian pilihan manual gagal diproses." "Some manual choices could not be processed."
+      warning "Sebagian pilihan manual gagal diproses. Pilihan komponen berikutnya tetap dapat dijalankan." "Some manual choices could not be processed. Other component choices remain available."
     fi
-  elif [ "$RUN_MANUAL_AFTER_ALL" = "2" ] || [ -z "$RUN_MANUAL_AFTER_ALL" ]; then
-    info "Mode manual dilewati sesuai pilihan." "Manual mode skipped as requested."
-  else
-    warning "Jawaban tidak valid; mode manual dilewati." "Invalid answer; manual mode skipped."
   fi
 fi
 
