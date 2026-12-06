@@ -1237,18 +1237,6 @@ $('custom-provider-discover').onclick=async()=>{
  }catch(e){list.replaceChildren(new Option('Deteksi gagal',''));$('custom-provider-status').textContent='Deteksi model gagal: '+e.message+' · Anda masih bisa memasukkan Model ID manual.'}
  finally{button.disabled=false}
 };
-
- if(!IS_STAFF)return;
- const button=$('custom-provider-discover'),list=$('custom-provider-model-list');
- button.disabled=true;list.replaceChildren(new Option('Menghubungi API…',''));$('custom-provider-status').textContent='Mendeteksi daftar model dari endpoint /models…';
- try{
-  const d=await json('/api/provider/discover/',{base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value});
-  list.replaceChildren(new Option('Pilih model ('+d.total+')…',''));
-  (d.models||[]).forEach(m=>list.add(new Option(m,m)));
-  if(d.models?.length){list.value=d.models[0];$('custom-provider-model').value=d.models[0];$('custom-provider-status').textContent=d.total+' model ditemukan. Pilih model, lalu Simpan Custom AI Model.'}
- }catch(e){list.replaceChildren(new Option('Deteksi gagal',''));$('custom-provider-status').textContent='Deteksi model gagal: '+e.message+' · Anda masih bisa memasukkan Model ID manual.'}
- finally{button.disabled=false}
-};
 $('custom-provider-model-list').onchange=e=>{
  if(!e.target.value)return;
  $('custom-provider-model').value=e.target.value;
