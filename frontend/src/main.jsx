@@ -1,19 +1,20 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./style.css";
 
-const MIN_HEADER = 58;
+const MIN_HEADER = 28;
 const MAX_HEADER = 240;
-const STORAGE_KEY = "sifo-header-height-v2";
+const DEFAULT_HEADER = 72;
+const STORAGE_KEY = "sifo-header-height-v3";
 
 function getSavedHeight() {
   try {
-    const value = Number(localStorage.getItem(STORAGE_KEY));
-    return Number.isFinite(value) && value >= MIN_HEADER
-      ? Math.min(MAX_HEADER, value)
-      : 72;
+    const saved = Number(localStorage.getItem(STORAGE_KEY));
+    return Number.isFinite(saved) && saved >= MIN_HEADER
+      ? Math.min(MAX_HEADER, saved)
+      : DEFAULT_HEADER;
   } catch {
-    return 72;
+    return DEFAULT_HEADER;
   }
 }
 
@@ -22,31 +23,34 @@ function App() {
   const headerRef = useRef(null);
   const dragRef = useRef(null);
 
-  useEffect(() => {
-    document.documentElement.style.setProperty("--header-height", height + "px");
-  }, [height]);
+  const saveHeight = (value) => {
+    setHeight(value);
+    try {
+      localStorage.setItem(STORAGE_KEY, String(value));
+    } catch {
+      // The header still works for this session if storage is unavailable.
+    }
+  };
 
   const startResize = (event) => {
     if (event.button !== 0 || dragRef.current) return;
     event.preventDefault();
 
-    const header = headerRef.current;
-    if (!header) return;
-
-    const startHeight = header.getBoundingClientRect().height;
+    const startHeight = headerRef.current?.getBoundingClientRect().height ?? height;
     const startY = event.clientY;
     const pointerId = event.pointerId;
-    dragRef.current = { pointerId, startY, startHeight };
+    dragRef.current = { startHeight, startY, pointerId };
 
     const onMove = (moveEvent) => {
       if (moveEvent.pointerId !== pointerId) return;
       moveEvent.preventDefault();
-      const nextHeight = Math.max(
+      const next = Math.max(
         MIN_HEADER,
         Math.min(MAX_HEADER, Math.round(startHeight + moveEvent.clientY - startY))
       );
-      header.style.height = nextHeight + "px";
-      header.style.setProperty("--live-header-height", nextHeight + "px");
+      // Update React state while dragging so the header and every child
+      // component resize together instead of changing an empty outer frame.
+      setHeight(next);
     };
 
     const onEnd = (endEvent) => {
@@ -54,18 +58,13 @@ function App() {
       window.removeEventListener("pointermove", onMove);
       window.removeEventListener("pointerup", onEnd);
       window.removeEventListener("pointercancel", onEnd);
+      dragRef.current = null;
 
       const finalHeight = Math.max(
         MIN_HEADER,
-        Math.min(MAX_HEADER, Math.round(header.getBoundingClientRect().height))
+        Math.min(MAX_HEADER, Math.round(headerRef.current?.getBoundingClientRect().height ?? height))
       );
-      dragRef.current = null;
-      setHeight(finalHeight);
-      try {
-        localStorage.setItem(STORAGE_KEY, String(finalHeight));
-      } catch {
-        // Resizing remains available when browser storage is disabled.
-      }
+      saveHeight(finalHeight);
     };
 
     window.addEventListener("pointermove", onMove, { passive: false });
@@ -77,19 +76,16 @@ function App() {
     if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
     event.preventDefault();
     const delta = event.key === "ArrowDown" ? 8 : -8;
-    const next = Math.max(MIN_HEADER, Math.min(MAX_HEADER, height + delta));
-    setHeight(next);
-    if (headerRef.current) headerRef.current.style.height = next + "px";
-    try {
-      localStorage.setItem(STORAGE_KEY, String(next));
-    } catch {
-      // Keep the current-session setting even without storage.
-    }
+    saveHeight(Math.max(MIN_HEADER, Math.min(MAX_HEADER, height + delta)));
   };
 
   return (
     <main className="app-shell">
-      <header className="topbar" ref={headerRef} style={{ height: height + "px" }}>
+      <header
+        className="topbar"
+        ref={headerRef}
+        style={{ height: height + "px", "--header-size": height + "px" }}
+      >
         <div className="header-content">
           <div className="brand" aria-label="SIFO">
             <span className="brand-mark">S</span>
@@ -103,7 +99,7 @@ function App() {
 
           <div className="engine-status">
             <span className="engine-orb" />
-            <span>LOCAL AI CORE</span>
+            <span className="engine-label">LOCAL AI CORE</span>
           </div>
         </div>
 
@@ -111,12 +107,12 @@ function App() {
           className="topbar-resizer"
           role="separator"
           tabIndex={0}
-          aria-label="Tarik untuk mengubah tinggi header. Gunakan tombol panah atas dan bawah."
+          aria-label="Tarik batas bawah header untuk memperbesar atau memperkecil seluruh isi header. Gunakan tombol panah atas dan bawah."
           aria-orientation="horizontal"
           aria-valuemin={MIN_HEADER}
           aria-valuemax={MAX_HEADER}
           aria-valuenow={height}
-          title="Tarik ke atas atau ke bawah untuk mengubah tinggi header"
+          title="Tarik batas ini ke atas atau ke bawah"
           onPointerDown={startResize}
           onKeyDown={resizeWithKeyboard}
         >
