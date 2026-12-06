@@ -107,7 +107,7 @@ class Workbench:
         return items
 
     def write_file(self, owner: str, name: str, content: str):
-        if not isinstance(name, str) or name in {"", ".", ".."} or Path(name).name != name or len(name) > 120:
+        if not isinstance(name, str) or name in {"", ".", ".."} or Path(name).name != name or chr(92) in name or len(name) > 120:
             raise ValueError("Nama file tidak valid.")
         if not isinstance(content, str) or len(content.encode("utf-8")) > 2_000_000:
             raise ValueError("Isi file maksimal 2 MB.")
@@ -179,7 +179,7 @@ class Workbench:
         return target
 
     def read_file(self, owner: str, name: str):
-        if not isinstance(name, str) or Path(name).name != name:
+        if not isinstance(name, str) or Path(name).name != name or chr(92) in name:
             raise ValueError("Nama file tidak valid.")
         root = self._owner_dir(self.files_dir, owner)
         candidate = root / name
