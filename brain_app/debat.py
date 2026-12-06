@@ -695,8 +695,10 @@ def _jalankan(debat_id):
                 if consensus_reached else
                 "Sesi dihentikan. Kesimpulan sementara tersimpan."
                 if final_status == "dihentikan" else
-                "Semua model gagal. Jawaban terakhir yang berhasil dipertahankan."
-                if final_status in {"parsial", "gagal"} else
+                "Kesimpulan parsial disimpan; konsensus bulat belum tercapai."
+                if final_status == "parsial" else
+                "Semua model gagal dan tidak ada jawaban valid untuk disimpulkan."
+                if final_status == "gagal" else
                 f"Kolaborasi selesai setelah {round_no} putaran."
             ),
             stop_requested=(final_status == "dihentikan"),
