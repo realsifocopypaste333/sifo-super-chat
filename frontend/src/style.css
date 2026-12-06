@@ -282,7 +282,7 @@
   padding-block:0!important;
 }
 .topbar> :not(.topbar-resizer){
-  transform:scale(clamp(.38,calc(100cqh / 74),1.5));
+  transform:scale(var(--header-scale,1));
   transform-origin:center center;
 }
 .topbar .brand{min-width:0!important}
