@@ -175,11 +175,9 @@ stop_if_active() {
 }
 PREVIOUSLY_ACTIVE_SYSTEM_UNITS=()
 PREVIOUSLY_ACTIVE_USER_UNITS=()
-PREVIOUSLY_ACTIVE_SYSTEM_LITELLM=0
-PREVIOUSLY_ACTIVE_USER_LITELLM=0
 remember_active_optional_units() {
   local unit
-  for unit in hermes-gateway.service hermes-webui.service; do
+  for unit in hermes-lan-bridge.service hermes-gateway.service; do
     if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
       PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
     fi
@@ -190,14 +188,6 @@ remember_active_optional_units() {
         PREVIOUSLY_ACTIVE_USER_UNITS+=("$unit")
       fi
     done
-  fi
-  # LiteLLM active-before-install flags are used only to choose one runtime;
-  # do not also restore both scopes after the selected service has started.
-  if $SUDO systemctl is-active --quiet litellm.service 2>/dev/null; then
-    PREVIOUSLY_ACTIVE_SYSTEM_LITELLM=1
-  fi
-  if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl is-active --quiet litellm.service 2>/dev/null; then
-    PREVIOUSLY_ACTIVE_USER_LITELLM=1
   fi
 }
 restore_previously_active_optional_units() {
@@ -218,7 +208,7 @@ restore_previously_active_optional_units() {
 if command -v systemctl >/dev/null 2>&1; then
   remember_active_optional_units
   info "Menonaktifkan sementara seluruh layanan SIFO dan runtime pendamping sebelum instalasi." "Stopping all SIFO and companion runtime services before installation."
-  for unit in sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service; do
+  for unit in sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service ollama.service; do
     stop_if_active "$unit" system
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
@@ -745,56 +735,17 @@ trap - EXIT
 # Detect a pre-existing per-user LiteLLM service before creating SIFO's system proxy.
 # Prefer the user's service to avoid two processes competing for TCP/4000.
 EXTERNAL_LITELLM_USER_UNIT=0
-EXTERNAL_LITELLM_SYSTEM_UNIT=0
-HAS_USER_LITELLM_UNIT=0
-HAS_SYSTEM_LITELLM_UNIT=0
 if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat litellm.service >/dev/null 2>&1; then
-  HAS_USER_LITELLM_UNIT=1
-fi
-if $SUDO systemctl cat litellm.service >/dev/null 2>&1; then
-  SYSTEM_LITELLM_EXEC="$($SUDO systemctl show litellm.service -p ExecStart --value 2>/dev/null || true)"
-  if printf '%s' "$SYSTEM_LITELLM_EXEC" | grep -qi litellm; then
-    HAS_SYSTEM_LITELLM_UNIT=1
-  else
-    warning "litellm.service system ditemukan tetapi ExecStart tidak mengidentifikasi LiteLLM; unit pihak ketiga tidak akan diambil alih." "A system litellm.service exists but ExecStart does not identify LiteLLM; the third-party unit will not be adopted."
-  fi
-fi
-# Prefer the already-active instance if both system and user units exist.
-# If neither was active, prefer the user's unit. Never launch SIFO's proxy in
-# parallel with an existing LiteLLM service that owns the configured port.
-if [ "$HAS_USER_LITELLM_UNIT" -eq 1 ] && [ "$PREVIOUSLY_ACTIVE_USER_LITELLM" -eq 1 ]; then
   EXTERNAL_LITELLM_USER_UNIT=1
-elif [ "$HAS_SYSTEM_LITELLM_UNIT" -eq 1 ] && [ "$PREVIOUSLY_ACTIVE_SYSTEM_LITELLM" -eq 1 ]; then
-  EXTERNAL_LITELLM_SYSTEM_UNIT=1
-elif [ "$HAS_USER_LITELLM_UNIT" -eq 1 ]; then
-  EXTERNAL_LITELLM_USER_UNIT=1
-elif [ "$HAS_SYSTEM_LITELLM_UNIT" -eq 1 ]; then
-  EXTERNAL_LITELLM_SYSTEM_UNIT=1
-fi
-if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
-  info "LiteLLM user existing dipakai; unit SIFO tidak akan dinyalakan pada port 4000." "The existing user LiteLLM unit will be reused; SIFO's proxy will not be started on port 4000."
-elif [ "$EXTERNAL_LITELLM_SYSTEM_UNIT" -eq 1 ]; then
-  info "LiteLLM system existing dipakai; unit proxy SIFO tidak akan dinyalakan pada port 4000." "The existing system LiteLLM unit will be reused; SIFO's proxy will not be started on port 4000."
-else
-  info "Tidak ada LiteLLM external unit yang terdeteksi; proxy SIFO akan mengelola port 4000." "No external LiteLLM unit was detected; SIFO's proxy will manage port 4000."
-fi
-
-# Systemd dependencies are attached only when an Ollama system unit exists.
-# If Ollama is a manually managed daemon, SIFO must not add a missing Requires=
-# dependency that would prevent its web service from starting.
-OLLAMA_SYSTEMD_WANTS=""
-OLLAMA_SYSTEMD_AFTER=""
-if $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
-  OLLAMA_SYSTEMD_WANTS=" ollama.service"
-  OLLAMA_SYSTEMD_AFTER=" ollama.service"
+  info "litellm.service user sudah ada; SIFO tidak akan menjalankan proxy kedua pada port 4000." "A user litellm.service already exists; SIFO will not start a second proxy on port 4000."
 fi
 
 # Create Clean Services
 $SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO LiteLLM Proxy
-Wants=network-online.target$OLLAMA_SYSTEMD_WANTS
-After=network-online.target$OLLAMA_SYSTEMD_AFTER
+After=network.target ollama.service
+Wants=ollama.service
 
 [Service]
 Type=simple
@@ -813,8 +764,9 @@ SEOF
 $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
-Wants=network-online.target$OLLAMA_SYSTEMD_WANTS
-After=network-online.target$OLLAMA_SYSTEMD_AFTER
+After=network.target ollama.service sifo-litellm.service
+Requires=ollama.service
+PropagatesStopTo=sifo-litellm.service litellm.service ollama.service
 
 [Service]
 Type=simple
@@ -839,38 +791,17 @@ WantedBy=multi-user.target
 SEOF
 
 $SUDO systemctl daemon-reload
-if command -v systemd-analyze >/dev/null 2>&1; then
-  if ! $SUDO systemd-analyze verify /etc/systemd/system/sifo-litellm.service /etc/systemd/system/sifo-super-chat.service; then
-    error "Validasi unit systemd SIFO gagal. Perbaiki pesan systemd-analyze sebelum layanan dinyalakan." "SIFO systemd unit validation failed. Fix the systemd-analyze diagnostics before starting services."
-    exit 1
-  fi
-  success "Sintaks kedua unit systemd SIFO lolos systemd-analyze verify." "Both SIFO systemd unit files passed systemd-analyze verify."
-fi
-if $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
-  $SUDO systemctl enable ollama
-else
-  warning "Ollama binary/daemon tidak memiliki unit systemd. Ollama tidak di-enable; SIFO tetap memakai endpoint lokal jika tersedia." "Ollama binary/daemon has no systemd unit. Ollama will not be enabled; SIFO will use the local endpoint when available."
-fi
-$SUDO systemctl enable sifo-super-chat
+$SUDO systemctl enable ollama sifo-super-chat
 if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
-  # Reuse the existing user unit without editing its file or enablement state.
+  # LiteLLM is a REQUIRED SIFO core dependency, never an optional component.
+  # Reuse the existing user unit without rewriting its configuration.
   $SUDO systemctl disable --now sifo-litellm.service 2>/dev/null || true
-  run_user_systemctl start litellm.service
-elif [ "$EXTERNAL_LITELLM_SYSTEM_UNIT" -eq 1 ]; then
-  # Reuse the external system unit without editing its file or enablement state.
-  $SUDO systemctl disable --now sifo-litellm.service 2>/dev/null || true
-  $SUDO systemctl start litellm.service
+  run_user_systemctl enable --now litellm.service
 else
   $SUDO systemctl enable --now sifo-litellm.service
 fi
-if $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
-  if ! $SUDO systemctl is-active --quiet ollama.service; then
-    $SUDO systemctl start ollama.service
-  fi
-elif curl -fsS --max-time 2 http://127.0.0.1:11434/api/tags >/dev/null 2>&1; then
-  info "Ollama berjalan tanpa unit systemd; daemon existing dibiarkan tanpa perubahan." "Ollama is running without a systemd unit; the existing daemon is left untouched."
-else
-  warning "Ollama service unit tidak ada dan endpoint 11434 belum merespons. Installer tidak membuat service Ollama kedua secara otomatis." "No Ollama systemd unit exists and endpoint 11434 is not responding. The installer will not create a second Ollama service automatically."
+if ! $SUDO systemctl is-active --quiet ollama.service; then
+  $SUDO systemctl start ollama.service
 fi
 sleep 3
 # Required local Ollama model set mirrors deploy/litellm_config.yaml exactly.
@@ -946,27 +877,33 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_ap
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator check
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 
-if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
-  run_user_systemctl restart litellm.service
-elif [ "$EXTERNAL_LITELLM_SYSTEM_UNIT" -eq 1 ]; then
-  $SUDO systemctl restart litellm.service
-else
-  $SUDO systemctl restart sifo-litellm.service
-fi
-$SUDO systemctl restart sifo-super-chat.service
+$SUDO systemctl restart sifo-litellm
+$SUDO systemctl restart sifo-super-chat
 
-# Optional companions are started only by their explicit install/repair action.
-# Existing units are restored to their exact prior state below. Inactive or
-# failed external units are never blindly enabled or restarted.
+# LiteLLM is a required core dependency and was enabled above in every mode.
+# Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
+# In manual mode, only optional components explicitly selected by the user may start.
 if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
   if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-    info "Hermes LAN Bridge external terdeteksi; tidak di-enable/start otomatis. Unit akan diaudit tanpa mengubah konfigurasi." "External Hermes LAN Bridge detected; it will not be enabled/started automatically. Its unit will be audited without changing its configuration."
+    $SUDO systemctl enable --now hermes-lan-bridge.service || warning "Hermes LAN Bridge ditemukan tetapi gagal dinyalakan." "Hermes LAN Bridge exists but could not be started."
   else
-    info "Hermes LAN Bridge tidak terpasang; dilewati." "Hermes LAN Bridge is not installed; skipped."
+    info "Hermes LAN Bridge tidak ditemukan; dilewati." "Hermes LAN Bridge not found; skipped."
+  fi
+  if [ -S "$USER_RUNTIME/bus" ]; then
+    for optional_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
+      if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
+        run_user_systemctl enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
+      else
+        info "Layanan user %s tidak ditemukan; dilewati." "User service %s not found; skipped."
+      fi
+    done
+  else
+    info "User systemd bus belum tersedia; layanan user opsional dilewati." "User systemd bus is unavailable; optional user services are skipped."
   fi
 else
-  info "Mode manual: hanya layanan pendamping yang dipilih secara eksplisit yang akan dijalankan." "Manual mode: only explicitly selected companion services will be started."
+  info "Mode manual: layanan baru yang tidak dipilih tidak dinyalakan otomatis." "Manual mode: new optional services you did not select will not be started."
 fi
+sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
 if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
   error "Web UI belum merespons. Periksa log dengan: %s" "The web interface is not responding. Inspect logs with: %s" "$SUDO journalctl -u sifo-super-chat -n 100 --no-pager"
@@ -1007,50 +944,12 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
     fi
   fi
 fi
-# Restore the exact prior state of optional external units in either install
-# mode. A unit that was failed/inactive before installation is not started just
-# because its unit file exists; a previously active one is restored.
-restore_previously_active_optional_units
-
-report_systemd_unit() {
-  local unit="$1" state enabled fragment
-  $SUDO systemctl cat "$unit" >/dev/null 2>&1 || return 0
-  state="$($SUDO systemctl is-active "$unit" 2>/dev/null || true)"
-  enabled="$($SUDO systemctl is-enabled "$unit" 2>/dev/null || true)"
-  fragment="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
-  info "systemd system: %s | state=%s | enabled=%s | file=%s" "systemd system: %s | state=%s | enabled=%s | file=%s" "$unit" "${state:-unknown}" "${enabled:-unknown}" "${fragment:-unknown}"
-  if [ "$state" = "failed" ]; then
-    warning "Unit %s berstatus FAILED. Tidak di-reset agar penyebabnya tidak tertutup." "Unit %s is FAILED. It was not reset so the cause remains visible." "$unit"
-    info "Diagnosis: sudo systemctl status %s --no-pager" "Diagnosis: sudo systemctl status %s --no-pager" "$unit"
-    info "Log: sudo journalctl -u %s -b -n 100 --no-pager" "Log: sudo journalctl -u %s -b -n 100 --no-pager" "$unit"
-    $SUDO systemctl show "$unit" -p Result -p ExecMainCode -p ExecMainStatus -p ExecStart 2>/dev/null || true
-  fi
-  if command -v systemd-analyze >/dev/null 2>&1; then
-    if ! $SUDO systemd-analyze verify "$unit" >/dev/null 2>&1; then
-      warning "Validasi systemd-analyze mendeteksi masalah pada unit %s." "systemd-analyze detected an issue in unit %s." "$unit"
-      $SUDO systemd-analyze verify "$unit" 2>&1 | tail -n 30 || true
-    fi
-  fi
-}
-report_user_systemd_unit() {
-  local unit="$1" state enabled
-  [ -S "$USER_RUNTIME/bus" ] || return 0
-  run_user_systemctl cat "$unit" >/dev/null 2>&1 || return 0
-  state="$(run_user_systemctl is-active "$unit" 2>/dev/null || true)"
-  enabled="$(run_user_systemctl is-enabled "$unit" 2>/dev/null || true)"
-  info "systemd user: %s | state=%s | enabled=%s" "systemd user: %s | state=%s | enabled=%s" "$unit" "${state:-unknown}" "${enabled:-unknown}"
-  if [ "$state" = "failed" ]; then
-    warning "Unit user %s berstatus FAILED; konfigurasi tidak diubah." "User unit %s is FAILED; its configuration was not changed." "$unit"
-    info "Diagnosis: systemctl --user status %s --no-pager" "Diagnosis: systemctl --user status %s --no-pager" "$unit"
-    info "Log: journalctl --user -u %s -b -n 100 --no-pager" "Log: journalctl --user -u %s -b -n 100 --no-pager" "$unit"
-  fi
-}
-for audited_unit in ollama.service sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service; do
-  report_systemd_unit "$audited_unit"
-done
-for audited_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
-  report_user_systemd_unit "$audited_user_unit"
-done
+# Manual mode restores only optional services that were already active before
+# installation. A skipped service stays in its previous state; new services
+# remain stopped unless the user explicitly selected them.
+if [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
+  restore_previously_active_optional_units
+fi
 
 # Remove the obsolete system-wide launcher created by older SIFO installers.
 LEGACY_DESKTOP="/usr/share/applications/sifo-super-chat.desktop"
