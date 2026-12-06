@@ -112,9 +112,7 @@ body.history-hidden #chat-history{display:none!important}
 .usage-strip b{color:var(--text);font-variant-numeric:tabular-nums}.usage-model{margin-left:auto}
 .context-monitor{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--text);min-width:0}
 .context-monitor[hidden]{display:none!important}
-#toggle-compression-monitor{flex:0 0 34px;width:34px;height:34px}
-#toggle-compression-monitor,#toggle-subtitle-panel{flex:0 0 34px;width:34px;height:34px}
-#toggle-compression-monitor[aria-pressed="true"],#toggle-subtitle-panel[aria-pressed="true"]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
+
 #subtitle-panel[hidden]{display:none!important}
 .voice-tts-actions{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:0 0 10px}.voice-tts-actions .btn{min-height:38px}
 .context-monitor-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:11px}
@@ -493,7 +491,7 @@ body{position:relative}
 </aside>
 <main class="workspace">
 <section class="page active" id="page-chat"><div class="chat-layout">
- <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><select class="select" id="lang-select" aria-label="Bahasa dikte dan suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🎙 ID</option><option value="en">🎙 EN</option></select><button class="icon-btn" id="toggle-subtitle-panel" type="button" aria-controls="subtitle-panel" aria-expanded="true" aria-pressed="true" aria-label="Sembunyikan panel TTS" title="Sembunyikan panel TTS">♫</button><button class="icon-btn" id="toggle-compression-monitor" type="button" aria-controls="compression-monitor" aria-expanded="false" aria-pressed="false" aria-label="Tampilkan status token dan compressor" title="Tampilkan status token dan compressor">▤</button><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
+ <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><select class="select" id="lang-select" aria-label="Bahasa dikte dan suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🎙 ID</option><option value="en">🎙 EN</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
  <div class="context-monitor" id="compression-monitor" data-state="idle" aria-live="polite" hidden>
   <div class="context-monitor-head">
    <div class="context-monitor-title"><span class="eyebrow">AI CONTEXT ENGINE · HERMES</span><strong id="compression-state-title">Compressor siap memantau</strong><small id="compression-state-description">Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia penuh di VRAM Vulkan.</small></div>
@@ -1907,36 +1905,12 @@ function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan diev
  compressionText('compression-mode-value','hermes_vulkan');
  compressionText('compression-safety-value','Riwayat asli SQLite tidak dihapus atau ditimpa');
 }
-function setSubtitlePanelVisible(visible,save=true){
- const panel=$('subtitle-panel'),button=$('toggle-subtitle-panel');
- if(!panel||!button)return;
- const shown=Boolean(visible);
- panel.hidden=!shown;
- button.setAttribute('aria-expanded',shown?'true':'false');
- button.setAttribute('aria-pressed',shown?'true':'false');
- button.setAttribute('aria-label',shown?'Sembunyikan panel TTS':'Tampilkan panel TTS');
- button.title=shown?'Sembunyikan panel TTS':'Tampilkan panel TTS';
- if(save){try{localStorage.setItem('sifo-show-subtitle-panel',shown?'1':'0')}catch(e){}}
-}
-function loadSubtitlePanelPreference(){
- let shown=true;
- try{const saved=localStorage.getItem('sifo-show-subtitle-panel');if(saved!==null)shown=saved==='1'}catch(e){}
- setSubtitlePanelVisible(shown,false);
-}
-loadSubtitlePanelPreference();
 function setCompressionMonitorVisible(visible,save=true){
  const panel=$('compression-monitor');
- const button=$('toggle-compression-monitor');
- if(!panel||!button)return;
- const shown=Boolean(visible);
- panel.hidden=!shown;
- button.setAttribute('aria-expanded',shown?'true':'false');
- button.setAttribute('aria-pressed',shown?'true':'false');
- button.textContent='▤';
- button.setAttribute('aria-label',shown?'Sembunyikan status token dan compressor':'Tampilkan status token dan compressor');
- button.title=shown?'Sembunyikan status token dan compressor':'Tampilkan status token dan compressor';
+ if(!panel)return;
+ panel.hidden=!Boolean(visible);
  if(save){
-  try{localStorage.setItem('sifo-show-compression-monitor',shown?'1':'0')}catch(e){}
+  try{localStorage.setItem('sifo-show-compression-monitor',visible?'1':'0')}catch(e){}
  }
 }
 function loadCompressionMonitorPreference(){
@@ -2132,8 +2106,6 @@ async function playKaraoke(text,content){
   status('TTS: '+e.message);
  }
 }
- $('toggle-subtitle-panel').onclick=()=>setSubtitlePanelVisible($('subtitle-panel').hidden);
- $('toggle-compression-monitor').onclick=()=>{if(!$('page-chat').classList.contains('active'))go('chat');setCompressionMonitorVisible($('compression-monitor').hidden)};
 $('audio-play').onclick=()=>{if(audioNow){audioNow.play().then(()=>{ $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(audioNow)}).catch(e=>status('Gagal melanjutkan audio: '+e.message));return}const text=$('subtitle-text').value.trim()||activeSubtitle;if(!text){status('Isi subtitle/teks terlebih dahulu.');return}const target=document.querySelector('.msg-row.ai:last-child .message-content')||$('subtitle-text');playKaraoke(text,target)};
 $('audio-pause').onclick=()=>{if(audioNow){audioNow.pause();setAudioControls(audioNow);$('subtitle-live-state').textContent='Dijeda'}};
 $('audio-stop').onclick=()=>stopKaraokePlayback(true);
