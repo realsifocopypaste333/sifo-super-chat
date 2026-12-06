@@ -318,7 +318,16 @@ cmd_start() {
   # when the user asks for it.
   say "SKIP: Hermes WebUI (bawaan/modifikasi) tidak pernah dijalankan otomatis; gunakan perintah start khusus bila diperlukan."
 
-  start_unit_if_present system hermes-lan-bridge.service
+  # The Bridge is only useful while its Hermes WebUI target is listening.
+  # Keep WebUI manual-only; never start it from this ecosystem-wide command.
+  if port_open "$WEBUI_PORT"; then
+    start_unit_if_present system hermes-lan-bridge.service
+  else
+    if has_sys_unit hermes-lan-bridge.service && systemctl_root is-active --quiet hermes-lan-bridge.service; then
+      systemctl_root stop hermes-lan-bridge.service || true
+    fi
+    say "SKIP: Hermes LAN Bridge tidak dinyalakan karena Hermes WebUI port $WEBUI_PORT belum aktif. Jalankan WebUI secara manual terlebih dahulu."
+  fi
   # OpenCode uses the upstream foreground server command so SIFO can track the
   # exact PID, stop it safely, and keep its listener restricted to localhost.
   start_opencode_web
@@ -615,8 +624,12 @@ cmd_auto() {
   fi
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if has_sys_unit hermes-lan-bridge.service; then
-      systemctl_root enable --now hermes-lan-bridge.service
-      say "START: Hermes LAN Bridge existing (mode install semua)."
+      if port_open "$WEBUI_PORT"; then
+        systemctl_root enable --now hermes-lan-bridge.service
+        say "START: Hermes LAN Bridge existing; target WebUI tersedia."
+      else
+        say "SKIP: Hermes LAN Bridge tidak dinyalakan karena Hermes WebUI port $WEBUI_PORT belum aktif."
+      fi
     else
       say "SKIP: LAN Bridge tidak dibuat otomatis; perlu konfigurasi autentikasi dan jaringan terlebih dahulu."
     fi
@@ -699,6 +712,10 @@ p.write_text("\n".join(out) + "\n")
 PY
   systemctl daemon-reload
   systemctl reset-failed "$unit" || true
+  if ! port_open "$WEBUI_PORT"; then
+    say "GAGAL: Hermes WebUI port $WEBUI_PORT belum aktif. Bridge tidak dijalankan; hidupkan WebUI secara manual lalu ulangi bridge-fix."
+    return 1
+  fi
   if ! systemctl restart "$unit"; then
     say "GAGAL: Bridge tidak berhasil direstart. Periksa: journalctl -u $unit -n 40 --no-pager"
     return 1
