@@ -450,6 +450,8 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     "$GPU_GROUP_DIRECTIVE" \
     'ExecStart=' \
     'ExecStart=/usr/local/bin/ollama serve' \
+    'Environment="OLLAMA_HOST=127.0.0.1:11434"' \
+    'UnsetEnvironment=OLLAMA_ORIGINS' \
     'Environment="OLLAMA_VULKAN=1"' \
     'UnsetEnvironment=OLLAMA_LLM_LIBRARY' \
     'Environment="OLLAMA_IGPU_ENABLE=1"' \
