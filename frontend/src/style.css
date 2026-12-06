@@ -124,7 +124,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
   .body-grid.sidebar-collapsed{grid-template-columns:minmax(0,1fr)}
   .sidebar{position:fixed;z-index:25;top:calc(var(--topbar-height) + 12px);bottom:0;left:0;width:min(var(--sidebar-size),86vw);transform:translateX(0);box-shadow:20px 0 55px #0008;transition:transform .2s ease}
   .body-grid.sidebar-collapsed .sidebar{display:flex;transform:translateX(-110%);pointer-events:none}
-  .outer-sidebar-resizer{display:block;position:fixed;top:calc(var(--topbar-height) + 24px);bottom:0;left:min(var(--sidebar-size),86vw);width:14px;z-index:100;grid-column:auto;grid-row:auto}.outer-sidebar-resizer:after{left:4px}
+  .outer-sidebar-resizer{display:block;position:fixed;top:calc(var(--topbar-height) + 12px);bottom:0;left:min(var(--sidebar-size),86vw);width:14px;z-index:100;grid-column:auto;grid-row:auto}.outer-sidebar-resizer:after{left:4px}
   .main-area{grid-column:1;grid-row:1;padding:12px 9px 10px;gap:9px}
   .workspace-heading{min-height:0;flex-wrap:wrap;gap:9px}
   .workspace-heading h1{font-size:20px}
