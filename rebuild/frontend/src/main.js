@@ -141,7 +141,7 @@ async function loadProviderPanel(){
   if(root)root.innerHTML=state.providers.map(p=>'<article class="provider-card"><div class="model-card-top"><b>'+esc(p.id)+'</b><span class="tag '+(p.available?"":"bad")+'">'+(p.available?"AVAILABLE":"OFFLINE")+'</span></div><p>'+(p.available?(p.models||[]).length+" model ditemukan":esc(p.error||"Tidak tersedia"))+'</p><div class="chips">'+(p.models||[]).slice(0,12).map(m=>'<span>'+esc(m.name||m.id)+'</span>').join("")+'</div></article>').join("")||'<p class="muted">Tidak ada provider dikonfigurasi.</p>';
   const admin=$("#provider-admin");if(admin)admin.hidden=!state.canManageProviders;
   const list=$("#provider-profile-list");
-  if(list)list.innerHTML=state.providerProfiles.map(p=>'<article class="data-row provider-profile"><div><b>'+esc(p.label)+'</b><p>'+esc(p.provider_id)+' · '+esc(p.protocol)+' · '+esc(p.base_url)+'</p><small>'+(p.enabled?"Enabled":"Disabled")+' · API key: '+(p.has_api_key?"tersimpan":"tidak ada")+' · timeout '+esc(p.timeout)+'s</small></div>'+(state.canManageProviders?'<div class="actions"><button class="btn ghost small" data-provider-test="'+esc(p.provider_id)+'">Test</button><button class="btn danger small" data-provider-delete="'+esc(p.provider_id)+'">Hapus</button></div>':"")+'</article>').join("")||'<p class="muted">Belum ada profil provider tersimpan. Provider environment tetap dapat digunakan.</p>';
+  if(list)list.innerHTML=state.providerProfiles.map(p=>'<article class="data-row provider-profile"><div><b>'+esc(p.label)+'</b><p>'+esc(p.provider_id)+' · '+esc(p.protocol)+' · '+esc(p.base_url)+'</p><small>'+(p.enabled?"Enabled":"Disabled")+' · API key: '+(p.has_api_key?"tersimpan":"tidak ada")+' · timeout '+esc(p.timeout)+'s</small></div>'+(state.canManageProviders?'<div class="actions"><button class="btn ghost small" data-provider-edit="'+esc(p.provider_id)+'">Edit</button><button class="btn ghost small" data-provider-test="'+esc(p.provider_id)+'">Test</button><button class="btn danger small" data-provider-delete="'+esc(p.provider_id)+'">Hapus</button></div>':"")+'</article>').join("")||'<p class="muted">Belum ada profil provider tersimpan. Provider environment tetap dapat digunakan.</p>';
  }catch(e){notify(e.message,"error");}
 }
 
@@ -168,10 +168,28 @@ async function pollCollaborator(){if(!state.collabId)return;try{const d=await ap
 function bind(){
  $("#toggle-nav")?.addEventListener("click",()=>{state.sidebar=!state.sidebar;$(".shell").classList.toggle("collapsed",!state.sidebar);});
  $("#theme-toggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";render();});
+ document.addEventListener("click",event=>{
+  const button=event.target.closest?.("[data-provider-edit]");
+  if(!button)return;
+  const profile=state.providerProfiles.find(item=>item.provider_id===button.dataset.providerEdit);
+  const form=$("#provider-form");
+  if(!profile||!form)return;
+  form.elements.provider_id.value=profile.provider_id;
+  form.elements.provider_id.readOnly=true;
+  form.elements.label.value=profile.label;
+  form.elements.protocol.value=profile.protocol;
+  form.elements.base_url.value=profile.base_url;
+  form.elements.api_key.value="";
+  form.elements.api_key.placeholder=profile.has_api_key?"Key tersimpan — kosongkan untuk mempertahankan":"Masukkan API key (opsional)";
+  form.elements.timeout.value=profile.timeout;
+  form.elements.enabled.checked=profile.enabled;
+  form.querySelector("button[type=submit]").textContent="Perbarui profil terenkripsi";
+  form.scrollIntoView({behavior:"smooth",block:"center"});
+ });
  $("#provider-form")?.addEventListener("submit",async event=>{
   event.preventDefault();const form=event.currentTarget;const values=Object.fromEntries(new FormData(form).entries());
   values.timeout=Number(values.timeout);values.enabled=form.elements.enabled.checked;
-  try{await post("/provider-profiles/save/",values);form.reset();form.elements.timeout.value="30";form.elements.enabled.checked=true;await loadProviders();await loadProviderPanel();notify("Profil provider tersimpan terenkripsi.");}
+  try{await post("/provider-profiles/save/",values);form.reset();form.elements.provider_id.readOnly=false;form.elements.timeout.value="30";form.elements.enabled.checked=true;form.elements.api_key.placeholder="Kosongkan saat edit untuk mempertahankan key";form.querySelector("button[type=submit]").textContent="Simpan profil terenkripsi";await loadProviders();await loadProviderPanel();notify("Profil provider tersimpan terenkripsi.");}
   catch(error){notify(error.message,"error");}
  });
  document.addEventListener("change",event=>{if(event.target?.id==="scene3d-toggle")setScene3d(event.target.checked);});
@@ -258,7 +276,7 @@ function bindDelegated(){
   }catch(error){notify(error.message,"error");}
  });
 }
-async function setScene3d(enabled){
+async async function setScene3d(enabled){
  state.enable3d=Boolean(enabled);
  localStorage.setItem("sifo-next-3d",state.enable3d?"on":"off");
  if(!state.enable3d){state.sceneDispose?.();state.sceneDispose=null;const canvas=$("#sifo-babylon-bg");if(canvas)canvas.hidden=true;return;}
