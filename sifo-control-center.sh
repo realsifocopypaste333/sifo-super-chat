@@ -62,16 +62,8 @@ start_usr_optional(){
   else printf " 💤 %s tidak ditemukan / user bus tidak tersedia — dilewati
 " "$label"; fi
 }
-chk_sys(){
-  local state
-  state="$(sysctl is-active "$1" 2>/dev/null || true)"
-  case "$state" in active) echo AKTIF ;; failed) echo FAILED ;; *) echo MATI ;; esac
-}
-chk_usr(){
-  local state
-  state="$(userctl is-active "$1" 2>/dev/null || true)"
-  case "$state" in active) echo AKTIF ;; failed) echo FAILED ;; *) echo MATI ;; esac
-}
+chk_sys(){ sysctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
+chk_usr(){ userctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
 chk_port(){ ss -H -ltn 2>/dev/null | grep -Eq ":$1([[:space:]]|$)" && echo OPEN || echo CLOSED; }
 
 H=$((10#$(date +%H)))
@@ -101,39 +93,14 @@ else
   printf " ❌ ollama.service tidak ditemukan
 "
 fi
-# LAN Bridge is an external LAN-facing service; never force-start it from this
-# dashboard. A failed unit needs its own journal/configuration diagnosis.
-if sys_exists "$HM-lan-bridge.service"; then
-  BRIDGE_STATE="$(sysctl is-active "$HM-lan-bridge.service" 2>/dev/null || true)"
-  if [ "$BRIDGE_STATE" = active ]; then
-    printf " ✅ Hermes LAN Bridge sudah aktif — dibiarkan tanpa restart.\n"
-  else
-    printf " 💤 Hermes LAN Bridge external berstatus %s — tidak dipaksa start.\n" "${BRIDGE_STATE:-unknown}"
-    if [ "$BRIDGE_STATE" = failed ]; then
-      printf "    Diagnosis: sudo systemctl status %s --no-pager\n" "$HM-lan-bridge.service"
-      printf "    Log: sudo journalctl -u %s -b -n 100 --no-pager\n" "$HM-lan-bridge.service"
-    fi
-  fi
-else
-  printf " 💤 Hermes LAN Bridge belum terpasang — dilewati\n"
-fi
+start_sys_optional "$HM-lan-bridge.service" "Start Hermes LAN Bridge"
 if usr_exists "litellm.service"; then
   start_usr_optional "litellm.service" "Start LiteLLM Proxy"
-elif sys_exists "litellm.service"; then
-  start_sys_optional "litellm.service" "Start external system LiteLLM Proxy"
 else
   start_sys_optional "sifo-litellm.service" "Start SIFO LiteLLM Proxy"
 fi
-if usr_exists "$HM-gateway.service"; then
-  start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway (user)"
-else
-  start_sys_optional "$HM-gateway.service" "Start Hermes Agent Gateway (system)"
-fi
-if usr_exists "$HM-webui.service"; then
-  start_usr_optional "$HM-webui.service" "Start Hermes WebUI (user)"
-else
-  start_sys_optional "$HM-webui.service" "Start Hermes WebUI (system)"
-fi
+start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway"
+start_usr_optional "$HM-webui.service" "Start Hermes WebUI (nesquena)"
 
 echo
 echo " 🧩 $(rb "Tidak ada proses pengguna yang dihentikan secara paksa" 6)"
@@ -183,27 +150,12 @@ else printf " ❌ Ollama Engine (Vulkan)  system unit tidak ditemukan
 "; fi
 if usr_exists "litellm.service"; then
   optional_row_usr "litellm.service" "⚡" "LiteLLM Proxy Router" user "$(chk_usr litellm.service)" ":4000" 4000 226
-elif sys_exists "litellm.service"; then
-  optional_row_sys "litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys litellm.service)" ":4000" 4000 226
 else
   optional_row_sys "sifo-litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys sifo-litellm.service)" ":4000" 4000 226
 fi
-if usr_exists "$HM-gateway.service"; then
-  optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
-else
-  optional_row_sys "$HM-gateway.service" "🤖" "Agent Gateway" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
-fi
-if usr_exists "$HM-webui.service"; then
-  optional_row_usr "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
-else
-  optional_row_sys "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" system "$(chk_sys "$HM-webui.service")" ":8787" 8787 51
-fi
+optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
+optional_row_usr "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
 optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8787" 8888 207
-if [ "$(chk_sys "$HM-lan-bridge.service")" = FAILED ]; then
-  printf " ⚠️  Hermes LAN Bridge berstatus FAILED.\n"
-  printf "    Jalankan: sudo systemctl status %s --no-pager\n" "$HM-lan-bridge.service"
-  printf "    Log:      sudo journalctl -u %s -b -n 100 --no-pager\n" "$HM-lan-bridge.service"
-fi
 line 66 14
 
 echo
@@ -227,11 +179,7 @@ echo "   $(rb "$MSG" 0)"
 line 66 12
 echo
 echo " 🏠 $(rb "Lokal :" 4) ${E}[1;4;38;5;226mhttp://127.0.0.1:8787${N} 🔗"
-if [ "$(chk_sys "$HM-lan-bridge.service")" = AKTIF ] && [ "$(chk_port 8888)" = OPEN ]; then
-  echo " 📱 $(rb "LAN   :" 8) ${E}[1;4;38;5;51mhttp://${LAN_IP}:8888${N} 📶"
-else
-  echo " 📱 $(rb "LAN   :" 8) Hermes LAN Bridge tidak aktif; URL LAN tidak ditampilkan."
-fi
+echo " 📱 $(rb "LAN   :" 8) ${E}[1;4;38;5;51mhttp://${LAN_IP}:8888${N} 📶"
 echo " 💡 ${D}Unit opsional yang tidak terpasang otomatis dilewati; tidak dibuat palsu.${N}"
 echo " 💡 ${D}Manager lengkap: bash sifo-ecosystem.sh status|start|stop|install-menu${N}"
 echo
