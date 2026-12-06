@@ -414,6 +414,124 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 .collab-side>.card{padding:16px}.collab-side .section-title{margin:5px 0 10px}.collab-side #debate-history{max-height:380px;overflow:auto}.collab-side #debate-history .list-item{gap:8px}
 @media(max-width:1050px){.collab-layout{grid-template-columns:1fr}.collab-side{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:650px){.collab-hero{padding:17px}.collab-hero-mark{width:48px;height:48px;flex-basis:48px;font-size:26px;border-radius:14px}.collab-side{grid-template-columns:1fr}.collab-controls .btn.primary{flex:1}.collab-model-grid{grid-template-columns:1fr}}
+
+/* SIFO compact navigation rail: reclaim desktop width for the AI conversation. */
+@media (min-width: 901px) {
+  :root { --sidebar-width: 88px; }
+  .app {
+    grid-template-columns: 88px minmax(0, 1fr);
+  }
+  #main-sidebar {
+    width: 88px;
+    min-width: 88px;
+    padding: 16px 8px 12px;
+    gap: 13px;
+    overflow-x: hidden;
+    overflow-y: auto;
+    align-items: stretch;
+  }
+  #main-sidebar .nav-label {
+    height: 1px;
+    min-height: 1px;
+    overflow: hidden;
+    padding: 0;
+    margin: 1px 8px 3px;
+    border-top: 1px solid var(--line);
+    font-size: 0;
+    letter-spacing: 0;
+  }
+  #main-sidebar .nav {
+    gap: 7px;
+  }
+  #main-sidebar .nav button {
+    width: 100%;
+    min-width: 0;
+    min-height: 54px;
+    justify-content: center;
+    gap: 0;
+    padding: 8px 4px;
+    border-radius: 13px;
+  }
+  #main-sidebar .nav button .ico {
+    width: 100%;
+    flex: 0 0 100%;
+    font-size: 21px;
+    line-height: 1;
+    text-align: center;
+  }
+  #main-sidebar .nav button .nav-text,
+  #main-sidebar .nav button .tag,
+  #main-sidebar .server-card p,
+  #main-sidebar .side-bottom > .muted {
+    display: none !important;
+  }
+  #main-sidebar .side-bottom {
+    gap: 0;
+    margin-top: auto;
+  }
+  #main-sidebar .server-card {
+    display: grid;
+    place-items: center;
+    min-height: 48px;
+    padding: 7px 3px;
+    text-align: center;
+    overflow: hidden;
+  }
+  #main-sidebar .server-card strong {
+    display: grid;
+    justify-items: center;
+    gap: 5px;
+    font-size: 0;
+    line-height: 1;
+  }
+  #main-sidebar .server-card .dot {
+    width: 10px;
+    height: 10px;
+    margin: 0;
+  }
+  .topbar {
+    gap: 10px;
+    padding-inline: 14px;
+  }
+  .brand {
+    gap: 7px;
+    flex: 0 0 auto;
+    min-width: 0;
+  }
+  .brand-mark {
+    width: 32px;
+    height: 32px;
+    flex: 0 0 32px;
+    border-radius: 11px;
+    font-size: 17px;
+  }
+  .brand-copy {
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .brand-copy small {
+    font-size: 8px;
+    letter-spacing: 1px;
+  }
+  .workspace {
+    min-width: 0;
+  }
+  .page#page-chat {
+    padding: 12px clamp(10px, 1.2vw, 20px);
+  }
+  .chat-layout {
+    width: 100%;
+    max-width: none;
+    padding-inline: 0;
+  }
+  .chat-stream {
+    padding-inline: clamp(6px, 1vw, 18px);
+  }
+}
+@media (min-width: 901px) and (max-width: 1100px) {
+  .top-title { display: none; }
+}
+
 </style>
 </head>
 <body>
