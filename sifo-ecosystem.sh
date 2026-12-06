@@ -39,6 +39,18 @@ systemctl_root() { if (( EUID == 0 )); then systemctl "$@"; else sudo systemctl 
 has_sys_unit() { systemctl_root cat "$1" >/dev/null 2>&1; }
 has_user_unit() { user_systemctl cat "$1" >/dev/null 2>&1; }
 port_open() { ss -H -ltn 2>/dev/null | grep -Eq ":${1}([[:space:]]|$)"; }
+webui_healthy() {
+  command -v curl >/dev/null 2>&1 || return 1
+  curl -fsS --max-time 3 -o /dev/null "http://127.0.0.1:${WEBUI_PORT}/health"
+}
+wait_for_webui_health() {
+  local attempt
+  for ((attempt=0; attempt<40; attempt++)); do
+    webui_healthy && return 0
+    sleep 0.5
+  done
+  return 1
+}
 say() { printf '%s\n' "$*"; }
 
 animate_component() {
@@ -218,6 +230,8 @@ bridge_diagnose() {
     printf 'PORT 8787     : '
     ss -ltnp 2>/dev/null | awk '$4 ~ /:8787$/ {print; found=1} END {if (!found) print "CLOSED"}'
   fi
+  printf 'WEBUI HEALTH  : '
+  if webui_healthy; then printf 'OK (/health HTTP 200)\n'; else printf 'FAILED / not responding\n'; fi
   printf '\n--- UNIT CONTENT ---\n'
   systemctl_root cat "$unit" --no-pager 2>&1 || true
   printf '\n--- JOURNAL TERAKHIR (60 BARIS) ---\n'
@@ -320,7 +334,7 @@ cmd_start() {
 
   # The socat Bridge is only useful while the modified SIFO WebUI target is listening.
   # Keep WebUI manual-only; never start it from this ecosystem-wide command.
-  if port_open "$WEBUI_PORT"; then
+  if webui_healthy; then
     start_unit_if_present system hermes-lan-bridge.service
   else
     if has_sys_unit hermes-lan-bridge.service && systemctl_root is-active --quiet hermes-lan-bridge.service; then
@@ -624,7 +638,7 @@ cmd_auto() {
   fi
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if has_sys_unit hermes-lan-bridge.service; then
-      if port_open "$WEBUI_PORT"; then
+      if webui_healthy; then
         systemctl_root start hermes-lan-bridge.service
         say "START: Hermes LAN Bridge existing; target WebUI tersedia."
       else
@@ -643,7 +657,7 @@ cmd_auto() {
   cmd_status
 }
 cmd_webui_restart() {
-  say "=== RESTART HERMES WEBUI ONLY ==="
+  say "=== START / REPAIR SIFO MODIFIED HERMES WEBUI ==="
   if has_user_unit hermes-webui.service; then
     start_existing_webui_unit user
     user_systemctl status hermes-webui.service --no-pager || true
@@ -652,11 +666,25 @@ cmd_webui_restart() {
     systemctl_root status hermes-webui.service --no-pager || true
   elif d="$(webui_dir 2>/dev/null)"; then
     user_has_command hermes || { say "Hermes Agent CLI tidak ditemukan; WebUI tidak diubah."; return 1; }
-    run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh restart && ./ctl.sh status' _ "$d"
+    run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" HERMES_WEBUI_HOST=127.0.0.1 HERMES_WEBUI_STATE_DIR="$HERMES_HOME/webui" bash -c 'cd "$1" && ./ctl.sh restart && ./ctl.sh status' _ "$d"
   else
     say "SIFO WebUI modifan unit/checkout tidak ditemukan. Tidak ada layanan lain yang disentuh."
     return 1
   fi
+  if wait_for_webui_health; then
+    say "OK: Hermes WebUI modifan sehat di http://127.0.0.1:$WEBUI_PORT/ (health HTTP 200)."
+    return 0
+  fi
+  say "ERROR: port $WEBUI_PORT belum memberi health HTTP 200. Diagnosis service:"
+  if has_user_unit hermes-webui.service; then
+    run_as_user journalctl --user -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true
+  elif has_sys_unit hermes-webui.service; then
+    if (( EUID == 0 )); then journalctl -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true
+    else sudo journalctl -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true; fi
+  elif d="$(webui_dir 2>/dev/null)"; then
+    run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh logs --lines 35' _ "$d" 2>/dev/null || true
+  fi
+  return 1
 }
 
 
@@ -715,8 +743,8 @@ p.write_text("\n".join(out) + "\n")
 PY
   systemctl daemon-reload
   systemctl reset-failed "$unit" || true
-  if ! port_open "$WEBUI_PORT"; then
-    say "GAGAL: SIFO WebUI modifan pada 127.0.0.1:$WEBUI_PORT belum aktif. socat Bridge tidak dijalankan sebelum target tersedia."
+  if ! webui_healthy; then
+    say "GAGAL: SIFO WebUI modifan pada 127.0.0.1:$WEBUI_PORT belum sehat (/health). socat Bridge tidak dijalankan sebelum target tersedia."
     return 1
   fi
   if ! systemctl restart "$unit"; then
@@ -783,7 +811,71 @@ cmd_native_webui_diagnose() {
   fi | grep -Ei 'error|fail|traceback|exception|address already|permission|refused|not found|invalid|denied|bind' | tail -n 8 |
       sed -E 's/((token|api[_-]?key|password|secret)[=: ]+)[^ ,;]+/\1[REDACTED]/Ig; s/Bearer [A-Za-z0-9._~+\/-]+/Bearer [REDACTED]/g; s/sk-[A-Za-z0-9_-]{10,}/[REDACTED]/g' || say "Tidak ada pesan error yang cocok di 60 baris terakhir."
 
+  local auth_env="$HERMES_HOME/.env"
+  printf '[DASHBOARD AUTH SECRET] '
+  if run_as_user grep -Eq '^HERMES_DASHBOARD_BASIC_AUTH_SECRET=[^[:space:]]{32,}
+  cat <<'EOF'
+SIFO Ecosystem Manager
+  ./sifo-ecosystem.sh status
+  ./sifo-ecosystem.sh start
+  ./sifo-ecosystem.sh stop
+  ./sifo-ecosystem.sh webui-restart
+  ./sifo-ecosystem.sh native-webui-diagnose
+  ./sifo-ecosystem.sh native-webui-open
+  sudo ./sifo-ecosystem.sh bridge-fix
+  ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
+  ./sifo-ecosystem.sh install-menu
+  ./sifo-ecosystem.sh auto
+
+Perintah auto mendeteksi komponen existing dan menawarkan instalasi komponen yang hilang satu per satu.
+Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind 0.0.0.0 dan menggunakan autentikasi password bawaan OpenCode.
+EOF
+}
+case "${1:-status}" in
+  status) cmd_status ;;
+  start) cmd_start ;;
+  stop) cmd_stop ;;
+  webui-restart) cmd_webui_restart ;;
+  native-webui-diagnose) cmd_native_webui_diagnose ;;
+  native-webui-open) cmd_native_webui_open ;;
+  bridge-fix) bridge_fix ;;
+  install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
+  install-menu)
+    say "=== PILIH INSTALASI KOMPONEN ==="
+    say "Mau install komponen satu per satu?"
+    say "  1) YA"
+    say "  2) TIDAK"
+    printf 'Pilihan [1/2] (default 2): '
+    read -r menu_answer || menu_answer="2"
+    if [[ "$menu_answer" == "1" ]]; then
+      for c in agent webui gateway opencode; do offer_install "$c"; done
+    else
+      say "SKIP: seluruh komponen pendamping dilewati."
+    fi
+    ;;
+  auto) cmd_auto ;;
+  -h|--help|help) usage ;;
+  *) usage; exit 2 ;;
+esac
+ "$auth_env" 2>/dev/null; then
+    say "STABIL (nilai dirahasiakan)"
+  else
+    say "belum terdeteksi di ~/.hermes/.env"
+  fi
+  say "[WEBAPP BROWSER SESSION]"
+  say "Hermes Webapp terbaru memakai link satu-kali dari perintah 'hermes webapp'; bare URL dapat menampilkan instruksi sign-in."
   say "Selesai. Tidak ada service atau konfigurasi yang diubah."
+}
+
+cmd_native_webui_open() {
+  say "=== BUKA HERMES BAWAAN DENGAN SESI RESMI ==="
+  if ! user_has_command hermes; then
+    say "Perintah hermes tidak ditemukan untuk pengguna $USER_NAME."
+    return 1
+  fi
+  # Hermes CLI issues the one-use local browser credential. Do not print,
+  # persist, or invalidate the user's session token from this manager.
+  run_as_user bash -lc 'hermes webapp'
 }
 
 usage() {
