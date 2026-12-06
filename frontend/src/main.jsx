@@ -337,6 +337,21 @@ function App(){
         {grouped.map(g=><section className="nav-group" key={g.group}><div className="group-label">{g.group}</div>{g.items.map(n=><button key={n.id} draggable onDragStart={()=>setDragId(n.id)} onDragOver={e=>e.preventDefault()} onDrop={()=>reorder(n.id)} onClick={()=>go(n.id)} className={"nav-item "+(active===n.id?"active":"")} title={n.desc}><span className="nav-icon">{n.icon}</span><span className="nav-copy"><b>{n.label}</b><small>{n.desc}</small></span><span className="nav-arrow">›</span></button>)}</section>)}
         <div className="sidebar-bottom"><div className="core-status"><span className="live-dot"/> <span>LOCAL ENGINE</span><b>READY</b></div><small>DRAG ITEMS TO REORDER</small></div>
       </aside>
+      <div
+        className={"outer-sidebar-resizer "+(!sidebar?"is-disabled":"")}
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Ubah lebar sidebar"
+        aria-valuemin={110}
+        aria-valuemax={420}
+        aria-valuenow={prefs.sidebar}
+        title="Seret untuk mengubah lebar menu kiri"
+        onPointerDown={e=>{if(!sidebar)return;e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.dataset.resizing="true";}}
+        onPointerMove={e=>{if(e.currentTarget.dataset.resizing!=="true"||!e.buttons)return;const bounds=e.currentTarget.parentElement.getBoundingClientRect();update("sidebar",Math.max(110,Math.min(420,Math.round(e.clientX-bounds.left))));}}
+        onPointerUp={e=>{e.currentTarget.dataset.resizing="false";if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}}
+        onPointerCancel={e=>{e.currentTarget.dataset.resizing="false";}}
+        onLostPointerCapture={e=>{e.currentTarget.dataset.resizing="false";}}
+      />
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
         <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / SESSION</div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" type="button" onClick={()=>{const d=frame.current?.contentDocument;const panel=d?.getElementById("customizer");if(panel?.classList.contains("open"))d?.getElementById("customizer-close")?.click();else d?.getElementById("customize-btn")?.click();}}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>
         <div className="legacy-frame-wrap"><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
