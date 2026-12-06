@@ -505,7 +505,13 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
  </div>
  <div class="field"><label for="custom-provider-url">Base URL API / API base URL</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.</small></div>
  <div class="field"><label for="custom-provider-key">API key <span class="muted">(opsional untuk server lokal)</span></label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan untuk mempertahankan key tersimpan"><small class="muted">Key disimpan di server dalam file .env dengan izin 0600 dan tidak dikirim kembali ke browser.</small></div>
- <div class="actions"><button class="btn" id="custom-provider-discover" type="button">↻ Deteksi daftar model</button><select class="select" id="custom-provider-model-list" aria-label="Pilih model hasil deteksi"><option value="">Model hasil deteksi akan tampil di sini</option></select></div>
+ <div class="actions" style="align-items:center;flex-wrap:wrap">
+  <button class="btn" id="custom-provider-discover" type="button">↻ Deteksi daftar model</button>
+  <select class="select" id="openrouter-model-filter" aria-label="Filter katalog OpenRouter"><option value="free">OpenRouter: Gratis</option><option value="all">OpenRouter: Semua model</option><option value="paid">OpenRouter: Berbayar</option></select>
+  <select class="select" id="custom-provider-model-list" aria-label="Pilih model hasil deteksi" style="min-width:min(100%,340px)"><option value="">Model hasil deteksi akan tampil di sini</option></select>
+ </div>
+ <div id="openrouter-model-summary" class="muted" role="status" aria-live="polite">Untuk OpenRouter, deteksi akan mengambil katalog lengkap dan menandai model gratis berdasarkan data harga API.</div>
+ <div id="openrouter-model-details" class="muted" style="font-size:12px;line-height:1.5"></div>
  <div class="actions"><button class="btn primary" id="custom-provider-save" type="button">Simpan Model Custom</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button></div>
  </div>
  
@@ -1189,7 +1195,49 @@ $('custom-provider-auto-connect').onclick=async()=>{
  finally{button.disabled=false}
 };
 $('custom-provider-refresh').onclick=loadCustomProvider;
+let openRouterCatalogue=[];
+function renderOpenRouterCatalogue(){
+ const filter=$('openrouter-model-filter')?.value||'free';
+ const list=$('custom-provider-model-list');
+ if(!list)return;
+ const shown=openRouterCatalogue.filter(m=>filter==='all'||(filter==='free'?m.free:!m.free));
+ list.replaceChildren(new Option('Pilih model '+shown.length+' / '+openRouterCatalogue.length+'…',''));
+ shown.forEach(m=>{
+  const price=m.free?'GRATIS':'BERBAYAR';
+  const context=m.context_length?(' · '+Number(m.context_length).toLocaleString()+' ctx'):'';
+  list.add(new Option('['+price+'] '+m.name+' · '+m.id+context,m.id));
+ });
+ $('openrouter-model-summary').textContent='OpenRouter: '+openRouterCatalogue.length+' model ditemukan · '+openRouterCatalogue.filter(m=>m.free).length+' gratis · '+openRouterCatalogue.filter(m=>!m.free).length+' berbayar. Filter: '+(filter==='free'?'Gratis':filter==='paid'?'Berbayar':'Semua model')+'.';
+ $('openrouter-model-details').textContent='';
+}
+$('openrouter-model-filter')?.addEventListener('change',renderOpenRouterCatalogue);
 $('custom-provider-discover').onclick=async()=>{
+ if(!IS_STAFF)return;
+ const button=$('custom-provider-discover'),list=$('custom-provider-model-list');
+ const isOpenRouter=$('custom-provider-url').value.trim().replace(/\/$/,'')==='https://openrouter.ai/api/v1';
+ button.disabled=true;list.replaceChildren(new Option('Menghubungi API…',''));
+ $('custom-provider-status').textContent=isOpenRouter?'Mengambil seluruh katalog model OpenRouter…':'Mendeteksi daftar model dari endpoint /models…';
+ try{
+  if(isOpenRouter){
+   const d=await json('/api/provider/openrouter/models/',{api_key:$('custom-provider-key').value});
+   openRouterCatalogue=d.models||[];
+   renderOpenRouterCatalogue();
+   const firstFree=openRouterCatalogue.find(m=>m.free);
+   if(firstFree){list.value=firstFree.id;$('custom-provider-model').value=firstFree.id}
+   $('custom-provider-status').textContent='Katalog OpenRouter berhasil dimuat: '+d.total+' model ('+d.free_total+' gratis, '+d.paid_total+' berbayar). Pilih filter dan model yang ingin digunakan.';
+  }else{
+   openRouterCatalogue=[];
+   $('openrouter-model-summary').textContent='Katalog khusus OpenRouter aktif jika Base URL OpenRouter dipilih.';
+   $('openrouter-model-details').textContent='';
+   const d=await json('/api/provider/discover/',{base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value});
+   list.replaceChildren(new Option('Pilih model ('+d.total+')…',''));
+   (d.models||[]).forEach(m=>list.add(new Option(m,m)));
+   if(d.models?.length){list.value=d.models[0];$('custom-provider-model').value=d.models[0];$('custom-provider-status').textContent=d.total+' model ditemukan. Pilih model, lalu Simpan Custom AI Model.'}
+  }
+ }catch(e){list.replaceChildren(new Option('Deteksi gagal',''));$('custom-provider-status').textContent='Deteksi model gagal: '+e.message+' · Anda masih bisa memasukkan Model ID manual.'}
+ finally{button.disabled=false}
+};
+
  if(!IS_STAFF)return;
  const button=$('custom-provider-discover'),list=$('custom-provider-model-list');
  button.disabled=true;list.replaceChildren(new Option('Menghubungi API…',''));$('custom-provider-status').textContent='Mendeteksi daftar model dari endpoint /models…';
@@ -1201,7 +1249,17 @@ $('custom-provider-discover').onclick=async()=>{
  }catch(e){list.replaceChildren(new Option('Deteksi gagal',''));$('custom-provider-status').textContent='Deteksi model gagal: '+e.message+' · Anda masih bisa memasukkan Model ID manual.'}
  finally{button.disabled=false}
 };
-$('custom-provider-model-list').onchange=e=>{if(e.target.value)$('custom-provider-model').value=e.target.value};
+$('custom-provider-model-list').onchange=e=>{
+ if(!e.target.value)return;
+ $('custom-provider-model').value=e.target.value;
+ const selected=openRouterCatalogue.find(m=>m.id===e.target.value);
+ if(selected){
+  const price=selected.free?'GRATIS':'BERBAYAR';
+  const context=selected.context_length?(' · Context: '+Number(selected.context_length).toLocaleString()):'';
+  const cost=selected.free?' · Harga input/output: $0':(' · Harga input: '+(selected.prompt_price??'n/a')+' · output: '+(selected.completion_price??'n/a'));
+  $('openrouter-model-details').textContent=price+context+cost+(selected.description?' · '+selected.description:'');
+ }
+};
 
 $('custom-provider-test').onclick=async()=>{
  if(!IS_STAFF)return;
