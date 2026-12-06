@@ -145,6 +145,9 @@ class ModelApiTests(TestCase):
 
 class DebateEngineTests(SimpleTestCase):
     def setUp(self):
+        self.knowledge_patch = patch("brain_app.debat.tool_cari_lokal", return_value="Konteks lokal uji")
+        self.knowledge_patch.start()
+        self.addCleanup(self.knowledge_patch.stop)
         self.tempdir = tempfile.TemporaryDirectory()
         self.db_path = Path(self.tempdir.name) / "debate-tests.sqlite3"
         db = sqlite3.connect(self.db_path)
