@@ -6,6 +6,7 @@ provider request is not falsely reported as interrupted.
 from __future__ import annotations
 
 import json
+import re
 import sqlite3
 import threading
 import uuid
@@ -32,7 +33,8 @@ class Collaborator:
                     id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, topic TEXT NOT NULL,
                     participants TEXT NOT NULL, rounds INTEGER NOT NULL,
                     status TEXT NOT NULL, transcript TEXT NOT NULL DEFAULT '[]',
-                    synthesis TEXT NOT NULL DEFAULT '', error TEXT NOT NULL DEFAULT '',
+                    synthesis TEXT NOT NULL DEFAULT '', consensus INTEGER NOT NULL DEFAULT 0,
+                    synthesis_mode TEXT NOT NULL DEFAULT 'none', error TEXT NOT NULL DEFAULT '',
                     created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 );
@@ -80,7 +82,7 @@ class Collaborator:
             return dict(row) if row else None
 
     def _update(self, session_id: str, **values) -> None:
-        allowed = {"status", "transcript", "synthesis", "error"}
+        allowed = {"status", "transcript", "synthesis", "consensus", "synthesis_mode", "error"}
         if not values or not set(values).issubset(allowed):
             raise ValueError("Invalid collaborator update.")
         assignments, params = [], []
@@ -131,6 +133,7 @@ class Collaborator:
             result = dict(row)
             result["participants"] = json.loads(result["participants"])
             result["transcript"] = json.loads(result["transcript"])
+            result["consensus"] = bool(result["consensus"])
             return result
 
     def _wait_control(self, session_id: str) -> str:
@@ -158,16 +161,18 @@ class Collaborator:
                     "UPDATE collaborator_sessions SET status='running', updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='queued'",
                     (session_id,),
                 )
+            consensus = False
             for round_no in range(1, row["rounds"] + 1):
+                round_start = len(transcript)
                 for participant in participants:
                     if self._wait_control(session_id) == "stopped":
                         self._update(session_id, status="stopped", transcript=transcript)
                         return
                     provider, model = participant["provider"], participant["model"]
                     prompt = [
-                        {"role": "system", "content": "You are one independent member of a multi-model problem-solving panel. Be factual, concise, and critique prior reasoning."},
-                        {"role": "user", "content": f"Problem: {row['topic']}\nRound: {round_no}\nPrevious discussion:\n" +
-                         "\n\n".join(f"{x['provider']}::{x['model']}: {x['content']}" for x in transcript)},
+                        {"role": "system", "content": "You are an independent member of a multi-model problem-solving panel. Analyze the issue, critique prior reasoning, and propose evidence-based improvements. End with exactly one line: VERDICT: AGREE or VERDICT: DISAGREE. AGREE only if the best current solution is sound and you have no material objection."},
+                        {"role": "user", "content": f"Problem: {row['topic']}\\nRound: {round_no}\\nPrevious discussion:\\n" +
+                         "\\n\\n".join(f"{x['provider']}::{x['model']}: {x['content']}" for x in transcript)},
                     ]
                     try:
                         content = self.chat(f"{provider}::{model}", prompt)
@@ -175,6 +180,48 @@ class Collaborator:
                                            "round": round_no, "content": content,
                                            "status": "ok"})
                     except Exception as exc:
+                        transcript.append({"provider": provider, "model": model,
+                                           "round": round_no, "content": "",
+                                           "status": "failed", "error": type(exc).__name__})
+                    self._update(session_id, transcript=transcript)
+                    if self._wait_control(session_id) == "stopped":
+                        self._update(session_id, status="stopped", transcript=transcript)
+                        return
+                round_entries = transcript[round_start:]
+                consensus = (
+                    len(round_entries) == len(participants)
+                    and all(item["status"] == "ok" and
+                            re.search(r"(?im)^\\s*VERDICT\\s*:\\s*AGREE\\s*$", item["content"])
+                            for item in round_entries)
+                )
+                if consensus:
+                    break
+            successful = [x for x in transcript if x["status"] == "ok"]
+            if len(successful) < 2:
+                self._update(session_id, status="failed", transcript=transcript,
+                             error="Kurang dari dua model berhasil merespons.")
+            else:
+                discussion = "\\n\\n".join(
+                    f"{x['provider']}::{x['model']} (ronde {x['round']}):\\n{x['content']}"
+                    for x in successful
+                )
+                moderator = participants[0]
+                try:
+                    synthesis = self.chat(
+                        f"{moderator['provider']}::{moderator['model']}",
+                        [
+                            {"role": "system", "content": "You are the neutral moderator. Produce a concise final solution, list remaining caveats, and distinguish agreement from disagreement. Do not claim consensus unless every participant explicitly voted AGREE."},
+                            {"role": "user", "content": f"Problem: {row['topic']}\\nUnanimous explicit consensus: {consensus}\\nDiscussion:\\n{discussion}"},
+                        ],
+                    )
+                    synthesis_mode = "moderator"
+                except Exception:
+                    synthesis = "Moderator synthesis unavailable; this is a transcript summary, not a consensus claim.\\n\\n" + discussion
+                    synthesis_mode = "fallback"
+                self._update(session_id, status="completed", transcript=transcript,
+                             synthesis=synthesis, consensus=int(consensus),
+                             synthesis_mode=synthesis_mode)
+        except Exception as exc:
                         # Record exception class only; provider errors can contain private details.
                         transcript.append({"provider": provider, "model": model,
                                            "round": round_no, "content": "",
