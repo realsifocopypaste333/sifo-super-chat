@@ -15,7 +15,7 @@ services:
       SIFO_NEXT_DATA_DIR: /var/lib/sifo-next/data
       DJANGO_DEBUG: "0"
     volumes:
-      - ./data:/var/lib/sifo-next:Z
+      - ./data:/var/lib/sifo-next:Z,U
     read_only: true
     tmpfs:
       - /tmp:rw,noexec,nosuid,size=64m
