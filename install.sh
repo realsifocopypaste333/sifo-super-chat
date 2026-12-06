@@ -217,10 +217,10 @@ PY
 # Print real systemd LoadState/ActiveState/SubState before and after each action.
 PREVIOUSLY_ACTIVE_SYSTEM_UNITS=()
 PREVIOUSLY_ACTIVE_USER_UNITS=()
-PREVIOUSLY_ACTIVE_HERMES_WEBUI=0
-PREVIOUSLY_ACTIVE_HERMES_WEBUI_SYSTEM=0
-PREVIOUSLY_ACTIVE_HERMES_WEBUI_USER=0
-PREVIOUSLY_ACTIVE_HERMES_WEBUI_PORT_ONLY=0
+PREVIOUSLY_ACTIVE_MODIFIED_WEBUI=0
+PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM=0
+PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER=0
+PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY=0
 SYSTEMD_SYSTEM_UNITS=(
   sifo-super-chat.service
   sifo-litellm.service
@@ -305,6 +305,20 @@ stop_user_unit() {
     return 1
   fi
 }
+wait_for_sifo_modified_webui_port() {
+  local attempt
+  # The modified WebUI can take several seconds to bind after systemd start.
+  # Wait for its loopback listener before starting socat; do not start another
+  # WebUI process and do not treat unrelated Hermes services as the target.
+  for ((attempt=0; attempt<30; attempt++)); do
+    if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '127\\.0\\.0\\.1:8787[[:space:]]|\\*:8787[[:space:]]|0\\.0\\.0\\.0:8787[[:space:]]'; then
+      return 0
+    fi
+    sleep 0.5
+  done
+  return 1
+}
+
 restore_previously_active_optional_units() {
   local unit
   for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}"; do
@@ -316,9 +330,9 @@ restore_previously_active_optional_units() {
       hermes-lan-bridge.service)
         if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
           if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
-            $SUDO systemctl start "$unit" || warning "Hermes LAN Bridge sebelumnya aktif tetapi gagal dipulihkan." "Previously active Hermes LAN Bridge could not be restored."
+            $SUDO systemctl start "$unit" || warning "Hermes LAN Bridge (socat 8888 -> SIFO WebUI 8787) gagal dipulihkan." "Hermes LAN Bridge (socat 8888 -> SIFO WebUI 8787) could not be restored."
           else
-            warning "Hermes LAN Bridge tidak dinyalakan karena Hermes WebUI port 8787 belum aktif." "Hermes LAN Bridge was left stopped because Hermes WebUI port 8787 is not listening."
+            warning "LAN Bridge socat menunggu SIFO WebUI modifan pada 127.0.0.1:8787; target belum listening." "The socat LAN Bridge is waiting for the modified SIFO WebUI at 127.0.0.1:8787; its target is not listening."
           fi
         fi ;;
     esac
@@ -357,28 +371,28 @@ if command -v systemctl >/dev/null 2>&1; then
     printf '  [SKIPPED] user services: bus %s tidak tersedia; tidak diklaim sudah diperiksa.\n' "$USER_RUNTIME/bus"
   fi
 
-  # Remember whether the separate Hermes WebUI was actually running before the
-  # installer stops companion units. Restore it only in that case; never enable
-  # it for boot and never start it merely because SIFO is starting.
+  # Remember whether the SIFO-modified WebUI (the target of the socat LAN
+  # forwarder on 127.0.0.1:8787) was running before companion units are stopped.
+  # Restore only that WebUI when previously active; never enable boot autostart.
   if command -v ss >/dev/null 2>&1 && ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
-    PREVIOUSLY_ACTIVE_HERMES_WEBUI=1
+    PREVIOUSLY_ACTIVE_MODIFIED_WEBUI=1
   fi
   for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}"; do
     if [ "$unit" = "hermes-webui.service" ]; then
-      PREVIOUSLY_ACTIVE_HERMES_WEBUI=1
-      PREVIOUSLY_ACTIVE_HERMES_WEBUI_SYSTEM=1
+      PREVIOUSLY_ACTIVE_MODIFIED_WEBUI=1
+      PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM=1
     fi
   done
   for unit in "${PREVIOUSLY_ACTIVE_USER_UNITS[@]}"; do
     if [ "$unit" = "hermes-webui.service" ]; then
-      PREVIOUSLY_ACTIVE_HERMES_WEBUI=1
-      PREVIOUSLY_ACTIVE_HERMES_WEBUI_USER=1
+      PREVIOUSLY_ACTIVE_MODIFIED_WEBUI=1
+      PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER=1
     fi
   done
-  if [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI" -eq 1 ] \
-    && [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_SYSTEM" -eq 0 ] \
-    && [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_USER" -eq 0 ]; then
-    PREVIOUSLY_ACTIVE_HERMES_WEBUI_PORT_ONLY=1
+  if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ] \
+    && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM" -eq 0 ] \
+    && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER" -eq 0 ]; then
+    PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY=1
   fi
 
   printf '\n=== MENGHENTIKAN LAYANAN TERKAIT SIFO ===\n'
@@ -1133,36 +1147,48 @@ fi
 # Restore Hermes WebUI only when a systemd-managed instance was active before
 # installation. Start (do not enable) that exact unit directly: never fall back
 # to ctl.sh while a systemd instance or another listener owns port 8787.
-if [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_SYSTEM" -eq 1 ]; then
+if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM" -eq 1 ]; then
   if $SUDO systemctl cat hermes-webui.service >/dev/null 2>&1; then
-    info "Memulihkan Hermes WebUI melalui systemd system (tanpa mengaktifkan autostart)." "Restoring Hermes WebUI through systemd system (without enabling boot autostart)."
+    info "Memulihkan SIFO WebUI modifan melalui systemd system (tanpa mengaktifkan autostart)." "Restoring the modified SIFO WebUI through systemd system (without enabling boot autostart)."
     if ! $SUDO systemctl start hermes-webui.service; then
-      warning "hermes-webui.service system gagal dipulihkan." "System hermes-webui.service could not be restored."
+      warning "Service SIFO WebUI modifan (system) gagal dipulihkan." "Modified SIFO WebUI system service could not be restored."
     fi
   fi
-elif [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_USER" -eq 1 ]; then
+elif [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER" -eq 1 ]; then
   if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat hermes-webui.service >/dev/null 2>&1; then
-    info "Memulihkan Hermes WebUI melalui user systemd (tanpa mengaktifkan autostart)." "Restoring Hermes WebUI through user systemd (without enabling boot autostart)."
+    info "Memulihkan SIFO WebUI modifan melalui user systemd (tanpa mengaktifkan autostart)." "Restoring the modified SIFO WebUI through user systemd (without enabling boot autostart)."
     if ! run_user_systemctl start hermes-webui.service; then
-      warning "hermes-webui.service user gagal dipulihkan." "User hermes-webui.service could not be restored."
+      warning "Service SIFO WebUI modifan (user) gagal dipulihkan." "Modified SIFO WebUI user service could not be restored."
     fi
   fi
-elif [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI_PORT_ONLY" -eq 1 ]; then
+elif [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY" -eq 1 ]; then
   if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
-    info "Hermes WebUI pada port 8787 masih berjalan; proses yang ada dibiarkan tanpa membuat instance kedua." "Hermes WebUI is still listening on port 8787; preserving the existing process without creating a second instance."
+    info "SIFO WebUI modifan pada port 8787 masih berjalan; proses yang ada dipertahankan tanpa membuat instance kedua." "Modified SIFO WebUI is still listening on port 8787; preserving the existing process without creating a second instance."
   else
-    warning "Port 8787 sebelumnya aktif tetapi tidak ada unit systemd yang teridentifikasi; tidak menjalankan ctl.sh secara buta." "Port 8787 was previously active but no systemd unit was identified; refusing to launch ctl.sh blindly."
+    warning "Port SIFO WebUI modifan 8787 sebelumnya aktif tetapi unit tidak teridentifikasi; proses tidak diluncurkan ulang secara membabi buta." "Modified SIFO WebUI port 8787 was previously active but no unit was identified; refusing to relaunch it blindly."
+  fi
+fi
+
+# Give the SIFO-modified WebUI time to finish binding after its exact
+# previously-active systemd unit has been restored. The socat Bridge depends
+# only on this local WebUI listener (127.0.0.1:8787), not Hermes Gateway or the
+# native Hermes Webapp.
+if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
+  if wait_for_sifo_modified_webui_port; then
+    info "SIFO WebUI modifan siap di 127.0.0.1:8787; LAN Bridge dapat diteruskan." "Modified SIFO WebUI is ready at 127.0.0.1:8787; the LAN Bridge can be started."
+  else
+    warning "SIFO WebUI modifan belum membuka port 8787 setelah pemulihan; Bridge tidak akan dijalankan sebelum target tersedia." "Modified SIFO WebUI has not opened port 8787 after restoration; the Bridge will remain stopped until its target is available."
   fi
 fi
 
 # Restore only services that were active before installation. The Bridge
-# restoration function independently verifies that Hermes WebUI port 8787
-# is listening before starting the 8888 -> 8787 forwarder.
+# forwards LAN TCP/8888 exclusively to the modified SIFO WebUI on loopback
+# TCP/8787; it is unrelated to Hermes Gateway and the native Hermes Webapp.
 restore_previously_active_optional_units
 
-# In INSTALL ALL, preserve the previous behavior of starting an existing
-# Bridge, but only after a previously-running WebUI has been restored.
-if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI" -eq 1 ]; then
+# In INSTALL ALL, start the existing socat Bridge only when the modified
+# SIFO WebUI target on 127.0.0.1:8787 is actually listening.
+if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
   if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1 \
     && $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
     $SUDO systemctl start hermes-lan-bridge.service \
@@ -1170,9 +1196,8 @@ if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI" 
   fi
 fi
 
-# Hermes native Webapp and the separate/modified Hermes WebUI must never
-# be launched automatically by the SIFO installer. Explicitly keep the native
-# Webapp disabled; do not restart Gateway or mint/open a browser link here.
+# The Hermes native Webapp is separate from the modified SIFO WebUI and its
+# socat LAN Bridge. Keep only the native Webapp disabled; do not restart Gateway.
 if run_as_app_user bash -lc 'command -v hermes >/dev/null 2>&1'; then
   if run_as_app_user bash -lc 'hermes config set webapp.enabled false'; then
     info "Hermes Webapp bawaan dinonaktifkan; tidak dijalankan otomatis." "Hermes native Webapp is disabled and will not be auto-started."
