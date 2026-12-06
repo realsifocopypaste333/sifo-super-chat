@@ -327,14 +327,6 @@ restore_previously_active_optional_units() {
         if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
           $SUDO systemctl start "$unit" || warning "Layanan existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active service %s could not be restored." "$unit"
         fi ;;
-      hermes-lan-bridge.service)
-        if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-          if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
-            $SUDO systemctl start "$unit" || warning "Hermes LAN Bridge (socat 8888 -> SIFO WebUI 8787) gagal dipulihkan." "Hermes LAN Bridge (socat 8888 -> SIFO WebUI 8787) could not be restored."
-          else
-            warning "LAN Bridge socat menunggu SIFO WebUI modifan pada 127.0.0.1:8787; target belum listening." "The socat LAN Bridge is waiting for the modified SIFO WebUI at 127.0.0.1:8787; its target is not listening."
-          fi
-        fi ;;
     esac
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
@@ -1181,18 +1173,26 @@ if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
   fi
 fi
 
-# Restore only services that were active before installation. The Bridge
-# forwards LAN TCP/8888 exclusively to the modified SIFO WebUI on loopback
-# TCP/8787; it is unrelated to Hermes Gateway and the native Hermes Webapp.
+# Restore previously active companion services other than the Bridge.
+# The Bridge has its own target-based startup below and is not tied to whether
+# the socat unit happened to be active before the installer ran.
 restore_previously_active_optional_units
 
-# In INSTALL ALL, start the existing socat Bridge only when the modified
-# SIFO WebUI target on 127.0.0.1:8787 is actually listening.
-if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
-  if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1 \
-    && $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
-    $SUDO systemctl start hermes-lan-bridge.service \
-      || warning "Hermes LAN Bridge gagal dijalankan setelah WebUI pulih." "Hermes LAN Bridge could not start after WebUI recovery."
+# socat is exclusively the LAN forwarder for the modified SIFO WebUI:
+# LAN TCP/8888 -> 127.0.0.1:8787. Start it whenever that target is ready,
+# in MANUAL and INSTALL ALL alike. It is never coupled to Gateway/native Webapp.
+if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
+  if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
+    if ! $SUDO systemctl is-active --quiet hermes-lan-bridge.service 2>/dev/null; then
+      $SUDO systemctl start hermes-lan-bridge.service \
+        || warning "socat LAN Bridge gagal dijalankan untuk SIFO WebUI modifan." "The socat LAN Bridge could not start for the modified SIFO WebUI."
+    else
+      info "socat LAN Bridge sudah aktif untuk SIFO WebUI modifan (8888 -> 8787)." "The socat LAN Bridge is already active for the modified SIFO WebUI (8888 -> 8787)."
+    fi
+  elif [ "$PREVIOUSLY_ACTIVE_SYSTEM_UNITS" != "" ] || [ "$PREVIOUSLY_ACTIVE_USER_UNITS" != "" ]; then
+    if [[ " ${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[*]} ${PREVIOUSLY_ACTIVE_USER_UNITS[*]} " == *" hermes-lan-bridge.service "* ]]; then
+      warning "SIFO WebUI modifan belum listening di 127.0.0.1:8787; socat Bridge tetap menunggu target." "Modified SIFO WebUI is not listening on 127.0.0.1:8787; the socat Bridge remains stopped until its target is ready."
+    fi
   fi
 fi
 
