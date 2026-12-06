@@ -1,3 +1,6 @@
+import json
+import os
+import socket
 import tempfile
 import time
 import unittest
@@ -70,6 +73,33 @@ class CollaboratorTests(unittest.TestCase):
                 return result
             time.sleep(0.02)
         raise AssertionError("collaborator worker timed out")
+
+    def test_interrupted_session_resumes_from_saved_transcript(self):
+        database = Path(self.tmp.name) / "recover.sqlite3"
+        initial = Collaborator(database, lambda model, messages: "unused")
+        session_id = "recover-me"
+        transcript = [{
+            "provider": "ollama", "model": "one", "round": 1,
+            "content": "Initial proposal.\\nVERDICT: DISAGREE", "status": "ok",
+        }]
+        with initial.store.connection() as db:
+            db.execute(
+                """INSERT INTO collaborator_sessions
+                   (id,owner_id,topic,participants,rounds,status,transcript,worker_pid,worker_host)
+                   VALUES(?,?,?,?,?,'running',?,?,?)""",
+                (session_id, "alice", "Recover topic",
+                 json.dumps([{"provider":"ollama","model":"one"},{"provider":"custom","model":"two"}]),
+                 2, json.dumps(transcript), 99999999, socket.gethostname()),
+            )
+        calls = []
+        recovered = Collaborator(database, lambda model, messages: calls.append(model) or "Follow-up proposal.\\nVERDICT: DISAGREE")
+        self.assertEqual(recovered.get("alice", session_id)["status"], "interrupted")
+        recovered.resume("alice", session_id)
+        result = self.wait_with_service(recovered, "alice", session_id)
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(len(result["transcript"]), 4)
+        self.assertEqual(calls.count("custom::two"), 2)
+        self.assertIn(session_id, [x["id"] for x in recovered.list_sessions("alice")])
 
     def test_rejects_duplicate_participants(self):
         with self.assertRaises(ValueError):
