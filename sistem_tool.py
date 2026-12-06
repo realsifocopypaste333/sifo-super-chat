@@ -51,7 +51,7 @@ BASE = os.path.dirname(os.path.abspath(__file__))
 PROFIL_DIR = os.path.join(BASE, "profiles")
 BACKUP_DIR = os.environ.get("SIFO_BACKUP_DIR", os.path.join(BASE, "backup"))
 OVERRIDE_PATH = os.environ.get("SIFO_OVERRIDE_PATH",
-                               "/etc/systemd/system/ollama.service.d/zzzzzz-sifo-vulkan.conf")
+                               "/etc/systemd/system/ollama.service.d/zzzzzzzz-sifo-vulkan.conf")
 LITELLM_PATH = os.environ.get("SIFO_LITELLM_PATH",
                               os.path.join(BASE, "deploy", "litellm_config.yaml"))
 LITELLM_TEMPLATE = os.path.join(BASE, "deploy", "litellm_config.yaml")
