@@ -17,14 +17,13 @@ for arg in "$@"; do
     --help|-h)
       cat <<'HELP'
 Usage: sudo bash uninstall.sh [--yes] [--purge|--keep-data] [--lang=id|--lang=en]
-  --yes        Non-interactive removal of SIFO integration; preserve project/data.
-  --keep-data  Keep project folder, .env, databases, vaults, models and backups (default).
-  --purge      After stopping services and creating a protected full project archive,
-               remove the project directory. Use only when you really want this.
+  --yes        Non-interactive uninstall.
+  --keep-data  Keep source, .env, databases, vaults, AI/TTS models and backups (default).
+  --purge      Create and verify a protected project archive, then delete the project folder.
   --lang=id|en Select output language.
-External Ollama/Hermes installations and their model/state directories are not deleted.
-SIFO-created service integration is removed; external companion units are stopped but
-their unit files are preserved unless they are positively identified as SIFO-created.
+SIFO integration, local virtualenvs, node_modules, build output, Python caches, runtime
+logs/PIDs, generated font assets and SIFO download cache are removed.
+Shared Ollama/Hermes runtimes, AI model stores and global package caches are preserved.
 HELP
       exit 0 ;;
     *) echo "Unknown option: $arg" >&2; exit 2 ;;
@@ -82,12 +81,12 @@ cat <<'BANNER'
 BANNER
 say "Pencopotan SIFO yang hati-hati." "Careful SIFO removal."
 say "Akan dihentikan: layanan SIFO, Ollama, dan unit pendamping yang dikenal." "Will stop: SIFO services, Ollama, and known companion units."
-say "Akan dihapus: integrasi systemd/shortcut/helper yang dibuat SIFO." "Will remove: SIFO-created systemd/desktop/helper integration."
-say "Dipertahankan: runtime Ollama/Hermes, model AI, ~/.hermes, .env, database, vault, model suara dan data proyek." "Preserved: Ollama/Hermes runtimes, AI models, ~/.hermes, .env, databases, vaults, voice models and project data."
+say "Akan dihapus: integrasi systemd/shortcut/helper SIFO, cache lokal, virtualenv, node_modules, build output dan runtime sementara." "Will remove: SIFO systemd/desktop/helper integration, local caches, virtualenvs, node_modules, build output and temporary runtime files."
+say "Dipertahankan pada mode default: source, .env, database, vault, model suara, model AI, runtime Ollama/Hermes dan cache global bersama." "Preserved by default: source, .env, databases, vaults, voice/AI models, Ollama/Hermes runtimes and shared global caches."
 if [ "$PURGE" -eq 1 ]; then
-  say "PERINGATAN: --purge mengarsipkan seluruh folder proyek (tanpa cache/venv/.git), lalu menghapus folder proyek." "WARNING: --purge archives the whole project (excluding caches/venv/.git), then removes the project directory."
+  say "PERINGATAN: --purge membuat arsip source+Git+data (tanpa dependency/cache/build hasil generate), lalu menghapus seluruh folder proyek." "WARNING: --purge archives source+Git+data (excluding dependencies/caches/generated builds), then removes the entire project folder."
 else
-  say "Folder proyek akan tetap utuh. Gunakan --purge hanya jika memang ingin menghapus folder proyek." "The project folder will remain intact. Use --purge only if you really want it removed."
+  say "Folder source dan data proyek tetap disimpan, tetapi cache lokal dan dependency hasil instalasi akan dibersihkan." "Project source and data remain, but local caches and installed dependencies will be removed."
 fi
 echo
 
@@ -123,23 +122,74 @@ else
   info "User systemd bus unavailable; user units cannot be stopped now."
 fi
 
-# Full project archive before purge. Keep the backup outside the project tree.
+# Stop only the OpenCode Web PID recorded by SIFO's own ecosystem manager.
+# Verify the process command line before signalling it; never use pkill by name.
+OPENCODE_PID_FILE="$APP_HOME/.local/state/sifo/opencode-web.pid"
+if [ -r "$OPENCODE_PID_FILE" ]; then
+  OPENCODE_PID="$(cat "$OPENCODE_PID_FILE" 2>/dev/null || true)"
+  if [[ "$OPENCODE_PID" =~ ^[0-9]+$ ]] && kill -0 "$OPENCODE_PID" 2>/dev/null; then
+    OPENCODE_CMD="$(ps -p "$OPENCODE_PID" -o args= 2>/dev/null || true)"
+    if [[ "$OPENCODE_CMD" == *opencode* ]]; then
+      info "Stopping SIFO-managed OpenCode Web PID: $OPENCODE_PID"
+      kill "$OPENCODE_PID" 2>/dev/null || true
+      sleep 1
+      OPENCODE_CMD="$(ps -p "$OPENCODE_PID" -o args= 2>/dev/null || true)"
+      if [[ "$OPENCODE_CMD" == *opencode* ]]; then
+        warn "OpenCode Web PID $OPENCODE_PID is still running; it was not force-killed."
+      fi
+    else
+      warn "Recorded OpenCode PID no longer matches an OpenCode process; it was not signalled."
+    fi
+  fi
+fi
+
+# Full source/data archive before purge. Keep the backup outside the project tree.
 if [ "$PURGE" -eq 1 ]; then
   as_app_user mkdir -p "$BACKUP_ROOT"
   as_app_user chmod 700 "$BACKUP_ROOT"
   BACKUP_ROOT="$(realpath -m "$BACKUP_ROOT")"
   case "$BACKUP_ROOT/" in "$DIR/"*) fail "Backup directory must be outside the project folder." ;; esac
-  ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$.tar.gz"
-  if ! tar -czf "$ARCHIVE" --exclude='./.git' --exclude='./venv' --exclude='./.venv' \
-      --exclude='./node_modules' --exclude='./__pycache__' --exclude='./.pytest_cache' \
-      --exclude='./.mypy_cache' --exclude='./.ruff_cache' -C "$DIR" .; then
+  ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$APP_UID.tar.gz"
+  ARCHIVE_EXCLUDES=(
+    --exclude='./venv' --exclude='./.venv' --exclude='*/venv' --exclude='*/.venv'
+    --exclude='./node_modules' --exclude='*/node_modules'
+    --exclude='./__pycache__' --exclude='*/__pycache__'
+    --exclude='./.pytest_cache' --exclude='*/.pytest_cache'
+    --exclude='./.mypy_cache' --exclude='*/.mypy_cache'
+    --exclude='./.ruff_cache' --exclude='*/.ruff_cache'
+    --exclude='./.tox' --exclude='*/.tox' --exclude='./.nox' --exclude='*/.nox'
+    --exclude='./.cache' --exclude='*/.cache'
+    --exclude='./.vite' --exclude='*/.vite'
+    --exclude='./.parcel-cache' --exclude='*/.parcel-cache'
+    --exclude='./.turbo' --exclude='*/.turbo'
+    --exclude='./.next' --exclude='*/.next'
+    --exclude='./frontend/dist' --exclude='./rebuild/frontend/dist'
+    --exclude='./brain_app/static/brain_app/frontend'
+    --exclude='./staticfiles' --exclude='./run'
+    --exclude='./frontend/public/fonts/tts'
+    --exclude='./frontend/src/generated-tts-fonts.css'
+    --exclude='*.pyc' --exclude='*.pyo' --exclude='*.log'
+  )
+  # Keep the main .git repository and nested vault Git history in the archive.
+  # Exclude only rebuildable environments, caches and generated build output.
+  if ! tar -czf "$ARCHIVE" "${ARCHIVE_EXCLUDES[@]}" -C "$DIR" .; then
     rm -f "$ARCHIVE"
     fail "Project backup failed. Nothing was purged."
   fi
-  gzip -t "$ARCHIVE" || { rm -f "$ARCHIVE"; fail "Backup archive verification failed. Nothing was purged."; }
+  if ! gzip -t "$ARCHIVE" || ! tar -tzf "$ARCHIVE" >/dev/null; then
+    rm -f "$ARCHIVE"
+    fail "Backup archive verification failed. Nothing was purged."
+  fi
   chmod 600 "$ARCHIVE"
   chown "$APP_USER:$APP_GROUP" "$ARCHIVE"
-  ok "Verified project backup: $ARCHIVE"
+  if ! sha256sum "$ARCHIVE" > "$ARCHIVE.sha256"; then
+    rm -f "$ARCHIVE" "$ARCHIVE.sha256"
+    fail "Could not write backup checksum. Nothing was purged."
+  fi
+  chmod 600 "$ARCHIVE.sha256"
+  chown "$APP_USER:$APP_GROUP" "$ARCHIVE.sha256"
+  ok "Verified source/data/Git backup: $ARCHIVE"
+  ok "SHA-256 checksum: $ARCHIVE.sha256"
 fi
 
 # Remove SIFO-owned system units only. Preserve any unexpected unit with a different owner.
@@ -158,6 +208,20 @@ remove_system_unit() {
 }
 remove_system_unit sifo-super-chat.service
 remove_system_unit sifo-litellm.service
+
+# Remove timestamped copies of these exact SIFO unit files left by the installer.
+for unit in sifo-super-chat.service sifo-litellm.service; do
+  base="/etc/systemd/system/$unit"
+  for backup in "$base".backup.*; do
+    [ -f "$backup" ] || continue
+    if $SUDO grep -Fq "WorkingDirectory=$DIR" "$backup" || \
+       $SUDO grep -Fq "ExecStart=$DIR/" "$backup" || \
+       $SUDO grep -Fq 'Description=SIFO' "$backup"; then
+      $SUDO rm -f "$backup"
+      ok "Removed SIFO unit backup: $backup"
+    fi
+  done
+done
 
 # Remove only the LiteLLM user unit that the SIFO ecosystem installer creates.
 USER_UNIT_DIR="$APP_HOME/.config/systemd/user"
@@ -179,7 +243,7 @@ userctl daemon-reload >/dev/null 2>&1 || true
 # Ollama itself or any drop-in that cannot be identified as SIFO-managed.
 OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
 OLLAMA_DROPIN_CHANGED=0
-for name in zzzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf override.conf zz-sifo-vulkan.conf 90-sifo-backend.conf; do
+for name in zzzzzzzz-sifo-vulkan.conf zzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf zzzzz-sifo-vulkan.conf zzzzz-sifo-vulkan.conf zz-sifo-vulkan.conf 90-sifo-backend.conf; do
   current="$OLLAMA_DROPIN_DIR/$name"
   [ -f "$current" ] || continue
   if ! $SUDO grep -q '^# Managed by SIFO:' "$current"; then
@@ -198,9 +262,31 @@ for name in zzzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf override.conf zz-s
   fi
   OLLAMA_DROPIN_CHANGED=1
 done
-if [ "$OLLAMA_DROPIN_CHANGED" -eq 1 ]; then
-  $SUDO systemctl daemon-reload
-  info "Ollama binary, service and models were preserved; restored settings apply on its next restart."
+# The installer creates this unit only when no Ollama service existed beforehand.
+# Remove it only when its exact SIFO ownership marker is still present. Keep
+# /usr/bin/ollama, libraries, /usr/share/ollama and all model data untouched.
+OLLAMA_SYSTEM_UNIT="/etc/systemd/system/ollama.service"
+if $SUDO test -f "$OLLAMA_SYSTEM_UNIT" && \
+   $SUDO grep -Fqx 'Description=Ollama Service (Vulkan-only managed by SIFO)' "$OLLAMA_SYSTEM_UNIT"; then
+  $SUDO systemctl disable ollama.service >/dev/null 2>&1 || true
+  $SUDO rm -f "$OLLAMA_SYSTEM_UNIT"
+  ok "Removed the SIFO-created Ollama systemd unit; Ollama binary and model store were preserved."
+fi
+
+if [ "$OLLAMA_DROPIN_CHANGED" -eq 1 ] || \
+   { $SUDO test ! -f "$OLLAMA_SYSTEM_UNIT" && $SUDO test -d "$OLLAMA_DROPIN_DIR"; }; then
+  $SUDO systemctl daemon-reload || true
+fi
+if $SUDO test -d "$OLLAMA_DROPIN_DIR"; then
+  $SUDO rmdir "$OLLAMA_DROPIN_DIR" 2>/dev/null || true
+fi
+
+# Remove the exact resumable Ollama installer archive cache created by SIFO.
+if $SUDO test -d /var/cache/sifo/ollama; then
+  $SUDO rm -f /var/cache/sifo/ollama/ollama-linux-amd64.tar.zst
+  $SUDO rmdir /var/cache/sifo/ollama 2>/dev/null || true
+  $SUDO rmdir /var/cache/sifo 2>/dev/null || true
+  ok "Removed SIFO's cached Ollama installer archive."
 fi
 
 # Remove only SIFO-installed global utilities after verifying their identifying content.
@@ -225,12 +311,67 @@ fi
 $SUDO rm -f /usr/share/applications/sifo-super-chat.desktop
 $SUDO systemctl daemon-reload || true
 
+# Remove the single known SIFO OpenCode PID marker and only its empty parent dirs.
+rm -f "$OPENCODE_PID_FILE" 2>/dev/null || true
+rmdir "$APP_HOME/.local/state/sifo" "$APP_HOME/.local/state" 2>/dev/null || true
+
+clean_project_caches() {
+  local target
+  local known_paths=(
+    "$DIR/venv" "$DIR/.venv" "$DIR/node_modules"
+    "$DIR/frontend/node_modules" "$DIR/rebuild/node_modules"
+    "$DIR/rebuild/frontend/node_modules"
+    "$DIR/.pytest_cache" "$DIR/.mypy_cache" "$DIR/.ruff_cache"
+    "$DIR/.tox" "$DIR/.nox" "$DIR/.cache" "$DIR/.coverage_cache"
+    "$DIR/frontend/.vite" "$DIR/frontend/.cache"
+    "$DIR/frontend/dist" "$DIR/rebuild/frontend/dist"
+    "$DIR/brain_app/static/brain_app/frontend" "$DIR/staticfiles"
+    "$DIR/frontend/public/fonts/tts"
+    "$DIR/frontend/src/generated-tts-fonts.css"
+    "$DIR/run" "$DIR/htmlcov" "$DIR/.coverage"
+  )
+  for target in "${known_paths[@]}"; do
+    if [ -e "$target" ] || [ -L "$target" ]; then
+      rm -rf -- "$target"
+      ok "Removed generated SIFO path: ${target#"$DIR"/}"
+    fi
+  done
+
+  # Sweep nested Python/Node/build caches from code directories, but never
+  # descend into Git history or user-data directories (vaults/ and models/).
+  find "$DIR" \
+    -path "$DIR/.git" -prune -o \
+    -path "$DIR/vaults" -prune -o \
+    -path "$DIR/models" -prune -o \
+    -type d \( -name node_modules -o -name __pycache__ -o -name .pytest_cache \
+      -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox \
+      -o -name .cache -o -name .vite -o -name .parcel-cache -o -name .turbo -o -name .next \) \
+      -prune -exec rm -rf -- {} + 2>/dev/null || true
+  find "$DIR" \
+    -path "$DIR/.git" -prune -o \
+    -path "$DIR/vaults" -prune -o \
+    -path "$DIR/models" -prune -o \
+    -type f \( -name '*.pyc' -o -name '*.pyo' -o -name '*.swp' -o -name '*.swo' \
+      -o -name '.DS_Store' -o -name 'npm-debug.log*' -o -name '.eslintcache' \) \
+      -delete 2>/dev/null || true
+
+  # Remove only temporary logs/PIDs generated by SIFO's runtime controller.
+  if [ -d "$DIR/run" ]; then
+    find "$DIR/run" -maxdepth 1 -type f \( -name '*.log' -o -name '*.pid' -o -name '*.kita' -o -name '*.sock' \) -delete 2>/dev/null || true
+    rmdir "$DIR/run" 2>/dev/null || true
+  fi
+  # Remove the generated static parent only when it is empty.
+  rmdir "$DIR/brain_app/static/brain_app" "$DIR/brain_app/static" 2>/dev/null || true
+  ok "Project-local virtualenvs, node_modules, Python caches, build output, TTS font cache and runtime files have been cleaned."
+}
+
 if [ "$PURGE" -eq 1 ]; then
   cd /
   rm -rf --one-file-system -- "$DIR"
   ok "Project directory removed after verified backup."
 else
-  say "Folder proyek dan seluruh data dipertahankan: $DIR" "Project directory and all data preserved: $DIR"
+  clean_project_caches
+  say "Source dan data pengguna dipertahankan; cache lokal dan dependency hasil instalasi sudah dibersihkan: $DIR" "Source and user data preserved; local caches and installed dependencies were removed: $DIR"
 fi
 
 say "SIFO berhasil dicopot. Runtime Ollama/Hermes eksternal dan model AI tidak dihapus." "SIFO integration removed. External Ollama/Hermes runtimes and AI models were not deleted."
