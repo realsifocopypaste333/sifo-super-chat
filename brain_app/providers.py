@@ -529,8 +529,58 @@ def _write_custom_profiles(data):
             os.remove(temp_path)
 
 
+def _import_legacy_custom_profile(data):
+    """Import the already configured Custom OpenAI-compatible credential into the manager."""
+    api_key = os.environ.get("SIFO_CUSTOM_API_KEY", "").strip()
+    base_url = _custom_base_url()
+    model = _custom_model()
+    label = os.environ.get("SIFO_CUSTOM_API_LABEL", "Custom OpenAI-Compatible").strip() or "Custom OpenAI-Compatible"
+    if not (api_key and base_url and model):
+        return data, False
+    try:
+        base_url = _valid_custom_base_url(base_url)
+    except ValueError:
+        return data, False
+    models = _custom_models()
+    profiles = data.setdefault("profiles", [])
+    existing = next((item for item in profiles if isinstance(item, dict)
+                     and item.get("base_url", "").rstrip("/") == base_url
+                     and item.get("model") == model), None)
+    changed = False
+    if existing:
+        if existing.get("api_key") != api_key:
+            existing["api_key"] = api_key
+            changed = True
+        if not existing.get("models") and models:
+            existing["models"] = models
+            changed = True
+        if not existing.get("label"):
+            existing["label"] = label
+            changed = True
+        profile_id = existing.get("id", "")
+    else:
+        if len(profiles) >= 100:
+            return data, False
+        profile = {
+            "id": uuid.uuid4().hex[:16], "label": label, "base_url": base_url,
+            "api_key": api_key, "model": model, "models": models or [model],
+            "source": "legacy_custom_provider",
+        }
+        profiles.append(profile)
+        profile_id = profile["id"]
+        changed = True
+    active_provider, _ = konfig_aktif()
+    if active_provider == "custom_openai" and data.get("active_id") != profile_id:
+        data["active_id"] = profile_id
+        changed = True
+    return data, changed
+
+
 def daftar_custom_profiles():
     data = _read_custom_profiles()
+    data, migrated = _import_legacy_custom_profile(data)
+    if migrated:
+        _write_custom_profiles(data)
     active_id = data.get("active_id", "")
     return [{
         "id": item["id"], "label": item["label"], "base_url": item["base_url"],
