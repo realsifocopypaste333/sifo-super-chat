@@ -8,7 +8,7 @@ const nav = [
   ["system","System Center","▦"],["settings","Settings","⚙"]
 ];
 const state = {page:"chat",sidebar:true,theme:"dark",providers:[],selectedConversation:null,
-  messages:[],busy:false,selectedSkill:"",collabId:null,collabTimer:null,collabStatus:null,modelTimer:null,files:[],skills:[],knowledge:[],enable3d:localStorage.getItem("sifo-next-3d")!=="off",sceneDispose:null};
+  messages:[],busy:false,selectedSkill:"",collabId:null,collabTimer:null,collabStatus:null,modelTimer:null,files:[],skills:[],knowledge:[],providerProfiles:[],canManageProviders:false,enable3d:localStorage.getItem("sifo-next-3d")!=="off",sceneDispose:null};
 const $ = (s,root=document)=>root.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pretty = v => JSON.stringify(v,null,2);
@@ -78,8 +78,20 @@ function renderCollaborator(){
 }
 function renderModels(){return pageHead("LOCAL MODEL LIFECYCLE","Model Matrix","Kelola model Ollama. Informasi GPU berasal dari /api/ps, bukan tebakan.")+
  `<section class="panel"><div class="panel-title"><h2>Ollama</h2><button class="btn ghost" id="refresh-models">↻ Refresh</button></div><div id="ollama-health" class="status-line">Memeriksa Ollama…</div><form id="pull-form" class="inline-form"><input name="model" placeholder="Contoh: qwen2.5:7b" required><button class="btn primary">Download model</button></form><div id="pull-progress"></div><div id="model-list" class="model-grid"></div><p class="footnote" id="gpu-note"></p></section>`;}
-function renderProviders(){return pageHead("PROVIDER REGISTRY","Provider Hub","Daftar endpoint yang dikonfigurasi di environment server. Secret tidak pernah ditampilkan.")+
- `<section class="panel"><div class="panel-title"><h2>Provider dan model</h2><button class="btn ghost" id="refresh-providers">↻ Refresh</button></div><div id="provider-list" class="provider-grid">Memuat provider…</div><div class="callout">Penambahan API key dilakukan melalui secret store / environment server, bukan browser. Konfigurasi multi-provider memakai <code>SIFO_NEXT_PROVIDERS_JSON</code>.</div></section>`;}
+function renderProviders(){
+ return pageHead("PROVIDER REGISTRY","Provider Hub","Kelola endpoint AI lokal maupun online. API key dienkripsi di server dan tidak pernah dikirim kembali ke browser.")+
+ '<section class="panel"><div class="panel-title"><h2>Provider dan model aktif</h2><button class="btn ghost" id="refresh-providers">↻ Refresh</button></div><div id="provider-list" class="provider-grid">Memuat provider…</div></section>'+
+ '<section class="panel" id="provider-admin" hidden><div class="panel-title"><h2>Tambah / ubah provider</h2><span class="tag">ADMIN</span></div><form id="provider-form" class="provider-form">'+
+ '<label>Provider ID<input name="provider_id" required maxlength="80" pattern="[A-Za-z0-9][A-Za-z0-9_.-]*" placeholder="contoh: lmstudio-local"></label>'+
+ '<label>Nama tampilan<input name="label" required maxlength="100" placeholder="Local LM Studio"></label>'+
+ '<label>Protocol<select name="protocol"><option value="ollama">Ollama</option><option value="openai" selected>OpenAI-compatible</option><option value="anthropic">Anthropic</option><option value="gemini">Google Gemini</option><option value="auto">Auto</option></select></label>'+
+ '<label>Base URL<input name="base_url" type="url" required maxlength="1000" placeholder="http://127.0.0.1:1234/v1"></label>'+
+ '<label>API key<input name="api_key" type="password" autocomplete="new-password" maxlength="10000" placeholder="Kosongkan saat edit untuk mempertahankan key"></label>'+
+ '<label>Timeout (detik)<input name="timeout" type="number" min="1" max="3600" value="30" required></label>'+
+ '<label class="provider-enabled"><input name="enabled" type="checkbox" checked> Aktifkan provider</label>'+
+ '<button class="btn primary" type="submit">Simpan profil terenkripsi</button></form><p class="muted">Hanya administrator yang dapat mengubah profil. Credential disimpan terenkripsi di database baru dengan kunci file mode 0600 pada direktori data privat.</p></section>'+
+ '<section class="panel"><div class="panel-title"><h2>Profil tersimpan</h2><span class="tag">SECRET REDACTED</span></div><div id="provider-profile-list" class="data-list"><p class="muted">Memuat profil…</p></div></section>';
+}
 function renderKnowledge(){return pageHead("PRIVATE MEMORY","Knowledge Base","Simpan catatan dan cari konteks lokal untuk digunakan saat bekerja.")+
  `<div class="two-col"><section class="panel"><h2>Tambah pengetahuan</h2><form id="knowledge-form" class="stack"><label>Judul<input name="title" required maxlength="200"></label><label>Isi<textarea name="content" rows="7" required></textarea></label><label>Tag, pisahkan koma<input name="tags"></label><button class="btn primary">Simpan pengetahuan</button></form></section><section class="panel"><div class="panel-title"><h2>Pengetahuan tersimpan</h2><button class="btn ghost" id="refresh-knowledge">↻</button></div><form id="knowledge-search" class="inline-form"><input name="query" placeholder="Cari kata kunci…"><button class="btn ghost">Cari</button></form><div id="knowledge-list" class="data-list"></div></section></div>`;}
 function renderSkills(){return pageHead("PROMPT WORKFLOWS","Agent Skills","Buat dan kelola prompt skill. Skill tahap ini tidak mengeksekusi shell atau kode arbitrer.")+
@@ -121,7 +133,18 @@ async function loadModels(){
  if(d.pull?.running){if(!state.modelTimer)state.modelTimer=setInterval(()=>{if(state.page==="models")loadModels();},1800);}else if(state.modelTimer){clearInterval(state.modelTimer);state.modelTimer=null;}
  }catch(e){notify(e.message,"error");}
 }
-async function loadProviderPanel(){try{const root=$("#provider-list");if(!root)return;root.innerHTML=state.providers.map(p=>`<article class="provider-card"><div class="model-card-top"><b>${esc(p.id)}</b><span class="tag ${p.available?"":"bad"}">${p.available?"AVAILABLE":"OFFLINE"}</span></div><p>${p.available?(p.models||[]).length+" model ditemukan":esc(p.error||"Tidak tersedia")}</p><div class="chips">${(p.models||[]).slice(0,12).map(m=>`<span>${esc(m.name||m.id)}</span>`).join("")}</div></article>`).join("")||'<p class="muted">Tidak ada provider dikonfigurasi.</p>';}catch(e){notify(e.message,"error");}}
+async function loadProviderPanel(){
+ try{
+  const data=await api("/provider-profiles/");
+  state.providerProfiles=data.profiles||[];state.canManageProviders=Boolean(data.can_manage);
+  const root=$("#provider-list");
+  if(root)root.innerHTML=state.providers.map(p=>'<article class="provider-card"><div class="model-card-top"><b>'+esc(p.id)+'</b><span class="tag '+(p.available?"":"bad")+'">'+(p.available?"AVAILABLE":"OFFLINE")+'</span></div><p>'+(p.available?(p.models||[]).length+" model ditemukan":esc(p.error||"Tidak tersedia"))+'</p><div class="chips">'+(p.models||[]).slice(0,12).map(m=>'<span>'+esc(m.name||m.id)+'</span>').join("")+'</div></article>').join("")||'<p class="muted">Tidak ada provider dikonfigurasi.</p>';
+  const admin=$("#provider-admin");if(admin)admin.hidden=!state.canManageProviders;
+  const list=$("#provider-profile-list");
+  if(list)list.innerHTML=state.providerProfiles.map(p=>'<article class="data-row provider-profile"><div><b>'+esc(p.label)+'</b><p>'+esc(p.provider_id)+' · '+esc(p.protocol)+' · '+esc(p.base_url)+'</p><small>'+(p.enabled?"Enabled":"Disabled")+' · API key: '+(p.has_api_key?"tersimpan":"tidak ada")+' · timeout '+esc(p.timeout)+'s</small></div>'+(state.canManageProviders?'<div class="actions"><button class="btn ghost small" data-provider-test="'+esc(p.provider_id)+'">Test</button><button class="btn danger small" data-provider-delete="'+esc(p.provider_id)+'">Hapus</button></div>':"")+'</article>').join("")||'<p class="muted">Belum ada profil provider tersimpan. Provider environment tetap dapat digunakan.</p>';
+ }catch(e){notify(e.message,"error");}
+}
+
 async function loadKnowledge(){try{const d=await api("/knowledge/");state.knowledge=d.items||[];drawKnowledge(state.knowledge);}catch(e){notify(e.message,"error");}}
 function drawKnowledge(items){const el=$("#knowledge-list");if(!el)return;el.innerHTML=items.map(x=>`<article class="data-row"><div><b>${esc(x.title)}</b><p>${esc(x.excerpt)}</p><small>${esc((x.tags||[]).join(", "))}</small></div><button class="btn danger small" data-knowledge-delete="${esc(x.id)}">Hapus</button></article>`).join("")||'<p class="muted">Belum ada pengetahuan tersimpan.</p>';}
 async function loadSkills(){try{const d=await api("/skills/");state.skills=d.skills||[];const el=$("#skill-list");if(el)el.innerHTML=state.skills.map(s=>`<article class="data-row"><div><b>${esc(s.name)}</b><p>${esc(s.description)}</p><small>${esc(s.prompt.slice(0,180))}</small></div><button class="btn danger small" data-skill-delete="${esc(s.name)}">Hapus</button></article>`).join("")||'<p class="muted">Belum ada skill.</p>';}catch(e){notify(e.message,"error");}}
@@ -145,6 +168,12 @@ async function pollCollaborator(){if(!state.collabId)return;try{const d=await ap
 function bind(){
  $("#toggle-nav")?.addEventListener("click",()=>{state.sidebar=!state.sidebar;$(".shell").classList.toggle("collapsed",!state.sidebar);});
  $("#theme-toggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";render();});
+ $("#provider-form")?.addEventListener("submit",async event=>{
+  event.preventDefault();const form=event.currentTarget;const values=Object.fromEntries(new FormData(form).entries());
+  values.timeout=Number(values.timeout);values.enabled=form.elements.enabled.checked;
+  try{await post("/provider-profiles/save/",values);form.reset();form.elements.timeout.value="30";form.elements.enabled.checked=true;await loadProviders();await loadProviderPanel();notify("Profil provider tersimpan terenkripsi.");}
+  catch(error){notify(error.message,"error");}
+ });
  document.addEventListener("change",event=>{if(event.target?.id==="scene3d-toggle")setScene3d(event.target.checked);});
  $("#logout")?.addEventListener("click",async()=>{
   try{
@@ -186,6 +215,14 @@ function bindDelegated(){
   const button=event.target.closest?.("button");
   if(!button)return;
   try{
+   if(button.dataset.providerTest!==undefined){
+    const id=button.dataset.providerTest;const result=await post("/provider-profiles/"+encodeURIComponent(id)+"/test/",{});
+    alert(id+": "+result.model_count+" model ditemukan\\n"+(result.models||[]).map(m=>m.name||m.id).join("\\n"));return;
+   }
+   if(button.dataset.providerDelete!==undefined){
+    const id=button.dataset.providerDelete;if(!confirm("Hapus profil provider "+id+"?"))return;
+    await post("/provider-profiles/"+encodeURIComponent(id)+"/delete/",{});await loadProviders();await loadProviderPanel();notify("Profil provider dihapus.");return;
+   }
    if(button.dataset.modelDelete!==undefined){
     const model=button.dataset.modelDelete;
     if(!confirm("Hapus model "+model+" dari Ollama?"))return;
