@@ -55,3 +55,11 @@
 :root[data-ui-style="cyberpunk"] .panel,:root[data-ui-style="cyberpunk"] .chat-layout,:root[data-ui-style="cyberpunk"] .composer{box-shadow:0 0 24px color-mix(in srgb,var(--cyan) 15%,transparent);backdrop-filter:blur(12px)}
 :root[data-ui-style="cyberpunk"] .send,:root[data-ui-style="cyberpunk"] .nav-item.active{box-shadow:0 0 22px color-mix(in srgb,var(--cyan) 35%,transparent)}
 @media(max-width:620px){.theme-section-head{display:grid}.theme-filters{flex-wrap:wrap}.theme-filters input{flex-basis:100%}.theme-filters select{flex:1}.theme-filters>span{margin-left:auto}.theme-grid,.ui-style-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.theme-card{padding:7px;gap:7px}.theme-preview{width:42px;flex-basis:42px}.theme-card-copy b{font-size:10px}}
+
+.neon-palette-settings{padding-top:20px;border-top:1px solid var(--line)}
+.neon-palette-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:7px;max-height:340px;overflow:auto;padding:2px 4px 8px 2px}
+.neon-palette-card{display:flex;align-items:center;gap:9px;min-width:0;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--text);text-align:left}
+.neon-palette-card>span{width:34px;height:24px;flex:0 0 34px;border-radius:5px;border:1px solid #ffffff28}
+.neon-palette-card b{font-size:10px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.neon-palette-card.selected{border-color:var(--cyan);box-shadow:inset 0 0 0 1px var(--cyan)}
+@media(max-width:620px){.neon-palette-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
