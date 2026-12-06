@@ -69,13 +69,29 @@ karaoke_single_line_contract = [
     ".karaoke-line{display:block",
     "function renderKaraokeLine(",
     "display.clientWidth-30",
-    "renderKaraokeLine(display,String(subtitleTimeline[index].teks||''),true)",
+    "renderKaraokeWords(display,words,wordIndex)",
     "renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.')",
     "subtitleTimeline.findIndex",
 ]
 missing_karaoke_single_line = [item for item in karaoke_single_line_contract if item not in html]
 if missing_karaoke_single_line:
     raise SystemExit("Single-line proportional karaoke contract missing: " + ", ".join(missing_karaoke_single_line))
+
+collaborator_contract = [
+    'id="debate-pause"',
+    'id="debate-stop"',
+    'id="debate-reset"',
+    'id="debate-progress-bar"',
+    'id="debate-synthesis"',
+    'value="consensus"',
+    "activeDebatePaused",
+    "/api/debat/jeda/",
+    "/api/debat/lanjutkan/",
+    "renderKaraokeWords(display,words,wordIndex)",
+]
+missing_collaborator = [item for item in collaborator_contract if item not in html and item not in js]
+if missing_collaborator:
+    raise SystemExit("AI Collaborator UI contract missing: " + ", ".join(missing_collaborator))
 
 refs = set(re.findall(r"""\$\(['"]([^'"]+)['"]\)""", js))
 missing = sorted(refs - id_set)
