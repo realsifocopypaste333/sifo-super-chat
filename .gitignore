@@ -51,3 +51,6 @@ frontend/package-lock.json
 # Locally cached offline Karaoke TTS font files (downloaded once during frontend build)
 frontend/public/fonts/tts/
 frontend/src/generated-tts-fonts.css
+
+# Server-side encrypted-by-permissions Custom AI API-key profiles (never commit)
+custom_ai_profiles.json
