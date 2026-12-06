@@ -453,6 +453,49 @@ body{position:relative}
 .app{position:relative;z-index:1}
 .workspace{background:color-mix(in srgb,var(--bg) 82%,transparent)}
 @media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
+/* KARAOKE FULL-TRANSCRIPT WINDOW */
+#page-chat .subtitle-panel{
+ flex:0 1 auto!important;width:100%!important;
+ height:clamp(230px,34vh,440px)!important;
+ min-height:210px!important;max-height:62vh!important;
+ resize:vertical!important;overflow:auto!important;overscroll-behavior:contain;
+ scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface-2);
+ padding:10px 12px!important;margin:6px 0 4px!important;position:relative;z-index:3;
+}
+#page-chat .subtitle-head{
+ position:sticky;top:-10px;z-index:5;padding:5px 2px 8px;background:var(--surface);
+}
+#page-chat .karaoke-display{
+ display:block!important;width:100%!important;height:auto!important;
+ min-height:150px!important;max-height:none!important;overflow:visible!important;
+ white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:normal!important;
+ text-align:left!important;padding:16px 18px!important;
+ font-size:clamp(17px,1.35vw,22px)!important;line-height:1.75!important;
+}
+#page-chat .karaoke-line{
+ display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;
+ white-space:pre-wrap!important;overflow-wrap:anywhere!important;word-break:normal!important;
+ text-align:left!important;line-height:1.75!important;font-size:inherit!important;transform:none!important;
+}
+#page-chat .karaoke-word{white-space:pre-wrap}
+#page-chat .karaoke-active-word{
+ display:inline!important;padding:2px 5px!important;border-radius:5px!important;
+ color:#fff!important;background:var(--accent-2)!important;
+ box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 22%,transparent)!important;
+ font-weight:850!important;
+}
+#page-chat .karaoke-next-line{white-space:normal;overflow:visible;text-overflow:clip;opacity:.7}
+#page-chat .audio-controls{
+ position:sticky;bottom:-10px;z-index:5;padding:8px 2px 5px;background:var(--surface);
+}
+@media(max-width:680px){
+ #page-chat .subtitle-panel{
+  height:clamp(200px,36vh,380px)!important;min-height:190px!important;
+  max-height:62vh!important;padding:8px!important;
+ }
+ #page-chat .karaoke-display{min-height:125px!important;padding:12px!important;font-size:17px!important}
+ #page-chat .karaoke-line{line-height:1.65!important}
+}
 </style>
 </head>
 <body>
@@ -1015,7 +1058,7 @@ applyLayout(prefs.layouts?.['page-chat']);
  const root=document.querySelector('.chat-layout');
  const stream=$('chat-container'),composer=root?.querySelector('.composer-wrap'),subtitle=$('subtitle-panel');
  const toolbar=root?.querySelector('.chat-toolbar'),usage=root?.querySelector('.usage-strip');
- if(root&&toolbar&&usage&&stream&&composer&&subtitle)root.append(toolbar,usage,stream,composer,subtitle);
+ if(root&&toolbar&&usage&&stream&&composer&&subtitle)root.append(toolbar,usage,stream,subtitle,composer);
 })();
 $('layout-edit-toggle').addEventListener('click',()=>activateLayoutEditor(!document.body.classList.contains('layout-editing')));
 document.addEventListener('dragstart',e=>{
@@ -2009,7 +2052,7 @@ function setAudioControls(a){
  $('audio-stop').disabled=false;
 }
 function renderKaraokeLine(display,text,highlight=false){
- const clean=String(text||'').replace(/\s+/g,' ').trim();
+ const clean=String(text||'').trim();
  display.replaceChildren();
  const shown=clean;
  display.dataset.karaokeText=shown;
@@ -2019,37 +2062,45 @@ function renderKaraokeLine(display,text,highlight=false){
  display.append(line);
  const fit=()=>{
   if(!line.isConnected)return;
-  const available=Math.max(24,display.clientWidth-30),base=22;
-  line.style.fontSize=base+'px';line.style.transform='none';
-  const natural=line.getBoundingClientRect().width;
-  if(natural>available&&natural>0){
-   line.style.fontSize=Math.max(10,base*(available/natural))+'px';
-   const remaining=line.getBoundingClientRect().width;
-   if(remaining>available&&remaining>0)line.style.transform='scaleX('+Math.max(.35,available/remaining)+')';
-  }
+  line.style.fontSize='';
+  line.style.transform='none';
  };
  requestAnimationFrame(fit);
 }
-function renderKaraokeWords(display,words,activeIndex){
+function renderKaraokeWords(display,fullText,segment,activeIndex){
+ const source=String(fullText||'');
+ const tokens=Array.from(source.matchAll(/\\S+/g));
+ const start=Math.max(0,Number(segment?.indeks_mulai)||0);
+ const end=Math.max(start,Number(segment?.indeks_selesai)||source.length);
+ const segmentTokens=tokens.filter(token=>token.index>=start&&token.index<end);
+ const activeToken=segmentTokens[activeIndex]||null;
  const line=document.createElement('span');line.className='karaoke-line';
- words.forEach((word,index)=>{
-  if(index)line.append(document.createTextNode(' '));
-  if(index===activeIndex){const mark=document.createElement('mark');mark.textContent=word;line.append(mark)}
-  else{const span=document.createElement('span');span.className='karaoke-word';span.textContent=word;line.append(span)}
- });
- display.replaceChildren(line);display.dataset.karaokeText=words.join(' ');display.dataset.karaokeHighlight='1';
- const fit=()=>{
-  if(!line.isConnected)return;
-  line.style.fontSize='';line.style.transform='none';
-  const activeMark=line.querySelector('mark');
-  if(activeMark){
-   const boxRect=display.getBoundingClientRect(),wordRect=activeMark.getBoundingClientRect();
-   if(wordRect.top<boxRect.top+8||wordRect.bottom>boxRect.bottom-8){
-    display.scrollTop+=wordRect.top-boxRect.top-(display.clientHeight-wordRect.height)/2;
-   }
+ let cursor=0;
+ tokens.forEach(token=>{
+  const tokenStart=token.index,tokenEnd=tokenStart+token[0].length;
+  if(tokenStart>cursor)line.append(document.createTextNode(source.slice(cursor,tokenStart)));
+  if(token===activeToken){
+   const mark=document.createElement('mark');mark.className='karaoke-active-word';mark.textContent=token[0];line.append(mark);
+  }else{
+   const span=document.createElement('span');span.className='karaoke-word';span.textContent=token[0];line.append(span);
   }
- };
- requestAnimationFrame(fit);
+  cursor=tokenEnd;
+ });
+ if(cursor<source.length)line.append(document.createTextNode(source.slice(cursor)));
+ display.replaceChildren(line);display.dataset.karaokeText=source;display.dataset.karaokeHighlight='1';
+ display.setAttribute('aria-label','Teks lengkap yang sedang dibacakan');
+ requestAnimationFrame(()=>{
+  if(!line.isConnected||!activeToken)return;
+  const mark=line.querySelector('mark.karaoke-active-word');
+  const panel=display.closest('.subtitle-panel');
+  if(!mark||!panel)return;
+  const panelRect=panel.getBoundingClientRect(),wordRect=mark.getBoundingClientRect();
+  const topLimit=panelRect.top+Math.min(86,panel.clientHeight*.28);
+  const bottomLimit=panelRect.bottom-Math.min(70,panel.clientHeight*.22);
+  if(wordRect.top<topLimit||wordRect.bottom>bottomLimit){
+   panel.scrollBy({top:wordRect.top-(panelRect.top+panel.clientHeight*.52),behavior:'auto'});
+  }
+ });
 }
 window.addEventListener('resize',()=>{
  const display=$('karaoke-display');
@@ -2061,7 +2112,7 @@ function stopKaraokePlayback(resetDisplay=true){
  audioNow=null;releaseKaraokeUrl();audioSeeking=false;
  $('audio-play').disabled=!(($('subtitle-text')?.value||activeSubtitle||'').trim());
  $('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;$('audio-seek').value='0';$('audio-time').textContent='00:00 / 00:00';
- if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
+ if(resetDisplay){renderKaraokeLine($('karaoke-display'),activeSubtitle||'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
 }
 async function playKaraoke(text,content){
  const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
@@ -2071,7 +2122,7 @@ async function playKaraoke(text,content){
  if(audioNow){audioNow.pause();audioNow=null}
  releaseKaraokeUrl();
  try{
-  renderKaraokeLine($('karaoke-display'),'Menyiapkan karaoke…');$('subtitle-text').value=cleanText;activeSubtitle=cleanText;
+  $('subtitle-text').value=cleanText;activeSubtitle=cleanText;renderKaraokeLine($('karaoke-display'),cleanText);
   $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
   let lang=$('tts-language').value||'id';
   let voiceId=$('tts-voice').value||'';
@@ -2104,14 +2155,14 @@ async function playKaraoke(text,content){
     const total=weights.reduce((sum,value)=>sum+value,0)||1;
     let remaining=progress*total,wordIndex=0;
     while(wordIndex<weights.length-1&&remaining>=weights[wordIndex]){remaining-=weights[wordIndex];wordIndex++}
-    if(wordIndex!==activeWord){activeWord=wordIndex;renderKaraokeWords(display,words,wordIndex)}
+    if(wordIndex!==activeWord){activeWord=wordIndex;renderKaraokeWords(display,cleanText,segment,wordIndex)}
    }
    const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
    const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
    $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
   };
   a.ontimeupdate=paint;
-  a.onended=()=>{renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(1)';audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
+  a.onended=()=>{$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(1)';audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
   a.onerror=()=>{if(requestId!==audioRequestId)return;audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.')};
   await a.play();
   if(requestId!==audioRequestId)return;
