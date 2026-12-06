@@ -196,6 +196,44 @@ status_one() {
   printf '  %-22s %s\n' "$label" "$state"
 }
 
+bridge_diagnose() {
+  local unit="hermes-lan-bridge.service" state fragment execstart userstate target_port="8787"
+  say "=== DIAGNOSTIK HERMES LAN BRIDGE (SYSTEM) ==="
+  if ! has_sys_unit "$unit"; then
+    say "UNIT: TIDAK DITEMUKAN di system scope."
+    return 1
+  fi
+  state="$(systemctl_root show "$unit" --no-pager -p LoadState -p ActiveState -p SubState -p Result -p ExecMainCode -p ExecMainStatus --value 2>&1 | paste -sd '/' -)"
+  fragment="$(systemctl_root show "$unit" -p FragmentPath --value 2>/dev/null)"
+  execstart="$(systemctl_root show "$unit" -p ExecStart --value 2>/dev/null)"
+  printf 'STATUS AKTUAL : %s\nUNIT FILE     : %s\nEXECSTART     : %s\n' "$state" "${fragment:-unknown}" "${execstart:-unknown}"
+  if command -v socat >/dev/null 2>&1; then
+    printf 'SOCAT         : %s\n' "$(command -v socat)"
+  else
+    printf 'SOCAT         : TIDAK TERPASANG\n'
+  fi
+  if command -v ss >/dev/null 2>&1; then
+    printf 'PORT 8888     : '
+    ss -ltnp 2>/dev/null | awk '$4 ~ /:8888$/ {print; found=1} END {if (!found) print "CLOSED"}'
+    printf 'PORT 8787     : '
+    ss -ltnp 2>/dev/null | awk '$4 ~ /:8787$/ {print; found=1} END {if (!found) print "CLOSED"}'
+  fi
+  printf '\n--- UNIT CONTENT ---\n'
+  systemctl_root cat "$unit" --no-pager 2>&1 || true
+  printf '\n--- JOURNAL TERAKHIR (60 BARIS) ---\n'
+  if (( EUID == 0 )); then journalctl -u "$unit" -n 60 --no-pager 2>&1 || true
+  else sudo journalctl -u "$unit" -n 60 --no-pager 2>&1 || true
+  fi
+  printf '\n--- TARGET WEBUI LOOPBACK ---\n'
+  if command -v curl >/dev/null 2>&1; then
+    curl -sS --max-time 3 -o /dev/null -w '127.0.0.1:8787 HTTP %{http_code}\n' http://127.0.0.1:8787/ 2>&1 || true
+  fi
+  case "$state" in
+    *failed*) say "HASIL: systemd mencatat unit FAILED. Penyebab pastinya ada pada journal di atas; tidak menebak atau mengubah unit." ;;
+    *) say "HASIL: gunakan status, ExecStart, port dan journal di atas untuk menentukan masalah." ;;
+  esac
+}
+
 cmd_status() {
   say "=== SIFO ECOSYSTEM STATUS ==="
   status_one "Ollama (Vulkan existing)" system ollama.service 11434
@@ -222,6 +260,7 @@ cmd_status() {
     say "  Hermes Agent CLI        TIDAK ADA"
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
+  bridge_diagnose
   if (user_has_command opencode); then
     if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
   else
@@ -274,24 +313,10 @@ cmd_start() {
     say "SKIP: Hermes Gateway belum terpasang. Gunakan: $0 install gateway"
   fi
 
-  if has_user_unit hermes-webui.service; then
-    start_existing_webui_unit user
-    say "OK: Hermes WebUI user systemd aktif; konfigurasi asli dipertahankan."
-  elif has_sys_unit hermes-webui.service; then
-    start_existing_webui_unit system
-    say "OK: Hermes WebUI system systemd aktif; konfigurasi asli dipertahankan."
-  elif d="$(webui_dir 2>/dev/null)"; then
-    if user_has_command hermes; then
-      # Let upstream ctl.sh honor the checkout's own .env and default host.
-      run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh restart' _ "$d"
-    else
-      say "SKIP: Hermes WebUI checkout ada, tetapi Hermes Agent CLI belum terpasang. Pilih install agent dahulu."
-    fi
-  elif port_open "$WEBUI_PORT"; then
-    say "OK: port Hermes WebUI $WEBUI_PORT sudah aktif; tidak menjalankan instance kedua."
-  else
-    say "SKIP: Hermes WebUI belum terpasang. Gunakan: $0 install webui"
-  fi
+  # Neither the upstream Hermes WebUI service nor a checkout launched by ctl.sh
+  # is started by the ecosystem-wide start command. Start it explicitly only
+  # when the user asks for it.
+  say "SKIP: Hermes WebUI (bawaan/modifikasi) tidak pernah dijalankan otomatis; gunakan perintah start khusus bila diperlukan."
 
   start_unit_if_present system hermes-lan-bridge.service
   # OpenCode uses the upstream foreground server command so SIFO can track the
@@ -366,8 +391,7 @@ install_one() {
       command -v git >/dev/null && command -v python3 >/dev/null || { say "Butuh git dan python3."; return 1; }
       [[ ! -e "$WEBUI_DIR" ]] || { say "Path sudah ada tetapi bukan checkout WebUI: $WEBUI_DIR"; return 1; }
       run_as_user git clone https://github.com/nesquena/hermes-webui.git "$WEBUI_DIR"
-      say "Menjalankan lifecycle resmi Hermes WebUI (ctl.sh start). Bootstrap dapat memasang Hermes Agent jika memang belum ada."
-      run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$WEBUI_DIR"
+      say "Hermes WebUI berhasil di-clone. Tidak menjalankan ctl.sh start; WebUI tetap berhenti sampai pengguna memilih start secara manual."
       ;;
     opencode)
       if user_has_command opencode; then say "OpenCode sudah terpasang: $(user_command_path opencode)"; return 0; fi
