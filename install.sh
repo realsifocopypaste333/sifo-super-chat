@@ -207,7 +207,7 @@ INSTALL_SELECTION_MODE="all"
 
 # Existing Ollama is reused automatically; only an explicit --reinstall-ollama replaces its runtime.
 # "Install latest Vulkan-only" downloads the generic Linux archive directly.
-# Never invoke ollama.com/install.sh: it auto-detects AMD and downloads ROCm.
+# Use the dedicated Vulkan-only archive path; never install ROCm/CUDA runtimes.
 OLLAMA_ACTION="install-vulkan"
 if command -v ollama >/dev/null 2>&1 || $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
   if [ "$REINSTALL_OLLAMA" -eq 1 ] && [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then

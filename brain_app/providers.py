@@ -839,7 +839,7 @@ def daftar_provider():
         {
             "id": "custom_openai", "label": custom["label"],
             "type": "openai", "key_ada": custom["key_ada"],
-            "models": custom.get("models", []) if custom.get("base_url") else [],
+            "models": (custom.get("models") or ([custom["model"]] if custom.get("model") else [])) if custom.get("base_url") else [],
         },
     ]
     return providers
