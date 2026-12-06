@@ -582,6 +582,30 @@ def api_debat_mulai(request):
 
 @require_POST
 @_authenticated_api_required
+def api_debat_jeda(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    result = debat_engine.jeda_debat(data.get("id", ""), owner_id=request.user.id)
+    if not result.get("ok"):
+        return _bad(result.get("error", "Tidak dapat menjeda sesi."), status=409)
+    return JsonResponse(result)
+
+
+@require_POST
+@_authenticated_api_required
+def api_debat_lanjutkan(request):
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    result = debat_engine.lanjutkan_debat(data.get("id", ""), owner_id=request.user.id)
+    if not result.get("ok"):
+        return _bad(result.get("error", "Tidak dapat melanjutkan sesi."), status=409)
+    return JsonResponse(result)
+
+
+@require_POST
+@_authenticated_api_required
 def api_debat_hentikan(request):
     data = _json_body(request)
     if data is None:
