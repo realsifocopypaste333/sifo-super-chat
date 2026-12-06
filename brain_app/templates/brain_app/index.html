@@ -979,7 +979,7 @@ applyLayout(prefs.layouts?.['page-chat']);
  const STORAGE_KEY='sifo-tts-resize-test-height-v3';
  const MIN_HEIGHT=112;
  const DEFAULT_HEIGHT=180;
- const maxHeight=()=>Math.max(MIN_HEIGHT,Math.min(560,Math.floor(layout.clientHeight-80),Math.floor(window.innerHeight*.72)));
+ const maxHeight=()=>Math.max(MIN_HEIGHT,Math.min(560,Math.floor(window.innerHeight*.65)));
  const clamp=value=>Math.max(MIN_HEIGHT,Math.min(maxHeight(),Math.round(Number(value)||DEFAULT_HEIGHT)));
  const applyHeight=(value,save=false)=>{
   const height=clamp(value);
