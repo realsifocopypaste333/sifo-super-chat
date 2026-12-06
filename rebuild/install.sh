@@ -30,6 +30,14 @@ chmod 0750 "$APP_DIR/install.sh" 2>/dev/null || true
 echo "[4/8] Menyiapkan direktori data terpisah…"
 install -d -o sifo-next -g sifo-next -m 0750 "$STATE_DIR" "$STATE_DIR/data"
 install -d -o root -g sifo-next -m 0750 "$CONFIG_DIR"
+if command -v vulkaninfo >/dev/null 2>&1; then
+  if bash "$SOURCE_DIR/tools/refresh-vulkan-snapshot.sh" "$STATE_DIR/vulkan-summary.txt"; then
+    chown sifo-next:sifo-next "$STATE_DIR/vulkan-summary.txt"
+    chmod 0640 "$STATE_DIR/vulkan-summary.txt"
+  else
+    echo "Peringatan: snapshot Vulkan host belum tersedia; Model Matrix akan menampilkan status tidak terverifikasi."
+  fi
+fi
 
 echo "[5/8] Menyiapkan virtualenv dari paket Django/Gunicorn Debian…"
 python3 -m venv --system-site-packages "$APP_DIR/.venv"
