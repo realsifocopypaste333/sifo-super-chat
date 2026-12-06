@@ -3,16 +3,19 @@
 import copy
 import json
 import os
+import re
+import time
 import threading
 import uuid
 
-from .providers import chat_llm, PROVIDERS
+from .providers import chat_llm, PROVIDERS, daftar_custom_profiles
 from .services import get_db, simpan_markdown_ke_repo, belajar_dari_interaksi, commit_sqlite_dan_mindmap_ke_git
 
 DEBAT = {}
 DEBAT_LOCK = threading.RLock()
 MAX_ACTIVE_DEBATES = 3
-MAX_DEBATE_PARTICIPANTS = 5
+MAX_DEBATE_PARTICIPANTS = 8
+MAX_CONSENSUS_ROUNDS = 8
 MAX_DEBATE_TOPIC_LENGTH = 4000
 MAX_CONTEXT_MESSAGES = 26
 
@@ -68,20 +71,39 @@ def _pid_alive(pid):
 
 def _recover_orphaned_sessions(db):
     """Release sessions left 'running' by a worker process that no longer exists."""
-    rows = db.execute("SELECT id,worker_pid FROM debat WHERE status='jalan'").fetchall()
+    rows = db.execute("SELECT id,worker_pid FROM debat WHERE status IN ('jalan','jeda','menghentikan')").fetchall()
     for debate_id, worker_pid in rows:
         if not _pid_alive(worker_pid):
             db.execute(
                 """UPDATE debat SET status='gagal', error='Worker debat sebelumnya berhenti atau server dimulai ulang.',
                    progres='Sesi terputus. Transkrip yang sudah tersimpan tetap dapat dibuka.',
-                   updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='jalan'""",
+                   updated_at=CURRENT_TIMESTAMP WHERE id=? AND status IN ('jalan','jeda','menghentikan')""",
                 (debate_id,),
             )
 
 
 def _nama_otak(p):
     provider, model = p.split("::", 1)
+    if provider.startswith("custom_profile_"):
+        profile_id = provider.removeprefix("custom_profile_")
+        try:
+            profile = next((x for x in daftar_custom_profiles() if x.get("id") == profile_id), None)
+            if profile:
+                return f"{profile['label']}:{model.split('/')[-1]}"
+        except Exception:
+            pass
     return f"{provider}:{model.split('/')[-1]}"
+
+
+def _vote_from_text(text):
+    match = re.search(
+        r"(?im)^\\s*(?:VOTE|KEPUTUSAN)\\s*:\\s*(AGREE|SETUJU|REVISE|REVISI|DISAGREE|TIDAK SETUJU)\\b",
+        text or "",
+    )
+    if not match:
+        return "unknown"
+    value = match.group(1).upper()
+    return "agree" if value in {"AGREE", "SETUJU"} else "revise" if value in {"REVISE", "REVISI"} else "disagree"
 
 
 def _pesan_otak(p):
@@ -108,7 +130,20 @@ def daftar_otak_tersedia():
                     hasil.append(f"{pid}::{model}")
             except RuntimeError:
                 continue
-    return hasil
+    # Every saved Custom AI profile is an independent participant. This avoids
+    # switching the global active profile and lets multiple endpoints/models
+    # collaborate in the same session without credential races.
+    try:
+        for profile in daftar_custom_profiles():
+            if not profile.get("key_ada") or not profile.get("base_url"):
+                continue
+            profile_provider = f"custom_profile_{profile['id']}"
+            for model in profile.get("models", []):
+                hasil.append(f"{profile_provider}::{model}")
+    except Exception:
+        # A damaged profile catalogue must not hide healthy built-in providers.
+        pass
+    return list(dict.fromkeys(hasil))
 
 
 def _persist(debat_id, **changes):
@@ -165,7 +200,7 @@ def _read_row(row):
         "id": row[0], "topik": row[1], "peserta": participants,
         "transkrip": transcript, "sintesis": row[4] or "", "status": row[5] or "selesai",
         "progres": row[6] or "", "stop_requested": bool(row[7]),
-        "error": row[8] or "", "ronde": round_no, "ronde_target": row[9] or "2",
+        "error": row[8] or "", "ronde": round_no, "ronde_target": row[9] or "2", "paused": row[5] == "jeda",
         "knowledge_count": row[10] or 0, "created_at": row[11],
     }
 
@@ -180,7 +215,7 @@ def mulai_debat(topik, peserta, ronde=2, owner_id=None):
         raise ValueError("Peserta harus berupa daftar provider::model.")
     peserta = list(dict.fromkeys(p.strip() for p in peserta))
     if not 2 <= len(peserta) <= MAX_DEBATE_PARTICIPANTS:
-        raise ValueError(f"Pilih 2 sampai {MAX_DEBATE_PARTICIPANTS} model AI.")
+        raise ValueError(f"Pilih minimal 2 sampai {MAX_DEBATE_PARTICIPANTS} model AI.")
     if any(not p or "::" not in p for p in peserta):
         raise ValueError("Format peserta harus provider::model.")
     tersedia = set(daftar_otak_tersedia())
@@ -188,7 +223,9 @@ def mulai_debat(topik, peserta, ronde=2, owner_id=None):
     if tidak_tersedia:
         raise ValueError("Model tidak tersedia atau provider belum dikonfigurasi: " + ", ".join(tidak_tersedia))
 
-    if isinstance(ronde, str) and ronde.strip().lower() in {"unlimited", "tak terbatas", "tanpa batas"}:
+    if isinstance(ronde, str) and ronde.strip().lower() in {"consensus", "konsensus", "otomatis"}:
+        target = "consensus"
+    elif isinstance(ronde, str) and ronde.strip().lower() in {"unlimited", "tak terbatas", "tanpa batas"}:
         target = "unlimited"
     else:
         try:
@@ -202,7 +239,7 @@ def mulai_debat(topik, peserta, ronde=2, owner_id=None):
     debat_id = uuid.uuid4().hex
     sesi = {
         "id": debat_id, "topik": topik, "peserta": peserta, "status": "jalan",
-        "progres": "Menyiapkan debat...", "transkrip": [], "sintesis": "",
+        "progres": "Menyiapkan AI Collaborator...", "transkrip": [], "sintesis": "",
         "stop_requested": False, "error": "", "ronde": 0,
         "ronde_target": target, "knowledge_count": 0,
     }
@@ -211,7 +248,7 @@ def mulai_debat(topik, peserta, ronde=2, owner_id=None):
         _ensure_schema(db)
         db.execute("BEGIN IMMEDIATE")
         _recover_orphaned_sessions(db)
-        active = db.execute("SELECT COUNT(*) FROM debat WHERE status='jalan'").fetchone()[0]
+        active = db.execute("SELECT COUNT(*) FROM debat WHERE status IN ('jalan','jeda','menghentikan')").fetchone()[0]
         if active >= MAX_ACTIVE_DEBATES:
             db.rollback()
             raise ValueError(f"Batas {MAX_ACTIVE_DEBATES} sesi debat aktif tercapai. Hentikan atau tunggu sesi lain.")
@@ -283,10 +320,10 @@ def hentikan_debat(debat_id, owner_id=None):
         row = db.execute(query, params).fetchone()
         if not row:
             return {"ok": False, "error": "Sesi debat tidak ditemukan."}
-        if row[0] != "jalan":
-            return {"ok": False, "error": "Debat sudah tidak berjalan."}
+        if row[0] not in {"jalan", "jeda", "menghentikan"}:
+            return {"ok": False, "error": "Sesi AI Collaborator sudah tidak berjalan."}
         db.execute(
-            "UPDATE debat SET stop_requested=1, progres='Permintaan berhenti diterima; menunggu model yang sedang menjawab...', updated_at=CURRENT_TIMESTAMP WHERE id=?",
+            "UPDATE debat SET status='menghentikan', stop_requested=1, progres='Permintaan berhenti diterima; menunggu giliran model selesai...', updated_at=CURRENT_TIMESTAMP WHERE id=?",
             (debat_id,),
         )
         db.commit()
@@ -296,8 +333,83 @@ def hentikan_debat(debat_id, owner_id=None):
         sesi = DEBAT.get(debat_id)
         if sesi:
             sesi["stop_requested"] = True
-            sesi["progres"] = "Permintaan berhenti diterima; menunggu model yang sedang menjawab..."
+            sesi["status"] = "menghentikan"
+            sesi["stop_requested"] = True
+            sesi["progres"] = "Permintaan berhenti diterima; menunggu giliran model selesai..."
     return {"ok": True, "status": "menghentikan", "detail": "Permintaan berhenti diterima. Respons model yang sedang berlangsung akan diselesaikan dahulu."}
+
+
+def jeda_debat(debat_id, owner_id=None):
+    if not isinstance(debat_id, str) or not debat_id:
+        return {"ok": False, "error": "ID sesi tidak valid."}
+    db = get_db()
+    try:
+        _ensure_schema(db)
+        query = "SELECT status FROM debat WHERE id=?"
+        params = [debat_id]
+        if owner_id is not None:
+            query += " AND (owner_id=? OR owner_id IS NULL)"
+            params.append(owner_id)
+        row = db.execute(query, params).fetchone()
+        if not row:
+            return {"ok": False, "error": "Sesi AI Collaborator tidak ditemukan."}
+        if row[0] != "jalan":
+            return {"ok": False, "error": "Hanya sesi yang sedang berjalan yang dapat dijeda."}
+        db.execute(
+            "UPDATE debat SET status='jeda', progres='Dijeda. Giliran model berikutnya menunggu perintah lanjut.', updated_at=CURRENT_TIMESTAMP WHERE id=?",
+            (debat_id,),
+        )
+        db.commit()
+    finally:
+        db.close()
+    with DEBAT_LOCK:
+        if debat_id in DEBAT:
+            DEBAT[debat_id].update(status="jeda", progres="Dijeda. Giliran model berikutnya menunggu perintah lanjut.")
+    return {"ok": True, "status": "jeda", "detail": "Sesi dijeda. Respons yang sedang berjalan akan selesai dahulu."}
+
+
+def lanjutkan_debat(debat_id, owner_id=None):
+    if not isinstance(debat_id, str) or not debat_id:
+        return {"ok": False, "error": "ID sesi tidak valid."}
+    db = get_db()
+    try:
+        _ensure_schema(db)
+        query = "SELECT status,stop_requested FROM debat WHERE id=?"
+        params = [debat_id]
+        if owner_id is not None:
+            query += " AND (owner_id=? OR owner_id IS NULL)"
+            params.append(owner_id)
+        row = db.execute(query, params).fetchone()
+        if not row:
+            return {"ok": False, "error": "Sesi AI Collaborator tidak ditemukan."}
+        if row[0] != "jeda" or row[1]:
+            return {"ok": False, "error": "Sesi tidak sedang dijeda atau sudah dihentikan."}
+        db.execute(
+            "UPDATE debat SET status='jalan', progres='Dilanjutkan. AI kembali bekerja...', updated_at=CURRENT_TIMESTAMP WHERE id=?",
+            (debat_id,),
+        )
+        db.commit()
+    finally:
+        db.close()
+    with DEBAT_LOCK:
+        if debat_id in DEBAT:
+            DEBAT[debat_id].update(status="jalan", progres="Dilanjutkan. AI kembali bekerja...")
+    return {"ok": True, "status": "jalan", "detail": "Kolaborasi dilanjutkan."}
+
+
+def _tunggu_jika_dijeda(debat_id):
+    """Wait between model turns; an in-flight provider call is allowed to finish."""
+    while True:
+        db = get_db()
+        try:
+            row = db.execute("SELECT status,stop_requested FROM debat WHERE id=?", (debat_id,)).fetchone()
+        finally:
+            db.close()
+        if not row or row[1]:
+            return False
+        if row[0] != "jeda":
+            return True
+        time.sleep(0.4)
 
 
 def _stop_diminta(debat_id):
@@ -343,7 +455,7 @@ def _arsipkan(debat_id, status):
         sesi = copy.deepcopy(DEBAT[debat_id])
     topik = sesi["topik"]
     garis = [
-        f"# Debat Multi-AI: {topik}", "",
+        f"# AI Collaborator: {topik}", "",
         f"- ID: {debat_id}", f"- Status: {status}",
         f"- Target ronde: {sesi['ronde_target']}", "",
     ]
@@ -361,118 +473,211 @@ def _jalankan(debat_id):
     with DEBAT_LOCK:
         initial = copy.deepcopy(DEBAT[debat_id])
     topik, peserta, target = initial["topik"], initial["peserta"], initial["ronde_target"]
+    active_participants = list(peserta)
+    eliminated = []
     pesan = [
         {"role": "system", "content": (
-            "Kamu adalah peserta debat panel multi-AI. Berbahasa Indonesia, argumentatif, "
-            "jelas, berbasis alasan dan bukti yang dapat diverifikasi. Tanggapi argumen "
-            "peserta sebelumnya dengan menyebut namanya. Jangan sekadar mengulang. "
-            "Tema boleh dikembangkan ke subtema yang berkaitan langsung; jelaskan hubungan "
-            "subtema itu dengan topik utama. Bedakan fakta, asumsi, dan opini. Jika tidak "
-            "yakin, nyatakan keterbatasan. Berikan satu argumen utama, sanggahan, dan "
-            "pertanyaan/titik yang perlu diuji pada giliran berikutnya."
+            "Kamu adalah agen ahli dalam sebuah tim AI lintas-provider. Tujuan tim adalah "
+            "menyelesaikan masalah pengguna secara benar, dapat diuji, dan dapat dilaksanakan; "
+            "bukan memenangkan debat. Berbahasa Indonesia kecuali diminta lain. "
+            "Setiap giliran: (1) analisis fakta dan asumsi, (2) evaluasi solusi sementara, "
+            "(3) tunjukkan risiko, celah, atau kontra-contoh, (4) usulkan perbaikan konkret, "
+            "(5) nyatakan bukti atau tes yang diperlukan. Jangan mengarang sumber, hasil tes, "
+            "atau kepastian. Kritik argumen, bukan model lain. Jika solusi sudah benar-benar "
+            "memadai, tulis keputusan SETUJU; jika masih perlu perbaikan, tulis REVISI; "
+            "jika ada cacat mendasar, tulis TIDAK SETUJU. Akhiri setiap jawaban dengan tepat "
+            "satu baris: VOTE: AGREE, VOTE: REVISE, atau VOTE: DISAGREE. "
+            "Setuju hanya jika solusi menjawab masalah, aman, konsisten, dan memiliki langkah "
+            "verifikasi. Jangan setuju hanya demi mencapai konsensus."
         )},
-        {"role": "user", "content": f"Topik utama debat: {topik}\nMulai debat dengan posisi dan argumen awal yang kuat."},
+        {"role": "user", "content": (
+            f"MASALAH UTAMA: {topik}\nMulai dengan analisis masalah, akar penyebab yang mungkin, "
+            "dan solusi awal yang dapat diverifikasi. Sertakan asumsi yang masih perlu dikonfirmasi."
+        )},
     ]
     round_no = 0
-    failures = 0
     final_status = "selesai"
+    consensus_reached = False
     archive_attempted = False
     try:
-        while target == "unlimited" or round_no < int(target):
-            if _stop_diminta(debat_id):
+        while (
+            target == "unlimited"
+            or target == "consensus" and round_no < MAX_CONSENSUS_ROUNDS
+            or target not in {"unlimited", "consensus"} and round_no < int(target)
+        ):
+            if not _tunggu_jika_dijeda(debat_id) or _stop_diminta(debat_id):
                 final_status = "dihentikan"
                 break
             round_no += 1
-            _ubah_sesi(debat_id, ronde=round_no, progres=f"Ronde {round_no}" + ("/∞" if target == "unlimited" else f"/{target}") + " dimulai...")
+            _ubah_sesi(
+                debat_id, ronde=round_no,
+                progres=f"Putaran kolaborasi {round_no}" + (
+                    "/∞" if target == "unlimited" else f"/{MAX_CONSENSUS_ROUNDS}" if target == "consensus" else f"/{target}"
+                ) + " dimulai...",
+            )
             round_success = 0
-            for participant_index, participant in enumerate(peserta):
-                if _stop_diminta(debat_id):
+            round_votes = {}
+            for participant in list(active_participants):
+                if not _tunggu_jika_dijeda(debat_id) or _stop_diminta(debat_id):
                     final_status = "dihentikan"
                     break
                 nama = _nama_otak(participant)
-                _ubah_sesi(debat_id, progres=f"Ronde {round_no}" + ("/∞" if target == "unlimited" else f"/{target}") + f" · {nama} sedang menyusun argumen...")
+                _ubah_sesi(
+                    debat_id,
+                    progres=f"Putaran {round_no} · {nama} sedang menganalisis dan menguji solusi...",
+                )
                 prompt_messages = _pesan_konteks(pesan)
                 prompt_messages.append({"role": "user", "content": (
-                    f"Giliran kamu pada ronde {round_no}. Peserta lain sudah menyampaikan argumen "
-                    f"di transkrip. Tanggapi secara spesifik, lanjutkan debat, dan jangan menutup "
-                    f"diskusi terlalu dini. Topik utama: {topik}"
+                    f"PUTARAN {round_no}. Evaluasi solusi sementara dan semua kritik dari agen "
+                    f"sebelumnya untuk masalah: {topik}. Jangan mengulang jawaban lama. "
+                    "Berikan koreksi atau perbaikan spesifik. Jika solusi sudah memadai, "
+                    "jelaskan mengapa dan akhiri dengan VOTE: AGREE. Jika masih ada celah "
+                    "yang dapat diperbaiki, akhiri VOTE: REVISE. Jika ada cacat mendasar, "
+                    "akhiri VOTE: DISAGREE. Gunakan bukti dan langkah uji yang dapat dilakukan."
                 )})
                 try:
                     response = chat_llm(prompt_messages, otak=_pesan_otak(participant))
-                    text = str((response or {}).get("content") or (response or {}).get("response") or "").strip()
-                    if not text:
+                    answer = str((response or {}).get("content") or (response or {}).get("response") or "").strip()
+                    if not answer:
                         raise RuntimeError("Model mengembalikan jawaban kosong.")
+                    vote = _vote_from_text(answer)
                     _tambah_transkrip(debat_id, {
                         "nama": nama, "provider_model": participant, "ronde": round_no,
-                        "teks": text, "status": "ok",
+                        "teks": answer, "status": "ok", "vote": vote,
                     })
-                    pesan.append({"role": "assistant", "content": f"[{nama}, ronde {round_no}]: {text}"})
+                    pesan.append({"role": "assistant", "content": f"[{nama}, putaran {round_no}, vote {vote}]: {answer}"})
                     round_success += 1
+                    round_votes[participant] = vote
                 except Exception as exc:
-                    failures += 1
-                    error_text = f"Model gagal pada ronde {round_no}: {exc}"
+                    error_text = f"Model dinyatakan gugur pada putaran {round_no}: {str(exc)[:500]}"
                     _tambah_transkrip(debat_id, {
                         "nama": nama, "provider_model": participant, "ronde": round_no,
-                        "teks": error_text, "status": "gagal",
+                        "teks": error_text, "status": "gagal", "vote": "failed",
                     })
-                    pesan.append({"role": "assistant", "content": f"[{nama}, ronde {round_no}]: Model ini gagal merespons; peserta lain lanjutkan."})
-            if round_success == 0 and final_status != "dihentikan":
-                raise RuntimeError("Semua model gagal pada ronde ini. Debat dihentikan agar tidak berulang tanpa hasil.")
-            if round_success and final_status != "dihentikan":
-                _ubah_sesi(debat_id, progres=f"Ronde {round_no} selesai · menyimpan pengetahuan ke basis data...")
-                with DEBAT_LOCK:
-                    transcript = copy.deepcopy(DEBAT[debat_id]["transkrip"])
-                round_items = [item for item in transcript if item.get("ronde") == round_no and item.get("status") == "ok"]
-                round_summary = "\n\n".join(f"{item['nama']}: {item['teks']}" for item in round_items)
-                try:
-                    learned = belajar_dari_interaksi(
-                        f"Debat: {topik} (ronde {round_no})",
-                        round_summary,
-                        f"Debat multi-AI. Topik utama: {topik}. Ronde: {round_no}. Argumen peserta:\n{round_summary}",
-                    )
-                    if learned and learned.get("ok"):
-                        with DEBAT_LOCK:
-                            DEBAT[debat_id]["knowledge_count"] += 1
-                        _persist(debat_id)
-                except Exception:
-                    # Knowledge extraction is best-effort; the debate transcript remains durable.
-                    pass
+                    pesan.append({"role": "assistant", "content": f"[{nama}]: Agen ini gagal dan dieliminasi; lanjutkan tanpa menunggunya."})
+                    eliminated.append(participant)
+                    if participant in active_participants:
+                        active_participants.remove(participant)
             if final_status == "dihentikan":
+                break
+            if round_success == 0:
+                with DEBAT_LOCK:
+                    prior = [x for x in DEBAT[debat_id]["transkrip"] if x.get("status") == "ok"]
+                final_status = "parsial" if prior else "gagal"
+                _ubah_sesi(
+                    debat_id,
+                    error="Semua agen yang tersisa gagal pada putaran ini. Kesimpulan memakai jawaban terakhir yang berhasil." if prior else "Semua model gagal sebelum menghasilkan jawaban.",
+                    progres="Tidak ada respons baru. Menyusun kesimpulan dari jawaban terakhir yang berhasil.",
+                )
+                break
+
+            _ubah_sesi(debat_id, progres=f"Putaran {round_no} selesai · menyimpan temuan dan menilai konsensus...")
+            with DEBAT_LOCK:
+                transcript = copy.deepcopy(DEBAT[debat_id]["transkrip"])
+            round_items = [item for item in transcript if item.get("ronde") == round_no and item.get("status") == "ok"]
+            round_summary = "\n\n".join(f"{item['nama']}: {item['teks']}" for item in round_items)
+            try:
+                learned = belajar_dari_interaksi(
+                    f"AI Collaborator: {topik} (putaran {round_no})",
+                    round_summary,
+                    f"Kolaborasi multi-AI. Masalah: {topik}. Putaran: {round_no}. Analisis dan usulan:\n{round_summary}",
+                )
+                if learned and learned.get("ok"):
+                    with DEBAT_LOCK:
+                        DEBAT[debat_id]["knowledge_count"] += 1
+                    _persist(debat_id)
+            except Exception:
+                pass
+
+            if active_participants and len(round_votes) == len(active_participants) and all(
+                vote == "agree" for vote in round_votes.values()
+            ):
+                consensus_reached = True
+                final_status = "konsensus"
+                _ubah_sesi(debat_id, progres="Semua agen yang masih aktif menyatakan SETUJU. Memvalidasi kesimpulan akhir...")
+                break
+            if not active_participants:
+                final_status = "parsial"
+                _ubah_sesi(debat_id, error="Semua agen telah gugur; kesimpulan memakai jawaban valid terakhir.")
                 break
 
         if _stop_diminta(debat_id):
             final_status = "dihentikan"
-        _ubah_sesi(debat_id, progres="Menyusun sintesis akhir...")
+        _ubah_sesi(debat_id, progres="Moderator menyusun kesimpulan dan memeriksa bukti...")
         with DEBAT_LOCK:
             transcript = copy.deepcopy(DEBAT[debat_id]["transkrip"])
-        successful = [x for x in transcript if x.get("status") == "ok"]
-        if successful and final_status == "dihentikan":
+        successful = [x for x in transcript if x.get("status") == "ok" and x.get("teks")]
+        last_answer = successful[-1]["teks"] if successful else ""
+        if not successful:
             synthesis = (
-                "Debat dihentikan atas permintaan pengguna. Sintesis otomatis tidak dijalankan "
-                "agar tidak memulai permintaan model baru setelah tombol berhenti ditekan. "
-                "Seluruh argumen yang sudah selesai tersimpan pada transkrip."
+                "Tidak ada model yang berhasil memberikan jawaban. Tidak ada kesimpulan "
+                "yang dibuat-buat. Periksa konfigurasi provider, koneksi, API key, dan "
+                "ketersediaan model, lalu mulai sesi baru."
             )
-        elif successful:
-            synthesis_prompt = [
-                {"role": "system", "content": "Kamu moderator independen. Buat sintesis bahasa Indonesia yang adil, tidak mengarang fakta, menyebut kesepakatan, perbedaan, argumen terkuat, hal yang belum terbukti, dan pertanyaan lanjutan."},
-                {"role": "user", "content": f"Topik: {topik}\nTranskrip:\n" + "\n\n".join(
-                    f"[{x['nama']} ronde {x['ronde']}] {x['teks']}" for x in successful[-30:]
-                ) + "\n\nBuat sintesis akhir yang terstruktur."},
-            ]
-            try:
-                result = chat_llm(synthesis_prompt, otak=_pesan_otak(peserta[0]))
-                synthesis = str((result or {}).get("content") or "").strip()
-            except Exception as exc:
-                synthesis = f"Sintesis otomatis gagal ({exc}). Kesimpulan dapat ditinjau dari transkrip lengkap."
+            final_status = "gagal"
+        elif final_status == "dihentikan":
+            synthesis = (
+                "KESIMPULAN SEMENTARA — sesi dihentikan oleh pengguna.\n\n"
+                "Berikut jawaban terakhir yang berhasil; belum dinyatakan sebagai konsensus.\n\n"
+                + last_answer
+            )
         else:
-            synthesis = "Tidak ada argumen model yang berhasil diselesaikan."
-        if _stop_diminta(debat_id):
-            final_status = "dihentikan"
+            votes = [
+                f"{item['nama']}: {item.get('vote', 'unknown')}"
+                for item in successful if item.get("ronde") == round_no
+            ]
+            synthesis_prompt = [
+                {"role": "system", "content": (
+                    "Kamu moderator teknis independen. Buat keputusan akhir yang jujur, "
+                    "terstruktur, praktis, dan tidak mengarang. Pisahkan fakta, asumsi, "
+                    "risiko, dan hal yang belum diverifikasi. Jangan mengklaim semua setuju "
+                    "jika tidak ada bukti vote bulat. Jika ada konflik, pilih solusi dengan "
+                    "alasan terkuat dan jelaskan keberatan yang tersisa. Berikan langkah "
+                    "implementasi, pengujian, kriteria keberhasilan, dan fallback."
+                )},
+                {"role": "user", "content": (
+                    f"Masalah: {topik}\nKonsensus bulat tercapai: {'YA' if consensus_reached else 'TIDAK'}. "
+                    f"Agen aktif: {len(active_participants)}; agen gugur: {len(eliminated)}. "
+                    f"Vote putaran terakhir: {', '.join(votes) or 'tidak ada'}.\n\nTranskrip:\n"
+                    + "\n\n".join(
+                        f"[{x['nama']} putaran {x['ronde']} vote {x.get('vote', 'unknown')}] {x['teks']}"
+                        for x in successful[-40:]
+                    )
+                    + "\n\nBuat kesimpulan profesional. Jika belum bulat, nyatakan sebagai rekomendasi terbaik sementara."
+                )},
+            ]
+            synthesis = ""
+            tried = set()
+            for item in reversed(successful):
+                participant = item.get("provider_model")
+                if not participant or participant in tried:
+                    continue
+                tried.add(participant)
+                try:
+                    result = chat_llm(synthesis_prompt, otak=_pesan_otak(participant))
+                    synthesis = str((result or {}).get("content") or "").strip()
+                    if synthesis:
+                        break
+                except Exception:
+                    continue
+            if not synthesis:
+                synthesis = (
+                    "MODERATOR TIDAK TERSEDIA — kesimpulan diambil dari jawaban AI terakhir "
+                    "yang berhasil. Ini bukan verifikasi independen.\n\n" + last_answer
+                )
+            if target == "consensus" and not consensus_reached:
+                synthesis = (
+                    "BATAS PUTARAN TERCAPAI TANPA KESEPAKATAN BULAT. Ini adalah solusi terbaik "
+                    "berdasarkan argumen yang berhasil, bukan klaim bahwa semua AI setuju.\n\n"
+                    + synthesis
+                )
+                if final_status == "selesai":
+                    final_status = "parsial"
         _ubah_sesi(debat_id, sintesis=synthesis)
-        if synthesis and successful and final_status != "dihentikan":
+        if synthesis and successful:
             try:
                 learned = belajar_dari_interaksi(
-                    f"Kesimpulan debat: {topik}", synthesis,
+                    f"Kesimpulan AI Collaborator: {topik}", synthesis,
                     "\n".join(x["teks"] for x in successful[-30:])[:6000],
                 )
                 if learned and learned.get("ok"):
@@ -481,25 +686,37 @@ def _jalankan(debat_id):
                     _persist(debat_id)
             except Exception:
                 pass
-        if _stop_diminta(debat_id):
-            final_status = "dihentikan"
         _ubah_sesi(
             debat_id, status=final_status,
-            progres=("Debat dihentikan oleh pengguna." if final_status == "dihentikan"
-                     else f"Debat selesai setelah {round_no} ronde."),
+            progres=(
+                "Konsensus tercapai setelah " + str(round_no) + " putaran."
+                if consensus_reached else
+                "Sesi dihentikan. Kesimpulan sementara tersimpan."
+                if final_status == "dihentikan" else
+                "Semua model gagal. Jawaban terakhir yang berhasil dipertahankan."
+                if final_status in {"parsial", "gagal"} else
+                f"Kolaborasi selesai setelah {round_no} putaran."
+            ),
             stop_requested=(final_status == "dihentikan"),
         )
         archive_attempted = True
         _arsipkan(debat_id, final_status)
     except Exception as exc:
+        with DEBAT_LOCK:
+            transcript = copy.deepcopy(DEBAT.get(debat_id, {}).get("transkrip", []))
+        successful = [x for x in transcript if x.get("status") == "ok" and x.get("teks")]
+        fallback = (
+            "Kesimpulan pemulihan dari jawaban AI terakhir yang berhasil:\n\n" + successful[-1]["teks"]
+            if successful else "Tidak ada jawaban AI yang berhasil. Tidak dibuat kesimpulan fiktif."
+        )
         _ubah_sesi(
-            debat_id, status="gagal", error=str(exc),
-            progres="Debat gagal. Transkrip yang sudah tersimpan tetap tersedia.",
+            debat_id, status="parsial" if successful else "gagal",
+            sintesis=fallback, error=str(exc)[:1000],
+            progres="Terjadi kesalahan orkestrasi. Hasil terakhir yang valid dipertahankan.",
         )
         if not archive_attempted:
-            archive_attempted = True
             try:
-                _arsipkan(debat_id, "gagal")
+                _arsipkan(debat_id, "parsial" if successful else "gagal")
             except Exception:
                 pass
 
