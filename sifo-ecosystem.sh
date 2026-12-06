@@ -776,8 +776,10 @@ cmd_native_webui_diagnose() {
     run_as_user bash -lc '
       echo -n "Gateway: "
       timeout 6 hermes gateway status 2>&1 | tail -n 2
+      echo -n "Legacy dashboard: "
+      timeout 6 hermes dashboard --help 2>&1 | head -n 1
       echo -n "Webapp: "
-      timeout 6 hermes webapp --status 2>&1 | tail -n 2
+      timeout 6 hermes webapp --status 2>&1 | tail -n 4
       echo -n "webapp.enabled: "
       timeout 5 hermes config get webapp.enabled 2>&1 | tail -n 1
       echo -n "webapp.port: "
@@ -808,62 +810,19 @@ cmd_native_webui_diagnose() {
   else
     say "Log service tidak tersedia."
     return 0
-  fi | grep -Ei 'error|fail|traceback|exception|address already|permission|refused|not found|invalid|denied|bind' | tail -n 8 |
+  fi | grep -Ei 'error|fail|traceback|exception|address already|permission|refused|not found|invalid|denied|bind|session|token|auth' | tail -n 8 |
       sed -E 's/((token|api[_-]?key|password|secret)[=: ]+)[^ ,;]+/\1[REDACTED]/Ig; s/Bearer [A-Za-z0-9._~+\/-]+/Bearer [REDACTED]/g; s/sk-[A-Za-z0-9_-]{10,}/[REDACTED]/g' || say "Tidak ada pesan error yang cocok di 60 baris terakhir."
 
   local auth_env="$HERMES_HOME/.env"
   printf '[DASHBOARD AUTH SECRET] '
-  if run_as_user grep -Eq '^HERMES_DASHBOARD_BASIC_AUTH_SECRET=[^[:space:]]{32,}
-  cat <<'EOF'
-SIFO Ecosystem Manager
-  ./sifo-ecosystem.sh status
-  ./sifo-ecosystem.sh start
-  ./sifo-ecosystem.sh stop
-  ./sifo-ecosystem.sh webui-restart
-  ./sifo-ecosystem.sh native-webui-diagnose
-  ./sifo-ecosystem.sh native-webui-open
-  sudo ./sifo-ecosystem.sh bridge-fix
-  ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
-  ./sifo-ecosystem.sh install-menu
-  ./sifo-ecosystem.sh auto
-
-Perintah auto mendeteksi komponen existing dan menawarkan instalasi komponen yang hilang satu per satu.
-Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind 0.0.0.0 dan menggunakan autentikasi password bawaan OpenCode.
-EOF
-}
-case "${1:-status}" in
-  status) cmd_status ;;
-  start) cmd_start ;;
-  stop) cmd_stop ;;
-  webui-restart) cmd_webui_restart ;;
-  native-webui-diagnose) cmd_native_webui_diagnose ;;
-  native-webui-open) cmd_native_webui_open ;;
-  bridge-fix) bridge_fix ;;
-  install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
-  install-menu)
-    say "=== PILIH INSTALASI KOMPONEN ==="
-    say "Mau install komponen satu per satu?"
-    say "  1) YA"
-    say "  2) TIDAK"
-    printf 'Pilihan [1/2] (default 2): '
-    read -r menu_answer || menu_answer="2"
-    if [[ "$menu_answer" == "1" ]]; then
-      for c in agent webui gateway opencode; do offer_install "$c"; done
-    else
-      say "SKIP: seluruh komponen pendamping dilewati."
-    fi
-    ;;
-  auto) cmd_auto ;;
-  -h|--help|help) usage ;;
-  *) usage; exit 2 ;;
-esac
- "$auth_env" 2>/dev/null; then
+  if run_as_user grep -Eq '^HERMES_DASHBOARD_BASIC_AUTH_SECRET=[^[:space:]]{32,}$' "$auth_env" 2>/dev/null; then
     say "STABIL (nilai dirahasiakan)"
   else
     say "belum terdeteksi di ~/.hermes/.env"
   fi
   say "[WEBAPP BROWSER SESSION]"
-  say "Hermes Webapp terbaru memakai link satu-kali dari perintah 'hermes webapp'; bare URL dapat menampilkan instruksi sign-in."
+  say "Webapp baru memakai link satu-kali dari perintah 'hermes webapp'; URL mentah dapat menampilkan instruksi sign-in."
+  say "Untuk buka sesi lokal resmi: sifo-ecosystem native-webui-open"
   say "Selesai. Tidak ada service atau konfigurasi yang diubah."
 }
 
@@ -886,6 +845,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh stop
   ./sifo-ecosystem.sh webui-restart
   ./sifo-ecosystem.sh native-webui-diagnose
+  ./sifo-ecosystem.sh native-webui-open
   sudo ./sifo-ecosystem.sh bridge-fix
   ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
@@ -895,12 +855,13 @@ Perintah auto mendeteksi komponen existing dan menawarkan instalasi komponen yan
 Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind 0.0.0.0 dan menggunakan autentikasi password bawaan OpenCode.
 EOF
 }
-case "${1:-status}" in
+case "\${1:-status}" in
   status) cmd_status ;;
   start) cmd_start ;;
   stop) cmd_stop ;;
   webui-restart) cmd_webui_restart ;;
   native-webui-diagnose) cmd_native_webui_diagnose ;;
+  native-webui-open) cmd_native_webui_open ;;
   bridge-fix) bridge_fix ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
