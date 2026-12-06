@@ -233,7 +233,7 @@ restore_previously_active_optional_units() {
   local unit
   for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}"; do
     case "$unit" in
-      hermes-gateway.service|hermes-webui.service|hermes-lan-bridge.service)
+      hermes-gateway.service|hermes-lan-bridge.service)
         if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
           $SUDO systemctl start "$unit" || warning "Layanan existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active service %s could not be restored." "$unit"
         fi ;;
@@ -242,7 +242,7 @@ restore_previously_active_optional_units() {
   if [ -S "$USER_RUNTIME/bus" ]; then
     for unit in "${PREVIOUSLY_ACTIVE_USER_UNITS[@]}"; do
       case "$unit" in
-        hermes-gateway.service|hermes-webui.service)
+        hermes-gateway.service)
           if run_user_systemctl cat "$unit" >/dev/null 2>&1 && ! run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
             run_user_systemctl start "$unit" || warning "Layanan user existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active user service %s could not be restored." "$unit"
           fi ;;
