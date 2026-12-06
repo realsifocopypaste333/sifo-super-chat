@@ -31,6 +31,7 @@ class ProviderConfig:
     base_url: str
     api_key: str = ""
     timeout: float = 90.0
+    protocol: str = "auto"
 
     def __post_init__(self):
         if not isinstance(self.provider_id, str) or not self.provider_id or len(self.provider_id) > 80:
@@ -52,6 +53,8 @@ class ProviderConfig:
             raise ValueError("Timeout provider harus antara 0 dan 3600 detik.")
         if not isinstance(self.api_key, str) or len(self.api_key) > 10000:
             raise ValueError("API key provider tidak valid.")
+        if self.protocol not in {"auto", "ollama", "openai", "anthropic", "gemini"}:
+            raise ValueError("Protocol provider harus auto, ollama, openai, anthropic, atau gemini.")
 
     @classmethod
     def from_environment(cls) -> "ProviderConfig":
@@ -249,16 +252,14 @@ class ProviderRegistry:
         self.config = config or ProviderConfig.from_environment()
         if self.config.timeout <= 0:
             raise ValueError("Provider timeout must be positive.")
-        if self.config.provider_id == "ollama":
+        if self.config.provider_id == "ollama" or self.config.protocol == "ollama":
             self.adapter = OllamaAdapter(self.config)
-        elif self.config.provider_id in {"openai", "custom_openai"}:
-            self.adapter = OpenAICompatibleAdapter(self.config)
-        elif self.config.provider_id == "anthropic":
+        elif self.config.provider_id == "anthropic" or self.config.protocol == "anthropic":
             self.adapter = AnthropicAdapter(self.config)
-        elif self.config.provider_id == "gemini":
+        elif self.config.provider_id == "gemini" or self.config.protocol == "gemini":
             self.adapter = GeminiAdapter(self.config)
         else:
-            raise ValueError(f"Unsupported provider: {self.config.provider_id}")
+            self.adapter = OpenAICompatibleAdapter(self.config)
 
     def list_models(self) -> list[dict[str, Any]]:
         return self.adapter.list_models()
@@ -279,16 +280,16 @@ class ProviderRouter:
                 raise ValueError(f"Duplicate provider id: {config.provider_id}")
             if config.timeout <= 0:
                 raise ValueError("Provider timeout must be positive.")
-            if config.provider_id == "ollama":
+            if config.provider_id == "ollama" or config.protocol == "ollama":
                 adapter = OllamaAdapter(config)
-            elif config.provider_id == "anthropic":
+            elif config.provider_id == "anthropic" or config.protocol == "anthropic":
                 adapter = AnthropicAdapter(config)
-            elif config.provider_id == "gemini":
+            elif config.provider_id == "gemini" or config.protocol == "gemini":
                 adapter = GeminiAdapter(config)
-            elif config.provider_id in {"openai", "custom_openai"} or config.provider_id.startswith("custom_"):
-                adapter = OpenAICompatibleAdapter(config)
             else:
-                raise ValueError(f"Unsupported provider: {config.provider_id}")
+                # Any explicitly configured ID can represent a local or remote
+                # OpenAI-compatible server (LM Studio, vLLM, llama.cpp, LiteLLM, etc.).
+                adapter = OpenAICompatibleAdapter(config)
             self._adapters[config.provider_id] = adapter
 
     def providers(self) -> list[str]:
