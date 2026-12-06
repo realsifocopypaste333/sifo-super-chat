@@ -78,3 +78,5 @@ The Faster-Whisper Python package must be installed in the application environme
 ## Data migration policy
 
 Legacy inventory and backup are read-only/non-destructive. Run the inventory and create a verified backup before any import. There is no automatic importer and no old record is deleted or rewritten. Record ownership mapping, idempotent import, checksums, and rollback rehearsal must be approved and tested before enabling migration.
+
+For HTTPS behind the supplied Nginx reverse proxy, set `SIFO_NEXT_SECURE_COOKIES=1` in the protected environment file. Keep it `0` for direct local HTTP.
