@@ -1,3 +1,4 @@
+import os
 import tempfile
 import unittest
 from pathlib import Path
@@ -28,6 +29,22 @@ class WorkbenchTests(unittest.TestCase):
             self.work.write_file("alice", "../escape.txt", "bad")
         with self.assertRaises(LookupError):
             self.work.read_file("bob", "notes.md")
+
+    def test_file_vault_rejects_symlinks(self):
+        root = Path(self.tmp.name) / "data" / "files" / "alice"
+        root.mkdir(parents=True, exist_ok=True)
+        outside = Path(self.tmp.name) / "outside.txt"
+        outside.write_text("do not touch", encoding="utf-8")
+        link = root / "linked.txt"
+        try:
+            os.symlink(outside, link)
+        except (OSError, NotImplementedError):
+            self.skipTest("symlink creation unavailable")
+        with self.assertRaises(LookupError):
+            self.work.read_file("alice", "linked.txt")
+        with self.assertRaises(ValueError):
+            self.work.write_file("alice", "linked.txt", "overwrite attempt")
+        self.assertEqual(outside.read_text(encoding="utf-8"), "do not touch")
 
     def test_skill_round_trip(self):
         self.work.save_skill("Review Code", "Review helper", "Inspect correctness and tests.")
