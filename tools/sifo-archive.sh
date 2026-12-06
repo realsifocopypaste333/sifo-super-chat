@@ -6,7 +6,7 @@ usage() {
     '  bash tools/sifo-archive.sh create ARCHIVE.7z PATH [PATH ...]' \
     '  bash tools/sifo-archive.sh test ARCHIVE.7z' \
     '  bash tools/sifo-archive.sh list ARCHIVE.7z' \
-    '' 'Optional: SIFO_7Z_DICT=64m SIFO_7Z_THREADS=2 SIFO_7Z_SOLID=on' \
+    '' 'Optional: SIFO_7Z_DICT=16m SIFO_7Z_THREADS=1 SIFO_7Z_SOLID=off' \
     'Debian Testing: sudo apt install 7zip'
 }
 die() { printf 'ERROR: %s\n' "$*" >&2; exit 2; }
@@ -25,13 +25,13 @@ case "$ACTION" in
     [[ "$ARCHIVE" == *.7z ]] || die "Nama arsip harus berakhiran .7z"
     for path in "$@"; do [[ -e "$path" ]] || die "Sumber tidak ditemukan: $path"; done
     mkdir -p "$(dirname "$ARCHIVE")"
-    DICT="${SIFO_7Z_DICT:-64m}"
-    THREADS="${SIFO_7Z_THREADS:-2}"
-    SOLID="${SIFO_7Z_SOLID:-on}"
+    DICT="${SIFO_7Z_DICT:-16m}"
+    THREADS="${SIFO_7Z_THREADS:-1}"
+    SOLID="${SIFO_7Z_SOLID:-off}"
     [[ "$DICT" =~ ^[0-9]+[kKmMgG]?$ ]] || die "SIFO_7Z_DICT tidak valid"
     [[ "$THREADS" =~ ^[1-9][0-9]?$ ]] || die "SIFO_7Z_THREADS harus 1-99"
     [[ "$SOLID" == on || "$SOLID" == off ]] || die "SIFO_7Z_SOLID harus on/off"
-    "$SEVENZIP" a -t7z -m0=lzma2 -mx=9 "-md=$DICT" -mfb=273 \
+    "$SEVENZIP" a -t7z -m0=lzma2 -mx=5 "-md=$DICT" \
       "-ms=$SOLID" "-mmt=$THREADS" -- "$ARCHIVE" "$@"
     "$SEVENZIP" t -- "$ARCHIVE"
     printf '\nArchive verified: %s\n' "$ARCHIVE"
