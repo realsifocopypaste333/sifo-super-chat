@@ -38,7 +38,7 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 - Python source compilation.
 
 The GitHub Actions workflow runs these checks on pushes, pull requests, and
-manual dispatches. The inline UI JavaScript has also been syntax-checked separately after replacing Django template placeholders; that check is not currently part of CI. See the Actions tab for the commit-specific result.
+manual dispatches. The current frontend build workflow, when triggered by frontend changes, also validates the production Vite build. The inline UI JavaScript is syntax-checked in CI after replacing Django template placeholders. See the Actions tab for the commit-specific result.
 
 ## Runtime checks still required on Debian
 
