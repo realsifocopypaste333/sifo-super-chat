@@ -173,7 +173,40 @@ stop_if_active() {
     fi
   fi
 }
+PREVIOUSLY_ACTIVE_SYSTEM_UNITS=()
+PREVIOUSLY_ACTIVE_USER_UNITS=()
+remember_active_optional_units() {
+  local unit
+  for unit in hermes-lan-bridge.service hermes-gateway.service; do
+    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+      PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
+    fi
+  done
+  if [ -S "$USER_RUNTIME/bus" ]; then
+    for unit in hermes-gateway.service hermes-webui.service; do
+      if run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
+        PREVIOUSLY_ACTIVE_USER_UNITS+=("$unit")
+      fi
+    done
+  fi
+}
+restore_previously_active_optional_units() {
+  local unit
+  for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}"; do
+    if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+      $SUDO systemctl start "$unit" || warning "Layanan existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active service %s could not be restored." "$unit"
+    fi
+  done
+  if [ -S "$USER_RUNTIME/bus" ]; then
+    for unit in "${PREVIOUSLY_ACTIVE_USER_UNITS[@]}"; do
+      if run_user_systemctl cat "$unit" >/dev/null 2>&1 && ! run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
+        run_user_systemctl start "$unit" || warning "Layanan user existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active user service %s could not be restored." "$unit"
+      fi
+    done
+  fi
+}
 if command -v systemctl >/dev/null 2>&1; then
+  remember_active_optional_units
   info "Menonaktifkan sementara seluruh layanan SIFO dan runtime pendamping sebelum instalasi." "Stopping all SIFO and companion runtime services before installation."
   for unit in sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service ollama.service; do
     stop_if_active "$unit" system
@@ -868,7 +901,7 @@ if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
     info "User systemd bus belum tersedia; layanan user opsional dilewati." "User systemd bus is unavailable; optional user services are skipped."
   fi
 else
-  info "Mode manual: tidak menyalakan layanan opsional yang tidak kamu pilih." "Manual mode: optional services you did not select will not be started."
+  info "Mode manual: layanan baru yang tidak dipilih tidak dinyalakan otomatis." "Manual mode: new optional services you did not select will not be started."
 fi
 sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
@@ -910,6 +943,12 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
       warning "Sebagian pilihan manual gagal diproses. Pilihan komponen berikutnya tetap dapat dijalankan." "Some manual choices could not be processed. Other component choices remain available."
     fi
   fi
+fi
+# Manual mode restores only optional services that were already active before
+# installation. A skipped service stays in its previous state; new services
+# remain stopped unless the user explicitly selected them.
+if [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
+  restore_previously_active_optional_units
 fi
 
 # Remove the obsolete system-wide launcher created by older SIFO installers.
