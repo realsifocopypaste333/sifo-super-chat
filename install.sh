@@ -565,6 +565,7 @@ lines = env_path.read_text(encoding="utf-8").splitlines()
 managed = {
     "DJANGO_ALLOWED_HOSTS", "DJANGO_CSRF_TRUSTED_ORIGINS",
     "DJANGO_DEBUG", "DJANGO_SECRET_KEY", "SIFO_FORCE_OLLAMA_VULKAN",
+    "SIFO_DJANGO_BIND_HOST",
 }
 kept = [
     line for line in lines
@@ -582,6 +583,7 @@ kept.extend([
     "DJANGO_DEBUG=0",
     "DJANGO_SECRET_KEY=" + (values.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(64)),
     "SIFO_FORCE_OLLAMA_VULKAN=1",
+    "SIFO_DJANGO_BIND_HOST=0.0.0.0",
 ])
 env_path.write_text("\n".join(kept) + "\n", encoding="utf-8")
 print("Mode LAN aman untuk DHCP telah dikonfigurasi; tidak memerlukan IP/hostname tetap." if os.environ.get("SIFO_LANG") == "id" else "DHCP-safe LAN mode configured; no fixed IP/hostname required.")
@@ -598,10 +600,13 @@ import ipaddress, os
 ipaddress.ip_network(os.environ["SIFO_LAN_CIDR"], strict=False)
 PYCIDR
   if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
-    $SUDO ufw allow from "$LAN_CIDR" to any port 7779 proto tcp
-    success "Firewall UFW: port 7779 hanya diizinkan dari %s." "UFW firewall: port 7779 is allowed only from %s." "$LAN_CIDR"
+    LAN_TCP_PORTS=(7779 7780 11434 4000 8000 8787 8888 49374)
+    for lan_port in "${LAN_TCP_PORTS[@]}"; do
+      $SUDO ufw allow from "$LAN_CIDR" to any port "$lan_port" proto tcp
+    done
+    success "Firewall UFW: semua port layanan SIFO diizinkan hanya dari %s." "UFW firewall: all SIFO service ports are allowed only from %s." "$LAN_CIDR"
   else
-    warning "UFW tidak aktif. Jika diperlukan, terapkan aturan ini secara manual: ufw allow from %s to any port 7779 proto tcp" "UFW is not active. If needed, apply this rule manually: ufw allow from %s to any port 7779 proto tcp" "$LAN_CIDR"
+    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, 4000, 8000, 8787, 8888, dan 49374." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, 4000, 8000, 8787, 8888, and 49374."
   fi
 fi
 
@@ -753,7 +758,7 @@ User=$RUN_USER
 Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
-ExecStart=$DIR/venv/bin/litellm --config $DIR/deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
+ExecStart=$DIR/venv/bin/litellm --config $DIR/deploy/litellm_config.yaml --host 0.0.0.0 --port 4000
 Restart=on-failure
 RestartSec=5
 
@@ -779,6 +784,7 @@ Environment=NODE_ENV=production
 Environment=WEB_BIND_HOST=$WEB_BIND_HOST
 Environment=WEB_PORT=7779
 Environment=SIFO_DJANGO_PORT=7780
+Environment=SIFO_DJANGO_BIND_HOST=0.0.0.0
 ExecStartPre=$DIR/venv/bin/python3 $DIR/manage.py sifo_orchestrator recover
 ExecStart=/usr/bin/node $DIR/frontend/server.mjs
 Restart=on-failure
