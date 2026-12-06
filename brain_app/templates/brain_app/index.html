@@ -1957,10 +1957,7 @@ if(karaokeCanvasSource)karaokeCanvasObserver.observe(karaokeCanvasSource,{childL
 const karaokeCanvasStage=$('tts-karaoke-stage');
 if(karaokeCanvasStage&&'ResizeObserver'in window)new ResizeObserver(()=>requestAnimationFrame(drawKaraokeCanvas)).observe(karaokeCanvasStage);
 requestAnimationFrame(drawKaraokeCanvas);
-window.addEventListener('resize',()=>{
- const display=$('karaoke-display');
- if(display?.dataset.karaokeText)renderKaraokeLine(display,display.dataset.karaokeText,display.dataset.karaokeHighlight==='1');
-});
+window.addEventListener('resize',()=>requestAnimationFrame(drawKaraokeCanvas));
 function stopKaraokePlayback(resetDisplay=true){
  audioRequestId++;
  if(audioNow){audioNow.onended=null;audioNow.onerror=null;audioNow.pause();try{audioNow.currentTime=0}catch(e){}audioNow.removeAttribute('src');audioNow.load()}
