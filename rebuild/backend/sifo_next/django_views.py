@@ -17,6 +17,8 @@ from django.views.decorators.http import require_GET, require_POST
 from .collaborator import Collaborator
 from .providers import ProviderConfig, ProviderRouter
 from .storage import Store
+from .workbench import Workbench
+from . import model_matrix
 
 _lock = threading.RLock()
 _store = None
@@ -70,6 +72,180 @@ def _get_collaborator() -> Collaborator:
         if _collaborator is None or _collaborator.database != store.database:
             _collaborator = Collaborator(store.database, lambda model, messages: _get_router().chat(model, messages))
         return _collaborator
+
+
+def _get_workbench() -> Workbench:
+    store = _get_store()
+    return Workbench(store.database, _database_path().parent / "sifo-next-data")
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def model_matrix_summary(request):
+    return JsonResponse(model_matrix.summary())
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def model_matrix_pull(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        return JsonResponse({"ok": True, "pull": model_matrix.pull(data.get("model"))}, status=202)
+    except (ValueError, RuntimeError) as exc:
+        return _error(str(exc), 409)
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def model_matrix_delete(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        return JsonResponse({"ok": True, **model_matrix.delete(data.get("model"))})
+    except (ValueError, RuntimeError) as exc:
+        return _error(str(exc), 502)
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def model_matrix_show(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        return JsonResponse(model_matrix.show(data.get("model")))
+    except (ValueError, RuntimeError) as exc:
+        return _error(str(exc), 502)
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def knowledge_list(request):
+    return JsonResponse({"items": _get_workbench().list_knowledge(str(request.user.pk))})
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def knowledge_add(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        item_id = _get_workbench().add_knowledge(str(request.user.pk), data.get("title"),
+                                                 data.get("content"), data.get("tags", []))
+        return JsonResponse({"ok": True, "id": item_id}, status=201)
+    except (ValueError, TypeError) as exc:
+        return _error(str(exc))
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def knowledge_search(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    return JsonResponse({"results": _get_workbench().search_knowledge(
+        str(request.user.pk), str(data.get("query", "")), data.get("limit", 10))})
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def knowledge_delete(request, item_id):
+    if not _get_workbench().delete_knowledge(str(request.user.pk), item_id):
+        return _error("Pengetahuan tidak ditemukan.", 404)
+    return JsonResponse({"ok": True})
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def files_list(request):
+    return JsonResponse({"files": _get_workbench().list_files(str(request.user.pk))})
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def files_write(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        result = _get_workbench().write_file(str(request.user.pk), data.get("name"), data.get("content"))
+        return JsonResponse({"ok": True, **result}, status=201)
+    except ValueError as exc:
+        return _error(str(exc))
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def files_read(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        return JsonResponse({"name": data.get("name"),
+                             "content": _get_workbench().read_file(str(request.user.pk), data.get("name"))})
+    except (ValueError, LookupError) as exc:
+        return _error(str(exc), 404)
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def files_delete(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        _get_workbench().delete_file(str(request.user.pk), data.get("name"))
+        return JsonResponse({"ok": True})
+    except (ValueError, LookupError) as exc:
+        return _error(str(exc), 404)
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def skills_list(request):
+    return JsonResponse({"skills": _get_workbench().list_skills()})
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def skills_save(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        return JsonResponse({"ok": True, "skill": _get_workbench().save_skill(
+            data.get("name"), data.get("description", ""), data.get("prompt"))}, status=201)
+    except ValueError as exc:
+        return _error(str(exc))
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def skills_delete(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        _get_workbench().delete_skill(data.get("name"))
+        return JsonResponse({"ok": True})
+    except LookupError as exc:
+        return _error(str(exc), 404)
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def system_status(request):
+    return JsonResponse(_get_workbench().system_status())
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def voice_status(request):
+    return JsonResponse(_get_workbench().voice_status())
 
 
 def _error(message: str, status: int = 400):
