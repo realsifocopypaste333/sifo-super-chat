@@ -472,6 +472,11 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
  <div class="field"><label for="custom-ai-model-select">Pilih provider / model eksternal</label><select class="select" id="custom-ai-model-select"><option value="">Memuat model custom…</option></select></div>
  <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
 </div>
+<div class="card" style="margin-top:14px" id="custom-ai-profiles-card">
+  <div class="page-head" style="margin-bottom:10px"><div><h3 class="section-title">Custom AI API Key Manager</h3><p class="muted">Simpan banyak akun / API key, aktifkan salah satu profil saat diperlukan, atau hapus profil. API key tidak pernah ditampilkan kembali.</p></div><button class="btn" id="custom-ai-profiles-refresh" type="button">↻ Segarkan</button></div>
+  <div id="custom-ai-profiles-list" class="list"><div class="empty">Memuat profil API…</div></div>
+  <div id="custom-ai-profiles-status" class="status" role="status" aria-live="polite"></div>
+ </div>
 <div class="card" style="margin-top:14px" id="custom-provider-card">
  <h3 class="section-title">Hubungkan Custom AI otomatis</h3>
  <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
@@ -512,7 +517,7 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
  </div>
  <div id="openrouter-model-summary" class="muted" role="status" aria-live="polite">Untuk OpenRouter, deteksi akan mengambil katalog lengkap dan menandai model gratis berdasarkan data harga API.</div>
  <div id="openrouter-model-details" class="muted" style="font-size:12px;line-height:1.5"></div>
- <div class="actions"><button class="btn primary" id="custom-provider-save" type="button">Simpan Model Custom</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button></div>
+ <div class="actions"><button class="btn primary" id="custom-provider-save" type="button">Simpan Model Custom</button><button class="btn" id="custom-provider-profile-add" type="button">＋ Simpan sebagai profil API key</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button></div>
  </div>
  
  <div class="card" style="margin-top:14px"><h3 class="section-title">Panduan koneksi / Connection guide</h3><ol class="muted"><li>Hubungkan otomatis dengan API key, atau isi sendiri Nama layanan, Base URL, Model ID, dan API key.</li><li>Model ID boleh diketik langsung; tombol Deteksi daftar model hanya opsional.</li><li>Klik Simpan Model Custom, lalu pilih model di dropdown Custom AI pada toolbar chat.</li></ol><p class="muted">Catatan: langganan ChatGPT konsumen tidak otomatis memberi akses OpenAI API. / A consumer ChatGPT subscription does not automatically include OpenAI API access.</p></div>
@@ -567,7 +572,8 @@ if(sidebarResizer){
  sidebarResizer.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();const current=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'))||224;setSidebarWidth(current+(event.key==='ArrowRight'?16:-16))}});
 }
 const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Model Matrix','custom-models':'Custom AI Models',voice:'Voice Studio',settings:'Pengaturan'};
-function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));if(typeof applyLayout==='function')applyLayout(prefs.layouts?.['page-'+page]);document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='custom-models')loadCustomProvider();if(page==='debate')loadDebate();if(page==='voice'){loadVoiceStatus();loadPiperCatalog()}}
+function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));if(typeof applyLayout==='function')applyLayout(prefs.layouts?.['page-'+page]);document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='custom-models')loadCustomProvider();
+loadCustomProfiles();if(page==='debate')loadDebate();if(page==='voice'){loadVoiceStatus();loadPiperCatalog()}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
  $('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed));if(typeof prefs!=='undefined'){prefs.sidebar=collapsed?'collapsed':'expanded';persistPrefs();applyPrefs(prefs)}}});
 
@@ -1195,6 +1201,52 @@ $('custom-provider-auto-connect').onclick=async()=>{
  finally{button.disabled=false}
 };
 $('custom-provider-refresh').onclick=loadCustomProvider;
+async function loadCustomProfiles(){
+ const list=$('custom-ai-profiles-list');if(!list)return;
+ list.replaceChildren();
+ try{
+  const d=await(await api('/api/provider/profiles/')).json();
+  if(!Array.isArray(d.profiles)||!d.profiles.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Belum ada profil API key. Isi data endpoint di bawah, lalu klik Simpan sebagai profil API key.';list.append(empty);return}
+  d.profiles.forEach(profile=>{
+   const row=document.createElement('div');row.className='list-item custom-ai-profile-row';
+   const info=document.createElement('span');info.className='custom-ai-profile-info';
+   const title=document.createElement('strong');title.textContent=profile.label+(profile.active?' · AKTIF':'');
+   const detail=document.createElement('small');detail.textContent=profile.base_url+' · '+profile.model_total+' model · '+(profile.key_ada?'API key tersimpan':'tanpa key');
+   info.append(title,detail);
+   const actions=document.createElement('span');actions.className='custom-ai-profile-actions';
+   const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?'Aktif':'Aktifkan';activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
+   const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
+   actions.append(activate,remove);row.append(info,actions);list.append(row);
+  });
+ }catch(e){list.replaceChildren();const error=document.createElement('div');error.className='empty';error.textContent='Gagal memuat profil: '+e.message;list.append(error)}
+}
+$('custom-ai-profiles-refresh')?.addEventListener('click',loadCustomProfiles);
+$('custom-provider-profile-add')?.addEventListener('click',async()=>{
+ if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Hanya administrator yang dapat menyimpan API key.';return}
+ const button=$('custom-provider-profile-add');button.disabled=true;
+ $('custom-ai-profiles-status').textContent='Menyimpan profil secara aman di server…';
+ try{
+  const models=openRouterCatalogue.length?openRouterCatalogue.filter(m=>m.free).map(m=>m.id):[];
+  const d=await json('/api/provider/profiles/',{action:'add',label:$('custom-provider-label').value.trim(),base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value,model:$('custom-provider-model').value.trim(),models});
+  $('custom-provider-key').value='';
+  $('custom-ai-profiles-status').textContent='Profil '+d.label+' berhasil disimpan. Tekan Aktifkan untuk memakai API key ini.';
+  await loadCustomProfiles();
+ }catch(e){$('custom-ai-profiles-status').textContent='Gagal menyimpan profil: '+e.message}
+ finally{button.disabled=false}
+});
+$('custom-ai-profiles-list')?.addEventListener('click',async event=>{
+ const button=event.target.closest('button[data-profile-action]');if(!button)return;
+ if(!IS_STAFF)return;
+ const action=button.dataset.profileAction,profileId=button.dataset.profileId;
+ if(action==='delete'&&!window.confirm('Hapus profil API key ini secara permanen dari server?'))return;
+ button.disabled=true;
+ try{
+  const d=await json('/api/provider/profiles/',{action,profile_id:profileId});
+  $('custom-ai-profiles-status').textContent=action==='activate'?'Profil '+d.label+' aktif. Model-modelnya dimuat ke Custom AI.':'Profil API key berhasil dihapus.';
+  await loadCustomProfiles();
+  if(action==='activate'){await loadModels();await loadCustomProvider()}
+ }catch(e){$('custom-ai-profiles-status').textContent='Operasi manager gagal: '+e.message;button.disabled=false}
+});
 let openRouterCatalogue=[];
 function renderOpenRouterCatalogue(){
  const filter=$('openrouter-model-filter')?.value||'free';
