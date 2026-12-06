@@ -839,3 +839,46 @@ The repository has separate license boundaries; one license must not be applied 
 | Debian/system packages and external services / Paket Debian dan layanan eksternal | Their own licenses/terms / Lisensi dan ketentuan masing-masing | Integration does not relicense / Integrasi tidak mengubah lisensi |
 
 **EN — Important:** this dependency table is not yet a complete SBOM because Python dependency versions are ranges and a complete dependency lock/inventory is not present. See the verification checklist in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).\n\n**ID — Penting:** tabel dependensi ini belum merupakan SBOM lengkap karena versi dependensi Python masih berupa rentang dan inventaris/lockfile seluruh dependensi belum tersedia. Lihat checklist verifikasi pada [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
+
+
+## 28. Prompt Compressor & 7-Zip Ultra
+
+SIFO includes an offline-first prompt compressor that only processes older plain-text
+conversation turns. System instructions, the newest user message, tool results,
+tool schemas/calls, and structured messages remain intact. The default \`safe\` mode
+removes exact duplicate paragraphs only. If the optional compressor fails or its
+output looks unsafe, the safe/original text is used.
+
+Modes (set in the SIFO service environment):
+- \`SIFO_PROMPT_COMPRESSION=safe\` (default): lossless exact-paragraph deduplication.
+- \`SIFO_PROMPT_COMPRESSION=off\`: disable compression.
+- \`SIFO_PROMPT_COMPRESSION=llmlingua2\`: optionally use LLMLingua-2 only when
+  dependencies and model weights are already cached locally. The application
+  forces offline model loading and never downloads weights during chat. If the
+  model is missing or fails, safe mode is used. This backend runs on CPU and can
+  require substantial RAM.
+
+Optional dependencies are deliberately separate from the normal installer:
+\`pip install -r requirements-prompt-compression.txt\`. Prepare/cache
+\`microsoft/llmlingua-2-bert-base-multilingual-cased-meetingbank\` deliberately
+while online. PyTorch/Transformers can be large and are not installed by default,
+so the standard installer does not unexpectedly download gigabytes or alter the
+Ollama/Vulkan runtime. Validate quality on your own Indonesian and English prompts.
+Token counts reported by the compressor are estimates, not provider billing counts.
+
+### 7-Zip Ultra
+
+Debian Testing: \`sudo apt install 7zip\`. The helper
+\`tools/sifo-archive.sh\` creates LZMA2 / Ultra / solid \`.7z\` archives and tests
+the archive after creation. Example:
+
+\`\`\`bash
+bash tools/sifo-archive.sh create ~/sifo-backups/project.7z ~/project/sifo-super-chat
+bash tools/sifo-archive.sh test ~/sifo-backups/project.7z
+\`\`\`
+
+The default 64 MiB dictionary and two threads are deliberately more practical
+than blindly forcing a 256 MiB Ultra dictionary on every machine. Raise
+\`SIFO_7Z_DICT\` and \`SIFO_7Z_THREADS\` only with sufficient memory and CPU
+headroom. Solid mode improves ratios for similar text files but can slow updates.
+7-Zip compresses storage bytes; it does not itself reduce LLM API tokens.
