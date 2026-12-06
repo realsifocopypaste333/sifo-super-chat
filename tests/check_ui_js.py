@@ -95,7 +95,7 @@ tts_resize_contract = [
     "ttsEndTouch",
     'ttsSlider.addEventListener("input"',
     'ttsSlider.addEventListener("change"',
-    'tts-karaoke-canvas-panel-height-v1',
+    'sifo-tts-canvas-panel-height-v1',
 ]
 missing_tts_resize = [item for item in tts_resize_contract if item not in frontend_main]
 if missing_tts_resize:
