@@ -170,6 +170,7 @@ def get_db():
             conversation_id TEXT PRIMARY KEY,
             summary TEXT NOT NULL DEFAULT '',
             through_message_id INTEGER NOT NULL DEFAULT 0,
+            last_stats_json TEXT NOT NULL DEFAULT '{}',
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
         );
@@ -206,6 +207,11 @@ def get_db():
         CREATE INDEX IF NOT EXISTS idx_catatan_repo ON catatan(repo);
         CREATE INDEX IF NOT EXISTS idx_skill_runs_created ON skill_runs(created_at);
     """)
+
+    # Add compressor diagnostics to existing installations without dropping chat archives.
+    context_state_columns = {row[1] for row in db.execute("PRAGMA table_info(chat_context_state)").fetchall()}
+    if "last_stats_json" not in context_state_columns:
+        db.execute("ALTER TABLE chat_context_state ADD COLUMN last_stats_json TEXT NOT NULL DEFAULT '{}'")
 
     # Rebuild FTS if its row count drifted from the canonical notes table.
     notes_count = db.execute("SELECT COUNT(*) FROM catatan").fetchone()[0]
