@@ -64,19 +64,9 @@ def _json(path: str, payload: dict | None = None, method: str | None = None,
     return value
 
 
-def vulkan_probe():
-    executable = shutil.which("vulkaninfo")
-    if not executable:
-        return {"available": False, "reason": "vulkaninfo tidak ditemukan", "devices": []}
-    try:
-        result = subprocess.run([executable, "--summary"], capture_output=True, text=True,
-                                timeout=8, check=False)
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        return {"available": False, "reason": type(exc).__name__, "devices": []}
-    if result.returncode != 0:
-        return {"available": False, "reason": "vulkaninfo gagal", "devices": []}
-    text = result.stdout[:200000]
-    blocks = re.split(r"(?m)^\s*GPU\d+:\s*$", text)
+def _parse_vulkan_summary(text: str, source: str, captured_at=None):
+    text = text[:200000]
+    blocks = re.split(r"(?m)^\\s*GPU\\d+:\\s*$", text)
     if len(blocks) == 1 and "deviceName" in text:
         blocks = [text]
     keys = ("deviceName", "deviceType", "driverName", "driverInfo", "apiVersion")
@@ -84,15 +74,40 @@ def vulkan_probe():
     for block in blocks[1:] if len(blocks) > 1 else blocks:
         item = {}
         for key in keys:
-            match = re.search(r"(?m)^\s*" + key + r"\s*=\s*(.+?)\s*$", block)
+            match = re.search(r"(?m)^\\s*" + key + r"\\s*=\\s*(.+?)\\s*$", block)
             if match:
                 item[key] = match.group(1).strip().strip('"')
         if item.get("deviceName"):
             devices.append(item)
-    return {"available": bool(devices), "loader_verified": True,
-            "devices": devices,
-            "note": "Vulkan loader/device terdeteksi. Ini tidak membuktikan Ollama sedang memakai Vulkan."}
+    return {
+        "available": bool(devices), "loader_verified": bool(devices),
+        "devices": devices, "source": source, "captured_at": captured_at,
+        "note": "Vulkan loader/device terlihat. Ini tidak membuktikan Ollama sedang memakai backend Vulkan.",
+    }
 
+
+def vulkan_probe():
+    snapshot = Path(os.getenv("SIFO_NEXT_VULKAN_SUMMARY_FILE", "/var/lib/sifo-next/vulkan-summary.txt"))
+    try:
+        if snapshot.is_file():
+            stat = snapshot.stat()
+            return _parse_vulkan_summary(
+                snapshot.read_text(encoding="utf-8", errors="replace"),
+                "host-snapshot", int(stat.st_mtime),
+            )
+    except OSError:
+        pass
+    executable = shutil.which("vulkaninfo")
+    if not executable:
+        return {"available": False, "loader_verified": False, "reason": "vulkaninfo dan host snapshot tidak ditemukan", "devices": []}
+    try:
+        result = subprocess.run([executable, "--summary"], capture_output=True, text=True,
+                                timeout=8, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"available": False, "loader_verified": False, "reason": type(exc).__name__, "devices": []}
+    if result.returncode != 0:
+        return {"available": False, "loader_verified": False, "reason": "vulkaninfo gagal", "devices": []}
+    return _parse_vulkan_summary(result.stdout, "local-execution")
 
 def summary():
     try:
