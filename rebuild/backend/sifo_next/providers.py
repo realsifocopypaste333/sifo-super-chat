@@ -14,6 +14,14 @@ from typing import Any
 from urllib.parse import urlsplit
 
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+_PROVIDER_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 class ProviderError(RuntimeError):
     """Safe provider failure; never includes request headers or credential-bearing URLs."""
 
@@ -83,7 +91,7 @@ def _request_json(url: str, payload: dict[str, Any] | None = None, *,
         request_headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=body, headers=request_headers, method=method)
     try:
-        with urllib.request.urlopen(req, timeout=timeout) as response:
+        with _PROVIDER_OPENER.open(req, timeout=timeout) as response:
             raw = response.read()
     except urllib.error.HTTPError as exc:
         # Do not echo provider response bodies: they can contain sensitive request details.
