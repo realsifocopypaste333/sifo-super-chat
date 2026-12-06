@@ -590,7 +590,7 @@ def pulihkan_sqlite_dari_git_snapshot(snapshot_path=None):
     if snapshot_path is None:
         compressed = repo / "brain.sqlite3.7z"
         legacy = repo / "brain.sqlite3"
-        snapshot = compressed if compressed.is_file() else legacy
+        snapshot = compressed if compressed.is_file() or not legacy.is_file() else legacy
     else:
         snapshot = Path(snapshot_path).resolve()
     if not snapshot.is_file() and snapshot.suffix.lower() != ".7z":
