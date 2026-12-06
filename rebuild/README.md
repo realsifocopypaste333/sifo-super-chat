@@ -11,7 +11,7 @@ SIFO Next is being rebuilt in this directory on `rebuild/sifo-next-foundation`. 
 - Ollama Model Matrix endpoints for list, pull, show, delete, live download progress, and `/api/ps` VRAM reporting.
 - Vulkan loader/device probe via `vulkaninfo --summary`; it does not falsely claim that Ollama selected Vulkan.
 - Owner-scoped text Data Vault (2 MB) and binary uploads/downloads (20 MB), prompt-based Skills, read-only System Center, and optional local Piper TTS/Faster-Whisper STT.
-- Standalone authenticated Django project, API routes, login page, and a single offline JavaScript/CSS frontend.
+- Standalone authenticated Django API, Node.js gateway, login page, and a Babylon.js 8 frontend bundled for offline use.
 - Read-only legacy data inventory and verified SQLite/vault backup tools.
 - Separate Debian installer and systemd unit. No legacy service or data path is overwritten.
 
@@ -43,7 +43,7 @@ bash -n rebuild/tools/enable-ollama-vulkan.sh
 bash -n rebuild/tools/disable-ollama-vulkan.sh
 ```
 
-GitHub Actions runs the backend/API contract tests, validates the Node.js gateway and Podman YAML, and builds the offline Babylon bundle. The installer itself consumes committed assets without npm.
+GitHub Actions runs backend/API contract tests, validates the Node.js gateway and Podman YAML, builds the offline Babylon bundle, and smoke-tests login, session-gated assets, API proxy, and logout. The installer itself consumes committed assets without npm.
 
 ## Debian Testing isolated installation
 
