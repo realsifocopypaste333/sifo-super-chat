@@ -12,6 +12,7 @@ const state = {page:"chat",sidebar:true,theme:"dark",providers:[],selectedConver
 const $ = (s,root=document)=>root.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pretty = v => JSON.stringify(v,null,2);
+const modelId = model => model?.id || model?.name || model?.model || "";
 function csrf(){const m=document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);return m?decodeURIComponent(m[1]):"";}
 async function api(path, options={}) {
   const isFormData=typeof FormData!=="undefined"&&options.body instanceof FormData;
@@ -62,7 +63,7 @@ function renderPage(){
  return renderSettings();
 }
 function renderChat(){
- const options=state.providers.flatMap(p=>(p.models||[]).map(m=>({id:p.id+"::"+(m.name||m.id),label:p.id+" · "+(m.name||m.id)})));
+ const options=state.providers.flatMap(p=>(p.models||[]).map(m=>({id:p.id+"::"+modelId(m),label:p.id+" · "+(m.name||m.id)})));
  return pageHead("PRIVATE AI WORKSPACE","Neural Chat","Percakapan dengan model lokal atau provider API yang dikonfigurasi.")+
  `<section class="chat-workspace"><div class="chat-toolbar"><select id="chat-model">${options.map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("")}</select><select id="chat-skill"><option value="">Tanpa Skill</option>${state.skills.map(s=>`<option value="${esc(s.name)}" ${state.selectedSkill===s.name?"selected":""}>${esc(s.name)}</option>`).join("")}</select><button class="btn ghost" id="new-chat">＋ Percakapan baru</button><select id="history-select"><option value="">Riwayat percakapan</option></select></div>
  <div class="chat-stream" id="chat-stream">${state.messages.length?state.messages.map(m=>`<article class="msg ${m.role}"><div class="msg-avatar">${m.role==="user"?"YOU":"SIFO"}</div><div class="msg-body"><small>${m.role==="user"?"ANDA":"ASSISTANT"}</small><p>${esc(m.content)}</p></div></article>`).join(""):`<div class="welcome"><div class="orb">S</div><div class="kicker">SIFO NEURAL CORE</div><h2>Berpikir lebih jauh.<br><em>Bekerja bersama.</em></h2><p>Mulai percakapan dengan AI lokal maupun online.</p></div>`}</div>
@@ -70,7 +71,7 @@ function renderChat(){
  <div id="chat-error"></div>`;
 }
 function renderCollaborator(){
- const opts=state.providers.flatMap(p=>(p.models||[]).map(m=>({value:p.id+"::"+(m.name||m.id),label:p.id+" · "+(m.name||m.id)})));
+ const opts=state.providers.flatMap(p=>(p.models||[]).map(m=>({value:p.id+"::"+modelId(m),label:p.id+" · "+(m.name||m.id)})));
  return pageHead("MULTI-MODEL REASONING","AI Collaborator","Pilih beberapa model. Setiap peserta menyampaikan analisis secara bergiliran.")+
  `<div class="two-col"><section class="panel"><div class="panel-title"><h2>Konfigurasi diskusi</h2><span class="tag">2–8 AI</span></div><form id="collab-form" class="stack"><label>Masalah / topik<textarea name="topic" rows="4" required placeholder="Jelaskan masalah yang perlu dipecahkan…"></textarea></label><label>Peserta AI <span class="muted">Pilih minimal dua model</span></label><div class="model-checks">${opts.map(o=>`<label class="check-row"><input type="checkbox" name="participant" value="${esc(o.value)}"><span>${esc(o.label)}</span></label>`).join("")||"<p class=muted>Provider belum tersedia. Konfigurasikan provider terlebih dahulu.</p>"}</div><label>Jumlah ronde<input name="rounds" type="number" min="1" max="10" value="2"></label><button class="btn primary" type="submit">Mulai kolaborasi ↗</button></form></section>
  <section class="panel"><div class="panel-title"><h2>Ruang diskusi</h2><span id="collab-state" class="tag">${state.collabStatus?.status||"IDLE"}</span></div><div class="control-row"><button class="btn ghost" id="collab-pause" ${!state.collabId?"disabled":""}>Ⅱ Pause</button><button class="btn ghost" id="collab-resume" ${!state.collabId?"disabled":""}>▶ Resume</button><button class="btn danger" id="collab-stop" ${!state.collabId?"disabled":""}>■ Stop</button></div><div id="collab-output" class="discussion"><p class="muted">Hasil diskusi akan muncul di sini setelah sesi dimulai.</p></div></section></div>
@@ -174,7 +175,7 @@ function bind(){
   try{await post("/provider-profiles/save/",values);form.reset();form.elements.provider_id.readOnly=false;form.elements.timeout.value="30";form.elements.enabled.checked=true;form.elements.api_key.placeholder="Kosongkan saat edit untuk mempertahankan key";form.querySelector("button[type=submit]").textContent="Simpan profil terenkripsi";await loadProviders();await loadProviderPanel();notify("Profil provider tersimpan terenkripsi.");}
   catch(error){notify(error.message,"error");}
  });
- document.addEventListener("change",event=>{if(event.target?.id==="scene3d-toggle")setScene3d(event.target.checked);});
+
  $("#logout")?.addEventListener("click",async()=>{
   try{
    const response=await fetch("/accounts/logout/",{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":csrf(),"Accept":"text/html"}});
@@ -211,6 +212,7 @@ function bind(){
  $("#file-upload-form")?.addEventListener("submit",async e=>{e.preventDefault();const file=new FormData(e.currentTarget).get("file");if(!file||!file.size)return notify("Pilih file.","error");const payload=new FormData();payload.append("file",file);try{await api("/files/upload/",{method:"POST",body:payload});e.currentTarget.reset();loadFiles();notify("File berhasil diunggah.");}catch(err){notify(err.message,"error");}});
 }
 function bindDelegated(){
+ document.addEventListener("change",event=>{if(event.target?.id==="scene3d-toggle")setScene3d(event.target.checked);});
  document.addEventListener("click",async event=>{
   const button=event.target.closest?.("button");
   if(!button)return;
