@@ -103,7 +103,7 @@
 
 
 /* Header identity redesign: compact SIFO mark, no wide NEURAL wordmark. */
-.topbar{height:58px!important;min-height:58px!important;padding:0 14px!important;gap:12px!important}
+.topbar{padding:0 14px!important;gap:12px!important}
 .brand{display:flex!important;align-items:center!important;gap:7px!important;min-width:0!important;width:auto!important;flex:0 0 auto!important}
 .brand-logo{width:29px!important;height:29px!important;flex:0 0 29px!important;border-radius:8px!important;font-size:18px!important;transform:none!important}
 .brand-wordmark{display:flex!important;align-items:center!important;gap:5px!important;white-space:nowrap!important;min-width:0!important}
@@ -113,7 +113,7 @@
 .top-center{margin-left:auto!important;margin-right:auto!important}
 .footer{display:none!important}
 @media(max-width:720px){
-  .topbar{height:52px!important;min-height:52px!important;padding:0 8px!important;gap:7px!important}
+  .topbar{padding:0 8px!important;gap:7px!important}
   .brand{gap:5px!important}
   .brand-logo{width:25px!important;height:25px!important;flex-basis:25px!important;font-size:16px!important}
   .brand-wordmark strong{font-size:13px!important;letter-spacing:.7px!important}
