@@ -179,7 +179,7 @@ PREVIOUSLY_ACTIVE_SYSTEM_LITELLM=0
 PREVIOUSLY_ACTIVE_USER_LITELLM=0
 remember_active_optional_units() {
   local unit
-  for unit in hermes-lan-bridge.service hermes-gateway.service; do
+  for unit in hermes-lan-bridge.service hermes-gateway.service hermes-webui.service; do
     if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
       PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
     fi
@@ -935,33 +935,18 @@ else
 fi
 $SUDO systemctl restart sifo-super-chat.service
 
-# LiteLLM is a required core dependency and was enabled above in every mode.
-# Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
-# In manual mode, only optional components explicitly selected by the user may start.
+# Optional companions are started only by their explicit install/repair action.
+# Existing units are restored to their exact prior state below. Inactive or
+# failed external units are never blindly enabled or restarted.
 if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-  # The LAN Bridge is an externally supplied service, not installed/configured
-  # by this repository. It exposes a LAN-facing endpoint and must not be
-  # enabled blindly. An instance active before installation is restored below.
   if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-    info "Hermes LAN Bridge external terdeteksi; tidak dinyalakan paksa. Status dan log akan diperiksa di audit akhir." "External Hermes LAN Bridge detected; it will not be forced on. Its status and logs will be inspected in the final audit."
+    info "Hermes LAN Bridge external terdeteksi; tidak di-enable/start otomatis. Unit akan diaudit tanpa mengubah konfigurasi." "External Hermes LAN Bridge detected; it will not be enabled/started automatically. Its unit will be audited without changing its configuration."
   else
     info "Hermes LAN Bridge tidak terpasang; dilewati." "Hermes LAN Bridge is not installed; skipped."
   fi
-  if [ -S "$USER_RUNTIME/bus" ]; then
-    for optional_user_unit in hermes-gateway.service hermes-webui.service; do
-      if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
-        run_user_systemctl enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
-      else
-        info "Layanan user %s tidak ditemukan; dilewati." "User service %s not found; skipped."
-      fi
-    done
-  else
-    info "User systemd bus belum tersedia; layanan user opsional dilewati." "User systemd bus is unavailable; optional user services are skipped."
-  fi
 else
-  info "Mode manual: layanan baru yang tidak dipilih tidak dinyalakan otomatis." "Manual mode: new optional services you did not select will not be started."
+  info "Mode manual: hanya layanan pendamping yang dipilih secara eksplisit yang akan dijalankan." "Manual mode: only explicitly selected companion services will be started."
 fi
-sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
 if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
   error "Web UI belum merespons. Periksa log dengan: %s" "The web interface is not responding. Inspect logs with: %s" "$SUDO journalctl -u sifo-super-chat -n 100 --no-pager"
@@ -1006,6 +991,46 @@ fi
 # mode. A unit that was failed/inactive before installation is not started just
 # because its unit file exists; a previously active one is restored.
 restore_previously_active_optional_units
+
+report_systemd_unit() {
+  local unit="$1" state enabled fragment
+  $SUDO systemctl cat "$unit" >/dev/null 2>&1 || return 0
+  state="$($SUDO systemctl is-active "$unit" 2>/dev/null || true)"
+  enabled="$($SUDO systemctl is-enabled "$unit" 2>/dev/null || true)"
+  fragment="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
+  info "systemd system: %s | state=%s | enabled=%s | file=%s" "systemd system: %s | state=%s | enabled=%s | file=%s" "$unit" "${state:-unknown}" "${enabled:-unknown}" "${fragment:-unknown}"
+  if [ "$state" = "failed" ]; then
+    warning "Unit %s berstatus FAILED. Tidak di-reset agar penyebabnya tidak tertutup." "Unit %s is FAILED. It was not reset so the cause remains visible." "$unit"
+    info "Diagnosis: sudo systemctl status %s --no-pager" "Diagnosis: sudo systemctl status %s --no-pager" "$unit"
+    info "Log: sudo journalctl -u %s -b -n 100 --no-pager" "Log: sudo journalctl -u %s -b -n 100 --no-pager" "$unit"
+    $SUDO systemctl show "$unit" -p Result -p ExecMainCode -p ExecMainStatus -p ExecStart 2>/dev/null || true
+  fi
+  if command -v systemd-analyze >/dev/null 2>&1; then
+    if ! $SUDO systemd-analyze verify "$unit" >/dev/null 2>&1; then
+      warning "Validasi systemd-analyze mendeteksi masalah pada unit %s." "systemd-analyze detected an issue in unit %s." "$unit"
+      $SUDO systemd-analyze verify "$unit" 2>&1 | tail -n 30 || true
+    fi
+  fi
+}
+report_user_systemd_unit() {
+  local unit="$1" state enabled
+  [ -S "$USER_RUNTIME/bus" ] || return 0
+  run_user_systemctl cat "$unit" >/dev/null 2>&1 || return 0
+  state="$(run_user_systemctl is-active "$unit" 2>/dev/null || true)"
+  enabled="$(run_user_systemctl is-enabled "$unit" 2>/dev/null || true)"
+  info "systemd user: %s | state=%s | enabled=%s" "systemd user: %s | state=%s | enabled=%s" "$unit" "${state:-unknown}" "${enabled:-unknown}"
+  if [ "$state" = "failed" ]; then
+    warning "Unit user %s berstatus FAILED; konfigurasi tidak diubah." "User unit %s is FAILED; its configuration was not changed." "$unit"
+    info "Diagnosis: systemctl --user status %s --no-pager" "Diagnosis: systemctl --user status %s --no-pager" "$unit"
+    info "Log: journalctl --user -u %s -b -n 100 --no-pager" "Log: journalctl --user -u %s -b -n 100 --no-pager" "$unit"
+  fi
+}
+for audited_unit in ollama.service sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service; do
+  report_systemd_unit "$audited_unit"
+done
+for audited_user_unit in litellm.service hermes-gateway.service hermes-webui.service; do
+  report_user_systemd_unit "$audited_user_unit"
+done
 
 # Remove the obsolete system-wide launcher created by older SIFO installers.
 LEGACY_DESKTOP="/usr/share/applications/sifo-super-chat.desktop"
