@@ -1,5 +1,10 @@
-from unittest.mock import Mock, patch
+import os
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core_project.settings")
 
+import django
+django.setup()
+
+from unittest.mock import Mock, patch
 from django.test import SimpleTestCase
 
 from brain_app import providers
