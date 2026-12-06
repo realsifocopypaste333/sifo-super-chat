@@ -470,38 +470,7 @@ body{position:relative}
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <section class="tts-karaoke-panel subtitle-panel" id="subtitle-panel" aria-label="Karaoke TTS Control Deck">
-  <div class="tts-karaoke-dragbar" id="tts-karaoke-dragbar" role="separator" aria-orientation="horizontal" aria-label="Pindahkan jendela Karaoke TTS" aria-valuemin="220" aria-valuemax="640" aria-valuenow="270" tabindex="0" title="Tarik untuk memindahkan jendela; tarik sisi atau sudut untuk mengubah ukuran">
-   <span class="tts-karaoke-grip" aria-hidden="true"></span><span class="tts-karaoke-drag-label">MOVE WINDOW · RESIZE EDGES</span>
-  </div>
-  <header class="tts-karaoke-header">
-   <div class="tts-karaoke-brand"><span class="tts-karaoke-icon" aria-hidden="true">♫</span><div><strong>KARAOKE TTS</strong><small>Menampilkan frasa yang sedang diucapkan saja</small></div></div>
-   <div class="tts-karaoke-header-tools">
-    <label class="tts-size-control" for="tts-panel-height"><span>UKURAN PANEL</span><input id="tts-panel-height" type="range" min="220" max="640" step="10" value="270" aria-label="Atur tinggi panel TTS"></label>
-    <span class="tts-karaoke-status" id="subtitle-live-state">READY</span>
-   </div>
-  </header>
-  <div class="tts-karaoke-stage" id="tts-karaoke-stage">
-   <canvas id="tts-karaoke-canvas" aria-label="Tampilan teks karaoke yang sedang dibacakan"></canvas>
-   <div class="tts-karaoke-source" id="karaoke-display" aria-live="polite" aria-atomic="true"><span class="karaoke-placeholder">Tekan Dengarkan untuk memulai karaoke TTS.</span></div>
-  </div>
-  <div class="tts-karaoke-footer">
-   <div class="tts-karaoke-next"><span>NEXT PHRASE</span><div id="karaoke-next-line" aria-live="off">Menunggu teks berikutnya…</div></div>
-   <div class="tts-karaoke-progress" aria-hidden="true"><span id="karaoke-progress-fill"></span></div>
-  </div>
-  <input id="subtitle-text" type="hidden" value="">
-  <div class="tts-karaoke-controls audio-controls">
-   <div class="tts-transport">
-    <button class="btn primary" id="audio-play" type="button" disabled>♫ PLAY</button>
-    <button class="btn" id="audio-pause" type="button" disabled>Ⅱ PAUSE</button>
-    <button class="btn" id="audio-stop" type="button" disabled>■ STOP</button>
-   </div>
-   <label class="tts-control-range" for="audio-seek"><span>POSITION</span><input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label>
-   <label class="tts-control-range tts-volume-control" for="audio-volume"><span>VOLUME</span><input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1" aria-label="Volume audio"></label>
-   <label class="tts-control-select" for="voice-speed"><span>SPEED</span><select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label>
-   <span class="audio-time tts-audio-time" id="audio-time">00:00 / 00:00</span>
-  </div>
- </section>
+ <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
 
 </div></section>
 <section class="page" id="page-overview">
@@ -977,7 +946,6 @@ applyLayout(prefs.layouts?.['page-chat']);
  const toolbar=root?.querySelector('.chat-toolbar'),usage=root?.querySelector('.usage-strip');
  if(root&&toolbar&&usage&&stream&&composer&&subtitle)root.append(toolbar,usage,stream,composer,subtitle);
 })();
-
 $('layout-edit-toggle').addEventListener('click',()=>activateLayoutEditor(!document.body.classList.contains('layout-editing')));
 document.addEventListener('dragstart',e=>{
  const el=e.target.closest('[data-layout-item]');
@@ -1832,105 +1800,6 @@ function setAudioControls(a){
  $('audio-pause').disabled=a.paused;
  $('audio-stop').disabled=false;
 }
-function drawKaraokeCanvas(){
- const canvas=$('tts-karaoke-canvas'),source=$('karaoke-display');
- if(!canvas||!source)return;
- const rect=canvas.getBoundingClientRect(),width=rect.width,height=rect.height;
- if(width<2||height<2)return;
- const dpr=Math.max(1,Math.min(2,window.devicePixelRatio||1));
- const pixelWidth=Math.max(1,Math.round(width*dpr)),pixelHeight=Math.max(1,Math.round(height*dpr));
- if(canvas.width!==pixelWidth||canvas.height!==pixelHeight){canvas.width=pixelWidth;canvas.height=pixelHeight}
- const ctx=canvas.getContext('2d');if(!ctx)return;
- ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,width,height);
- const rootStyle=getComputedStyle(document.documentElement);
- const accent=rootStyle.getPropertyValue('--accent').trim()||'#22d3ee';
- const textColor=rootStyle.getPropertyValue('--text').trim()||'#eafaff';
- const muted=rootStyle.getPropertyValue('--muted').trim()||'#91a6bd';
- const surface=rootStyle.getPropertyValue('--surface-2').trim()||'#0c1729';
- const radius=14;
- const rounded=(x,y,w,h,r)=>{
-  ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);
-  ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath();
- };
- const bg=ctx.createLinearGradient(0,0,width,height);
- bg.addColorStop(0,'#071322');bg.addColorStop(.55,surface);bg.addColorStop(1,'#090f1e');
- rounded(1,1,width-2,height-2,radius);ctx.fillStyle=bg;ctx.fill();
- const glow=ctx.createRadialGradient(width*.5,height*.5,4,width*.5,height*.5,Math.max(width,height)*.65);
- glow.addColorStop(0,'#16344b55');glow.addColorStop(1,'#07101b00');
- rounded(1,1,width-2,height-2,radius);ctx.fillStyle=glow;ctx.fill();
- ctx.strokeStyle=accent+'88';ctx.lineWidth=1;rounded(1,1,width-2,height-2,radius);ctx.stroke();
- ctx.fillStyle=accent;ctx.font='800 9px ui-sans-serif,system-ui,sans-serif';ctx.textAlign='left';ctx.textBaseline='middle';
- ctx.fillText('NOW PLAYING',18,17);
- ctx.fillStyle=muted;ctx.textAlign='right';ctx.font='700 8px ui-sans-serif,system-ui,sans-serif';
- ctx.fillText('SIFO  ·  KARAOKE ENGINE',width-18,17);
-
- const line=source.querySelector('.karaoke-line');
- const fullText=String(line?.textContent||source.dataset.karaokeText||source.textContent||'').replace(/\s+/g,' ').trim();
- let words=[],activeIndex=-1,allActive=false;
- if(line){
-  const wordNodes=[...line.querySelectorAll('.karaoke-word,mark')];
-  if(wordNodes.length>1){
-   words=wordNodes.map(node=>node.textContent.trim()).filter(Boolean);
-   activeIndex=wordNodes.findIndex(node=>node.tagName==='MARK');
-  }else if(wordNodes.length===1&&wordNodes[0].tagName==='MARK'){
-   const markText=wordNodes[0].textContent.trim();
-   if(markText===fullText)allActive=true;
-   else{words=fullText.split(/\s+/).filter(Boolean);activeIndex=words.findIndex(word=>word===markText)}
-  }
- }
- if(!words.length)words=fullText?fullText.split(/\s+/).filter(Boolean):[];
- if(source.querySelector('.karaoke-placeholder')||!words.length){
-  const placeholder=source.textContent.trim()||'Tekan PLAY untuk memulai karaoke TTS';
-  ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=muted;
-  ctx.font='600 15px ui-sans-serif,system-ui,sans-serif';
-  ctx.fillText(placeholder,width/2,height/2,Math.max(80,width-48));
-  return;
- }
- const family='ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif';
- const display=canvas;
- const maxTextWidth=Math.max(80,display.clientWidth-30);
- let fontSize=Math.max(16,Math.min(34,height*.34));
- let lines=[];
- const buildLines=()=>{
-  ctx.font='750 '+fontSize+'px '+family;
-  const gap=ctx.measureText(' ').width;
-  const output=[{items:[],width:0}];
-  words.forEach((word,index)=>{
-   const wordWidth=ctx.measureText(word).width;
-   let current=output[output.length-1];
-   const required=current.width+(current.items.length?gap:0)+wordWidth;
-   if(current.items.length&&required>maxTextWidth){output.push({items:[],width:0});current=output[output.length-1]}
-   current.items.push({word,index,width:wordWidth,active:allActive||index===activeIndex});
-   current.width+= (current.items.length>1?gap:0)+wordWidth;
-  });
-  return output;
- };
- lines=buildLines();
- while((lines.length>3||lines.length*fontSize*1.45>Math.max(42,height-52))&&fontSize>16){
-  fontSize-=1;lines=buildLines();
- }
- const lineHeight=fontSize*1.42;
- const usableTop=35,usableHeight=Math.max(34,height-usableTop-8);
- const firstY=usableTop+(usableHeight-(lines.length-1)*lineHeight)/2;
- ctx.font='750 '+fontSize+'px '+family;ctx.textBaseline='middle';ctx.textAlign='left';
- lines.forEach((row,lineIndex)=>{
-  let x=(width-row.width)/2;
-  const y=firstY+lineIndex*lineHeight;
-  row.items.forEach(item=>{
-   if(item.active){
-    const padX=Math.max(5,fontSize*.25),padY=Math.max(3,fontSize*.13);
-    rounded(x-padX,y-fontSize*.52-padY,item.width+padX*2,fontSize+padY*2,7);
-    ctx.fillStyle=accent;ctx.shadowColor=accent;ctx.shadowBlur=15;ctx.fill();ctx.shadowBlur=0;
-    ctx.fillStyle='#06111c';
-   }else{
-    ctx.fillStyle=textColor;
-   }
-   ctx.font=(item.active?'850 ':'750 ')+fontSize+'px '+family;
-   ctx.fillText(item.word,x,y,Math.max(20,maxTextWidth));
-   x+=item.width+ctx.measureText(' ').width;
-  });
- });
-}
 function renderKaraokeLine(display,text,highlight=false){
  const clean=String(text||'').replace(/\s+/g,' ').trim();
  display.replaceChildren();
@@ -1940,9 +1809,18 @@ function renderKaraokeLine(display,text,highlight=false){
  const line=document.createElement('span');line.className='karaoke-line';
  if(highlight){const mark=document.createElement('mark');mark.textContent=shown;line.append(mark)}else line.textContent=shown;
  display.append(line);
- requestAnimationFrame(drawKaraokeCanvas);
-
-
+ const fit=()=>{
+  if(!line.isConnected)return;
+  const available=Math.max(24,display.clientWidth-30),base=22;
+  line.style.fontSize=base+'px';line.style.transform='none';
+  const natural=line.getBoundingClientRect().width;
+  if(natural>available&&natural>0){
+   line.style.fontSize=Math.max(10,base*(available/natural))+'px';
+   const remaining=line.getBoundingClientRect().width;
+   if(remaining>available&&remaining>0)line.style.transform='scaleX('+Math.max(.35,available/remaining)+')';
+  }
+ };
+ requestAnimationFrame(fit);
 }
 function renderKaraokeWords(display,words,activeIndex){
  const line=document.createElement('span');line.className='karaoke-line';
@@ -1952,167 +1830,19 @@ function renderKaraokeWords(display,words,activeIndex){
   else{const span=document.createElement('span');span.className='karaoke-word';span.textContent=word;line.append(span)}
  });
  display.replaceChildren(line);display.dataset.karaokeText=words.join(' ');display.dataset.karaokeHighlight='1';
- requestAnimationFrame(drawKaraokeCanvas);
+ const fit=()=>{
+  if(!line.isConnected)return;
+  const available=Math.max(24,display.clientWidth-30),base=22;
+  line.style.fontSize=base+'px';line.style.transform='none';
+  const natural=line.getBoundingClientRect().width;
+  if(natural>available&&natural>0)line.style.fontSize=Math.max(10,base*(available/natural))+'px';
+ };
+ requestAnimationFrame(fit);
 }
-const karaokeCanvasObserver=new MutationObserver(()=>requestAnimationFrame(drawKaraokeCanvas));
-const karaokeCanvasSource=$('karaoke-display');
-if(karaokeCanvasSource)karaokeCanvasObserver.observe(karaokeCanvasSource,{childList:true,subtree:true,characterData:true});
-const karaokeCanvasStage=$('tts-karaoke-stage');
-if(karaokeCanvasStage&&'ResizeObserver'in window)new ResizeObserver(()=>requestAnimationFrame(drawKaraokeCanvas)).observe(karaokeCanvasStage);
-requestAnimationFrame(drawKaraokeCanvas);
-/* Floating TTS overlay window: move by its title grip; resize from every edge and corner. */
-(function installFloatingKaraokeCanvas(){
- const panel=$('subtitle-panel');
- const moveBar=$('tts-karaoke-dragbar');
- const title=$('subtitle-panel')?.querySelector('.tts-karaoke-header');
- const slider=$('tts-panel-height');
- const host=panel?.parentElement;
- if(!panel||!moveBar||!title||!slider||!host||panel.dataset.floatingCanvas==='v1')return;
- panel.dataset.floatingCanvas='v1';
- const STORAGE_KEY='sifo-floating-karaoke-canvas-v1';
- const MIN_WIDTH=260,MIN_HEIGHT=220;
- const directions=['n','s','e','w','ne','nw','se','sw'];
- const resizeHandles=new Map();
- directions.forEach(direction=>{
-  const handle=document.createElement('div');
-  handle.className='tts-window-resize '+direction;
-  handle.dataset.ttsResize=direction;
-  handle.setAttribute('role','separator');
-  handle.setAttribute('aria-label','Resize TTS window '+direction);
-  handle.setAttribute('aria-orientation',direction==='e'||direction==='w'?'vertical':'horizontal');
-  handle.tabIndex=0;
-  panel.append(handle);
-  resizeHandles.set(direction,handle);
- });
- const hostSize=()=>({width:Math.max(1,host.clientWidth),height:Math.max(1,host.clientHeight)});
- const limits=()=>{
-  const size=hostSize();
-  return {minWidth:Math.min(MIN_WIDTH,size.width),minHeight:Math.min(MIN_HEIGHT,size.height),maxWidth:size.width,maxHeight:size.height};
- };
- const current=()=>{
-  const box=panel.getBoundingClientRect(),parent=host.getBoundingClientRect();
-  return {
-   left:parseFloat(panel.style.left)||box.left-parent.left,
-   top:parseFloat(panel.style.top)||box.top-parent.top,
-   width:parseFloat(panel.style.width)||box.width,
-   height:parseFloat(panel.style.height)||box.height
-  };
- };
- const clamp=(value,min,max)=>Math.max(min,Math.min(max,value));
- const save=box=>{
-  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(box))}catch(error){}
- };
- const applyBox=(next,persist=false)=>{
-  const lim=limits();
-  const width=clamp(Math.round(next.width),lim.minWidth,lim.maxWidth);
-  const height=clamp(Math.round(next.height),lim.minHeight,lim.maxHeight);
-  const left=clamp(Math.round(next.left),0,Math.max(0,hostSize().width-width));
-  const top=clamp(Math.round(next.top),0,Math.max(0,hostSize().height-height));
-  panel.style.setProperty('left',left+'px','important');
-  panel.style.setProperty('top',top+'px','important');
-  panel.style.setProperty('right','auto','important');
-  panel.style.setProperty('bottom','auto','important');
-  panel.style.setProperty('width',width+'px','important');
-  panel.style.setProperty('height',height+'px','important');
-  panel.style.setProperty('max-width',hostSize().width+'px','important');
-  panel.style.setProperty('max-height',hostSize().height+'px','important');
-  slider.max=String(lim.maxHeight);
-  slider.value=String(height);
-  moveBar.setAttribute('aria-valuenow',String(height));
-  if(persist)save({left,top,width,height});
-  requestAnimationFrame(drawKaraokeCanvas);
-  return {left,top,width,height};
- };
- const defaultBox=()=>{
-  const size=hostSize(),width=Math.min(600,size.width),height=Math.min(300,size.height);
-  return {left:Math.max(0,size.width-width-18),top:Math.max(0,size.height-height-18),width,height};
- };
- let initial=defaultBox();
- try{
-  const stored=JSON.parse(localStorage.getItem(STORAGE_KEY)||'null');
-  if(stored&&['left','top','width','height'].every(key=>Number.isFinite(Number(stored[key]))))initial=stored;
- }catch(error){}
- applyBox(initial,false);
- let drag=null;
- const startDrag=event=>{
-  if(event.button!==0||!event.isPrimary||drag)return;
-  const resizeTarget=event.target.closest('[data-tts-resize]');
-  const moveTarget=event.target.closest('.tts-karaoke-dragbar,.tts-karaoke-header');
-  if(!resizeTarget&&!moveTarget)return;
-  if(event.target.closest('button,input,select,textarea,a'))return;
-  const box=current();
-  drag={
-   pointerId:event.pointerId,
-   kind:resizeTarget?'resize':'move',
-   direction:resizeTarget?.dataset.ttsResize||'',
-   x:event.clientX,y:event.clientY,
-   box
-  };
-  panel.classList.add('is-interacting');
-  if(moveTarget)moveTarget.classList.add('is-dragging');
-  document.documentElement.classList.add('sifo-tts-resize-active');
-  event.preventDefault();
-  event.stopPropagation();
- };
- const moveDrag=event=>{
-  if(!drag||event.pointerId!==drag.pointerId)return;
-  const dx=event.clientX-drag.x,dy=event.clientY-drag.y,base=drag.box;
-  if(drag.kind==='move'){
-   applyBox({...base,left:base.left+dx,top:base.top+dy},false);
-   event.preventDefault();return;
-  }
-  const dir=drag.direction,lim=limits();
-  let left=base.left,top=base.top,width=base.width,height=base.height;
-  if(dir.includes('e'))width=clamp(base.width+dx,lim.minWidth,hostSize().width-base.left);
-  if(dir.includes('s'))height=clamp(base.height+dy,lim.minHeight,hostSize().height-base.top);
-  if(dir.includes('w')){
-   left=clamp(base.left+dx,0,base.left+base.width-lim.minWidth);
-   width=base.left+base.width-left;
-  }
-  if(dir.includes('n')){
-   top=clamp(base.top+dy,0,base.top+base.height-lim.minHeight);
-   height=base.top+base.height-top;
-  }
-  applyBox({left,top,width,height},false);
-  event.preventDefault();
- };
- const endDrag=event=>{
-  if(!drag||event.pointerId!==drag.pointerId)return;
-  applyBox(current(),true);
-  panel.classList.remove('is-interacting');
-  panel.querySelectorAll('.is-dragging').forEach(el=>el.classList.remove('is-dragging'));
-  document.documentElement.classList.remove('sifo-tts-resize-active');
-  drag=null;
- };
- panel.addEventListener('pointerdown',startDrag,true);
- window.addEventListener('pointermove',moveDrag,true);
- window.addEventListener('pointerup',endDrag,true);
- window.addEventListener('pointercancel',endDrag,true);
- slider.addEventListener('input',()=>applyBox({...current(),height:Number(slider.value)},false));
- slider.addEventListener('change',()=>applyBox(current(),true));
- resizeHandles.forEach((handle,direction)=>{
-  handle.addEventListener('keydown',event=>{
-   const box=current(),step=event.shiftKey?40:12;
-   let next={...box};
-   if(event.key==='ArrowUp'){
-    if(direction.includes('n')){next.top-=step;next.height+=step}else if(direction.includes('s'))next.height-=step;
-   }else if(event.key==='ArrowDown'){
-    if(direction.includes('n')){next.top+=step;next.height-=step}else if(direction.includes('s'))next.height+=step;
-   }else if(event.key==='ArrowLeft'){
-    if(direction.includes('w')){next.left-=step;next.width+=step}else if(direction.includes('e'))next.width-=step;
-   }else if(event.key==='ArrowRight'){
-    if(direction.includes('w')){next.left+=step;next.width-=step}else if(direction.includes('e'))next.width+=step;
-   }else return;
-   event.preventDefault();applyBox(next,true);
-  });
- });
- window.addEventListener('resize',()=>applyBox(current(),true));
- window.addEventListener('blur',()=>{
-  if(drag){applyBox(current(),true);panel.classList.remove('is-interacting');panel.querySelectorAll('.is-dragging').forEach(el=>el.classList.remove('is-dragging'));drag=null}
- });
-})();
-
-window.addEventListener('resize',()=>requestAnimationFrame(drawKaraokeCanvas));
+window.addEventListener('resize',()=>{
+ const display=$('karaoke-display');
+ if(display?.dataset.karaokeText)renderKaraokeLine(display,display.dataset.karaokeText,display.dataset.karaokeHighlight==='1');
+});
 function stopKaraokePlayback(resetDisplay=true){
  audioRequestId++;
  if(audioNow){audioNow.onended=null;audioNow.onerror=null;audioNow.pause();try{audioNow.currentTime=0}catch(e){}audioNow.removeAttribute('src');audioNow.load()}
