@@ -387,7 +387,13 @@ def chat(request):
         store.add_message(owner, str(conversation_id), "user", message.strip())
         prompt = [{"role": item["role"], "content": item["content"]}
                   for item in history[-30:] if item["role"] in {"user", "assistant"}]
-        knowledge = _get_workbench().search_knowledge(owner, message.strip(), limit=5)
+        workbench = _get_workbench()
+        skill_name = data.get("skill_name")
+        if skill_name:
+            skill = workbench.get_skill(str(skill_name))
+            prompt.append({"role": "system", "content":
+                           "Active SIFO Skill: " + skill["name"] + "\\n" + skill["prompt"]})
+        knowledge = workbench.search_knowledge(owner, message.strip(), limit=5)
         if knowledge:
             context = "\n\n".join(
                 f"Catatan: {item['title']}\n{item['content']}" for item in knowledge
