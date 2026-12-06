@@ -1,0 +1,92 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from django.conf import settings
+
+if not settings.configured:
+    settings.configure(
+        SECRET_KEY="sifo-next-test-secret-key-not-for-production",
+        DEFAULT_CHARSET="utf-8",
+        ALLOWED_HOSTS=["testserver"],
+        LOGIN_URL="/accounts/login/",
+    )
+import django
+django.setup()
+
+from django.test import RequestFactory
+from sifo_next import django_views
+from sifo_next.storage import Store
+from sifo_next.workbench import Workbench
+
+
+class FakeRouter:
+    def providers(self):
+        return ["ollama", "custom_gateway"]
+
+    def list_models(self, provider):
+        return [{"name": provider + "-model"}]
+
+    def chat(self, provider_model, messages):
+        return "response for " + provider_model
+
+
+class DjangoApiTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        root = Path(self.tmp.name)
+        self.store = Store(root / "next.sqlite3")
+        self.workbench = Workbench(root / "next.sqlite3", root / "data")
+        self.factory = RequestFactory()
+        self.user = SimpleNamespace(pk=17, is_authenticated=True)
+
+    def request(self, method, path, data=None):
+        if method == "POST":
+            request = self.factory.post(path, data=json.dumps(data or {}),
+                                        content_type="application/json")
+        else:
+            request = self.factory.get(path)
+        request.user = self.user
+        return request
+
+    def test_chat_persists_messages_and_returns_provider_response(self):
+        with patch.object(django_views, "_get_store", return_value=self.store), \
+             patch.object(django_views, "_get_workbench", return_value=self.workbench), \
+             patch.object(django_views, "_get_router", return_value=FakeRouter()):
+            response = django_views.chat(self.request("POST", "/api/next/chat/", {
+                "message": "hello", "provider_model": "ollama::tiny",
+            }))
+            payload = json.loads(response.content)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(payload["response"], "response for ollama::tiny")
+            history = self.store.history("17", payload["conversation_id"])
+            self.assertEqual([x["role"] for x in history], ["user", "assistant"])
+
+    def test_chat_rejects_missing_provider_model(self):
+        with patch.object(django_views, "_get_store", return_value=self.store):
+            response = django_views.chat(self.request("POST", "/api/next/chat/", {
+                "message": "hello",
+            }))
+        self.assertEqual(response.status_code, 400)
+
+    def test_provider_endpoint_never_serializes_config_objects(self):
+        with patch.object(django_views, "_get_router", return_value=FakeRouter()):
+            response = django_views.providers(self.request("GET", "/api/next/providers/"))
+        payload = json.loads(response.content)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual([x["id"] for x in payload["providers"]], ["ollama", "custom_gateway"])
+        self.assertNotIn("api_key", response.content.decode())
+
+    def test_knowledge_endpoint_is_owner_scoped(self):
+        item = self.workbench.add_knowledge("17", "private", "user-specific note")
+        with patch.object(django_views, "_get_workbench", return_value=self.workbench):
+            response = django_views.knowledge_list(self.request("GET", "/api/next/knowledge/"))
+        self.assertEqual(json.loads(response.content)["items"][0]["id"], item)
+
+
+if __name__ == "__main__":
+    unittest.main()
