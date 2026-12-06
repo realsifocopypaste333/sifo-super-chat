@@ -701,7 +701,7 @@ bridge_fix() {
   unit_file="$(systemctl show "$unit" -p FragmentPath --value)"
   execstart="$(systemctl show "$unit" -p ExecStart --value)"
   if [[ -z "$unit_file" || ! -f "$unit_file" || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8787"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
-    say "GAGAL: ExecStart bukan konfigurasi socat SIFO 8888->8787/legacy 8787 yang dikenali. Unit tidak diubah."
+    say "GAGAL: ExecStart bukan konfigurasi socat SIFO 8888->8787/legacy 8987 yang dikenali. Unit tidak diubah."
     return 1
   fi
 
@@ -855,7 +855,7 @@ Perintah auto mendeteksi komponen existing dan menawarkan instalasi komponen yan
 Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind 0.0.0.0 dan menggunakan autentikasi password bawaan OpenCode.
 EOF
 }
-case "\${1:-status}" in
+case "${1:-status}" in
   status) cmd_status ;;
   start) cmd_start ;;
   stop) cmd_stop ;;
