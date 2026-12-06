@@ -68,6 +68,13 @@ jobs:
       - name: Test Node gateway login, static assets, API proxy, and logout
         run: python rebuild/tools/test_node_gateway.py
 
+  container-image-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build isolated Debian Testing Containerfile
+        run: docker build --pull -f rebuild/Containerfile -t sifo-next-ci:latest rebuild
+
   frontend-build:
     runs-on: ubuntu-latest
     steps:
