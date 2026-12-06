@@ -154,7 +154,7 @@ else
   optional_row_sys "sifo-litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys sifo-litellm.service)" ":4000" 4000 226
 fi
 optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
-optional_row_usr "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" user "$(chk_usr "$HM-webui.service")" ":8987" 8987 51
+optional_row_usr "$HM-webui.service" "🌐" "SIFO WebUI modifan" user "$(chk_usr "$HM-webui.service")" ":8987" 8987 51
 optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8987" 8888 207
 line 66 14
 
