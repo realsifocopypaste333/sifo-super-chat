@@ -21,7 +21,7 @@ fi
 
 echo "[3/8] Menyalin hanya direktori rebuild ke /opt/sifo-next…"
 install -d -o root -g sifo-next -m 0750 "$APP_DIR"
-rsync -a --delete --exclude='__pycache__/' "$SOURCE_DIR/" "$APP_DIR/"
+rsync -a --delete --exclude='__pycache__/' --exclude='data/' --exclude='.env' "$SOURCE_DIR/" "$APP_DIR/"
 chown -R root:sifo-next "$APP_DIR"
 find "$APP_DIR" -type d -exec chmod 0750 {} +
 find "$APP_DIR" -type f -exec chmod 0640 {} +
