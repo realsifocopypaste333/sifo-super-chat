@@ -17,6 +17,7 @@ Run from the project directory with the virtual environment active:
 
 ```bash
 python manage.py sifo_orchestrator check
+python manage.py sifo_orchestrator recover
 python manage.py sifo_orchestrator status
 python manage.py sifo_orchestrator sync
 python manage.py sifo_orchestrator snapshot
