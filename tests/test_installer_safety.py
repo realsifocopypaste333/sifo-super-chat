@@ -218,14 +218,17 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("wget --continue", source)
         self.assertNotIn("ollama.com/install.sh", source)
         self.assertNotIn('sistem_tool.py terapkan --profil', source)
-        self.assertIn('GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"', source)
         self.assertIn('OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zzzzzzzz-sifo-vulkan.conf"', source)
+        self.assertIn('Environment="OLLAMA_HOST=0.0.0.0:11434"', source)
+        self.assertIn('Environment="OLLAMA_ORIGINS=*"', source)
         self.assertNotIn('usermod -aG "$GPU_GROUP"', source)
 
     def test_sifo_manual_ollama_start_forces_vulkan_and_unsets_cpu_library(self):
         source = (ROOT / "sifo-ctl.sh").read_text(encoding="utf-8")
-        self.assertIn("env -u OLLAMA_LLM_LIBRARY OLLAMA_VULKAN=1", source)
-        self.assertIn("GGML_VK_VISIBLE_DEVICES=", source)
+        self.assertIn('OLLAMA_HOST=0.0.0.0:11434', source)
+        self.assertIn('OLLAMA_ORIGINS=*', source)
+        self.assertIn('OLLAMA_VULKAN=1', source)
+        self.assertIn('OLLAMA_IGPU_ENABLE=1', source)
 
     def test_system_tool_uses_final_priority_vulkan_dropin_and_repairs_disabled_vulkan(self):
         source = (ROOT / "sistem_tool.py").read_text(encoding="utf-8")
@@ -241,24 +244,30 @@ class InstallerSafetyTests(unittest.TestCase):
             override = profile["systemd_override"]
             profiles[profile["nama"]] = override
             with self.subTest(profile=profile.get("nama")):
-                self.assertIn('Environment="OLLAMA_HOST=127.0.0.1:11434"', override)
-                self.assertFalse(any("OLLAMA_ORIGINS=*" in line for line in override))
-                self.assertIn('Environment="OLLAMA_VULKAN=1"', override)
-                self.assertIn("UnsetEnvironment=OLLAMA_LLM_LIBRARY", override)
-                self.assertIn("UnsetEnvironment=OLLAMA_ORIGINS", override)
-                self.assertIn('Environment="OLLAMA_IGPU_ENABLE=1"', override)
-                self.assertIn('Environment="GGML_VK_VISIBLE_DEVICES="', override)
+                expected = [
+                    "[Service]",
+                    'Environment="OLLAMA_HOST=0.0.0.0:11434"',
+                    'Environment="OLLAMA_ORIGINS=*"',
+                    'Environment="OLLAMA_VULKAN=1"',
+                    'Environment="OLLAMA_IGPU_ENABLE=1"',
+                    'Environment="OLLAMA_FLASH_ATTENTION=1"',
+                    'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"',
+                    'Environment="OLLAMA_CONTEXT_LENGTH=262144"',
+                    'Environment="OLLAMA_MAX_LOADED_MODELS=1"',
+                    'Environment="OLLAMA_NUM_PARALLEL=1"',
+                    'Environment="OLLAMA_GPU_OVERHEAD=0"',
+                    'Environment="OLLAMA_KEEP_ALIVE=-1"',
+                    'Environment="OLLAMA_LOAD_TIMEOUT=5m"',
+                    "",
+                    "# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)",
+                    "MemoryHigh=3300M", "MemoryMax=6500M", "MemorySwapMax=6144M", "OOMScoreAdjust=500",
+                ]
+                self.assertEqual(override, expected)
         self.assertIn("sifo-default", profiles)
         self.assertIn("sifo-laptop-4gb", profiles)
         default = profiles["sifo-default"]
         laptop = profiles["sifo-laptop-4gb"]
-        self.assertIn('Environment="OLLAMA_CONTEXT_LENGTH=262144"', default)
-        self.assertIn("MemoryMax=6500M", default)
-        self.assertIn('Environment="OLLAMA_CONTEXT_LENGTH=4096"', laptop)
-        self.assertIn('Environment="OLLAMA_KEEP_ALIVE=5m"', laptop)
-        self.assertIn("MemoryHigh=2800M", laptop)
-        self.assertIn("MemoryMax=3500M", laptop)
-        self.assertIn("MemorySwapMax=4096M", laptop)
+        self.assertEqual(default, laptop)
 
     def test_installer_fails_closed_without_physical_vulkan_gpu(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
@@ -269,13 +278,19 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_installer_forces_vulkan_and_grants_drm_access(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         required = [
-            'Environment="OLLAMA_HOST=127.0.0.1:11434"',
+            'Environment="OLLAMA_HOST=0.0.0.0:11434"',
+            'Environment="OLLAMA_ORIGINS=*"',
             'Environment="OLLAMA_VULKAN=1"',
             'Environment="OLLAMA_IGPU_ENABLE=1"',
-            'Environment="GGML_VK_VISIBLE_DEVICES="',
-            "UnsetEnvironment=OLLAMA_ORIGINS",
-            "UnsetEnvironment=OLLAMA_LLM_LIBRARY",
-            'GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"',
+            'Environment="OLLAMA_FLASH_ATTENTION=1"',
+            'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"',
+            'Environment="OLLAMA_CONTEXT_LENGTH=262144"',
+            'Environment="OLLAMA_MAX_LOADED_MODELS=1"',
+            'Environment="OLLAMA_NUM_PARALLEL=1"',
+            'Environment="OLLAMA_GPU_OVERHEAD=0"',
+            'Environment="OLLAMA_KEEP_ALIVE=-1"',
+            'Environment="OLLAMA_LOAD_TIMEOUT=5m"',
+            "MemoryHigh=3300M", "MemoryMax=6500M", "MemorySwapMax=6144M", "OOMScoreAdjust=500",
         ]
         for item in required:
             with self.subTest(item=item):
@@ -305,10 +320,10 @@ class InstallerSafetyTests(unittest.TestCase):
 
 
 class SystemToolSecurityTests(unittest.TestCase):
-    def test_override_repair_detects_missing_cors_unset_and_old_wildcard(self):
+    def test_override_repair_detects_any_difference_from_exact_user_profile(self):
         profile = json.loads((ROOT / "profiles" / "sifo-default.json").read_text(encoding="utf-8"))
-        lines = [line for line in profile["systemd_override"] if line != "UnsetEnvironment=OLLAMA_ORIGINS"]
-        lines.append('Environment="OLLAMA_ORIGINS=*"')
+        lines = [line for line in profile["systemd_override"] if line != 'Environment="OLLAMA_HOST=0.0.0.0:11434"']
+        lines.append('Environment="OLLAMA_HOST=127.0.0.1:11434"')
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as stream:
             stream.write("\n".join(lines) + "\n")
             path = stream.name
@@ -316,8 +331,7 @@ class SystemToolSecurityTests(unittest.TestCase):
             with patch.object(sistem_tool, "OVERRIDE_PATH", path):
                 status, missing, _extra = sistem_tool.cek_override(profile)
             self.assertEqual(status, "beda")
-            self.assertIn("__unset_environment_OLLAMA_ORIGINS", missing)
-            self.assertIn("__clear_ollama_origins", missing)
+            self.assertEqual(missing.get("OLLAMA_HOST"), "0.0.0.0:11434")
         finally:
             Path(path).unlink(missing_ok=True)
 
