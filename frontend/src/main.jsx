@@ -328,46 +328,36 @@ function App(){
         #page-chat{height:100dvh!important}
         #page-chat .subtitle-panel{margin-top:auto!important}
       }
-      /* ISOLATED TTS RESIZE TEST — blank canvas + one resizable TTS panel. */
+      /* TTS-ONLY MODE: no canvas, chat widgets, composer, or other chat content. */
       #page-chat{
         display:flex!important;flex-direction:column!important;
         width:100%!important;height:100dvh!important;min-height:0!important;
-        padding:0!important;margin:0!important;overflow:hidden!important;
+        margin:0!important;padding:0!important;overflow:hidden!important;
       }
       #page-chat.active{display:flex!important;min-height:0!important}
       #page-chat .chat-layout{
-        display:grid!important;
-        grid-template-columns:minmax(0,1fr)!important;
-        grid-template-rows:minmax(0,1fr) var(--sifo-tts-test-height,180px)!important;
-        gap:0!important;width:100%!important;height:100%!important;min-height:0!important;
+        position:relative!important;display:block!important;flex:1 1 auto!important;
+        width:100%!important;height:100%!important;min-height:0!important;
         max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;
         box-sizing:border-box!important;
       }
       #page-chat .chat-toolbar,
       #page-chat .usage-strip,
       #page-chat .chat-stream,
-      #page-chat .composer-wrap{display:none!important}
-      #page-chat #tts-resize-test-canvas{
-        display:block!important;grid-column:1!important;grid-row:1!important;
-        width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
-        margin:0!important;padding:0!important;overflow:hidden!important;
-        border:0!important;border-bottom:1px solid color-mix(in srgb,${prefs.accent} 16%,transparent)!important;
-        border-radius:0!important;pointer-events:none!important;
-        background:
-          radial-gradient(ellipse at 50% 0%,color-mix(in srgb,${prefs.accent} 5%,transparent),transparent 58%),
-          linear-gradient(180deg,color-mix(in srgb,var(--surface) 35%,transparent),transparent)!important;
-      }
+      #page-chat .composer-wrap,
+      #page-chat #tts-resize-test-canvas{display:none!important}
       #page-chat #subtitle-panel{
-        position:relative!important;display:flex!important;flex-direction:column!important;
-        grid-column:1!important;grid-row:2!important;align-self:stretch!important;
-        width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
-        max-height:none!important;flex:none!important;box-sizing:border-box!important;
-        margin:0!important;padding:27px 9px 7px!important;overflow:auto!important;
-        border:1px solid color-mix(in srgb,${prefs.accent} 34%,var(--line))!important;
+        position:absolute!important;display:flex!important;flex-direction:column!important;
+        left:0!important;right:0!important;bottom:0!important;top:auto!important;
+        width:100%!important;height:var(--sifo-tts-test-height,180px)!important;
+        min-width:0!important;min-height:112px!important;max-height:65vh!important;
+        margin:0!important;padding:31px 10px 8px!important;box-sizing:border-box!important;
+        overflow:auto!important;flex:none!important;align-self:stretch!important;
+        border:1px solid color-mix(in srgb,${prefs.accent} 36%,var(--line))!important;
         border-left:0!important;border-right:0!important;border-bottom:0!important;
         border-radius:12px 12px 0 0!important;
-        background:color-mix(in srgb,var(--surface) 96%,transparent)!important;
-        box-shadow:0 -9px 30px #0005,0 0 22px color-mix(in srgb,${prefs.accent} 7%,transparent)!important;
+        background:color-mix(in srgb,var(--surface) 97%,transparent)!important;
+        box-shadow:0 -10px 32px #0005,0 0 24px color-mix(in srgb,${prefs.accent} 9%,transparent)!important;
         isolation:isolate!important;
       }
       #page-chat .tts-test-resize-handle{
@@ -375,37 +365,35 @@ function App(){
         display:flex!important;align-items:center!important;justify-content:center!important;
         width:100%!important;height:25px!important;min-height:25px!important;
         margin:0!important;padding:0!important;border:0!important;border-radius:12px 12px 0 0!important;
-        background:linear-gradient(180deg,color-mix(in srgb,${prefs.accent} 16%,var(--surface-2)),transparent)!important;
+        background:linear-gradient(180deg,color-mix(in srgb,${prefs.accent} 18%,var(--surface-2)),transparent)!important;
         cursor:ns-resize!important;touch-action:none!important;user-select:none!important;
         pointer-events:auto!important;outline:none!important;
       }
       #page-chat .tts-test-resize-grip{
-        display:block!important;flex:0 0 76px!important;width:76px!important;height:4px!important;
+        display:block!important;flex:0 0 82px!important;width:82px!important;height:4px!important;
         border:1px solid color-mix(in srgb,${prefs.accent} 72%,white)!important;border-radius:999px!important;
         background:color-mix(in srgb,${prefs.accent} 62%,white)!important;
-        box-shadow:0 0 12px color-mix(in srgb,${prefs.accent} 55%,transparent)!important;
+        box-shadow:0 0 13px color-mix(in srgb,${prefs.accent} 55%,transparent)!important;
         pointer-events:none!important;transition:width .12s ease,flex-basis .12s ease,box-shadow .12s ease!important;
       }
       #page-chat .tts-test-resize-handle:hover .tts-test-resize-grip,
       #page-chat .tts-test-resize-handle:focus-visible .tts-test-resize-grip,
       #page-chat .tts-test-resize-handle.is-dragging .tts-test-resize-grip{
-        width:120px!important;flex-basis:120px!important;
+        width:122px!important;flex-basis:122px!important;
         box-shadow:0 0 18px ${prefs.accent}!important;
       }
-      #page-chat .subtitle-head{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;margin:0 0 5px!important;gap:8px!important}
+      #page-chat .subtitle-head{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;margin:0 0 6px!important;gap:8px!important}
       #page-chat .karaoke-display{display:flex!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
       #page-chat .karaoke-next-line{flex:0 0 auto!important}
       #page-chat .karaoke-progress-track{flex:0 0 3px!important;min-height:3px!important}
-      #page-chat .audio-controls{display:flex!important;flex:0 0 auto!important;flex-wrap:wrap!important;gap:6px!important;margin-top:5px!important;min-width:0!important;overflow:visible!important}
+      #page-chat .audio-controls{display:flex!important;flex:0 0 auto!important;flex-wrap:wrap!important;gap:6px!important;margin-top:6px!important;min-width:0!important;overflow:visible!important}
       #page-chat .audio-controls .btn{padding:5px 9px!important;font-size:10px!important}
       #page-chat .audio-controls label{font-size:9px!important}
       #page-chat .audio-controls .select{max-width:85px!important;padding:4px 6px!important;font-size:9px!important}
       #page-chat .audio-controls #audio-seek{width:clamp(70px,12vw,150px)!important;min-width:60px!important}
-      html.sifo-tts-resize-active,html.sifo-tts-resize-active *{
-        cursor:ns-resize!important;user-select:none!important;
-      }
+      html.sifo-tts-resize-active,html.sifo-tts-resize-active *{cursor:ns-resize!important;user-select:none!important}
       @media(max-width:680px){
-        #page-chat #subtitle-panel{padding-left:6px!important;padding-right:6px!important}
+        #page-chat #subtitle-panel{padding-left:7px!important;padding-right:7px!important}
         #page-chat .audio-controls{gap:4px!important}
         #page-chat .audio-controls .btn{padding:4px 6px!important}
       }
@@ -426,7 +414,7 @@ function App(){
   const applyPalette=p=>setPrefs(v=>({...v,accent:p.accent,secondary:p.secondary,layout:"custom"}));
   const applyTheme=id=>{const t=THEME_BY_ID[id];if(t)setPrefs(v=>({...v,theme:t.id,themeMode:t.mode,themeBg:t.bg,themeSurface:t.surface,themeSurface2:t.surface2,themeSurface3:t.surface3,themeText:t.text,themeMuted:t.muted,themeLine:t.line,accent:t.accent,secondary:t.secondary,layout:"custom"}))};
   const toggleHidden=id=>setPrefs(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));
-  return <div className={"app-shell ui-"+(prefs.uiStyle||"minimal")+" "+(!prefs.motion?"no-motion":"")}>
+  return <div className={"app-shell tts-only-mode ui-"+(prefs.uiStyle||"minimal")+" "+(!prefs.motion?"no-motion":"")}>
     <Scene prefs={prefs}/>
     <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="scan-overlay" style={{opacity:prefs.uiStyle==="cyberpunk"?prefs.scanlines/180:0}}/>
     <header className="topbar" style={{"--sifo-header-height":headerHeight+"px","--header-scale":Math.max(.38,Math.min(1.5,headerHeight/74))}}>
