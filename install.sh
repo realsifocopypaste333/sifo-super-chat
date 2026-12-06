@@ -310,7 +310,7 @@ wait_for_sifo_modified_webui_port() {
   # The modified WebUI can take several seconds to bind after systemd start.
   # Wait for its loopback listener before starting socat; do not start another
   # WebUI process and do not treat unrelated Hermes services as the target.
-  for ((attempt=0; attempt<30; attempt++)); do
+    if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '127\.0\.0\.1:8787[[:space:]]|0\.0\.0\.0:8787[[:space:]]|\[::1\]:8787[[:space:]]|\[::\]:8787[[:space:]]|\*:8787[[:space:]]'; then
     if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '127\\.0\\.0\\.1:8787[[:space:]]|\\*:8787[[:space:]]|0\\.0\\.0\\.0:8787[[:space:]]'; then
       return 0
     fi
