@@ -1,5 +1,4 @@
 import "./style.css";
-import {initScene} from "./scene3d.js";
 const API = "/api/next";
 const nav = [
   ["chat","Neural Chat","◈"],["collaborator","AI Collaborator","✧"],
@@ -219,5 +218,5 @@ function bindDelegated(){
   }catch(error){notify(error.message,"error");}
  });
 }
-function start(){bindDelegated();render();initScene();loadPage("chat");}
+function start(){bindDelegated();render();import("./scene3d.js").then(({initScene})=>initScene()).catch(error=>console.warn("[SIFO 3D] Babylon scene unavailable:",error));loadPage("chat");}
 document.addEventListener("DOMContentLoaded",start);
