@@ -367,6 +367,16 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
 #sidebar-resizer:hover:after,#sidebar-resizer.dragging:after{background:var(--accent)}
 body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{display:none}
 @media(max-width:680px){#sidebar-resizer{display:none!important}}
+
+.karaoke-next-line{min-height:18px;margin:0 4px 5px;color:var(--muted);font-size:12px;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
+.karaoke-progress-track{height:4px;width:100%;overflow:hidden;border-radius:99px;background:color-mix(in srgb,var(--accent) 13%,var(--surface-3));}
+.karaoke-progress-track>span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--pink));transform:scaleX(0);transform-origin:left center;transition:transform .08s linear;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 55%,transparent)}
+.karaoke-line .karaoke-word{color:var(--text);opacity:.8}
+.karaoke-display mark{padding:3px 8px;border-radius:7px;background:linear-gradient(120deg,var(--accent),var(--pink));color:#07101d;box-shadow:0 0 20px color-mix(in srgb,var(--accent) 42%,transparent)}
+.custom-ai-profile-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.custom-ai-profile-info{display:grid;gap:4px;min-width:180px;flex:1}
+.custom-ai-profile-info small{color:var(--muted);overflow-wrap:anywhere}
+.custom-ai-profile-actions{display:flex;gap:7px;flex-wrap:wrap}
 </style>
 </head>
 <body>
@@ -413,7 +423,7 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
+ <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
 
 </div></section>
 <section class="page" id="page-overview">
@@ -1635,6 +1645,23 @@ function renderKaraokeLine(display,text,highlight=false){
  };
  requestAnimationFrame(fit);
 }
+function renderKaraokeWords(display,words,activeIndex){
+ const line=document.createElement('span');line.className='karaoke-line';
+ words.forEach((word,index)=>{
+  if(index)line.append(document.createTextNode(' '));
+  if(index===activeIndex){const mark=document.createElement('mark');mark.textContent=word;line.append(mark)}
+  else{const span=document.createElement('span');span.className='karaoke-word';span.textContent=word;line.append(span)}
+ });
+ display.replaceChildren(line);display.dataset.karaokeText=words.join(' ');display.dataset.karaokeHighlight='1';
+ const fit=()=>{
+  if(!line.isConnected)return;
+  const available=Math.max(24,display.clientWidth-30),base=22;
+  line.style.fontSize=base+'px';line.style.transform='none';
+  const natural=line.getBoundingClientRect().width;
+  if(natural>available&&natural>0)line.style.fontSize=Math.max(10,base*(available/natural))+'px';
+ };
+ requestAnimationFrame(fit);
+}
 window.addEventListener('resize',()=>{
  const display=$('karaoke-display');
  if(display?.dataset.karaokeText)renderKaraokeLine(display,display.dataset.karaokeText,display.dataset.karaokeHighlight==='1');
@@ -1645,7 +1672,7 @@ function stopKaraokePlayback(resetDisplay=true){
  audioNow=null;releaseKaraokeUrl();audioSeeking=false;
  $('audio-play').disabled=!(($('subtitle-text')?.value||activeSubtitle||'').trim());
  $('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;$('audio-seek').value='0';$('audio-time').textContent='00:00 / 00:00';
- if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('subtitle-live-state').textContent='Stopped'}
+ if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
 }
 async function playKaraoke(text,content){
  const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
@@ -1656,7 +1683,7 @@ async function playKaraoke(text,content){
  releaseKaraokeUrl();
  try{
   renderKaraokeLine($('karaoke-display'),'Menyiapkan karaoke…');$('subtitle-text').value=cleanText;activeSubtitle=cleanText;
-  $('subtitle-live-state').textContent='Menyiapkan audio…';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
+  $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
   let lang=$('tts-language').value||'id';
   let voiceId=$('tts-voice').value||'';
   if(!voiceId){await loadVoiceStatus();if(requestId!==audioRequestId)return;lang=$('tts-language').value||'id';voiceId=$('tts-voice').value||''}
@@ -1670,18 +1697,32 @@ async function playKaraoke(text,content){
   const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
   a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
   const display=$('karaoke-display');
-  let activeSegment=-1;
+  let activeSegment=-1,activeWord=-1;
+  $('karaoke-next-line').textContent=subtitleTimeline[0]?.teks||'';
   const paint=()=>{
    const time=a.currentTime;
    const index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
    if(index!==activeSegment){
-    activeSegment=index;
-    if(index>=0)renderKaraokeLine(display,String(subtitleTimeline[index].teks||''),true);
+    activeSegment=index;activeWord=-1;
+    $('karaoke-next-line').textContent=subtitleTimeline[index+1]?.teks||'';
    }
+   if(index>=0){
+    const segment=subtitleTimeline[index];
+    const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
+    const progress=Math.max(0,Math.min(.999,(time-Number(segment.mulai))/duration));
+    const words=String(segment.teks||'').trim().split(/\\s+/).filter(Boolean);
+    const weights=words.map(word=>Math.max(1,word.replace(/[^\\p{L}\\p{N}]/gu,'').length));
+    const total=weights.reduce((sum,value)=>sum+value,0)||1;
+    let remaining=progress*total,wordIndex=0;
+    while(wordIndex<weights.length-1&&remaining>=weights[wordIndex]){remaining-=weights[wordIndex];wordIndex++}
+    if(wordIndex!==activeWord){activeWord=wordIndex;renderKaraokeWords(display,words,wordIndex)}
+   }
+   const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
+   const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
    $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
   };
   a.ontimeupdate=paint;
-  a.onended=()=>{renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.');audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
+  a.onended=()=>{renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(1)';audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
   a.onerror=()=>{if(requestId!==audioRequestId)return;audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.')};
   await a.play();
   if(requestId!==audioRequestId)return;
