@@ -24,7 +24,7 @@ services:
     security_opt:
       - no-new-privileges:true
     healthcheck:
-      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8777/accounts/login/ >/dev/null"]
+      test: ["CMD-SHELL", "curl -fsS http://127.0.0.1:8777/healthz >/dev/null"]
       interval: 30s
       timeout: 5s
       retries: 3
