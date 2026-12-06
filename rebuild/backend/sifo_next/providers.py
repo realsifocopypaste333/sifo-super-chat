@@ -157,6 +157,87 @@ class OpenAICompatibleAdapter:
         return content
 
 
+class AnthropicAdapter:
+    def __init__(self, config: ProviderConfig):
+        self.config = config
+        self.base_url = config.base_url.rstrip("/")
+
+    def _headers(self):
+        return {"x-api-key": self.config.api_key, "anthropic-version": "2023-06-01"}
+
+    def list_models(self):
+        data = _request_json(self.base_url + "/models", headers=self._headers(),
+                             provider="anthropic", operation="list models",
+                             timeout=self.config.timeout)
+        models = data.get("data", [])
+        if not isinstance(models, list):
+            raise ProviderError("anthropic", "list models", "invalid model catalogue")
+        return [{"id": item.get("id"), "name": item.get("display_name") or item.get("id")}
+                for item in models if isinstance(item, dict) and isinstance(item.get("id"), str)]
+
+    def chat(self, model, messages):
+        system = "\\n".join(x["content"] for x in messages if x.get("role") == "system")
+        conversation = [{"role": x["role"], "content": x["content"]}
+                        for x in messages if x.get("role") in {"user", "assistant"}]
+        data = _request_json(self.base_url + "/messages", {
+            "model": model, "max_tokens": 4096, "messages": conversation,
+            **({"system": system} if system else {}),
+        }, headers=self._headers(), provider="anthropic", operation="chat",
+           timeout=self.config.timeout)
+        blocks = data.get("content", [])
+        answer = "\\n".join(x.get("text", "") for x in blocks
+                            if isinstance(x, dict) and x.get("type") == "text")
+        if not answer.strip():
+            raise ProviderError("anthropic", "chat", "model returned an empty response")
+        return answer
+
+
+class GeminiAdapter:
+    def __init__(self, config: ProviderConfig):
+        self.config = config
+        self.base_url = config.base_url.rstrip("/")
+
+    def _headers(self):
+        return {"x-goog-api-key": self.config.api_key}
+
+    def list_models(self):
+        data = _request_json(self.base_url + "/models", headers=self._headers(),
+                             provider="gemini", operation="list models",
+                             timeout=self.config.timeout)
+        models = data.get("models", [])
+        if not isinstance(models, list):
+            raise ProviderError("gemini", "list models", "invalid model catalogue")
+        return [{"id": item.get("name", "").removeprefix("models/"),
+                 "name": item.get("displayName") or item.get("name")}
+                for item in models if isinstance(item, dict)
+                and isinstance(item.get("name"), str)
+                and "generateContent" in item.get("supportedGenerationMethods", [])]
+
+    def chat(self, model, messages):
+        system = "\\n".join(x["content"] for x in messages if x.get("role") == "system")
+        contents = []
+        for item in messages:
+            role = item.get("role")
+            if role not in {"user", "assistant"}:
+                continue
+            contents.append({"role": "model" if role == "assistant" else "user",
+                             "parts": [{"text": item.get("content", "")}]})
+        payload = {"contents": contents}
+        if system:
+            payload["systemInstruction"] = {"parts": [{"text": system}]}
+        data = _request_json(self.base_url + "/models/" + model + ":generateContent",
+                             payload, headers=self._headers(), provider="gemini",
+                             operation="chat", timeout=self.config.timeout)
+        try:
+            answer = "\\n".join(x.get("text", "") for x in
+                                 data["candidates"][0]["content"]["parts"])
+        except (KeyError, IndexError, TypeError):
+            answer = ""
+        if not answer.strip():
+            raise ProviderError("gemini", "chat", "model returned an empty response")
+        return answer
+
+
 class ProviderRegistry:
     def __init__(self, config: ProviderConfig | None = None):
         self.config = config or ProviderConfig.from_environment()
@@ -166,6 +247,10 @@ class ProviderRegistry:
             self.adapter = OllamaAdapter(self.config)
         elif self.config.provider_id in {"openai", "custom_openai"}:
             self.adapter = OpenAICompatibleAdapter(self.config)
+        elif self.config.provider_id == "anthropic":
+            self.adapter = AnthropicAdapter(self.config)
+        elif self.config.provider_id == "gemini":
+            self.adapter = GeminiAdapter(self.config)
         else:
             raise ValueError(f"Unsupported provider: {self.config.provider_id}")
 
@@ -190,6 +275,10 @@ class ProviderRouter:
                 raise ValueError("Provider timeout must be positive.")
             if config.provider_id == "ollama":
                 adapter = OllamaAdapter(config)
+            elif config.provider_id == "anthropic":
+                adapter = AnthropicAdapter(config)
+            elif config.provider_id == "gemini":
+                adapter = GeminiAdapter(config)
             elif config.provider_id in {"openai", "custom_openai"} or config.provider_id.startswith("custom_"):
                 adapter = OpenAICompatibleAdapter(config)
             else:
