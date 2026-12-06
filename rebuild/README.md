@@ -88,7 +88,7 @@ No legacy data is imported automatically. Import mapping, duplicate reconciliati
 
 ## Honest feature boundaries
 
-- Knowledge retrieval currently uses owner-scoped SQLite text matching, not vector/semantic embeddings.
+- Knowledge retrieval uses owner-scoped SQLite FTS5 full-text indexing when available, with LIKE fallback; vector/semantic embeddings are not implemented.
 - Data Vault supports owner-scoped text files up to 2 MB and binary uploads/downloads up to 20 MB with path and symlink checks; large media streaming/preview is not implemented.
 - Skills store prompt workflows only; arbitrary shell/Python skill execution is intentionally disabled.
 - Voice Studio can generate WAV audio with a configured local Piper executable/model and transcribe uploads with Faster-Whisper plus a configured local model directory. Neither engine downloads models automatically; target-machine audio tests remain required.
