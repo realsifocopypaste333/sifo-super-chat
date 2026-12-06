@@ -29,7 +29,7 @@ const backend=spawn(python,["-m","gunicorn","--workers","1","--threads","8","--t
   DJANGO_SETTINGS_MODULE:"sifo_next_project.settings"},stdio:["ignore","inherit","inherit"]
 });
 backend.on("error",error=>{console.error("[SIFO Next] Backend tidak dapat dijalankan:",error.message);process.exit(1);});
-backend.on("exit",(code,signal)=>{if(!stopping){console.error(`[SIFO Next] Backend berhenti (code=${code}, signal=${signal||"-"})`);process.exit(code||1);}});
+backend.on("exit",(code,signal)=>{if(stopping){process.exit(0);}console.error(`[SIFO Next] Backend berhenti (code=${code}, signal=${signal||"-"})`);process.exit(code||1);});
 async function waitBackend(){
   for(let attempt=0;attempt<80;attempt++){
     if(backend.exitCode!==null)throw new Error("Gunicorn berhenti saat startup.");
@@ -55,8 +55,8 @@ async function authenticated(req){
 function safeStaticPath(urlPath){
   let decoded;
   try{decoded=decodeURIComponent(urlPath.slice("/assets/".length));}catch{return null;}
-  if(!decoded||decoded.includes("\\0"))return null;
-  const target=path.resolve(assets,decoded);
+  if(!decoded||decoded.includes(String.fromCharCode(0)))return null;
+  let target;try{target=path.resolve(assets,decoded);}catch{return null;}
   if(target!==assets&&!target.startsWith(assets+path.sep))return null;
   try{const stat=fs.lstatSync(target);if(stat.isSymbolicLink()||!stat.isFile())return null;}catch{return null;}
   return target;
