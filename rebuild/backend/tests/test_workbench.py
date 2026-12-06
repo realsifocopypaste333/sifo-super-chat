@@ -72,6 +72,9 @@ class WorkbenchTests(unittest.TestCase):
     def test_skill_round_trip(self):
         self.work.save_skill("alice", "Review Code", "Review helper", "Inspect correctness and tests.")
         self.assertEqual(self.work.list_skills("alice")[0]["name"], "Review Code")
+        self.assertEqual(self.work.list_skills("bob"), [])
+        with self.assertRaises(LookupError):
+            self.work.get_skill("bob", "Review Code")
         self.work.delete_skill("alice", "Review Code")
         self.assertEqual(self.work.list_skills("alice"), [])
 
