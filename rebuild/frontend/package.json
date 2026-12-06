@@ -1,0 +1,9 @@
+{
+  "name": "sifo-next-offline-frontend",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {"build": "vite build"},
+  "dependencies": {"@babylonjs/core": "8.0.0"},
+  "devDependencies": {"vite": "6.3.5"}
+}

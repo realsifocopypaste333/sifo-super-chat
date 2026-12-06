@@ -1,0 +1,73 @@
+name: SIFO Next offline Babylon asset bundle
+
+on:
+  push:
+    branches: ["rebuild/sifo-next-foundation"]
+    paths:
+      - "rebuild/frontend/index.html"
+      - "rebuild/frontend/src/**"
+      - "rebuild/frontend/package.json"
+      - "rebuild/frontend/vite.config.js"
+      - "rebuild/frontend/build.sh"
+      - ".github/workflows/sifo-next-assets.yml"
+  pull_request:
+    paths:
+      - "rebuild/frontend/index.html"
+      - "rebuild/frontend/src/**"
+      - "rebuild/frontend/package.json"
+      - "rebuild/frontend/vite.config.js"
+      - "rebuild/frontend/build.sh"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sifo-next-babylon-assets
+  cancel-in-progress: true
+
+jobs:
+  bundle:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.head_ref || github.ref_name }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned frontend dependencies
+        run: npm ci --prefix rebuild/frontend --no-audit --no-fund
+      - name: Build local offline frontend and Babylon.js 3D engine bundle
+        run: npm run build --prefix rebuild/frontend
+      - name: Verify static bundle
+        run: |
+          test -s rebuild/frontend/dist/index.html
+          test -n "$(find rebuild/frontend/dist/assets -type f -name '*.js' -print -quit)"
+          test -n "$(find rebuild/frontend/dist/assets -type f -name '*.css' -print -quit)"
+          ! grep -Eqi 'https?://' rebuild/frontend/dist/index.html
+          test "$(du -sb rebuild/frontend/dist | cut -f1)" -lt 12000000
+      - name: Commit generated offline assets to rebuild branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/rebuild/sifo-next-foundation'
+        run: |
+          BRANCH="rebuild/sifo-next-foundation"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f rebuild/frontend/dist
+          git add rebuild/frontend/package-lock.json
+          if git diff --cached --quiet; then
+            echo "Offline assets are already up to date."
+            exit 0
+          fi
+          git commit -m "Build offline Babylon.js frontend assets"
+          git fetch origin "$BRANCH"
+          git rebase "origin/$BRANCH"
+          for attempt in 1 2 3; do
+            if git push origin HEAD:"$BRANCH"; then exit 0; fi
+            git fetch origin "$BRANCH"
+            git rebase "origin/$BRANCH"
+            sleep 2
+          done
+          echo "Could not push generated bundle after three fast-forward attempts." >&2
+          exit 1
