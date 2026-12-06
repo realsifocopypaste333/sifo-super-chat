@@ -152,7 +152,12 @@ class Collaborator:
         transcript = []
         participants = json.loads(row["participants"])
         try:
-            self._update(session_id, status="running")
+            # Only claim queued sessions; preserve pause/stop commands sent before worker startup.
+            with self.store.connect() as db:
+                db.execute(
+                    "UPDATE collaborator_sessions SET status='running', updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='queued'",
+                    (session_id,),
+                )
             for round_no in range(1, row["rounds"] + 1):
                 for participant in participants:
                     if self._wait_control(session_id) == "stopped":
