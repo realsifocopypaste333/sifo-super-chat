@@ -224,7 +224,11 @@ function App(){
         /* History is an overlay, never a grid column that steals chat width. */
         .app{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;height:100dvh!important;width:100%!important;min-width:0!important}
         .workspace{grid-column:1!important;grid-row:1!important;min-width:0!important;width:100%!important;height:100dvh!important}
-        #chat-history.chat-history-panel{display:grid!important;position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;z-index:80!important;width:148px!important;min-width:0!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:6px!important;border:0!important;border-left:1px solid var(--line)!important;border-radius:0!important;box-shadow:-18px 0 40px #0008!important;overflow:hidden!important}
+        #chat-history.chat-history-panel{display:grid!important;position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;z-index:80!important;width:var(--sifo-history-width, 148px)!important;min-width:110px!important;max-width:420px!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:6px!important;border:0!important;border-left:1px solid var(--line)!important;border-radius:0!important;box-shadow:-18px 0 40px #0008!important;overflow:hidden!important}
+        #sifo-history-resizer{position:fixed;top:0;bottom:0;left:calc(100vw - var(--sifo-history-width,148px) - 4px);width:8px;z-index:81;cursor:col-resize;touch-action:none;background:transparent}
+        #sifo-history-resizer:after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;background:transparent;transition:background .15s}
+        #sifo-history-resizer:hover:after,#sifo-history-resizer[data-resizing="true"]:after{background:var(--neon);box-shadow:0 0 12px var(--neon)}
+        body.history-hidden #sifo-history-resizer{display:none!important}
         body.history-hidden .app{grid-template-columns:minmax(0,1fr)!important}
         body.history-hidden #chat-history{display:none!important}
         #chat-history .chat-history-list{min-height:0!important;max-height:none!important;overflow-y:auto!important}
@@ -298,6 +302,26 @@ function App(){
 
     `;
     doc.getElementById("sifo-neural-skin")?.remove();doc.head.appendChild(css);
+    // Resizable chat-title/history rail, matching the left navigation drag handle.
+    if(!doc.body.dataset.sifoHistoryResizeBound){
+      doc.body.dataset.sifoHistoryResizeBound="1";
+      const history=doc.getElementById("chat-history");
+      if(history){
+        const handle=doc.createElement("div");
+        handle.id="sifo-history-resizer";
+        handle.setAttribute("role","separator");
+        handle.setAttribute("aria-orientation","vertical");
+        handle.setAttribute("aria-label","Ubah lebar kolom judul chat");
+        handle.title="Seret untuk memperbesar atau memperkecil kolom judul chat";
+        doc.body.appendChild(handle);
+        handle.addEventListener("pointerdown",e=>{e.preventDefault();handle.setPointerCapture(e.pointerId);handle.dataset.resizing="true";});
+        handle.addEventListener("pointermove",e=>{if(handle.dataset.resizing!=="true"||!e.buttons)return;const width=Math.max(110,Math.min(420,Math.round(doc.defaultView.innerWidth-e.clientX)));doc.documentElement.style.setProperty("--sifo-history-width",width+"px");history.style.width=width+"px";});
+        const stop=()=>{handle.dataset.resizing="false";};
+        handle.addEventListener("pointerup",stop);
+        handle.addEventListener("pointercancel",stop);
+        handle.addEventListener("lostpointercapture",stop);
+      }
+    }
     const oldNav=doc.querySelectorAll("[data-page]");oldNav.forEach(el=>{if(el.dataset.page===active)el.click()});
     if(!doc.body.dataset.neuralBound){doc.body.dataset.neuralBound="1";doc.addEventListener("click",e=>{const nav=e.target.closest("[data-page]");if(nav)setActive(nav.dataset.page);});}
   },[prefs,active]);
