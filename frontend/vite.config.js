@@ -11,8 +11,12 @@ export default defineConfig({
     emptyOutDir: true,
     sourcemap: false,
     rollupOptions: {
+      input: {
+        app: resolve(__dirname, "index.html"),
+        scene3d: resolve(__dirname, "src/scene3d.js")
+      },
       output: {
-        entryFileNames: "app.js",
+        entryFileNames: (chunk) => chunk.name === "scene3d" ? "scene3d.js" : "app.js",
         chunkFileNames: "chunks/[name].js",
         assetFileNames: (asset) => asset.name?.endsWith(".css") ? "app.css" : "assets/[name][extname]"
       }
