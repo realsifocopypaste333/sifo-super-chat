@@ -26,25 +26,7 @@
 set -u
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-APP_USER="${SUDO_USER:-$(id -un)}"
-APP_HOME="$(getent passwd "$APP_USER" | cut -d: -f6)"
-APP_HOME="${APP_HOME:-$HOME}"
-APP_UID="$(id -u "$APP_USER")"
-USER_RUNTIME="/run/user/$APP_UID"
-USER_BUS="$USER_RUNTIME/bus"
 cd "$DIR"
-
-userctl() {
-  [ -S "$USER_BUS" ] || return 1
-  if [ "$(id -un)" = "$APP_USER" ]; then
-    env HOME="$APP_HOME" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_BUS" systemctl --user "$@"
-  elif [ "$(id -u)" -eq 0 ]; then
-    runuser -u "$APP_USER" -- env HOME="$APP_HOME" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_BUS" systemctl --user "$@"
-  else
-    return 1
-  fi
-}
-unit_user_ada() { userctl cat "$1" >/dev/null 2>&1; }
 # Load private settings for manually launched LiteLLM and Django processes.
 if [ -f "$DIR/.env" ]; then
   set -a
@@ -100,8 +82,7 @@ port_aktif() {
   return 0
 }
 unit_aktif()   { systemctl is-active --quiet "$1" 2>/dev/null; }
-# systemd units may be shipped by Debian under /lib or /usr/lib, not only /etc.
-unit_ada()     { systemctl cat "$1" >/dev/null 2>&1; }
+unit_ada()     { systemctl list-unit-files "$1" >/dev/null 2>&1 && [ -f "/etc/systemd/system/$1" ]; }
 tunggu_port()  { local p="$1" n=0; while [ $n -lt 100 ]; do port_aktif "$p" && return 0; sleep 0.2; n=$((n+1)); done; return 1; }
 
 banner() {
@@ -158,46 +139,6 @@ mulai_litellm() {
   fi
   if port_aktif "$PORT_LITELLM"; then
     ok "$(m id "litellm: sudah berjalan di port $PORT_LITELLM" && m en "litellm: already running on port $PORT_LITELLM")"
-    return 0
-  fi
-  # Prefer a discovered user-scoped unit before checking system-scoped units.
-  # This avoids launching a second manual LiteLLM when the user unit is installed
-  # but currently inactive.
-  if unit_user_ada litellm.service; then
-    mulai_spin "$(m id "memulai LiteLLM existing (user systemd)..." && m en "starting existing user LiteLLM systemd unit...")"
-    if userctl start litellm.service 2>/dev/null && tunggu_port "$PORT_LITELLM"; then
-      henti_spin
-      ok "$(m id "litellm: dimulai melalui user systemd" && m en "litellm: started through user systemd")"
-      return 0
-    fi
-    henti_spin
-    gal "$(m id "litellm: user unit gagal start; periksa journalctl --user -u litellm.service" && m en "litellm: user unit failed to start; inspect journalctl --user -u litellm.service")"
-    return 0
-  fi
-  # Reuse an existing system-scoped LiteLLM unit before attempting SIFO's
-  # manually launched fallback. Do not create a second listener on port 4000.
-  if unit_ada litellm.service; then
-    mulai_spin "$(m id "memulai LiteLLM existing via systemd..." && m en "starting existing LiteLLM systemd unit...")"
-    if systemctl start litellm.service 2>/dev/null && tunggu_port "$PORT_LITELLM"; then
-      henti_spin
-      ok "$(m id "litellm: dimulai via unit existing" && m en "litellm: started through existing unit")"
-      return 0
-    fi
-    henti_spin
-    gal "$(m id "litellm: unit existing gagal start; periksa journalctl -u litellm.service" && m en "litellm: existing unit failed to start; inspect journalctl -u litellm.service")"
-    return 0
-  fi
-  # The SIFO-managed system unit is also preferred over running another copy
-  # directly from the virtualenv.
-  if unit_ada sifo-litellm.service; then
-    mulai_spin "$(m id "memulai sifo-litellm.service..." && m en "starting sifo-litellm.service...")"
-    if systemctl start sifo-litellm.service 2>/dev/null && tunggu_port "$PORT_LITELLM"; then
-      henti_spin
-      ok "$(m id "litellm: dimulai melalui unit SIFO" && m en "litellm: started through SIFO systemd unit")"
-      return 0
-    fi
-    henti_spin
-    gal "$(m id "litellm: sifo-litellm.service gagal start; periksa journalctl -u sifo-litellm.service" && m en "litellm: sifo-litellm.service failed; inspect journalctl -u sifo-litellm.service")"
     return 0
   fi
   if [ -x "$DIR/venv/bin/litellm" ] && [ -f "$DIR/deploy/litellm_config.yaml" ]; then
