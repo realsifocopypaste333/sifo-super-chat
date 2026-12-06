@@ -364,3 +364,24 @@
 .app-shell>.topbar>.top-center{margin-left:auto!important;margin-right:0!important;flex:0 1 auto!important}
 .app-shell>.topbar>.top-actions>.language-switch{margin-left:0!important;flex:0 0 auto!important}
 @media(max-width:720px){.app-shell>.topbar>.top-actions{margin-left:auto!important;gap:4px!important}.app-shell>.topbar>.top-center{display:none!important}}
+
+
+/* Global shell typography: consistent, readable sizes from header through navigation and settings. */
+.app-shell{font-size:16px!important;line-height:1.5!important}
+.app-shell .top-center,.app-shell .clock-label{font-size:13px!important;letter-spacing:.5px!important}
+.app-shell .brand strong{font-size:19px!important}
+.app-shell .nav-item{font-size:15px!important;min-height:54px!important}
+.app-shell .nav-copy b{font-size:15px!important;line-height:1.35!important}
+.app-shell .nav-copy small,.app-shell .group-label,.app-shell .side-caption,.app-shell .core-status,.app-shell .sidebar-bottom>small{font-size:12px!important;line-height:1.45!important;letter-spacing:.5px!important}
+.app-shell .workspace-heading h1{font-size:clamp(28px,2.4vw,38px)!important;line-height:1.2!important}
+.app-shell .workspace-heading p{font-size:15px!important;line-height:1.5!important}
+.app-shell .overline{font-size:13px!important;letter-spacing:1px!important}
+.app-shell .secure-pill,.app-shell .small-action{font-size:13px!important;line-height:1.4!important}
+.app-shell .custom-head h2{font-size:30px!important;line-height:1.2!important}
+.app-shell .custom-head p,.app-shell .custom-section p,.app-shell .palette-caption{font-size:14px!important;line-height:1.55!important}
+.app-shell .custom-section h3{font-size:15px!important;line-height:1.4!important;letter-spacing:.8px!important}
+.app-shell .switch-row,.app-shell .range-label,.app-shell .color-row label,.app-shell .visibility-grid label{font-size:15px!important;line-height:1.5!important}
+.app-shell .preset,.app-shell .switch-row select{font-size:14px!important}
+.app-shell .footer{font-size:11px!important;letter-spacing:.5px!important}
+.app-shell .login-cover{font-size:20px!important}
+@media(max-width:720px){.app-shell .nav-copy b{font-size:14px!important}.app-shell .workspace-heading h1{font-size:26px!important}.app-shell .custom-head h2{font-size:26px!important}}
