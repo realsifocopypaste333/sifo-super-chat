@@ -66,6 +66,25 @@ class DjangoApiTests(unittest.TestCase):
             history = self.store.history("17", payload["conversation_id"])
             self.assertEqual([x["role"] for x in history], ["user", "assistant"])
 
+    def test_chat_applies_selected_prompt_skill(self):
+        self.workbench.save_skill("Concise", "Keep replies short", "Answer in three bullet points.")
+        class CapturingRouter(FakeRouter):
+            captured = None
+            def chat(self, provider_model, messages):
+                self.captured = messages
+                return "skill-aware response"
+        router = CapturingRouter()
+        with patch.object(django_views, "_get_store", return_value=self.store), \
+             patch.object(django_views, "_get_workbench", return_value=self.workbench), \
+             patch.object(django_views, "_get_router", return_value=router):
+            response = django_views.chat(self.request("POST", "/api/next/chat/", {
+                "message": "Explain this", "provider_model": "ollama::tiny",
+                "skill_name": "Concise",
+            }))
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(any("Answer in three bullet points." in item["content"]
+                            for item in router.captured if item["role"] == "system"))
+
     def test_chat_rejects_missing_provider_model(self):
         with patch.object(django_views, "_get_store", return_value=self.store):
             response = django_views.chat(self.request("POST", "/api/next/chat/", {
