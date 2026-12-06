@@ -38,6 +38,14 @@ jobs:
         env:
           PYTHONPATH: rebuild/backend
         run: python -m unittest discover -s rebuild/backend/tests -v
+      - name: Check standalone Django project and login template
+        env:
+          PYTHONPATH: rebuild/backend
+          SIFO_NEXT_STATE_DIR: ${{ runner.temp }}/sifo-next-check
+        run: |
+          python rebuild/backend/manage.py check
+          python rebuild/backend/manage.py shell -c 'from django.template.loader import get_template; get_template("login.html")'
+          python rebuild/backend/manage.py migrate --noinput
 
   frontend-build:
     runs-on: ubuntu-latest
