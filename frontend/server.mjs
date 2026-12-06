@@ -51,6 +51,11 @@ const proxy = createProxyMiddleware({
   proxyTimeout: 190000,
   timeout: 190000,
   on: {
+    proxyRes(proxyRes) {
+      // The legacy Django workspace is intentionally embedded by this same-origin Node UI.
+      // Override Django's default X-Frame-Options: DENY without allowing cross-origin framing.
+      proxyRes.headers["x-frame-options"] = "SAMEORIGIN";
+    },
     error(error, _req, res) {
       console.error("[SIFO] Proxy backend:", error.message);
       if (res && !res.headersSent) res.writeHead(502, { "Content-Type": "application/json; charset=utf-8" });
