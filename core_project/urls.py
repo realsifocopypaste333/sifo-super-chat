@@ -21,6 +21,7 @@ urlpatterns = [
     path("api/git-log/", views.api_git_log, name="api_git_log"),
     path("api/catatan/", views.api_catatan, name="api_catatan"),
     path("api/konfig/", views.api_konfig, name="api_konfig"),
+    path("api/provider/auto-configure/", views.api_provider_auto_configure, name="api_provider_auto_configure"),
     path("api/provider/discover/", views.api_provider_discover, name="api_provider_discover"),
     path("api/provider/test/", views.api_provider_test, name="api_provider_test"),
     path("api/skill/", views.api_skill, name="api_skill"),
