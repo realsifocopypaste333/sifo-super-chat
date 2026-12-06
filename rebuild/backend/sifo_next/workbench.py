@@ -76,9 +76,19 @@ class Workbench:
             cur = db.execute("DELETE FROM knowledge WHERE id=? AND owner_id=?", (item_id, str(owner)))
             return cur.rowcount == 1
 
+    @staticmethod
+    def _owner_dir(root: Path, owner: str) -> Path:
+        safe = "".join(ch if ch.isalnum() or ch in "_.-" else "_" for ch in str(owner))
+        if safe in {"", ".", ".."}:
+            raise ValueError("Identitas pemilik tidak valid.")
+        target = root / safe
+        target.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink():
+            raise ValueError("Direktori vault tidak boleh berupa symlink.")
+        return target.resolve()
+
     def list_files(self, owner: str):
-        root = self.files_dir / str(owner)
-        root.mkdir(parents=True, exist_ok=True)
+        root = self._owner_dir(self.files_dir, owner)
         items = []
         for path in sorted(root.iterdir()):
             if path.is_file() and not path.is_symlink():
@@ -92,8 +102,7 @@ class Workbench:
             raise ValueError("Nama file tidak valid.")
         if not isinstance(content, str) or len(content.encode("utf-8")) > 2_000_000:
             raise ValueError("Isi file maksimal 2 MB.")
-        root = (self.files_dir / str(owner)).resolve()
-        root.mkdir(parents=True, exist_ok=True)
+        root = self._owner_dir(self.files_dir, owner)
         target = (root / name).resolve()
         if target.parent != root:
             raise ValueError("Path file di luar vault tidak diizinkan.")
@@ -105,9 +114,12 @@ class Workbench:
     def read_file(self, owner: str, name: str):
         if not isinstance(name, str) or Path(name).name != name:
             raise ValueError("Nama file tidak valid.")
-        root = (self.files_dir / str(owner)).resolve()
-        target = (root / name).resolve()
-        if target.parent != root or not target.is_file() or target.is_symlink():
+        root = self._owner_dir(self.files_dir, owner)
+        candidate = root / name
+        if candidate.is_symlink():
+            raise LookupError("File tidak ditemukan.")
+        target = candidate.resolve()
+        if target.parent != root or not target.is_file():
             raise LookupError("File tidak ditemukan.")
         if target.stat().st_size > 2_000_000:
             raise ValueError("File terlalu besar untuk ditampilkan.")
