@@ -9,6 +9,7 @@ import ipaddress
 import tempfile
 import contextvars
 import threading
+import uuid
 from contextlib import contextmanager
 from urllib.parse import urlsplit
 
@@ -493,6 +494,133 @@ def uji_custom_provider():
     except (ValueError, KeyError, TypeError) as exc:
         raise RuntimeError("Respons endpoint tidak valid atau bukan format OpenAI-compatible.") from exc
     return {"ok": True, "model": custom["model"], "label": custom["label"], "http_status": response.status_code}
+
+CUSTOM_PROFILES_PATH = os.path.join(settings.BASE_DIR, "custom_ai_profiles.json")
+_CUSTOM_PROFILES_LOCK = threading.RLock()
+
+
+def _read_custom_profiles():
+    with _CUSTOM_PROFILES_LOCK:
+        try:
+            with open(CUSTOM_PROFILES_PATH, "r", encoding="utf-8") as stream:
+                data = json.load(stream)
+        except FileNotFoundError:
+            data = {"active_id": "", "profiles": []}
+        except (OSError, ValueError, TypeError):
+            raise RuntimeError("File manager Custom AI rusak atau tidak dapat dibaca.")
+        if not isinstance(data, dict) or not isinstance(data.get("profiles", []), list):
+            raise RuntimeError("Format manager Custom AI tidak valid.")
+        return data
+
+
+def _write_custom_profiles(data):
+    os.makedirs(os.path.dirname(CUSTOM_PROFILES_PATH), exist_ok=True)
+    fd, temp_path = tempfile.mkstemp(prefix=".custom-ai-profiles-", dir=os.path.dirname(CUSTOM_PROFILES_PATH), text=True)
+    try:
+        os.fchmod(fd, 0o600)
+        with os.fdopen(fd, "w", encoding="utf-8") as stream:
+            json.dump(data, stream, ensure_ascii=False, indent=2)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temp_path, CUSTOM_PROFILES_PATH)
+        os.chmod(CUSTOM_PROFILES_PATH, 0o600)
+    finally:
+        if os.path.exists(temp_path):
+            os.remove(temp_path)
+
+
+def daftar_custom_profiles():
+    data = _read_custom_profiles()
+    active_id = data.get("active_id", "")
+    return [{
+        "id": item["id"], "label": item["label"], "base_url": item["base_url"],
+        "model": item["model"], "models": item.get("models", []),
+        "model_total": len(item.get("models", [])), "key_ada": bool(item.get("api_key")),
+        "active": item["id"] == active_id,
+    } for item in data.get("profiles", []) if isinstance(item, dict) and item.get("id")]
+
+
+def tambah_custom_profile(label, base_url, api_key, model, models=None):
+    label = label.strip() if isinstance(label, str) else ""
+    model = model.strip() if isinstance(model, str) else ""
+    api_key = api_key.strip() if isinstance(api_key, str) else ""
+    if not label or len(label) > 60 or any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
+        raise ValueError("Nama profil wajib diisi (maksimal 60 karakter).")
+    if not api_key or len(api_key) > 4096 or "\n" in api_key or "\r" in api_key or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
+        raise ValueError("API key wajib diisi dan harus valid.")
+    if not model or len(model) > 200 or any(ch.isspace() for ch in model):
+        raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 200 karakter).")
+    base_url = _valid_custom_base_url(base_url)
+    clean_models = sorted({item.strip() for item in (models or []) if isinstance(item, str) and item.strip() and len(item.strip()) <= 200})
+    if model not in clean_models:
+        clean_models.insert(0, model)
+    if len(clean_models) > 1000:
+        clean_models = clean_models[:1000]
+    data = _read_custom_profiles()
+    if len(data.get("profiles", [])) >= 100:
+        raise ValueError("Maksimal 100 profil API key.")
+    profile = {"id": uuid.uuid4().hex[:16], "label": label, "base_url": base_url,
+               "api_key": api_key, "model": model, "models": clean_models}
+    data.setdefault("profiles", []).append(profile)
+    _write_custom_profiles(data)
+    return {"id": profile["id"], "label": label, "base_url": base_url,
+            "model": model, "model_total": len(clean_models), "key_ada": True}
+
+
+def aktifkan_custom_profile(profile_id):
+    data = _read_custom_profiles()
+    profile = next((item for item in data.get("profiles", []) if item.get("id") == profile_id), None)
+    if profile is None:
+        raise ValueError("Profil Custom AI tidak ditemukan.")
+    simpan_custom_provider(profile["label"], profile["base_url"], profile["model"],
+                           profile.get("api_key", ""), models=profile.get("models", []))
+    data["active_id"] = profile_id
+    _write_custom_profiles(data)
+    return {"id": profile_id, "label": profile["label"], "model": profile["model"]}
+
+
+def _clear_custom_provider_env():
+    env_path = os.path.join(settings.BASE_DIR, ".env")
+    keys = {"SIFO_CUSTOM_API_LABEL", "SIFO_CUSTOM_API_BASE_URL", "SIFO_CUSTOM_API_MODEL",
+            "SIFO_CUSTOM_API_MODELS", "SIFO_CUSTOM_API_KEY"}
+    try:
+        with open(env_path, "r", encoding="utf-8") as stream:
+            lines = [line for line in stream if line.split("=", 1)[0].strip() not in keys or "=" not in line or line.lstrip().startswith("#")]
+        fd, temp_path = tempfile.mkstemp(prefix=".sifo-env-", dir=settings.BASE_DIR, text=True)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                stream.writelines(lines)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp_path, env_path)
+            os.chmod(env_path, 0o600)
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
+    except FileNotFoundError:
+        pass
+    for key in keys:
+        os.environ.pop(key, None)
+    PROVIDERS["custom_openai"]["base_url"] = ""
+    PROVIDERS["custom_openai"]["models"] = []
+
+
+def hapus_custom_profile(profile_id):
+    data = _read_custom_profiles()
+    profiles = data.get("profiles", [])
+    target = next((item for item in profiles if item.get("id") == profile_id), None)
+    if target is None:
+        raise ValueError("Profil Custom AI tidak ditemukan.")
+    was_active = data.get("active_id") == profile_id
+    data["profiles"] = [item for item in profiles if item.get("id") != profile_id]
+    if was_active:
+        data["active_id"] = ""
+        _clear_custom_provider_env()
+        simpan_konfig("litellm", "lfm3-nothink")
+    _write_custom_profiles(data)
+    return {"deleted": True, "was_active": was_active}
+
 
 def _custom_models():
     raw = os.environ.get("SIFO_CUSTOM_API_MODELS", "")
