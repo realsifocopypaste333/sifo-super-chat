@@ -194,8 +194,11 @@ function bind(){
  $("#collab-form")?.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const participants=fd.getAll("participant").map(v=>{const [provider,...model]=v.split("::");return {provider,model:model.join("::")};});try{const d=await post("/collaborator/",{topic:fd.get("topic"),participants,rounds:Number(fd.get("rounds"))});state.collabId=d.session_id;notify("Sesi kolaborasi dimulai.");clearInterval(state.collabTimer);state.collabTimer=setInterval(pollCollaborator,1200);pollCollaborator();render();}catch(err){notify(err.message,"error");}});
  for(const [id,action] of [["collab-pause","pause"],["collab-resume","resume"],["collab-stop","stop"]])$("#"+id)?.addEventListener("click",async()=>{if(!state.collabId)return;try{await post("/collaborator/"+state.collabId+"/"+action+"/",{});pollCollaborator();}catch(e){notify(e.message,"error");}});
  $("#collab-reset")?.addEventListener("click",async()=>{
-  if(state.collabId&&state.collabStatus&&["queued","running","paused","interrupted","stopping"].includes(state.collabStatus.status)){
-   try{await post("/collaborator/"+state.collabId+"/stop/",{});}catch(error){notify(error.message,"error");return;}
+  if(state.collabId){
+   try{
+    const current=state.collabStatus||await api("/collaborator/"+state.collabId+"/");
+    if(["queued","running","paused","interrupted"].includes(current.status))await post("/collaborator/"+state.collabId+"/stop/",{});
+   }catch(error){notify(error.message,"error");return;}
   }
   clearInterval(state.collabTimer);state.collabTimer=null;state.collabId=null;state.collabStatus=null;
   render();loadCollaboratorSessions();notify("Panel diskusi direset. Riwayat sesi tetap tersimpan.");
