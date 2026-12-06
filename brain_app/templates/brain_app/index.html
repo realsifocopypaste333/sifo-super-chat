@@ -110,6 +110,27 @@ body.history-hidden #chat-history{display:none!important}
 .chat-toolbar-actions{justify-content:flex-end}.chat-toolbar-actions .select{max-width:min(310px,40vw)}
 .usage-strip{display:flex;align-items:center;gap:16px;flex-wrap:wrap;padding:9px 13px;margin:0 0 11px;border:1px solid var(--line);border-radius:12px;background:var(--surface);font-size:11px;color:var(--muted)}
 .usage-strip b{color:var(--text);font-variant-numeric:tabular-nums}.usage-model{margin-left:auto}
+.context-monitor{margin:0 0 12px;padding:12px 14px;border:1px solid var(--line);border-radius:13px;background:var(--surface);color:var(--text);min-width:0}
+.context-monitor-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:11px}
+.context-monitor-title{display:flex;flex-direction:column;gap:3px;min-width:0}
+.context-monitor-title>strong{font-size:13px;font-weight:750;letter-spacing:.01em}
+.context-monitor-title>small{color:var(--muted);font-size:10px;line-height:1.5}
+.context-monitor-badge{flex:none;padding:4px 9px;border:1px solid var(--line);border-radius:99px;color:var(--muted);font-size:9px;font-weight:800;letter-spacing:.08em}
+.context-monitor[data-state="success"] .context-monitor-badge{border-color:color-mix(in srgb,#22c55e 45%,var(--line));color:#22c55e}
+.context-monitor[data-state="running"] .context-monitor-badge{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent)}
+.context-monitor[data-state="warning"] .context-monitor-badge{border-color:color-mix(in srgb,#e6a23c 55%,var(--line));color:#d89a35}
+.context-monitor[data-state="off"] .context-monitor-badge{opacity:.65}
+.context-monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}
+.context-metric{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 9px;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:9px;background:color-mix(in srgb,var(--surface-2) 68%,transparent)}
+.context-metric>span,.context-monitor-diagnostics>div>span{color:var(--muted);font-size:9px;line-height:1.3}
+.context-metric>strong{overflow-wrap:anywhere;font-size:11px;line-height:1.4;font-weight:700;font-variant-numeric:tabular-nums}
+.context-monitor-details{margin-top:9px;border-top:1px solid var(--line);padding-top:7px}
+.context-monitor-details summary{cursor:pointer;color:var(--muted);font-size:10px;font-weight:650;user-select:none}
+.context-monitor-diagnostics{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:8px;margin-top:9px}
+.context-monitor-diagnostics>div{display:flex;flex-direction:column;gap:4px;min-width:0}
+.context-monitor-diagnostics strong,.context-monitor-diagnostics code{font-size:10px;line-height:1.45;overflow-wrap:anywhere;color:var(--text)}
+.context-monitor-foot{margin-top:9px;color:var(--muted);font-size:9px;line-height:1.45}
+@media(max-width:700px){.context-monitor{padding:10px}.context-monitor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.context-monitor-head{gap:8px}.context-monitor-title>small{max-width:100%}}
 .chat-stream{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:15px;padding:12px 5px 20px;scroll-behavior:smooth}
 .welcome{max-width:700px;margin:auto;padding:34px 12px;text-align:center}
 .welcome-mark{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 18px;border-radius:23px;background:linear-gradient(145deg,var(--accent),var(--accent-2));color:#fff;font-size:31px;box-shadow:0 12px 36px color-mix(in srgb,var(--accent) 25%,transparent)}
@@ -468,6 +489,39 @@ body{position:relative}
 <section class="page active" id="page-chat"><div class="chat-layout">
  <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
+ <div class="context-monitor" id="compression-monitor" data-state="idle" aria-live="polite">
+  <div class="context-monitor-head">
+   <div class="context-monitor-title"><span class="eyebrow">AI CONTEXT ENGINE · HERMES</span><strong id="compression-state-title">Compressor siap memantau</strong><small id="compression-state-description">Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia penuh di VRAM Vulkan.</small></div>
+   <span class="context-monitor-badge" id="compression-state-badge">STANDBY</span>
+  </div>
+  <div class="context-monitor-grid">
+   <div class="context-metric"><span>Mesin compressor</span><strong id="compression-engine-value">Hermes ContextCompressor</strong></div>
+   <div class="context-metric"><span>Metode</span><strong id="compression-method-value">Structured context compaction</strong></div>
+   <div class="context-metric"><span>Backend</span><strong id="compression-backend-value">Ollama · Vulkan only</strong></div>
+   <div class="context-metric"><span>Model compressor</span><strong id="compression-model-value">Menunggu pemicu</strong></div>
+   <div class="context-metric"><span>Model chat</span><strong id="compression-chat-model-value">—</strong></div>
+   <div class="context-metric"><span>Ambang pemicu</span><strong id="compression-threshold-value">50%</strong></div>
+   <div class="context-metric"><span>Konteks sebelum → sesudah</span><strong id="compression-context-value">—</strong></div>
+   <div class="context-metric"><span>Token dihemat</span><strong id="compression-saved-value">0 (estimasi)</strong></div>
+   <div class="context-metric"><span>Efisiensi kompresi</span><strong id="compression-ratio-value">—</strong></div>
+   <div class="context-metric"><span>Pesan lama dipadatkan</span><strong id="compression-messages-value">0 pesan</strong></div>
+   <div class="context-metric"><span>Ringkasan tersimpan</span><strong id="compression-summary-value">Belum dibuat</strong></div>
+   <div class="context-metric"><span>Proteksi riwayat</span><strong id="compression-protection-value">3 awal · 20 terbaru</strong></div>
+   <div class="context-metric"><span>GPU compressor</span><strong id="compression-gpu-value">Belum diperiksa</strong></div>
+   <div class="context-metric"><span>GPU model chat</span><strong id="compression-chat-gpu-value">Belum diperiksa</strong></div>
+   <div class="context-metric"><span>Arsip percakapan</span><strong id="compression-archive-value">Riwayat asli dipertahankan</strong></div>
+  </div>
+  <details class="context-monitor-details">
+   <summary>Detail diagnostik compressor</summary>
+   <div class="context-monitor-diagnostics">
+    <div><span>Alasan / status</span><strong id="compression-reason-value">Menunggu permintaan pertama</strong></div>
+    <div><span>Kode diagnostik</span><code id="compression-reason-code">idle</code></div>
+    <div><span>Engine / mode</span><code id="compression-mode-value">hermes_vulkan</code></div>
+    <div><span>Perlakuan data</span><strong id="compression-safety-value">Konteks terbaru dan transkrip asli tidak dihapus</strong></div>
+   </div>
+  </details>
+  <div class="context-monitor-foot">Semua angka penghematan dan ukuran konteks di panel ini adalah estimasi lintas-model, bukan hitungan tokenizer vendor. Kompresor tidak memakai CPU fallback.</div>
+ </div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
  <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
