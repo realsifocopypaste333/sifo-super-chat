@@ -247,9 +247,16 @@ class Workbench:
         target.unlink()
         return True
 
-    def list_skills(self):
+    def _skill_dir(self, owner: str) -> Path:
+        target = self.skills_root / self._safe_owner(owner)
+        if target.is_symlink():
+            raise ValueError("Direktori skill tidak boleh berupa symlink.")
+        target.mkdir(parents=True, exist_ok=True)
+        return target.resolve()
+
+    def list_skills(self, owner: str):
         items = []
-        for path in sorted(self.skills_dir.glob("*.json")):
+        for path in sorted(self._skill_dir(owner).glob("*.json")):
             try:
                 data = json.loads(path.read_text(encoding="utf-8"))
                 if isinstance(data, dict) and isinstance(data.get("name"), str):
@@ -258,7 +265,7 @@ class Workbench:
                 continue
         return items
 
-    def save_skill(self, name: str, description: str, prompt: str):
+    def save_skill(self, owner: str, name: str, description: str, prompt: str):
         if not isinstance(name, str) or not name.strip() or len(name) > 80:
             raise ValueError("Nama skill wajib diisi (maksimal 80 karakter).")
         if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 20000:
@@ -268,15 +275,15 @@ class Workbench:
             raise ValueError("Nama skill tidak valid.")
         payload = {"name": name.strip(), "description": str(description)[:500],
                    "prompt": prompt, "updated_at": int(time.time())}
-        path = self.skills_dir / (slug + ".json")
+        path = self._skill_dir(owner) / (slug + ".json")
         tmp = path.with_suffix(".tmp")
         tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
         os.replace(tmp, path)
         return payload
 
-    def get_skill(self, name: str) -> dict:
+    def get_skill(self, owner: str, name: str) -> dict:
         slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in str(name)).strip("-")
-        path = self.skills_dir / (slug + ".json")
+        path = self._skill_dir(owner) / (slug + ".json")
         if not path.is_file() or path.is_symlink():
             raise LookupError("Skill tidak ditemukan.")
         try:
@@ -287,9 +294,9 @@ class Workbench:
             raise LookupError("Definisi skill tidak valid.")
         return data
 
-    def delete_skill(self, name: str):
+    def delete_skill(self, owner: str, name: str):
         slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in str(name)).strip("-")
-        path = self.skills_dir / (slug + ".json")
+        path = self._skill_dir(owner) / (slug + ".json")
         if not path.is_file():
             raise LookupError("Skill tidak ditemukan.")
         path.unlink()
