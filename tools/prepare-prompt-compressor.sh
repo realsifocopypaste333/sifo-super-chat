@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Explicitly prepare the optional LLMLingua-2 CPU model cache.
 set -Eeuo pipefail
-ROOT="$(cd "$(dirname "\${BASH_SOURCE[0]}")/.." && pwd)"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 PYTHON="$ROOT/venv/bin/python"
 [[ -x "$PYTHON" ]] || { echo "Virtualenv SIFO tidak ditemukan: $PYTHON" >&2; exit 2; }
 echo "This downloads PyTorch/LLMLingua dependencies and the multilingual model."
