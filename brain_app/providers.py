@@ -246,6 +246,55 @@ def discover_custom_provider_models(base_url, api_key=""):
         raise RuntimeError("Respons endpoint tidak valid atau bukan JSON model OpenAI-compatible.") from exc
 
 
+def discover_openrouter_models(api_key=""):
+    """Fetch the complete public OpenRouter catalogue and annotate free/paid pricing."""
+    if not isinstance(api_key, str) or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
+        raise ValueError("API key OpenRouter tidak valid.")
+    headers = {"Accept": "application/json"}
+    if api_key.strip():
+        headers["Authorization"] = f"Bearer {api_key.strip()}"
+    try:
+        response = requests.get("https://openrouter.ai/api/v1/models", headers=headers, timeout=(8, 30))
+        if response.status_code >= 400:
+            raise RuntimeError(f"OpenRouter /models menolak permintaan (HTTP {response.status_code}). Periksa API key dan jaringan.")
+        payload = response.json()
+        entries = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(entries, list):
+            raise RuntimeError("Katalog OpenRouter tidak mengembalikan array data yang valid.")
+        models = []
+        for item in entries:
+            if not isinstance(item, dict) or not isinstance(item.get("id"), str) or not item["id"].strip():
+                continue
+            pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
+            prompt = pricing.get("prompt")
+            completion = pricing.get("completion")
+            try:
+                is_zero_price = prompt is not None and completion is not None and float(prompt) == 0 and float(completion) == 0
+            except (TypeError, ValueError):
+                is_zero_price = False
+            model_id = item["id"].strip()
+            free = model_id.endswith(":free") or is_zero_price
+            models.append({
+                "id": model_id,
+                "name": str(item.get("name") or model_id)[:240],
+                "description": str(item.get("description") or "")[:600],
+                "context_length": item.get("context_length"),
+                "prompt_price": str(prompt) if prompt is not None else None,
+                "completion_price": str(completion) if completion is not None else None,
+                "free": free,
+                "architecture": item.get("architecture") if isinstance(item.get("architecture"), dict) else {},
+                "supported_parameters": item.get("supported_parameters") if isinstance(item.get("supported_parameters"), list) else [],
+            })
+        models.sort(key=lambda m: (not m["free"], m["name"].casefold(), m["id"].casefold()))
+        if not models:
+            raise RuntimeError("OpenRouter terhubung, tetapi katalog tidak berisi model.")
+        return models
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Tidak dapat menghubungi OpenRouter: {exc.__class__.__name__}.") from exc
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Respons katalog OpenRouter bukan JSON yang valid.") from exc
+
+
 def detect_custom_provider(api_key, provider_hint=""):
     """Resolve common API-key formats to an OpenAI-compatible provider endpoint."""
     # Registry for providers exposing the OpenAI Chat Completions + /models API.
