@@ -2304,7 +2304,7 @@ async function playKaraoke(text,content){
       const wordState=karaokeWordAtProgress(segmentWords,progress);
       const activeGlobalIndex=segmentGlobalIndices[wordState.index];
       if(Number.isInteger(activeGlobalIndex)){
-       updateKaraokeWindow(display,karaokeLayout,activeGlobalIndex,wordState.progress);
+       updateKaraokeWindow(display,display.__karaokeLayout||karaokeLayout,activeGlobalIndex,wordState.progress);
       }
      }
      const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
