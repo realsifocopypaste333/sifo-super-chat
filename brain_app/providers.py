@@ -586,7 +586,7 @@ def daftar_custom_profiles():
         "id": item["id"], "label": item["label"], "base_url": item["base_url"],
         "model": item["model"], "models": item.get("models", []),
         "model_total": len(item.get("models", [])), "key_ada": bool(item.get("api_key")),
-        "active": item["id"] == active_id,
+        "active": item["id"] == active_id, "source": item.get("source", "manual"),
     } for item in data.get("profiles", []) if isinstance(item, dict) and item.get("id")]
 
 
