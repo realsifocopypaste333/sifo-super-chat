@@ -1,6 +1,6 @@
 import React,{useEffect,useMemo,useRef,useState}from"react";
 import{createRoot}from"react-dom/client";
-import"./style.css";
+import"./next.css";
 const NAV=[["chat","Neural Chat","◈","WORKSPACE"],["collaborator","AI Collaborator","✧","WORKSPACE"],["overview","Command Center","▦","SYSTEM"],["models","Model Matrix","⬡","SYSTEM"],["providers","Provider Hub","◇","SYSTEM"],["knowledge","Knowledge Graph","⌘","INTELLIGENCE"],["skills","Agent Skills","⌁","INTELLIGENCE"],["files","Data Vault","▤","INTELLIGENCE"],["voice","Voice Studio","♫","MEDIA"],["settings","Preferences","⚙","SYSTEM"]];
 async function api(path,opts={}){const csrf=document.cookie.split("; ").find(x=>x.trim().startsWith("csrftoken="))?.split("=").slice(1).join("=")||"";const h={...(opts.body&&!(opts.body instanceof FormData)?{"Content-Type":"application/json"}:{}),...(csrf?{"X-CSRFToken":decodeURIComponent(csrf)}:{}),...(opts.headers||{})};const r=await fetch(path.startsWith("/")?path:"/api/next/"+path,{credentials:"same-origin",...opts,headers:h});const ct=r.headers.get("content-type")||"",d=ct.includes("json")?await r.json():await r.text();if(!r.ok)throw Error(d?.error||d?.detail||"HTTP "+r.status);return d}
 const legacy=(p,o)=>api("/api/"+p,o);
