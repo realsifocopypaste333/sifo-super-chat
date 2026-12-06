@@ -460,3 +460,39 @@
     margin-left:8px!important;
   }
 }
+
+
+/* Strong flex spacing so SIFO stays clear of the menu at browser zoom. */
+.app-shell .topbar .hamburger{
+  flex:0 0 38px!important;
+  width:38px!important;
+  min-width:38px!important;
+  margin-right:4px!important;
+}
+.app-shell .topbar .brand{
+  flex:0 0 auto!important;
+  min-width:max-content!important;
+  margin-left:16px!important;
+}
+@media(max-width:720px){
+  .app-shell .topbar .hamburger{
+    flex-basis:38px!important;
+    width:38px!important;
+    min-width:38px!important;
+    margin-right:6px!important;
+  }
+  .app-shell .topbar .brand{
+    margin-left:24px!important;
+  }
+}
+@media(max-width:380px){
+  .app-shell .topbar .hamburger{
+    flex-basis:36px!important;
+    width:36px!important;
+    min-width:36px!important;
+    margin-right:4px!important;
+  }
+  .app-shell .topbar .brand{
+    margin-left:20px!important;
+  }
+}
