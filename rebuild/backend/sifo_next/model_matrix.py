@@ -19,6 +19,24 @@ _PULL = {"running": False, "model": None, "status": "idle", "completed": 0,
          "total": 0, "error": None, "updated_at": None}
 
 
+def _base_url():
+    raw = os.getenv("SIFO_NEXT_PROVIDERS_JSON", "").strip()
+    if raw:
+        try:
+            items = json.loads(raw)
+        except json.JSONDecodeError:
+            items = []
+        if isinstance(items, list):
+            for item in items:
+                if isinstance(item, dict) and (
+                    item.get("id") == "ollama" or item.get("protocol") == "ollama"
+                ):
+                    candidate = item.get("base_url")
+                    if isinstance(candidate, str) and candidate.startswith(("http://", "https://")):
+                        return candidate.rstrip("/")
+    return _URL
+
+
 def _model(value):
     if not isinstance(value, str) or not MODEL_RE.fullmatch(value):
         raise ValueError("Nama model tidak valid.")
@@ -31,7 +49,7 @@ def _json(path: str, payload: dict | None = None, method: str | None = None,
     headers = {"Accept": "application/json"}
     if body is not None:
         headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(_URL + path, data=body, headers=headers, method=method)
+    req = urllib.request.Request(_base_url() + path, data=body, headers=headers, method=method)
     try:
         with urllib.request.urlopen(req, timeout=timeout) as res:
             value = json.loads(res.read().decode())
@@ -106,7 +124,7 @@ def summary():
 def _pull_worker(model):
     try:
         req = urllib.request.Request(
-            _URL + "/api/pull",
+            _base_url() + "/api/pull",
             data=json.dumps({"model": model, "stream": True}).encode(),
             headers={"Content-Type": "application/json"}, method="POST",
         )
