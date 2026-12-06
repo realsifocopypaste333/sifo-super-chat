@@ -464,6 +464,9 @@ class GitSqliteOrchestratorTests(SimpleTestCase):
             self.assertFalse(commit_repo(repo, "nothing changed"))
 
     def test_sqlite_online_snapshot_integrity(self):
+        import subprocess
+        from brain_app.orchestrator import _seven_zip_binary
+
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
             db = sqlite3.connect(root / "source.sqlite3")
@@ -471,9 +474,16 @@ class GitSqliteOrchestratorTests(SimpleTestCase):
             db.execute("INSERT INTO sample(value) VALUES ('snapshot-ok')")
             db.commit()
             metadata = create_sqlite_snapshot(db, root / "snapshot.sqlite3")
+            archive = root / "snapshot.sqlite3.7z"
             self.assertGreater(metadata["size_bytes"], 0)
-            snapshot = sqlite3.connect(root / "snapshot.sqlite3")
-            self.assertEqual(snapshot.execute("SELECT value FROM sample").fetchone()[0], "snapshot-ok")
-            self.assertEqual(snapshot.execute("PRAGMA integrity_check").fetchone()[0], "ok")
-            snapshot.close()
+            self.assertTrue(archive.is_file())
+            with tempfile.TemporaryDirectory() as extracted:
+                subprocess.run(
+                    [_seven_zip_binary(), "x", str(archive), f"-o{extracted}", "-y"],
+                    check=True, capture_output=True, text=True, timeout=120,
+                )
+                snapshot = sqlite3.connect(Path(extracted) / "snapshot.sqlite3")
+                self.assertEqual(snapshot.execute("SELECT value FROM sample").fetchone()[0], "snapshot-ok")
+                self.assertEqual(snapshot.execute("PRAGMA integrity_check").fetchone()[0], "ok")
+                snapshot.close()
             db.close()
