@@ -1978,7 +1978,6 @@ async function loadVoiceStatus(){
  try{
   const d=await(await api('/api/suara/voices/')).json();
   voiceCatalog=Array.isArray(d.voices)?d.voices:[];
-  renderKaraokeEngineOptions(d.status?.tts_engines||[]);
   const languages=[...new Set(voiceCatalog.filter(v=>v.available).map(v=>v.language))].sort();
   const chatLanguages=[...new Set(languages.map(code=>code.split(/[-_]/)[0]))].sort();
   if(!languages.length)languages.push('id','en');
@@ -1991,6 +1990,7 @@ async function loadVoiceStatus(){
   ttsLang.value=languages.includes(wantedTts)?wantedTts:languages[0];
   chatLang.value=chatLanguages.includes(wantedChat)?wantedChat:(chatLanguages[0]||'id');
   renderTtsVoiceOptions();
+  renderKaraokeEngineOptions(d.status?.tts_engines||[]);
   $('voice-list').replaceChildren();
   voiceCatalog.forEach(v=>{const row=document.createElement('div');row.className='list-item';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=v.label;const meta=document.createElement('small');meta.textContent=v.language.toUpperCase()+' · '+(v.available?'Model tersedia':'Model belum tersedia')+' · '+(v.builtin?'Bawaan':'Custom');info.append(name,meta);row.append(info);if(!v.builtin&&IS_STAFF){const del=document.createElement('button');del.className='btn danger';del.textContent='Hapus';del.onclick=async()=>{if(!confirm('Hapus profil '+v.label+'? File model tidak ikut dihapus.'))return;try{await json('/api/suara/voices/delete/',{voice_id:v.id});await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}};row.append(del)}$('voice-list').append(row)});
   $('voice-health').textContent='TTS: '+voiceCatalog.filter(v=>v.available).length+'/'+voiceCatalog.length+' model siap · Engine: '+(d.status?.tts_engines||[]).map(engine=>engine.label+' '+(engine.available?'siap':'belum terpasang')).join(' / ')+' · STT Whisper: '+(d.status?.stt?'siap':'model belum tersedia')+' · Whisper '+(d.status?.stt_device||'cpu')+'/'+(d.status?.stt_compute_type||'int8');
