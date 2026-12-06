@@ -347,6 +347,12 @@ def _body(request):
 
 @login_required(login_url="/accounts/login/")
 @require_GET
+def session_status(request):
+    return JsonResponse({"authenticated": True})
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
 def providers(request):
     try:
         router = _get_router()
