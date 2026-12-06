@@ -27,12 +27,15 @@ class VoiceTests(unittest.TestCase):
     def test_piper_tts_creates_owner_scoped_wav(self):
         model = self.root / "voice.onnx"
         model.write_bytes(b"model")
+        executable = self.root / "piper-test"
+        executable.write_text("#!/bin/sh\\nexit 0\\n", encoding="utf-8")
+        executable.chmod(0o755)
         def fake_run(args, **kwargs):
             output = Path(args[args.index("--output_file") + 1])
             output.write_bytes(b"RIFF" + b"\x00" * 80)
             return SimpleNamespace(returncode=0)
         with patch.dict(os.environ, {
-            "SIFO_PIPER_EXECUTABLE": "/usr/bin/piper-test",
+            "SIFO_PIPER_EXECUTABLE": str(executable),
             "SIFO_PIPER_MODEL": str(model),
         }), patch("sifo_next.voice.subprocess.run", side_effect=fake_run):
             result = self.service.synthesize("alice", "Halo dunia")
