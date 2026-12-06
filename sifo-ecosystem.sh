@@ -679,6 +679,7 @@ cmd_auto() {
   cmd_status
 }
 cmd_webui_restart() {
+  local webui_chat_ready=0
   say "=== START / REPAIR SIFO MODIFIED HERMES WEBUI ==="
   # The modified WebUI executes the Hermes agent on this host. Bring up the
   # existing gateway unit too when one is installed; do not create a duplicate.
@@ -704,25 +705,37 @@ cmd_webui_restart() {
     say "OK: Hermes WebUI modifan menjawab /health di http://127.0.0.1:$WEBUI_PORT/."
     say "STATUS AGENT / PROVIDER:"
     if webui_report_readiness; then
+      webui_chat_ready=1
       say "OK: chat_ready=true; agent/provider siap."
     else
       say "WARN: WebUI hidup tetapi agent/provider belum siap. Koneksi chat dapat menampilkan 'Connection lost'."
     fi
 
-    # Repair the matching SIFO socat unit after the target is known healthy.
-    # Never start or rewrite an unrelated service named hermes-lan-bridge.
+    # Repair a recognized legacy 8888->8987 Bridge, or start the exact
+    # current 8888->8787 unit. Unrelated unit files remain untouched.
     if has_sys_unit hermes-lan-bridge.service; then
       local bridge_exec
       bridge_exec="$(systemctl_root show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
       if [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8787"* ]]; then
         systemctl_root start hermes-lan-bridge.service || say "WARN: socat Bridge gagal start; jalankan sudo sifo-ecosystem bridge-fix."
+      elif [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8987"* ]]; then
+        say "Bridge lama 8888->8987 terdeteksi; migrasi ke 8787."
+        if (( EUID == 0 )); then
+          bridge_fix || say "WARN: migrasi Bridge gagal."
+        elif command -v sudo >/dev/null 2>&1; then
+          sudo "$0" bridge-fix || say "WARN: migrasi Bridge gagal."
+        else
+          say "WARN: jalankan sudo sifo-ecosystem bridge-fix."
+        fi
       else
-        say "WARN: Bridge unit bukan mapping SIFO 8888->8787; jalankan sudo sifo-ecosystem bridge-fix untuk unit legacy yang dikenali."
+        say "WARN: Bridge unit bukan konfigurasi socat SIFO yang dikenali; tidak diubah."
       fi
     fi
-    if webui_report_readiness >/dev/null 2>&1; then return 0; fi
+    if [ "$webui_chat_ready" -eq 1 ]; then return 0; fi
+    say "ERROR: WebUI hidup, tetapi agent/provider belum siap (chat_ready=false). Lihat status dan log di bawah."
+  else
+    say "ERROR: port $WEBUI_PORT belum memberi health HTTP 200. Diagnosis service:"
   fi
-  say "ERROR: port $WEBUI_PORT belum memberi health HTTP 200. Diagnosis service:"
   if has_user_unit hermes-webui.service; then
     run_as_user journalctl --user -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true
   elif has_sys_unit hermes-webui.service; then
