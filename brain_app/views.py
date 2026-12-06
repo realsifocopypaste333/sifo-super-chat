@@ -1099,12 +1099,21 @@ def api_chat_upload(request):
             summary_context = state[0] or ""
             summary_through = state[1] or 0
 
+    try:
+        compression_threshold = float(request.POST.get("compression_threshold", "0.50"))
+    except (TypeError, ValueError):
+        compression_threshold = 0.50
+    compression_threshold = max(0.25, min(0.85, compression_threshold))
+
     request_id = (request.POST.get("request_id") or uuid.uuid4().hex).strip()
     if not request_id or len(request_id) > 80 or not all(ch.isalnum() or ch in "-_" for ch in request_id):
         return _bad("ID permintaan chat tidak valid.")
     try:
         with ollama_request_scope(request.user.id, request_id):
-            hasil = proses_chat_ai(pesan, riwayat, summary_context, summary_through)
+            hasil = proses_chat_ai(
+                pesan, riwayat, summary_context, summary_through,
+                compression_threshold=compression_threshold,
+            )
     except OllamaRequestCancelled:
         return JsonResponse({"cancelled": True, "error": "Generasi dihentikan."}, status=409)
     except Exception as exc:
