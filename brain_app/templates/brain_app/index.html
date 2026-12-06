@@ -1555,11 +1555,13 @@ let debatePoll=null,activeDebateId=null;
 async function pollDebate(id){
  if(debatePoll)clearInterval(debatePoll);
  debatePoll=null;activeDebateId=id;
+ let currentStatus='tidak-ada';
  const refresh=async()=>{
   try{
    const response=await api('/api/debat/status/?id='+encodeURIComponent(id));
    const data=await response.json();
    if(!response.ok||data.status==='tidak-ada')throw Error(data.error||'Sesi tidak ditemukan atau bukan milik akun ini.');
+   currentStatus=data.status;
    const live=['jalan','jeda','menghentikan'].includes(data.status);
    const paused=data.status==='jeda';
    $('debate-stop').hidden=!live;
@@ -1602,7 +1604,7 @@ async function pollDebate(id){
   }
  };
  await refresh();
- if(['jalan','jeda','menghentikan'].includes((await api('/api/debat/status/?id='+encodeURIComponent(id)).then(r=>r.json()).catch(()=>({status:'gagal'}))).status)){
+ if(['jalan','jeda','menghentikan'].includes(currentStatus)){
   if(debatePoll===null&&activeDebateId===id)debatePoll=setInterval(refresh,1800);
  }
 }
