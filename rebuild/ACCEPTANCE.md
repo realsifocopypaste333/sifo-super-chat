@@ -19,7 +19,7 @@ Status definitions:
 | Knowledge Base | owner-scoped CRUD and text search tests; semantic/vector retrieval pending | IN PROGRESS |
 | Skills | prompt-only CRUD tests; workflow execution and permission model intentionally pending | IN PROGRESS |
 | Files | text file CRUD, owner isolation, traversal and symlink rejection tests; binary/media upload pending | IN PROGRESS |
-| Voice | Piper/Whisper executable/model status only; end-to-end TTS/STT pending | IN PROGRESS |
+| Voice | Piper WAV and Faster-Whisper STT workflows with local-only model paths; mocked service tests pass, real audio/model/target-host tests pending | IN PROGRESS |
 | System Center | read-only host diagnostics implementation; API/browser integration pending | IN PROGRESS |
 | Migration | read-only inventory, SQLite backup, vault archive and checksum tests; record importer and rollback rehearsal pending | IN PROGRESS |
 | Debian/Podman installer | isolated Debian systemd installer and shell syntax checks; clean Debian Testing VM install/upgrade and Podman deployment tests pending | IN PROGRESS |
