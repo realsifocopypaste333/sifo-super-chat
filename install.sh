@@ -305,7 +305,7 @@ stop_user_unit() {
     return 1
   fi
 }
- sifo_modified_webui_healthy() {
+sifo_modified_webui_healthy() {
   command -v curl >/dev/null 2>&1 || return 1
   curl -fsS --max-time 3 -o /dev/null http://127.0.0.1:8787/health
 }
@@ -1075,6 +1075,68 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
 
+# Preserve the native Hermes Dashboard Basic Auth signer across restarts.
+# This never disables auth or changes the existing username/password.
+ensure_hermes_dashboard_session_secret() {
+  local hermes_home="${HERMES_HOME:-$APP_HOME/.hermes}"
+  if ! run_as_app_user test -d "$hermes_home"; then return 0; fi
+  if ! run_as_app_user python3 - "$hermes_home" <<'PY'
+import pathlib, secrets, stat, sys
+home = pathlib.Path(sys.argv[1]).expanduser()
+env_path, config_path = home / ".env", home / "config.yaml"
+lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
+env = {}
+for line in lines:
+    t = line.strip()
+    if t and not t.startswith("#") and "=" in t:
+        k, v = t.split("=", 1)
+        env[k.strip()] = v.strip().strip('"').strip("'")
+def valid(v):
+    v = (v or "").strip().strip('"').strip("'")
+    return len(v.encode()) >= 32 and not any(x in v for x in ("$(", "${"))
+config_secret, basic = "", False
+dashboard = basic_auth = False
+if config_path.exists():
+    for line in config_path.read_text(encoding="utf-8").splitlines():
+        raw = line.split("#", 1)[0].rstrip()
+        if not raw.strip() or ":" not in raw: continue
+        indent = len(raw) - len(raw.lstrip())
+        key, value = raw.strip().split(":", 1)
+        key, value = key.strip(), value.strip().strip('"').strip("'")
+        if indent == 0:
+            dashboard, basic_auth = key == "dashboard", False
+        elif dashboard and indent == 2:
+            basic_auth = key == "basic_auth"
+        elif dashboard and basic_auth and indent >= 4:
+            if key in ("username", "password", "password_hash") and value: basic = True
+            if key == "secret" and value: config_secret = value
+basic = basic or (bool(env.get("HERMES_DASHBOARD_BASIC_AUTH_USERNAME")) and
+                  bool(env.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD") or env.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH")))
+if not basic:
+    print("Hermes Dashboard Basic Auth tidak dikonfigurasi; auth existing tidak diubah.")
+    raise SystemExit(0)
+current = env.get("HERMES_DASHBOARD_BASIC_AUTH_SECRET", "")
+if valid(current) or valid(config_secret):
+    print("Signing secret Hermes Dashboard sudah stabil; dipertahankan.")
+    raise SystemExit(0)
+secret = secrets.token_urlsafe(48)
+prefix = "HERMES_DASHBOARD_BASIC_AUTH_SECRET="
+out = [line for line in lines if not line.lstrip().startswith(prefix)]
+if out and out[-1].strip(): out.append("")
+out.extend(["# Stable signing key for Hermes Dashboard Basic Auth sessions (managed by SIFO).", prefix + secret])
+home.mkdir(parents=True, exist_ok=True)
+env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
+env_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
+print("Signing secret Hermes Dashboard dibuat; password dan metode autentikasi tetap.")
+PY
+  then
+    warning "Signing secret Hermes Dashboard gagal diverifikasi; file autentikasi tidak dihapus." "Hermes Dashboard signing secret could not be checked; auth files were not deleted."
+  fi
+}
+
+# Generate/preserve the native Dashboard signing key before Gateway restore.
+ensure_hermes_dashboard_session_secret
+
 # LiteLLM is a required core dependency and was enabled above in every mode.
 # Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
 # In manual mode, only optional components explicitly selected by the user may start.
@@ -1176,68 +1238,6 @@ if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
     warning "SIFO WebUI modifan belum membuka port 8787 setelah pemulihan; Bridge tidak akan dijalankan sebelum target tersedia." "Modified SIFO WebUI has not opened port 8787 after restoration; the Bridge will remain stopped until its target is available."
   fi
 fi
-
-# Preserve the native Hermes Dashboard Basic Auth signer across restarts.
-# This never disables auth or changes the existing username/password.
-ensure_hermes_dashboard_session_secret() {
-  local hermes_home="${HERMES_HOME:-$APP_HOME/.hermes}"
-  if ! run_as_app_user test -d "$hermes_home"; then return 0; fi
-  if ! run_as_app_user python3 - "$hermes_home" <<'PY'
-import pathlib, secrets, stat, sys
-home = pathlib.Path(sys.argv[1]).expanduser()
-env_path, config_path = home / ".env", home / "config.yaml"
-lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
-env = {}
-for line in lines:
-    t = line.strip()
-    if t and not t.startswith("#") and "=" in t:
-        k, v = t.split("=", 1)
-        env[k.strip()] = v.strip().strip('"').strip("'")
-def valid(v):
-    v = (v or "").strip().strip('"').strip("'")
-    return len(v.encode()) >= 32 and not any(x in v for x in ("$(", "${"))
-config_secret, basic = "", False
-dashboard = basic_auth = False
-if config_path.exists():
-    for line in config_path.read_text(encoding="utf-8").splitlines():
-        raw = line.split("#", 1)[0].rstrip()
-        if not raw.strip() or ":" not in raw: continue
-        indent = len(raw) - len(raw.lstrip())
-        key, value = raw.strip().split(":", 1)
-        key, value = key.strip(), value.strip().strip('"').strip("'")
-        if indent == 0:
-            dashboard, basic_auth = key == "dashboard", False
-        elif dashboard and indent == 2:
-            basic_auth = key == "basic_auth"
-        elif dashboard and basic_auth and indent >= 4:
-            if key in ("username", "password", "password_hash") and value: basic = True
-            if key == "secret" and value: config_secret = value
-basic = basic or (bool(env.get("HERMES_DASHBOARD_BASIC_AUTH_USERNAME")) and
-                  bool(env.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD") or env.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH")))
-if not basic:
-    print("Hermes Dashboard Basic Auth tidak dikonfigurasi; auth existing tidak diubah.")
-    raise SystemExit(0)
-current = env.get("HERMES_DASHBOARD_BASIC_AUTH_SECRET", "")
-if valid(current) or valid(config_secret):
-    print("Signing secret Hermes Dashboard sudah stabil; dipertahankan.")
-    raise SystemExit(0)
-secret = secrets.token_urlsafe(48)
-prefix = "HERMES_DASHBOARD_BASIC_AUTH_SECRET="
-out = [line for line in lines if not line.lstrip().startswith(prefix)]
-if out and out[-1].strip(): out.append("")
-out.extend(["# Stable signing key for Hermes Dashboard Basic Auth sessions (managed by SIFO).", prefix + secret])
-home.mkdir(parents=True, exist_ok=True)
-env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
-env_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
-print("Signing secret Hermes Dashboard dibuat; password dan metode autentikasi tetap.")
-PY
-  then
-    warning "Signing secret Hermes Dashboard gagal diverifikasi; file autentikasi tidak dihapus." "Hermes Dashboard signing secret could not be checked; auth files were not deleted."
-  fi
-}
-
-# Generate/preserve the native Dashboard signing key before Gateway restore.
-ensure_hermes_dashboard_session_secret
 
 # Restore previously active companion services other than the Bridge.
 # The Bridge has its own target-based startup below and is not tied to whether
