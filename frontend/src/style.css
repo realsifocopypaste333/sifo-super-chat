@@ -223,46 +223,49 @@
 
 
 
-/* Stable two-column shell: the legacy/React resize handle is intentionally
-   removed. Sidebar width remains configurable through Preferences. */
+/* Three-column desktop shell: navigation | resize hit-area | workspace.
+   The handle is functional but has no floating guide/overlay inside the chat. */
 @media(min-width:721px){
   .body-grid{
     display:grid!important;
-    grid-template-columns:minmax(110px,var(--sidebar-size,124px)) minmax(0,1fr)!important;
+    grid-template-columns:minmax(110px,var(--sidebar-size,124px)) 8px minmax(0,1fr)!important;
     grid-template-rows:minmax(0,1fr)!important;
-    gap:0!important;
+    column-gap:0!important;
+    row-gap:0!important;
     min-width:0!important;
   }
-  .body-grid>.sidebar{
-    grid-column:1!important;
-    grid-row:1!important;
-    min-width:0!important;
-    width:auto!important;
+  .body-grid>.sidebar{grid-column:1!important;grid-row:1!important;min-width:0!important;width:auto!important}
+  .body-grid>.outer-sidebar-resizer{
+    grid-column:2!important;grid-row:1!important;
+    position:relative!important;display:block!important;
+    width:8px!important;min-width:8px!important;max-width:8px!important;
+    height:100%!important;min-height:0!important;
+    margin:0!important;padding:0!important;
+    border:0!important;outline:0!important;
+    background:transparent!important;box-shadow:none!important;
+    cursor:col-resize!important;touch-action:none!important;
+    user-select:none!important;-webkit-user-select:none!important;
+    z-index:20!important;
   }
-  .body-grid>.main-area{
-    grid-column:2!important;
-    grid-row:1!important;
-    min-width:0!important;
-    width:auto!important;
+  .body-grid>.outer-sidebar-resizer::before,
+  .body-grid>.outer-sidebar-resizer::after{
+    content:none!important;display:none!important;
   }
-  .body-grid.sidebar-collapsed{
-    grid-template-columns:0 minmax(0,1fr)!important;
+  .body-grid>.outer-sidebar-resizer:hover,
+  .body-grid>.outer-sidebar-resizer:focus,
+  .body-grid>.outer-sidebar-resizer:focus-visible,
+  .body-grid>.outer-sidebar-resizer:active{
+    background:transparent!important;outline:0!important;box-shadow:none!important;
   }
+  .body-grid>.outer-sidebar-resizer.is-disabled{display:none!important;pointer-events:none!important}
+  .body-grid>.main-area{grid-column:3!important;grid-row:1!important;min-width:0!important;width:auto!important}
+  .body-grid.sidebar-collapsed{grid-template-columns:0 0 minmax(0,1fr)!important}
   .body-grid.sidebar-collapsed>.sidebar{
-    display:none!important;
-    width:0!important;
-    min-width:0!important;
-    padding:0!important;
-    margin:0!important;
-    border:0!important;
+    display:none!important;width:0!important;min-width:0!important;
+    padding:0!important;margin:0!important;border:0!important;
   }
   .body-grid.sidebar-collapsed>.main-area{
-    grid-column:2!important;
-    grid-row:1!important;
-    display:flex!important;
-    width:100%!important;
-    max-width:100%!important;
-    min-width:0!important;
-    min-height:0!important;
+    grid-column:3!important;grid-row:1!important;display:flex!important;
+    width:100%!important;max-width:100%!important;min-width:0!important;min-height:0!important;
   }
 }
