@@ -21,9 +21,9 @@ class Workbench:
         self.store = Store(database)
         self.data_dir = Path(data_dir).expanduser().resolve()
         self.files_dir = self.data_dir / "files"
-        self.skills_dir = self.data_dir / "skills"
+        self.skills_root = self.data_dir / "skills"
         self.files_dir.mkdir(parents=True, exist_ok=True)
-        self.skills_dir.mkdir(parents=True, exist_ok=True)
+        self.skills_root.mkdir(parents=True, exist_ok=True)
         with self.store.connection() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS knowledge (
@@ -248,10 +248,9 @@ class Workbench:
         return True
 
     def _skill_dir(self, owner: str) -> Path:
-        target = self.skills_root / self._safe_owner(owner)
+        target = self._owner_dir(self.skills_root, owner)
         if target.is_symlink():
             raise ValueError("Direktori skill tidak boleh berupa symlink.")
-        target.mkdir(parents=True, exist_ok=True)
         return target.resolve()
 
     def list_skills(self, owner: str):
