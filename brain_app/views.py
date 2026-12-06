@@ -327,6 +327,7 @@ def api_konfig(request):
                 hasil = simpan_custom_provider(
                     data.get("label", ""), data.get("base_url", ""),
                     data.get("model", ""), data.get("api_key"),
+                    models=data.get("models") if isinstance(data.get("models"), list) else None,
                 )
                 # Saving an endpoint must not switch away from the default local Ollama/LiteLLM route.
             else:
