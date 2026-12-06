@@ -265,7 +265,7 @@ is_sifo_ollama_dropin() {
 # override that lacks both the explicit marker and the exact SIFO profile.
 OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
 OLLAMA_DROPIN_CHANGED=0
-for name in zzzzzzzz-sifo-vulkan.conf zzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf zzzzz-sifo-vulkan.conf zz-sifo-vulkan.conf 90-sifo-backend.conf override.conf; do
+for name in zzzzzzzz-sifo-vulkan.conf zzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf zzzzz-sifo-vulkan.conf zz-sifo-vulkan.conf 90-sifo-backend.conf; do
   current="$OLLAMA_DROPIN_DIR/$name"
   [ -f "$current" ] || continue
   if ! is_sifo_ollama_dropin "$current"; then
@@ -274,13 +274,25 @@ for name in zzzzzzzz-sifo-vulkan.conf zzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulka
   fi
   backups=()
   while IFS= read -r -d '' item; do backups+=("$item"); done < <($SUDO find "$OLLAMA_DROPIN_DIR" -maxdepth 1 -type f -name "$name.backup.*" -print0 2>/dev/null || true)
+  latest=""
   if [ "${#backups[@]}" -gt 0 ]; then
-    latest="$(printf '%s\n' "${backups[@]}" | sort | tail -n 1)"
+    while IFS= read -r candidate; do
+      [ -n "$candidate" ] || continue
+      if ! is_sifo_ollama_dropin "$candidate"; then
+        latest="$candidate"
+        break
+      fi
+    done < <(printf '%s\n' "${backups[@]}" | sort -r)
+  fi
+  if [ -n "$latest" ]; then
     $SUDO cp -a "$latest" "$current"
-    ok "Restored previous Ollama drop-in from $latest"
+    ok "Restored previous non-SIFO Ollama drop-in from $latest"
   else
     $SUDO rm -f "$current"
     ok "Removed SIFO Ollama drop-in: $name"
+    if [ "${#backups[@]}" -gt 0 ]; then
+      warn "Only SIFO-profile backups were found for $name; those backup files were kept inactive for manual inspection."
+    fi
   fi
   OLLAMA_DROPIN_CHANGED=1
 done
