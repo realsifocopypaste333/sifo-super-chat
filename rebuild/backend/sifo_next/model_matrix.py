@@ -1,0 +1,119 @@
+"""Ollama model lifecycle API. GPU residency is read from Ollama /api/ps, never guessed."""
+from __future__ import annotations
+
+import json
+import os
+import re
+import threading
+import time
+import urllib.error
+import urllib.request
+from typing import Any
+
+MODEL_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._:/-]{0,199}$")
+_URL = os.getenv("SIFO_NEXT_OLLAMA_URL", os.getenv("OLLAMA_URL", "http://127.0.0.1:11434")).rstrip("/")
+_LOCK = threading.RLock()
+_PULL = {"running": False, "model": None, "status": "idle", "completed": 0,
+         "total": 0, "error": None, "updated_at": None}
+
+
+def _model(value):
+    if not isinstance(value, str) or not MODEL_RE.fullmatch(value):
+        raise ValueError("Nama model tidak valid.")
+    return value
+
+
+def _json(path: str, payload: dict | None = None, method: str | None = None,
+          timeout: float = 20) -> dict[str, Any]:
+    body = json.dumps(payload).encode() if payload is not None else None
+    headers = {"Accept": "application/json"}
+    if body is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(_URL + path, data=body, headers=headers, method=method)
+    try:
+        with urllib.request.urlopen(req, timeout=timeout) as res:
+            value = json.loads(res.read().decode())
+    except urllib.error.HTTPError as exc:
+        raise RuntimeError(f"Ollama HTTP {exc.code}") from None
+    except (urllib.error.URLError, TimeoutError, OSError):
+        raise RuntimeError("Ollama tidak dapat dihubungi.") from None
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        raise RuntimeError("Respons Ollama bukan JSON valid.") from None
+    if not isinstance(value, dict):
+        raise RuntimeError("Respons Ollama memiliki format tidak valid.")
+    return value
+
+
+def summary():
+    try:
+        version = _json("/api/version", timeout=4).get("version")
+        models = _json("/api/tags").get("models", [])
+        running = _json("/api/ps").get("models", [])
+        if not isinstance(models, list) or not isinstance(running, list):
+            raise RuntimeError("Katalog model Ollama tidak valid.")
+        residency = []
+        for item in running:
+            size, vram = int(item.get("size") or 0), int(item.get("size_vram") or 0)
+            residency.append({
+                "name": item.get("name") or item.get("model"),
+                "size": size, "size_vram": vram,
+                "gpu_percent": round(vram * 100 / size) if size else None,
+                "full_gpu": bool(size and vram >= size),
+            })
+        health = {"online": True, "version": version}
+    except Exception as exc:
+        health, models, running, residency = {"online": False, "error": str(exc)}, [], [], []
+    with _LOCK:
+        pull = dict(_PULL)
+    return {"ollama": health, "models": models, "running": running,
+            "gpu_residency": residency, "pull": pull,
+            "gpu_note": "GPU hanya dilaporkan dari size_vram pada /api/ps; ini bukan bukti driver Vulkan yang dipilih."}
+
+
+def _pull_worker(model):
+    try:
+        req = urllib.request.Request(
+            _URL + "/api/pull",
+            data=json.dumps({"model": model, "stream": True}).encode(),
+            headers={"Content-Type": "application/json"}, method="POST",
+        )
+        with urllib.request.urlopen(req, timeout=3600) as response:
+            for raw in response:
+                if not raw.strip():
+                    continue
+                event = json.loads(raw.decode())
+                with _LOCK:
+                    _PULL["status"] = str(event.get("status", "downloading"))
+                    _PULL["completed"] = int(event.get("completed") or _PULL["completed"])
+                    _PULL["total"] = int(event.get("total") or _PULL["total"])
+                    _PULL["updated_at"] = time.time()
+                if event.get("error"):
+                    raise RuntimeError("Ollama melaporkan kegagalan download.")
+        with _LOCK:
+            _PULL.update(running=False, status="success", updated_at=time.time())
+    except Exception as exc:
+        with _LOCK:
+            _PULL.update(running=False, status="error", error=str(exc), updated_at=time.time())
+
+
+def pull(model):
+    model = _model(model)
+    with _LOCK:
+        if _PULL["running"]:
+            raise RuntimeError("Download model lain sedang berjalan.")
+        _PULL.update(running=True, model=model, status="starting", completed=0,
+                     total=0, error=None, updated_at=time.time())
+    threading.Thread(target=_pull_worker, args=(model,), daemon=True,
+                     name="sifo-next-model-pull").start()
+    with _LOCK:
+        return dict(_PULL)
+
+
+def delete(model):
+    model = _model(model)
+    _json("/api/delete", {"model": model}, method="DELETE", timeout=60)
+    return {"deleted": model}
+
+
+def show(model):
+    return _json("/api/show", {"model": _model(model)}, method="POST", timeout=30)
