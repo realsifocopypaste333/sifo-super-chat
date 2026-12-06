@@ -288,6 +288,23 @@ class DebateEngineTests(SimpleTestCase):
         self.assertIn("Jawaban terakhir yang valid dari model B", status["sintesis"])
         self.assertIn("Semua agen", status["error"])
 
+    def test_one_surviving_agent_cannot_claim_multi_ai_consensus(self):
+        from brain_app import debat
+        debate_id = self._create_debate("consensus")
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db):
+            with patch("brain_app.debat.chat_llm", side_effect=[
+                RuntimeError("model A offline"),
+                {"content": "Solusi tampak benar.\nVOTE: AGREE"},
+                {"content": "Rekomendasi sementara."},
+            ]):
+                with patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}):
+                    with patch("brain_app.debat._arsipkan"):
+                        debat._jalankan(debate_id)
+                        status = debat.status_debat(debate_id, owner_id=41)
+        self.assertEqual(status["status"], "parsial")
+        self.assertNotIn("Konsensus tercapai", status["progres"])
+        self.assertIn("dua agen sehat", status["error"])
+
     def _create_debate(self, rounds):
         from brain_app import debat
         with patch("brain_app.debat.get_db", side_effect=self._fake_db), \
