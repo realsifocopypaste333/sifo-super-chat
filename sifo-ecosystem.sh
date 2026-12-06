@@ -70,7 +70,7 @@ write_systemd_webui_lan_override() {
     dropdir="$USER_HOME/.config/systemd/user/hermes-webui.service.d"
     target="$dropdir/90-sifo-lan.conf"
     run_as_user mkdir -p "$dropdir"
-    printf '[Service]\\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\\nEnvironment=HERMES_WEBUI_PORT=%s\\n' "$WEBUI_PORT" |
+    printf '[Service]\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\nEnvironment=HERMES_WEBUI_PORT=%s\n' "$WEBUI_PORT" |
       run_as_user tee "$target" >/dev/null
     user_systemctl daemon-reload
   else
@@ -78,9 +78,9 @@ write_systemd_webui_lan_override() {
     target="$dropdir/90-sifo-lan.conf"
     if (( EUID == 0 )); then install -d -m 0755 "$dropdir"; else sudo install -d -m 0755 "$dropdir"; fi
     if (( EUID == 0 )); then
-      printf '[Service]\\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\\nEnvironment=HERMES_WEBUI_PORT=%s\\n' "$WEBUI_PORT" | tee "$target" >/dev/null
+      printf '[Service]\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\nEnvironment=HERMES_WEBUI_PORT=%s\n' "$WEBUI_PORT" | tee "$target" >/dev/null
     else
-      printf '[Service]\\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\\nEnvironment=HERMES_WEBUI_PORT=%s\\n' "$WEBUI_PORT" | sudo tee "$target" >/dev/null
+      printf '[Service]\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\nEnvironment=HERMES_WEBUI_PORT=%s\n' "$WEBUI_PORT" | sudo tee "$target" >/dev/null
     fi
     systemctl_root daemon-reload
   fi
@@ -122,7 +122,7 @@ start_opencode_web() {
   if ! run_as_user bash -c '
     umask 077
     nohup "$1" serve --hostname 0.0.0.0 --port "$2" >"$3" 2>&1 </dev/null &
-    printf "%s\\n" "$!" > "$4"
+    printf "%s\n" "$!" > "$4"
     chmod 600 "$3" "$4"
   ' _ "$binary" "$OPENCODE_PORT" "$log_file" "$pid_file"; then
     say "ERROR: OpenCode Web gagal diluncurkan."
