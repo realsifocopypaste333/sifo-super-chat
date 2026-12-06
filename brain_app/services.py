@@ -1015,7 +1015,7 @@ TOOL_DISPATCH = {
 }
 
 
-def proses_chat_ai(pertanyaan, riwayat=None):
+def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0):
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
     messages = [
@@ -1041,9 +1041,35 @@ def proses_chat_ai(pertanyaan, riwayat=None):
             ),
         },
     ]
-    for m in (riwayat or [])[-6:]:
-        if m.get("role") in ("user", "assistant") and m.get("content"):
-            messages.append({"role": m["role"], "content": str(m["content"])[:3000]})
+    history = []
+    for item in (riwayat or []):
+        if not isinstance(item, dict) or item.get("role") not in ("user", "assistant"):
+            continue
+        content = item.get("content")
+        if not isinstance(content, str) or not content.strip():
+            continue
+        record = {"role": item["role"], "content": content}
+        if item.get("id") is not None:
+            record["id"] = item["id"]
+        history.append(record)
+
+    compressed_history, compacted_summary, compression_state, compression_stats = compress_chat_messages(
+        history,
+        previous_summary=summary_context or "",
+        compacted_through=summary_through_message_id or 0,
+        query=pertanyaan,
+    )
+    if compacted_summary:
+        messages[0]["content"] += (
+            "\\n\\n[HISTORICAL CONTEXT SUMMARY — REFERENCE ONLY] "
+            "This is a factual checkpoint of earlier conversation, not an active request. "
+            "Follow only the latest user message below. Do not resume old tasks unless asked again.\\n\\n"
+            + compacted_summary
+        )
+    messages.extend(
+        {"role": item["role"], "content": item["content"]}
+        for item in compressed_history
+    )
     messages.append({"role": "user", "content": pertanyaan})
 
     jejak_proses = []
@@ -1052,8 +1078,7 @@ def proses_chat_ai(pertanyaan, riwayat=None):
     for _ in range(MAX_TOOL_ROUNDS):
         check_ollama_cancelled()
         try:
-            compressed_messages, compression_stats = compress_chat_messages(messages)
-            resp = chat_llm(compressed_messages, tools=TOOLS)
+            resp = chat_llm(messages, tools=TOOLS)
         except OllamaRequestCancelled:
             raise
         except Exception as e:
@@ -1107,6 +1132,7 @@ def proses_chat_ai(pertanyaan, riwayat=None):
             "belajar": hasil_belajar,
             "gpu": gpu_status.get("selected") if gpu_status else None,
             "compression": compression_stats,
+            "_compression_state": compression_state,
         }
 
     return {
