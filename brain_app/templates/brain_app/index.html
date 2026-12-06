@@ -236,8 +236,8 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 
 @media(max-width:680px){body.sidebar-collapsed .app{grid-template-columns:1fr}}
 
-/* CHAT-FIRST LAYOUT: give the conversation the screen, not the chrome. */
-:root{--sidebar-width:224px}
+/* CHAT-FIRST LAYOUT: compact navigation to one-third width, preserving the chat canvas. */
+:root{--sidebar-width:76px}
 .app{grid-template-rows:56px minmax(0,1fr)}
 .topbar{gap:9px;padding:0 14px}
 .brand{gap:8px}
@@ -417,13 +417,13 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 
 /* SIFO compact navigation rail: reclaim desktop width for the AI conversation. */
 @media (min-width: 681px) {
-  :root { --sidebar-width: 88px; }
+  :root { --sidebar-width: 76px; }
   .app {
-    grid-template-columns: 88px minmax(0, 1fr);
+    grid-template-columns: 76px minmax(0, 1fr);
   }
   #main-sidebar {
-    width: 88px;
-    min-width: 88px;
+    width: 76px;
+    min-width: 76px;
     padding: 16px 8px 12px;
     gap: 13px;
     overflow-x: hidden;
@@ -736,7 +736,7 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
  <div class="custom-row"><label for="density-choice">Kepadatan UI</label><select class="select" id="density-choice"><option value="comfortable">Comfortable</option><option value="compact">Compact</option></select></div>
  <div class="custom-row"><label for="sidebar-choice">Sidebar</label><select class="select" id="sidebar-choice"><option value="expanded">Expanded</option><option value="collapsed">Collapsed</option></select></div>
  <div class="custom-row"><label for="motion-choice">Animasi antarmuka</label><select class="select" id="motion-choice"><option value="system">Ikuti sistem</option><option value="reduced">Kurangi animasi</option></select></div>
- <div class="custom-row"><label for="sidebar-width-choice">Lebar navigasi</label><input id="sidebar-width-choice" type="range" min="200" max="360" step="4" value="258"></div>
+ <div class="custom-row"><label for="sidebar-width-choice">Lebar navigasi</label><input id="sidebar-width-choice" type="range" min="76" max="360" step="4" value="76"></div>
  <div class="custom-row"><label for="message-width-choice">Lebar bubble chat</label><input id="message-width-choice" type="range" min="60" max="100" step="5" value="82"></div>
  <div class="custom-row"><label for="chat-font-choice">Ukuran teks chat</label><input id="chat-font-choice" type="range" min="12" max="18" step="1" value="14"></div>
  <div class="layout-editor">
@@ -762,9 +762,9 @@ let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUr
 const sidebarResizer=$('sidebar-resizer');
 if(sidebarResizer){
  const storedWidth=Number(localStorage.getItem('sifo-sidebar-width'));
- if(Number.isFinite(storedWidth)&&storedWidth>=180&&storedWidth<=440)document.documentElement.style.setProperty('--sidebar-width',storedWidth+'px');
+ if(Number.isFinite(storedWidth)&&storedWidth>=76&&storedWidth<=440)document.documentElement.style.setProperty('--sidebar-width',storedWidth+'px');
  let resizeStart=null;
- const setSidebarWidth=value=>{const width=Math.max(180,Math.min(440,Math.round(value)));document.documentElement.style.setProperty('--sidebar-width',width+'px');localStorage.setItem('sifo-sidebar-width',String(width))};
+ const setSidebarWidth=value=>{const width=Math.max(76,Math.min(440,Math.round(value)));document.documentElement.style.setProperty('--sidebar-width',width+'px');localStorage.setItem('sifo-sidebar-width',String(width))};
  sidebarResizer.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse'&&event.button!==0)return;resizeStart={x:event.clientX,width:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'))||224};sidebarResizer.classList.add('dragging');sidebarResizer.setPointerCapture(event.pointerId);event.preventDefault()});
  sidebarResizer.addEventListener('pointermove',event=>{if(resizeStart)setSidebarWidth(resizeStart.width+event.clientX-resizeStart.x)});
  const stopResize=()=>{resizeStart=null;sidebarResizer.classList.remove('dragging')};
@@ -778,11 +778,11 @@ document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',(
  $('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed));if(typeof prefs!=='undefined'){prefs.sidebar=collapsed?'collapsed':'expanded';persistPrefs();applyPrefs(prefs)}}});
 
 const prefsKey='sifo-ui-preferences';
-const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryHidden:false,motion:'system',sidebarWidth:224,messageWidth:96,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
+const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryHidden:false,motion:'system',sidebarWidth:76,messageWidth:96,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
 function readPrefs(){try{const value=JSON.parse(localStorage.getItem(prefsKey)||'{}');return value&&typeof value==='object'&&!Array.isArray(value)?value:{}}catch(_){return {}}}
 let prefs={...defaults,...readPrefs()};
 /* Migrate untouched legacy defaults; preserve widths explicitly customized by the user. */
-if(prefs.sidebarWidth===264)prefs.sidebarWidth=224;
+if(prefs.sidebarWidth===264||prefs.sidebarWidth===224)prefs.sidebarWidth=76;
 if(prefs.messageWidth===82)prefs.messageWidth=96;
 const custom=$('customizer'),backdrop=$('drawer-backdrop'),customTrigger=$('customize-btn'),reopenButton=$('customizer-reopen');
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number(n)||min));
@@ -795,7 +795,7 @@ function applyPrefs(p){
  document.body.classList.toggle('sidebar-collapsed',p.sidebar==='collapsed');
  document.body.classList.toggle('history-hidden',p.chatHistoryHidden===true);
  const historyToggle=$('history-toggle');if(historyToggle){const hidden=p.chatHistoryHidden===true;historyToggle.setAttribute('aria-pressed',String(hidden));historyToggle.setAttribute('aria-label',hidden?'Tampilkan panel riwayat chat':'Sembunyikan panel riwayat chat');historyToggle.title=hidden?'Tampilkan panel riwayat chat':'Sembunyikan panel riwayat chat'}
- root.style.setProperty('--sidebar-width',clamp(p.sidebarWidth,200,360)+'px');
+ root.style.setProperty('--sidebar-width',clamp(p.sidebarWidth,76,360)+'px');
  root.style.setProperty('--message-width',clamp(p.messageWidth,60,100)+'%');
  root.style.setProperty('--chat-font-size',clamp(p.chatFontSize,12,18)+'px');
  root.style.setProperty('--customizer-width',clamp(p.customizerWidth,300,720)+'px');
