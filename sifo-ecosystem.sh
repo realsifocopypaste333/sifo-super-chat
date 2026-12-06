@@ -81,7 +81,7 @@ status_one() {
     state="TERSEDIA"
   fi
   if [[ -n "$port" ]] && port_open "$port"; then state="$state; port $port AKTIF"; fi
-  printf '  %-22s %s\\n' "$label" "$state"
+  printf '  %-22s %s\n' "$label" "$state"
   if [[ "$unit_state" == failed ]]; then
     if [[ "$unit_kind" == system ]]; then
       say "    DIAG: sudo systemctl status $unit --no-pager"
