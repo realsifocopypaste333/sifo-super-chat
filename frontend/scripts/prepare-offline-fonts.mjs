@@ -41,7 +41,7 @@ async function prepareFont(family) {
       await fs.writeFile(destination, bytes);
       downloaded++;
     }
-    cssRules.push(`@font-face{font-family:"${family.replace(/["\\]/g, "")}";src:url("/static/brain_app/frontend/fonts/tts/${file}") format("woff2");font-style:normal;font-weight:400;font-display:swap}`);
+    cssRules.push(`@font-face{font-family:"${family.replace(/["\\]/g, "")}";src:url("/fonts/tts/${file}") format("woff2");font-style:normal;font-weight:400;font-display:swap}`);
     available++;
   } catch (error) {
     console.warn(`[offline-fonts] ${family}: ${error.message}`);

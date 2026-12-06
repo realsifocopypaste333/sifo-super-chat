@@ -14,9 +14,9 @@
   "dependencies": {
     "express": "5.1.0",
     "http-proxy-middleware": "3.0.5",
+    "playcanvas": "2.24.3",
     "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "@babylonjs/core": "8.0.0"
+    "react-dom": "19.1.0"
   },
   "devDependencies": {
     "vite": "6.3.5"

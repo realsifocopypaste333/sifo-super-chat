@@ -42,7 +42,7 @@ const app = express();
 app.disable("x-powered-by");
 app.use("/static/brain_app/frontend", express.static(built, { index: false, fallthrough: true, maxAge: 0, setHeaders: (res) => res.setHeader("Cache-Control", "no-cache") }));
 app.get("/", (_req, res) => res.sendFile(path.join(built, "index.html")));
-app.get("/healthz", (_req, res) => res.json({ ok: true, frontend: "node-react-three", backend: backend.exitCode === null }));
+app.get("/healthz", (_req, res) => res.json({ ok: true, frontend: "node-react-playcanvas", backend: backend.exitCode === null }));
 const proxy = createProxyMiddleware({
   target: `http://127.0.0.1:${backendPort}`,
   changeOrigin: false,
@@ -51,6 +51,11 @@ const proxy = createProxyMiddleware({
   proxyTimeout: 190000,
   timeout: 190000,
   on: {
+    proxyRes(proxyRes) {
+      // The legacy Django workspace is intentionally embedded by this same-origin Node UI.
+      // Override Django's default X-Frame-Options: DENY without allowing cross-origin framing.
+      proxyRes.headers["x-frame-options"] = "SAMEORIGIN";
+    },
     error(error, _req, res) {
       console.error("[SIFO] Proxy backend:", error.message);
       if (res && !res.headersSent) res.writeHead(502, { "Content-Type": "application/json; charset=utf-8" });
@@ -58,6 +63,8 @@ const proxy = createProxyMiddleware({
     }
   }
 });
+// The React shell embeds the original Django workspace at /legacy/ so all existing API-backed tools remain available.
+app.use("/legacy", proxy);
 app.use(proxy);
 const server = app.listen(publicPort, bindHost, () => {
   console.log(`[SIFO] Cyberpunk Node frontend: http://${bindHost}:${publicPort}`);
