@@ -41,14 +41,6 @@ def index(request):
     return render(request, "brain_app/frontend_shell.html", {"is_staff": request.user.is_staff})
 
 
-@login_required(login_url="/accounts/login/")
-@ensure_csrf_cookie
-@xframe_options_exempt
-def legacy_index(request):
-    """Full-featured compatibility workspace embedded by the Node/React shell."""
-    return render(request, "brain_app/index.html", {"is_staff": request.user.is_staff})
-
-
 def _bad(pesan, status=400):
     return JsonResponse({"error": pesan}, status=status)
 
