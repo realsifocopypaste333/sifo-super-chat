@@ -38,7 +38,10 @@ class VoiceService:
         return path.resolve()
 
     def status(self) -> dict:
-        piper = os.getenv("SIFO_PIPER_EXECUTABLE") or shutil.which("piper")
+        configured_piper = os.getenv("SIFO_PIPER_EXECUTABLE", "").strip()
+        piper = shutil.which(configured_piper) if configured_piper else shutil.which("piper")
+        if not piper and configured_piper and Path(configured_piper).is_file():
+            piper = str(Path(configured_piper).resolve())
         whisper_device = os.getenv("SIFO_WHISPER_DEVICE", "cpu")
         piper_model = Path(os.getenv("SIFO_PIPER_MODEL", "")).expanduser()
         whisper_model = Path(os.getenv("SIFO_WHISPER_MODEL", "")).expanduser()
@@ -63,7 +66,10 @@ class VoiceService:
     def synthesize(self, owner: str, text: str) -> dict:
         if not isinstance(text, str) or not text.strip() or len(text) > 12000:
             raise ValueError("Teks TTS wajib diisi dan maksimal 12.000 karakter.")
-        executable = os.getenv("SIFO_PIPER_EXECUTABLE") or shutil.which("piper")
+        configured_piper = os.getenv("SIFO_PIPER_EXECUTABLE", "").strip()
+        executable = shutil.which(configured_piper) if configured_piper else shutil.which("piper")
+        if not executable and configured_piper and Path(configured_piper).is_file():
+            executable = str(Path(configured_piper).resolve())
         model = Path(os.getenv("SIFO_PIPER_MODEL", "")).expanduser()
         if not executable:
             raise VoiceError("Piper executable tidak ditemukan.")
