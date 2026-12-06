@@ -1068,6 +1068,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         compacted_through=summary_through_message_id or 0,
         query=pertanyaan,
     )
+    summary_for_current = ""
     if compacted_summary:
         summary_block = (
             "[HISTORICAL CONTEXT SUMMARY — REFERENCE ONLY]\n"
@@ -1081,7 +1082,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             None,
         )
         if first_user is None:
-            compressed_history.insert(0, {"role": "user", "content": summary_block})
+            summary_for_current = summary_block + "\n\n[LATEST USER REQUEST]\n"
         else:
             original_content = compressed_history[first_user]["content"]
             compressed_history[first_user] = {
@@ -1092,7 +1093,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         {"role": item["role"], "content": item["content"]}
         for item in compressed_history
     )
-    messages.append({"role": "user", "content": pertanyaan})
+    messages.append({"role": "user", "content": summary_for_current + pertanyaan})
 
     jejak_proses = []
     konteks_terkumpul = ""
