@@ -1169,4 +1169,6 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         "otak": label_otak,
         "jejak": jejak_proses,
         "belajar": {"ok": False, "alasan": "Loop tool melebihi batas"},
+        "compression": compression_stats,
+        "_compression_state": compression_state,
     }
