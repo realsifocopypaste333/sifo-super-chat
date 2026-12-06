@@ -84,23 +84,35 @@ missing_karaoke_canvas = [item for item in karaoke_canvas_contract if item not i
 if missing_karaoke_canvas:
     raise SystemExit("Karaoke canvas contract missing: " + ", ".join(missing_karaoke_canvas))
 
-tts_resize_contract = [
+floating_karaoke_contract = [
+    'class="tts-karaoke-panel subtitle-panel"',
     'class="tts-karaoke-dragbar"',
-    "installNativeKaraokePanelResize",
-    "beginMouse",
-    "moveMouse",
-    "endMouse",
-    "beginTouch",
-    "moveTouch",
-    "endTouch",
-    "slider.addEventListener('input'",
-    "slider.addEventListener('change'",
-    "sifo-tts-panel-height-native-v1",
+    'id="tts-karaoke-canvas"',
+    "installFloatingKaraokeCanvas",
+    "const directions=['n','s','e','w','ne','nw','se','sw']",
+    "kind:resizeTarget?'resize':'move'",
+    "window.addEventListener('pointermove',moveDrag,true)",
+    "window.addEventListener('pointerup',endDrag,true)",
+    "sifo-floating-karaoke-canvas-v1",
+    "panel.style.setProperty('width',width+'px','important')",
     "panel.style.setProperty('height',height+'px','important')",
 ]
-missing_tts_resize = [item for item in tts_resize_contract if item not in html and item not in js]
-if missing_tts_resize:
-    raise SystemExit("Karaoke native resize contract missing: " + ", ".join(missing_tts_resize))
+missing_floating_karaoke = [item for item in floating_karaoke_contract if item not in html]
+if missing_floating_karaoke:
+    raise SystemExit("Floating Karaoke canvas contract missing: " + ", ".join(missing_floating_karaoke))
+
+main_shell = (ROOT / "frontend/src/main.jsx").read_text(encoding="utf-8")
+main_canvas_contract = [
+    'className={"app-shell ui-"',
+    "#page-chat .chat-toolbar{flex:0 0 auto!important}",
+    "#page-chat .chat-stream{flex:1 1 0!important;min-height:0!important}",
+    "#page-chat .composer-wrap{flex:0 0 auto!important}",
+]
+missing_main_canvas = [item for item in main_canvas_contract if item not in main_shell]
+if missing_main_canvas:
+    raise SystemExit("Main canvas preservation contract missing: " + ", ".join(missing_main_canvas))
+if "tts-only-mode" in main_shell:
+    raise SystemExit("Main application must not be hidden by TTS-only mode.")
 
 collaborator_contract = [
     'id="debate-pause"',
