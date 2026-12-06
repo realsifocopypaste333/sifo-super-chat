@@ -1136,7 +1136,7 @@ restore_previously_active_optional_units
 if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI" -eq 1 ]; then
   if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1 \
     && $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
-    $SUDO systemctl enable --now hermes-lan-bridge.service \
+    $SUDO systemctl start hermes-lan-bridge.service \
       || warning "Hermes LAN Bridge gagal dijalankan setelah WebUI pulih." "Hermes LAN Bridge could not start after WebUI recovery."
   fi
 fi
