@@ -24,7 +24,7 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
-from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
+from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
 from . import skills as skill_engine
 from . import media as media_engine
@@ -340,6 +340,36 @@ def api_konfig(request):
 
     provider, model = konfig_aktif()
     return JsonResponse({"aktif": {"provider": provider, "model": model}, "providers": daftar_provider(), "custom": status_custom_provider()})
+
+
+@_staff_api_required
+@_authenticated_api_required
+@require_http_methods(["GET", "POST"])
+def api_provider_profiles(request):
+    """Manage multiple server-side Custom AI API-key profiles without exposing secrets."""
+    if request.method == "GET":
+        return JsonResponse({"profiles": daftar_custom_profiles()})
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    action = data.get("action", "add")
+    try:
+        if action == "add":
+            result = tambah_custom_profile(
+                data.get("label", ""), data.get("base_url", ""), data.get("api_key", ""),
+                data.get("model", ""), data.get("models") if isinstance(data.get("models"), list) else [],
+            )
+        elif action == "activate":
+            result = aktifkan_custom_profile(str(data.get("profile_id", "")))
+        elif action == "delete":
+            result = hapus_custom_profile(str(data.get("profile_id", "")))
+        else:
+            return _bad("Aksi manager tidak dikenal.")
+    except ValueError as exc:
+        return _bad(str(exc))
+    except RuntimeError as exc:
+        return _bad(str(exc), status=503)
+    return JsonResponse({"status": "ok", **result, "profiles": daftar_custom_profiles()})
 
 
 @_staff_api_required
