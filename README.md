@@ -32,7 +32,7 @@ Jika menjalankan langsung dari clone repository:
 bash sifo-control-center.sh
 ```
 
-Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer. Ollama adalah layanan wajib. Hermes LAN Bridge, LiteLLM user service, Hermes Agent Gateway, dan Hermes Official WebUI bersifat opsional: hanya unit yang benar-benar terpasang yang akan direstart dan ditampilkan. Unit yang tidak ada dilewati, tidak dibuat secara otomatis, dan tidak dihitung sebagai kegagalan.
+Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer. Ollama adalah layanan wajib. Hermes LAN Bridge, LiteLLM, Hermes Agent Gateway, dan Hermes WebUI bersifat opsional. Unit user dan system sama-sama dideteksi. Unit yang tidak ada dilewati dan tidak dibuat otomatis. LAN Bridge adalah unit eksternal: dashboard dan installer tidak pernah menyalakan atau me-restart-nya secara paksa karena endpoint tersebut membuka akses jaringan. Unit yang berstatus FAILED menampilkan perintah diagnosis systemctl/journalctl.
 
 ## SIFO Ecosystem Manager (Ollama, LiteLLM, Hermes, OpenCode)
 
@@ -64,10 +64,10 @@ Komponen yang dikenali:
 - **Hermes Agent CLI**: komponen mandiri dari installer resmi Nous Research: `https://hermes-agent.nousresearch.com/install.sh`. Perintah `install agent` memasang CLI saja; jika sudah terpasang, tidak diinstal ulang.
 - **Hermes Agent Gateway**: komponen terpisah dari CLI. Memakai `hermes-gateway.service` user/system jika tersedia; `install gateway` memasang service resmi melalui `hermes gateway install` setelah CLI tersedia.
 - **Hermes WebUI**: komponen terpisah dari CLI dan Gateway, upstream [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui), memakai `ctl.sh` upstream dan state Hermes pengguna. WebUI memiliki manajemen sesi/chat termasuk hapus sesi.
-- **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia.
+- **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia, tetapi tidak pernah di-enable/start otomatis oleh installer, manager umum, atau dashboard. Unit ini harus dikonfigurasi dan diamankan secara manual sebelum diaktifkan.
 - **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `127.0.0.1:49374`. Port yang sedang dipakai proses lain tidak akan diganggu.
 
-LAN Bridge yang tidak memiliki unit lokal tidak dibuat otomatis karena akan mengekspos Hermes WebUI ke jaringan dan membutuhkan konfigurasi keamanan jaringan. Manager menampilkan kondisi tersebut dan tidak membuat bridge terbuka tanpa autentikasi. Mode `auto` mendeteksi komponen existing, lalu menawarkan Hermes Agent CLI, WebUI, Gateway, OpenCode, dan LiteLLM satu per satu. Setiap pilihan dapat diterima atau dilewati tanpa menghentikan pilihan komponen berikutnya. `start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
+LAN Bridge tidak dibuat atau dinyalakan otomatis karena mengekspos Hermes WebUI ke jaringan dan membutuhkan konfigurasi keamanan jaringan. Manager menampilkan status serta perintah diagnosis; bila unit FAILED, periksa `systemctl status` dan `journalctl`, bukan mengulang start tanpa memperbaiki penyebabnya. Mode `auto` mendeteksi komponen existing, lalu menawarkan Hermes Agent CLI, WebUI, Gateway, dan OpenCode satu per satu. Setiap pilihan dapat diterima atau dilewati tanpa menghentikan pilihan komponen berikutnya. `start` hanya menyalakan unit yang ditemukan untuk komponen yang memang diminta; Bridge tetap dikecualikan. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
 
 Setelah memperbarui clone lokal dari branch master:
 ```bash
