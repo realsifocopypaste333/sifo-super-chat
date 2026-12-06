@@ -154,3 +154,45 @@ class ProviderRegistry:
         if not isinstance(messages, list) or not messages:
             raise ValueError("Minimal satu pesan diperlukan.")
         return self.adapter.chat(model, messages)
+
+
+class ProviderRouter:
+    """Routes explicit provider::model identifiers across independent adapters."""
+
+    def __init__(self, configs: list[ProviderConfig]):
+        self._adapters: dict[str, Any] = {}
+        for config in configs:
+            if config.provider_id in self._adapters:
+                raise ValueError(f"Duplicate provider id: {config.provider_id}")
+            if config.timeout <= 0:
+                raise ValueError("Provider timeout must be positive.")
+            if config.provider_id == "ollama":
+                adapter = OllamaAdapter(config)
+            elif config.provider_id in {"openai", "custom_openai"} or config.provider_id.startswith("custom_"):
+                adapter = OpenAICompatibleAdapter(config)
+            else:
+                raise ValueError(f"Unsupported provider: {config.provider_id}")
+            self._adapters[config.provider_id] = adapter
+
+    def providers(self) -> list[str]:
+        return sorted(self._adapters)
+
+    def list_models(self, provider_id: str) -> list[dict[str, Any]]:
+        try:
+            return self._adapters[provider_id].list_models()
+        except KeyError:
+            raise LookupError(f"Provider tidak dikonfigurasi: {provider_id}") from None
+
+    def chat(self, provider_model: str, messages: list[dict[str, str]]) -> str:
+        if not isinstance(provider_model, str) or "::" not in provider_model:
+            raise ValueError("Model harus menggunakan format provider::model.")
+        provider_id, model = provider_model.split("::", 1)
+        if not model.strip():
+            raise ValueError("Nama model kosong.")
+        try:
+            adapter = self._adapters[provider_id]
+        except KeyError:
+            raise LookupError(f"Provider tidak dikonfigurasi: {provider_id}") from None
+        if not isinstance(messages, list) or not messages:
+            raise ValueError("Minimal satu pesan diperlukan.")
+        return adapter.chat(model, messages)
