@@ -377,6 +377,21 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 .custom-ai-profile-info{display:grid;gap:4px;min-width:180px;flex:1}
 .custom-ai-profile-info small{color:var(--muted);overflow-wrap:anywhere}
 .custom-ai-profile-actions{display:flex;gap:7px;flex-wrap:wrap}
+.custom-ai-manager{padding:clamp(16px,2vw,26px);background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 55%)}
+.manager-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}.manager-heading h2{margin:4px 0}.manager-heading p{margin:4px 0;max-width:760px}
+.manager-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
+.manager-metric{display:grid;gap:3px;padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:var(--surface-2)}
+.manager-metric strong{font-size:23px;font-weight:850;font-variant-numeric:tabular-nums}.manager-metric span{font-size:11px;color:var(--muted)}
+.manager-columns{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,1.4fr);gap:14px;align-items:start}
+.manager-add-panel,.manager-list-panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 82%,transparent)}
+.manager-panel-title{display:flex;align-items:center;gap:10px;margin-bottom:12px}.manager-panel-title>div{display:grid;gap:2px}.manager-panel-title small{color:var(--muted);font-size:11px}
+.manager-step{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent);font-weight:850}
+.manager-add-panel .field{margin:9px 0}.manager-add-panel .field input{min-height:40px}
+.manager-security-note{margin:12px 0;padding:10px;border:1px solid color-mix(in srgb,var(--good) 25%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--good) 7%,transparent);color:var(--muted);font-size:11px}
+.manager-add-panel>#manager-profile-add{width:100%;min-height:42px}
+.manager-list-panel .list{max-height:520px;overflow:auto}.manager-list-panel .list-item{align-items:flex-start}
+@media(max-width:850px){.manager-columns{grid-template-columns:1fr}.manager-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:520px){.manager-heading{flex-direction:column}.manager-metrics{gap:6px}.manager-metric{padding:10px}.manager-metric strong{font-size:19px}.manager-add-panel,.manager-list-panel{padding:12px}}
 </style>
 </head>
 <body>
@@ -482,12 +497,25 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
  <div class="field"><label for="custom-ai-model-select">Pilih provider / model eksternal</label><select class="select" id="custom-ai-model-select"><option value="">Memuat model custom…</option></select></div>
  <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
 </div>
-<div class="card" style="margin-top:14px" id="custom-ai-profiles-card">
-  <div class="page-head" style="margin-bottom:10px"><div><h3 class="section-title">Custom AI API Key Manager</h3><p class="muted">Simpan banyak akun / API key, aktifkan salah satu profil saat diperlukan, atau hapus profil. API key tidak pernah ditampilkan kembali.</p></div><button class="btn" id="custom-ai-profiles-refresh" type="button">↻ Segarkan</button></div>
-  <div id="custom-ai-profiles-list" class="list"><div class="empty">Memuat profil API…</div></div>
-  <div id="custom-ai-profiles-status" class="status" role="status" aria-live="polite"></div>
- </div>
-<div class="card" style="margin-top:14px" id="custom-provider-card">
+<div class="card custom-ai-manager" style="margin-top:14px" id="custom-ai-profiles-card">
+   <div class="manager-heading"><div><div class="eyebrow">CREDENTIAL VAULT · PROVIDER CONTROL</div><h2 class="section-title">Custom AI API Key Manager</h2><p class="muted">Kelola beberapa akun provider, endpoint, model, dan API key dari satu panel. Key disimpan server-side dan tidak pernah ditampilkan kembali.</p></div><button class="btn" id="custom-ai-profiles-refresh" type="button">↻ Segarkan</button></div>
+   <div class="manager-metrics"><div class="manager-metric"><strong id="custom-ai-profile-count">—</strong><span>Total profil</span></div><div class="manager-metric"><strong id="custom-ai-active-count">—</strong><span>Profil aktif</span></div><div class="manager-metric"><strong id="custom-ai-model-count">—</strong><span>Model terdaftar</span></div></div>
+   <div class="manager-columns">
+    <section class="manager-add-panel"><div class="manager-panel-title"><span class="manager-step">01</span><div><strong>Tambah kredensial provider</strong><small>Buat profil baru tanpa menimpa profil lain</small></div></div>
+     <div class="field"><label for="manager-profile-label">Nama profil</label><input id="manager-profile-label" maxlength="60" placeholder="Contoh: OpenRouter pribadi"></div>
+     <div class="field"><label for="manager-profile-url">Base URL API</label><input id="manager-profile-url" type="url" placeholder="https://api.example.com/v1"></div>
+     <div class="field"><label for="manager-profile-model">Model ID utama</label><input id="manager-profile-model" maxlength="160" placeholder="provider/model-name"></div>
+     <div class="field"><label for="manager-profile-key">API key</label><input id="manager-profile-key" type="password" autocomplete="new-password" placeholder="Tempel API key di sini"></div>
+     <div class="manager-security-note">🔒 API key tidak ditampilkan di daftar profil. File kredensial server memakai izin terbatas dan dikecualikan dari Git.</div>
+     <button class="btn primary" id="manager-profile-add" type="button">＋ Simpan profil API</button>
+    </section>
+    <section class="manager-list-panel"><div class="manager-panel-title"><span class="manager-step">02</span><div><strong>Profil tersimpan</strong><small>Aktifkan satu profil untuk mengganti provider yang digunakan chat</small></div></div>
+     <div id="custom-ai-profiles-list" class="list"><div class="empty">Memuat profil API…</div></div>
+    </section>
+   </div>
+   <div id="custom-ai-profiles-status" class="status" role="status" aria-live="polite"></div>
+  </div>
+ <div class="card" style="margin-top:14px" id="custom-provider-card">
  <h3 class="section-title">Hubungkan Custom AI otomatis</h3>
  <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
  <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
@@ -1216,8 +1244,13 @@ async function loadCustomProfiles(){
  list.replaceChildren();
  try{
   const d=await(await api('/api/provider/profiles/')).json();
-  if(!Array.isArray(d.profiles)||!d.profiles.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Belum ada profil API key. Isi data endpoint di bawah, lalu klik Simpan sebagai profil API key.';list.append(empty);return}
-  d.profiles.forEach(profile=>{
+  const profiles=Array.isArray(d.profiles)?d.profiles:[];
+  const count=$('custom-ai-profile-count'),activeCount=$('custom-ai-active-count'),modelCount=$('custom-ai-model-count');
+  if(count)count.textContent=profiles.length;
+  if(activeCount)activeCount.textContent=profiles.filter(p=>p.active).length;
+  if(modelCount)modelCount.textContent=profiles.reduce((n,p)=>n+(Number(p.model_total)||0),0);
+  if(!profiles.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Belum ada profil API key. Tambahkan kredensial melalui formulir di sebelah kiri.';list.append(empty);return}
+  profiles.forEach(profile=>{
    const row=document.createElement('div');row.className='list-item custom-ai-profile-row';
    const info=document.createElement('span');info.className='custom-ai-profile-info';
    const title=document.createElement('strong');title.textContent=profile.label+(profile.active?' · AKTIF':'');
@@ -1231,6 +1264,19 @@ async function loadCustomProfiles(){
  }catch(e){list.replaceChildren();const error=document.createElement('div');error.className='empty';error.textContent='Gagal memuat profil: '+e.message;list.append(error)}
 }
 $('custom-ai-profiles-refresh')?.addEventListener('click',loadCustomProfiles);
+$('manager-profile-add')?.addEventListener('click',async()=>{
+ const button=$('manager-profile-add'),label=$('manager-profile-label').value.trim(),baseUrl=$('manager-profile-url').value.trim(),model=$('manager-profile-model').value.trim(),apiKey=$('manager-profile-key').value;
+ if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Akses administrator diperlukan untuk menyimpan kredensial.';return}
+ if(!label||!baseUrl||!model||!apiKey){$('custom-ai-profiles-status').textContent='Lengkapi nama profil, Base URL, Model ID, dan API key.';return}
+ button.disabled=true;$('custom-ai-profiles-status').textContent='Memvalidasi dan menyimpan profil…';
+ try{
+  const d=await json('/api/provider/profiles/',{action:'add',label,base_url:baseUrl,model,api_key:apiKey,models:[]});
+  $('manager-profile-key').value='';$('manager-profile-label').value='';$('manager-profile-url').value='';$('manager-profile-model').value='';
+  $('custom-ai-profiles-status').textContent='Profil '+d.label+' tersimpan. Aktifkan profil dari daftar saat siap digunakan.';
+  await loadCustomProfiles();
+ }catch(e){$('custom-ai-profiles-status').textContent='Gagal menyimpan profil: '+e.message}
+ finally{button.disabled=false}
+});
 $('custom-provider-profile-add')?.addEventListener('click',async()=>{
  if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Hanya administrator yang dapat menyimpan API key.';return}
  const button=$('custom-provider-profile-add');button.disabled=true;
@@ -1755,7 +1801,7 @@ $('shutdown-all-services').onclick=async()=>{
  try{const d=await json('/api/shutdown/',{});$('shutdown-status').textContent=d.detail||'Perintah shutdown dikirim.';b.textContent='⏳ Shutdown berjalan';}
  catch(e){$('shutdown-status').textContent='Shutdown gagal: '+e.message;b.disabled=false}
 };
-refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
+refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadCustomProfiles();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
 })();
 </script>
 </body></html>
