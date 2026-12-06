@@ -233,7 +233,7 @@ def mulai_debat(topik, peserta, ronde=2, owner_id=None):
         except (TypeError, ValueError) as exc:
             raise ValueError("Pilih 1, 2, 3 ronde atau Unlimited.") from exc
         if jumlah not in (1, 2, 3):
-            raise ValueError("Jumlah ronde yang didukung adalah 1, 2, 3 atau Unlimited.")
+            raise ValueError("Pilih konsensus otomatis, 1, 2, 3 ronde atau Unlimited.")
         target = str(jumlah)
 
     debat_id = uuid.uuid4().hex
