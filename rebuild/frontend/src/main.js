@@ -39,7 +39,7 @@ function shell(){
 function pageHead(kicker,title,sub,action=""){return `<div class="page-head"><div><div class="kicker">${kicker}</div><h1>${title}</h1><p>${sub}</p></div>${action}</div>`;}
 function panel(title,body,extra=""){return `<section class="panel"><div class="panel-title"><h2>${title}</h2>${extra}</div>${body}</section>`;}
 function errorBox(e){return `<div class="error-box">⚠ ${esc(e?.message||e)}</div>`;}
-function render(){ $("#app").innerHTML=shell(); $("#page-content").innerHTML=renderPage(); }
+function render(){ $("#app").innerHTML=shell(); $("#page-content").innerHTML=renderPage(); bind(); }
 function renderPage(){
  const page=state.page;
  if(page==="chat") return renderChat();
@@ -86,7 +86,7 @@ function renderSettings(){return pageHead("APPLICATION SETTINGS","Settings","Pen
 async function loadProviders(){try{const d=await api("/providers/");state.providers=d.providers||[];return state.providers;}catch(e){state.providers=[];throw e;}}
 async function loadPage(page){
  try{
-  if(["chat","collaborator","providers"].includes(page)){await loadProviders();if(page==="providers")loadProviderPanel();if(page==="chat"){loadHistory();render();}}
+  if(["chat","collaborator","providers"].includes(page)){await loadProviders();render();if(page==="providers")loadProviderPanel();if(page==="chat")loadHistory();}
   if(page==="models")loadModels();
   if(page==="knowledge")loadKnowledge();
   if(page==="skills")loadSkills();
