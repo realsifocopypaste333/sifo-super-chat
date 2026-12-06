@@ -333,74 +333,14 @@
   .body-grid.sidebar-collapsed>.sidebar{display:none!important}
   .body-grid.sidebar-collapsed>.outer-sidebar-resizer{display:none!important}
   .body-grid.sidebar-collapsed>.main-area{grid-column:3!important}
-}
-
-  .sidebar .side-caption,
-  .sidebar .group-label,
-  .sidebar .nav-copy,
-  .sidebar .nav-arrow,
-  .sidebar .sidebar-bottom>small{
-    display:none!important;
-  }
+  .sidebar .side-caption,.sidebar .group-label,.sidebar .nav-copy,.sidebar .nav-arrow,.sidebar .sidebar-bottom>small{display:none!important}
   .sidebar .nav-group{gap:6px!important}
-  .sidebar .nav-item{
-    min-height:42px!important;
-    justify-content:center!important;
-    padding:6px!important;
-    gap:0!important;
-  }
-  .sidebar .nav-icon{
-    width:28px!important;
-    height:28px!important;
-    margin:0!important;
-    font-size:15px!important;
-  }
-  .sidebar .sidebar-bottom{
-    display:flex!important;
-    justify-content:center!important;
-    padding:8px 4px!important;
-  }
-  .sidebar .core-status{
-    justify-content:center!important;
-    gap:0!important;
-    font-size:0!important;
-  }
+  .sidebar .nav-item{min-height:42px!important;justify-content:center!important;padding:6px!important;gap:0!important}
+  .sidebar .nav-icon{width:28px!important;height:28px!important;margin:0!important;font-size:15px!important}
+  .sidebar .sidebar-bottom{display:flex!important;justify-content:center!important;padding:8px 4px!important}
+  .sidebar .core-status{justify-content:center!important;gap:0!important;font-size:0!important}
   .sidebar .core-status b{display:none!important}
 }
-
-  .sidebar .side-caption,
-  .sidebar .group-label,
-  .sidebar .nav-copy,
-  .sidebar .nav-arrow,
-  .sidebar .sidebar-bottom>small{
-    display:none!important;
-  }
-  .sidebar .nav-group{gap:6px!important}
-  .sidebar .nav-item{
-    min-height:42px!important;
-    justify-content:center!important;
-    padding:6px!important;
-    gap:0!important;
-  }
-  .sidebar .nav-icon{
-    width:28px!important;
-    height:28px!important;
-    margin:0!important;
-    font-size:15px!important;
-  }
-  .sidebar .sidebar-bottom{
-    display:flex!important;
-    justify-content:center!important;
-    padding:8px 4px!important;
-  }
-  .sidebar .core-status{
-    justify-content:center!important;
-    gap:0!important;
-    font-size:0!important;
-  }
-  .sidebar .core-status b{display:none!important}
-}
-
 @media(max-width:720px){
   .body-grid>.outer-workspace-resizer{display:none!important}
   .body-grid{grid-template-columns:minmax(0,1fr)!important}
