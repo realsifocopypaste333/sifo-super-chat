@@ -63,7 +63,11 @@ class Workbench:
             raise ValueError("Judul dan isi pengetahuan wajib diisi.")
         if len(title) > 200 or len(content) > 200000:
             raise ValueError("Judul maksimal 200 karakter dan isi maksimal 200.000 karakter.")
-        clean_tags = [str(t)[:40] for t in (tags or [])[:20]]
+        if tags is None:
+            tags = []
+        if not isinstance(tags, list):
+            raise ValueError("Tags harus berupa daftar.")
+        clean_tags = [str(t)[:40] for t in tags[:20]]
         item_id = uuid.uuid4().hex
         with self.store.connection() as db:
             db.execute("INSERT INTO knowledge(id,owner_id,title,content,tags) VALUES(?,?,?,?,?)",
@@ -79,10 +83,15 @@ class Workbench:
             return [{**dict(r), "tags": json.loads(r["tags"])} for r in rows]
 
     def search_knowledge(self, owner: str, query: str, limit: int = 10):
+        if not isinstance(query, str):
+            return []
         terms = [x for x in query.strip().split() if len(x) > 1][:8]
         if not terms:
             return []
-        bounded_limit = max(1, min(int(limit), 30))
+        try:
+            bounded_limit = max(1, min(int(limit), 30))
+        except (TypeError, ValueError):
+            bounded_limit = 10
         fts_query = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms)
         with self.store.connection() as db:
             try:
