@@ -520,7 +520,7 @@ File inti: `services.py` (chat + memori + belajar), `providers.py` (router LLM),
 ## 5. Instalasi cepat (otomatis)
 
 ```bash
-git clone --branch ultimate-foundation --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
+git clone --branch master --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
 cd sifo-super-chat
 sudo bash install.sh
 ```
