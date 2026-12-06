@@ -290,8 +290,15 @@ async function setScene3d(enabled){
  state.enable3d=Boolean(enabled);
  localStorage.setItem("sifo-next-3d",state.enable3d?"on":"off");
  if(!state.enable3d){state.sceneDispose?.();state.sceneDispose=null;const canvas=$("#sifo-playcanvas-bg");if(canvas)canvas.hidden=true;return;}
- try{const module=await import("./scene3d.js");if(!state.enable3d)return;state.sceneDispose=module.initScene();}
- catch(error){console.warn("[SIFO 3D] PlayCanvas scene unavailable:",error);notify("Scene 3D tidak tersedia; workspace tetap berfungsi.","error");}
+ try{
+  const module=await import("./scene3d.js");
+  const dispose=await module.initScene();
+  if(!state.enable3d){dispose?.();return;}
+  state.sceneDispose=dispose;
+ }catch(error){
+  console.warn("[SIFO 3D] PlayCanvas scene unavailable:",error);
+  notify("Scene 3D tidak tersedia; workspace tetap berfungsi.","error");
+ }
 }
 function start(){bindDelegated();render();setScene3d(state.enable3d);loadPage("chat");}
 document.addEventListener("DOMContentLoaded",start);
