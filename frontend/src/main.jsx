@@ -166,7 +166,8 @@ const readPrefs=()=>{try{
  });
  if(!stored.sidebarSlimV2){merged.sidebar=124;merged.sidebarSlimV2=true;}
  return merged;
-}catch{return {...DEFAULTS,order:[...NAV.map(x=>x.id)],hiddfunction Scene({prefs}) {
+}catch{return {...DEFAULTS,order:[...NAV.map(x=>x.id)],hidden:[]}}};
+function Scene({prefs}) {
   const host=useRef(null);
   useEffect(()=>{
     if(!prefs.scene||!host.current)return;
@@ -186,7 +187,6 @@ const readPrefs=()=>{try{
     };
   },[prefs.scene,prefs.particles,prefs.accent,prefs.secondary,prefs.grid,prefs.motion]);
   return <div className="scene-layer" ref={host} aria-hidden="true"/>;
-}true"/>;
 }
 function App(){
   const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
