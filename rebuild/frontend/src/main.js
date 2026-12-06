@@ -168,24 +168,6 @@ async function pollCollaborator(){if(!state.collabId)return;try{const d=await ap
 function bind(){
  $("#toggle-nav")?.addEventListener("click",()=>{state.sidebar=!state.sidebar;$(".shell").classList.toggle("collapsed",!state.sidebar);});
  $("#theme-toggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";render();});
- document.addEventListener("click",event=>{
-  const button=event.target.closest?.("[data-provider-edit]");
-  if(!button)return;
-  const profile=state.providerProfiles.find(item=>item.provider_id===button.dataset.providerEdit);
-  const form=$("#provider-form");
-  if(!profile||!form)return;
-  form.elements.provider_id.value=profile.provider_id;
-  form.elements.provider_id.readOnly=true;
-  form.elements.label.value=profile.label;
-  form.elements.protocol.value=profile.protocol;
-  form.elements.base_url.value=profile.base_url;
-  form.elements.api_key.value="";
-  form.elements.api_key.placeholder=profile.has_api_key?"Key tersimpan — kosongkan untuk mempertahankan":"Masukkan API key (opsional)";
-  form.elements.timeout.value=profile.timeout;
-  form.elements.enabled.checked=profile.enabled;
-  form.querySelector("button[type=submit]").textContent="Perbarui profil terenkripsi";
-  form.scrollIntoView({behavior:"smooth",block:"center"});
- });
  $("#provider-form")?.addEventListener("submit",async event=>{
   event.preventDefault();const form=event.currentTarget;const values=Object.fromEntries(new FormData(form).entries());
   values.timeout=Number(values.timeout);values.enabled=form.elements.enabled.checked;
@@ -233,6 +215,22 @@ function bindDelegated(){
   const button=event.target.closest?.("button");
   if(!button)return;
   try{
+   if(button.dataset.providerEdit!==undefined){
+    const profile=state.providerProfiles.find(item=>item.provider_id===button.dataset.providerEdit);
+    const form=$("#provider-form");
+    if(!profile||!form)return;
+    form.elements.provider_id.value=profile.provider_id;
+    form.elements.provider_id.readOnly=true;
+    form.elements.label.value=profile.label;
+    form.elements.protocol.value=profile.protocol;
+    form.elements.base_url.value=profile.base_url;
+    form.elements.api_key.value="";
+    form.elements.api_key.placeholder=profile.has_api_key?"Key tersimpan — kosongkan untuk mempertahankan":"Masukkan API key (opsional)";
+    form.elements.timeout.value=profile.timeout;
+    form.elements.enabled.checked=profile.enabled;
+    form.querySelector("button[type=submit]").textContent="Perbarui profil terenkripsi";
+    form.scrollIntoView({behavior:"smooth",block:"center"});return;
+   }
    if(button.dataset.providerTest!==undefined){
     const id=button.dataset.providerTest;const result=await post("/provider-profiles/"+encodeURIComponent(id)+"/test/",{});
     alert(id+": "+result.model_count+" model ditemukan\\n"+(result.models||[]).map(m=>m.name||m.id).join("\\n"));return;
