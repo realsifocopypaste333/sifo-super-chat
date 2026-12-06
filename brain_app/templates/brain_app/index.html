@@ -1925,13 +1925,13 @@ function renderCompressionStatus(stats,response={}){
  const ratio=before>0?((saved/before)*100):0;
  const limit=Number(stats.context_window_tokens)||8192;
  const threshold=Number(stats.threshold);
- const chatGpu=response.gpu||null;
+ const chatGpu=response.gpu||stats.chat_gpu||null;
  const compressorGpu=stats.gpu_percent;
  const summaryTokens=Number(stats.summary_tokens)||0;
  const method=String(stats.engine||'Hermes ContextCompressor port');
  const mode=String(stats.mode||'hermes_vulkan');
  const model=String(stats.compressor_model||'Belum dipanggil pada permintaan ini');
- const chatModel=String(response.otak||'Tidak dilaporkan');
+ const chatModel=String(response.otak||stats.chat_model||'Tidak dilaporkan');
  const contextPressure=limit>0&&before>0?' · '+Math.min(999,Math.round(before/limit*100))+'% dari window':'';
  setCompressionState(
   state,
