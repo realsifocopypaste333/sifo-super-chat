@@ -189,7 +189,7 @@ function Scene({prefs}) {
   return <div className="scene-layer" ref={host} aria-hidden="true"/>;
 }
 function App(){
-  const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[topbarHeight,setTopbarHeight]=useState(()=>{try{return Math.max(44,Math.min(180,Number(localStorage.getItem("sifo-topbar-height"))||66))}catch{return 66}}),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false),[layoutDragActive,setLayoutDragActive]=useState(false);
+  const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[topbarHeight,setTopbarHeight]=useState(()=>{try{return Math.max(44,Math.min(180,Number(localStorage.getItem("sifo-topbar-height"))||66))}catch{return 66}}),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
   const frame=useRef(null),layoutDrag=useRef(null);
   useEffect(()=>{
     try{localStorage.setItem("sifo-topbar-height",String(topbarHeight))}catch{}
@@ -204,7 +204,6 @@ function App(){
     const current=Math.round(parseFloat(getComputedStyle(root).getPropertyValue(variable))||fallback);
     layoutDrag.current={axis,pointerId:e.pointerId,pointerStart:axis==="top"?e.clientY:e.clientX,startValue:current,width:window.innerWidth};
     try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
-    setLayoutDragActive(true);
   };
   const moveLayoutDrag=e=>{
     const d=layoutDrag.current;
@@ -220,7 +219,6 @@ function App(){
     const d=layoutDrag.current;
     if(!d||(e&&e.pointerId!==d.pointerId))return;
     layoutDrag.current=null;
-    setLayoutDragActive(false);
     const current=Math.round(parseFloat(getComputedStyle(document.documentElement).getPropertyValue(d.axis==="top"?"--topbar-height":"--sidebar-size"))||d.startValue);
     if(d.axis==="top")setTopbarHeight(Math.max(44,Math.min(180,current)));
     else setPrefs(p=>({...p,sidebar:Math.max(110,Math.min(520,current))}));
@@ -365,7 +363,7 @@ function App(){
   const applyPalette=p=>setPrefs(v=>({...v,accent:p.accent,secondary:p.secondary,layout:"custom"}));
   const applyTheme=id=>{const t=THEME_BY_ID[id];if(t)setPrefs(v=>({...v,theme:t.id,themeMode:t.mode,themeBg:t.bg,themeSurface:t.surface,themeSurface2:t.surface2,themeSurface3:t.surface3,themeText:t.text,themeMuted:t.muted,themeLine:t.line,accent:t.accent,secondary:t.secondary,layout:"custom"}))};
   const toggleHidden=id=>setPrefs(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));
-  return <div className={"app-shell ui-"+(prefs.uiStyle||"minimal")+" "+(!prefs.motion?"no-motion":"")} onPointerMove={moveLayoutDrag} onPointerUp={finishLayoutDrag} onPointerCancel={finishLayoutDrag}>
+  return <div className={"app-shell ui-"+(prefs.uiStyle||"minimal")+" "+(!prefs.motion?"no-motion":"")}>
     <Scene prefs={prefs}/>
     <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="scan-overlay" style={{opacity:prefs.uiStyle==="cyberpunk"?prefs.scanlines/180:0}}/>
     <header className="topbar">
@@ -378,10 +376,9 @@ function App(){
       className="topbar-resizer" role="separator" tabIndex={0} aria-orientation="horizontal"
       aria-label="Ubah tinggi kolom atas" aria-valuemin={44} aria-valuemax={180} aria-valuenow={topbarHeight}
       title="Tarik garis di bawah judul ke atas/bawah untuk mengubah tinggi header"
-      onPointerDown={e=>beginLayoutDrag(e,"top")}
+      onPointerDown={e=>beginLayoutDrag(e,"top")} onPointerMove={moveLayoutDrag} onPointerUp={finishLayoutDrag} onPointerCancel={finishLayoutDrag}
       onKeyDown={e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();setTopbarHeight(v=>Math.max(44,Math.min(180,v+(e.key==="ArrowDown"?4:-4))))}else if(e.key==="Home"){e.preventDefault();setTopbarHeight(44)}else if(e.key==="End"){e.preventDefault();setTopbarHeight(180)}}}
     />
-    {layoutDragActive&&<div className={"layout-drag-overlay "+(layoutDrag.current?.axis==="top"?"drag-row":"drag-column")} aria-hidden="true" />}
     <div className={"body-grid "+(!sidebar?"sidebar-collapsed":"")}>
       <aside className={"sidebar "+(sidebar?"":"collapsed")}>
         <div className="side-caption">NAVIGATION MATRIX <span>01</span></div>
@@ -393,7 +390,7 @@ function App(){
         role="separator" tabIndex={sidebar?0:-1} aria-orientation="vertical" aria-label="Ubah lebar kolom kiri"
         aria-valuemin={110} aria-valuemax={520} aria-valuenow={prefs.sidebar}
         title="Seret ke kiri atau kanan untuk mengubah lebar kolom kiri"
-        onPointerDown={e=>{if(sidebar)beginLayoutDrag(e,"side")}}
+        onPointerDown={e=>{if(sidebar)beginLayoutDrag(e,"side")}} onPointerMove={moveLayoutDrag} onPointerUp={finishLayoutDrag} onPointerCancel={finishLayoutDrag}
         onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();const delta=e.key==="ArrowRight"?8:-8;setPrefs(p=>({...p,sidebar:Math.max(110,Math.min(420,p.sidebar+delta))}))}else if(e.key==="Home"){e.preventDefault();setPrefs(p=>({...p,sidebar:110}))}else if(e.key==="End"){e.preventDefault();setPrefs(p=>({...p,sidebar:420}))}}}
       />
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
