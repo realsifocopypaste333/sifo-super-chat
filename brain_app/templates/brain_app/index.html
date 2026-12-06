@@ -2069,7 +2069,7 @@ function renderKaraokeLine(display,text,highlight=false){
 }
 function renderKaraokeWords(display,fullText,segment,activeIndex){
  const source=String(fullText||'');
- const tokens=Array.from(source.matchAll(/\\S+/g));
+ const tokens=Array.from(source.matchAll(/\S+/g));
  const start=Math.max(0,Number(segment?.indeks_mulai)||0);
  const end=Math.max(start,Number(segment?.indeks_selesai)||source.length);
  const segmentTokens=tokens.filter(token=>token.index>=start&&token.index<end);
@@ -2088,6 +2088,10 @@ function renderKaraokeWords(display,fullText,segment,activeIndex){
  });
  if(cursor<source.length)line.append(document.createTextNode(source.slice(cursor)));
  display.replaceChildren(line);display.dataset.karaokeText=source;display.dataset.karaokeHighlight='1';
+ display.dataset.karaokeFullTranscript=source;
+ display.dataset.karaokeSegmentStart=String(start);
+ display.dataset.karaokeSegmentEnd=String(end);
+ display.dataset.karaokeActiveIndex=String(activeIndex);
  display.setAttribute('aria-label','Teks lengkap yang sedang dibacakan');
  requestAnimationFrame(()=>{
   if(!line.isConnected||!activeToken)return;
@@ -2104,7 +2108,13 @@ function renderKaraokeWords(display,fullText,segment,activeIndex){
 }
 window.addEventListener('resize',()=>{
  const display=$('karaoke-display');
- if(display?.dataset.karaokeText)renderKaraokeLine(display,display.dataset.karaokeText,display.dataset.karaokeHighlight==='1');
+ if(!display)return;
+ if(display.dataset.karaokeHighlight==='1'&&display.dataset.karaokeFullTranscript){
+  const segment={indeks_mulai:Number(display.dataset.karaokeSegmentStart)||0,indeks_selesai:Number(display.dataset.karaokeSegmentEnd)||0};
+  renderKaraokeWords(display,display.dataset.karaokeFullTranscript,segment,Number(display.dataset.karaokeActiveIndex)||0);
+ }else if(display.dataset.karaokeText){
+  renderKaraokeLine(display,display.dataset.karaokeText,false);
+ }
 });
 function stopKaraokePlayback(resetDisplay=true){
  audioRequestId++;
