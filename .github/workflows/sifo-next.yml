@@ -35,12 +35,11 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "22"
-      - name: Install frontend build tool
-        working-directory: rebuild/frontend
-        run: npm install --no-audit --no-fund
-      - name: Build offline frontend
-        working-directory: rebuild/frontend
-        run: npm run build
+      - name: Build frontend without network or package manager
+        run: sh rebuild/frontend/build.sh
+      - name: Verify local assets only
+        run: |
+          test -s rebuild/frontend/dist/index.html
+          test -s rebuild/frontend/dist/assets/main.js
+          test -s rebuild/frontend/dist/assets/style.css
+          ! grep -E 'https?://' rebuild/frontend/dist/index.html
