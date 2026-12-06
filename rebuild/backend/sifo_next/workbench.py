@@ -34,6 +34,29 @@ class Workbench:
                 );
                 CREATE INDEX IF NOT EXISTS idx_knowledge_owner ON knowledge(owner_id,updated_at DESC);
             """)
+            try:
+                db.executescript("""
+                    CREATE VIRTUAL TABLE IF NOT EXISTS knowledge_fts
+                    USING fts5(id UNINDEXED, owner_id UNINDEXED, title, content, tags, tokenize='unicode61');
+                    CREATE TRIGGER IF NOT EXISTS knowledge_fts_ai AFTER INSERT ON knowledge BEGIN
+                        INSERT INTO knowledge_fts(rowid,id,owner_id,title,content,tags)
+                        VALUES(new.rowid,new.id,new.owner_id,new.title,new.content,new.tags);
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS knowledge_fts_ad AFTER DELETE ON knowledge BEGIN
+                        DELETE FROM knowledge_fts WHERE rowid=old.rowid;
+                    END;
+                    CREATE TRIGGER IF NOT EXISTS knowledge_fts_au AFTER UPDATE ON knowledge BEGIN
+                        DELETE FROM knowledge_fts WHERE rowid=old.rowid;
+                        INSERT INTO knowledge_fts(rowid,id,owner_id,title,content,tags)
+                        VALUES(new.rowid,new.id,new.owner_id,new.title,new.content,new.tags);
+                    END;
+                    INSERT INTO knowledge_fts(rowid,id,owner_id,title,content,tags)
+                    SELECT k.rowid,k.id,k.owner_id,k.title,k.content,k.tags FROM knowledge k
+                    WHERE NOT EXISTS (SELECT 1 FROM knowledge_fts f WHERE f.rowid=k.rowid);
+                """)
+            except sqlite3.OperationalError:
+                # SQLite builds without FTS5 keep the tested LIKE-search fallback.
+                pass
 
     def add_knowledge(self, owner: str, title: str, content: str, tags: list[str] | None = None):
         if not isinstance(title, str) or not title.strip() or not isinstance(content, str) or not content.strip():
@@ -59,18 +82,28 @@ class Workbench:
         terms = [x for x in query.strip().split() if len(x) > 1][:8]
         if not terms:
             return []
-        where = " AND ".join(["(title LIKE ? OR content LIKE ? OR tags LIKE ?)"] * len(terms))
-        args = []
-        for term in terms:
-            pattern = "%" + term.replace("%", "\\%").replace("_", "\\_") + "%"
-            args.extend([pattern, pattern, pattern])
-        args.extend([str(owner), max(1, min(int(limit), 30))])
+        bounded_limit = max(1, min(int(limit), 30))
+        fts_query = " AND ".join('"' + term.replace('"', '""') + '"' for term in terms)
         with self.store.connection() as db:
-            rows = db.execute(
-                f"SELECT id,title,substr(content,1,1200) AS content FROM knowledge WHERE {where} AND owner_id=? ORDER BY updated_at DESC LIMIT ?",
-                args,
-            ).fetchall()
-            return [dict(r) for r in rows]
+            try:
+                rows = db.execute(
+                    "SELECT id,title,substr(content,1,1200) AS content FROM knowledge_fts "
+                    "WHERE knowledge_fts MATCH ? AND owner_id=? ORDER BY rank LIMIT ?",
+                    (fts_query, str(owner), bounded_limit),
+                ).fetchall()
+                return [dict(r) for r in rows]
+            except sqlite3.OperationalError:
+                where = " AND ".join(["(title LIKE ? OR content LIKE ? OR tags LIKE ?)"] * len(terms))
+                args = []
+                for term in terms:
+                    pattern = "%" + term.replace("%", "").replace("_", "") + "%"
+                    args.extend([pattern, pattern, pattern])
+                args.extend([str(owner), bounded_limit])
+                rows = db.execute(
+                    f"SELECT id,title,substr(content,1,1200) AS content FROM knowledge WHERE {where} AND owner_id=? ORDER BY updated_at DESC LIMIT ?",
+                    args,
+                ).fetchall()
+                return [dict(r) for r in rows]
 
     def delete_knowledge(self, owner: str, item_id: str):
         with self.store.connection() as db:
