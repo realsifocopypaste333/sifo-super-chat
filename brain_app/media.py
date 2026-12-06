@@ -555,13 +555,19 @@ def daftar_voice_espeak_ng():
             continue
         seen.add(model_id)
         name = parts[3].replace("_", " ").strip()
+        needs_mbrola = model_id.lower().startswith(("mb/", "mb\\"))
+        mbrola_available = bool(shutil.which("mbrola")) if needs_mbrola else True
         voices.append({
             "id": model_id,
             "label": name or model_id,
             "language": language,
-            "available": True,
+            "available": mbrola_available,
             "priority": priority,
-            "description": f"eSpeak NG voice · {language}",
+            "description": (
+                f"eSpeak NG voice · {language}"
+                if mbrola_available
+                else f"MBROLA voice · {language} · dependency mbrola belum terpasang"
+            ),
             "model": model_id,
         })
     voices.sort(key=lambda item: (item["language"], item["priority"], item["label"].casefold()))
@@ -607,7 +613,7 @@ def daftar_tts_engines(profiles=None, espeak_models=None):
         {
             "id": "espeak-ng",
             "label": "eSpeak NG",
-            "available": bool(espeak_models),
+            "available": any(bool(item.get("available")) for item in espeak_models),
             "description": "TTS offline ringan · semua voice sistem yang terpasang",
             "hint": "Pasang paket sistem espeak-ng untuk mengaktifkan engine ini.",
             "models": espeak_models,
