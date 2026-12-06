@@ -14,7 +14,7 @@ class CollaboratorTests(unittest.TestCase):
 
         def chat(model, messages):
             self.calls.append(model)
-            return f"analysis from {model}\\nVERDICT: AGREE"
+            return f"analysis from {model}\nVERDICT: AGREE"
 
         self.service = Collaborator(Path(self.tmp.name) / "collab.sqlite3", chat)
 
@@ -34,7 +34,7 @@ class CollaboratorTests(unittest.TestCase):
         ], rounds=2)
         result = self.wait("alice", sid)
         self.assertEqual(result["status"], "completed")
-        self.assertEqual(len(result["transcript"]), 4)
+        self.assertEqual(len(result["transcript"]), 2)
         self.assertEqual(len(self.calls), 3)  # two panel turns plus moderator synthesis
         self.assertTrue(result["consensus"])
         self.assertEqual(result["synthesis_mode"], "moderator")
@@ -51,7 +51,7 @@ class CollaboratorTests(unittest.TestCase):
 
     def test_disagreement_never_claims_consensus(self):
         service = Collaborator(Path(self.tmp.name) / "disagree.sqlite3",
-                               lambda model, messages: f"proposal from {model}\\nVERDICT: DISAGREE")
+                               lambda model, messages: f"proposal from {model}\nVERDICT: DISAGREE")
         sid = service.start("alice", "Open question", [
             {"provider": "ollama", "model": "one"},
             {"provider": "custom", "model": "two"},
