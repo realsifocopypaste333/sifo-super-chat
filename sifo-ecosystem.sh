@@ -625,7 +625,7 @@ cmd_auto() {
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if has_sys_unit hermes-lan-bridge.service; then
       if port_open "$WEBUI_PORT"; then
-        systemctl_root enable --now hermes-lan-bridge.service
+        systemctl_root start hermes-lan-bridge.service
         say "START: Hermes LAN Bridge existing; target WebUI tersedia."
       else
         say "SKIP: Hermes LAN Bridge tidak dinyalakan karena Hermes WebUI port $WEBUI_PORT belum aktif."
