@@ -4,6 +4,7 @@ from django.urls import path
 from . import django_views as views
 
 urlpatterns = [
+    path("session/", views.session_status, name="sifo_next_session"),
     path("providers/", views.providers, name="sifo_next_providers"),
     path("models/", views.model_matrix_summary, name="sifo_next_models"),
     path("models/pull/", views.model_matrix_pull, name="sifo_next_model_pull"),
