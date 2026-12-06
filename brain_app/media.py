@@ -52,8 +52,12 @@ _BUILTIN_VOICES = {
 
 
 def bahasa_voice_valid(language):
-    import re
-    return isinstance(language, str) and re.fullmatch(r"[a-z]{2,3}(?:[-_][A-Z]{2})?", language) is not None
+    """Accept BCP-47-like language tags used by installed Piper and eSpeak NG voices."""
+    return isinstance(language, str) and re.fullmatch(
+        r"[a-z]{2,3}(?:[-_][a-z0-9]{2,8})*",
+        language,
+        flags=re.IGNORECASE,
+    ) is not None
 
 
 def _voice_path(relative_path):
