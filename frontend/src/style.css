@@ -541,3 +541,67 @@
     margin-inline-start:32px!important;
   }
 }
+
+/* Header TTS visibility control: compact, readable, and adjacent to language. */
+.topbar .tts-visibility-toggle{
+  display:inline-flex!important;
+  align-items:center!important;
+  justify-content:center!important;
+  gap:5px!important;
+  width:auto!important;
+  min-width:50px!important;
+  height:30px!important;
+  padding:0 8px!important;
+  border:1px solid color-mix(in srgb,var(--neon) 42%,transparent)!important;
+  border-radius:8px!important;
+  color:var(--ui-text,#eafaff)!important;
+  background:var(--ui-surface-2,#101b2f)!important;
+  font:700 9px/1 Rajdhani,system-ui,sans-serif!important;
+  letter-spacing:.55px!important;
+  white-space:nowrap!important;
+  box-shadow:none!important;
+  transform:none!important;
+}
+.topbar .tts-visibility-toggle[aria-pressed="true"]{
+  color:var(--neon)!important;
+  border-color:color-mix(in srgb,var(--neon) 70%,transparent)!important;
+  background:color-mix(in srgb,var(--neon) 11%,var(--ui-surface-2))!important;
+}
+.topbar .tts-visibility-toggle[aria-pressed="false"]{
+  color:var(--ui-muted,#8ba5bd)!important;
+  border-color:color-mix(in srgb,var(--ui-muted,#8ba5bd) 35%,transparent)!important;
+  background:var(--ui-surface-2,#101b2f)!important;
+  opacity:.82!important;
+}
+.topbar .tts-toggle-label{display:inline!important;font:inherit!important;letter-spacing:inherit!important}
+@container sifo-header (max-height:44px){
+  .topbar .tts-visibility-toggle{min-width:38px!important;height:22px!important;padding-inline:5px!important;gap:3px!important;font-size:8px!important}
+}
+
+/* One clean header resize line; remove the stacked border, gradient and glow layers. */
+.topbar{border-bottom:0!important}
+.topbar-resizer{
+  height:18px!important;
+  padding:0!important;
+  align-items:center!important;
+  justify-content:center!important;
+  background:transparent!important;
+}
+.topbar-resizer::before,.topbar-resizer::after{content:none!important;display:none!important}
+.resize-grip{
+  width:54px!important;
+  height:2px!important;
+  min-height:2px!important;
+  border:0!important;
+  border-radius:999px!important;
+  background:color-mix(in srgb,var(--neon) 66%,transparent)!important;
+  box-shadow:none!important;
+}
+.topbar-resizer:hover .resize-grip,
+.topbar-resizer:focus-visible .resize-grip{
+  width:76px!important;
+  height:2px!important;
+  background:var(--neon)!important;
+  box-shadow:none!important;
+}
+
