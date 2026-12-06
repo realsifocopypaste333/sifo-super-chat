@@ -188,7 +188,7 @@ if command -v systemctl >/dev/null 2>&1; then
   success "Semua unit SIFO/pendamping yang ditemukan sudah berhenti sebelum proses instalasi." "All discovered SIFO/companion units are stopped before installation."
 fi
 # The intro animation runs only after services have been stopped.
-# Ask both questions explicitly and independently before changing the system.
+# Choose the companion-install strategy before processing optional applications.
 animate_intro
 # Choose companion-app behavior explicitly. Manual is the safe default:
 # only components approved in their individual prompts may be installed/repaired.
@@ -607,7 +607,7 @@ pip install --upgrade pip
 # Missing or outdated dependencies are still installed/updated by pip normally.
 pip install -r requirements.txt
 
-# Node.js powers the React + Three.js interface. Build output is served by the
+# Node.js powers the React + PlayCanvas interface. Build output is served by the
 # same SIFO service; Django remains the authenticated API/data backend.
 if ! command -v node >/dev/null 2>&1 || ! command -v npm >/dev/null 2>&1; then
   error "Node.js/npm tidak tersedia setelah pemasangan paket sistem." "Node.js/npm is unavailable after installing system packages."
