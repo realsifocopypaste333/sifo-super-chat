@@ -29,13 +29,14 @@ class MigrationTests(unittest.TestCase):
 
     def test_backup_has_verified_database_and_vault_archive(self):
         destination = self.root / "backup"
+        before = self.source.read_bytes()
         result = create_backup(self.source, self.vault, destination)
         self.assertEqual(result["backup_database_quick_check"], "ok")
         with sqlite3.connect(destination / "legacy.sqlite3") as db:
             self.assertEqual(db.execute("SELECT judul FROM catatan").fetchone()[0], "preserve me")
         with ZipFile(destination / "legacy-vault.zip") as archive:
             self.assertIn("core-brain/MINDMAP.md", archive.namelist())
-        self.assertEqual(self.source.read_bytes(), self.source.read_bytes())
+        self.assertEqual(self.source.read_bytes(), before)
         self.assertFalse(result["migration_applied"])
 
     def test_backup_refuses_overwrite(self):
