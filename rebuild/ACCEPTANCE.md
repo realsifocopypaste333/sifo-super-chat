@@ -1,22 +1,28 @@
 # SIFO Next acceptance checklist
 
-Status legend: `NOT STARTED`, `IN PROGRESS`, `TESTED`, `BLOCKED`.
+Status definitions:
+- `TESTED`: isolated automated tests passed for the stated contract.
+- `IN PROGRESS`: some implementation/tests exist, but integration or target-host proof is missing.
+- `NOT STARTED`: no implementation evidence yet.
+- `BLOCKED`: a required dependency or decision is unavailable.
 
-| Area | Required proof | Status |
+| Area | Current evidence | Status |
 |---|---|---|
-| Core configuration | validation, missing/invalid config tests | IN PROGRESS |
-| Provider adapters | mock-server tests, error redaction | IN PROGRESS |
-| Chat persistence | create/read/list/delete, isolation, restart | IN PROGRESS |
-| AI Collaborator | multiple models, turn failures, pause/resume/stop, restart recovery | IN PROGRESS |
-| Django/API adapter | authenticated endpoint contract tests | NOT STARTED |
-| Single frontend | offline build, every control wired to a tested endpoint | NOT STARTED |
-| Model Matrix | list/pull/show/delete, progress and failure states | NOT STARTED |
-| Vulkan | actual Ollama runner status and VRAM evidence; no guessed GPU status | NOT STARTED |
-| Knowledge | indexed storage, retrieval quality and permissions | NOT STARTED |
-| Skills | schema validation, safe execution policy, cancellation | NOT STARTED |
-| Files | path traversal, size limits, upload/download/preview tests | NOT STARTED |
-| Voice | offline TTS/STT integration tests and model lifecycle | NOT STARTED |
-| Migration | read-only inventory, idempotent dry-run, backup/rollback | NOT STARTED |
-| Debian/Podman installer | clean VM/container install and upgrade tests | NOT STARTED |
+| Core configuration | provider URL/ID validation and environment parsing tests | TESTED |
+| Provider adapters | mock HTTP tests for Ollama, OpenAI-compatible, Anthropic, Gemini; safe error handling | TESTED |
+| Chat persistence | SQLite round-trip, owner isolation, delete, API contract tests | TESTED |
+| AI Collaborator | sequential rounds, unanimous vote, moderator fallback, interrupted-session recovery tests; explicit pause/resume/stop race tests and real provider integration still needed | IN PROGRESS |
+| Django/API adapter | authenticated view contract tests for chat, providers, and Knowledge Base; full browser/session integration pending | IN PROGRESS |
+| Single frontend | dependency-free local asset build succeeds; browser E2E and every page/control integration pending | IN PROGRESS |
+| Model Matrix | mocked Ollama list/VRAM probe tests; real pull/delete/show against local Ollama pending | IN PROGRESS |
+| Vulkan | host loader/device probe and truthful VRAM reporting; real RADV/ANV/NVIDIA runner proof pending | IN PROGRESS |
+| Knowledge Base | owner-scoped CRUD and text search tests; semantic/vector retrieval pending | IN PROGRESS |
+| Skills | prompt-only CRUD tests; workflow execution and permission model intentionally pending | IN PROGRESS |
+| Files | text file CRUD, owner isolation, traversal and symlink rejection tests; binary/media upload pending | IN PROGRESS |
+| Voice | Piper/Whisper executable/model status only; end-to-end TTS/STT pending | IN PROGRESS |
+| System Center | read-only host diagnostics implementation; API/browser integration pending | IN PROGRESS |
+| Migration | read-only inventory, SQLite backup, vault archive and checksum tests; record importer and rollback rehearsal pending | IN PROGRESS |
+| Debian/Podman installer | isolated Debian systemd installer and shell syntax checks; clean Debian Testing VM install/upgrade and Podman deployment tests pending | IN PROGRESS |
+| Data preservation | legacy DB/vault paths untouched; inventory/backup tooling added; import not enabled | IN PROGRESS |
 
-A green syntax check or frontend build does not mark a feature as tested. Only evidence from the relevant acceptance tests can change a status to `TESTED`.
+No overall release is considered complete until all required rows have target-host and end-to-end evidence. A successful Python test suite or static frontend build is not a release sign-off.
