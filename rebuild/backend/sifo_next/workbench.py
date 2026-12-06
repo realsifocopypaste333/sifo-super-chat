@@ -1,0 +1,195 @@
+"""Local-first workbench services: knowledge, files, skills, system and voice status."""
+from __future__ import annotations
+
+import json
+import os
+import platform
+import shutil
+import sqlite3
+import subprocess
+import time
+import uuid
+from pathlib import Path
+from typing import Any
+
+from .storage import Store
+
+
+class Workbench:
+    def __init__(self, database: str | Path, data_dir: str | Path):
+        self.store = Store(database)
+        self.data_dir = Path(data_dir).expanduser().resolve()
+        self.files_dir = self.data_dir / "files"
+        self.skills_dir = self.data_dir / "skills"
+        self.files_dir.mkdir(parents=True, exist_ok=True)
+        self.skills_dir.mkdir(parents=True, exist_ok=True)
+        with self.store.connection() as db:
+            db.executescript("""
+                CREATE TABLE IF NOT EXISTS knowledge (
+                    id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, title TEXT NOT NULL,
+                    content TEXT NOT NULL, tags TEXT NOT NULL DEFAULT '[]',
+                    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+                );
+                CREATE INDEX IF NOT EXISTS idx_knowledge_owner ON knowledge(owner_id,updated_at DESC);
+            """)
+
+    def add_knowledge(self, owner: str, title: str, content: str, tags: list[str] | None = None):
+        if not isinstance(title, str) or not title.strip() or not isinstance(content, str) or not content.strip():
+            raise ValueError("Judul dan isi pengetahuan wajib diisi.")
+        if len(title) > 200 or len(content) > 200000:
+            raise ValueError("Judul maksimal 200 karakter dan isi maksimal 200.000 karakter.")
+        clean_tags = [str(t)[:40] for t in (tags or [])[:20]]
+        item_id = uuid.uuid4().hex
+        with self.store.connection() as db:
+            db.execute("INSERT INTO knowledge(id,owner_id,title,content,tags) VALUES(?,?,?,?,?)",
+                       (item_id, str(owner), title.strip(), content, json.dumps(clean_tags)))
+        return item_id
+
+    def list_knowledge(self, owner: str):
+        with self.store.connection() as db:
+            rows = db.execute(
+                "SELECT id,title,substr(content,1,260) AS excerpt,tags,created_at,updated_at "
+                "FROM knowledge WHERE owner_id=? ORDER BY updated_at DESC", (str(owner),)
+            ).fetchall()
+            return [{**dict(r), "tags": json.loads(r["tags"])} for r in rows]
+
+    def search_knowledge(self, owner: str, query: str, limit: int = 10):
+        terms = [x for x in query.strip().split() if len(x) > 1][:8]
+        if not terms:
+            return []
+        where = " AND ".join(["(title LIKE ? OR content LIKE ? OR tags LIKE ?)"] * len(terms))
+        args = []
+        for term in terms:
+            pattern = "%" + term.replace("%", "\\%").replace("_", "\\_") + "%"
+            args.extend([pattern, pattern, pattern])
+        args.extend([str(owner), max(1, min(int(limit), 30))])
+        with self.store.connection() as db:
+            rows = db.execute(
+                f"SELECT id,title,substr(content,1,1200) AS content FROM knowledge WHERE {where} AND owner_id=? ORDER BY updated_at DESC LIMIT ?",
+                args,
+            ).fetchall()
+            return [dict(r) for r in rows]
+
+    def delete_knowledge(self, owner: str, item_id: str):
+        with self.store.connection() as db:
+            cur = db.execute("DELETE FROM knowledge WHERE id=? AND owner_id=?", (item_id, str(owner)))
+            return cur.rowcount == 1
+
+    def list_files(self, owner: str):
+        root = self.files_dir / str(owner)
+        root.mkdir(parents=True, exist_ok=True)
+        items = []
+        for path in sorted(root.iterdir()):
+            if path.is_file() and not path.is_symlink():
+                stat = path.stat()
+                items.append({"name": path.name, "size": stat.st_size,
+                              "modified": int(stat.st_mtime)})
+        return items
+
+    def write_file(self, owner: str, name: str, content: str):
+        if not isinstance(name, str) or name in {"", ".", ".."} or Path(name).name != name or len(name) > 120:
+            raise ValueError("Nama file tidak valid.")
+        if not isinstance(content, str) or len(content.encode("utf-8")) > 2_000_000:
+            raise ValueError("Isi file maksimal 2 MB.")
+        root = (self.files_dir / str(owner)).resolve()
+        root.mkdir(parents=True, exist_ok=True)
+        target = (root / name).resolve()
+        if target.parent != root:
+            raise ValueError("Path file di luar vault tidak diizinkan.")
+        temp = target.with_name(target.name + ".tmp")
+        temp.write_text(content, encoding="utf-8")
+        os.replace(temp, target)
+        return {"name": target.name, "size": target.stat().st_size}
+
+    def read_file(self, owner: str, name: str):
+        if not isinstance(name, str) or Path(name).name != name:
+            raise ValueError("Nama file tidak valid.")
+        root = (self.files_dir / str(owner)).resolve()
+        target = (root / name).resolve()
+        if target.parent != root or not target.is_file() or target.is_symlink():
+            raise LookupError("File tidak ditemukan.")
+        if target.stat().st_size > 2_000_000:
+            raise ValueError("File terlalu besar untuk ditampilkan.")
+        return target.read_text(encoding="utf-8")
+
+    def delete_file(self, owner: str, name: str):
+        if not isinstance(name, str) or Path(name).name != name:
+            raise ValueError("Nama file tidak valid.")
+        root = (self.files_dir / str(owner)).resolve()
+        target = (root / name).resolve()
+        if target.parent != root or not target.is_file() or target.is_symlink():
+            raise LookupError("File tidak ditemukan.")
+        target.unlink()
+        return True
+
+    def list_skills(self):
+        items = []
+        for path in sorted(self.skills_dir.glob("*.json")):
+            try:
+                data = json.loads(path.read_text(encoding="utf-8"))
+                if isinstance(data, dict) and isinstance(data.get("name"), str):
+                    items.append(data)
+            except (OSError, json.JSONDecodeError):
+                continue
+        return items
+
+    def save_skill(self, name: str, description: str, prompt: str):
+        if not isinstance(name, str) or not name.strip() or len(name) > 80:
+            raise ValueError("Nama skill wajib diisi (maksimal 80 karakter).")
+        if not isinstance(prompt, str) or not prompt.strip() or len(prompt) > 20000:
+            raise ValueError("Prompt skill wajib diisi (maksimal 20.000 karakter).")
+        slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in name).strip("-")
+        if not slug:
+            raise ValueError("Nama skill tidak valid.")
+        payload = {"name": name.strip(), "description": str(description)[:500],
+                   "prompt": prompt, "updated_at": int(time.time())}
+        path = self.skills_dir / (slug + ".json")
+        tmp = path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+        os.replace(tmp, path)
+        return payload
+
+    def delete_skill(self, name: str):
+        slug = "".join(ch.lower() if ch.isalnum() else "-" for ch in str(name)).strip("-")
+        path = self.skills_dir / (slug + ".json")
+        if not path.is_file():
+            raise LookupError("Skill tidak ditemukan.")
+        path.unlink()
+        return True
+
+    def system_status(self):
+        return {
+            "platform": platform.platform(),
+            "python": platform.python_version(),
+            "cpu_count": os.cpu_count(),
+            "memory": self._memory_status(),
+            "disk": shutil.disk_usage(self.data_dir)._asdict(),
+            "tools": {name: shutil.which(name) for name in ("ollama", "piper", "whisper", "ffmpeg", "vulkaninfo")},
+            "data_dir": str(self.data_dir),
+        }
+
+    @staticmethod
+    def _memory_status():
+        try:
+            for line in Path("/proc/meminfo").read_text().splitlines():
+                if line.startswith(("MemTotal:", "MemAvailable:")):
+                    key, value = line.split(":", 1)
+                    if key == "MemTotal":
+                        total = int(value.split()[0]) * 1024
+                    else:
+                        available = int(value.split()[0]) * 1024
+            return {"total": total, "available": available}
+        except (OSError, ValueError, UnboundLocalError):
+            return None
+
+    def voice_status(self):
+        piper = shutil.which("piper")
+        whisper = shutil.which("whisper") or shutil.which("whisper-cli")
+        return {
+            "tts": {"available": bool(piper), "engine": "Piper" if piper else None,
+                    "executable": piper, "configured_model": bool(os.getenv("SIFO_PIPER_MODEL"))},
+            "stt": {"available": bool(whisper), "engine": "Whisper" if whisper else None,
+                    "executable": whisper, "configured_model": bool(os.getenv("SIFO_WHISPER_MODEL"))},
+            "note": "Status menunjukkan executable dan konfigurasi lokal; belum membuktikan model dapat melakukan inferensi.",
+        }
