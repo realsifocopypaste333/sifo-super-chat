@@ -718,7 +718,7 @@ def _jalankan(debat_id):
                 if final_status == "selesai":
                     final_status = "parsial"
         _ubah_sesi(debat_id, sintesis=synthesis)
-        if synthesis and successful:
+        if synthesis and successful and final_status != "dihentikan":
             try:
                 learned = belajar_dari_interaksi(
                     f"Kesimpulan AI Collaborator: {topik}", synthesis,
