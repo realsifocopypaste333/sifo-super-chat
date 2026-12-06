@@ -49,6 +49,26 @@ The installer copies only `rebuild/` to `/opt/sifo-next`, creates the dedicated 
 
 Edit `/etc/sifo-next/sifo-next.env` for provider endpoints and allowed host names. API keys belong only in this protected server-side environment.
 
+## Rootful Podman deployment
+
+The isolated rebuild also includes a Podman Compose deployment. It uses host networking so the SIFO container can reach host Ollama at `127.0.0.1:11434`; Gunicorn binds to loopback by default.
+
+```sh
+cd rebuild
+cp .env.example .env
+sudo install -d -o 10001 -g 10001 -m 0750 data
+sudo podman-compose -f podman-compose.yml up -d --build
+sudo podman logs -f sifo-next
+```
+
+Open `http://127.0.0.1:8777`. Stop it with:
+
+```sh
+sudo podman-compose -f podman-compose.yml down
+```
+
+The container image contains the static offline frontend and Debian Django/Gunicorn packages. Persistent SQLite and Data Vault files are stored only in `rebuild/data/`, which is git-ignored. The container runs as UID/GID 10001, drops Linux capabilities, uses a read-only root filesystem, and does not mount GPU devices: inference remains on the host Ollama service.
+
 ## Legacy data preservation
 
 The old database and vault remain untouched. Before any import, inventory and make a verified backup:
