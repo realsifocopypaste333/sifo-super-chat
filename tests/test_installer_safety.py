@@ -292,7 +292,7 @@ class SystemToolSecurityTests(unittest.TestCase):
         lines = [line for line in profile["systemd_override"] if line != "UnsetEnvironment=OLLAMA_ORIGINS"]
         lines.append('Environment="OLLAMA_ORIGINS=*"')
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as stream:
-            stream.write("\\n".join(lines) + "\\n")
+            stream.write("\n".join(lines) + "\n")
             path = stream.name
         try:
             with patch.object(sistem_tool, "OVERRIDE_PATH", path):
