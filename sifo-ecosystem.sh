@@ -64,23 +64,20 @@ opencode_pid() {
   [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]
 }
 
-write_systemd_webui_lan_override() {
-  local scope="$1" dropdir="" target=""
+remove_sifo_webui_lan_override() {
+  local scope="$1" target=""
   if [[ "$scope" == user ]]; then
-    dropdir="$USER_HOME/.config/systemd/user/hermes-webui.service.d"
-    target="$dropdir/90-sifo-lan.conf"
-    run_as_user mkdir -p "$dropdir"
-    printf '[Service]\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\nEnvironment=HERMES_WEBUI_PORT=%s\n' "$WEBUI_PORT" |
-      run_as_user tee "$target" >/dev/null
+    target="$USER_HOME/.config/systemd/user/hermes-webui.service.d/90-sifo-lan.conf"
+    if run_as_user test -f "$target" && run_as_user grep -qF 'Environment=HERMES_WEBUI_HOST=0.0.0.0' "$target"; then
+      run_as_user rm -f "$target"
+      run_as_user rmdir --ignore-fail-on-non-empty "$(dirname "$target")" 2>/dev/null || true
+    fi
     user_systemctl daemon-reload
   else
-    dropdir="/etc/systemd/system/hermes-webui.service.d"
-    target="$dropdir/90-sifo-lan.conf"
-    if (( EUID == 0 )); then install -d -m 0755 "$dropdir"; else sudo install -d -m 0755 "$dropdir"; fi
-    if (( EUID == 0 )); then
-      printf '[Service]\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\nEnvironment=HERMES_WEBUI_PORT=%s\n' "$WEBUI_PORT" | tee "$target" >/dev/null
-    else
-      printf '[Service]\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\nEnvironment=HERMES_WEBUI_PORT=%s\n' "$WEBUI_PORT" | sudo tee "$target" >/dev/null
+    target="/etc/systemd/system/hermes-webui.service.d/90-sifo-lan.conf"
+    if [[ -f "$target" ]] && grep -qF 'Environment=HERMES_WEBUI_HOST=0.0.0.0' "$target"; then
+      if (( EUID == 0 )); then rm -f "$target"; else sudo rm -f "$target"; fi
+      if (( EUID == 0 )); then rmdir --ignore-fail-on-non-empty "$(dirname "$target")" 2>/dev/null || true; else sudo rmdir --ignore-fail-on-non-empty "$(dirname "$target")" 2>/dev/null || true; fi
     fi
     systemctl_root daemon-reload
   fi
@@ -88,7 +85,9 @@ write_systemd_webui_lan_override() {
 
 start_existing_webui_unit() {
   local scope="$1" unit_state=""
-  write_systemd_webui_lan_override "$scope" || return 1
+  # Preserve the WebUI unit/.env bind configuration and upstream loopback default.
+  # Remote binds are only safe when the user has explicitly configured auth.
+  remove_sifo_webui_lan_override "$scope" || return 1
   if [[ "$scope" == user ]]; then
     unit_state="$(user_systemctl is-active hermes-webui.service 2>/dev/null || true)"
     if [[ "$unit_state" == active ]]; then user_systemctl restart hermes-webui.service; else user_systemctl start hermes-webui.service; fi
@@ -283,7 +282,8 @@ cmd_start() {
     say "OK: Hermes WebUI system systemd memakai HERMES_WEBUI_HOST=0.0.0.0 pada port $WEBUI_PORT."
   elif d="$(webui_dir 2>/dev/null)"; then
     if user_has_command hermes; then
-      run_as_user env HERMES_WEBUI_HOST=0.0.0.0 HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh stop >/dev/null 2>&1 || true; cd "$1" && ./ctl.sh start' _ "$d"
+      # Let upstream ctl.sh honor the checkout's own .env and default host.
+      run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh restart' _ "$d"
     else
       say "SKIP: Hermes WebUI checkout ada, tetapi Hermes Agent CLI belum terpasang. Pilih install agent dahulu."
     fi
