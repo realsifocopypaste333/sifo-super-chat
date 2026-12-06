@@ -152,6 +152,45 @@ def _verbatim_user_quotes(messages, char_budget=5000):
     return selected
 
 
+def _previous_user_quotes(summary):
+    """Recover exact user quotes carried by the previous compaction summary."""
+    match = re.search(
+        r"(?ms)^## User Requirements Retained Verbatim\\s*\\n(.*?)(?=^## |\\Z)",
+        str(summary or ""),
+    )
+    if not match:
+        return []
+    quotes = []
+    for block in re.split(r"\\n\\s*\\n", match.group(1).strip()):
+        lines = []
+        for line in block.splitlines():
+            value = line.lstrip()
+            if value.startswith(">"):
+                value = value[1:].lstrip()
+            lines.append(value)
+        quote = _redact_secrets("\\n".join(lines)).strip()
+        if quote and quote not in quotes:
+            quotes.append(quote)
+    return quotes
+
+
+def _carry_user_quotes(previous_summary, middle):
+    """Prioritize newest verbatim user messages while carrying earlier retained quotes forward."""
+    newest = _verbatim_user_quotes(middle)
+    older = _previous_user_quotes(previous_summary)
+    selected = []
+    used = 0
+    seen = set()
+    for quote in list(reversed(newest)) + list(reversed(older)):
+        if quote in seen or used + len(quote) > 5000:
+            continue
+        seen.add(quote)
+        selected.append(quote)
+        used += len(quote)
+    selected.reverse()
+    return selected
+
+
 def _align_to_user_boundary(messages, index):
     """Move a context boundary backward so a user/assistant exchange is never split."""
     index = max(0, min(index, len(messages)))
@@ -187,7 +226,7 @@ def _build_summary_prompt(previous_summary, middle, query, summary_budget):
     if previous_summary:
         anchor_source.append({"role": "assistant", "content": previous_summary})
     anchors = _extract_anchors(anchor_source)
-    user_quotes = _verbatim_user_quotes(middle)
+    user_quotes = _carry_user_quotes(previous_summary, middle)
     transcript = [
         {
             "role": item.get("role"),
