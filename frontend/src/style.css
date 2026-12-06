@@ -310,3 +310,49 @@
   .app-shell>.topbar>.top-center{display:none!important}
   .app-shell>.topbar>.top-actions{margin-left:auto!important;flex:0 0 auto!important}
 }
+
+
+/* SIFO navigation column: one-third width, with an icon-only desktop rail. */
+@media (min-width:721px){
+  .body-grid{
+    grid-template-columns:87px 8px minmax(0,1fr)!important;
+  }
+  .body-grid>.sidebar{
+    width:87px!important;
+    min-width:87px!important;
+    padding:10px 5px!important;
+    gap:9px!important;
+    overflow-x:hidden!important;
+  }
+  .sidebar .side-caption,
+  .sidebar .group-label,
+  .sidebar .nav-copy,
+  .sidebar .nav-arrow,
+  .sidebar .sidebar-bottom>small{
+    display:none!important;
+  }
+  .sidebar .nav-group{gap:6px!important}
+  .sidebar .nav-item{
+    min-height:42px!important;
+    justify-content:center!important;
+    padding:6px!important;
+    gap:0!important;
+  }
+  .sidebar .nav-icon{
+    width:28px!important;
+    height:28px!important;
+    margin:0!important;
+    font-size:15px!important;
+  }
+  .sidebar .sidebar-bottom{
+    display:flex!important;
+    justify-content:center!important;
+    padding:8px 4px!important;
+  }
+  .sidebar .core-status{
+    justify-content:center!important;
+    gap:0!important;
+    font-size:0!important;
+  }
+  .sidebar .core-status b{display:none!important}
+}
