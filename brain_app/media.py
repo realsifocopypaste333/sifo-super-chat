@@ -6,9 +6,11 @@
 import io
 import json
 import os
-import subprocess
-import threading
+import re
 import shutil
+import subprocess
+import tempfile
+import threading
 import wave
 import hashlib
 import requests
@@ -611,7 +613,7 @@ def _resolve_espeak_ng(language):
     if language_code.startswith("id"):
         voice_name = "id"
     elif language_code.startswith("en"):
-        voice_name = "en-us" if language_code in {"en-us", "en-gb"} else "en"
+        voice_name = "en-us" if language_code == "en-us" else ("en-gb" if language_code == "en-gb" else "en")
     else:
         voice_name = language_code
 
@@ -628,7 +630,7 @@ def _resolve_espeak_ng(language):
 
     voice_rows = [
         line for line in result.stdout.decode("utf-8", errors="replace").splitlines()
-        if __import__("re").match(r"^\s*\d+\s+\S+", line)
+        if re.match(r"^\s*\d+\s+\S+", line)
     ]
     if result.returncode != 0 or not voice_rows:
         raise ValueError(
@@ -639,28 +641,36 @@ def _resolve_espeak_ng(language):
 
 
 def _sintesis_espeak_ng(executable, voice_name, teks):
-    """Synthesize one karaoke phrase to a PCM WAV without invoking a shell."""
+    """Synthesize one karaoke phrase to a complete PCM WAV without invoking a shell."""
     try:
-        result = subprocess.run(
-            [executable, "--stdout", "-v", voice_name, "--stdin"],
-            input=teks.encode("utf-8"),
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=90,
-            check=False,
-        )
+        with tempfile.TemporaryDirectory(prefix="sifo-espeak-") as temp_dir:
+            output_path = os.path.join(temp_dir, "phrase.wav")
+            result = subprocess.run(
+                [executable, "-v", voice_name, "--stdin", "-w", output_path],
+                input=teks.encode("utf-8"),
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.PIPE,
+                timeout=90,
+                check=False,
+            )
+            if result.returncode != 0:
+                detail = result.stderr.decode("utf-8", errors="replace").strip()[-500:]
+                raise RuntimeError(
+                    "eSpeak NG gagal menghasilkan WAV."
+                    + (f" Detail: {detail}" if detail else "")
+                )
+            try:
+                audio = Path(output_path).read_bytes()
+            except OSError as exc:
+                raise RuntimeError("eSpeak NG tidak membuat berkas WAV keluaran.") from exc
     except subprocess.TimeoutExpired as exc:
         raise RuntimeError("Sintesis eSpeak NG melewati batas waktu 90 detik.") from exc
     except OSError as exc:
         raise RuntimeError(f"Gagal menjalankan eSpeak NG: {exc}") from exc
 
-    if result.returncode != 0 or not result.stdout.startswith(b"RIFF"):
-        detail = result.stderr.decode("utf-8", errors="replace").strip()[-500:]
-        raise RuntimeError(
-            "eSpeak NG gagal menghasilkan WAV yang valid."
-            + (f" Detail: {detail}" if detail else "")
-        )
-    return result.stdout
+    if not audio.startswith(b"RIFF"):
+        raise RuntimeError("eSpeak NG menghasilkan berkas WAV yang tidak valid.")
+    return audio
 
 
 def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
