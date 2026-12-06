@@ -50,7 +50,7 @@ ENV
 fi
 
 echo "[6/8] Membangun frontend statis sepenuhnya offline…"
-runuser -u sifo-next -- bash "$APP_DIR/frontend/build.sh"
+bash "$APP_DIR/frontend/build.sh"
 
 echo "[7/8] Menyiapkan database autentikasi Django yang BARU…"
 runuser -u sifo-next -- env PYTHONPATH="$APP_DIR/backend" DJANGO_SETTINGS_MODULE=sifo_next_project.settings SIFO_NEXT_STATE_DIR="$STATE_DIR" "$APP_DIR/.venv/bin/python" "$APP_DIR/backend/manage.py" migrate --noinput
