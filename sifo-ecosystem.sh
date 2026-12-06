@@ -116,6 +116,8 @@ cmd_status() {
   fi
   if has_user_unit hermes-webui.service; then
     status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
+  elif has_sys_unit hermes-webui.service; then
+    status_one "Hermes WebUI" system hermes-webui.service "$WEBUI_PORT"
   elif d="$(webui_dir 2>/dev/null)"; then
     "$d/ctl.sh" status 2>/dev/null || true
   else
@@ -184,6 +186,9 @@ cmd_start() {
 
   if has_user_unit hermes-webui.service; then
     user_systemctl start hermes-webui.service
+  elif has_sys_unit hermes-webui.service; then
+    systemctl_root start hermes-webui.service
+    say "OK: Hermes WebUI (systemd system)."
   elif d="$(webui_dir 2>/dev/null)"; then
     if user_has_command hermes; then
       run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
@@ -215,6 +220,9 @@ cmd_stop() {
   for unit in litellm.service hermes-webui.service; do
     has_user_unit "$unit" && user_systemctl stop "$unit" || true
   done
+  if ! has_user_unit hermes-webui.service && has_sys_unit hermes-webui.service; then
+    systemctl_root stop hermes-webui.service || true
+  fi
   if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
   elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
   fi
@@ -342,7 +350,7 @@ EOF
 component_exists() {
   case "$1" in
     agent|hermes-agent) user_has_command hermes ;;
-    webui) has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
+    webui) has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
     gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service ;;
     opencode) user_has_command opencode ;;
     litellm) has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000 ;;
@@ -384,10 +392,20 @@ manage_existing() {
       fi
       ;;
     gateway)
-      user_has_command hermes || { say "Hermes Agent CLI belum tersedia; pasang Agent dahulu."; return 1; }
-      run_as_user bash -lc 'hermes gateway install'
-      run_as_user bash -lc 'hermes gateway start'
-      say "OK: Hermes Gateway dipasang ulang/diaktifkan atas pilihan pengguna."
+      if has_user_unit hermes-gateway.service; then
+        user_has_command hermes || { say "Hermes Agent CLI belum tersedia; tidak dapat memperbaiki unit user."; return 1; }
+        run_as_user bash -lc 'hermes gateway install'
+        run_as_user bash -lc 'hermes gateway start'
+        say "OK: Hermes Gateway user diperbaiki/dijalankan."
+      elif has_sys_unit hermes-gateway.service; then
+        systemctl_root restart hermes-gateway.service
+        say "OK: Hermes Gateway system existing direstart tanpa membuat unit user kedua."
+      else
+        user_has_command hermes || { say "Hermes Agent CLI belum tersedia; pasang Agent dahulu."; return 1; }
+        run_as_user bash -lc 'hermes gateway install'
+        run_as_user bash -lc 'hermes gateway start'
+        say "OK: Hermes Gateway user dipasang/dijalankan."
+      fi
       ;;
     opencode)
       say "Memperbarui OpenCode CLI melalui installer upstream. OpenCode Web TIDAK dijalankan."
