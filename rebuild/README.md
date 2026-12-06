@@ -1,34 +1,77 @@
-# SIFO Next — Rebuild from Zero
+# SIFO Next — isolated parallel rebuild
 
-This directory is the isolated, parallel rebuild of SIFO Super Chat. The existing application, installer, database, vaults, and `master` branch are intentionally untouched.
+SIFO Next is being rebuilt in this directory on `rebuild/sifo-next-foundation`. The legacy application on `master`, its installer, `brain.db`, and `vaults/` are not modified by this work.
 
-## Principles
+## Implemented foundation
 
-- Build and test each subsystem before wiring it into the new application.
-- Keep legacy data read-only until an explicit, tested migration is ready.
-- Never copy API keys or private runtime files into Git.
-- Use one active frontend and one documented API contract in the finished application.
-- Local UI assets must be bundled; the application must not require a CDN to render.
-- Local Ollama inference must expose truthful Vulkan/VRAM status. A requested GPU offload is not proof of GPU execution.
-- Remote providers must not be misreported as local CPU/GPU inference.
+- Framework-neutral provider layer: Ollama, OpenAI-compatible endpoints, Anthropic, and Gemini.
+- Multi-provider routing using `provider::model`; credentials stay in protected server environment configuration.
+- Separate SQLite chat and workbench database with owner-scoped conversations and Knowledge Base.
+- AI Collaborator with 2–8 models, sequential rounds, explicit `VERDICT: AGREE/DISAGREE`, unanimous consensus detection, moderator synthesis, pause/resume/stop, persistent transcripts, session history, and interrupted-session recovery.
+- Ollama Model Matrix endpoints for list, pull, show, delete, live download progress, and `/api/ps` VRAM reporting.
+- Vulkan loader/device probe via `vulkaninfo --summary`; it does not falsely claim that Ollama selected Vulkan.
+- Owner-scoped text Data Vault (2 MB per file), prompt-only Skills, read-only System Center, and Piper/Whisper executable status.
+- Standalone authenticated Django project, API routes, login page, and a single offline JavaScript/CSS frontend.
+- Read-only legacy data inventory and verified SQLite/vault backup tools.
+- Separate Debian installer and systemd unit. No legacy service or data path is overwritten.
 
-## Current phase
+## Offline frontend
 
-Phase 0 establishes an independent backend core with:
-- environment-based provider configuration,
-- Ollama and OpenAI-compatible HTTP adapters,
-- SQLite chat persistence,
-- a persisted multi-model collaborator worker with pause/resume/stop,
-- unit tests and a dedicated CI workflow.
+The frontend has no CDN, npm dependencies, Node.js, Vite, remote fonts, or external UI runtime.
 
-This is not yet the finished SIFO application. Frontend, Django/API integration, model matrix, voice, skills, files, migration, and installer integration remain planned work.
+```sh
+sh rebuild/frontend/build.sh
+```
 
-## Run the isolated backend tests
+This writes static files to `rebuild/frontend/dist/`.
+
+## Tests
+
+```sh
+python3 -m pip install -r rebuild/requirements-next.txt
+PYTHONPATH=rebuild/backend python3 -m unittest discover -s rebuild/backend/tests -v
+bash -n rebuild/install.sh
+bash -n rebuild/tools/enable-ollama-vulkan.sh
+bash -n rebuild/tools/disable-ollama-vulkan.sh
+```
+
+The GitHub Actions workflow runs backend tests and the zero-dependency frontend build.
+
+## Debian Testing isolated installation
 
 From the repository root:
 
-```bash
-PYTHONPATH=rebuild/backend python -m unittest discover -s rebuild/backend/tests -v
+```sh
+sudo bash rebuild/install.sh
 ```
 
-No existing SIFO database or service needs to be stopped to run these tests.
+The installer copies only `rebuild/` to `/opt/sifo-next`, creates the dedicated `sifo-next` service account, uses Debian Django/Gunicorn packages, builds the static frontend offline, and stores new state under `/var/lib/sifo-next`. It binds Gunicorn to `127.0.0.1:8777`. Create an administrator after installation using the command printed by the installer.
+
+Edit `/etc/sifo-next/sifo-next.env` for provider endpoints and allowed host names. API keys belong only in this protected server-side environment.
+
+## Legacy data preservation
+
+The old database and vault remain untouched. Before any import, inventory and make a verified backup:
+
+```sh
+PYTHONPATH=rebuild/backend python3 rebuild/tools/sifo_next_migrate.py inventory \
+  --source-db ./brain.db --vault-dir ./vaults
+
+PYTHONPATH=rebuild/backend python3 rebuild/tools/sifo_next_migrate.py backup \
+  --source-db ./brain.db --vault-dir ./vaults \
+  --destination-dir /secure/backup/sifo-legacy-$(date +%Y%m%d-%H%M%S)
+```
+
+No legacy data is imported automatically. Import mapping, duplicate reconciliation, user ownership decisions, and rollback still require explicit acceptance testing.
+
+## Honest feature boundaries
+
+- Knowledge retrieval currently uses owner-scoped SQLite text matching, not vector/semantic embeddings.
+- Data Vault currently stores text files only; binary previews and large media uploads are not implemented.
+- Skills store prompt workflows only; arbitrary shell/Python skill execution is intentionally disabled.
+- Voice Studio currently reports Piper/Whisper executable and model configuration. Audio generation/transcription workflows remain unfinished.
+- System Center exposes read-only diagnostics, not an interactive arbitrary shell.
+- Model Matrix's Vulkan probe and VRAM residency are separate evidence. Actual Ollama Vulkan runner verification on target hardware remains unfinished.
+- The standalone frontend has a successful production build gate, but browser end-to-end and clean Debian installation tests remain pending.
+
+See [architecture](ARCHITECTURE.md), [integration](INTEGRATION.md), [Vulkan verification](VULKAN.md), and [acceptance checklist](ACCEPTANCE.md).
