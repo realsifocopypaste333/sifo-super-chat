@@ -623,6 +623,60 @@ cmd_webui_restart() {
   fi
 }
 
+cmd_native_webui_diagnose() {
+  say "=== HERMES BUILT-IN WEB UI DIAGNOSTIC (PORT 8000 ONLY) ==="
+  say "-- Port 8000 listener"
+  ss -ltnp 'sport = :8000' 2>&1 || true
+  if command -v sudo >/dev/null 2>&1; then
+    sudo ss -ltnp 'sport = :8000' 2>&1 || true
+  fi
+  say "-- HTTP probes"
+  curl -sS --max-time 3 -o /dev/null -w 'GET / -> HTTP %{http_code}; type=%{content_type}\n' http://127.0.0.1:8000/ 2>&1 || true
+  curl -sS --max-time 3 -o /dev/null -w 'GET /api/status -> HTTP %{http_code}; type=%{content_type}\n' http://127.0.0.1:8000/api/status 2>&1 || true
+
+  say "-- Hermes CLI (as $USER_NAME; no config is modified)"
+  if user_has_command hermes; then
+    run_as_user bash -lc '
+      set +e
+      echo "[version]"; timeout 8 hermes --version 2>&1
+      echo "[dashboard status: configured default]"; timeout 8 hermes dashboard --status 2>&1
+      echo "[dashboard status: port 8000]"; timeout 8 hermes dashboard --status --port 8000 2>&1
+      echo "[gateway webapp status]"; timeout 8 hermes webapp --status 2>&1
+      echo "[webapp.enabled]"; timeout 8 hermes config get webapp.enabled 2>&1
+      echo "[webapp.host]"; timeout 8 hermes config get webapp.host 2>&1
+      echo "[webapp.port]"; timeout 8 hermes config get webapp.port 2>&1
+    '
+  else
+    say "Hermes CLI tidak ditemukan pada PATH pengguna $USER_NAME."
+  fi
+
+  say "-- systemd unit state"
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl --no-pager --full status hermes-gateway.service 2>&1 | tail -n 35 || true
+  else
+    say "User unit hermes-gateway.service tidak ditemukan."
+  fi
+  if has_sys_unit hermes-gateway.service; then
+    systemctl_root --no-pager --full status hermes-gateway.service 2>&1 | tail -n 35 || true
+  else
+    say "System unit hermes-gateway.service tidak ditemukan."
+  fi
+  if has_user_unit hermes-dashboard.service; then
+    user_systemctl --no-pager --full status hermes-dashboard.service 2>&1 | tail -n 25 || true
+  fi
+  if has_sys_unit hermes-dashboard.service; then
+    systemctl_root --no-pager --full status hermes-dashboard.service 2>&1 | tail -n 25 || true
+  fi
+
+  say "-- recent Hermes Gateway logs (last 40 lines)"
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl journalctl -u hermes-gateway.service -n 40 --no-pager 2>&1 || true
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root journalctl -u hermes-gateway.service -n 40 --no-pager 2>&1 || true
+  fi
+  say "Diagnostic selesai. Tidak ada layanan yang direstart atau konfigurasi yang diubah."
+}
+
 usage() {
   cat <<'EOF'
 SIFO Ecosystem Manager
@@ -630,6 +684,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
   ./sifo-ecosystem.sh webui-restart
+  ./sifo-ecosystem.sh native-webui-diagnose
   ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
@@ -643,6 +698,7 @@ case "${1:-status}" in
   start) cmd_start ;;
   stop) cmd_stop ;;
   webui-restart) cmd_webui_restart ;;
+  native-webui-diagnose) cmd_native_webui_diagnose ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
     say "=== PILIH INSTALASI KOMPONEN ==="
