@@ -241,7 +241,7 @@ esac
 # Execution
 echo ""
 step "02" "$M_DEPS" "$M_DEPS"
-$SUDO apt update && $SUDO apt install -y nodejs npm python3-venv python3-pip git curl wget mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd
+$SUDO apt update && $SUDO apt install -y nodejs npm python3-venv python3-pip git curl wget mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd 7zip rsync
 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
@@ -870,6 +870,29 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
     info "Mode manual dilewati sesuai pilihan." "Manual mode skipped as requested."
   else
     warning "Jawaban tidak valid; mode manual dilewati." "Invalid answer; manual mode skipped."
+  fi
+fi
+
+# Enable a lightweight daily local backup: Git worktree/history + online SQLite snapshots in one 7z.
+if [ -f "$DIR/tools/sifo-backup.sh" ]; then
+  if $SUDO loginctl enable-linger "$RUN_USER" >/dev/null 2>&1; then
+    $SUDO systemctl start "user@${RUN_UID}.service" >/dev/null 2>&1 || true
+    for _ in {1..10}; do [ -S "$USER_RUNTIME/bus" ] && break; sleep 1; done
+    if [ -S "$USER_RUNTIME/bus" ]; then
+      if runuser -u "$RUN_USER" -- env HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)" XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" bash "$DIR/tools/sifo-backup.sh" install-timer; then
+        if runuser -u "$RUN_USER" -- env HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)" bash "$DIR/tools/sifo-backup.sh" backup; then
+          success "Backup gabungan pertama berhasil; backup berikutnya berjalan otomatis setiap hari." "Initial unified backup succeeded; subsequent backups run automatically every day."
+        else
+          warning "Timer backup aktif, tetapi backup pertama gagal. Jalankan bash tools/sifo-backup.sh backup untuk melihat detail." "Backup timer is active, but the initial backup failed. Run bash tools/sifo-backup.sh backup for details."
+        fi
+      else
+        warning "Timer backup belum dapat diaktifkan. Jalankan bash tools/sifo-backup.sh install-timer dari akun pengguna." "Backup timer could not be enabled. Run bash tools/sifo-backup.sh install-timer as the app user."
+      fi
+    else
+      warning "User systemd bus belum siap; timer backup dilewati. Jalankan bash tools/sifo-backup.sh install-timer setelah login." "User systemd bus is not ready; backup timer was skipped. Run bash tools/sifo-backup.sh install-timer after login."
+    fi
+  else
+    warning "Linger systemd user tidak dapat diaktifkan; backup otomatis perlu diaktifkan manual." "Could not enable the user systemd linger; automatic backup must be enabled manually."
   fi
 fi
 
