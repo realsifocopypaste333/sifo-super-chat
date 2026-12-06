@@ -6,6 +6,7 @@ variables or pass a ProviderConfig object from a protected runtime configuration
 from __future__ import annotations
 
 import json
+import math
 import os
 import urllib.error
 import urllib.request
@@ -57,7 +58,7 @@ class ProviderConfig:
             parsed.port
         except ValueError:
             raise ValueError("Port pada Base URL provider tidak valid.") from None
-        if not isinstance(self.timeout, (int, float)) or self.timeout <= 0 or self.timeout > 3600:
+        if not isinstance(self.timeout, (int, float)) or not math.isfinite(self.timeout) or self.timeout <= 0 or self.timeout > 3600:
             raise ValueError("Timeout provider harus antara 0 dan 3600 detik.")
         if not isinstance(self.api_key, str) or len(self.api_key) > 10000:
             raise ValueError("API key provider tidak valid.")
