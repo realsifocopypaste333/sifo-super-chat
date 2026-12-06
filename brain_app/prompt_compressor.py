@@ -312,7 +312,7 @@ def _call_summary_model(model, prompt, context_tokens):
     return content.strip(), selected
 
 
-def compress_chat_messages(messages, previous_summary="", compacted_through=0, query="", threshold_override=None):
+def compress_chat_messages(messages, previous_summary="", compacted_through=0, query=""):
     """Return (history_for_model, active_summary, pending_state_update, stats)."""
     raw_mode = os.environ.get("SIFO_PROMPT_COMPRESSION", "hermes").strip().lower()
     if raw_mode in _OFF:
@@ -324,8 +324,7 @@ def compress_chat_messages(messages, previous_summary="", compacted_through=0, q
     mode = "hermes_vulkan"
     context_tokens = _env_int("SIFO_PROMPT_COMPRESSION_CONTEXT_TOKENS", 8192, 2048, 262144)
     try:
-        raw_threshold = threshold_override if threshold_override is not None else os.environ.get("SIFO_PROMPT_COMPRESSION_THRESHOLD", "0.50")
-        threshold = float(raw_threshold)
+        threshold = float(os.environ.get("SIFO_PROMPT_COMPRESSION_THRESHOLD", "0.50"))
     except (TypeError, ValueError):
         threshold = 0.50
     threshold = max(0.25, min(0.85, threshold))
