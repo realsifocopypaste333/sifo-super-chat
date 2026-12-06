@@ -30,3 +30,17 @@ jobs:
         env:
           PYTHONPATH: rebuild/backend
         run: python -m unittest discover -s rebuild/backend/tests -v
+
+  frontend-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install frontend build tool
+        working-directory: rebuild/frontend
+        run: npm install --no-audit --no-fund
+      - name: Build offline frontend
+        working-directory: rebuild/frontend
+        run: npm run build
