@@ -76,7 +76,8 @@ def _get_collaborator() -> Collaborator:
 
 def _get_workbench() -> Workbench:
     store = _get_store()
-    return Workbench(store.database, _database_path().parent / "sifo-next-data")
+    data_dir = Path(os.getenv("SIFO_NEXT_DATA_DIR", "")).expanduser() if os.getenv("SIFO_NEXT_DATA_DIR") else _database_path().parent / "sifo-next-data"
+    return Workbench(store.database, data_dir)
 
 
 @login_required(login_url="/accounts/login/")
