@@ -252,7 +252,7 @@ cmd_status() {
   elif d="$(webui_dir 2>/dev/null)"; then
     "$d/ctl.sh" status 2>/dev/null || true
   else
-    status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
+    status_one "SIFO WebUI modifan" user hermes-webui.service "$WEBUI_PORT"
   fi
   if user_has_command hermes; then
     say "  Hermes Agent CLI        TERPASANG ($(user_command_path hermes))"
@@ -318,7 +318,7 @@ cmd_start() {
   # when the user asks for it.
   say "INFO: SIFO WebUI modifan dikelola terpisah; socat LAN Bridge hanya meneruskan port 8888 ke 127.0.0.1:8787 saat WebUI tersebut aktif."
 
-  # The Bridge is only useful while its Hermes WebUI target is listening.
+  # The socat Bridge is only useful while the modified SIFO WebUI target is listening.
   # Keep WebUI manual-only; never start it from this ecosystem-wide command.
   if port_open "$WEBUI_PORT"; then
     start_unit_if_present system hermes-lan-bridge.service
