@@ -104,7 +104,7 @@ sudo systemctl start sifo-super-chat
 Catatan: hentikan web worker sebelum restore/check otomatis agar tidak ada request yang menulis ke database selama pemulihan. Git lokal bukan backup off-site. Backup seluruh direktori `vaults/` atau push repository vault ke remote privat secara terpisah. Instalasi manual harus mengisi `LITELLM_API_KEY` di `.env`; installer otomatis membuat key privat dan mengonfigurasi `sifo-litellm.service`.
 
 
-**Self-Improving Local-First Super Chat** — a local AI platform: multi-AI debates, Piper TTS with configurable voice profiles, faster-whisper STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a growing knowledge map, and a responsive dark/light web UI.
+**Self-Improving Local-First Super Chat** — a local AI platform: multi-agent AI Collaborator, Piper TTS with configurable voice profiles, faster-whisper STT, agent skills with Git+SQLite orchestration, a GNU/Linux terminal, file management, a growing knowledge map, and a responsive dark/light web UI.
 
 > 📄 Documentation license: **CC BY-SA 4.0** (see [LICENSE.md](LICENSE.md)). Third-party components keep their own licenses ([THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md)).
 
@@ -120,7 +120,7 @@ Catatan: hentikan web worker sebelum restore/check otomatis agar tidak ada reque
 7. [Configuration / Konfigurasi](#7-configuration--konfigurasi)
 8. [Usage guide / Panduan penggunaan](#8-usage-guide--panduan-penggunaan)
 9. [Voice: STT, TTS, Karaoke / Suara](#9-voice-stt-tts-karaoke--suara)
-10. [Multi-AI debate / Debat multi-AI](#10-multi-ai-debate--debat-multi-ai)
+10. [AI Collaborator / Kolaborator AI](#10-ai-collaborator--kolaborator-ai)
 11. [Skills & orchestration / Skill & orkestrasi](#11-skills--orchestration--skill--orkestrasi)
 12. [CLI terminal / Terminal](#12-cli-terminal--terminal)
 13. [Files / Berkas](#13-files--berkas)
