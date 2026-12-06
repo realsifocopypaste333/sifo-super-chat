@@ -1,4 +1,6 @@
 from unittest.mock import Mock, patch
+import io
+import wave
 import requests
 import json
 import sqlite3
@@ -11,6 +13,74 @@ from django.urls import reverse
 
 from brain_app.skills import perintah_izinkan
 from brain_app.orchestrator import ensure_repo, atomic_write, commit_repo, create_sqlite_snapshot, run_git
+from brain_app import media as media_engine
+
+
+
+
+
+class TtsKaraokeEngineTests(SimpleTestCase):
+    @staticmethod
+    def _wav_bytes():
+        output = io.BytesIO()
+        with wave.open(output, "wb") as wav_file:
+            wav_file.setnchannels(1)
+            wav_file.setsampwidth(2)
+            wav_file.setframerate(22050)
+            wav_file.writeframes(b"\x00\x00" * 220)
+        return output.getvalue()
+
+    def test_engine_status_marks_only_installed_engines_available(self):
+        profiles = [{"id": "id", "available": True}]
+        with patch("importlib.util.find_spec", return_value=object()), \
+             patch("brain_app.media.shutil.which", side_effect=lambda name: "/usr/bin/espeak-ng" if name == "espeak-ng" else None):
+            engines = media_engine.daftar_tts_engines(profiles)
+
+        self.assertEqual([item["id"] for item in engines], ["piper", "espeak-ng"])
+        self.assertTrue(engines[0]["available"])
+        self.assertTrue(engines[1]["available"])
+
+    def test_engine_status_disables_espeak_when_system_binary_is_missing(self):
+        profiles = [{"id": "id", "available": True}]
+        with patch("importlib.util.find_spec", return_value=object()), \
+             patch("brain_app.media.shutil.which", return_value=None):
+            engines = media_engine.daftar_tts_engines(profiles)
+
+        self.assertTrue(engines[0]["available"])
+        self.assertFalse(engines[1]["available"])
+        self.assertIn("espeak-ng", engines[1]["hint"])
+
+    def test_karaoke_routes_to_espeak_and_keeps_source_offsets(self):
+        audio = self._wav_bytes()
+        with patch("brain_app.media._resolve_espeak_ng", return_value=("/usr/bin/espeak-ng", "id")) as resolve, \
+             patch("brain_app.media._sintesis_espeak_ng", return_value=audio) as synth:
+            wav, timeline = media_engine.karaoke_wav(
+                "Halo dunia.", bahasa="id", engine="espeak-ng"
+            )
+
+        self.assertTrue(wav.startswith(b"RIFF"))
+        self.assertEqual(len(timeline), 1)
+        self.assertEqual(timeline[0]["teks"], "Halo dunia.")
+        self.assertEqual(timeline[0]["indeks_mulai"], 0)
+        self.assertEqual(timeline[0]["indeks_selesai"], len("Halo dunia."))
+        resolve.assert_called_once_with("id")
+        synth.assert_called_once_with("/usr/bin/espeak-ng", "id", "Halo dunia.")
+
+    def test_karaoke_keeps_piper_as_default_engine(self):
+        audio = self._wav_bytes()
+        voice = object()
+        with patch("brain_app.media._muat_voice", return_value=voice) as load_voice, \
+             patch("brain_app.media._sintesis_piper", return_value=audio) as synth:
+            wav, timeline = media_engine.karaoke_wav("Halo dunia.", bahasa="id")
+
+        self.assertTrue(wav.startswith(b"RIFF"))
+        self.assertEqual(timeline[0]["teks"], "Halo dunia.")
+        load_voice.assert_called_once_with(None, "id")
+        synth.assert_called_once_with(voice, "Halo dunia.")
+
+    def test_karaoke_rejects_unknown_engine(self):
+        with self.assertRaisesRegex(ValueError, "Engine TTS tidak dikenal"):
+            media_engine.karaoke_wav("Halo dunia.", bahasa="id", engine="unknown")
 
 
 class OllamaToolCompatibilityTests(SimpleTestCase):
