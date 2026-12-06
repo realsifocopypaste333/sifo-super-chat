@@ -103,7 +103,10 @@ class Workbench:
         if not isinstance(content, str) or len(content.encode("utf-8")) > 2_000_000:
             raise ValueError("Isi file maksimal 2 MB.")
         root = self._owner_dir(self.files_dir, owner)
-        target = (root / name).resolve()
+        candidate = root / name
+        if candidate.is_symlink():
+            raise ValueError("File symlink tidak diizinkan.")
+        target = candidate.resolve()
         if target.parent != root:
             raise ValueError("Path file di luar vault tidak diizinkan.")
         temp = target.with_name(target.name + ".tmp")
@@ -128,9 +131,12 @@ class Workbench:
     def delete_file(self, owner: str, name: str):
         if not isinstance(name, str) or Path(name).name != name:
             raise ValueError("Nama file tidak valid.")
-        root = (self.files_dir / str(owner)).resolve()
-        target = (root / name).resolve()
-        if target.parent != root or not target.is_file() or target.is_symlink():
+        root = self._owner_dir(self.files_dir, owner)
+        candidate = root / name
+        if candidate.is_symlink():
+            raise LookupError("File tidak ditemukan.")
+        target = candidate.resolve()
+        if target.parent != root or not target.is_file():
             raise LookupError("File tidak ditemukan.")
         target.unlink()
         return True
