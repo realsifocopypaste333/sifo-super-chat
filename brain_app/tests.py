@@ -167,7 +167,7 @@ class DebateEngineTests(SimpleTestCase):
     def test_debate_accepts_supported_round_modes(self, _start, _models, get_db_mock):
         from brain_app import debat
         get_db_mock.side_effect = self._fake_db
-        for rounds in (1, 2, 3, "unlimited"):
+        for rounds in (1, 2, 3, "unlimited", "consensus"):
             debate_id = debat.mulai_debat("Tema utama dan subtema terkait", ["ollama::model-a", "ollama::model-b"], rounds, owner_id=17)
             db = self._fake_db()
             row = db.execute("SELECT rounds,status,owner_id FROM debat WHERE id=?", (debate_id,)).fetchone()
@@ -214,6 +214,78 @@ class DebateEngineTests(SimpleTestCase):
         self.assertEqual(len(transcript), 1)
         self.assertEqual(transcript[0]["teks"], "Argumen uji")
 
+
+    def test_consensus_vote_parser_accepts_indonesian_and_english(self):
+        from brain_app.debat import _vote_from_text
+        self.assertEqual(_vote_from_text("Analisis selesai.\\nVOTE: AGREE"), "agree")
+        self.assertEqual(_vote_from_text("Keputusan final\\nVOTE: SETUJU"), "agree")
+        self.assertEqual(_vote_from_text("Masih ada celah.\\nVOTE: REVISE"), "revise")
+        self.assertEqual(_vote_from_text("VOTE: DISAGREE"), "disagree")
+        self.assertEqual(_vote_from_text("Jawaban biasa tanpa voting"), "unknown")
+
+    def test_saved_custom_api_profiles_are_independent_collaborators(self):
+        from brain_app import debat
+        with patch("brain_app.debat.daftar_custom_profiles", return_value=[{
+            "id": "profile123", "label": "Custom Research", "base_url": "https://api.example/v1",
+            "key_ada": True, "models": ["research-model", "coder-model"],
+        }]), patch("brain_app.providers.ollama_models", return_value=[]):
+            available = debat.daftar_otak_tersedia()
+        self.assertIn("custom_profile_profile123::research-model", available)
+        self.assertIn("custom_profile_profile123::coder-model", available)
+
+    def test_pause_and_resume_are_persisted_for_session_owner(self):
+        from brain_app import debat
+        debate_id = self._create_debate("unlimited")
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db):
+            paused = debat.jeda_debat(debate_id, owner_id=41)
+            db = self._fake_db()
+            paused_status = db.execute("SELECT status FROM debat WHERE id=?", (debate_id,)).fetchone()[0]
+            db.close()
+            resumed = debat.lanjutkan_debat(debate_id, owner_id=41)
+            db = self._fake_db()
+            resumed_status = db.execute("SELECT status FROM debat WHERE id=?", (debate_id,)).fetchone()[0]
+            db.close()
+        self.assertTrue(paused["ok"])
+        self.assertEqual(paused_status, "jeda")
+        self.assertTrue(resumed["ok"])
+        self.assertEqual(resumed_status, "jalan")
+        self.assertFalse(debat.jeda_debat(debate_id, owner_id=999)["ok"])
+
+    def test_unanimous_votes_end_consensus_mode(self):
+        from brain_app import debat
+        debate_id = self._create_debate("consensus")
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db), \\
+             patch("brain_app.debat.chat_llm", side_effect=[
+                 {"content": "Solusi sudah aman.\\nVOTE: AGREE"},
+                 {"content": "Saya setuju setelah menguji risiko.\\nVOTE: SETUJU"},
+                 {"content": "Konsensus valid."},
+             ]) as chat, \\
+             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}), \\
+             patch("brain_app.debat._arsipkan"):
+            debat._jalankan(debate_id)
+            status = debat.status_debat(debate_id, owner_id=41)
+        self.assertEqual(status["status"], "konsensus")
+        self.assertEqual(status["ronde"], 1)
+        self.assertIn("Konsensus valid", status["sintesis"])
+        self.assertEqual(chat.call_count, 3)
+
+    def test_all_remaining_agents_failing_keeps_last_successful_answer(self):
+        from brain_app import debat
+        debate_id = self._create_debate(2)
+        with patch("brain_app.debat.get_db", side_effect=self._fake_db), \\
+             patch("brain_app.debat.chat_llm", side_effect=[
+                 {"content": "Solusi awal dari model A"},
+                 {"content": "Jawaban terakhir yang valid dari model B"},
+                 RuntimeError("A offline"), RuntimeError("B offline"),
+                 RuntimeError("moderator B offline"), RuntimeError("moderator A offline"),
+             ]), \\
+             patch("brain_app.debat.belajar_dari_interaksi", return_value={"ok": False}), \\
+             patch("brain_app.debat._arsipkan"):
+            debat._jalankan(debate_id)
+            status = debat.status_debat(debate_id, owner_id=41)
+        self.assertEqual(status["status"], "parsial")
+        self.assertIn("Jawaban terakhir yang valid dari model B", status["sintesis"])
+        self.assertIn("Semua agen", status["error"])
 
     def _create_debate(self, rounds):
         from brain_app import debat
