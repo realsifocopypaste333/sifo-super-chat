@@ -475,7 +475,7 @@ body{position:relative}
    <span class="tts-karaoke-grip" aria-hidden="true"></span><span class="tts-karaoke-drag-label">DRAG TO RESIZE</span>
   </div>
   <header class="tts-karaoke-header">
-   <div class="tts-karaoke-brand"><span class="tts-karaoke-icon" aria-hidden="true">♫</span><div><strong>KARAOKE TTS</strong><small>LIVE VOICE DISPLAY · CANVAS ENGINE</small></div></div>
+   <div class="tts-karaoke-brand"><span class="tts-karaoke-icon" aria-hidden="true">♫</span><div><strong>KARAOKE TTS</strong><small>Menampilkan frasa yang sedang diucapkan saja</small></div></div>
    <div class="tts-karaoke-header-tools">
     <label class="tts-size-control" for="tts-panel-height"><span>UKURAN PANEL</span><input id="tts-panel-height" type="range" min="220" max="640" step="10" value="270" aria-label="Atur tinggi panel TTS"></label>
     <span class="tts-karaoke-status" id="subtitle-live-state">READY</span>
@@ -1887,7 +1887,7 @@ function drawKaraokeCanvas(){
   return;
  }
  const family='ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif';
- const maxTextWidth=Math.max(80,width-60);
+ const display=canvas;\n const maxTextWidth=Math.max(80,display.clientWidth-30);
  let fontSize=Math.max(16,Math.min(34,height*.34));
  let lines=[];
  const buildLines=()=>{
