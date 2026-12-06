@@ -349,7 +349,7 @@ function App(){
   return <div className={"app-shell ui-"+(prefs.uiStyle||"minimal")+" "+(!prefs.motion?"no-motion":"")}>
     <Scene prefs={prefs}/>
     <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="scan-overlay" style={{opacity:prefs.uiStyle==="cyberpunk"?prefs.scanlines/180:0}}/>
-    <header className="topbar" style={{height:headerHeight+"px","--header-scale":Math.max(.38,Math.min(1.5,headerHeight/74))}}>
+    <header className="topbar" style={{"--sifo-header-height":headerHeight+"px","--header-scale":Math.max(.38,Math.min(1.5,headerHeight/74)}}>
       <button className="hamburger" onClick={()=>setSidebar(v=>!v)} aria-label={sidebar?"Tutup navigasi":"Buka navigasi"} aria-expanded={sidebar} title={sidebar?"Tutup panel kiri":"Buka panel kiri"}>☰</button>
       <div className="brand" aria-label="SIFO"><div className="brand-logo">S</div><div className="brand-wordmark"><strong>SIFO</strong></div></div>
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
