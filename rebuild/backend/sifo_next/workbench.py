@@ -82,6 +82,8 @@ class Workbench:
         if safe in {"", ".", ".."}:
             raise ValueError("Identitas pemilik tidak valid.")
         target = root / safe
+        if target.is_symlink():
+            raise ValueError("Direktori vault tidak boleh berupa symlink.")
         target.mkdir(parents=True, exist_ok=True)
         if target.is_symlink():
             raise ValueError("Direktori vault tidak boleh berupa symlink.")
@@ -109,9 +111,18 @@ class Workbench:
         target = candidate.resolve()
         if target.parent != root:
             raise ValueError("Path file di luar vault tidak diizinkan.")
-        temp = target.with_name(target.name + ".tmp")
-        temp.write_text(content, encoding="utf-8")
-        os.replace(temp, target)
+        temp = root / ("." + name + "." + uuid.uuid4().hex + ".tmp")
+        try:
+            with temp.open("x", encoding="utf-8") as stream:
+                stream.write(content)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp, target)
+        finally:
+            try:
+                temp.unlink()
+            except FileNotFoundError:
+                pass
         return {"name": target.name, "size": target.stat().st_size}
 
     def read_file(self, owner: str, name: str):
