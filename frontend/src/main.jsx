@@ -352,6 +352,18 @@ function App(){
         onPointerCancel={e=>{e.currentTarget.dataset.resizing="false";}}
         onLostPointerCapture={e=>{e.currentTarget.dataset.resizing="false";}}
       />
+      <div
+        className="outer-workspace-resizer"
+        role="separator"
+        aria-orientation="vertical"
+        aria-label="Ubah lebar workspace utama"
+        title="Seret untuk mengubah lebar workspace utama"
+        onPointerDown={e=>{e.preventDefault();e.currentTarget.setPointerCapture(e.pointerId);e.currentTarget.dataset.resizing="true";}}
+        onPointerMove={e=>{if(e.currentTarget.dataset.resizing!=="true"||!e.buttons)return;const bounds=e.currentTarget.parentElement.getBoundingClientRect();update("workspace",Math.max(420,Math.min(Math.round(bounds.width-(prefs.sidebar||124)-16),Math.round(e.clientX-bounds.left-(prefs.sidebar||124)-8))));}}
+        onPointerUp={e=>{e.currentTarget.dataset.resizing="false";if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId);}}
+        onPointerCancel={e=>{e.currentTarget.dataset.resizing="false";}}
+        onLostPointerCapture={e=>{e.currentTarget.dataset.resizing="false";}}
+      />
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
         <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / SESSION</div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" type="button" onClick={()=>{const d=frame.current?.contentDocument;const panel=d?.getElementById("customizer");if(panel?.classList.contains("open"))d?.getElementById("customizer-close")?.click();else d?.getElementById("customize-btn")?.click();}}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>
         <div className="legacy-frame-wrap"><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
