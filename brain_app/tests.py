@@ -359,8 +359,9 @@ class DebateEngineTests(SimpleTestCase):
              patch("brain_app.debat._arsipkan"):
             debat._jalankan(debate_id)
             status = debat.status_debat(debate_id, owner_id=41)
-        self.assertEqual(status["status"], "selesai")
+        self.assertEqual(status["status"], "parsial")
         self.assertEqual([x["status"] for x in status["transkrip"]], ["gagal", "ok"])
+        self.assertIn("dua agen sehat", status["error"])
 
 
     def test_hiding_one_debate_keeps_transcript_and_knowledge_data(self):
