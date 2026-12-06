@@ -82,7 +82,8 @@ port_aktif() {
   return 0
 }
 unit_aktif()   { systemctl is-active --quiet "$1" 2>/dev/null; }
-unit_ada()     { systemctl list-unit-files "$1" >/dev/null 2>&1 && [ -f "/etc/systemd/system/$1" ]; }
+# systemd units may be shipped by Debian under /lib or /usr/lib, not only /etc.
+unit_ada()     { systemctl cat "$1" >/dev/null 2>&1; }
 tunggu_port()  { local p="$1" n=0; while [ $n -lt 100 ]; do port_aktif "$p" && return 0; sleep 0.2; n=$((n+1)); done; return 1; }
 
 banner() {
@@ -139,6 +140,19 @@ mulai_litellm() {
   fi
   if port_aktif "$PORT_LITELLM"; then
     ok "$(m id "litellm: sudah berjalan di port $PORT_LITELLM" && m en "litellm: already running on port $PORT_LITELLM")"
+    return 0
+  fi
+  # Reuse an existing system-scoped LiteLLM unit before attempting SIFO's
+  # manually launched fallback. Do not create a second listener on port 4000.
+  if unit_ada litellm.service; then
+    mulai_spin "$(m id "memulai LiteLLM existing via systemd..." && m en "starting existing LiteLLM systemd unit...")"
+    if systemctl start litellm.service 2>/dev/null && tunggu_port "$PORT_LITELLM"; then
+      henti_spin
+      ok "$(m id "litellm: dimulai via unit existing" && m en "litellm: started through existing unit")"
+      return 0
+    fi
+    henti_spin
+    gal "$(m id "litellm: unit existing gagal start; periksa journalctl -u litellm.service" && m en "litellm: existing unit failed to start; inspect journalctl -u litellm.service")"
     return 0
   fi
   if [ -x "$DIR/venv/bin/litellm" ] && [ -f "$DIR/deploy/litellm_config.yaml" ]; then
