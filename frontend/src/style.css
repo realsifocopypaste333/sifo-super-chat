@@ -223,117 +223,123 @@
 
 
 
-/* Three-column desktop shell: navigation | resize hit-area | workspace.
-   The handle is functional but has no floating guide/overlay inside the chat. */
-@media(min-width:721px){
-  .body-grid{
-    display:grid!important;
-    grid-template-columns:minmax(110px,var(--sidebar-size,124px)) 8px minmax(0,1fr)!important;
-    grid-template-rows:minmax(0,1fr)!important;
-    column-gap:0!important;
-    row-gap:0!important;
-    min-width:0!important;
-  }
-  .body-grid>.sidebar{grid-column:1!important;grid-row:1!important;min-width:0!important;width:auto!important}
-  .body-grid>.outer-sidebar-resizer{
-    grid-column:2!important;grid-row:1!important;
-    position:relative!important;display:block!important;
-    width:8px!important;min-width:8px!important;max-width:8px!important;
-    height:100%!important;min-height:0!important;
-    margin:0!important;padding:0!important;
-    border:0!important;outline:0!important;
-    background:transparent!important;box-shadow:none!important;
-    cursor:col-resize!important;touch-action:none!important;
-    user-select:none!important;-webkit-user-select:none!important;
-    z-index:20!important;
-  }
-  .body-grid>.outer-sidebar-resizer::before,
-  .body-grid>.outer-sidebar-resizer::after{
-    content:none!important;display:none!important;
-  }
-  .body-grid>.outer-sidebar-resizer:hover,
-  .body-grid>.outer-sidebar-resizer:focus,
-  .body-grid>.outer-sidebar-resizer:focus-visible,
-  .body-grid>.outer-sidebar-resizer:active{
-    background:transparent!important;outline:0!important;box-shadow:none!important;
-  }
-  .body-grid>.outer-sidebar-resizer.is-disabled{display:none!important;pointer-events:none!important}
-  .body-grid>.main-area{grid-column:3!important;grid-row:1!important;min-width:0!important;width:auto!important}
-  .body-grid.sidebar-collapsed{grid-template-columns:0 0 minmax(0,1fr)!important}
-  .body-grid.sidebar-collapsed>.sidebar{
-    display:none!important;width:0!important;min-width:0!important;
-    padding:0!important;margin:0!important;border:0!important;
-  }
-  .body-grid.sidebar-collapsed>.main-area{
-    grid-column:3!important;grid-row:1!important;display:flex!important;
-    width:100%!important;max-width:100%!important;min-width:0!important;min-height:0!important;
-  }
+
+/* SIFO shell layout — one source of truth for resizable columns and header. */
+.app-shell{
+  display:grid!important;
+  grid-template-rows:var(--topbar-size,74px) 8px minmax(0,1fr)!important;
+  grid-template-columns:minmax(0,1fr)!important;
+  height:100dvh!important;
+  min-height:0!important;
+  overflow:hidden!important;
 }
-
-
-/* Keep language and utility controls anchored to the RIGHT side of the header.
-   The center status label may shrink/hide, but must never push actions left. */
 .app-shell>.topbar{
-  display:flex!important;
-  flex-flow:row nowrap!important;
-  align-items:center!important;
-  justify-content:flex-start!important;
+  grid-row:1!important;
+  height:100%!important;
+  min-height:48px!important;
+  max-height:180px!important;
   width:100%!important;
   min-width:0!important;
   box-sizing:border-box!important;
 }
-.app-shell>.topbar>.hamburger{order:0!important;flex:0 0 38px!important}
-.app-shell>.topbar>.brand{order:1!important;flex:0 0 auto!important}
-.app-shell>.topbar>.top-center{
-  order:2!important;
-  flex:1 1 auto!important;
-  min-width:0!important;
+.app-shell>.topbar-resizer{
+  grid-row:2!important;
+  display:block!important;
+  width:100%!important;
+  height:8px!important;
+  min-height:8px!important;
+  max-height:8px!important;
   margin:0!important;
-  justify-content:center!important;
+  padding:0!important;
+  border:0!important;
+  background:transparent!important;
+  cursor:row-resize!important;
+  touch-action:none!important;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+  position:relative!important;
+  z-index:25!important;
+}
+.app-shell>.topbar-resizer::after{
+  content:""!important;
+  position:absolute!important;
+  left:0!important;right:0!important;top:3px!important;
+  height:2px!important;
+  background:color-mix(in srgb,var(--neon) 28%,transparent)!important;
+  opacity:.45!important;
+}
+.app-shell>.topbar-resizer:hover::after,
+.app-shell>.topbar-resizer:active::after{
+  height:4px!important;top:2px!important;
+  background:var(--neon)!important;opacity:1!important;
+  box-shadow:0 0 12px var(--neon)!important;
+}
+.app-shell>.body-grid{
+  grid-row:3!important;
+  display:grid!important;
+  grid-template-columns:minmax(110px,var(--sidebar-size,260px)) 8px minmax(0,1fr)!important;
+  grid-template-rows:minmax(0,1fr)!important;
+  column-gap:0!important;
+  row-gap:0!important;
+  width:100%!important;
+  min-width:0!important;
+  min-height:0!important;
+  height:100%!important;
+  flex:none!important;
   overflow:hidden!important;
-  white-space:nowrap!important;
+  transition:grid-template-columns .12s ease!important;
 }
-.app-shell>.topbar>.top-actions{
-  order:3!important;
-  display:flex!important;
-  flex:0 0 auto!important;
-  width:max-content!important;
-  max-width:none!important;
-  min-width:max-content!important;
-  margin-left:auto!important;
-  margin-right:0!important;
-  justify-content:flex-end!important;
-  align-items:center!important;
-  white-space:nowrap!important;
+.app-shell>.body-grid>.sidebar{
+  grid-column:1!important;grid-row:1!important;
+  display:flex!important;width:auto!important;
+  min-width:0!important;max-width:none!important;
+  height:100%!important;min-height:0!important;
+  overflow:auto!important;
 }
-@media(max-width:720px){
-  .app-shell>.topbar>.top-center{display:none!important}
-  .app-shell>.topbar>.top-actions{margin-left:auto!important;flex:0 0 auto!important}
+.app-shell>.body-grid>.outer-sidebar-resizer{
+  grid-column:2!important;grid-row:1!important;
+  display:block!important;
+  width:8px!important;min-width:8px!important;max-width:8px!important;
+  height:100%!important;min-height:0!important;
+  margin:0!important;padding:0!important;border:0!important;
+  background:transparent!important;box-shadow:none!important;
+  cursor:col-resize!important;touch-action:none!important;
+  user-select:none!important;-webkit-user-select:none!important;
+  position:relative!important;z-index:24!important;
 }
-
-
-/* Independently resizable navigation and main workspace columns. */
-@media (min-width:721px){
-  .body-grid{
-    grid-template-columns:minmax(110px,var(--sidebar-size,124px)) 8px minmax(420px,var(--workspace-size,calc(100% - var(--sidebar-size,124px) - 16px))) 8px minmax(0,1fr)!important;
-    column-gap:0!important;
-  }
-  .body-grid>.sidebar{grid-column:1!important;width:auto!important;min-width:0!important;padding:10px 5px!important;gap:9px!important;overflow-x:hidden!important}
-  .body-grid>.outer-sidebar-resizer{grid-column:2!important}
-  .body-grid>.main-area{grid-column:3!important;min-width:0!important;width:auto!important}
-  .body-grid>.outer-workspace-resizer{
-    grid-column:4!important;grid-row:1!important;display:block!important;
-    width:8px!important;min-width:8px!important;max-width:8px!important;
-    height:100%!important;margin:0!important;padding:0!important;border:0!important;
-    background:transparent!important;cursor:col-resize!important;touch-action:none!important;
-    user-select:none!important;-webkit-user-select:none!important;z-index:21!important;
-  }
-  .body-grid>.outer-workspace-resizer:hover,.body-grid>.outer-workspace-resizer:active{background:color-mix(in srgb,var(--neon) 20%,transparent)!important}
-  .body-grid.sidebar-collapsed{grid-template-columns:0 0 minmax(420px,var(--workspace-size,calc(100% - 16px))) 8px minmax(0,1fr)!important}
-  .body-grid.sidebar-collapsed>.sidebar{display:none!important}
-  .body-grid.sidebar-collapsed>.outer-sidebar-resizer{display:none!important}
-  .body-grid.sidebar-collapsed>.main-area{grid-column:3!important}
-  .sidebar .side-caption,.sidebar .group-label,.sidebar .nav-copy,.sidebar .nav-arrow,.sidebar .sidebar-bottom>small{display:none!important}
+.app-shell>.body-grid>.outer-sidebar-resizer::after{
+  content:""!important;position:absolute!important;
+  top:0!important;bottom:0!important;left:3px!important;width:2px!important;
+  background:color-mix(in srgb,var(--neon) 25%,transparent)!important;
+  opacity:.45!important;
+}
+.app-shell>.body-grid>.outer-sidebar-resizer:hover::after,
+.app-shell>.body-grid>.outer-sidebar-resizer:active::after{
+  left:2px!important;width:4px!important;
+  background:var(--neon)!important;opacity:1!important;
+  box-shadow:0 0 12px var(--neon)!important;
+}
+.app-shell>.body-grid>.outer-sidebar-resizer.is-disabled{
+  display:none!important;pointer-events:none!important;
+}
+.app-shell>.body-grid>.main-area{
+  grid-column:3!important;grid-row:1!important;
+  display:flex!important;flex-direction:column!important;
+  width:auto!important;min-width:0!important;min-height:0!important;
+  height:100%!important;overflow:hidden!important;
+}
+.app-shell>.body-grid.sidebar-collapsed{
+  grid-template-columns:0 0 minmax(0,1fr)!important;
+}
+.app-shell>.body-grid.sidebar-collapsed>.sidebar{
+  display:none!important;width:0!important;min-width:0!important;
+  padding:0!important;margin:0!important;border:0!important;
+}
+.app-shell>.body-grid.sidebar-collapsed>.main-area{grid-column:3!important}
+@media(min-width:721px){
+  .app-shell>.body-grid>.sidebar{padding:10px 9px!important;gap:9px!important}
+  .sidebar .side-caption,.sidebar .group-label,.sidebar .nav-copy,
+  .sidebar .nav-arrow,.sidebar .sidebar-bottom>small{display:none!important}
   .sidebar .nav-group{gap:6px!important}
   .sidebar .nav-item{min-height:42px!important;justify-content:center!important;padding:6px!important;gap:0!important}
   .sidebar .nav-icon{width:28px!important;height:28px!important;margin:0!important;font-size:15px!important}
@@ -342,6 +348,11 @@
   .sidebar .core-status b{display:none!important}
 }
 @media(max-width:720px){
-  .body-grid>.outer-workspace-resizer{display:none!important}
-  .body-grid{grid-template-columns:minmax(0,1fr)!important}
+  .app-shell{grid-template-rows:var(--topbar-size,62px) 7px minmax(0,1fr)!important}
+  .app-shell>.topbar-resizer{height:7px!important;min-height:7px!important;max-height:7px!important}
+  .app-shell>.body-grid{grid-template-columns:minmax(0,1fr)!important;position:relative!important}
+  .app-shell>.body-grid>.sidebar{position:absolute!important;z-index:8!important;top:0!important;bottom:0!important;left:0!important;width:min(290px,84vw)!important;height:100%!important}
+  .app-shell>.body-grid>.outer-sidebar-resizer{display:none!important}
+  .app-shell>.body-grid.sidebar-collapsed>.sidebar{display:none!important}
+  .app-shell>.body-grid>.main-area{grid-column:1!important}
 }
