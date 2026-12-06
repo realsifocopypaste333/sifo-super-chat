@@ -1,13 +1,17 @@
 # SIFO Next frontend
 
-This frontend is plain JavaScript and CSS with no runtime or build dependencies. It uses no CDN, remote font, analytics, external UI framework, or network-loaded component.
+The frontend uses vanilla JavaScript/CSS and the locally bundled PlayCanvas Engine. No CDN, remote font, analytics, or network-loaded UI component is used at runtime.
 
-## Build completely offline
+## Build
+
+Node.js 18+ and npm are required for the build. The pinned dependency lockfile is used by `npm ci`.
 
 ```sh
 sh build.sh
 ```
 
-The build copies the checked-in UI assets into `dist/`; Node.js, npm, Vite, and internet access are not required. The application expects the Django adapter mounted at `/api/next/` and an authenticated same-origin Django session with CSRF cookie support.
+The generated `dist/` directory contains the complete browser bundle, including PlayCanvas. The Node.js gateway serves this directory and does not need npm packages at runtime.
 
-All page controls call the SIFO Next API. Modules without an implemented backend operation are deliberately labeled as status/diagnostic-only rather than presented as working features.
+The application expects the Django adapter at `/api/next/` and an authenticated same-origin Django session with CSRF cookie support. Page logic and API actions remain in `src/main.js`; the PlayCanvas scene is an independent decorative layer and does not intercept workspace input.
+
+All ten workspace sections retain their existing API operations. Modules without an implemented backend operation remain explicitly labeled as status/diagnostic-only.

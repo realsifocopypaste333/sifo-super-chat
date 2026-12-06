@@ -37,7 +37,7 @@ function notify(message,type="ok"){
 function setPage(page){state.page=page;render();loadPage(page);}
 function shell(){
  return `<div class="shell ${state.sidebar?"":"collapsed"}" data-theme="${state.theme}">
-  <aside class="sidebar"><div class="brand"><div class="brand-mark">S</div><div><b>SIFO</b><small>SUPER CHAT · NEXT</small></div></div>
+  <aside class="sidebar"><div class="brand"><div class="brand-mark">S</div><div><b>SIFO</b><small>SUPER CHAT · NEXT</small></div><button class="icon-btn mobile-nav-close" id="close-nav" aria-label="Tutup menu">×</button></div>
    <div class="nav-label">WORKSPACE</div><nav>${nav.map(([id,label,ico])=>`<button class="nav-item ${state.page===id?"active":""}" data-page="${id}"><i>${ico}</i><span>${label}</span></button>`).join("")}</nav>
    <div class="side-foot"><span class="pulse"></span> ISOLATED REBUILD <small>0.1</small></div>
   </aside>
@@ -108,7 +108,7 @@ function renderSystem(){return pageHead("HOST TELEMETRY","System Center","Inform
  `<section class="panel"><div class="panel-title"><h2>Diagnostik host</h2><button class="btn ghost" id="refresh-system">↻ Refresh</button></div><div id="system-status" class="data-grid">Memeriksa host…</div></section>`;}
 function renderSettings(){
  return pageHead("APPLICATION SETTINGS","Settings","Pengaturan antarmuka, performa 3D, dan konfigurasi server.")+
- '<section class="panel stack"><h2>Preferensi tampilan</h2><div class="control-row"><button class="btn ghost" id="theme-dark">Mode gelap</button><button class="btn ghost" id="theme-light">Mode terang</button><button class="btn ghost" id="sidebar-toggle">Tampilkan / sembunyikan sidebar</button></div><label class="scene-toggle"><input type="checkbox" id="scene3d-toggle" '+(state.enable3d?"checked":"")+'><span><b>Lingkungan 3D Babylon.js</b><small>Matikan untuk mengurangi beban GPU atau menghemat daya.</small></span></label><h2>Konfigurasi backend</h2><p>API prefix: <code>/api/next/</code></p><p>Database baru terpisah dari database lama. Provider API key disimpan pada environment / secret store server. Frontend tidak menerima maupun menampilkan key.</p><p class="muted">Bahasa UI: Indonesia. Aset UI dan Babylon.js dibundel lokal tanpa CDN atau font eksternal.</p></section>';
+ '<section class="panel stack"><h2>Preferensi tampilan</h2><div class="control-row"><button class="btn ghost" id="theme-dark">Mode gelap</button><button class="btn ghost" id="theme-light">Mode terang</button><button class="btn ghost" id="sidebar-toggle">Tampilkan / sembunyikan sidebar</button></div><label class="scene-toggle"><input type="checkbox" id="scene3d-toggle" '+(state.enable3d?"checked":"")+'><span><b>Lingkungan 3D PlayCanvas Engine</b><small>Matikan untuk mengurangi beban GPU atau menghemat daya.</small></span></label><h2>Konfigurasi backend</h2><p>API prefix: <code>/api/next/</code></p><p>Database baru terpisah dari database lama. Provider API key disimpan pada environment / secret store server. Frontend tidak menerima maupun menampilkan key.</p><p class="muted">Bahasa UI: Indonesia. Aset UI dan PlayCanvas dibundel lokal tanpa CDN atau font eksternal.</p></section>';
 }
 async function loadProviders(){try{const d=await api("/providers/");state.providers=d.providers||[];return state.providers;}catch(e){state.providers=[];throw e;}}
 async function loadPage(page){
@@ -289,9 +289,16 @@ function bindDelegated(){
 async function setScene3d(enabled){
  state.enable3d=Boolean(enabled);
  localStorage.setItem("sifo-next-3d",state.enable3d?"on":"off");
- if(!state.enable3d){state.sceneDispose?.();state.sceneDispose=null;const canvas=$("#sifo-babylon-bg");if(canvas)canvas.hidden=true;return;}
- try{const module=await import("./scene3d.js");if(!state.enable3d)return;state.sceneDispose=module.initScene();}
- catch(error){console.warn("[SIFO 3D] Babylon scene unavailable:",error);notify("Scene 3D tidak tersedia; workspace tetap berfungsi.","error");}
+ if(!state.enable3d){state.sceneDispose?.();state.sceneDispose=null;const canvas=$("#sifo-playcanvas-bg");if(canvas)canvas.hidden=true;return;}
+ try{
+  const module=await import("./scene3d.js");
+  const dispose=await module.initScene();
+  if(!state.enable3d){dispose?.();return;}
+  state.sceneDispose=dispose;
+ }catch(error){
+  console.warn("[SIFO 3D] PlayCanvas scene unavailable:",error);
+  notify("Scene 3D tidak tersedia; workspace tetap berfungsi.","error");
+ }
 }
 function start(){bindDelegated();render();setScene3d(state.enable3d);loadPage("chat");}
 document.addEventListener("DOMContentLoaded",start);
