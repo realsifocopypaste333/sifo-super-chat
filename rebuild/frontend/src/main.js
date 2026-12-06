@@ -8,7 +8,7 @@ const nav = [
   ["system","System Center","▦"],["settings","Settings","⚙"]
 ];
 const state = {page:"chat",sidebar:true,theme:"dark",providers:[],selectedConversation:null,
-  messages:[],busy:false,selectedSkill:"",collabId:null,collabTimer:null,collabStatus:null,modelTimer:null,files:[],skills:[],knowledge:[]};
+  messages:[],busy:false,selectedSkill:"",collabId:null,collabTimer:null,collabStatus:null,modelTimer:null,files:[],skills:[],knowledge:[],enable3d:localStorage.getItem("sifo-next-3d")!=="off",sceneDispose:null};
 const $ = (s,root=document)=>root.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pretty = v => JSON.stringify(v,null,2);
@@ -93,8 +93,10 @@ function renderVoice(){return pageHead("OFFLINE SPEECH","Voice Studio","Piper TT
  <div class="callout">Piper dan Faster-Whisper hanya berjalan jika executable/paket dan model lokal sudah dikonfigurasi. Model tidak diunduh otomatis. Status perangkat bukan bukti inferensi berhasil.</div>`;}
 function renderSystem(){return pageHead("HOST TELEMETRY","System Center","Informasi host yang dibaca secara aman tanpa menjalankan perintah shell dari browser.")+
  `<section class="panel"><div class="panel-title"><h2>Diagnostik host</h2><button class="btn ghost" id="refresh-system">↻ Refresh</button></div><div id="system-status" class="data-grid">Memeriksa host…</div></section>`;}
-function renderSettings(){return pageHead("APPLICATION SETTINGS","Settings","Pengaturan antarmuka dan petunjuk konfigurasi server.")+
- `<section class="panel stack"><h2>Preferensi tampilan</h2><div class="control-row"><button class="btn ghost" id="theme-dark">Mode gelap</button><button class="btn ghost" id="theme-light">Mode terang</button><button class="btn ghost" id="sidebar-toggle">Tampilkan / sembunyikan sidebar</button></div><h2>Konfigurasi backend</h2><p>API prefix: <code>/api/next/</code></p><p>Database baru terpisah dari database lama. Provider API key disimpan pada environment / secret store server. Frontend tidak menerima maupun menampilkan key.</p><p class="muted">Bahasa UI: Indonesia. Aset UI tidak menggunakan CDN atau font eksternal.</p></section>`;}
+function renderSettings(){
+ return pageHead("APPLICATION SETTINGS","Settings","Pengaturan antarmuka, performa 3D, dan konfigurasi server.")+
+ '<section class="panel stack"><h2>Preferensi tampilan</h2><div class="control-row"><button class="btn ghost" id="theme-dark">Mode gelap</button><button class="btn ghost" id="theme-light">Mode terang</button><button class="btn ghost" id="sidebar-toggle">Tampilkan / sembunyikan sidebar</button></div><label class="scene-toggle"><input type="checkbox" id="scene3d-toggle" '+(state.enable3d?"checked":"")+'><span><b>Lingkungan 3D Babylon.js</b><small>Matikan untuk mengurangi beban GPU atau menghemat daya.</small></span></label><h2>Konfigurasi backend</h2><p>API prefix: <code>/api/next/</code></p><p>Database baru terpisah dari database lama. Provider API key disimpan pada environment / secret store server. Frontend tidak menerima maupun menampilkan key.</p><p class="muted">Bahasa UI: Indonesia. Aset UI dan Babylon.js dibundel lokal tanpa CDN atau font eksternal.</p></section>';
+}
 async function loadProviders(){try{const d=await api("/providers/");state.providers=d.providers||[];return state.providers;}catch(e){state.providers=[];throw e;}}
 async function loadPage(page){
  try{
@@ -143,6 +145,7 @@ async function pollCollaborator(){if(!state.collabId)return;try{const d=await ap
 function bind(){
  $("#toggle-nav")?.addEventListener("click",()=>{state.sidebar=!state.sidebar;$(".shell").classList.toggle("collapsed",!state.sidebar);});
  $("#theme-toggle")?.addEventListener("click",()=>{state.theme=state.theme==="dark"?"light":"dark";render();});
+ document.addEventListener("change",event=>{if(event.target?.id==="scene3d-toggle")setScene3d(event.target.checked);});
  $("#logout")?.addEventListener("click",async()=>{
   try{
    const response=await fetch("/accounts/logout/",{method:"POST",credentials:"same-origin",headers:{"X-CSRFToken":csrf(),"Accept":"text/html"}});
@@ -218,5 +221,12 @@ function bindDelegated(){
   }catch(error){notify(error.message,"error");}
  });
 }
-function start(){bindDelegated();render();import("./scene3d.js").then(({initScene})=>initScene()).catch(error=>console.warn("[SIFO 3D] Babylon scene unavailable:",error));loadPage("chat");}
+async function setScene3d(enabled){
+ state.enable3d=Boolean(enabled);
+ localStorage.setItem("sifo-next-3d",state.enable3d?"on":"off");
+ if(!state.enable3d){state.sceneDispose?.();state.sceneDispose=null;const canvas=$("#sifo-babylon-bg");if(canvas)canvas.hidden=true;return;}
+ try{const module=await import("./scene3d.js");state.sceneDispose=module.initScene();}
+ catch(error){console.warn("[SIFO 3D] Babylon scene unavailable:",error);notify("Scene 3D tidak tersedia; workspace tetap berfungsi.","error");}
+}
+function start(){bindDelegated();render();setScene3d(state.enable3d);loadPage("chat");}
 document.addEventListener("DOMContentLoaded",start);
