@@ -68,7 +68,7 @@ class DjangoApiTests(unittest.TestCase):
             self.assertEqual([x["role"] for x in history], ["user", "assistant"])
 
     def test_chat_applies_selected_prompt_skill(self):
-        self.workbench.save_skill("Concise", "Keep replies short", "Answer in three bullet points.")
+        self.workbench.save_skill("17", "Concise", "Keep replies short", "Answer in three bullet points.")
         class CapturingRouter(FakeRouter):
             captured = None
             def chat(self, provider_model, messages):
