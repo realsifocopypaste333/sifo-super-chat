@@ -113,6 +113,7 @@ class DjangoApiTests(unittest.TestCase):
             download_request = self.request("GET", "/api/next/files/download/test.bin/")
             download = django_views.files_download(download_request, "test.bin")
         self.assertEqual(b"".join(download.streaming_content), b"binary-data")
+        download.close()
         self.assertEqual(payload["name"], "test.bin")
 
     def test_voice_tts_endpoint_returns_private_audio_url(self):
