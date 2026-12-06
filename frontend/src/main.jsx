@@ -235,7 +235,7 @@ function App(){
       .chat-stream{padding-inline:2px!important}
       .msg-row.ai{width:100%!important;max-width:none!important}
       .msg-row.user{max-width:100%!important}
-      #page-chat{height:100dvh!important;min-height:0!important;padding:0!important;overflow:hidden!important}
+      #page-chat{height:100%!important;min-height:0!important;padding:0!important;margin:0!important;overflow:hidden!important}
       #page-chat.active{display:flex!important;min-height:0!important}
       #page-chat .chat-layout{display:flex!important;flex:1 1 auto!important;height:100%!important;min-height:0!important;flex-direction:column!important;padding:0 5px!important}
       #page-chat .chat-stream{flex:1 1 0!important;min-height:0!important}
