@@ -105,8 +105,30 @@ start_opencode_web() {
     return 0
   fi
   if opencode_pid; then
-    say "KEEP: OpenCode Web sudah berjalan (PID terkelola SIFO)."
-    return 0
+    local old_pid old_command
+    old_pid="$(cat "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true)"
+    old_command="$(ps -p "$old_pid" -o args= 2>/dev/null || true)"
+    if [[ "$old_command" == *opencode* && "$old_command" == *serve* && "$old_command" == *"--hostname 0.0.0.0"* ]]; then
+      say "KEEP: OpenCode Web sudah bind 0.0.0.0 (PID terkelola SIFO)."
+      return 0
+    fi
+    if [[ "$old_pid" =~ ^[0-9]+$ && "$old_command" == *opencode* && ( "$old_command" == *serve* || "$old_command" == *web* ) ]]; then
+      say "RESTART: memindahkan OpenCode Web lama dari localhost ke 0.0.0.0."
+      run_as_user kill "$old_pid" 2>/dev/null || true
+      local wait_count=0
+      while run_as_user kill -0 "$old_pid" 2>/dev/null && [ "$wait_count" -lt 30 ]; do
+        sleep 0.2
+        wait_count=$((wait_count+1))
+      done
+      if run_as_user kill -0 "$old_pid" 2>/dev/null; then
+        old_command="$(run_as_user ps -p "$old_pid" -o args= 2>/dev/null || true)"
+        [[ "$old_command" == *opencode* && ( "$old_command" == *serve* || "$old_command" == *web* ) ]] && run_as_user kill -9 "$old_pid" 2>/dev/null || true
+      fi
+      run_as_user rm -f "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true
+    else
+      say "SKIP: PID OpenCode lama tidak dapat diverifikasi; proses tidak disentuh."
+      return 1
+    fi
   fi
   if port_open "$OPENCODE_PORT"; then
     say "KEEP: port OpenCode $OPENCODE_PORT sudah dipakai proses lain; tidak disentuh."
@@ -261,7 +283,7 @@ cmd_start() {
     say "OK: Hermes WebUI system systemd memakai HERMES_WEBUI_HOST=0.0.0.0 pada port $WEBUI_PORT."
   elif d="$(webui_dir 2>/dev/null)"; then
     if user_has_command hermes; then
-      run_as_user env HERMES_WEBUI_HOST=0.0.0.0 HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
+      run_as_user env HERMES_WEBUI_HOST=0.0.0.0 HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh stop >/dev/null 2>&1 || true; cd "$1" && ./ctl.sh start' _ "$d"
     else
       say "SKIP: Hermes WebUI checkout ada, tetapi Hermes Agent CLI belum terpasang. Pilih install agent dahulu."
     fi
@@ -401,7 +423,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=$project_dir
-ExecStart=$project_dir/venv/bin/litellm --config $project_dir/deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
+ExecStart=$project_dir/venv/bin/litellm --config $project_dir/deploy/litellm_config.yaml --host 0.0.0.0 --port 4000
 Restart=on-failure
 RestartSec=3
 
@@ -595,7 +617,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh auto
 
 Perintah auto mendeteksi komponen existing dan menawarkan instalasi komponen yang hilang satu per satu.
-Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind localhost.
+Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind 0.0.0.0 dan menggunakan autentikasi password bawaan OpenCode.
 EOF
 }
 case "${1:-status}" in
