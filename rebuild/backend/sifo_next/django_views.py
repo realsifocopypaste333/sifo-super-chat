@@ -444,6 +444,25 @@ def collaborator_sessions(request):
 
 
 @login_required(login_url="/accounts/login/")
+@require_GET
+def conversation_detail(request, conversation_id):
+    try:
+        messages = _get_store().history(str(request.user.pk), conversation_id)
+        return JsonResponse({"conversation_id": conversation_id, "messages": messages})
+    except LookupError as exc:
+        return _error(str(exc), 404)
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def conversation_delete(request, conversation_id):
+    deleted = _get_store().delete_conversation(str(request.user.pk), conversation_id)
+    if not deleted:
+        return _error("Percakapan tidak ditemukan.", 404)
+    return JsonResponse({"ok": True, "deleted": True})
+
+
+@login_required(login_url="/accounts/login/")
 @require_POST
 def collaborator_start(request):
     data = _body(request)
