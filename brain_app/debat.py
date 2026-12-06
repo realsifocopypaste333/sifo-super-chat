@@ -97,7 +97,7 @@ def _nama_otak(p):
 
 def _vote_from_text(text):
     match = re.search(
-        r"(?im)^\s*(?:VOTE|KEPUTUSAN)\s*:\s*(AGREE|SETUJU|REVISE|REVISI|DISAGREE|TIDAK SETUJU)\\b",
+        r"(?im)^\s*(?:VOTE|KEPUTUSAN)\s*:\s*(AGREE|SETUJU|REVISE|REVISI|DISAGREE|TIDAK SETUJU)(?:\s|$)",
         text or "",
     )
     if not match:
