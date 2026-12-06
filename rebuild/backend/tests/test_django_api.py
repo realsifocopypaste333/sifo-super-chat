@@ -81,6 +81,21 @@ class DjangoApiTests(unittest.TestCase):
         self.assertEqual([x["id"] for x in payload["providers"]], ["ollama", "custom_gateway"])
         self.assertNotIn("api_key", response.content.decode())
 
+    def test_voice_tts_endpoint_returns_private_audio_url(self):
+        class FakeVoice:
+            def synthesize(self, owner, text):
+                self.owner, self.text = owner, text
+                return {"audio_id": "a" * 32, "filename": "a.wav", "size": 128}
+        fake = FakeVoice()
+        with patch.object(django_views, "_get_voice", return_value=fake):
+            response = django_views.voice_tts(self.request("POST", "/api/next/voice/tts/", {
+                "text": "Halo",
+            }))
+        payload = json.loads(response.content)
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(fake.owner, "17")
+        self.assertEqual(payload["url"], "/api/next/voice/audio/" + ("a" * 32) + "/")
+
     def test_knowledge_endpoint_is_owner_scoped(self):
         item = self.workbench.add_knowledge("17", "private", "user-specific note")
         with patch.object(django_views, "_get_workbench", return_value=self.workbench):
