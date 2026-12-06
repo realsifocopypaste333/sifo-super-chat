@@ -28,7 +28,7 @@ jobs:
         with:
           node-version: 22
       - name: Install Django for API contract tests
-        run: python -m pip install "Django>=4.2,<7" PyYAML gunicorn
+        run: python -m pip install "Django>=4.2,<7" PyYAML gunicorn cryptography
       - name: Compile isolated backend
         run: python -m compileall -q rebuild/backend/sifo_next rebuild/backend/sifo_next_project
       - name: Check Node.js gateway syntax
