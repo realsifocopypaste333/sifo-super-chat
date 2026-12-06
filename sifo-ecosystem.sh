@@ -504,10 +504,9 @@ manage_existing() {
         user_has_command hermes || { say "Hermes Agent CLI belum tersedia; WebUI tidak dapat diperbarui."; return 1; }
         say "Memperbarui checkout Hermes WebUI dari repository upstream (tanpa menghapus data pengguna)."
         run_as_user git -C "$d" pull --ff-only
-        run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
+        say "Checkout Hermes WebUI diperbarui. Tidak menjalankan ctl.sh; service WebUI tetap berhenti."
       elif has_user_unit hermes-webui.service; then
-        say "Checkout WebUI tidak ditemukan; hanya mengaktifkan unit existing tanpa menghapus konfigurasi."
-        user_systemctl start hermes-webui.service
+        say "Unit Hermes WebUI ditemukan; konfigurasi dipertahankan dan service tidak dinyalakan."
       else
         say "Checkout Hermes WebUI tidak ditemukan; tidak ada yang dapat diperbarui."
         return 1
