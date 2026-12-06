@@ -124,6 +124,8 @@ def main() -> None:
             # Every generated JS chunk must be reachable through the authenticated Node server.
             js_assets = sorted((ROOT / "frontend" / "dist" / "assets").glob("*.js"))
             assert len(js_assets) >= 2, "Babylon bundle was not split into local chunks"
+            babylon_scene = [asset for asset in js_assets if "reactor-shell" in asset.read_text(errors="ignore")]
+            assert babylon_scene, "Local Babylon reactor scene is missing from the bundle"
             for asset in js_assets:
                 with request(opener, base + "/assets/" + asset.name) as response:
                     body = response.read()
