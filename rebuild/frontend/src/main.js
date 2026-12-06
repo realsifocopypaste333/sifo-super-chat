@@ -274,7 +274,7 @@ function bindDelegated(){
   }catch(error){notify(error.message,"error");}
  });
 }
-async async function setScene3d(enabled){
+async function setScene3d(enabled){
  state.enable3d=Boolean(enabled);
  localStorage.setItem("sifo-next-3d",state.enable3d?"on":"off");
  if(!state.enable3d){state.sceneDispose?.();state.sceneDispose=null;const canvas=$("#sifo-babylon-bg");if(canvas)canvas.hidden=true;return;}
