@@ -380,7 +380,7 @@ function App(){
       className="topbar-resizer" role="separator" tabIndex={0} aria-orientation="horizontal"
       aria-label="Ubah tinggi kolom atas" aria-valuemin={44} aria-valuemax={140} aria-valuenow={topbarHeight}
       title="Seret ke atas atau bawah untuk mengubah tinggi kolom atas"
-      onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();layoutDrag.current={axis:"top",pointerId:e.pointerId};document.body.classList.add("sifo-layout-resizing");e.currentTarget.dataset.dragging="true";}}
+      onPointerDown={e=>{if(e.button!==0)return;e.preventDefault();layoutDrag.current={axis:"top",pointerId:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId);document.body.classList.add("sifo-layout-resizing");e.currentTarget.dataset.dragging="true";}}
       onPointerUp={e=>{delete e.currentTarget.dataset.dragging;}}
       onKeyDown={e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();setTopbarHeight(v=>Math.max(44,Math.min(140,v+(e.key==="ArrowDown"?4:-4))))}else if(e.key==="Home"){e.preventDefault();setTopbarHeight(44)}else if(e.key==="End"){e.preventDefault();setTopbarHeight(140)}}}
     />
@@ -395,7 +395,7 @@ function App(){
         role="separator" tabIndex={sidebar?0:-1} aria-orientation="vertical" aria-label="Ubah lebar kolom kiri"
         aria-valuemin={110} aria-valuemax={420} aria-valuenow={prefs.sidebar}
         title="Seret ke kiri atau kanan untuk mengubah lebar kolom kiri"
-        onPointerDown={e=>{if(!sidebar||e.button!==0)return;e.preventDefault();layoutDrag.current={axis:"side",pointerId:e.pointerId};document.body.classList.add("sifo-layout-resizing");e.currentTarget.dataset.dragging="true";}}
+        onPointerDown={e=>{if(!sidebar||e.button!==0)return;e.preventDefault();layoutDrag.current={axis:"side",pointerId:e.pointerId};e.currentTarget.setPointerCapture(e.pointerId);document.body.classList.add("sifo-layout-resizing");e.currentTarget.dataset.dragging="true";}}
         onPointerUp={e=>{delete e.currentTarget.dataset.dragging;}}
         onKeyDown={e=>{if(e.key==="ArrowLeft"||e.key==="ArrowRight"){e.preventDefault();const delta=e.key==="ArrowRight"?8:-8;setPrefs(p=>({...p,sidebar:Math.max(110,Math.min(420,p.sidebar+delta))}))}else if(e.key==="Home"){e.preventDefault();setPrefs(p=>({...p,sidebar:110}))}else if(e.key==="End"){e.preventDefault();setPrefs(p=>({...p,sidebar:420}))}}}
       />
