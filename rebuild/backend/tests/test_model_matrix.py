@@ -1,0 +1,75 @@
+import json
+import threading
+import unittest
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from unittest.mock import patch
+
+from sifo_next import model_matrix
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+    def _send(self, value):
+        body = json.dumps(value).encode()
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/api/version":
+            self._send({"version": "test"})
+        elif self.path == "/api/tags":
+            self._send({"models": [{"name": "tiny:latest", "size": 1000}]})
+        elif self.path == "/api/ps":
+            self._send({"models": [{"name": "tiny:latest", "size": 1000, "size_vram": 750}]})
+        else:
+            self.send_error(404)
+
+    def do_POST(self):
+        self.send_error(404)
+
+
+class ModelMatrixTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.server = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        cls.thread = threading.Thread(target=cls.server.serve_forever, daemon=True)
+        cls.thread.start()
+        cls.url = f"http://127.0.0.1:{cls.server.server_port}"
+
+    @classmethod
+    def tearDownClass(cls):
+        cls.server.shutdown()
+        cls.server.server_close()
+        cls.thread.join(timeout=2)
+
+    def test_summary_reports_actual_vram_ratio(self):
+        with patch.object(model_matrix, "_URL", self.url), patch.object(
+            model_matrix, "vulkan_probe", return_value={"available": False, "devices": []}
+        ):
+            result = model_matrix.summary()
+        self.assertTrue(result["ollama"]["online"])
+        self.assertEqual(result["models"][0]["name"], "tiny:latest")
+        self.assertEqual(result["gpu_residency"][0]["gpu_percent"], 75)
+        self.assertFalse(result["gpu_residency"][0]["full_gpu"])
+
+    def test_vulkan_probe_parses_device_and_driver_fields(self):
+        fake = type("Completed", (), {
+            "returncode": 0,
+            "stdout": "Devices:\n========\nGPU0:\n  deviceName = AMD Radeon Graphics\n  driverName = radv\n  driverInfo = Mesa 25\n",
+        })()
+        with patch.object(model_matrix.shutil, "which", return_value="/usr/bin/vulkaninfo"), patch.object(
+            model_matrix.subprocess, "run", return_value=fake
+        ):
+            result = model_matrix.vulkan_probe()
+        self.assertTrue(result["available"])
+        self.assertEqual(result["devices"][0]["deviceName"], "AMD Radeon Graphics")
+        self.assertEqual(result["devices"][0]["driverName"], "radv")
+
+
+if __name__ == "__main__":
+    unittest.main()
