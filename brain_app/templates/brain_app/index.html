@@ -1529,7 +1529,7 @@ async function loadDebate(){
   historyItems.forEach(item=>{
    const row=document.createElement('div');row.className='list-item';row.style.alignItems='center';
    const open=document.createElement('button');open.type='button';open.className='btn ghost';open.style.flex='1';open.style.minWidth='0';open.style.textAlign='left';
-   const state=item.status==='jalan'?' · BERJALAN':item.status==='jeda'?' · DIJEDA':item.status==='dihentikan'?' · DIHENTIKAN':item.status==='gagal'?' · GAGAL':item.status==='parsial'?' · HASIL PARSIAL':item.status==='konsensus'?' · KONSENSUS TERCAPAI':' · SELESAI';
+   const state=item.status==='jalan'?' · BERJALAN':item.status==='jeda'?' · DIJEDA':item.status==='menghentikan'?' · MENGHENTIKAN':item.status==='dihentikan'?' · DIHENTIKAN':item.status==='gagal'?' · GAGAL':item.status==='parsial'?' · HASIL PARSIAL':item.status==='konsensus'?' · KONSENSUS TERCAPAI':' · SELESAI';
    open.textContent=(item.topik||('Debat '+item.id))+state+' · '+(item.ronde||0)+' ronde · Buka';
    open.onclick=()=>pollDebate(item.id);
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.setAttribute('aria-label','Sembunyikan riwayat '+(item.topik||item.id));
@@ -1574,7 +1574,7 @@ async function pollDebate(id){
    const target=data.ronde_target==='consensus'?'Konsensus otomatis':data.ronde_target==='unlimited'?'Tanpa batas':data.ronde_target+' putaran';
    $('debate-status').textContent=(data.progres||data.status)+' · Putaran '+(data.ronde||0)+' · '+target+' · '+(data.knowledge_count||0)+' temuan tersimpan'+(data.error?' · '+data.error:'');
    const bar=$('debate-progress-bar');
-   if(bar)bar.style.width=data.ronde_target==='consensus'?Math.min(100,((data.ronde||0)/8)*100)+'%':data.ronde_target==='unlimited'?'8%':Math.min(100,((data.ronde||0)/Math.max(1,Number(data.ronde_target)||1))*100)+'%';
+   if(bar)bar.style.width=data.status==='konsensus'?'100%':data.ronde_target==='consensus'?Math.min(100,((data.ronde||0)/8)*100)+'%':data.ronde_target==='unlimited'?'8%':Math.min(100,((data.ronde||0)/Math.max(1,Number(data.ronde_target)||1))*100)+'%';
    const panel=$('debate-live');panel.replaceChildren();
    const turns=data.transkrip||[];
    $('debate-agent-count').textContent=turns.length+' respons · '+turns.filter(x=>x.status==='gagal').length+' gugur';
