@@ -2,7 +2,7 @@ name: SIFO Next PlayCanvas offline frontend bundle
 
 on:
   push:
-    branches: ["rebuild/webui-playcanvas-20261206"]
+    branches: ["master", "rebuild/webui-playcanvas-20261206"]
     paths:
       - "rebuild/frontend/index.html"
       - "rebuild/frontend/src/**"
@@ -27,7 +27,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: rebuild/webui-playcanvas-20261206
+          ref: ${{ github.ref_name }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -60,4 +60,4 @@ jobs:
             exit 0
           fi
           git commit -m "Build offline PlayCanvas frontend assets"
-          git push origin HEAD:rebuild/webui-playcanvas-20261206
+          git push origin HEAD:"$GITHUB_REF_NAME"
