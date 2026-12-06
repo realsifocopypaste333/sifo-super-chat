@@ -70,10 +70,10 @@ class WorkbenchTests(unittest.TestCase):
             self.work.save_upload("alice", FakeUpload("..\\\\secret.txt", payload))
 
     def test_skill_round_trip(self):
-        self.work.save_skill("Review Code", "Review helper", "Inspect correctness and tests.")
-        self.assertEqual(self.work.list_skills()[0]["name"], "Review Code")
-        self.work.delete_skill("Review Code")
-        self.assertEqual(self.work.list_skills(), [])
+        self.work.save_skill("alice", "Review Code", "Review helper", "Inspect correctness and tests.")
+        self.assertEqual(self.work.list_skills("alice")[0]["name"], "Review Code")
+        self.work.delete_skill("alice", "Review Code")
+        self.assertEqual(self.work.list_skills("alice"), [])
 
     def test_system_and_voice_status_have_explicit_shapes(self):
         status = self.work.system_status()
