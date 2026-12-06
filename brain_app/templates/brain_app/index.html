@@ -1710,8 +1710,8 @@ async function playKaraoke(text,content){
     const segment=subtitleTimeline[index];
     const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
     const progress=Math.max(0,Math.min(.999,(time-Number(segment.mulai))/duration));
-    const words=String(segment.teks||'').trim().split(/\\s+/).filter(Boolean);
-    const weights=words.map(word=>Math.max(1,word.replace(/[^\\p{L}\\p{N}]/gu,'').length));
+    const words=String(segment.teks||'').trim().split(/\s+/).filter(Boolean);
+    const weights=words.map(word=>Math.max(1,word.replace(/[^\p{L}\p{N}]/gu,'').length));
     const total=weights.reduce((sum,value)=>sum+value,0)||1;
     let remaining=progress*total,wordIndex=0;
     while(wordIndex<weights.length-1&&remaining>=weights[wordIndex]){remaining-=weights[wordIndex];wordIndex++}
