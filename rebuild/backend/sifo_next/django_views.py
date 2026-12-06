@@ -248,7 +248,7 @@ def files_delete(request):
 @login_required(login_url="/accounts/login/")
 @require_GET
 def skills_list(request):
-    return JsonResponse({"skills": _get_workbench().list_skills()})
+    return JsonResponse({"skills": _get_workbench().list_skills(str(request.user.pk))})
 
 
 @login_required(login_url="/accounts/login/")
@@ -271,7 +271,7 @@ def skills_delete(request):
     if data is None:
         return _error("Body JSON tidak valid.")
     try:
-        _get_workbench().delete_skill(data.get("name"))
+        _get_workbench().delete_skill(str(request.user.pk), data.get("name"))
         return JsonResponse({"ok": True})
     except LookupError as exc:
         return _error(str(exc), 404)
@@ -390,7 +390,7 @@ def chat(request):
         workbench = _get_workbench()
         skill_name = data.get("skill_name")
         if skill_name:
-            skill = workbench.get_skill(str(skill_name))
+            skill = workbench.get_skill(owner, str(skill_name))
             prompt.append({"role": "system", "content":
                            "Active SIFO Skill: " + skill["name"] + "\n" + skill["prompt"]})
         knowledge = workbench.search_knowledge(owner, message.strip(), limit=5)
