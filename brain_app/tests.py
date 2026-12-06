@@ -52,6 +52,24 @@ class OllamaToolCompatibilityTests(SimpleTestCase):
         post.assert_called_once()
 
 
+class CustomProfileChatTests(SimpleTestCase):
+    def test_chat_llm_uses_selected_saved_profile_without_switching_global_provider(self):
+        from brain_app import providers
+        profile = {
+            "id": "profile123", "base_url": "https://custom.example/v1",
+            "api_key": "profile-secret", "models": ["model-a"],
+        }
+        with patch("brain_app.providers._read_custom_profiles", return_value={"profiles": [profile]}):
+            with patch("brain_app.providers._chat_openai_endpoint", return_value={"content": "profile response", "tool_calls": []}) as send:
+                result = providers.chat_llm(
+                    [{"role": "user", "content": "test"}],
+                    otak=("custom_profile_profile123", "model-a"),
+                )
+        self.assertEqual(result["content"], "profile response")
+        send.assert_called_once()
+        self.assertEqual(send.call_args.args[:3], ("https://custom.example/v1", "profile-secret", "model-a"))
+
+
 class ModelApiTests(TestCase):
     def setUp(self):
         user = get_user_model().objects.create_user(
