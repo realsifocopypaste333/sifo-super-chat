@@ -148,77 +148,149 @@ if [ -S "$USER_RUNTIME/bus" ]; then
   run_user_systemctl daemon-reload >/dev/null 2>&1 || true
 fi
 
-stop_if_active() {
-  local unit="$1" scope="$2"
-  if [ "$scope" = "system" ]; then
-    $SUDO systemctl cat "$unit" >/dev/null 2>&1 || return 0
-    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-      info "Menghentikan layanan systemd: %s" "Stopping systemd service: %s" "$unit"
-      $SUDO systemctl stop "$unit"
-      if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-        error "Layanan %s masih aktif; instalasi dibatalkan demi keamanan." "Service %s is still active; installation is aborted for safety." "$unit"
-        exit 1
-      fi
-    fi
-  else
-    [ -S "$USER_RUNTIME/bus" ] || return 0
-    run_user_systemctl cat "$unit" >/dev/null 2>&1 || return 0
-    if run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
-      info "Menghentikan layanan user systemd: %s" "Stopping user systemd service: %s" "$unit"
-      run_user_systemctl stop "$unit"
-      if run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
-        error "Layanan user %s masih aktif; instalasi dibatalkan." "User service %s is still active; installation is aborted." "$unit"
-        exit 1
-      fi
-    fi
-  fi
-}
+# Record and stop only SIFO plus its declared companion runtimes.
+# Do NOT stop unrelated operating-system services (networking, DBus, SSH, etc.).
+# Print real systemd LoadState/ActiveState/SubState before and after each action.
 PREVIOUSLY_ACTIVE_SYSTEM_UNITS=()
 PREVIOUSLY_ACTIVE_USER_UNITS=()
-remember_active_optional_units() {
-  local unit
-  for unit in hermes-lan-bridge.service hermes-gateway.service; do
-    if $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-      PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
+SYSTEMD_SYSTEM_UNITS=(
+  sifo-super-chat.service
+  sifo-litellm.service
+  litellm.service
+  hermes-gateway.service
+  hermes-webui.service
+  hermes-lan-bridge.service
+  ollama.service
+)
+SYSTEMD_USER_UNITS=(
+  litellm.service
+  hermes-gateway.service
+  hermes-webui.service
+)
+system_unit_state() {
+  local unit="$1" state
+  state="$($SUDO systemctl show "$unit" --no-pager \
+    -p LoadState -p ActiveState -p SubState --value 2>/dev/null | paste -sd '/' -)"
+  [ -n "$state" ] || state="not-found"
+  printf '%s' "$state"
+}
+user_unit_state() {
+  local unit="$1" state
+  state="$(run_user_systemctl show "$unit" --no-pager \
+    -p LoadState -p ActiveState -p SubState --value 2>/dev/null | paste -sd '/' -)"
+  [ -n "$state" ] || state="not-found"
+  printf '%s' "$state"
+}
+stop_system_unit() {
+  local unit="$1" before after
+  before="$(system_unit_state "$unit")"
+  if [[ "$before" == not-found || "$before" == not-found/* ]]; then
+    printf '  [NOT INSTALLED] system %s (%s)\n' "$unit" "$before"
+    return 0
+  fi
+  if [[ "$before" == *"/active/"* || "$before" == active/* ]]; then
+    PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
+    printf '  [STOPPING]      system %s (before: %s)\n' "$unit" "$before"
+    if ! $SUDO systemctl stop "$unit"; then
+      after="$(system_unit_state "$unit")"
+      error "Gagal menghentikan %s; status aktual: %s" "Failed to stop %s; actual state: %s" "$unit" "$after"
+      return 1
     fi
-  done
-  if [ -S "$USER_RUNTIME/bus" ]; then
-    for unit in hermes-gateway.service hermes-webui.service; do
-      if run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
-        PREVIOUSLY_ACTIVE_USER_UNITS+=("$unit")
-      fi
-    done
+  else
+    printf '  [NOT ACTIVE]    system %s (before: %s)\n' "$unit" "$before"
+  fi
+  after="$(system_unit_state "$unit")"
+  printf '  [AFTER]         system %s (%s)\n' "$unit" "$after"
+  if [[ "$after" == *"/active/"* || "$after" == active/* ]]; then
+    error "Layanan %s masih aktif setelah perintah stop (status: %s)." "Service %s is still active after stop (state: %s)." "$unit" "$after"
+    return 1
+  fi
+}
+stop_user_unit() {
+  local unit="$1" before after
+  before="$(user_unit_state "$unit")"
+  if [[ "$before" == not-found || "$before" == not-found/* ]]; then
+    printf '  [NOT INSTALLED] user %s (%s)\n' "$unit" "$before"
+    return 0
+  fi
+  if [[ "$before" == *"/active/"* || "$before" == active/* ]]; then
+    PREVIOUSLY_ACTIVE_USER_UNITS+=("$unit")
+    printf '  [STOPPING]      user %s (before: %s)\n' "$unit" "$before"
+    if ! run_user_systemctl stop "$unit"; then
+      after="$(user_unit_state "$unit")"
+      error "Gagal menghentikan user service %s; status aktual: %s" "Failed to stop user service %s; actual state: %s" "$unit" "$after"
+      return 1
+    fi
+  else
+    printf '  [NOT ACTIVE]    user %s (before: %s)\n' "$unit" "$before"
+  fi
+  after="$(user_unit_state "$unit")"
+  printf '  [AFTER]         user %s (%s)\n' "$unit" "$after"
+  if [[ "$after" == *"/active/"* || "$after" == active/* ]]; then
+    error "User service %s masih aktif setelah perintah stop (status: %s)." "User service %s is still active after stop (state: %s)." "$unit" "$after"
+    return 1
   fi
 }
 restore_previously_active_optional_units() {
   local unit
   for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}"; do
-    if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
-      $SUDO systemctl start "$unit" || warning "Layanan existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active service %s could not be restored." "$unit"
-    fi
+    case "$unit" in
+      hermes-gateway.service|hermes-webui.service|hermes-lan-bridge.service)
+        if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+          $SUDO systemctl start "$unit" || warning "Layanan existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active service %s could not be restored." "$unit"
+        fi ;;
+    esac
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
     for unit in "${PREVIOUSLY_ACTIVE_USER_UNITS[@]}"; do
-      if run_user_systemctl cat "$unit" >/dev/null 2>&1 && ! run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
-        run_user_systemctl start "$unit" || warning "Layanan user existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active user service %s could not be restored." "$unit"
-      fi
+      case "$unit" in
+        hermes-gateway.service|hermes-webui.service)
+          if run_user_systemctl cat "$unit" >/dev/null 2>&1 && ! run_user_systemctl is-active --quiet "$unit" 2>/dev/null; then
+            run_user_systemctl start "$unit" || warning "Layanan user existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active user service %s could not be restored." "$unit"
+          fi ;;
+      esac
     done
   fi
 }
+
 if command -v systemctl >/dev/null 2>&1; then
-  remember_active_optional_units
-  info "Menonaktifkan sementara seluruh layanan SIFO dan runtime pendamping sebelum instalasi." "Stopping all SIFO and companion runtime services before installation."
-  for unit in sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service ollama.service; do
-    stop_if_active "$unit" system
+  printf '\n=== STATUS SYSTEMD SEBELUM INSTALASI ===\n'
+  printf 'Target hanya layanan SIFO dan runtime pendamping yang dipakai installer.\n'
+  for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do
+    state="$(system_unit_state "$unit")"
+    printf '  [BEFORE] system %-28s %s\n' "$unit" "$state"
+    if [[ "$state" != not-found && "$state" != not-found/* && "$state" == *"/active/"* ]]; then
+      PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
+    fi
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
-    for unit in litellm.service hermes-gateway.service hermes-webui.service; do
-      stop_if_active "$unit" user
+    for unit in "${SYSTEMD_USER_UNITS[@]}"; do
+      state="$(user_unit_state "$unit")"
+      printf '  [BEFORE] user   %-28s %s\n' "$unit" "$state"
+      if [[ "$state" != not-found && "$state" != not-found/* && "$state" == *"/active/"* ]]; then
+        PREVIOUSLY_ACTIVE_USER_UNITS+=("$unit")
+      fi
     done
   else
-    info "Bus systemd user belum tersedia; tidak ada unit user yang dapat diperiksa." "The user systemd bus is unavailable; user units cannot be inspected."
+    printf '  [SKIPPED] user services: bus %s tidak tersedia; tidak diklaim sudah diperiksa.\n' "$USER_RUNTIME/bus"
   fi
-  success "Semua unit SIFO/pendamping yang ditemukan sudah berhenti sebelum proses instalasi." "All discovered SIFO/companion units are stopped before installation."
+
+  printf '\n=== MENGHENTIKAN LAYANAN TERKAIT SIFO ===\n'
+  # Stop every discovered unit in both scopes; unknown OS services are untouched.
+  for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do stop_system_unit "$unit" || exit 1; done
+  if [ -S "$USER_RUNTIME/bus" ]; then
+    for unit in "${SYSTEMD_USER_UNITS[@]}"; do stop_user_unit "$unit" || exit 1; done
+  fi
+  printf '\n=== STATUS SYSTEMD SETELAH STOP ===\n'
+  for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do
+    printf '  [FINAL] system %-28s %s\n' "$unit" "$(system_unit_state "$unit")"
+  done
+  if [ -S "$USER_RUNTIME/bus" ]; then
+    for unit in "${SYSTEMD_USER_UNITS[@]}"; do
+      printf '  [FINAL] user   %-28s %s\n' "$unit" "$(user_unit_state "$unit")"
+    done
+  fi
+  success "Pemeriksaan status systemd selesai. Status di atas berasal langsung dari systemctl show." "Systemd status checks completed. The states above are read directly from systemctl show."
 fi
 # The intro animation runs only after services have been stopped.
 # Choose the companion-install strategy before processing optional applications.
