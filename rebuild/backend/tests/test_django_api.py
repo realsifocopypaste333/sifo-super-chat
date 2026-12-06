@@ -18,6 +18,7 @@ import django
 django.setup()
 
 from django.test import RequestFactory
+from django.core.files.uploadedfile import SimpleUploadedFile
 from sifo_next import django_views
 from sifo_next.storage import Store
 from sifo_next.workbench import Workbench
@@ -99,6 +100,20 @@ class DjangoApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual([x["id"] for x in payload["providers"]], ["ollama", "custom_gateway"])
         self.assertNotIn("api_key", response.content.decode())
+
+    def test_binary_file_upload_and_download_api(self):
+        request = self.factory.post("/api/next/files/upload/", {
+            "file": SimpleUploadedFile("test.bin", b"binary-data", content_type="application/octet-stream")
+        })
+        request.user = self.user
+        with patch.object(django_views, "_get_workbench", return_value=self.workbench):
+            response = django_views.files_upload(request)
+            payload = json.loads(response.content)
+            self.assertEqual(response.status_code, 201)
+            download_request = self.request("GET", "/api/next/files/download/test.bin/")
+            download = django_views.files_download(download_request, "test.bin")
+        self.assertEqual(b"".join(download.streaming_content), b"binary-data")
+        self.assertEqual(payload["name"], "test.bin")
 
     def test_voice_tts_endpoint_returns_private_audio_url(self):
         class FakeVoice:
