@@ -16,3 +16,14 @@
 .scene-toggle span{display:grid;gap:4px}
 .scene-toggle b{font-size:11px;color:var(--text)}
 .scene-toggle small{font-size:10px;color:var(--muted)}
+
+
+.provider-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.provider-form label{display:grid;gap:6px;font-size:11px;color:var(--muted)}
+.provider-form input,.provider-form select{min-width:0;width:100%;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text)}
+.provider-form .provider-enabled{display:flex;align-items:center;gap:9px}
+.provider-form .provider-enabled input{width:17px;height:17px;accent-color:var(--accent)}
+.provider-form button{align-self:end}
+#provider-admin[hidden]{display:none!important}
+.provider-profile{align-items:center}
+@media(max-width:700px){.provider-form{grid-template-columns:1fr}}
