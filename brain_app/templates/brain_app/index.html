@@ -1164,7 +1164,7 @@ async function refreshChatHistory(){
 }
 function resetChatView(message='Chat baru siap'){
  stopKaraokePlayback(false);
- conversationId=null;history=[];tokenUsage={prompt:0,output:0};$('chat-container').replaceChildren();
+ conversationId=null;history=[];tokenUsage={prompt:0,output:0};resetCompressionStatus();$('chat-container').replaceChildren();
  const welcome=document.createElement('div');welcome.className='welcome';welcome.id = 'welcome';
  const mark=document.createElement('div');mark.className='welcome-mark';mark.textContent='✦';
  const heading=document.createElement('h2');heading.textContent=message;
@@ -1178,7 +1178,7 @@ async function openChatConversation(id){
   stopKaraokePlayback(false);
   $('audio-play').disabled=true;$('audio-pause').disabled=true;
   const d=await(await api('/api/chat/history/'+encodeURIComponent(id)+'/')).json();
-  conversationId=d.id;history=[];$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
+  conversationId=d.id;history=[];resetCompressionStatus('Riwayat dibuka. Status kompresi sesi ini diperbarui setelah permintaan berikutnya.');$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
   (d.messages||[]).forEach(item=>{
    const role=item.role==='assistant'?'ai':'user';const msg=addMessage(item.content,role,item.attachment_name||'');
    history.push({role:item.role,content:item.content});
@@ -1209,14 +1209,15 @@ async function send(){
  const f=selectedFile;addMessage(message,'user',f?.name);history.push({role:'user',content:message});
  const data=new FormData();data.append('message',message);data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);
  $('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Menunggu karaoke…');$('subtitle-live-state').textContent='Waiting for AI answer';$('audio-play').disabled=true;
- const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;status('Menghubungi Ollama Vulkan…');
+ const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();status('Menghubungi Ollama Vulkan…');
  try{
-  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
+  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();renderCompressionStatus(d.compression,d);const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
   tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));const speechText=extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=!speechText;
 await refreshChatHistory();status('Selesai · Ollama Vulkan');
  }catch(e){
   pending.content.textContent='Gagal: '+e.message;
+  setCompressionFailure(e.message);
   status(/dihentikan|cancel/i.test(e.message)?'Generasi dihentikan.':'Permintaan gagal: '+e.message);
  }finally{
   activeChatRequestId=null;$('send-btn').disabled=false;$('stop-btn').hidden=true;$('stop-btn').disabled=true;$('msg-input').focus();
@@ -1842,6 +1843,125 @@ $('tts-voice').onchange=()=>localStorage.setItem('sifo-tts-voice-'+$('tts-langua
 $('voice-save').onclick=async()=>{if(!IS_STAFF)return;const b=$('voice-save');b.disabled=true;try{await json('/api/suara/voices/save/',{label:$('voice-label').value,language:$('voice-language').value,path:$('voice-path').value.trim()});$('voice-label').value='';$('voice-path').value='';$('voice-status').textContent='Profil suara berhasil disimpan.';await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}finally{b.disabled=false}};
 $('tts-play').onclick=async()=>{const b=$('tts-play'),audio=$('tts-audio');b.disabled=true;$('voice-status').textContent='Membuat audio Piper…';try{if(!$('tts-voice').value)await loadVoiceStatus();const voiceId=$('tts-voice').value;if(!voiceId)throw Error('Tidak ada model Piper yang siap untuk bahasa ini. Periksa katalog suara dan file model.');const r=await api('/api/suara/tts/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({teks:$('tts-text').value,bahasa:$('tts-language').value,voice_id:voiceId})});if(ttsStudioObjectUrl)URL.revokeObjectURL(ttsStudioObjectUrl);const blob=await r.blob();ttsStudioObjectUrl=URL.createObjectURL(blob);audio.pause();audio.src=ttsStudioObjectUrl;audio.load();try{await audio.play();$('voice-status').textContent='Audio berhasil dibuat dan sedang diputar.'}catch(playError){$('voice-status').textContent='Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.'}}catch(e){$('voice-status').textContent='TTS gagal: '+e.message}finally{b.disabled=false}};
 function fmtTime(n){n=Math.max(0,Math.floor(Number(n)||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
+const COMPRESSION_REASON_INFO={
+ compacted:{state:'success',badge:'COMPACTED',title:'Kompresi berhasil',text:'Riwayat lama sudah dipadatkan menjadi ringkasan terstruktur dan checkpoint disimpan.'},
+ below_compression_threshold:{state:'idle',badge:'STANDBY',title:'Belum perlu dikompres',text:'Estimasi konteks masih di bawah ambang pemicu. Riwayat lengkap dipakai tanpa pemadatan.'},
+ insufficient_middle_window:{state:'idle',badge:'STANDBY',title:'Riwayat belum cukup panjang',text:'Jumlah pesan lama belum memenuhi syarat untuk membentuk bagian tengah yang aman diringkas.'},
+ no_compressible_middle:{state:'idle',badge:'STANDBY',title:'Belum ada bagian tengah yang aman',text:'Riwayat yang perlu dipadatkan belum terpisah dari bagian awal dan pesan terbaru yang dilindungi.'},
+ no_fully_resident_vulkan_compressor_model:{state:'warning',badge:'GPU REQUIRED',title:'Model compressor Vulkan belum siap',text:'Tidak ada model Ollama yang sedang aktif dan terbukti 100% berada di VRAM. Kompresi dilewati; riwayat asli tetap dipakai.'},
+ summary_failed_original_history_preserved:{state:'warning',badge:'PRESERVED',title:'Kompresi gagal dengan aman',text:'Model ringkasan gagal dipanggil atau tidak memenuhi syarat GPU. Riwayat percakapan asli tidak dipadatkan.'},
+ summary_validation_failed_original_history_preserved:{state:'warning',badge:'VALIDATION',title:'Ringkasan tidak lolos validasi',text:'Struktur ringkasan tidak lengkap. Checkpoint lama dan seluruh riwayat tetap dipertahankan.'},
+ summary_not_compact_enough_original_history_preserved:{state:'warning',badge:'NO SAVING',title:'Ringkasan tidak cukup hemat',text:'Ringkasan baru tidak lebih kecil dari bagian tengah yang akan diganti. Tidak ada riwayat yang dibuang.'},
+ no_net_token_savings_original_history_preserved:{state:'idle',badge:'NO SAVING',title:'Tidak ada penghematan bersih',text:'Ukuran konteks setelah pemadatan tidak lebih kecil. Riwayat asli tetap digunakan.'},
+ history_has_no_persistent_message_ids:{state:'warning',badge:'ARCHIVE',title:'ID arsip tidak tersedia',text:'Kompresi bertahap membutuhkan ID pesan permanen agar tidak ada bagian riwayat yang terlewat.'},
+ persistent_message_ids_required:{state:'warning',badge:'ARCHIVE',title:'ID arsip belum tersedia',text:'Riwayat tidak memiliki ID pesan permanen. Kompresi tidak dijalankan untuk mencegah kehilangan konteks.'},
+ disabled_by_configuration:{state:'off',badge:'DISABLED',title:'Compressor dinonaktifkan',text:'SIFO_PROMPT_COMPRESSION sedang dimatikan melalui konfigurasi.'},
+ vulkan_requirement_not_enabled:{state:'warning',badge:'VULKAN',title:'Mode Vulkan tidak aktif',text:'Kompresi membutuhkan runtime Ollama Vulkan sesuai kebijakan GPU-only.'},
+ no_local_ollama_chat_model_available:{state:'warning',badge:'NO MODEL',title:'Model lokal tidak ditemukan',text:'Tidak ada model Ollama lokal yang dapat dipakai sebagai model ringkasan.'},
+ invalid_selection_response:{state:'warning',badge:'INVALID',title:'Respons compressor tidak valid',text:'Keluaran model tidak dapat dipakai dengan aman; riwayat asli dipertahankan.'},
+ no_safe_prose_candidates:{state:'idle',badge:'SAFE SKIP',title:'Tidak ada konteks aman untuk dikompres',text:'Konten yang tersedia dipertahankan karena tidak memenuhi syarat kompresi aman.'},
+ no_net_token_savings:{state:'idle',badge:'NO SAVING',title:'Tidak ada penghematan bersih',text:'Kompresi tidak menghasilkan pengurangan token.'}
+};
+function compressionText(id,value){const node=$(id);if(node)node.textContent=value==null||value===''?'—':String(value)}
+function compressionNumber(value){const number=Number(value);return Number.isFinite(number)?Math.max(0,Math.round(number)).toLocaleString('id-ID'):'—'}
+function compressionGpuText(gpu){
+ if(!gpu)return 'Tidak dilaporkan';
+ const percent=Number(gpu.gpu_percent);
+ const residency=gpu.full_gpu===true?'VRAM penuh':gpu.full_gpu===false?'VRAM parsial':'residensi belum terverifikasi';
+ return (Number.isFinite(percent)?percent+'%':'—')+' · '+residency;
+}
+function setCompressionState(state,badge,title,description){
+ const panel=$('compression-monitor');
+ if(panel)panel.dataset.state=state;
+ compressionText('compression-state-badge',badge);
+ compressionText('compression-state-title',title);
+ compressionText('compression-state-description',description);
+}
+function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan dievaluasi ketika pesan terkumpul dan ambang tercapai.'){
+ setCompressionState('idle','STANDBY','Compressor siap memantau',message);
+ compressionText('compression-engine-value','Hermes ContextCompressor');
+ compressionText('compression-method-value','Structured context compaction');
+ compressionText('compression-backend-value','Ollama · Vulkan only');
+ compressionText('compression-model-value','Menunggu pemicu');
+ compressionText('compression-chat-model-value','—');
+ compressionText('compression-threshold-value','50% · 8.192 token');
+ compressionText('compression-context-value','—');
+ compressionText('compression-saved-value','0 (estimasi)');
+ compressionText('compression-ratio-value','—');
+ compressionText('compression-messages-value','0 pesan');
+ compressionText('compression-summary-value','Belum dibuat');
+ compressionText('compression-protection-value','3 awal · 20 terbaru');
+ compressionText('compression-gpu-value','Belum diperiksa');
+ compressionText('compression-chat-gpu-value','Belum diperiksa');
+ compressionText('compression-archive-value','Riwayat asli dipertahankan');
+ compressionText('compression-reason-value','Menunggu permintaan pertama');
+ compressionText('compression-reason-code','idle');
+ compressionText('compression-mode-value','hermes_vulkan');
+ compressionText('compression-safety-value','Riwayat asli SQLite tidak dihapus atau ditimpa');
+}
+function setCompressionRunning(){
+ setCompressionState('running','CHECKING','Memeriksa konteks dan GPU Vulkan','Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.');
+ compressionText('compression-reason-value','Permintaan sedang dievaluasi oleh compressor.');
+ compressionText('compression-reason-code','evaluating_context_and_vulkan');
+}
+function setCompressionFailure(message){
+ setCompressionState('warning','REQUEST ERROR','Permintaan compressor belum selesai','Permintaan chat gagal sebelum statistik compressor diterima.');
+ compressionText('compression-reason-value',message||'Kesalahan permintaan tidak diketahui.');
+ compressionText('compression-reason-code','request_failed');
+}
+function renderCompressionStatus(stats,response={}){
+ if(!stats){setCompressionFailure('Respons API tidak menyertakan objek compression.');return}
+ const reason=String(stats.reason||'unknown');
+ const info=COMPRESSION_REASON_INFO[reason]||{
+  state:stats.summary_updated?'success':'warning',
+  badge:stats.summary_updated?'COMPACTED':'CHECK',
+  title:stats.summary_updated?'Kompresi berhasil':'Status compressor perlu diperiksa',
+  text:'SIFO mengembalikan status kompresi tanpa keterangan khusus untuk kode ini.'
+ };
+ const state=stats.enabled===false?'off':(stats.summary_updated===true?'success':info.state);
+ const saved=Number(stats.estimated_tokens_saved)||0;
+ const before=Number(stats.estimated_tokens_before)||0;
+ const after=Number(stats.estimated_tokens_after)||0;
+ const ratio=before>0?((saved/before)*100):0;
+ const limit=Number(stats.context_window_tokens)||8192;
+ const threshold=Number(stats.threshold);
+ const chatGpu=response.gpu||null;
+ const compressorGpu=stats.gpu_percent;
+ const summaryTokens=Number(stats.summary_tokens)||0;
+ const method=String(stats.engine||'Hermes ContextCompressor port');
+ const mode=String(stats.mode||'hermes_vulkan');
+ const model=String(stats.compressor_model||'Belum dipanggil pada permintaan ini');
+ const chatModel=String(response.otak||'Tidak dilaporkan');
+ const contextPressure=limit>0&&before>0?' · '+Math.min(999,Math.round(before/limit*100))+'% dari window':'';
+ setCompressionState(
+  state,
+  stats.summary_updated?'COMPACTED':(stats.enabled===false?'DISABLED':info.badge),
+  stats.summary_updated?'Kompresi berhasil':(stats.enabled===false?'Compressor nonaktif':info.title),
+  stats.summary_updated
+   ?'Ringkasan checkpoint diperbarui. Pesan asli tetap tersimpan di arsip SQLite.'
+   :info.text
+ );
+ compressionText('compression-engine-value',method);
+ compressionText('compression-method-value',mode==='hermes_vulkan'?'Hermes structured summary + protected window':mode);
+ compressionText('compression-backend-value',stats.backend||'Ollama Vulkan · CPU fallback dilarang');
+ compressionText('compression-model-value',model);
+ compressionText('compression-chat-model-value',chatModel);
+ compressionText('compression-threshold-value',Number.isFinite(threshold)?Math.round(threshold*100)+'% · '+compressionNumber(limit)+' token':'—');
+ compressionText('compression-context-value',before>0?compressionNumber(before)+' → '+compressionNumber(after)+' tok'+contextPressure:'Belum dihitung');
+ compressionText('compression-saved-value',compressionNumber(saved)+' tok (estimasi)');
+ compressionText('compression-ratio-value',before>0?ratio.toFixed(1)+'% dari konteks sebelum':'—');
+ compressionText('compression-messages-value',compressionNumber(stats.messages_compressed)+' pesan');
+ compressionText('compression-summary-value',stats.summary_updated?'Checkpoint aktif · '+compressionNumber(summaryTokens)+' tok':(summaryTokens>0?compressionNumber(summaryTokens)+' tok':'Belum diperbarui'));
+ compressionText('compression-protection-value',compressionNumber(stats.protect_first_messages??3)+' awal · '+compressionNumber(stats.protect_last_messages??20)+' terbaru');
+ compressionText('compression-gpu-value',compressorGpu==null?'Tidak dipakai / belum dipastikan':compressionNumber(compressorGpu)+'% · '+(Number(compressorGpu)>=100?'VRAM penuh':'tidak penuh'));
+ compressionText('compression-chat-gpu-value',compressionGpuText(chatGpu));
+ compressionText('compression-archive-value',stats.archive==='original_messages_retained_in_sqlite'||stats.summary_updated?'Transkrip asli tetap di SQLite':'Riwayat asli tidak dipotong');
+ compressionText('compression-reason-value',info.text+(stats.error?' · '+stats.error:''));
+ compressionText('compression-reason-code',reason);
+ compressionText('compression-mode-value',mode);
+ compressionText('compression-safety-value','Pesan awal dan terbaru dilindungi; transkrip asli SQLite tidak ditimpa; tanpa CPU fallback');
+}
+
 function estimateTokens(value){return Math.max(0,Math.ceil(String(value||'').length/4))}
 function updateTokenMeter(promptText='',outputText=''){if(promptText||outputText){$('prompt-token-count').textContent=tokenUsage.prompt.toLocaleString('id-ID');$('output-token-count').textContent=tokenUsage.output.toLocaleString('id-ID');$('total-token-count').textContent=(tokenUsage.prompt+tokenUsage.output).toLocaleString('id-ID')}$('token-model-label').textContent='Model: '+($('model-select').selectedOptions[0]?.textContent||'—')}
 function releaseKaraokeUrl(){if(audioObjectUrl){URL.revokeObjectURL(audioObjectUrl);audioObjectUrl=null}}
