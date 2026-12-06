@@ -10,6 +10,7 @@ fc(){ printf '%s' "${E}[1;38;5;$1m"; }
 line(){ local s="" i; for ((i=0;i<${1:-66};i++)); do s+="━"; done; echo " $(rb "$s" "${2:-0}")"; }
 HM=hermes
 SP=(🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘)
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 RUN_UID="$(id -u "$RUN_USER" 2>/dev/null || id -u)"
 USER_RUNTIME="/run/user/$RUN_UID"
@@ -93,14 +94,46 @@ else
   printf " ❌ ollama.service tidak ditemukan
 "
 fi
-start_sys_optional "$HM-lan-bridge.service" "Start Hermes LAN Bridge"
 if usr_exists "litellm.service"; then
   start_usr_optional "litellm.service" "Start LiteLLM Proxy"
 else
   start_sys_optional "sifo-litellm.service" "Start SIFO LiteLLM Proxy"
 fi
-start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway"
-start_usr_optional "$HM-webui.service" "Start Hermes WebUI (nesquena)"
+if usr_exists "$HM-gateway.service"; then
+  start_usr_optional "$HM-gateway.service" "Start Hermes Gateway"
+elif sys_exists "$HM-gateway.service"; then
+  start_sys_optional "$HM-gateway.service" "Start Hermes Gateway"
+else
+  printf " 💤 Hermes Gateway tidak ditemukan — dilewati\n"
+fi
+
+# The modified nesquena WebUI is separate from the original Hermes Webapp.
+# Use the scope-aware manager; when there is no unit it runs ctl.sh as RUN_USER.
+if [ -x /usr/local/bin/sifo-ecosystem ]; then
+  /usr/local/bin/sifo-ecosystem webui-restart || true
+elif [ -x "$SCRIPT_DIR/sifo-ecosystem.sh" ]; then
+  bash "$SCRIPT_DIR/sifo-ecosystem.sh" webui-restart || true
+else
+  printf " ❌ sifo-ecosystem manager tidak ditemukan; WebUI tidak diubah.\n"
+fi
+
+# Start the LAN Bridge only after the modified WebUI /health endpoint answers.
+WEBUI_READY=0
+for _ in $(seq 1 40); do
+  if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8787/health 2>/dev/null; then
+    WEBUI_READY=1
+    break
+  fi
+  sleep 0.5
+done
+if [ "$WEBUI_READY" -eq 1 ]; then
+  start_sys_optional "$HM-lan-bridge.service" "Start SIFO LAN Bridge (8888 -> 8787)"
+else
+  if sys_exists "$HM-lan-bridge.service" && sysctl is-active --quiet "$HM-lan-bridge.service" 2>/dev/null; then
+    step "⏸️" "Stop Bridge because modified WebUI is offline" r sysctl stop "$HM-lan-bridge.service"
+  fi
+  printf " 💤 SIFO WebUI modifan belum sehat di 127.0.0.1:8787; Bridge 8888 tidak dijalankan.\n"
+fi
 
 echo
 echo " 🧩 $(rb "Tidak ada proses pengguna yang dihentikan secara paksa" 6)"
@@ -153,9 +186,29 @@ if usr_exists "litellm.service"; then
 else
   optional_row_sys "sifo-litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys sifo-litellm.service)" ":4000" 4000 226
 fi
-optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
-optional_row_usr "$HM-webui.service" "🌐" "SIFO WebUI modifan" user "$(chk_usr "$HM-webui.service")" ":8987" 8987 51
-optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8987" 8888 207
+if usr_exists "$HM-gateway.service"; then
+  optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
+elif sys_exists "$HM-gateway.service"; then
+  optional_row_sys "$HM-gateway.service" "🤖" "Agent Gateway" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
+else
+  if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8000/ 2>/dev/null; then
+    row "🤖" "Agent Gateway" process "AKTIF" ":8000" 8000 120
+  else
+    printf " 💤 Hermes Gateway tidak aktif (port 8000)\n"
+  fi
+fi
+if usr_exists "$HM-webui.service"; then
+  optional_row_usr "$HM-webui.service" "🌐" "SIFO WebUI modifan" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
+elif sys_exists "$HM-webui.service"; then
+  optional_row_sys "$HM-webui.service" "🌐" "SIFO WebUI modifan" system "$(chk_sys "$HM-webui.service")" ":8787" 8787 51
+else
+  if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8787/health 2>/dev/null; then
+    row "🌐" "SIFO WebUI modifan" process "AKTIF" ":8787" 8787 51
+  else
+    printf " 💤 SIFO WebUI modifan tidak aktif (port 8787)\n"
+  fi
+fi
+optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8787" 8888 207
 line 66 14
 
 echo
@@ -178,7 +231,7 @@ echo "   $BAR  $(fc "$SC")${PCT}%${N}"
 echo "   $(rb "$MSG" 0)"
 line 66 12
 echo
-echo " 🏠 $(rb "Lokal :" 4) ${E}[1;4;38;5;226mhttp://127.0.0.1:8987${N} 🔗"
+echo " 🏠 $(rb "Lokal :" 4) ${E}[1;4;38;5;226mhttp://127.0.0.1:8787${N} 🔗"
 echo " 📱 $(rb "LAN   :" 8) ${E}[1;4;38;5;51mhttp://${LAN_IP}:8888${N} 📶"
 echo " 💡 ${D}Unit opsional yang tidak terpasang otomatis dilewati; tidak dibuat palsu.${N}"
 echo " 💡 ${D}Manager lengkap: bash sifo-ecosystem.sh status|start|stop|install-menu${N}"
