@@ -47,7 +47,7 @@ case "$ACTION" in
     python3 - "$ROOT" "$STAGE/repository" "$STAMP" <<'PY'
 import hashlib, json, os, sqlite3, sys
 from pathlib import Path
-source_root, stage_root, stamp = map(Path, sys.argv[1:3]) + (sys.argv[3],) if False else (Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3])
+source_root, stage_root, stamp = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
 skip = {".git", "node_modules", ".venv", "venv", "__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", ".cache", "models", "staticfiles"}
 suffixes = {".db", ".db3", ".sqlite", ".sqlite3"}
 records = []
@@ -72,9 +72,14 @@ for base, dirs, files in os.walk(source_root, followlinks=False):
                 with sqlite3.connect(str(dest), timeout=30) as db_dst:
                     db_src.backup(db_dst, pages=256, sleep=0.05)
                     try:
-                        db_dst.execute("PRAGMA integrity_check").fetchone()
-                    except sqlite3.DatabaseError:
-                        pass
+                        check = db_dst.execute("PRAGMA integrity_check").fetchone()[0]
+                        if check != "ok":
+                            raise RuntimeError(f"integrity_check: {check}")
+                    except sqlite3.DatabaseError as exc:
+                        # vec0 virtual tables need sqlite-vec loaded; backup() itself
+                        # remains online and consistent even when system Python lacks it.
+                        if "no such module" not in str(exc).lower():
+                            raise
             digest = hashlib.sha256()
             with dest.open("rb") as f:
                 for chunk in iter(lambda: f.read(1024 * 1024), b""):
