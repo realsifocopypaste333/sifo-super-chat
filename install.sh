@@ -1207,7 +1207,7 @@ fi
 # Ensure the modified Hermes WebUI is live after installation, even when it
 # was previously stopped. This is a one-time start only: no enable/autostart
 # operation is performed on hermes-webui.service.
-if [ -x /usr/local/bin/sifo-ecosystem ]; then
+if [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 0 ] && [ -x /usr/local/bin/sifo-ecosystem ]; then
   /usr/local/bin/sifo-ecosystem webui-restart || warning "SIFO WebUI modifan belum siap sepenuhnya; lihat diagnosis sifo-ecosystem webui-diagnose." "Modified SIFO WebUI is not fully ready; run sifo-ecosystem webui-diagnose."
 fi
 
