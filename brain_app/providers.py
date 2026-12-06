@@ -395,8 +395,8 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
     return {**saved, "models": models, "total": len(models), "active": True, "detected_provider": provider}
 
 
-def simpan_custom_provider(label, base_url, model, api_key=None):
-    """Save one OpenAI-compatible endpoint; secret is stored only in a mode-0600 .env."""
+def simpan_custom_provider(label, base_url, model, api_key=None, models=None):
+    """Save an OpenAI-compatible endpoint and its selectable model catalogue."""
     label = label.strip() if isinstance(label, str) else ""
     model = model.strip() if isinstance(model, str) else ""
     if not label or len(label) > 60 or "\n" in label or "\r" in label or any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
@@ -419,6 +419,11 @@ def simpan_custom_provider(label, base_url, model, api_key=None):
     existing["SIFO_CUSTOM_API_LABEL"] = label
     existing["SIFO_CUSTOM_API_BASE_URL"] = base_url
     existing["SIFO_CUSTOM_API_MODEL"] = model
+    if models is not None:
+        clean_models = sorted({item.strip() for item in models if isinstance(item, str) and item.strip() and len(item.strip()) <= 200})
+        if model not in clean_models:
+            clean_models.insert(0, model)
+        existing["SIFO_CUSTOM_API_MODELS"] = json.dumps(clean_models[:1000], ensure_ascii=False)
     if api_key:
         existing["SIFO_CUSTOM_API_KEY"] = api_key
     # Empty key preserves an already saved secret; user can explicitly clear it.
@@ -435,7 +440,7 @@ def simpan_custom_provider(label, base_url, model, api_key=None):
                     lines.append(line if line.endswith("\n") else line + "\n")
     except FileNotFoundError:
         pass
-    for key in ("SIFO_CUSTOM_API_LABEL", "SIFO_CUSTOM_API_BASE_URL", "SIFO_CUSTOM_API_MODEL", "SIFO_CUSTOM_API_KEY"):
+    for key in ("SIFO_CUSTOM_API_LABEL", "SIFO_CUSTOM_API_BASE_URL", "SIFO_CUSTOM_API_MODEL", "SIFO_CUSTOM_API_MODELS", "SIFO_CUSTOM_API_KEY"):
         if key in existing and key not in seen:
             lines.append(f"{key}={existing[key]}\n")
     fd, temp_path = tempfile.mkstemp(prefix=".sifo-env-", dir=settings.BASE_DIR, text=True)
@@ -453,12 +458,15 @@ def simpan_custom_provider(label, base_url, model, api_key=None):
     os.environ["SIFO_CUSTOM_API_LABEL"] = label
     os.environ["SIFO_CUSTOM_API_BASE_URL"] = base_url
     os.environ["SIFO_CUSTOM_API_MODEL"] = model
+    if models is not None:
+        os.environ["SIFO_CUSTOM_API_MODELS"] = existing["SIFO_CUSTOM_API_MODELS"]
     if api_key:
         os.environ["SIFO_CUSTOM_API_KEY"] = api_key
     PROVIDERS["custom_openai"]["label"] = label
     PROVIDERS["custom_openai"]["base_url"] = base_url
-    PROVIDERS["custom_openai"]["models"] = [model]
-    return {"provider": "custom_openai", "model": model, "label": label, "base_url": base_url,
+    saved_models = _custom_models()
+    PROVIDERS["custom_openai"]["models"] = saved_models
+    return {"provider": "custom_openai", "model": model, "models": saved_models, "label": label, "base_url": base_url,
             "key_ada": bool(os.environ.get("SIFO_CUSTOM_API_KEY"))}
 
 
@@ -486,9 +494,24 @@ def uji_custom_provider():
         raise RuntimeError("Respons endpoint tidak valid atau bukan format OpenAI-compatible.") from exc
     return {"ok": True, "model": custom["model"], "label": custom["label"], "http_status": response.status_code}
 
+def _custom_models():
+    raw = os.environ.get("SIFO_CUSTOM_API_MODELS", "")
+    try:
+        values = json.loads(raw) if raw else []
+    except (TypeError, ValueError):
+        values = []
+    if not isinstance(values, list):
+        values = []
+    models = sorted({item.strip() for item in values if isinstance(item, str) and item.strip() and len(item.strip()) <= 200})
+    current = _custom_model()
+    if current and current not in models:
+        models.insert(0, current)
+    return models[:1000]
+
+
 def status_custom_provider():
     return {"label": os.environ.get("SIFO_CUSTOM_API_LABEL", "Custom OpenAI-Compatible"),
-            "base_url": _custom_base_url(), "model": _custom_model(),
+            "base_url": _custom_base_url(), "model": _custom_model(), "models": _custom_models(),
             "key_ada": bool(os.environ.get("SIFO_CUSTOM_API_KEY"))}
 
 def simpan_konfig(provider, model):
@@ -501,9 +524,9 @@ def simpan_konfig(provider, model):
     info = PROVIDERS[provider]
     if provider == "custom_openai":
         custom = status_custom_provider()
-        if not custom["base_url"] or not custom["model"] or model != custom["model"]:
-            raise RuntimeError("Konfigurasi Custom API belum lengkap. Simpan endpoint dan model terlebih dahulu.")
-        tersedia = [custom["model"]]
+        if not custom["base_url"]:
+            raise RuntimeError("Konfigurasi Custom API belum lengkap. Simpan endpoint terlebih dahulu.")
+        tersedia = custom["models"]
     elif provider == "litellm":
         # Use the configured local proxy aliases directly. Do not call /models:
         # some LiteLLM deployments disable model listing even though chat works.
@@ -577,7 +600,7 @@ def discover_provider_models(provider):
             return list(info.get("models", []))
         if provider == "custom_openai":
             custom = status_custom_provider()
-            return [custom["model"]] if custom["base_url"] and custom["model"] else []
+            return custom["models"] if custom["base_url"] else []
         if info["type"] == "openai":
             base_url = info.get("base_url", "").rstrip("/")
             if not base_url:
@@ -638,7 +661,7 @@ def daftar_provider():
         {
             "id": "custom_openai", "label": custom["label"],
             "type": "openai", "key_ada": custom["key_ada"],
-            "models": [custom["model"]] if custom["base_url"] and custom["model"] else [],
+            "models": custom["models"] if custom["base_url"] else [],
         },
     ]
     return providers
