@@ -38,7 +38,7 @@ jobs:
         with:
           node-version: 22
       - name: Install pinned frontend dependencies
-        run: npm install --prefix rebuild/frontend --no-audit --no-fund
+        run: npm ci --prefix rebuild/frontend --no-audit --no-fund
       - name: Build local offline frontend and Babylon.js 3D engine bundle
         run: npm run build --prefix rebuild/frontend
       - name: Verify static bundle
