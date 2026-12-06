@@ -506,7 +506,7 @@ esac
 # Execution
 echo ""
 step "02" "$M_DEPS" "$M_DEPS"
-$SUDO apt update && $SUDO apt install -y sudo iproute2 procps ca-certificates nodejs npm python3-venv python3-pip git curl wget espeak-ng mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd 7zip
+$SUDO apt update && $SUDO apt install -y sudo iproute2 procps ca-certificates nodejs npm python3-venv python3-pip git curl wget espeak-ng mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd 7zip socat
 
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
@@ -1180,6 +1180,33 @@ fi
 # The Bridge has its own target-based startup below and is not tied to whether
 # the socat unit happened to be active before the installer ran.
 restore_previously_active_optional_units
+
+# Install the dedicated socat unit from install.sh as well. Preserve any
+# existing non-SIFO unit; only create this known unit when it is absent.
+if ! $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
+  if command -v socat >/dev/null 2>&1; then
+    $SUDO tee /etc/systemd/system/hermes-lan-bridge.service >/dev/null <<'SIFOBRIDGE'
+[Unit]
+Description=SIFO Modified WebUI LAN Bridge (TCP 8888 to 8987)
+After=network.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/socat TCP-LISTEN:8888,bind=0.0.0.0,reuseaddr,fork TCP:127.0.0.1:8987
+Restart=on-failure
+RestartSec=2
+SuccessExitStatus=143
+
+[Install]
+WantedBy=multi-user.target
+SIFOBRIDGE
+    $SUDO systemctl daemon-reload
+    $SUDO systemctl enable hermes-lan-bridge.service
+    info "Unit socat LAN Bridge dibuat dan diaktifkan untuk port 8888 -> 8987." "socat LAN Bridge unit created and enabled for port 8888 -> 8987."
+  else
+    warning "socat belum terpasang; LAN Bridge tidak dapat dibuat." "socat is not installed; the LAN Bridge cannot be created."
+  fi
+fi
 
 # socat is exclusively the LAN forwarder for the modified SIFO WebUI:
 # LAN TCP/8888 -> 127.0.0.1:8987. Start it whenever that target is ready,
