@@ -318,6 +318,23 @@ def chat(request):
 
 @login_required(login_url="/accounts/login/")
 @require_GET
+def conversation_history(request, conversation_id):
+    try:
+        return JsonResponse({"messages": _get_store().history(str(request.user.pk), conversation_id)})
+    except LookupError as exc:
+        return _error(str(exc), 404)
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
+def conversation_delete(request, conversation_id):
+    if not _get_store().delete_conversation(str(request.user.pk), conversation_id):
+        return _error("Percakapan tidak ditemukan.", 404)
+    return JsonResponse({"ok": True})
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
 def conversations(request):
     return JsonResponse({"conversations": _get_store().list_conversations(str(request.user.pk))})
 
