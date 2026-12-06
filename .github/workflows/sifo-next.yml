@@ -36,7 +36,7 @@ jobs:
       - name: Validate rootful Podman Compose YAML
         run: |
           python -c 'import yaml; data=yaml.safe_load(open("rebuild/podman-compose.yml")); assert "sifo-next" in data["services"]'
-          yaml.safe_load(open(".github/workflows/sifo-next-assets.yml"))
+          python -c 'import yaml; yaml.safe_load(open(".github/workflows/sifo-next-assets.yml"))'
       - name: Check installer and helper shell syntax
         run: |
           bash -n rebuild/install.sh
