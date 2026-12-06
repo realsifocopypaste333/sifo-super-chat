@@ -882,3 +882,14 @@ than blindly forcing a 256 MiB Ultra dictionary on every machine. Raise
 \`SIFO_7Z_DICT\` and \`SIFO_7Z_THREADS\` only with sufficient memory and CPU
 headroom. Solid mode improves ratios for similar text files but can slow updates.
 7-Zip compresses storage bytes; it does not itself reduce LLM API tokens.
+
+To prepare the optional model intentionally, run
+\`bash tools/prepare-prompt-compressor.sh\`. After the model has been cached,
+set \`Environment=SIFO_PROMPT_COMPRESSION=llmlingua2\` in
+\`sudo systemctl edit sifo-super-chat\`, then run
+\`sudo systemctl daemon-reload && sudo systemctl restart sifo-super-chat\`.
+Remove that Environment override or set it to \`safe\` to return to the lightweight
+offline mode. The compressor is server-side and is applied before each provider
+adapter, so it covers Ollama, LiteLLM, OpenAI-compatible, Anthropic, and Gemini
+message flows without changing provider payload formats.
+
