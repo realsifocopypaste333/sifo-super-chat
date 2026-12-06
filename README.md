@@ -158,7 +158,7 @@ Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed 
 
 | Area | Capabilities |
 |------|--------------|
-| 💬 Chat | Multi-provider (Ollama, LiteLLM proxy, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, one custom OpenAI-compatible endpoint), in-page multi-turn context, automatic web search tool, self-learning to SQLite+Git |
+| 💬 Chat | Multi-provider (Ollama, LiteLLM proxy, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, multiple named Custom AI profiles (one active at a time)), in-page multi-turn context, automatic web search tool, self-learning to SQLite+Git |
 | 🤝 Debat AI | 2–N models debate in rounds, live progress, transcript → Git, synthesis → memory + Mind Map |
 | 🎧 Voice | Offline-capable STT/TTS when local model assets are installed; karaoke speech highlighting |
 | 🧩 Skills | 4 skill types (shell/python/prompt/pipeline), Git-versioned JSON files, run history in SQLite, example skills |
@@ -212,7 +212,7 @@ Ollama :11434                LiteLLM :4000 (optional)
 ## 5. Quick install (automatic) / Instalasi cepat (otomatis)
 
 ```bash
-git clone --branch ultimate-foundation --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
+git clone --branch master --single-branch https://github.com/realsifocopypaste333/sifo-super-chat.git sifo-super-chat
 cd sifo-super-chat
 sudo bash install.sh
 ```
@@ -299,7 +299,7 @@ litellm --config deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
 
 The current workspace has ten destinations in the sidebar:
 
-1. **Chat AI** — send text or one file with a request; conversation context is held in browser memory for the current page session. It is not a saved per-user conversation archive yet. Voice dictation uses the browser microphone and the configured STT service; answer playback can use karaoke TTS.
+1. **Chat AI** — send text or one file with a request; the current page keeps recent turn context in browser memory, while conversation sessions and messages are also persisted in SQLite per authenticated user. Voice dictation uses the browser microphone and the configured STT service; answer playback can use karaoke TTS.
 2. **Overview** — shows knowledge counters, active provider and recent Git activity.
 3. **Mind Map** — currently presents a list of returned concepts and relation counts; a spatial interactive graph is not yet implemented in this page.
 4. **Debat Multi-AI** — choose at least two available models, set rounds, watch progress and open archived transcripts.
@@ -308,7 +308,7 @@ The current workspace has ten destinations in the sidebar:
 7. **Terminal** — staff-only command surface, governed by CLI_MODE; keep it restricted.
 8. **Ollama Model Center** — inspect, pull, choose and delete local Ollama models (privileged actions are staff-only).
 9. **Voice Studio** — check voice service status and generate/play TTS audio.
-10. **Pengaturan** — UI Customizer, one custom OpenAI-compatible endpoint (staff only) and Django Admin link.
+10. **Pengaturan** — UI Customizer, multiple saved Custom AI API profiles (staff only; one active provider at a time) and Django Admin link.
 
 The top bar language control selects **voice/dictation language (ID/EN)**, not interface translation. Use the UI Customizer for dark/light theme, accent color, density, sidebar layout and reduced motion. **Advanced Layout & Visibility** lets you hide/show individual buttons, input fields, panels, cards and navigation items, with search and a show-all action. **Layout Studio** adds drag-and-drop reordering of panels, corner resizing, per-page layout persistence, named layout presets (save/apply/delete), and page reset. Layouts and presets are stored locally in the current browser, not in the user account. Enable **Edit layout** in the UI Customizer to move panels; drag a panel's lower-right corner to resize it.
 
@@ -767,7 +767,7 @@ sudo bash uninstall.sh --yes --purge  # non-interaktif; backup penuh lalu hapus 
 ---
 ## 20. Menambahkan AI API lain dari Web UI
 
-Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). Hanya **satu endpoint custom aktif** yang dapat dikonfigurasi saat ini; katalog multi-endpoint, pengeditan/hapus banyak koneksi, dan fallback lintas custom provider belum tersedia. SIFO mendukung endpoint **OpenAI Chat Completions-compatible**, sehingga dapat dipakai dengan layanan seperti vLLM, LM Studio, llama.cpp server, LocalAI, gateway internal, dan layanan hosted yang menyediakan format API tersebut.
+Buka **Pengaturan → Hubungkan AI API lain** (khusus administrator). Manager Custom AI dapat menyimpan beberapa profil endpoint (maksimum 100) dan mengaktifkan satu profil pada satu waktu. Profil dapat ditambahkan, diaktifkan, dan dihapus; edit inline dan failover otomatis lintas profil belum tersedia. SIFO mendukung endpoint **OpenAI Chat Completions-compatible**, sehingga dapat dipakai dengan layanan seperti vLLM, LM Studio, llama.cpp server, LocalAI, gateway internal, dan layanan hosted yang menyediakan format API tersebut.
 
 1. Isi nama layanan untuk label di UI.
 2. Masukkan Base URL, misalnya `https://api.example.com/v1` atau `http://127.0.0.1:1234/v1`.
