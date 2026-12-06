@@ -346,3 +346,101 @@
   flex:0 0 auto!important;
   justify-content:flex-end!important;
 }
+
+
+/* Premium SIFO identity: emblem + crisp wordmark, retaining header layout. */
+.app-shell .topbar .brand{
+  width:auto!important;
+  max-width:none!important;
+  min-width:0!important;
+  flex:0 0 auto!important;
+  gap:10px!important;
+  overflow:visible!important;
+  align-items:center!important;
+}
+.app-shell .topbar .brand-logo{
+  position:relative!important;
+  isolation:isolate!important;
+  display:grid!important;
+  place-items:center!important;
+  width:40px!important;
+  height:40px!important;
+  flex:0 0 40px!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+  clip-path:polygon(18% 0,82% 0,100% 18%,100% 82%,82% 100%,18% 100%,0 82%,0 18%)!important;
+  border:1px solid transparent!important;
+  border-radius:0!important;
+  color:#edfdff!important;
+  background:
+    linear-gradient(145deg,#123c52 0%,#0a1729 58%,#251a3d 100%) padding-box,
+    linear-gradient(135deg,#8afaff 0%,#12b9e8 48%,#c28aff 100%) border-box!important;
+  box-shadow:0 0 0 2px rgba(0,220,255,.08),0 0 22px rgba(0,210,255,.28),inset 0 0 16px rgba(0,220,255,.18)!important;
+  font:800 25px/1 Rajdhani,system-ui!important;
+  text-shadow:0 0 10px rgba(95,240,255,.9),0 2px 0 rgba(0,0,0,.55)!important;
+  transform:none!important;
+}
+.app-shell .topbar .brand-logo::before{
+  content:""!important;
+  position:absolute!important;
+  inset:4px!important;
+  border:1px solid rgba(139,247,255,.34)!important;
+  clip-path:polygon(18% 0,82% 0,100% 18%,100% 82%,82% 100%,18% 100%,0 82%,0 18%)!important;
+  pointer-events:none!important;
+}
+.app-shell .topbar .brand-logo::after{
+  content:""!important;
+  position:absolute!important;
+  top:7px!important;
+  right:8px!important;
+  width:4px!important;
+  height:4px!important;
+  border-radius:50%!important;
+  background:#d8ffff!important;
+  box-shadow:0 0 8px 2px rgba(106,245,255,.8)!important;
+  pointer-events:none!important;
+}
+.app-shell .topbar .brand-wordmark{
+  display:grid!important;
+  grid-template-columns:auto!important;
+  align-content:center!important;
+  justify-items:start!important;
+  gap:3px!important;
+  min-width:0!important;
+  flex:0 0 auto!important;
+  overflow:visible!important;
+}
+.app-shell .topbar .brand-wordmark strong{
+  display:block!important;
+  margin:0!important;
+  padding:0!important;
+  white-space:nowrap!important;
+  font:900 22px/.88 Rajdhani,system-ui,sans-serif!important;
+  letter-spacing:2.2px!important;
+  color:#eafaff!important;
+  background:linear-gradient(100deg,#ffffff 0%,#a7f2ff 42%,#72cfff 72%,#e3c4ff 100%)!important;
+  -webkit-background-clip:text!important;
+  background-clip:text!important;
+  -webkit-text-fill-color:transparent!important;
+  filter:drop-shadow(0 0 8px rgba(0,202,255,.26))!important;
+}
+.app-shell .topbar .brand-wordmark::after{
+  content:"SUPER CHAT"!important;
+  display:block!important;
+  color:rgba(139,203,226,.78)!important;
+  font:700 7px/1 Rajdhani,system-ui,sans-serif!important;
+  letter-spacing:2.6px!important;
+  white-space:nowrap!important;
+}
+@media(max-width:720px){
+  .app-shell .topbar .brand{gap:7px!important}
+  .app-shell .topbar .brand-logo{width:32px!important;height:32px!important;flex-basis:32px!important;font-size:20px!important}
+  .app-shell .topbar .brand-wordmark strong{font-size:17px!important;letter-spacing:1.5px!important}
+  .app-shell .topbar .brand-wordmark::after{font-size:6px!important;letter-spacing:2px!important}
+}
+@media(max-width:380px){
+  .app-shell .topbar .brand{gap:5px!important}
+  .app-shell .topbar .brand-logo{width:28px!important;height:28px!important;flex-basis:28px!important;font-size:18px!important}
+  .app-shell .topbar .brand-wordmark strong{font-size:15px!important;letter-spacing:1px!important}
+  .app-shell .topbar .brand-wordmark::after{display:none!important}
+}
