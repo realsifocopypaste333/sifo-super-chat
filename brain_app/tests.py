@@ -31,7 +31,7 @@ class TtsKaraokeEngineTests(SimpleTestCase):
         return output.getvalue()
 
     def test_engine_status_marks_only_installed_engines_available(self):
-        profiles = [{"id": "id", "available": True}]
+        profiles = [{"id": "id", "label": "Bahasa Indonesia · Piper", "language": "id", "path": "id_ID-news_tts-medium.onnx", "available": True}]
         with patch("importlib.util.find_spec", return_value=object()), \
              patch("brain_app.media.daftar_voice_espeak_ng", return_value=[{"id": "id", "label": "Indonesian", "language": "id", "available": True}]), \
              patch("brain_app.media.shutil.which", side_effect=lambda name: "/usr/bin/espeak-ng" if name == "espeak-ng" else None):
@@ -44,7 +44,7 @@ class TtsKaraokeEngineTests(SimpleTestCase):
         self.assertEqual([item["id"] for item in engines[1]["models"]], ["id"])
 
     def test_engine_status_disables_espeak_when_system_binary_is_missing(self):
-        profiles = [{"id": "id", "available": True}]
+        profiles = [{"id": "id", "label": "Bahasa Indonesia · Piper", "language": "id", "path": "id_ID-news_tts-medium.onnx", "available": True}]
         with patch("importlib.util.find_spec", return_value=object()), \
              patch("brain_app.media.shutil.which", return_value=None):
             engines = media_engine.daftar_tts_engines(profiles)
