@@ -1,17 +1,20 @@
-import {
-  ArcRotateCamera,
-  Color3,
-  Color4,
-  Engine,
-  GlowLayer,
-  HemisphericLight,
-  DirectionalLight,
-  MeshBuilder,
-  Scene,
-  StandardMaterial,
-  TransformNode,
-  Vector3
-} from "@babylonjs/core";
+import { ArcRotateCamera } from "@babylonjs/core/Cameras/arcRotateCamera.js";
+import { Engine } from "@babylonjs/core/Engines/engine.js";
+import { GlowLayer } from "@babylonjs/core/Layers/glowLayer.js";
+import { HemisphericLight } from "@babylonjs/core/Lights/hemisphericLight.js";
+import { DirectionalLight } from "@babylonjs/core/Lights/directionalLight.js";
+import { Color3, Color4 } from "@babylonjs/core/Maths/math.color.js";
+import { Vector3 } from "@babylonjs/core/Maths/math.vector.js";
+import { MeshBuilder } from "@babylonjs/core/Meshes/meshBuilder.js";
+import { TransformNode } from "@babylonjs/core/Meshes/transformNode.js";
+import { StandardMaterial } from "@babylonjs/core/Materials/standardMaterial.js";
+import "@babylonjs/core/Meshes/Builders/groundBuilder.js";
+import "@babylonjs/core/Meshes/Builders/sphereBuilder.js";
+import "@babylonjs/core/Meshes/Builders/torusBuilder.js";
+import "@babylonjs/core/Meshes/Builders/torusKnotBuilder.js";
+import "@babylonjs/core/Meshes/Builders/polyhedronBuilder.js";
+import "@babylonjs/core/Meshes/Builders/boxBuilder.js";
+import "@babylonjs/core/Meshes/Builders/linesBuilder.js";
 
 /*
  * SIFO Babylon.js scene.
