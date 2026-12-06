@@ -83,6 +83,35 @@ class TtsKaraokeEngineTests(SimpleTestCase):
             media_engine.karaoke_wav("Halo dunia.", bahasa="id", engine="unknown")
 
 
+    def test_espeak_resolver_checks_installed_language_voice(self):
+        voice_list = Mock(returncode=0, stdout=b"Pty Language Age/Gender VoiceName File\n 5 id --/M Indonesian id\n")
+        with patch("brain_app.media.shutil.which", return_value="/usr/bin/espeak-ng"), \
+             patch("brain_app.media.subprocess.run", return_value=voice_list) as run:
+            executable, voice = media_engine._resolve_espeak_ng("id")
+
+        self.assertEqual(executable, "/usr/bin/espeak-ng")
+        self.assertEqual(voice, "id")
+        self.assertEqual(run.call_args.args[0], ["/usr/bin/espeak-ng", "--voices=id"])
+
+    def test_espeak_synthesis_reads_complete_temp_wav(self):
+        expected_audio = self._wav_bytes()
+
+        def fake_run(args, **kwargs):
+            Path(args[-1]).write_bytes(expected_audio)
+            return Mock(returncode=0, stderr=b"")
+
+        with patch("brain_app.media.subprocess.run", side_effect=fake_run) as run:
+            actual_audio = media_engine._sintesis_espeak_ng(
+                "/usr/bin/espeak-ng", "id", "Halo dunia."
+            )
+
+        self.assertEqual(actual_audio, expected_audio)
+        self.assertEqual(run.call_args.args[0][:4], [
+            "/usr/bin/espeak-ng", "-v", "id", "--stdin"
+        ])
+        self.assertEqual(run.call_args.args[0][-2], "-w")
+
+
 class OllamaToolCompatibilityTests(SimpleTestCase):
     def test_retries_without_tools_when_model_template_rejects_tool_schema(self):
         from brain_app import providers
