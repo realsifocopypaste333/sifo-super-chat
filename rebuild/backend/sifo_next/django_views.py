@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import os
 import threading
+from functools import wraps
 from pathlib import Path
 
 from django.contrib.auth.decorators import login_required
@@ -366,6 +367,64 @@ def _body(request):
     except (UnicodeDecodeError, json.JSONDecodeError):
         return None
     return data if isinstance(data, dict) else None
+
+
+def _staff_required(view):
+    @wraps(view)
+    @login_required(login_url="/accounts/login/")
+    def wrapped(request, *args, **kwargs):
+        if not (request.user.is_staff or request.user.is_superuser):
+            return _error("Pengelolaan provider hanya tersedia untuk administrator.", 403)
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def provider_profiles(request):
+    return JsonResponse({
+        "profiles": _get_provider_vault().list_public(),
+        "can_manage": bool(request.user.is_staff or request.user.is_superuser),
+    })
+
+
+@_staff_required
+@require_POST
+def provider_profile_save(request):
+    data = _body(request)
+    if data is None:
+        return _error("Body JSON tidak valid.")
+    try:
+        profile = _get_provider_vault().save(
+            data.get("provider_id"), data.get("label", ""), data.get("protocol", "auto"),
+            data.get("base_url"), data.get("api_key", ""), data.get("timeout", 30),
+            data.get("enabled", True),
+        )
+        return JsonResponse({"ok": True, "profile": profile}, status=201)
+    except (ValueError, TypeError) as exc:
+        return _error(str(exc))
+
+
+@_staff_required
+@require_POST
+def provider_profile_test(request, provider_id):
+    try:
+        config = _get_provider_vault().get_config(provider_id)
+        models = ProviderRouter([config]).list_models(provider_id)
+        return JsonResponse({"ok": True, "provider_id": provider_id, "models": models,
+                             "model_count": len(models)})
+    except LookupError as exc:
+        return _error(str(exc), 404)
+    except (ValueError, RuntimeError) as exc:
+        return _error(str(exc), 502)
+
+
+@_staff_required
+@require_POST
+def provider_profile_delete(request, provider_id):
+    if not _get_provider_vault().delete(provider_id):
+        return _error("Provider profile tidak ditemukan.", 404)
+    return JsonResponse({"ok": True, "deleted": provider_id})
 
 
 @login_required(login_url="/accounts/login/")
