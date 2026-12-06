@@ -225,7 +225,7 @@ async function setScene3d(enabled){
  state.enable3d=Boolean(enabled);
  localStorage.setItem("sifo-next-3d",state.enable3d?"on":"off");
  if(!state.enable3d){state.sceneDispose?.();state.sceneDispose=null;const canvas=$("#sifo-babylon-bg");if(canvas)canvas.hidden=true;return;}
- try{const module=await import("./scene3d.js");state.sceneDispose=module.initScene();}
+ try{const module=await import("./scene3d.js");if(!state.enable3d)return;state.sceneDispose=module.initScene();}
  catch(error){console.warn("[SIFO 3D] Babylon scene unavailable:",error);notify("Scene 3D tidak tersedia; workspace tetap berfungsi.","error");}
 }
 function start(){bindDelegated();render();setScene3d(state.enable3d);loadPage("chat");}
