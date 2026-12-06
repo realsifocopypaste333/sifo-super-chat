@@ -125,7 +125,9 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_lan_access_is_automatic_and_dhcp_ip_is_not_required(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('WEB_BIND_HOST="0.0.0.0"', source)
-        self.assertIn('--bind "$WEB_BIND_HOST:7779"', source)
+        server = (ROOT / "frontend/server.mjs").read_text(encoding="utf-8")
+        self.assertIn('const bindHost = process.env.WEB_BIND_HOST || "0.0.0.0"', server)
+        self.assertIn("app.listen(publicPort, bindHost", server)
         self.assertIn("No static server IP is required", source)
         self.assertNotIn("read -r -p \"IP/hostname LAN", source)
         self.assertIn("DJANGO_ALLOWED_HOSTS=*", source)
@@ -133,7 +135,8 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_django_restricts_wildcard_hosts_to_private_lan(self):
         settings = (ROOT / "core_project/settings.py").read_text(encoding="utf-8")
         middleware = (ROOT / "core_project/middleware.py").read_text(encoding="utf-8")
-        self.assertIn('ALLOWED_HOSTS = ["*"]', settings)
+        self.assertIn('ALLOWED_HOSTS = _allowed_hosts or ["*"]', settings)
+        self.assertIn('os.environ.get("DJANGO_ALLOWED_HOSTS", "*")', settings)
         self.assertIn("core_project.middleware.LanHostValidationMiddleware", settings)
         self.assertIn("address.is_loopback or address.is_private", middleware)
         self.assertIn('".local", ".lan", ".home", ".home.arpa"', middleware)
@@ -234,7 +237,8 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_system_tool_uses_final_priority_vulkan_dropin_and_repairs_disabled_vulkan(self):
         source = (ROOT / "sistem_tool.py").read_text(encoding="utf-8")
         self.assertIn("zzzzzzzz-sifo-vulkan.conf", source)
-        self.assertIn('env_lama.get("OLLAMA_VULKAN") != "1"', source)
+        self.assertIn("vulkan_dinonaktifkan = any(", source)
+        self.assertIn("_parse_env_lines", source)
         self.assertIn("_isi_override(profil)", source)
 
     def test_every_ollama_profile_enforces_the_same_vulkan_service_config(self):
