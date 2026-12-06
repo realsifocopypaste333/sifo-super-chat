@@ -24,7 +24,7 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
-from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
+from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
 from . import skills as skill_engine
 from . import media as media_engine
@@ -356,6 +356,30 @@ def api_provider_auto_configure(request):
     except RuntimeError as exc:
         return _bad(str(exc), status=502)
     return JsonResponse({"status": "ok", **result})
+
+
+@_staff_api_required
+@_authenticated_api_required
+@require_POST
+def api_provider_openrouter_models(request):
+    """Return all OpenRouter models with free/paid metadata; API key is never returned."""
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        models = discover_openrouter_models(data.get("api_key", ""))
+    except ValueError as exc:
+        return _bad(str(exc))
+    except RuntimeError as exc:
+        return _bad(str(exc), status=502)
+    return JsonResponse({
+        "status": "ok",
+        "models": models,
+        "total": len(models),
+        "free_total": sum(1 for model in models if model["free"]),
+        "paid_total": sum(1 for model in models if not model["free"]),
+        "source": "OpenRouter /api/v1/models",
+    })
 
 
 @_staff_api_required
