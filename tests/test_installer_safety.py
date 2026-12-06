@@ -1,6 +1,7 @@
 from pathlib import Path
 import json
 import tempfile
+import subprocess
 import unittest
 from unittest.mock import patch
 
@@ -284,6 +285,22 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("CPU mode is forbidden", source)
         self.assertNotIn("ollama.com/install.sh", source)
 
+
+
+    def test_transient_sqlite_wal_shm_files_are_not_tracked(self):
+        result = subprocess.run(
+            ["git", "ls-files"], cwd=ROOT, text=True, capture_output=True, check=True
+        )
+        tracked = result.stdout.splitlines()
+        transient = [
+            path for path in tracked
+            if path.startswith("vaults/core-brain/.brain.sqlite3.")
+            and path.endswith(("-wal", "-shm"))
+        ]
+        self.assertEqual(transient, [])
+        ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
+        self.assertIn("vaults/core-brain/.brain.sqlite3.*-wal", ignore)
+        self.assertIn("vaults/core-brain/.brain.sqlite3.*-shm", ignore)
 
 
 class SystemToolSecurityTests(unittest.TestCase):
