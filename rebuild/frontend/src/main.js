@@ -196,7 +196,7 @@ function bind(){
  $("#collab-reset")?.addEventListener("click",async()=>{
   if(state.collabId){
    try{
-    const current=state.collabStatus||await api("/collaborator/"+state.collabId+"/");
+    const current=await api("/collaborator/"+state.collabId+"/");
     if(["queued","running","paused","interrupted"].includes(current.status))await post("/collaborator/"+state.collabId+"/stop/",{});
    }catch(error){notify(error.message,"error");return;}
   }
