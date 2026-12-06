@@ -496,3 +496,48 @@
     margin-left:20px!important;
   }
 }
+
+
+/* Extra-clear menu-to-brand spacing for high browser zoom levels. */
+.app-shell .topbar{
+  column-gap:12px!important;
+}
+.app-shell .topbar .hamburger{
+  flex:0 0 40px!important;
+  width:40px!important;
+  min-width:40px!important;
+  margin:0 8px 0 0!important;
+}
+.app-shell .topbar .brand{
+  flex:0 0 auto!important;
+  min-width:max-content!important;
+  margin-left:24px!important;
+  margin-inline-start:24px!important;
+}
+@media(max-width:720px){
+  .app-shell .topbar{
+    column-gap:9px!important;
+  }
+  .app-shell .topbar .hamburger{
+    flex-basis:40px!important;
+    width:40px!important;
+    min-width:40px!important;
+    margin-right:8px!important;
+  }
+  .app-shell .topbar .brand{
+    margin-left:38px!important;
+    margin-inline-start:38px!important;
+  }
+}
+@media(max-width:380px){
+  .app-shell .topbar .hamburger{
+    flex-basis:38px!important;
+    width:38px!important;
+    min-width:38px!important;
+    margin-right:6px!important;
+  }
+  .app-shell .topbar .brand{
+    margin-left:32px!important;
+    margin-inline-start:32px!important;
+  }
+}
