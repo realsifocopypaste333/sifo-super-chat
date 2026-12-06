@@ -47,6 +47,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"content": [{"type": "text", "text": "anthropic response"}]})
         elif self.path == "/gemini/v1beta/models/gemini-test:generateContent":
             self._send(200, {"candidates": [{"content": {"parts": [{"text": "gemini response"}]}}]})
+        elif self.path == "/gemini/v1beta/models/gemini%2Ftest:generateContent":
+            self._send(200, {"candidates": [{"content": {"parts": [{"text": "encoded model response"}]}}]})
         elif self.path == "/v1/fail":
             self._send(401, {"error": "secret-response-body-must-not-leak"})
         else:
@@ -100,6 +102,11 @@ class ProviderTests(unittest.TestCase):
         self.assertEqual(adapter.list_models()[0]["id"], "gemini-test")
         self.assertEqual(adapter.chat("gemini-test", [{"role": "user", "content": "hi"}]),
                          "gemini response")
+
+    def test_gemini_model_identifier_cannot_change_url_path(self):
+        adapter = GeminiAdapter(ProviderConfig("gemini", self.base + "/gemini/v1beta", "key"))
+        result = adapter.chat("gemini/test", [{"role": "user", "content": "hi"}])
+        self.assertEqual(result, "encoded model response")
 
     def test_provider_client_does_not_follow_redirects(self):
         from sifo_next.providers import _request_json
