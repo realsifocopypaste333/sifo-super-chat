@@ -56,9 +56,65 @@ webui_dir() {
   return 1
 }
 opencode_pid() {
-  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
+  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p="" command_line=""
   [[ -r "$pfile" ]] && p="$(cat "$pfile" 2>/dev/null || true)"
-  [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null
+  [[ "$p" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$p" 2>/dev/null || return 1
+  command_line="$(ps -p "$p" -o args= 2>/dev/null || true)"
+  [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]
+}
+
+start_opencode_web() {
+  local binary state_dir pid_file log_file pid="" attempt=0
+  if ! user_has_command opencode; then
+    say "SKIP: OpenCode CLI belum terpasang; OpenCode Web tidak dapat dimulai."
+    return 0
+  fi
+  if opencode_pid; then
+    say "KEEP: OpenCode Web sudah berjalan (PID terkelola SIFO)."
+    return 0
+  fi
+  if port_open "$OPENCODE_PORT"; then
+    say "KEEP: port OpenCode $OPENCODE_PORT sudah dipakai proses lain; tidak disentuh."
+    return 0
+  fi
+
+  binary="$(user_command_path opencode)"
+  state_dir="$USER_HOME/.local/state/sifo"
+  pid_file="$state_dir/opencode-web.pid"
+  log_file="$state_dir/opencode-web.log"
+  run_as_user mkdir -p "$state_dir"
+  say "START: OpenCode Web localhost pada port $OPENCODE_PORT."
+  if ! run_as_user bash -c '
+    umask 077
+    nohup "$1" serve --hostname 127.0.0.1 --port "$2" >"$3" 2>&1 </dev/null &
+    printf "%s\\n" "$!" > "$4"
+    chmod 600 "$3" "$4"
+  ' _ "$binary" "$OPENCODE_PORT" "$log_file" "$pid_file"; then
+    say "ERROR: OpenCode Web gagal diluncurkan."
+    return 1
+  fi
+
+  pid="$(run_as_user cat "$pid_file" 2>/dev/null || true)"
+  for ((attempt=0; attempt<40; attempt++)); do
+    if port_open "$OPENCODE_PORT" && opencode_pid; then
+      say "OK: OpenCode Web aktif di http://127.0.0.1:$OPENCODE_PORT (PID $pid)."
+      say "INFO: log OpenCode Web: $log_file"
+      return 0
+    fi
+    sleep 0.5
+  done
+
+  if [[ "$pid" =~ ^[0-9]+$ ]] && run_as_user kill -0 "$pid" 2>/dev/null; then
+    local command_line
+    command_line="$(run_as_user ps -p "$pid" -o args= 2>/dev/null || true)"
+    if [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]; then
+      run_as_user kill "$pid" 2>/dev/null || true
+    fi
+  fi
+  run_as_user rm -f "$pid_file" 2>/dev/null || true
+  say "ERROR: OpenCode Web tidak merespons pada port $OPENCODE_PORT. Periksa log: $log_file"
+  return 1
 }
 
 sifo_root() {
@@ -177,8 +233,9 @@ cmd_start() {
   fi
 
   start_unit_if_present system hermes-lan-bridge.service
-  # OpenCode is optional; general ecosystem startup must not launch it.
-  say "SKIP: OpenCode Web tidak dijalankan otomatis. Gunakan perintah khusus jika ingin menjalankannya."
+  # OpenCode uses the upstream foreground server command so SIFO can track the
+  # exact PID, stop it safely, and keep its listener restricted to localhost.
+  start_opencode_web
 }
 
 cmd_stop() {
@@ -194,10 +251,24 @@ cmd_stop() {
   fi
   has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
   if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true; fi
-  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
+  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p="" command_line=""
   if [[ -r "$pfile" ]]; then
     p="$(cat "$pfile" 2>/dev/null || true)"
-    if [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2>/dev/null; then kill "$p"; fi
+    if [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2>/dev/null; then
+      command_line="$(ps -p "$p" -o args= 2>/dev/null || true)"
+      if [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]; then
+        kill "$p" 2>/dev/null || true
+        local n=0
+        while kill -0 "$p" 2>/dev/null && [ "$n" -lt 30 ]; do sleep 0.2; n=$((n+1)); done
+        if kill -0 "$p" 2>/dev/null; then
+          command_line="$(ps -p "$p" -o args= 2>/dev/null || true)"
+          [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]] && kill -9 "$p" 2>/dev/null || true
+        fi
+        say "STOP: OpenCode Web (PID $p)."
+      else
+        say "SKIP: PID OpenCode stale/tidak cocok; proses tidak disentuh."
+      fi
+    fi
     rm -f "$pfile"
   fi
   say "Selesai. Ollama sengaja dibiarkan berjalan; proses lain di luar unit/PID terkelola tidak disentuh."
