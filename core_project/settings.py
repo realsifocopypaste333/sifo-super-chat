@@ -76,7 +76,11 @@ SECRET_KEY = _persistent_secret_key()
 DEBUG = os.environ.get("DJANGO_DEBUG", "0").lower() in {"1", "true", "yes", "on"}
 # DHCP changes the server's LAN IP; the middleware below validates that wildcard
 # host matching is limited to localhost/private LAN IPs and local hostnames.
-ALLOWED_HOSTS = ["*"]
+_allowed_hosts = [
+    host.strip() for host in os.environ.get("DJANGO_ALLOWED_HOSTS", "*").split(",")
+    if host.strip()
+]
+ALLOWED_HOSTS = _allowed_hosts or ["*"]
 
 CSRF_TRUSTED_ORIGINS = [
     origin.strip() for origin in os.environ.get("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",")
