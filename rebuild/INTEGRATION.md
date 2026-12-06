@@ -63,6 +63,18 @@ The browser receives provider IDs and model catalogs, never API keys. Provider I
 - System Center exposes read-only host diagnostics. It does not execute arbitrary terminal commands.
 - Provider secrets are environment-only; no in-browser secret editor is exposed.
 
+## Offline voice configuration
+
+Voice engines are optional and are not downloaded by SIFO Next.
+
+- `SIFO_PIPER_EXECUTABLE`: optional absolute path to the Piper executable (or ensure `piper` is on PATH).
+- `SIFO_PIPER_MODEL`: absolute path to a local Piper `.onnx` model; its adjacent configuration JSON must also be available to Piper.
+- `SIFO_WHISPER_MODEL`: absolute path to a local Faster-Whisper model directory.
+- `SIFO_WHISPER_DEVICE`: defaults to `cpu`; use another supported Faster-Whisper device only when its runtime is installed.
+- `SIFO_WHISPER_COMPUTE_TYPE`: defaults to `int8` on CPU and `float16` otherwise.
+
+The Faster-Whisper Python package must be installed in the application environment separately. The provided Debian installer installs the core web runtime only. In Podman, the package and model directory must be included in a separately built image or mounted read-only; the default image intentionally does not download large speech dependencies or model weights.
+
 ## Data migration policy
 
 Legacy inventory and backup are read-only/non-destructive. Run the inventory and create a verified backup before any import. There is no automatic importer and no old record is deleted or rewritten. Record ownership mapping, idempotent import, checksums, and rollback rehearsal must be approved and tested before enabling migration.
