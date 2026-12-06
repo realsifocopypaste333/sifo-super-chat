@@ -23,8 +23,11 @@ The native installer detects common Linux package managers automatically:
 - openSUSE: `zypper`
 - Arch Linux and derivatives: `pacman`
 - Alpine Linux: `apk`
+- Void Linux: `xbps-install`
+- Gentoo: `emerge`
+- Solus: `eopkg`
 
-Requirements: Python 3, Node.js 18 or newer, rsync, util-linux (`runuser`), and a supported package manager. The installer creates a private Python virtual environment and installs the Python requirements there; it does not depend on distro-specific Django/Gunicorn package names. On systemd systems it installs and enables a systemd unit. On OpenRC it registers an OpenRC service. Other init systems use the portable `sifo-next` service controller; enable it at boot using the mechanism provided by that distribution.
+Requirements: Python 3, Node.js 18 or newer, rsync, util-linux (`runuser`), and one of the nine supported package managers. NixOS and distributions without these package managers need their runtime dependencies installed through their native declarative/package workflow before using the application service. This installer does not pretend that one shell script can safely mutate every immutable or declarative Linux system. The installer creates a private Python virtual environment and installs the Python requirements there; it does not depend on distro-specific Django/Gunicorn package names. On systemd systems it installs and enables a systemd unit. On OpenRC it registers an OpenRC service. Other init systems use the portable `sifo-next` service controller; enable it at boot using the mechanism provided by that distribution.
 
 The installer copies only `rebuild/` to `/opt/sifo-next` and stores state under `/var/lib/sifo-next`. It does not alter the legacy application or data. Frontend and Babylon assets are local; first-time Python package installation requires access to the configured Python package index.
 
