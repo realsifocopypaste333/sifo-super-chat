@@ -593,17 +593,21 @@ def pulihkan_sqlite_dari_git_snapshot(snapshot_path=None):
         snapshot = compressed if compressed.is_file() else legacy
     else:
         snapshot = Path(snapshot_path).resolve()
-    if not snapshot.is_file():
+    if not snapshot.is_file() and snapshot.suffix.lower() != ".7z":
         raise FileNotFoundError(f"Snapshot Git tidak ditemukan: {snapshot}")
 
     manifest_path = snapshot.parent / "snapshot-manifest.json"
     manifest = {}
+    manifest_valid = not manifest_path.is_file()
     if manifest_path.is_file():
         try:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError) as exc:
-            raise RuntimeError(f"Manifest snapshot tidak valid: {exc}") from exc
+            manifest_valid = isinstance(manifest, dict)
+        except (OSError, json.JSONDecodeError):
+            manifest = {}
+            manifest_valid = False
     metadata = manifest.get("snapshot", {}) if isinstance(manifest, dict) else {}
+    snapshot_display = str(snapshot)
 
     temp_context = tempfile.TemporaryDirectory(prefix="sifo-restore-")
     try:
@@ -613,15 +617,36 @@ def pulihkan_sqlite_dari_git_snapshot(snapshot_path=None):
             seven_zip = shutil.which("7zz") or shutil.which("7z")
             if not seven_zip:
                 raise RuntimeError("7-Zip tidak tersedia; pasang dengan: sudo apt install 7zip")
+
+            def archive_is_valid(candidate, expected):
+                if not candidate.is_file():
+                    return False
+                if expected and _sha256_file_for_restore(candidate) != expected:
+                    return False
+                tested_candidate = subprocess.run(
+                    [seven_zip, "t", str(candidate)], text=True,
+                    capture_output=True, timeout=600,
+                )
+                return tested_candidate.returncode == 0
+
             expected_archive_hash = metadata.get("sha256")
-            if expected_archive_hash and _sha256_file_for_restore(snapshot) != expected_archive_hash:
-                raise RuntimeError("SHA-256 arsip 7z tidak cocok; restore dibatalkan.")
-            tested = subprocess.run(
-                [seven_zip, "t", str(snapshot)], text=True, capture_output=True, timeout=600
-            )
-            if tested.returncode:
-                detail = (tested.stderr or tested.stdout or "archive test failed").strip()
-                raise RuntimeError(f"Arsip snapshot 7z rusak: {detail}")
+            if not manifest_valid or not archive_is_valid(snapshot, expected_archive_hash):
+                recovered = _restore_snapshot_archive_from_git(
+                    snapshot.parent, snapshot.name, Path(temp_context.name)
+                )
+                if recovered is None:
+                    raise RuntimeError(
+                        "Snapshot 7z lokal hilang/rusak dan blob pemulihan tidak ditemukan di Git."
+                    )
+                snapshot, manifest, git_commit = recovered
+                metadata = manifest.get("snapshot", {}) if isinstance(manifest, dict) else {}
+                expected_archive_hash = metadata.get("sha256")
+                if not archive_is_valid(snapshot, expected_archive_hash):
+                    raise RuntimeError(
+                        f"Snapshot 7z dari Git commit {git_commit[:12]} gagal verifikasi."
+                    )
+                snapshot_display = f"Git commit {git_commit[:12]}:{snapshot.name}"
+
             extract_dir = Path(temp_context.name)
             extracted = subprocess.run(
                 [seven_zip, "x", "-y", f"-o{extract_dir}", str(snapshot), "brain.sqlite3"],
@@ -709,13 +734,42 @@ def pulihkan_sqlite_dari_git_snapshot(snapshot_path=None):
             raise
         return {
             "ok": True,
-            "snapshot": str(snapshot),
+            "snapshot": snapshot_display,
             "snapshot_format": metadata.get("format", "legacy-sqlite"),
             "integrity_check": "ok",
             "pre_restore_backup": str(backup_path) if backup_path.exists() else None,
         }
     finally:
         temp_context.cleanup()
+
+
+
+def _restore_snapshot_archive_from_git(repo_path, archive_name, destination_dir):
+    """Recover the latest committed 7z snapshot and matching manifest from Git."""
+    log = subprocess.run(
+        ["git", "-C", str(repo_path), "log", "-1", "--format=%H", "--", archive_name],
+        text=True, capture_output=True, timeout=120,
+    )
+    commit = log.stdout.strip()
+    if log.returncode or not commit:
+        return None
+    blob = subprocess.run(
+        ["git", "-C", str(repo_path), "show", f"{commit}:{archive_name}"],
+        capture_output=True, timeout=120,
+    )
+    if blob.returncode or not blob.stdout:
+        return None
+    archive_path = destination_dir / archive_name
+    archive_path.write_bytes(blob.stdout)
+    manifest_blob = subprocess.run(
+        ["git", "-C", str(repo_path), "show", f"{commit}:snapshot-manifest.json"],
+        capture_output=True, timeout=120,
+    )
+    try:
+        manifest = json.loads(manifest_blob.stdout.decode("utf-8")) if manifest_blob.returncode == 0 else {}
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        manifest = {}
+    return archive_path, manifest, commit
 
 
 def _sha256_file_for_restore(path):
