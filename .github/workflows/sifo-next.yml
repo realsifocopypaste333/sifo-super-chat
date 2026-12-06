@@ -24,10 +24,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Install Django for API contract tests
         run: python -m pip install "Django>=4.2,<7" PyYAML
       - name: Compile isolated backend
         run: python -m compileall -q rebuild/backend/sifo_next rebuild/backend/sifo_next_project
+      - name: Check Node.js gateway syntax
+        run: node --check rebuild/node/server.mjs
       - name: Validate rootful Podman Compose YAML
         run: |
           python -c 'import yaml; data=yaml.safe_load(open("rebuild/podman-compose.yml")); assert "sifo-next" in data["services"]'
@@ -56,11 +61,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Build frontend without network or package manager
-        run: sh rebuild/frontend/build.sh
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install pinned local frontend dependencies
+        run: npm install --prefix rebuild/frontend --no-audit --no-fund
+      - name: Build standalone frontend with bundled Babylon.js
+        run: npm run build --prefix rebuild/frontend
       - name: Verify local assets only
         run: |
           test -s rebuild/frontend/dist/index.html
-          test -s rebuild/frontend/dist/assets/main.js
-          test -s rebuild/frontend/dist/assets/style.css
-          ! grep -E 'https?://' rebuild/frontend/dist/index.html
+          test -n "$(find rebuild/frontend/dist/assets -type f -name '*.js' -print -quit)"
+          test -n "$(find rebuild/frontend/dist/assets -type f -name '*.css' -print -quit)"
+          ! grep -Eqi 'https?://' rebuild/frontend/dist/index.html
+          test "$(du -sb rebuild/frontend/dist | cut -f1)" -lt 12000000
