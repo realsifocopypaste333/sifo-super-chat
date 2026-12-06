@@ -10,11 +10,13 @@ Status definitions:
 |---|---|---|
 | Core configuration | provider URL/ID validation and environment parsing tests | TESTED |
 | Provider adapters | mock HTTP tests for Ollama, OpenAI-compatible, Anthropic, Gemini; safe error handling | TESTED |
+| Provider Hub UI | server-side environment profiles work; encrypted browser-managed profile CRUD remains to be implemented | NOT STARTED |
+| UI language and fonts | Indonesian/English selector and offline font catalogue/preferences remain to be implemented | NOT STARTED |
 | Chat persistence | SQLite round-trip, owner isolation, delete, API contract tests | TESTED |
 | AI Collaborator | sequential rounds, unanimous vote, moderator fallback, interrupted-session recovery tests; explicit pause/resume/stop race tests and real provider integration still needed | IN PROGRESS |
 | Django/API adapter | authenticated view contract tests for chat, providers, and Knowledge Base; full browser/session integration pending | IN PROGRESS |
 | Node.js + Babylon frontend | Node gateway, local Babylon 8 bundle, responsive fallback, offline CI build and authenticated gateway smoke test; browser E2E and GPU performance on target hardware pending | IN PROGRESS |
-| Model Matrix | mocked Ollama list/VRAM probe tests; real pull/delete/show against local Ollama pending | IN PROGRESS |
+| Model Matrix | mock-server tests for list, pull progress, show, delete, identifier validation and VRAM probe; real local Ollama lifecycle test pending | IN PROGRESS |
 | Vulkan | host loader/device probe and truthful VRAM reporting; real RADV/ANV/NVIDIA runner proof pending | IN PROGRESS |
 | Knowledge Base | owner-scoped CRUD and FTS5/LIKE search tests; semantic/vector retrieval pending | IN PROGRESS |
 | Skills | prompt CRUD and selected-skill chat injection tests; arbitrary code execution intentionally disabled | IN PROGRESS |
