@@ -21,12 +21,15 @@ export async function initScene(canvas,prefs={}){
   if(!canvas)return()=>{};
   activeDispose?.();activeDispose=null;
   const reduced=window.matchMedia?.("(prefers-reduced-motion: reduce)").matches??false;
-  const lowPower=Boolean(reduced||window.innerWidth<760||(navigator.deviceMemory&&navigator.deviceMemory<=4));
+  // Firefox currently uses the conservative WebGL2 path for this decorative scene.
+  // Avoid experimental WebGPU device creation and keep its GPU workload deliberately small.
+  const isFirefox=/firefox/i.test(navigator.userAgent||"");
+  const lowPower=Boolean(isFirefox||reduced||window.innerWidth<760||(navigator.deviceMemory&&navigator.deviceMemory<=4));
   let device=null,app=null,disposed=false,resizeObserver=null;
   try{
     device=await pc.createGraphicsDevice(canvas,{
-      deviceTypes:[pc.DEVICETYPE_WEBGPU,pc.DEVICETYPE_WEBGL2],
-      antialias:!lowPower,alpha:true,depth:true,stencil:false,powerPreference:"high-performance"
+      deviceTypes:isFirefox?[pc.DEVICETYPE_WEBGL2]:[pc.DEVICETYPE_WEBGPU,pc.DEVICETYPE_WEBGL2],
+      antialias:!lowPower,alpha:true,depth:true,stencil:false,powerPreference:"low-power"
     });
     device.maxPixelRatio=Math.min(window.devicePixelRatio||1,lowPower?1:1.6);
     const options=new pc.AppOptions();
