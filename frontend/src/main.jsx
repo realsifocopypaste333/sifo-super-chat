@@ -34,15 +34,16 @@ function App() {
     if (!header) return;
 
     const startHeight = header.getBoundingClientRect().height;
+    const startY = event.clientY;
     const pointerId = event.pointerId;
-    dragRef.current = { pointerId, startY: event.clientY, startHeight };
+    dragRef.current = { pointerId, startY, startHeight };
 
     const onMove = (moveEvent) => {
       if (moveEvent.pointerId !== pointerId) return;
       moveEvent.preventDefault();
       const nextHeight = Math.max(
         MIN_HEADER,
-        Math.min(MAX_HEADER, Math.round(startHeight + moveEvent.clientY - event.clientY))
+        Math.min(MAX_HEADER, Math.round(startHeight + moveEvent.clientY - startY))
       );
       header.style.height = nextHeight + "px";
       header.style.setProperty("--live-header-height", nextHeight + "px");
