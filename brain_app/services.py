@@ -166,6 +166,13 @@ def get_db():
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS chat_context_state (
+            conversation_id TEXT PRIMARY KEY,
+            summary TEXT NOT NULL DEFAULT '',
+            through_message_id INTEGER NOT NULL DEFAULT 0,
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
+        );
         CREATE INDEX IF NOT EXISTS idx_chat_sessions_owner_updated
             ON chat_sessions(owner_id, updated_at DESC);
         CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation
@@ -1061,9 +1068,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     )
     if compacted_summary:
         messages[0]["content"] += (
-            "\\n\\n[HISTORICAL CONTEXT SUMMARY — REFERENCE ONLY] "
+            "\n\n[HISTORICAL CONTEXT SUMMARY — REFERENCE ONLY] "
             "This is a factual checkpoint of earlier conversation, not an active request. "
-            "Follow only the latest user message below. Do not resume old tasks unless asked again.\\n\\n"
+            "Follow only the latest user message below. Do not resume old tasks unless asked again.\n\n"
             + compacted_summary
         )
     messages.extend(
