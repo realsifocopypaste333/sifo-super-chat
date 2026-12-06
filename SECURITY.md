@@ -4,13 +4,20 @@
 
 SIFO can be exposed on a trusted private LAN through the Gunicorn service
 installed by `install.sh`. The service binds to `0.0.0.0:7779`, while
-Ollama and LiteLLM are configured on loopback (`127.0.0.1`) by the shipped profiles and service configuration. Verify the actual listener with `ss -ltnp` after applying a profile; do not expose either service to LAN clients. Access to the web UI and every
+Ollama and LiteLLM must remain on loopback (`127.0.0.1`). Shipped profiles
+explicitly bind Ollama to loopback and remove any inherited wildcard
+`OLLAMA_ORIGINS`; LiteLLM binds to loopback. Verify the actual listeners with
+`ss -ltnp` after installation or profile changes; do not expose either service
+to LAN clients. Access to the web UI and every
 `api_*` endpoint requires an authenticated Django account.
 
-The installer asks for the server's LAN IP address or hostname and writes
-explicit values to `DJANGO_ALLOWED_HOSTS` and
-`DJANGO_CSRF_TRUSTED_ORIGINS`. It does not set `ALLOWED_HOSTS=*`.
-It can add a UFW rule restricted to the supplied LAN CIDR when UFW is active.
+The installer uses DHCP-safe host validation: Django's wildcard host setting is
+bounded by `LanHostValidationMiddleware`, which accepts loopback/private IP
+addresses and local hostnames while rejecting public DNS hosts and malformed
+authorities. The installer does not need a fixed LAN IP or hostname. It can add
+a UFW rule restricted to an optional LAN CIDR when UFW is active. The
+`DJANGO_ALLOWED_HOSTS` entry written by the installer is a compatibility
+setting; the middleware is the effective network boundary.
 
 ## Accounts and roles
 
@@ -59,7 +66,7 @@ Do not expose port 7779 directly to the public internet.
 
 1. Keep `.env` private with mode 0600 and use a persistent high-entropy
    `DJANGO_SECRET_KEY`.
-2. Keep `DJANGO_DEBUG=0`; use exact allowed hostnames/IPs.
+2. Keep `DJANGO_DEBUG=0`; rely on the LAN host-validation middleware and use the optional firewall CIDR restriction where appropriate.
 3. Keep Ollama and LiteLLM on loopback/private interfaces; never publish their
    ports directly to the LAN.
 4. Use a firewall allow rule for the LAN CIDR only.
