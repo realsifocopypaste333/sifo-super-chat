@@ -127,7 +127,7 @@ for _ in $(seq 1 40); do
   sleep 0.5
 done
 if [ "$WEBUI_READY" -eq 1 ]; then
-  start_sys_optional "$HM-lan-bridge.service" "Start SIFO LAN Bridge (8888 -> 8787)"
+  printf " ✅ WebUI sehat; status socat Bridge sudah ditangani manager SIFO.\n"
 else
   if sys_exists "$HM-lan-bridge.service" && sysctl is-active --quiet "$HM-lan-bridge.service" 2>/dev/null; then
     step "⏸️" "Stop Bridge because modified WebUI is offline" r sysctl stop "$HM-lan-bridge.service"
