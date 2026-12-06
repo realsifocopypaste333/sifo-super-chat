@@ -167,7 +167,7 @@ class Workbench:
                 "content_type": mimetypes.guess_type(name)[0] or "application/octet-stream"}
 
     def download_file(self, owner: str, name: str) -> Path:
-        if not isinstance(name, str) or Path(name).name != name or "/" in name or "\\\\" in name:
+        if not isinstance(name, str) or Path(name).name != name or "/" in name or chr(92) in name:
             raise ValueError("Nama file tidak valid.")
         root = self._owner_dir(self.files_dir, owner)
         candidate = root / name
