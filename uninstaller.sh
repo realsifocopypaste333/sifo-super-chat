@@ -179,7 +179,7 @@ userctl daemon-reload >/dev/null 2>&1 || true
 # Ollama itself or any drop-in that cannot be identified as SIFO-managed.
 OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
 OLLAMA_DROPIN_CHANGED=0
-for name in zzzzzz-sifo-vulkan.conf override.conf zz-sifo-vulkan.conf 90-sifo-backend.conf; do
+for name in zzzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf override.conf zz-sifo-vulkan.conf 90-sifo-backend.conf; do
   current="$OLLAMA_DROPIN_DIR/$name"
   [ -f "$current" ] || continue
   if ! $SUDO grep -q '^# Managed by SIFO:' "$current"; then
