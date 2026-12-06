@@ -62,6 +62,12 @@ class ProviderConfig:
             base = os.getenv("SIFO_NEXT_OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
             key = os.getenv("SIFO_NEXT_OPENAI_API_KEY", "")
             return cls(provider, base, key)
+        if provider == "anthropic":
+            return cls(provider, os.getenv("SIFO_NEXT_ANTHROPIC_BASE_URL", "https://api.anthropic.com/v1").rstrip("/"),
+                       os.getenv("SIFO_NEXT_ANTHROPIC_API_KEY", ""))
+        if provider == "gemini":
+            return cls(provider, os.getenv("SIFO_NEXT_GEMINI_BASE_URL", "https://generativelanguage.googleapis.com/v1beta").rstrip("/"),
+                       os.getenv("SIFO_NEXT_GEMINI_API_KEY", ""))
         raise ValueError(f"Unsupported SIFO_NEXT_PROVIDER: {provider}")
 
 
