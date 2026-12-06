@@ -259,7 +259,7 @@ def skills_save(request):
         return _error("Body JSON tidak valid.")
     try:
         return JsonResponse({"ok": True, "skill": _get_workbench().save_skill(
-            data.get("name"), data.get("description", ""), data.get("prompt"))}, status=201)
+            str(request.user.pk), data.get("name"), data.get("description", ""), data.get("prompt"))}, status=201)
     except ValueError as exc:
         return _error(str(exc))
 
