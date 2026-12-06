@@ -49,7 +49,7 @@ Use `SIFO_NEXT_PROVIDERS_JSON` in the protected systemd environment / secret sto
 ]
 ```
 
-The browser receives provider IDs and model catalogs, never API keys. Supported provider IDs are `ollama`, `openai`, `custom_openai`, `anthropic`, `gemini`, and custom OpenAI-compatible IDs prefixed with `custom_`. Duplicate IDs and malformed base URLs are rejected.
+The browser receives provider IDs and model catalogs, never API keys. Provider IDs can be any unique identifier (for example `lmstudio`, `vllm`, `llamacpp`, `litellm`, or `custom_gateway`). The `protocol` field defaults to `auto` (OpenAI-compatible for unrecognized IDs); set it to `ollama`, `openai`, `anthropic`, or `gemini` when needed. Duplicate IDs and malformed base URLs are rejected.
 
 ## Feature state and limitations
 
