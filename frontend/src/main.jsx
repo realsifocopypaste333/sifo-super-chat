@@ -328,55 +328,86 @@ function App(){
         #page-chat{height:100dvh!important}
         #page-chat .subtitle-panel{margin-top:auto!important}
       }
-      /* Rebuilt TTS dock: fixed flex-basis, working on every viewport width. */
-      #page-chat{height:100dvh!important;min-height:0!important;padding:0!important;overflow:hidden!important}
-      #page-chat.active{display:flex!important;min-height:0!important}
-      #page-chat .chat-layout{display:flex!important;flex:1 1 auto!important;flex-direction:column!important;width:100%!important;height:100%!important;min-height:0!important;padding:0 5px!important}
-      #page-chat .chat-stream{flex:1 1 0!important;min-height:0!important;overflow:auto!important}
-      #page-chat .composer-wrap{flex:0 0 auto!important;min-height:0!important;margin:0!important;padding:2px 0 0!important}
-      #page-chat .subtitle-panel{
-        position:relative!important;display:flex!important;flex-direction:column!important;align-self:stretch!important;
-        width:100%!important;flex:0 0 var(--sifo-tts-panel-height,156px)!important;
-        height:var(--sifo-tts-panel-height,156px)!important;min-height:112px!important;
-        max-height:min(58vh,520px)!important;box-sizing:border-box!important;
-        margin:auto 0 0!important;padding:22px 7px 6px!important;overflow:hidden!important;
-        border-radius:10px 10px 0 0!important;isolation:isolate!important;
+      /* ISOLATED TTS RESIZE TEST — blank canvas + one resizable TTS panel. */
+      #page-chat{
+        display:flex!important;flex-direction:column!important;
+        width:100%!important;height:100dvh!important;min-height:0!important;
+        padding:0!important;margin:0!important;overflow:hidden!important;
       }
-      #page-chat .tts-resize-hit-zone{
-        position:absolute!important;top:0!important;left:0!important;right:0!important;z-index:30!important;
+      #page-chat.active{display:flex!important;min-height:0!important}
+      #page-chat .chat-layout{
+        display:grid!important;
+        grid-template-columns:minmax(0,1fr)!important;
+        grid-template-rows:minmax(0,1fr) var(--sifo-tts-test-height,180px)!important;
+        gap:0!important;width:100%!important;height:100%!important;min-height:0!important;
+        max-width:none!important;margin:0!important;padding:0!important;overflow:hidden!important;
+        box-sizing:border-box!important;
+      }
+      #page-chat .chat-toolbar,
+      #page-chat .usage-strip,
+      #page-chat .chat-stream,
+      #page-chat .composer-wrap{display:none!important}
+      #page-chat #tts-resize-test-canvas{
+        display:block!important;grid-column:1!important;grid-row:1!important;
+        width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+        margin:0!important;padding:0!important;overflow:hidden!important;
+        border:0!important;border-bottom:1px solid color-mix(in srgb,${prefs.accent} 16%,transparent)!important;
+        border-radius:0!important;pointer-events:none!important;
+        background:
+          radial-gradient(ellipse at 50% 0%,color-mix(in srgb,${prefs.accent} 5%,transparent),transparent 58%),
+          linear-gradient(180deg,color-mix(in srgb,var(--surface) 35%,transparent),transparent)!important;
+      }
+      #page-chat #subtitle-panel{
+        position:relative!important;display:flex!important;flex-direction:column!important;
+        grid-column:1!important;grid-row:2!important;align-self:stretch!important;
+        width:100%!important;height:100%!important;min-width:0!important;min-height:0!important;
+        max-height:none!important;flex:none!important;box-sizing:border-box!important;
+        margin:0!important;padding:27px 9px 7px!important;overflow:auto!important;
+        border:1px solid color-mix(in srgb,${prefs.accent} 34%,var(--line))!important;
+        border-left:0!important;border-right:0!important;border-bottom:0!important;
+        border-radius:12px 12px 0 0!important;
+        background:color-mix(in srgb,var(--surface) 96%,transparent)!important;
+        box-shadow:0 -9px 30px #0005,0 0 22px color-mix(in srgb,${prefs.accent} 7%,transparent)!important;
+        isolation:isolate!important;
+      }
+      #page-chat .tts-test-resize-handle{
+        position:absolute!important;top:0!important;left:0!important;right:0!important;z-index:100!important;
         display:flex!important;align-items:center!important;justify-content:center!important;
-        width:100%!important;height:19px!important;margin:0!important;padding:0!important;
-        border:0!important;border-radius:10px 10px 0 0!important;
-        background:linear-gradient(180deg,color-mix(in srgb,${prefs.accent} 17%,var(--surface-2)),transparent)!important;
+        width:100%!important;height:25px!important;min-height:25px!important;
+        margin:0!important;padding:0!important;border:0!important;border-radius:12px 12px 0 0!important;
+        background:linear-gradient(180deg,color-mix(in srgb,${prefs.accent} 16%,var(--surface-2)),transparent)!important;
         cursor:ns-resize!important;touch-action:none!important;user-select:none!important;
         pointer-events:auto!important;outline:none!important;
       }
-      #page-chat .tts-resize-grip{
-        display:block!important;width:76px!important;height:4px!important;flex:0 0 76px!important;
-        border:1px solid color-mix(in srgb,${prefs.accent} 68%,white)!important;border-radius:999px!important;
-        background:color-mix(in srgb,${prefs.accent} 58%,white)!important;
-        box-shadow:0 0 12px color-mix(in srgb,${prefs.accent} 48%,transparent)!important;
-        transition:width .14s ease,box-shadow .14s ease!important;pointer-events:none!important;
+      #page-chat .tts-test-resize-grip{
+        display:block!important;flex:0 0 76px!important;width:76px!important;height:4px!important;
+        border:1px solid color-mix(in srgb,${prefs.accent} 72%,white)!important;border-radius:999px!important;
+        background:color-mix(in srgb,${prefs.accent} 62%,white)!important;
+        box-shadow:0 0 12px color-mix(in srgb,${prefs.accent} 55%,transparent)!important;
+        pointer-events:none!important;transition:width .12s ease,flex-basis .12s ease,box-shadow .12s ease!important;
       }
-      #page-chat .tts-resize-hit-zone:hover .tts-resize-grip,
-      #page-chat .tts-resize-hit-zone:focus-visible .tts-resize-grip,
-      #page-chat .tts-resize-hit-zone.is-dragging .tts-resize-grip{
-        width:112px!important;flex-basis:112px!important;box-shadow:0 0 17px ${prefs.accent}!important;
+      #page-chat .tts-test-resize-handle:hover .tts-test-resize-grip,
+      #page-chat .tts-test-resize-handle:focus-visible .tts-test-resize-grip,
+      #page-chat .tts-test-resize-handle.is-dragging .tts-test-resize-grip{
+        width:120px!important;flex-basis:120px!important;
+        box-shadow:0 0 18px ${prefs.accent}!important;
       }
-      #page-chat .subtitle-head{display:flex!important;flex:0 0 auto!important;margin:0 0 4px!important;font-size:10px!important}
-      #page-chat .karaoke-display{flex:0 0 auto!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
+      #page-chat .subtitle-head{display:flex!important;flex:0 0 auto!important;align-items:center!important;justify-content:space-between!important;margin:0 0 5px!important;gap:8px!important}
+      #page-chat .karaoke-display{display:flex!important;flex:0 0 auto!important;width:100%!important;min-width:0!important;box-sizing:border-box!important}
       #page-chat .karaoke-next-line{flex:0 0 auto!important}
       #page-chat .karaoke-progress-track{flex:0 0 3px!important;min-height:3px!important}
-      #page-chat .audio-controls{display:flex!important;flex:0 0 auto!important;flex-wrap:wrap!important;gap:5px!important;margin-top:4px!important;min-width:0!important;overflow-y:auto!important}
-      #page-chat .audio-controls .btn{padding:4px 7px!important;font-size:10px!important}
+      #page-chat .audio-controls{display:flex!important;flex:0 0 auto!important;flex-wrap:wrap!important;gap:6px!important;margin-top:5px!important;min-width:0!important;overflow:visible!important}
+      #page-chat .audio-controls .btn{padding:5px 9px!important;font-size:10px!important}
       #page-chat .audio-controls label{font-size:9px!important}
-      #page-chat .audio-controls .select{max-width:72px!important;padding:3px 5px!important;font-size:9px!important}
-      #page-chat .audio-controls #audio-seek{width:clamp(70px,11vw,145px)!important;min-width:60px!important}
-      #page-chat .subtitle-panel.tts-panel-resizing{transition:none!important;user-select:none!important}
+      #page-chat .audio-controls .select{max-width:85px!important;padding:4px 6px!important;font-size:9px!important}
+      #page-chat .audio-controls #audio-seek{width:clamp(70px,12vw,150px)!important;min-width:60px!important}
+      html.sifo-tts-resize-active,html.sifo-tts-resize-active *{
+        cursor:ns-resize!important;user-select:none!important;
+      }
       @media(max-width:680px){
-        #page-chat .chat-layout{padding-inline:5px!important}
-        #page-chat .subtitle-panel{max-height:min(58dvh,520px)!important;padding:22px 5px 5px!important}
-        #page-chat .audio-controls{column-gap:4px!important;row-gap:4px!important}
+        #page-chat #subtitle-panel{padding-left:6px!important;padding-right:6px!important}
+        #page-chat .audio-controls{gap:4px!important}
+        #page-chat .audio-controls .btn{padding:4px 6px!important}
       }
 
     `;
