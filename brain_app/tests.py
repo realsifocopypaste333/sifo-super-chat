@@ -245,11 +245,12 @@ class DebateEngineTests(SimpleTestCase):
             db = self._fake_db()
             resumed_status = db.execute("SELECT status FROM debat WHERE id=?", (debate_id,)).fetchone()[0]
             db.close()
+            wrong_owner = debat.jeda_debat(debate_id, owner_id=999)
         self.assertTrue(paused["ok"])
         self.assertEqual(paused_status, "jeda")
         self.assertTrue(resumed["ok"])
         self.assertEqual(resumed_status, "jalan")
-        self.assertFalse(debat.jeda_debat(debate_id, owner_id=999)["ok"])
+        self.assertFalse(wrong_owner["ok"])
 
     def test_unanimous_votes_end_consensus_mode(self):
         from brain_app import debat
