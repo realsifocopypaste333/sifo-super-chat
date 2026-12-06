@@ -483,9 +483,13 @@ body{position:relative}
  overflow:hidden!important;white-space:nowrap!important;text-overflow:clip!important;
  line-height:1.35!important;font-size:inherit!important;transform:none!important;
 }
-#page-chat .karaoke-context-line{text-align:right!important;opacity:.68!important}
-#page-chat .karaoke-active-line{text-align:left!important;opacity:1!important}
-#page-chat .karaoke-word{white-space:nowrap!important}
+#page-chat .karaoke-context-line,
+#page-chat .karaoke-upcoming-line{text-align:left!important;opacity:.43!important;font-weight:650!important}
+#page-chat .karaoke-active-line{text-align:left!important;opacity:1!important;font-weight:750!important}
+#page-chat .karaoke-word{display:inline-block!important;white-space:nowrap!important}
+#page-chat .karaoke-two-lines .karaoke-line{transition:opacity .16s ease!important}
+#page-chat .karaoke-active-line{animation:karaoke-line-arrive .18s ease-out}
+@keyframes karaoke-line-arrive{from{opacity:.5;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 #page-chat .karaoke-active-word{
  display:inline!important;padding:2px 5px!important;border-radius:5px!important;
  color:#fff!important;
@@ -2075,7 +2079,9 @@ function setAudioControls(a){
  $('audio-stop').disabled=false;
 }
 function renderKaraokeLine(display,text,highlight=false){
- const clean=String(text||'').trim();
+ display.__karaokeLayout=null;display.__karaokeFullTranscript='';
+  delete display.dataset.karaokeCurrentLine;delete display.dataset.karaokeActiveGlobalIndex;delete display.dataset.karaokeWordProgress;
+  const clean=String(text||'').trim();
  display.replaceChildren();
  const shown=clean;
  display.dataset.karaokeText=shown;
@@ -2118,94 +2124,120 @@ function karaokeWordWeights(words){
   }
   return {index:words.length-1,progress:1};
  }
- function renderKaraokeWords(display,fullText,segment,activeIndex,wordProgress=0){
+ function buildKaraokeLayout(display,fullText){
   const source=String(fullText||'');
-  const tokens=Array.from(source.matchAll(/\S+/gu));
-  const cpToUtf16=cpIndex=>Array.from(source).slice(0,Math.max(0,cpIndex)).join('').length;
-  const start=cpToUtf16(Number(segment?.indeks_mulai)||0);
-  const end=cpToUtf16(Number(segment?.indeks_selesai)||Array.from(source).length);
-  const segmentTokens=tokens.filter(token=>token.index>=start&&token.index<end);
-  const activeToken=segmentTokens[activeIndex]||segmentTokens[0]||null;
-  const activeGlobalIndex=activeToken?tokens.indexOf(activeToken):-1;
+  const tokens=Array.from(source.matchAll(/\S+/gu),match=>({text:match[0],index:match.index}));
+  const codepointOffsets=[0];
+  let utf16Length=0;
+  for(const character of source){utf16Length+=character.length;codepointOffsets.push(utf16Length)}
+  const toUtf16=offset=>codepointOffsets[Math.max(0,Math.min(codepointOffsets.length-1,Math.trunc(Number(offset)||0)))];
 
+  const measure=document.createElement('span');
+  const computed=getComputedStyle(display);
+  measure.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;white-space:nowrap;padding:0;border:0;margin:0;font-weight:750';
+  measure.style.fontFamily=computed.fontFamily;
+  measure.style.fontSize=computed.fontSize;
+  measure.style.letterSpacing=computed.letterSpacing;
+  document.body.append(measure);
+  const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
+  const available=Math.max(48,display.clientWidth-34);
+  const lines=[];
+  let current=[],currentText='';
+  for(let i=0;i<tokens.length;i++){
+   const token=tokens[i];
+   const previous=current.length?tokens[current[current.length-1]]:null;
+   const gap=previous?source.slice(previous.index+previous.text.length,token.index):'';
+   const paragraphBreak=Boolean(previous&&/\n\s*\n/u.test(gap));
+   const candidate=currentText?currentText+' '+token.text:token.text;
+   if(current.length&&(paragraphBreak||textWidth(candidate)>available)){
+    lines.push(current);current=[];currentText='';
+   }
+   current.push(i);
+   currentText=currentText?currentText+' '+token.text:token.text;
+  }
+  measure.remove();
+  if(current.length)lines.push(current);
+  const tokenToLine=new Array(tokens.length).fill(0);
+  lines.forEach((line,lineIndex)=>line.forEach(tokenIndex=>{tokenToLine[tokenIndex]=lineIndex}));
+  return {source,tokens,lines,tokenToLine,toUtf16,available,fontSize:parseFloat(computed.fontSize)||18};
+ }
+ function appendKaraokeLine(element,indices,layout){
+  element.replaceChildren();
+  indices.forEach((tokenIndex,position)=>{
+   if(position)element.append(document.createTextNode(' '));
+   const token=layout.tokens[tokenIndex];
+   const word=document.createElement('span');
+   word.className='karaoke-word';
+   word.dataset.karaokeIndex=String(tokenIndex);
+   word.textContent=token.text;
+   element.append(word);
+  });
+ }
+ function setKaraokeActiveWord(display,activeIndex,progress){
+  const previous=display.querySelector('.karaoke-active-word');
+  if(previous&&Number(previous.dataset.karaokeIndex)===activeIndex){
+   previous.style.setProperty('--karaoke-word-progress',(Math.max(0,Math.min(1,progress))*100).toFixed(1)+'%');
+   display.dataset.karaokeWordProgress=String(progress);
+   return;
+  }
+  if(previous){
+   previous.classList.remove('karaoke-active-word');
+   previous.style.setProperty('--karaoke-word-progress','0%');
+  }
+  const next=display.querySelector('[data-karaoke-index="'+activeIndex+'"]');
+  if(next){
+   next.classList.add('karaoke-active-word');
+   next.style.setProperty('--karaoke-word-progress',(Math.max(0,Math.min(1,progress))*100).toFixed(1)+'%');
+  }
+  display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
+  display.dataset.karaokeWordProgress=String(progress);
+ }
+ function renderKaraokeWindow(display,layout,currentLine,activeIndex,wordProgress=0){
   const wrapper=document.createElement('div');
   wrapper.className='karaoke-two-lines';
-  const contextLine=document.createElement('div');
-  contextLine.className='karaoke-line karaoke-context-line';
   const activeLine=document.createElement('div');
   activeLine.className='karaoke-line karaoke-active-line';
-
-  if(activeGlobalIndex>=0){
-   const measure=document.createElement('span');
-   const computed=getComputedStyle(display);
-   measure.style.cssText='position:fixed;left:-100000px;top:0;visibility:hidden;white-space:nowrap;padding:0;border:0;margin:0;font-weight:900';
-   measure.style.fontFamily=computed.fontFamily;
-   measure.style.fontSize=computed.fontSize;
-   measure.style.letterSpacing=computed.letterSpacing;
-   document.body.append(measure);
-   const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
-   const available=Math.max(32,display.clientWidth-30);
-
-   let previousStart=activeGlobalIndex;
-   for(let i=activeGlobalIndex-1;i>=0;i--){
-    const candidate=tokens.slice(i,activeGlobalIndex).map(token=>token[0]).join(' ');
-    if(textWidth(candidate)>available)break;
-    previousStart=i;
-   }
-   contextLine.textContent=tokens.slice(previousStart,activeGlobalIndex).map(token=>token[0]).join(' ');
-
-   let nextEnd=activeGlobalIndex+1;
-   for(let i=activeGlobalIndex+1;i<tokens.length;i++){
-    const candidate=tokens.slice(activeGlobalIndex,i+1).map(token=>token[0]).join(' ');
-    if(textWidth(candidate)+12>available)break;
-    nextEnd=i+1;
-   }
-   const activeWordWidth=textWidth(activeToken[0])+12;
-   measure.remove();
-
-   for(let i=activeGlobalIndex;i<nextEnd;i++){
-    if(i>activeGlobalIndex)activeLine.append(document.createTextNode(' '));
-    if(i===activeGlobalIndex){
-     const mark=document.createElement('mark');
-     mark.className='karaoke-active-word';
-     mark.textContent=tokens[i][0];
-     mark.style.setProperty('--karaoke-word-progress',Math.max(0,Math.min(1,Number(wordProgress)||0))*100+'%');
-     if(activeWordWidth>available){
-      mark.style.fontSize=Math.max(11,(parseFloat(computed.fontSize)||18)*available/activeWordWidth)+'px';
-     }
-     activeLine.append(mark);
-    }else{
-     const span=document.createElement('span');
-     span.className='karaoke-word';
-     span.textContent=tokens[i][0];
-     activeLine.append(span);
-    }
-   }
-  }else{
-   activeLine.textContent='Menunggu teks TTS…';
-  }
-  wrapper.append(contextLine,activeLine);
+  const upcomingLine=document.createElement('div');
+  upcomingLine.className='karaoke-line karaoke-context-line karaoke-upcoming-line';
+  appendKaraokeLine(activeLine,layout.lines[currentLine]||[],layout);
+  appendKaraokeLine(upcomingLine,layout.lines[currentLine+1]||[],layout);
+  wrapper.append(activeLine,upcomingLine);
   display.replaceChildren(wrapper);
-  display.dataset.karaokeText=source;
+  display.__karaokeLayout=layout;
+  display.__karaokeFullTranscript=layout.source;
+  display.dataset.karaokeText=layout.source;
   display.dataset.karaokeHighlight='1';
-  display.dataset.karaokeFullTranscript=source;
-  display.dataset.karaokeSegmentStart=String(segment?.indeks_mulai??0);
-  display.dataset.karaokeSegmentEnd=String(segment?.indeks_selesai??Array.from(source).length);
-  display.dataset.karaokeActiveIndex=String(activeIndex);
+  display.dataset.karaokeCurrentLine=String(currentLine);
+  display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
   display.dataset.karaokeWordProgress=String(wordProgress);
-  display.setAttribute('aria-label','Dua baris teks Karaoke TTS: konteks dan kata yang sedang dibaca');
+  display.setAttribute('aria-label','Dua baris lirik Karaoke TTS: baris aktif dan baris berikutnya');
+  setKaraokeActiveWord(display,activeIndex,wordProgress);
+ }
+ function updateKaraokeWindow(display,layout,activeIndex,wordProgress=0){
+  if(activeIndex<0||activeIndex>=layout.tokens.length)return;
+  const currentLine=layout.tokenToLine[activeIndex]||0;
+  const alreadyShowing=display.dataset.karaokeHighlight==='1'&&
+   Number(display.dataset.karaokeCurrentLine)===currentLine&&
+   display.__karaokeLayout===layout;
+  if(!alreadyShowing){
+   renderKaraokeWindow(display,layout,currentLine,activeIndex,wordProgress);
+  }else{
+   setKaraokeActiveWord(display,activeIndex,wordProgress);
+  }
  }
  window.addEventListener('resize',()=>{
- const display=$('karaoke-display');
- if(!display)return;
- if(display.dataset.karaokeHighlight==='1'&&display.dataset.karaokeFullTranscript){
-  const segment={indeks_mulai:Number(display.dataset.karaokeSegmentStart)||0,indeks_selesai:Number(display.dataset.karaokeSegmentEnd)||0};
-  renderKaraokeWords(display,display.dataset.karaokeFullTranscript,segment,Number(display.dataset.karaokeActiveIndex)||0,Number(display.dataset.karaokeWordProgress)||0);
- }else if(display.dataset.karaokeText){
-  renderKaraokeLine(display,display.dataset.karaokeText,false);
- }
-});
-function stopKaraokePlayback(resetDisplay=true){
+  const display=$('karaoke-display');
+  if(!display)return;
+  if(display.dataset.karaokeHighlight==='1'&&display.__karaokeFullTranscript){
+   const activeIndex=Math.max(0,Number(display.dataset.karaokeActiveGlobalIndex)||0);
+   const progress=Math.max(0,Number(display.dataset.karaokeWordProgress)||0);
+   const layout=buildKaraokeLayout(display,display.__karaokeFullTranscript);
+   updateKaraokeWindow(display,layout,activeIndex,progress);
+  }else if(display.dataset.karaokeText){
+   renderKaraokeLine(display,display.dataset.karaokeText,false);
+  }
+ });
+ function stopKaraokePlayback(resetDisplay=true){
  stopKaraokeAnimation();
  audioRequestId++;
  if(audioNow){audioNow.onended=null;audioNow.onerror=null;audioNow.onplay=null;audioNow.onpause=null;audioNow.onseeked=null;audioNow.ontimeupdate=null;audioNow.pause();try{audioNow.currentTime=0}catch(e){}audioNow.removeAttribute('src');audioNow.load()}
@@ -2241,38 +2273,47 @@ async function playKaraoke(text,content){
    const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
    a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
    const display=$('karaoke-display');
-   let activeSegment=-1,activeWord=-1,lastControlsUpdate=0;
-   const paint=()=>{
-    if(requestId!==audioRequestId||audioNow!==a)return;
-    const time=a.currentTime;
-    let index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
-    if(index<0&&time<Number(subtitleTimeline[0]?.mulai||0))index=0;
-    if(index<0&&time>=Number(subtitleTimeline[subtitleTimeline.length-1]?.selesai||0))index=subtitleTimeline.length-1;
-    if(index<0){
-     const nextIndex=subtitleTimeline.findIndex(x=>time<Number(x.mulai));
-     if(nextIndex>0)index=nextIndex-1;
-    }
-    if(index>=0){
-     if(index!==activeSegment){activeSegment=index;activeWord=-1}
-     const segment=subtitleTimeline[index];
-     const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
-     const progress=Math.max(0,Math.min(.999999,(time-Number(segment.mulai))/duration));
-     const words=Array.from(String(segment.teks||'').matchAll(/\S+/gu),match=>match[0]);
-     const wordState=karaokeWordAtProgress(words,progress);
-     if(wordState.index!==activeWord){
-      activeWord=wordState.index;
-      renderKaraokeWords(display,cleanText,segment,wordState.index,wordState.progress);
+    const karaokeLayout=buildKaraokeLayout(display,cleanText);
+    let activeSegment=-1,segmentGlobalIndices=[],segmentWords=[],lastControlsUpdate=0;
+    const paint=()=>{
+     if(requestId!==audioRequestId||audioNow!==a)return;
+     const time=a.currentTime;
+     let index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
+     if(index<0&&time<Number(subtitleTimeline[0]?.mulai||0))index=0;
+     if(index<0&&time>=Number(subtitleTimeline[subtitleTimeline.length-1]?.selesai||0))index=subtitleTimeline.length-1;
+     if(index<0){
+      const nextIndex=subtitleTimeline.findIndex(x=>time<Number(x.mulai));
+      if(nextIndex>0)index=nextIndex-1;
      }
-     const activeMark=display.querySelector('.karaoke-active-word');
-     if(activeMark)activeMark.style.setProperty('--karaoke-word-progress',(wordState.progress*100).toFixed(1)+'%');
-    }
-    const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
-    const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
-    const now=performance.now();
-    if(now-lastControlsUpdate>=100||time===0){setAudioControls(a);lastControlsUpdate=now}
-    $('subtitle-live-state').textContent=a.paused?'Dijeda':'Memutar karaoke';
-   };
-   const animate=()=>{
+     if(index>=0){
+      if(index!==activeSegment){
+       activeSegment=index;
+       const segment=subtitleTimeline[index];
+       const start=karaokeLayout.toUtf16(segment.indeks_mulai);
+       const end=karaokeLayout.toUtf16(segment.indeks_selesai);
+       segmentGlobalIndices=[];
+       for(let i=0;i<karaokeLayout.tokens.length;i++){
+        const token=karaokeLayout.tokens[i];
+        if(token.index>=start&&token.index<end)segmentGlobalIndices.push(i);
+       }
+       segmentWords=segmentGlobalIndices.map(tokenIndex=>karaokeLayout.tokens[tokenIndex].text);
+      }
+      const segment=subtitleTimeline[index];
+      const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
+      const progress=Math.max(0,Math.min(.999999,(time-Number(segment.mulai))/duration));
+      const wordState=karaokeWordAtProgress(segmentWords,progress);
+      const activeGlobalIndex=segmentGlobalIndices[wordState.index];
+      if(Number.isInteger(activeGlobalIndex)){
+       updateKaraokeWindow(display,karaokeLayout,activeGlobalIndex,wordState.progress);
+      }
+     }
+     const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
+     const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
+     const now=performance.now();
+     if(now-lastControlsUpdate>=100||time===0){setAudioControls(a);lastControlsUpdate=now}
+     $('subtitle-live-state').textContent=a.paused?'Dijeda':'Memutar karaoke';
+    };
+    const animate=()=>{
     karaokeAnimationFrame=0;
     if(requestId!==audioRequestId||audioNow!==a||a.paused||a.ended)return;
     paint();
