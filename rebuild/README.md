@@ -91,7 +91,7 @@ No legacy data is imported automatically. Import mapping, duplicate reconciliati
 - Knowledge retrieval currently uses owner-scoped SQLite text matching, not vector/semantic embeddings.
 - Data Vault currently stores text files only; binary previews and large media uploads are not implemented.
 - Skills store prompt workflows only; arbitrary shell/Python skill execution is intentionally disabled.
-- Voice Studio currently reports Piper/Whisper executable and model configuration. Audio generation/transcription workflows remain unfinished.
+- Voice Studio can generate WAV audio with a configured local Piper executable/model and transcribe uploads with Faster-Whisper plus a configured local model directory. Neither engine downloads models automatically; target-machine audio tests remain required.
 - System Center exposes read-only diagnostics, not an interactive arbitrary shell.
 - Model Matrix's Vulkan probe and VRAM residency are separate evidence. Actual Ollama Vulkan runner verification on target hardware remains unfinished.
 - The standalone frontend has a successful production build gate, but browser end-to-end and clean Debian installation tests remain pending.
