@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import mimetypes
 import os
 import platform
 import shutil
@@ -96,7 +97,13 @@ class Workbench:
             if path.is_file() and not path.is_symlink():
                 stat = path.stat()
                 items.append({"name": path.name, "size": stat.st_size,
-                              "modified": int(stat.st_mtime)})
+                              "modified": int(stat.st_mtime),
+                              "is_text": path.suffix.lower() in {
+                                  ".txt", ".md", ".rst", ".json", ".yaml", ".yml",
+                                  ".py", ".js", ".mjs", ".html", ".css", ".sh",
+                                  ".conf", ".ini", ".csv", ".log", ".toml", ".xml",
+                              },
+                              "content_type": mimetypes.guess_type(path.name)[0] or "application/octet-stream"})
         return items
 
     def write_file(self, owner: str, name: str, content: str):
@@ -124,6 +131,52 @@ class Workbench:
             except FileNotFoundError:
                 pass
         return {"name": target.name, "size": target.stat().st_size}
+
+    def save_upload(self, owner: str, upload, max_bytes: int = 20_000_000):
+        name = getattr(upload, "name", "")
+        if (not isinstance(name, str) or name in {"", ".", ".."} or
+                Path(name).name != name or "/" in name or "\\\\" in name or len(name) > 180):
+            raise ValueError("Nama file upload tidak valid.")
+        if int(getattr(upload, "size", 0) or 0) <= 0 or int(upload.size) > max_bytes:
+            raise ValueError("Ukuran file harus antara 1 byte dan 20 MB.")
+        root = self._owner_dir(self.files_dir, owner)
+        target = root / name
+        if target.exists() or target.is_symlink():
+            raise FileExistsError("Nama file sudah ada di vault.")
+        temp = root / ("." + uuid.uuid4().hex + ".upload")
+        total = 0
+        try:
+            with temp.open("xb") as stream:
+                for chunk in upload.chunks():
+                    total += len(chunk)
+                    if total > max_bytes:
+                        raise ValueError("Ukuran upload melebihi 20 MB.")
+                    stream.write(chunk)
+                stream.flush()
+                os.fsync(stream.fileno())
+            if total <= 0:
+                raise ValueError("File upload kosong.")
+            os.link(temp, target)
+            temp.unlink()
+        finally:
+            try:
+                temp.unlink()
+            except FileNotFoundError:
+                pass
+        return {"name": name, "size": total,
+                "content_type": mimetypes.guess_type(name)[0] or "application/octet-stream"}
+
+    def download_file(self, owner: str, name: str) -> Path:
+        if not isinstance(name, str) or Path(name).name != name or "/" in name or "\\\\" in name:
+            raise ValueError("Nama file tidak valid.")
+        root = self._owner_dir(self.files_dir, owner)
+        candidate = root / name
+        if candidate.is_symlink():
+            raise LookupError("File tidak ditemukan.")
+        target = candidate.resolve()
+        if target.parent != root or not target.is_file():
+            raise LookupError("File tidak ditemukan.")
+        return target
 
     def read_file(self, owner: str, name: str):
         if not isinstance(name, str) or Path(name).name != name:
