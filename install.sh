@@ -217,6 +217,7 @@ PY
 # Print real systemd LoadState/ActiveState/SubState before and after each action.
 PREVIOUSLY_ACTIVE_SYSTEM_UNITS=()
 PREVIOUSLY_ACTIVE_USER_UNITS=()
+PREVIOUSLY_ACTIVE_HERMES_WEBUI=0
 SYSTEMD_SYSTEM_UNITS=(
   sifo-super-chat.service
   sifo-litellm.service
@@ -305,9 +306,17 @@ restore_previously_active_optional_units() {
   local unit
   for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}"; do
     case "$unit" in
-      hermes-gateway.service|hermes-lan-bridge.service)
+      hermes-gateway.service)
         if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
           $SUDO systemctl start "$unit" || warning "Layanan existing %s sebelumnya aktif tetapi gagal dipulihkan." "Previously active service %s could not be restored." "$unit"
+        fi ;;
+      hermes-lan-bridge.service)
+        if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && ! $SUDO systemctl is-active --quiet "$unit" 2>/dev/null; then
+          if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
+            $SUDO systemctl start "$unit" || warning "Hermes LAN Bridge sebelumnya aktif tetapi gagal dipulihkan." "Previously active Hermes LAN Bridge could not be restored."
+          else
+            warning "Hermes LAN Bridge tidak dinyalakan karena Hermes WebUI port 8787 belum aktif." "Hermes LAN Bridge was left stopped because Hermes WebUI port 8787 is not listening."
+          fi
         fi ;;
     esac
   done
@@ -344,6 +353,16 @@ if command -v systemctl >/dev/null 2>&1; then
   else
     printf '  [SKIPPED] user services: bus %s tidak tersedia; tidak diklaim sudah diperiksa.\n' "$USER_RUNTIME/bus"
   fi
+
+  # Remember whether the separate Hermes WebUI was actually running before the
+  # installer stops companion units. Restore it only in that case; never enable
+  # it for boot and never start it merely because SIFO is starting.
+  if command -v ss >/dev/null 2>&1 && ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
+    PREVIOUSLY_ACTIVE_HERMES_WEBUI=1
+  fi
+  for unit in "${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[@]}" "${PREVIOUSLY_ACTIVE_USER_UNITS[@]}"; do
+    if [ "$unit" = "hermes-webui.service" ]; then PREVIOUSLY_ACTIVE_HERMES_WEBUI=1; fi
+  done
 
   printf '\n=== MENGHENTIKAN LAYANAN TERKAIT SIFO ===\n'
   # Stop every discovered unit in both scopes; unknown OS services are untouched.
@@ -1093,12 +1112,24 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
     fi
   fi
 fi
-# Manual mode restores only optional services that were already active before
-# installation. A skipped service stays in its previous state; new services
-# remain stopped unless the user explicitly selected them.
-if [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
-  restore_previously_active_optional_units
+# Restore the separate Hermes WebUI only if it was already running before
+# installation. Use the existing ctl.sh/systemd restart path; do not enable
+# boot autostart or start a previously stopped WebUI.
+if [ "$PREVIOUSLY_ACTIVE_HERMES_WEBUI" -eq 1 ]; then
+  if [ -f "$DIR/sifo-ecosystem.sh" ]; then
+    info "Memulihkan Hermes WebUI karena port 8787/service sebelumnya aktif." "Restoring Hermes WebUI because port 8787/service was active before installation."
+    if ! run_as_app_user env HOME="$APP_HOME" SIFO_ROOT="$DIR" bash "$DIR/sifo-ecosystem.sh" webui-restart; then
+      warning "Hermes WebUI sebelumnya aktif tetapi gagal dipulihkan. Jalankan restart WebUI secara manual." "Hermes WebUI was previously active but could not be restored. Restart it manually."
+    fi
+  else
+    warning "Script pemulihan Hermes WebUI tidak tersedia; WebUI tidak dijalankan otomatis." "Hermes WebUI recovery script is unavailable; WebUI was not auto-started."
+  fi
 fi
+
+# Restore only services that were active before installation. The Bridge
+# restoration function independently verifies that Hermes WebUI port 8787
+# is listening before starting the 8888 -> 8787 forwarder.
+restore_previously_active_optional_units
 
 # Hermes native Webapp and the separate/modified Hermes WebUI must never
 # be launched automatically by the SIFO installer. Explicitly keep the native
