@@ -171,9 +171,11 @@ def _tail_start(messages, context_tokens):
     budget = max(512, min(int(context_tokens * 0.35), 4096))
     tokens = sum(_message_tokens(m) for m in messages[start:])
     while start < len(messages) - min_tail_messages and tokens > budget:
-        next_start = _align_to_user_boundary(messages, start + 1)
-        if next_start <= start:
-            next_start = start + 1
+        next_start = start + 1
+        while next_start < len(messages) and messages[next_start].get("role") != "user":
+            next_start += 1
+        if next_start >= len(messages):
+            break
         removed = messages[start:next_start]
         tokens -= sum(_message_tokens(m) for m in removed)
         start = next_start
@@ -181,7 +183,10 @@ def _tail_start(messages, context_tokens):
 
 
 def _build_summary_prompt(previous_summary, middle, query, summary_budget):
-    anchors = _extract_anchors(middle)
+    anchor_source = list(middle)
+    if previous_summary:
+        anchor_source.append({\"role\": \"assistant\", \"content\": previous_summary})
+    anchors = _extract_anchors(anchor_source)
     user_quotes = _verbatim_user_quotes(middle)
     transcript = [
         {
