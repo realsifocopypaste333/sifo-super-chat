@@ -226,8 +226,13 @@ cmd_stop() {
   if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
   elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
   fi
+  if ! has_user_unit litellm.service && has_sys_unit litellm.service; then
+    systemctl_root stop litellm.service || true
+  fi
   has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
-  if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true; fi
+  if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service && ! has_sys_unit hermes-webui.service; then
+    run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true
+  fi
   local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
   if [[ -r "$pfile" ]]; then
     p="$(cat "$pfile" 2>/dev/null || true)"
@@ -384,8 +389,11 @@ manage_existing() {
         run_as_user git -C "$d" pull --ff-only
         run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
       elif has_user_unit hermes-webui.service; then
-        say "Checkout WebUI tidak ditemukan; hanya mengaktifkan unit existing tanpa menghapus konfigurasi."
-        user_systemctl start hermes-webui.service
+        say "Checkout WebUI tidak ditemukan; hanya mengaktifkan unit user existing tanpa menghapus konfigurasi."
+        user_systemctl restart hermes-webui.service
+      elif has_sys_unit hermes-webui.service; then
+        say "Checkout WebUI tidak ditemukan; hanya me-restart unit system existing tanpa mengubah konfigurasi."
+        systemctl_root restart hermes-webui.service
       else
         say "Checkout Hermes WebUI tidak ditemukan; tidak ada yang dapat diperbarui."
         return 1
