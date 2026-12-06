@@ -243,7 +243,7 @@ userctl daemon-reload >/dev/null 2>&1 || true
 # Ollama itself or any drop-in that cannot be identified as SIFO-managed.
 OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
 OLLAMA_DROPIN_CHANGED=0
-for name in zzzzzzzz-sifo-vulkan.conf zzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf zzzzz-sifo-vulkan.conf zzzzz-sifo-vulkan.conf zz-sifo-vulkan.conf 90-sifo-backend.conf; do
+for name in zzzzzzzz-sifo-vulkan.conf zzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf zzzzz-sifo-vulkan.conf zz-sifo-vulkan.conf 90-sifo-backend.conf override.conf; do
   current="$OLLAMA_DROPIN_DIR/$name"
   [ -f "$current" ] || continue
   if ! $SUDO grep -q '^# Managed by SIFO:' "$current"; then
@@ -311,9 +311,12 @@ fi
 $SUDO rm -f /usr/share/applications/sifo-super-chat.desktop
 $SUDO systemctl daemon-reload || true
 
-# Remove the single known SIFO OpenCode PID marker and only its empty parent dirs.
+# Remove SIFO-only user cache/state directories; shared pip/npm/Hugging Face caches
+# are intentionally preserved because other applications may use them.
+rm -rf -- "$APP_HOME/.cache/sifo-super-chat" "$APP_HOME/.cache/sifo" 2>/dev/null || true
 rm -f "$OPENCODE_PID_FILE" 2>/dev/null || true
 rmdir "$APP_HOME/.local/state/sifo" "$APP_HOME/.local/state" 2>/dev/null || true
+rmdir "$APP_HOME/.cache" 2>/dev/null || true
 
 clean_project_caches() {
   local target
@@ -343,7 +346,7 @@ clean_project_caches() {
     -path "$DIR/.git" -prune -o \
     -path "$DIR/vaults" -prune -o \
     -path "$DIR/models" -prune -o \
-    -type d \( -name node_modules -o -name __pycache__ -o -name .pytest_cache \
+    -type d \( -name node_modules -o -name venv -o -name .venv -o -name __pycache__ -o -name .pytest_cache \
       -o -name .mypy_cache -o -name .ruff_cache -o -name .tox -o -name .nox \
       -o -name .cache -o -name .vite -o -name .parcel-cache -o -name .turbo -o -name .next \) \
       -prune -exec rm -rf -- {} + 2>/dev/null || true
