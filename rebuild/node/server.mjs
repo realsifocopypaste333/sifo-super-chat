@@ -23,7 +23,7 @@ if(!fs.existsSync(assets)||!fs.statSync(assets).isDirectory()){
 }
 
 let stopping=false;
-const backend=spawn(python,["-m","gunicorn","--workers","1","--threads","8","--timeout","180",
+const backend=spawn(python,["-m","gunicorn","--workers","1","--threads","8","--timeout","600",
   "--bind",`127.0.0.1:${backendPort}`,"sifo_next_project.wsgi:application"],{
   cwd:root,env:{...process.env,PYTHONPATH:path.join(root,"backend"),
   DJANGO_SETTINGS_MODULE:"sifo_next_project.settings"},stdio:["ignore","inherit","inherit"]
