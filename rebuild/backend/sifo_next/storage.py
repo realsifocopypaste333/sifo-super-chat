@@ -67,7 +67,7 @@ class Store:
     def add_message(self, owner_id: str, conversation_id: str, role: str, content: str) -> int:
         if role not in {"system", "user", "assistant"} or not isinstance(content, str) or not content.strip():
             raise ValueError("Pesan atau role tidak valid.")
-        with self.connect() as db:
+        with self.connection() as db:
             row = db.execute("SELECT id FROM conversations WHERE id=? AND owner_id=?",
                              (conversation_id, str(owner_id))).fetchone()
             if row is None:
@@ -79,7 +79,7 @@ class Store:
             return int(cur.lastrowid)
 
     def history(self, owner_id: str, conversation_id: str) -> list[dict[str, Any]]:
-        with self.connect() as db:
+        with self.connection() as db:
             row = db.execute("SELECT id FROM conversations WHERE id=? AND owner_id=?",
                              (conversation_id, str(owner_id))).fetchone()
             if row is None:
@@ -91,7 +91,7 @@ class Store:
             return [dict(item) for item in rows]
 
     def list_conversations(self, owner_id: str) -> list[dict[str, Any]]:
-        with self.connect() as db:
+        with self.connection() as db:
             rows = db.execute(
                 """SELECT c.id,c.title,c.created_at,c.updated_at,
                           COUNT(m.id) AS message_count
@@ -102,7 +102,7 @@ class Store:
             return [dict(item) for item in rows]
 
     def delete_conversation(self, owner_id: str, conversation_id: str) -> bool:
-        with self.connect() as db:
+        with self.connection() as db:
             cur = db.execute("DELETE FROM conversations WHERE id=? AND owner_id=?",
                              (conversation_id, str(owner_id)))
             return cur.rowcount == 1
