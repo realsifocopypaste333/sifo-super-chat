@@ -135,6 +135,19 @@ run_user_systemctl() {
     env XDG_RUNTIME_DIR="$USER_RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$USER_RUNTIME/bus" systemctl --user "$@"
   fi
 }
+# Retire the obsolete standalone backup timer from the previous release.
+# Keep any existing archives untouched; only remove SIFO-owned timer units.
+APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+if [ -S "$USER_RUNTIME/bus" ]; then
+  run_user_systemctl disable --now sifo-backup.timer >/dev/null 2>&1 || true
+fi
+runuser -u "$RUN_USER" -- rm -f \
+  "$APP_HOME/.config/systemd/user/sifo-backup.timer" \
+  "$APP_HOME/.config/systemd/user/sifo-backup.service"
+if [ -S "$USER_RUNTIME/bus" ]; then
+  run_user_systemctl daemon-reload >/dev/null 2>&1 || true
+fi
+
 stop_if_active() {
   local unit="$1" scope="$2"
   if [ "$scope" = "system" ]; then
