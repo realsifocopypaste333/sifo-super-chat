@@ -203,8 +203,14 @@ def cek_override(profil):
     ada = _parse_env_lines(_norm_baris(isi_ada))
     butuh = _parse_env_lines(_norm_baris("\n".join(profil.get("systemd_override", []))))
     hilang = {k: v for k, v in butuh.items() if ada.get(k) != v}
-    if "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in isi_ada.splitlines():
-        hilang["__unset_environment__"] = "OLLAMA_LLM_LIBRARY"
+    lines = set(isi_ada.splitlines())
+    for variable in ("OLLAMA_LLM_LIBRARY", "OLLAMA_ORIGINS"):
+        if f"UnsetEnvironment={variable}" not in lines:
+            hilang[f"__unset_environment_{variable}"] = variable
+    if "OLLAMA_ORIGINS" in ada:
+        # Even with UnsetEnvironment present, remove the stale wildcard source
+        # so the drop-in itself remains least-privilege and easy to audit.
+        hilang["__clear_ollama_origins"] = "OLLAMA_ORIGINS"
     ekstra = {k: v for k, v in ada.items() if k not in butuh}
     status = "ok" if not hilang else "beda"
     return status, hilang, ekstra
@@ -448,9 +454,13 @@ def terapkan(bahasa="id", profil_nama="sifo-laptop-4gb", mode="aman"):
             with open(OVERRIDE_PATH, encoding="utf-8") as f:
                 isi_lama = f.read()
             env_lama = _parse_env_lines(_norm_baris(isi_lama))
+        lines_lama = set(isi_lama.splitlines())
         vulkan_dinonaktifkan = (
             env_lama.get("OLLAMA_VULKAN") != "1"
-            or "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in isi_lama.splitlines()
+            or env_lama.get("OLLAMA_HOST") != "127.0.0.1:11434"
+            or "OLLAMA_ORIGINS" in env_lama
+            or "UnsetEnvironment=OLLAMA_LLM_LIBRARY" not in lines_lama
+            or "UnsetEnvironment=OLLAMA_ORIGINS" not in lines_lama
         )
         tulis = True if vulkan_dinonaktifkan else (
             putuskan("systemd override", st == "beda") if st == "beda" else True
