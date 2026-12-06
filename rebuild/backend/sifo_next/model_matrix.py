@@ -58,20 +58,21 @@ def vulkan_probe():
     if result.returncode != 0:
         return {"available": False, "reason": "vulkaninfo gagal", "devices": []}
     text = result.stdout[:200000]
+    blocks = re.split(r"(?m)^\\s*GPU\\d+:\\s*$", text)
+    if len(blocks) == 1 and "deviceName" in text:
+        blocks = [text]
+    keys = ("deviceName", "deviceType", "driverName", "driverInfo", "apiVersion")
     devices = []
-    current = {}
-    for line in text.splitlines():
-        line = line.strip()
-        for key in ("deviceName", "deviceType", "driverName", "driverInfo", "apiVersion"):
-            if line.startswith(key):
-                value = line.split("=", 1)[-1].strip().strip('"')
-                current[key] = value
-        if line.startswith("deviceName") and current.get("deviceName"):
-            devices.append(current)
-            current = {}
-    if current:
-        devices.append(current)
-    return {"available": True, "loader_verified": True, "devices": devices,
+    for block in blocks[1:] if len(blocks) > 1 else blocks:
+        item = {}
+        for key in keys:
+            match = re.search(r"(?m)^\\s*" + key + r"\\s*=\\s*(.+?)\\s*$", block)
+            if match:
+                item[key] = match.group(1).strip().strip('"')
+        if item.get("deviceName"):
+            devices.append(item)
+    return {"available": bool(devices), "loader_verified": True,
+            "devices": devices,
             "note": "Vulkan loader/device terdeteksi. Ini tidak membuktikan Ollama sedang memakai Vulkan."}
 
 
