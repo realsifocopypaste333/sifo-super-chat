@@ -168,6 +168,10 @@ Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed 
 | 🎨 UI | Responsive sidebar workspace, **dark/light theme**, accent colors, compact/comfortable density, sidebar layout and reduced-motion preferences; UI copy is primarily Indonesian |
 | ⚙️ Ops | Interactive APT-based installer for Debian/Ubuntu, systemd services, and strict Vulkan/iGPU configuration |
 
+## Legacy standalone prototype
+
+The repository-root `index.html` is an older standalone demonstration, not the production UI served by `install.sh`. It loads Tailwind from a CDN and calls external provider APIs directly, so it is not suitable for offline deployment. The production application uses the React/Vite build under `frontend/` and the authenticated Django API.
+
 ## 3. Architecture / Arsitektur
 
 ```
