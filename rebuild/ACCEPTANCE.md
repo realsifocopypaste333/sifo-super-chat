@@ -25,7 +25,7 @@ Status definitions:
 | System Center | read-only host diagnostics implementation; API/browser integration pending | IN PROGRESS |
 | Migration | read-only inventory, SQLite backup, vault archive and checksum tests; record importer and rollback rehearsal pending | IN PROGRESS |
 | Node.js gateway | authenticated static asset delivery, same-origin API proxy, health endpoint and CI login/session/CSRF logout smoke test; reverse-proxy/browser tests pending | IN PROGRESS |
-| Linux installer | package-manager detection for apt/dnf/yum/zypper/pacman/apk, isolated Python venv, systemd/OpenRC/portable service controller; clean host installs on each distro pending | IN PROGRESS |
+| Linux installer | package-manager detection for apt/dnf/yum/zypper/pacman/apk/xbps/emerge/eopkg, isolated Python venv, systemd/OpenRC/portable service controller; clean host installs on each distro pending | IN PROGRESS |
 | Data preservation | legacy DB/vault paths untouched; inventory/backup tooling added; import not enabled | IN PROGRESS |
 
 No overall release is considered complete until all required rows have target-host and end-to-end evidence. A successful Python test suite or static frontend build is not a release sign-off.
