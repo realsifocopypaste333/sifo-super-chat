@@ -34,6 +34,15 @@ jobs:
           test -s brain_app/static/brain_app/frontend/app.js
           test -s brain_app/static/brain_app/frontend/app.css
           test -s brain_app/static/brain_app/frontend/scene3d.js
+          test -n "$(find brain_app/static/brain_app/frontend/chunks -maxdepth 1 -type f -name 'playcanvas-*.js' -print -quit)"
+          test -s brain_app/static/brain_app/frontend/fonts/tts/inter.woff2
+          test -s brain_app/static/brain_app/frontend/fonts/tts/space-grotesk.woff2
+          large_js="$(find brain_app/static/brain_app/frontend -type f -name '*.js' -size +500k -print)"
+          if [ -n "$large_js" ]; then
+            echo "JavaScript chunks exceed 500 kB:"
+            echo "$large_js"
+            exit 1
+          fi
           ! grep -Eq 'https?://' frontend/src/scene3d.js
           ! grep -Eq 'three|@babylonjs/core' frontend/package.json frontend/src
           test "$(wc -c < brain_app/static/brain_app/frontend/scene3d.js)" -lt 2500000
