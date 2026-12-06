@@ -192,7 +192,7 @@ function Scene({prefs}) {
 }
 function App(){
   const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
-  const frame=useRef(null),sidebarDrag=useRef(null);
+  const frame=useRef(null),sidebarDrag=useRef(null),topbarDrag=useRef(null);
   const startSidebarResize=e=>{
     if(e.button!==0||sidebarDrag.current)return;
     e.preventDefault();e.stopPropagation();
@@ -209,6 +209,23 @@ function App(){
   const stopSidebarResize=e=>{
     if(!sidebarDrag.current)return;
     sidebarDrag.current=null;
+    try{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}catch{}
+  };
+  const startTopbarResize=e=>{
+    if(e.button!==0||topbarDrag.current)return;
+    e.preventDefault();e.stopPropagation();
+    topbarDrag.current={y:e.clientY,height:Number(prefs.topbar)||66};
+    e.currentTarget.setPointerCapture(e.pointerId);
+  };
+  const moveTopbarResize=e=>{
+    const drag=topbarDrag.current;
+    if(!drag||!e.currentTarget.hasPointerCapture(e.pointerId))return;
+    e.preventDefault();
+    setPrefs(p=>({...p,topbar:Math.max(44,Math.min(180,Math.round(drag.height+e.clientY-drag.y)))}));
+  };
+  const stopTopbarResize=e=>{
+    if(!topbarDrag.current)return;
+    topbarDrag.current=null;
     try{if(e.currentTarget.hasPointerCapture(e.pointerId))e.currentTarget.releasePointerCapture(e.pointerId)}catch{}
   };
   useEffect(()=>{localStorage.setItem("sifo-neural-prefs",JSON.stringify(prefs));document.documentElement.style.setProperty("--topbar-height",Math.max(44,Math.min(180,Number(prefs.topbar)||66))+"px");document.documentElement.dataset.theme=prefs.themeMode||"dark";document.documentElement.dataset.uiStyle=prefs.uiStyle||"minimal";document.documentElement.lang=prefs.language==="en"?"en":"id";document.documentElement.style.setProperty("--neon",prefs.accent);document.documentElement.style.setProperty("--ui-bg",prefs.themeBg||"#080b16");document.documentElement.style.setProperty("--ui-surface",prefs.themeSurface||"#0c1323");document.documentElement.style.setProperty("--ui-surface-2",prefs.themeSurface2||"#101b2f");document.documentElement.style.setProperty("--ui-text",prefs.themeText||"#eafaff");document.documentElement.style.setProperty("--ui-muted",prefs.themeMuted||"#8ba5bd");document.documentElement.style.setProperty("--pink",prefs.secondary);document.documentElement.style.setProperty("--glow",String(prefs.glow/100));document.documentElement.style.setProperty("--sidebar-size",prefs.sidebar+"px");document.documentElement.style.setProperty("--font-size",prefs.font+"px");},[prefs]);
@@ -359,6 +376,7 @@ function App(){
       <div className="brand" aria-label="SIFO"><div className="brand-logo">S</div><div className="brand-wordmark"><strong>SIFO</strong></div></div>
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
       <div className="top-actions"><div className="language-switch" role="group" aria-label="Language / Bahasa" title="Ganti bahasa antarmuka"><button type="button" className={"language-switch-btn "+((prefs.language||"id")==="id"?"active":"")} aria-pressed={(prefs.language||"id")==="id"} onClick={()=>update("language","id")}>🇮🇩 ID</button><button type="button" className={"language-switch-btn "+(prefs.language==="en"?"active":"")} aria-pressed={prefs.language==="en"} onClick={()=>update("language","en")}>🇬🇧 EN</button></div><span className="clock-label">LOCAL AI CORE</span><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
+      <div className="topbar-resizer" role="separator" aria-orientation="horizontal" aria-label="Ubah tinggi header" title="Tarik ke atas atau ke bawah untuk mengubah tinggi header" onPointerDown={startTopbarResize} onPointerMove={moveTopbarResize} onPointerUp={stopTopbarResize} onPointerCancel={stopTopbarResize}/>
     </header>
     <div className={"body-grid "+(!sidebar?"sidebar-collapsed":"")}>
       <aside className={"sidebar "+(sidebar?"":"collapsed")}>
