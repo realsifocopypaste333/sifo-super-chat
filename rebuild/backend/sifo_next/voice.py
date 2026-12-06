@@ -55,7 +55,7 @@ class VoiceService:
             "stt": {"available": bool(os.getenv("SIFO_WHISPER_MODEL") and faster_whisper and whisper_model.is_dir()),
                     "engine": "faster-whisper" if faster_whisper else None,
                     "model_configured": bool(os.getenv("SIFO_WHISPER_MODEL")),
-                    "model_exists": whisper_model.is_dir(), "device": whisper_device},
+                    "model_exists": bool(os.getenv("SIFO_WHISPER_MODEL") and whisper_model.is_dir()), "device": whisper_device},
             "offline_only": True,
             "note": "Inferensi hanya memakai executable dan model lokal yang sudah tersedia. Model tidak diunduh otomatis.",
         }
