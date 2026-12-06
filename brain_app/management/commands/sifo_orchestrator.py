@@ -78,7 +78,8 @@ class Command(BaseCommand):
             lowered = sqlite_error.lower()
             sqlite_corrupt = sqlite_corrupt or any(marker in lowered for marker in (
                 "database disk image is malformed", "file is not a database",
-                "database corruption", "malformed database", "sqlite_corrupt",\n                "no such table: catatan", "no such table: mind_map",
+                "database corruption", "malformed database", "sqlite_corrupt",
+                "no such table: catatan", "no such table: mind_map",
                 "no such table: fts_catatan", "no such table: memori",
             ))
         finally:
