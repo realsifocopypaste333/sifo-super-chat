@@ -26,7 +26,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument(
             "action",
-            choices=("check", "status", "sync", "snapshot", "restore", "rebuild-index", "rebuild-vector-dimension"),
+            choices=("check", "recover", "status", "sync", "snapshot", "restore", "rebuild-index", "rebuild-vector-dimension"),
         )
         parser.add_argument("--yes", action="store_true", help="Confirm destructive restore operation.")
 
@@ -34,6 +34,8 @@ class Command(BaseCommand):
         action = opts["action"]
         if action == "check":
             self.check_system()
+        elif action == "recover":
+            self.recover_database()
         elif action == "status":
             self.show_status()
         elif action == "sync":
@@ -58,6 +60,73 @@ class Command(BaseCommand):
         elif action == "rebuild-vector-dimension":
             result = rebuild_vector_dimension()
             self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))
+
+    def recover_database(self):
+        """Run before the web worker starts; repair a missing/damaged SQLite DB."""
+        archive = Path(CORE_BRAIN_REPO) / "brain.sqlite3.7z"
+        legacy = Path(CORE_BRAIN_REPO) / "brain.sqlite3"
+        database = Path(DB_PATH)
+        snapshot_available = archive.is_file() or legacy.is_file()
+
+        if not database.is_file():
+            if not snapshot_available:
+                self.stdout.write("Database belum ada dan belum ada snapshot Git; instalasi baru dilanjutkan.")
+                return
+            restored = pulihkan_sqlite_dari_git_snapshot()
+            self.stdout.write(self.style.SUCCESS(
+                "Database SQLite yang hilang dipulihkan otomatis dari Git/7-Zip: "
+                + json.dumps(restored, ensure_ascii=False)
+            ))
+            return
+
+        db = None
+        corruption = None
+        try:
+            db = get_db()
+            integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                corruption = f"integrity_check: {integrity}"
+            else:
+                db.execute("SELECT rowid FROM fts_catatan LIMIT 1").fetchall()
+                db.execute("SELECT rowid FROM memori LIMIT 1").fetchall()
+        except Exception as exc:
+            detail = str(exc)
+            lowered = detail.lower()
+            if any(marker in lowered for marker in (
+                "database disk image is malformed", "file is not a database",
+                "database corruption", "malformed database", "sqlite_corrupt",
+                "no such table: catatan", "no such table: mind_map",
+                "no such table: fts_catatan", "no such table: memori",
+            )):
+                corruption = detail
+            else:
+                raise CommandError(f"Pemeriksaan SQLite gagal tanpa indikasi kerusakan database: {detail}") from exc
+        finally:
+            if db:
+                db.close()
+
+        if not corruption:
+            self.stdout.write(self.style.SUCCESS("SQLite sehat; recovery otomatis tidak diperlukan."))
+            return
+        if not snapshot_available:
+            raise CommandError(
+                f"SQLite rusak ({corruption}), tetapi snapshot Git/7-Zip belum tersedia."
+            )
+
+        restored = pulihkan_sqlite_dari_git_snapshot()
+        db = get_db()
+        try:
+            integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+            if integrity != "ok":
+                raise CommandError(f"SQLite tetap tidak valid setelah recovery: {integrity}")
+            db.execute("SELECT rowid FROM fts_catatan LIMIT 1").fetchall()
+            db.execute("SELECT rowid FROM memori LIMIT 1").fetchall()
+        finally:
+            db.close()
+        self.stdout.write(self.style.SUCCESS(
+            "SQLite rusak dipulihkan otomatis dari Git/7-Zip: "
+            + json.dumps(restored, ensure_ascii=False)
+        ))
 
     def check_system(self):
         errors = []
