@@ -646,6 +646,71 @@ cmd_webui_restart() {
   fi
 }
 
+
+bridge_fix() {
+  local unit="hermes-lan-bridge.service" unit_file execstart backup
+  if (( EUID != 0 )); then
+    say "Jalankan perintah ini dengan sudo agar hanya unit Bridge yang diperbaiki."
+    return 1
+  fi
+  if ! systemctl cat "$unit" >/dev/null 2>&1; then
+    say "GAGAL: $unit tidak ditemukan."
+    return 1
+  fi
+  unit_file="$(systemctl show "$unit" -p FragmentPath --value)"
+  execstart="$(systemctl show "$unit" -p ExecStart --value)"
+  if [[ -z "$unit_file" || ! -f "$unit_file" || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || "$execstart" != *"TCP:127.0.0.1:8787"* ]]; then
+    say "GAGAL: ExecStart bukan konfigurasi Hermes LAN Bridge yang dikenali. Unit tidak diubah."
+    return 1
+  fi
+
+  backup="${unit_file}.sifo-backup"
+  if [[ ! -e "$backup" ]]; then cp -a -- "$unit_file" "$backup"; fi
+
+  python3 - "$unit_file" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+lines = p.read_text().splitlines()
+out = []
+in_service = False
+service_found = False
+success_line = None
+for line in lines:
+    stripped = line.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        in_service = stripped == "[Service]"
+        service_found = service_found or in_service
+    if in_service and stripped.startswith("SuccessExitStatus="):
+        success_line = len(out)
+        values = stripped.split("=", 1)[1].split()
+        if "143" not in values:
+            values.append("143")
+        line = "SuccessExitStatus=" + " ".join(values)
+    out.append(line)
+if not service_found:
+    raise SystemExit("Unit tidak memiliki section [Service]; tidak diubah.")
+if success_line is None:
+    service_index = next(i for i, line in enumerate(out) if line.strip() == "[Service]")
+    insert_at = service_index + 1
+    while insert_at < len(out) and not (out[insert_at].strip().startswith("[") and out[insert_at].strip().endswith("]")):
+        insert_at += 1
+    out.insert(insert_at, "SuccessExitStatus=143")
+p.write_text("\n".join(out) + "\n")
+PY
+  systemctl daemon-reload
+  systemctl reset-failed "$unit" || true
+  if ! systemctl restart "$unit"; then
+    say "GAGAL: Bridge tidak berhasil direstart. Periksa: journalctl -u $unit -n 40 --no-pager"
+    return 1
+  fi
+  say "OK: unit Bridge diperbaiki; exit status 143 saat SIGTERM kini dianggap penghentian normal."
+  systemctl status "$unit" --no-pager
+  say "PORT 8888:"
+  ss -lntp | grep -E '[:.]8888[[:space:]]' || say "BELUM LISTEN"
+  say "TES HTTP:"
+  curl -I --max-time 5 http://127.0.0.1:8888/ || true
+}
+
 cmd_native_webui_diagnose() {
   say "=== HERMES BAWAAN :8000 (RINGKAS) ==="
 
@@ -709,6 +774,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh stop
   ./sifo-ecosystem.sh webui-restart
   ./sifo-ecosystem.sh native-webui-diagnose
+  sudo ./sifo-ecosystem.sh bridge-fix
   ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
@@ -723,6 +789,7 @@ case "${1:-status}" in
   stop) cmd_stop ;;
   webui-restart) cmd_webui_restart ;;
   native-webui-diagnose) cmd_native_webui_diagnose ;;
+  bridge-fix) bridge_fix ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
     say "=== PILIH INSTALASI KOMPONEN ==="
