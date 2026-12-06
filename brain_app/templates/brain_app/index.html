@@ -1865,7 +1865,7 @@ function drawKaraokeCanvas(){
  ctx.fillText('SIFO  ·  KARAOKE ENGINE',width-18,17);
 
  const line=source.querySelector('.karaoke-line');
- const fullText=String(line?.textContent||source.dataset.karaokeText||source.textContent||'').replace(/\\s+/g,' ').trim();
+ const fullText=String(line?.textContent||source.dataset.karaokeText||source.textContent||'').replace(/\s+/g,' ').trim();
  let words=[],activeIndex=-1,allActive=false;
  if(line){
   const wordNodes=[...line.querySelectorAll('.karaoke-word,mark')];
@@ -1875,10 +1875,10 @@ function drawKaraokeCanvas(){
   }else if(wordNodes.length===1&&wordNodes[0].tagName==='MARK'){
    const markText=wordNodes[0].textContent.trim();
    if(markText===fullText)allActive=true;
-   else{words=fullText.split(/\\s+/).filter(Boolean);activeIndex=words.findIndex(word=>word===markText)}
+   else{words=fullText.split(/\s+/).filter(Boolean);activeIndex=words.findIndex(word=>word===markText)}
   }
  }
- if(!words.length)words=fullText?fullText.split(/\\s+/).filter(Boolean):[];
+ if(!words.length)words=fullText?fullText.split(/\s+/).filter(Boolean):[];
  if(source.querySelector('.karaoke-placeholder')||!words.length){
   const placeholder=source.textContent.trim()||'Tekan PLAY untuk memulai karaoke TTS';
   ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle=muted;
@@ -1931,7 +1931,7 @@ function drawKaraokeCanvas(){
  });
 }
 function renderKaraokeLine(display,text,highlight=false){
- const clean=String(text||'').replace(/\\s+/g,' ').trim();
+ const clean=String(text||'').replace(/\s+/g,' ').trim();
  display.replaceChildren();
  const shown=!highlight&&clean.length>100?clean.slice(0,97)+'…':clean;
  display.dataset.karaokeText=shown;
