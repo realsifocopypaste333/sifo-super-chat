@@ -1581,7 +1581,7 @@ async function pollDebate(id){
    turns.forEach(item=>{
     const card=document.createElement('article');card.className='collab-turn '+(item.status==='gagal'?'failed':'');
     const head=document.createElement('div');head.className='collab-turn-head';
-    const title=document.createElement('strong');title.textContent=(item.nama||'AI')+' · Putaran '+(item.ronde||'?');
+    const title=document.createElement('strong');title.textContent=(item.nama||'AI')+(item.role?' · '+item.role:'')+' · Putaran '+(item.ronde||'?');
     const vote=document.createElement('span');vote.className='collab-vote '+(item.vote==='agree'?'agree':item.status==='gagal'?'failed':'');
     vote.textContent=item.status==='gagal'?'GUGUR':item.vote==='agree'?'SETUJU':item.vote==='revise'?'REVISI':item.vote==='disagree'?'TIDAK SETUJU':'RESPONS';
     head.append(title,vote);
