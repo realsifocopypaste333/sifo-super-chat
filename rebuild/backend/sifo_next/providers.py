@@ -11,7 +11,7 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -244,7 +244,7 @@ class GeminiAdapter:
         payload = {"contents": contents}
         if system:
             payload["systemInstruction"] = {"parts": [{"text": system}]}
-        data = _request_json(self.base_url + "/models/" + model + ":generateContent",
+        data = _request_json(self.base_url + "/models/" + quote(model, safe="") + ":generateContent",
                              payload, headers=self._headers(), provider="gemini",
                              operation="chat", timeout=self.config.timeout)
         try:
