@@ -134,11 +134,11 @@ body.history-hidden #chat-history{display:none!important}
 .context-monitor-diagnostics>div{display:flex;flex-direction:column;gap:4px;min-width:0}
 .context-monitor-diagnostics strong,.context-monitor-diagnostics code{font-size:10px;line-height:1.45;overflow-wrap:anywhere;color:var(--text)}
 .context-monitor-foot{margin-top:9px;color:var(--muted);font-size:9px;line-height:1.45}
-.compression-threshold-control{display:grid;gap:6px;margin-top:10px;padding:10px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
-.compression-threshold-control label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:10px;font-weight:700;color:var(--muted)}
-.compression-threshold-control label strong{color:var(--accent);font-variant-numeric:tabular-nums}
-.compression-threshold-control input{width:100%;accent-color:var(--accent);cursor:pointer}
-.compression-threshold-control small{color:var(--muted);font-size:9px;line-height:1.45}
+.compression-monitor-scroll{max-height:min(40vh,360px);min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--accent) var(--surface-2);scroll-behavior:smooth;padding-right:5px}
+.compression-scroll-controls{display:flex;align-items:center;gap:4px;flex:none;margin-left:auto}
+.compression-scroll-controls button{width:27px;height:27px;padding:0;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);color:var(--muted);font-size:14px;line-height:1}
+.compression-scroll-controls button:hover{border-color:var(--accent);color:var(--accent);background:var(--surface-3)}
+.compression-scroll-controls button:disabled{opacity:.35;cursor:default}
 @media(max-width:700px){.context-monitor{width:100%;max-width:100%;padding:10px}.context-monitor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.context-monitor-head{gap:8px}.context-monitor-title>small{max-width:100%}}
 .chat-stream{flex:1;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:15px;padding:12px 5px 20px;scroll-behavior:smooth}
 .welcome{max-width:700px;margin:auto;padding:34px 12px;text-align:center}
@@ -500,8 +500,13 @@ body{position:relative}
  <div class="context-monitor" id="compression-monitor" data-state="idle" aria-live="polite" hidden>
   <div class="context-monitor-head">
    <div class="context-monitor-title"><span class="eyebrow">AI CONTEXT ENGINE · HERMES</span><strong id="compression-state-title">Compressor siap memantau</strong><small id="compression-state-description">Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia penuh di VRAM Vulkan.</small></div>
+   <div class="compression-scroll-controls" aria-label="Gulir panel Token Compressor">
+    <button id="compression-scroll-up" type="button" title="Gulir ke atas" aria-label="Gulir ke atas">↑</button>
+    <button id="compression-scroll-down" type="button" title="Gulir ke bawah" aria-label="Gulir ke bawah">↓</button>
+   </div>
    <span class="context-monitor-badge" id="compression-state-badge">STANDBY</span>
   </div>
+  <div class="compression-monitor-scroll" id="compression-monitor-scroll" tabindex="0">
   <div class="context-monitor-grid">
    <div class="context-metric"><span>Mesin compressor</span><strong id="compression-engine-value">Hermes ContextCompressor</strong></div>
    <div class="context-metric"><span>Metode</span><strong id="compression-method-value">Structured context compaction</strong></div>
@@ -519,11 +524,6 @@ body{position:relative}
    <div class="context-metric"><span>GPU model chat</span><strong id="compression-chat-gpu-value">Belum diperiksa</strong></div>
    <div class="context-metric"><span>Arsip percakapan</span><strong id="compression-archive-value">Riwayat asli dipertahankan</strong></div>
   </div>
-  <div class="compression-threshold-control">
-   <label for="compression-threshold-slider"><span>Ambang kompresi otomatis</span><strong id="compression-threshold-slider-value">50%</strong></label>
-   <input id="compression-threshold-slider" type="range" min="25" max="85" step="5" value="50" aria-label="Ambang kompresi otomatis">
-   <small>Kompresi mulai saat estimasi penggunaan konteks mencapai persentase ini. Pengaturan tersimpan di browser ini.</small>
-  </div>
   <details class="context-monitor-details">
    <summary>Detail diagnostik compressor</summary>
    <div class="context-monitor-diagnostics">
@@ -534,6 +534,7 @@ body{position:relative}
    </div>
   </details>
   <div class="context-monitor-foot">Semua angka penghematan dan ukuran konteks di panel ini adalah estimasi lintas-model, bukan hitungan tokenizer vendor. Kompresor tidak memakai CPU fallback.</div>
+  </div>
  </div>
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
 
@@ -1215,12 +1216,6 @@ async function deleteChatConversation(id){
  }catch(e){status('Gagal menghapus chat: '+e.message)}
 }
 $('chat-history-refresh').onclick=refreshChatHistory;
-const compressionThresholdSlider=$('compression-threshold-slider');
-if(compressionThresholdSlider){
- try{const saved=Number(localStorage.getItem('sifo-compression-threshold'));if(Number.isFinite(saved)&&saved>=25&&saved<=85)compressionThresholdSlider.value=String(saved)}catch{}
- const updateCompressionThreshold=()=>{const value=Number(compressionThresholdSlider.value)||50;$('compression-threshold-slider-value').textContent=value+'%';try{localStorage.setItem('sifo-compression-threshold',String(value))}catch{}};
- compressionThresholdSlider.addEventListener('input',updateCompressionThreshold);updateCompressionThreshold();
-}
 $('sidebar-new-chat').onclick=()=>{resetChatView('Chat baru siap');status('Percakapan baru dimulai. Riwayat lama tetap tersimpan.')};
 async function send(){
  const message=$('msg-input').value.trim();
@@ -1229,7 +1224,7 @@ async function send(){
  const requestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('sifo-'+Date.now()+'-'+Math.random().toString(16).slice(2));
  activeChatRequestId=requestId;
  const f=selectedFile;addMessage(message,'user',f?.name);history.push({role:'user',content:message});
- const data=new FormData();data.append('message',message);data.append('request_id',requestId);data.append('compression_threshold',String((Number($('compression-threshold-slider')?.value)||50)/100));if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);
+ const data=new FormData();data.append('message',message);data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);
  $('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Menunggu karaoke…');$('subtitle-live-state').textContent='Waiting for AI answer';$('audio-play').disabled=true;
  const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();status('Menghubungi Ollama Vulkan…');
  try{
@@ -1935,6 +1930,9 @@ function loadCompressionMonitorPreference(){
  setCompressionMonitorVisible(shown,false);
 }
 loadCompressionMonitorPreference();
+const compressionMonitorScroll=$('compression-monitor-scroll');
+$('compression-scroll-up')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:-Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
+$('compression-scroll-down')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
 function setCompressionRunning(){
  setCompressionState('running','CHECKING','Memeriksa konteks dan GPU Vulkan','Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.');
  compressionText('compression-reason-value','Permintaan sedang dievaluasi oleh compressor.');
