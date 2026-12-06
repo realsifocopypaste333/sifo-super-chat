@@ -64,6 +64,40 @@ opencode_pid() {
   [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]
 }
 
+write_systemd_webui_lan_override() {
+  local scope="$1" dropdir="" target=""
+  if [[ "$scope" == user ]]; then
+    dropdir="$USER_HOME/.config/systemd/user/hermes-webui.service.d"
+    target="$dropdir/90-sifo-lan.conf"
+    run_as_user mkdir -p "$dropdir"
+    printf '[Service]\\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\\nEnvironment=HERMES_WEBUI_PORT=%s\\n' "$WEBUI_PORT" |
+      run_as_user tee "$target" >/dev/null
+    user_systemctl daemon-reload
+  else
+    dropdir="/etc/systemd/system/hermes-webui.service.d"
+    target="$dropdir/90-sifo-lan.conf"
+    if (( EUID == 0 )); then install -d -m 0755 "$dropdir"; else sudo install -d -m 0755 "$dropdir"; fi
+    if (( EUID == 0 )); then
+      printf '[Service]\\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\\nEnvironment=HERMES_WEBUI_PORT=%s\\n' "$WEBUI_PORT" | tee "$target" >/dev/null
+    else
+      printf '[Service]\\nEnvironment=HERMES_WEBUI_HOST=0.0.0.0\\nEnvironment=HERMES_WEBUI_PORT=%s\\n' "$WEBUI_PORT" | sudo tee "$target" >/dev/null
+    fi
+    systemctl_root daemon-reload
+  fi
+}
+
+start_existing_webui_unit() {
+  local scope="$1" unit_state=""
+  write_systemd_webui_lan_override "$scope" || return 1
+  if [[ "$scope" == user ]]; then
+    unit_state="$(user_systemctl is-active hermes-webui.service 2>/dev/null || true)"
+    if [[ "$unit_state" == active ]]; then user_systemctl restart hermes-webui.service; else user_systemctl start hermes-webui.service; fi
+  else
+    unit_state="$(systemctl_root is-active hermes-webui.service 2>/dev/null || true)"
+    if [[ "$unit_state" == active ]]; then systemctl_root restart hermes-webui.service; else systemctl_root start hermes-webui.service; fi
+  fi
+}
+
 start_opencode_web() {
   local binary state_dir pid_file log_file pid="" attempt=0
   if ! user_has_command opencode; then
@@ -84,10 +118,10 @@ start_opencode_web() {
   pid_file="$state_dir/opencode-web.pid"
   log_file="$state_dir/opencode-web.log"
   run_as_user mkdir -p "$state_dir"
-  say "START: OpenCode Web localhost pada port $OPENCODE_PORT."
+  say "START: OpenCode Web pada semua antarmuka (0.0.0.0), port $OPENCODE_PORT."
   if ! run_as_user bash -c '
     umask 077
-    nohup "$1" serve --hostname 127.0.0.1 --port "$2" >"$3" 2>&1 </dev/null &
+    nohup "$1" serve --hostname 0.0.0.0 --port "$2" >"$3" 2>&1 </dev/null &
     printf "%s\\n" "$!" > "$4"
     chmod 600 "$3" "$4"
   ' _ "$binary" "$OPENCODE_PORT" "$log_file" "$pid_file"; then
@@ -98,7 +132,8 @@ start_opencode_web() {
   pid="$(run_as_user cat "$pid_file" 2>/dev/null || true)"
   for ((attempt=0; attempt<40; attempt++)); do
     if port_open "$OPENCODE_PORT" && opencode_pid; then
-      say "OK: OpenCode Web aktif di http://127.0.0.1:$OPENCODE_PORT (PID $pid)."
+      say "OK: OpenCode Web aktif di semua antarmuka, port $OPENCODE_PORT (PID $pid)."
+      say "LAN: buka http://IP-LAN-SERVER:$OPENCODE_PORT; autentikasi password OpenCode tetap aktif."
       say "INFO: log OpenCode Web: $log_file"
       return 0
     fi
@@ -219,10 +254,14 @@ cmd_start() {
   fi
 
   if has_user_unit hermes-webui.service; then
-    user_systemctl start hermes-webui.service
+    start_existing_webui_unit user
+    say "OK: Hermes WebUI user systemd memakai HERMES_WEBUI_HOST=0.0.0.0 pada port $WEBUI_PORT."
+  elif has_sys_unit hermes-webui.service; then
+    start_existing_webui_unit system
+    say "OK: Hermes WebUI system systemd memakai HERMES_WEBUI_HOST=0.0.0.0 pada port $WEBUI_PORT."
   elif d="$(webui_dir 2>/dev/null)"; then
     if user_has_command hermes; then
-      run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
+      run_as_user env HERMES_WEBUI_HOST=0.0.0.0 HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
     else
       say "SKIP: Hermes WebUI checkout ada, tetapi Hermes Agent CLI belum terpasang. Pilih install agent dahulu."
     fi
