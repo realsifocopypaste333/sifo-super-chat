@@ -124,15 +124,15 @@
 /* Final compact and elegant header identity: roughly half the previous footprint. */
 .topbar{gap:9px!important}
 .brand{width:27px!important;max-width:27px!important;min-width:27px!important;flex:0 0 27px!important;gap:2px!important;overflow:hidden!important}
-.brand-logo{width:11px!important;height:11px!important;flex:0 0 11px!important;border-radius:6px!important;font-size:13px!important;border-color:color-mix(in srgb,var(--neon) 65%,transparent)!important;box-shadow:0 0 12px color-mix(in srgb,var(--neon) 22%,transparent)!important}
+.brand-logo{width:9px!important;height:9px!important;flex:0 0 9px!important;border-radius:6px!important;font-size:8px!important;border-color:color-mix(in srgb,var(--neon) 65%,transparent)!important;box-shadow:0 0 12px color-mix(in srgb,var(--neon) 22%,transparent)!important}
 .brand-wordmark{min-width:0!important;flex:1 1 auto!important}
-.brand-wordmark strong{font:800 8px/1 Rajdhani,system-ui!important;letter-spacing:.1px!important}
+.brand-wordmark strong{font:800 7px/1 Rajdhani,system-ui!important;letter-spacing:0!important}
 .brand-tag{display:none!important}
 .top-center{font-size:8px!important;letter-spacing:.8px!important}
 @media(max-width:720px){
   .brand{width:23px!important;max-width:23px!important;min-width:23px!important;flex-basis:23px!important;gap:2px!important}
-  .brand-logo{width:10px!important;height:10px!important;flex-basis:10px!important;font-size:7px!important}
-  .brand-wordmark strong{font-size:7px!important;letter-spacing:0!important}
+  .brand-logo{width:8px!important;height:8px!important;flex-basis:8px!important;font-size:7px!important}
+  .brand-wordmark strong{font-size:6px!important;letter-spacing:0!important}
 }
 /* 160 distinct selectable accent-pair themes, comfortably above the 100-theme request. */
 .palette-section h3{letter-spacing:1.5px!important}
