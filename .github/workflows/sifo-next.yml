@@ -33,6 +33,10 @@ jobs:
         run: python -m compileall -q rebuild/backend/sifo_next rebuild/backend/sifo_next_project
       - name: Check Node.js gateway syntax
         run: node --check rebuild/node/server.mjs
+      - name: Check frontend JavaScript module syntax
+        run: |
+          node --check rebuild/frontend/src/main.js
+          node --check rebuild/frontend/src/scene3d.js
       - name: Build offline frontend for Node gateway smoke test
         run: |
           npm ci --prefix rebuild/frontend --no-audit --no-fund
