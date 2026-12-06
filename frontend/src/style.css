@@ -262,3 +262,15 @@
   .topbar{padding-right:8px!important}
   .topbar>.top-actions{margin-left:auto!important;margin-right:0!important;gap:5px!important}
 }
+
+/* Main React shell: persistent, keyboard-accessible left navigation resizer. */
+@media(min-width:721px){
+  .body-grid{grid-template-columns:var(--sidebar-size,124px) 8px minmax(0,1fr)!important;transition:none!important}
+  .outer-sidebar-resizer{position:relative;z-index:12;width:8px;min-width:8px;cursor:col-resize;touch-action:none;user-select:none;background:transparent;outline:none}
+  .outer-sidebar-resizer:after{content:"";position:absolute;top:0;bottom:0;left:3px;width:2px;border-radius:2px;background:transparent;transition:background .15s,box-shadow .15s}
+  .outer-sidebar-resizer:hover:after,.outer-sidebar-resizer:focus-visible:after{background:var(--neon);box-shadow:0 0 12px var(--neon)}
+  .outer-sidebar-resizer:active:after{background:var(--pink);box-shadow:0 0 16px var(--pink)}
+  .body-grid.sidebar-collapsed{grid-template-columns:0 0 minmax(0,1fr)!important}
+  .body-grid.sidebar-collapsed .outer-sidebar-resizer{display:none}
+}
+@media(max-width:720px){.outer-sidebar-resizer{display:none!important}}
