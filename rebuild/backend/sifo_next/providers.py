@@ -92,7 +92,9 @@ def _request_json(url: str, payload: dict[str, Any] | None = None, *,
     req = urllib.request.Request(url, data=body, headers=request_headers, method=method)
     try:
         with _PROVIDER_OPENER.open(req, timeout=timeout) as response:
-            raw = response.read()
+            raw = response.read(20_000_001)
+            if len(raw) > 20_000_000:
+                raise ProviderError(provider, operation, "provider response exceeded 20 MB")
     except urllib.error.HTTPError as exc:
         # Do not echo provider response bodies: they can contain sensitive request details.
         raise ProviderError(provider, operation, "provider rejected the request", exc.code) from None
