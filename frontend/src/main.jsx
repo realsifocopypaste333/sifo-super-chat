@@ -45,7 +45,7 @@ function App(){
  const title=useMemo(()=>NAV.find(x=>x[0]===page)?.[1]||"SIFO", [page]);
  useEffect(()=>{document.documentElement.dataset.theme=dark?"dark":"light";},[dark]);
  useEffect(()=>{end.current?.scrollIntoView({behavior:"smooth"});},[messages,busy]);
- useEffect(()=>{loadPage("chat");},[]);
+ useEffect(()=>{fetch("/accounts/login/",{credentials:"same-origin"}).finally(()=>loadPage("chat"));},[]);
  async function loadPage(target){
   setError("");
   try{
@@ -62,7 +62,7 @@ function App(){
  async function send(){
   const text=prompt.trim();if(!text||busy)return;
   const next=[...messages,{role:"user",content:text}];setMessages(next);setPrompt("");setBusy(true);setError("");
-  try{const data=await request("chat/",{method:"POST",body:JSON.stringify({message:text,riwayat:messages.slice(-8)})});setMessages(v=>[...v,{role:"assistant",content:data.response||data.reply||data.answer||JSON.stringify(data,null,2)}]);}
+  try{const data=await request("chat/",{method:"POST",body:JSON.stringify({message:text,riwayat:messages.slice(-8)})});setMessages(v=>[...v,{role:"assistant",content:data.response||data.reply||data.answer||data.jawaban||data.message||JSON.stringify(data,null,2)}]);}
   catch(e){setError(e.message==="LOGIN_REQUIRED"?"Sesi login diperlukan. Silakan masuk kembali.":e.message);}
   finally{setBusy(false);}
  }
