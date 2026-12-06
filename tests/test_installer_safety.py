@@ -301,6 +301,7 @@ class InstallerSafetyTests(unittest.TestCase):
         ignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
         self.assertIn("vaults/core-brain/.brain.sqlite3.*-wal", ignore)
         self.assertIn("vaults/core-brain/.brain.sqlite3.*-shm", ignore)
+        self.assertIn("vaults/core-brain/brain.sqlite3.7z", ignore)
 
 
 class SystemToolSecurityTests(unittest.TestCase):
