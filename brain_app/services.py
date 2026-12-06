@@ -1028,7 +1028,7 @@ TOOL_DISPATCH = {
 }
 
 
-def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0):
+def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, compression_threshold=None):
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
     messages = [
@@ -1073,6 +1073,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         previous_summary=summary_context or "",
         compacted_through=summary_through_message_id or 0,
         query=pertanyaan,
+        threshold_override=compression_threshold,
     )
     summary_for_current = ""
     if compacted_summary:
