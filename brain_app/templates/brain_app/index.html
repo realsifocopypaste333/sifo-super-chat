@@ -511,6 +511,7 @@ body{position:relative}
 #page-chat .audio-controls input[type=range]{width:48px!important}
 #page-chat .audio-controls #audio-seek{width:clamp(70px,12vw,130px)!important;min-width:55px!important}
 #page-chat .audio-controls .select{max-width:68px!important;padding:3px 5px!important;font-size:9px!important}
+#page-chat .audio-controls #karaoke-engine{width:88px!important;max-width:88px!important}
 #page-chat .audio-time{font-size:9px!important;margin-left:auto!important;flex:0 0 auto!important}
 @media(max-width:680px){
  #page-chat .subtitle-panel{height:clamp(154px,22vh,190px)!important;min-height:148px!important;max-height:28vh!important;padding:7px!important}
@@ -608,7 +609,7 @@ body{position:relative}
 
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
+ <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><label for="karaoke-engine">Engine <select id="karaoke-engine" class="select"><option value="piper">Piper</option><option value="espeak-ng" disabled title="Pasang paket sistem espeak-ng untuk mengaktifkan engine ini">eSpeak NG · belum terpasang</option></select></label><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
 
 </div></section>
 <section class="page" id="page-overview">
@@ -1901,10 +1902,39 @@ $('voice-catalog-search-btn').onclick=loadPiperCatalog;
 $('voice-catalog-refresh').onclick=loadPiperCatalog;
 $('voice-catalog-search').addEventListener('keydown',e=>{if(e.key==='Enter')loadPiperCatalog()});
 $('voice-catalog-language').onchange=loadPiperCatalog;
+function renderKaraokeEngineOptions(engines){
+ const select=$('karaoke-engine');
+ if(!select)return;
+ const items=Array.isArray(engines)?engines:[];
+ const saved=localStorage.getItem('sifo-karaoke-engine')||select.value||'piper';
+ select.replaceChildren();
+ items.forEach(engine=>{
+  const available=Boolean(engine.available);
+  const label=String(engine.label||engine.id||'TTS engine');
+  const option=new Option(available?label:label+' · belum terpasang',engine.id);
+  option.disabled=!available;
+  option.title=available?(engine.description||'Engine siap digunakan'):(engine.hint||'Engine belum tersedia pada sistem ini');
+  select.add(option);
+ });
+ if(!items.length){
+  select.add(new Option('Memeriksa engine…',''));
+  select.disabled=true;
+  return;
+ }
+ const usable=items.filter(engine=>engine.available);
+ select.disabled=!usable.length;
+ if(usable.length){
+  select.value=usable.some(engine=>engine.id===saved)?saved:usable[0].id;
+  localStorage.setItem('sifo-karaoke-engine',select.value);
+ }else{
+  select.value=items[0].id;
+ }
+}
 async function loadVoiceStatus(){
  try{
   const d=await(await api('/api/suara/voices/')).json();
   voiceCatalog=Array.isArray(d.voices)?d.voices:[];
+  renderKaraokeEngineOptions(d.status?.tts_engines||[]);
   const languages=[...new Set(voiceCatalog.filter(v=>v.available).map(v=>v.language))].sort();
   const chatLanguages=[...new Set(languages.map(code=>code.split(/[-_]/)[0]))].sort();
   if(!languages.length)languages.push('id','en');
@@ -1919,11 +1949,12 @@ async function loadVoiceStatus(){
   renderTtsVoiceOptions();
   $('voice-list').replaceChildren();
   voiceCatalog.forEach(v=>{const row=document.createElement('div');row.className='list-item';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=v.label;const meta=document.createElement('small');meta.textContent=v.language.toUpperCase()+' · '+(v.available?'Model tersedia':'Model belum tersedia')+' · '+(v.builtin?'Bawaan':'Custom');info.append(name,meta);row.append(info);if(!v.builtin&&IS_STAFF){const del=document.createElement('button');del.className='btn danger';del.textContent='Hapus';del.onclick=async()=>{if(!confirm('Hapus profil '+v.label+'? File model tidak ikut dihapus.'))return;try{await json('/api/suara/voices/delete/',{voice_id:v.id});await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}};row.append(del)}$('voice-list').append(row)});
-  $('voice-health').textContent='TTS: '+voiceCatalog.filter(v=>v.available).length+'/'+voiceCatalog.length+' model siap · STT Whisper: '+(d.status?.stt?'siap':'model belum tersedia')+' · Whisper '+(d.status?.stt_device||'cpu')+'/'+(d.status?.stt_compute_type||'int8')+' · Engine: Piper / faster-whisper';
+  $('voice-health').textContent='TTS: '+voiceCatalog.filter(v=>v.available).length+'/'+voiceCatalog.length+' model siap · Engine: '+(d.status?.tts_engines||[]).map(engine=>engine.label+' '+(engine.available?'siap':'belum terpasang')).join(' / ')+' · STT Whisper: '+(d.status?.stt?'siap':'model belum tersedia')+' · Whisper '+(d.status?.stt_device||'cpu')+'/'+(d.status?.stt_compute_type||'int8');
  }catch(e){$('voice-health').textContent='Status suara gagal dimuat: '+e.message}
 }
 $('voice-refresh').onclick=loadVoiceStatus;$('voice-refresh-list').onclick=loadVoiceStatus;
 $('tts-language').onchange=()=>{localStorage.setItem('sifo-tts-language',$('tts-language').value);renderTtsVoiceOptions()};
+$('karaoke-engine').onchange=()=>localStorage.setItem('sifo-karaoke-engine',$('karaoke-engine').value);
 $('tts-voice').onchange=()=>localStorage.setItem('sifo-tts-voice-'+$('tts-language').value,$('tts-voice').value);
 $('voice-save').onclick=async()=>{if(!IS_STAFF)return;const b=$('voice-save');b.disabled=true;try{await json('/api/suara/voices/save/',{label:$('voice-label').value,language:$('voice-language').value,path:$('voice-path').value.trim()});$('voice-label').value='';$('voice-path').value='';$('voice-status').textContent='Profil suara berhasil disimpan.';await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}finally{b.disabled=false}};
 $('tts-play').onclick=async()=>{const b=$('tts-play'),audio=$('tts-audio');b.disabled=true;$('voice-status').textContent='Membuat audio Piper…';try{if(!$('tts-voice').value)await loadVoiceStatus();const voiceId=$('tts-voice').value;if(!voiceId)throw Error('Tidak ada model Piper yang siap untuk bahasa ini. Periksa katalog suara dan file model.');const r=await api('/api/suara/tts/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({teks:$('tts-text').value,bahasa:$('tts-language').value,voice_id:voiceId})});if(ttsStudioObjectUrl)URL.revokeObjectURL(ttsStudioObjectUrl);const blob=await r.blob();ttsStudioObjectUrl=URL.createObjectURL(blob);audio.pause();audio.src=ttsStudioObjectUrl;audio.load();try{await audio.play();$('voice-status').textContent='Audio berhasil dibuat dan sedang diputar.'}catch(playError){$('voice-status').textContent='Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.'}}catch(e){$('voice-status').textContent='TTS gagal: '+e.message}finally{b.disabled=false}};
@@ -2260,11 +2291,17 @@ async function playKaraoke(text,content){
   try{
    $('subtitle-text').value=cleanText;activeSubtitle=cleanText;renderKaraokeLine($('karaoke-display'),'Menyiapkan teks TTS…');
    $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
+   const engine=$('karaoke-engine').value||'piper';
    let lang=$('tts-language').value||'id';
-   let voiceId=$('tts-voice').value||'';
-   if(!voiceId){await loadVoiceStatus();if(requestId!==audioRequestId)return;lang=$('tts-language').value||'id';voiceId=$('tts-voice').value||''}
-   if(!voiceId)throw Error('Tidak ada model suara yang siap untuk bahasa '+lang+'. Buka Voice Studio dan periksa katalog model.');
-   const d=await json('/api/suara/karaoke/',{teks:cleanText,bahasa:lang,voice_id:voiceId});
+   let voiceId=engine==='piper'?($('tts-voice').value||''):'';
+   if(engine==='piper'&&!voiceId){
+    await loadVoiceStatus();
+    if(requestId!==audioRequestId)return;
+    lang=$('tts-language').value||'id';
+    voiceId=$('tts-voice').value||'';
+   }
+   if(engine==='piper'&&!voiceId)throw Error('Tidak ada model suara Piper yang siap untuk bahasa '+lang+'. Periksa katalog suara dan file model.');
+   const d=await json('/api/suara/karaoke/',{teks:cleanText,bahasa:lang,voice_id:voiceId,engine});
    if(requestId!==audioRequestId)return;
    if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');
    const bytes=Uint8Array.from(atob(d.audio_b64),ch=>ch.charCodeAt(0));
