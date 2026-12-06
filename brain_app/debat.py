@@ -332,7 +332,6 @@ def hentikan_debat(debat_id, owner_id=None):
     with DEBAT_LOCK:
         sesi = DEBAT.get(debat_id)
         if sesi:
-            sesi["stop_requested"] = True
             sesi["status"] = "menghentikan"
             sesi["stop_requested"] = True
             sesi["progres"] = "Permintaan berhenti diterima; menunggu giliran model selesai..."
