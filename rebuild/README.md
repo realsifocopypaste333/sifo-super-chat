@@ -105,3 +105,5 @@ No legacy data is imported automatically. Import mapping, duplicate reconciliati
 - The standalone frontend has a successful production build gate, but browser end-to-end and clean Debian installation tests remain pending.
 
 See [architecture](ARCHITECTURE.md), [integration](INTEGRATION.md), [Vulkan verification](VULKAN.md), and [acceptance checklist](ACCEPTANCE.md).
+
+For HTTPS behind the supplied Nginx reverse proxy, set `SIFO_NEXT_SECURE_COOKIES=1` in the protected environment file. Keep it `0` for direct local HTTP.
