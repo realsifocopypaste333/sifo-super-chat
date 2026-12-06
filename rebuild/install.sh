@@ -9,9 +9,9 @@ if [[ "${EUID}" -ne 0 ]]; then echo "Jalankan: sudo bash rebuild/install.sh" >&2
 if [[ ! -r /etc/os-release ]] || ! grep -q '^ID=debian$' /etc/os-release; then echo "Installer ini ditujukan untuk Debian Testing." >&2; exit 1; fi
 if ! command -v apt-get >/dev/null 2>&1; then echo "apt-get tidak ditemukan." >&2; exit 1; fi
 
-echo "[1/8] Memasang paket Debian (tanpa npm, Node, CDN, atau unduhan aset frontend)…"
+echo "[1/8] Memasang runtime Debian (Node.js + Python; tanpa npm/CDN saat instalasi)…"
 apt-get update
-DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-venv python3-django gunicorn rsync curl ca-certificates vulkan-tools mesa-vulkan-drivers
+DEBIAN_FRONTEND=noninteractive apt-get install -y python3 python3-venv python3-django gunicorn nodejs rsync curl ca-certificates vulkan-tools mesa-vulkan-drivers
 
 echo "[2/8] Membuat akun layanan terpisah…"
 if ! getent group sifo-next >/dev/null; then groupadd --system sifo-next; fi
@@ -39,7 +39,9 @@ if command -v vulkaninfo >/dev/null 2>&1; then
   fi
 fi
 
-echo "[5/8] Menyiapkan virtualenv dari paket Django/Gunicorn Debian…"
+echo "[5/8] Memverifikasi Node.js dan menyiapkan virtualenv Django/Gunicorn…"
+node --version
+node --check "$APP_DIR/node/server.mjs"
 python3 -m venv --system-site-packages "$APP_DIR/.venv"
 runuser -u sifo-next -- "$APP_DIR/.venv/bin/python" -c 'import django, gunicorn; print("Django", django.get_version(), "| Gunicorn", gunicorn.__version__)'
 if [[ ! -e "$CONFIG_DIR/sifo-next.env" ]]; then
@@ -57,8 +59,11 @@ ENV
   chmod 0640 "$CONFIG_DIR/sifo-next.env"
 fi
 
-echo "[6/8] Membangun frontend statis sepenuhnya offline…"
-bash "$APP_DIR/frontend/build.sh"
+echo "[6/8] Memverifikasi bundle frontend Babylon.js yang sudah dibangun di CI…"
+test -s "$APP_DIR/frontend/dist/index.html"
+test -d "$APP_DIR/frontend/dist/assets"
+test -n "$(find "$APP_DIR/frontend/dist/assets" -type f -name "*.js" -print -quit)"
+test -n "$(find "$APP_DIR/frontend/dist/assets" -type f -name "*.css" -print -quit)"
 
 echo "[7/8] Menyiapkan database autentikasi Django yang BARU…"
 runuser -u sifo-next -- env PYTHONPATH="$APP_DIR/backend" DJANGO_SETTINGS_MODULE=sifo_next_project.settings SIFO_NEXT_STATE_DIR="$STATE_DIR" "$APP_DIR/.venv/bin/python" "$APP_DIR/backend/manage.py" migrate --noinput
