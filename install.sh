@@ -451,22 +451,27 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
     'ExecStart=' \
     'ExecStart=/usr/local/bin/ollama serve' \
     'Environment="OLLAMA_VULKAN=1"' \
-    'Environment="OLLAMA_LLM_LIBRARY=vulkan"' \
-    'Environment="GGML_VK_VISIBLE_DEVICES=0"' \
+    'UnsetEnvironment=OLLAMA_LLM_LIBRARY' \
+    'Environment="OLLAMA_IGPU_ENABLE=1"' \
+    'Environment="GGML_VK_VISIBLE_DEVICES="' \
     | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
-  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_LLM_LIBRARY=vulkan'; then
-    error "OLLAMA_LLM_LIBRARY=vulkan tidak aktif pada layanan Ollama; instalasi dihentikan." "OLLAMA_LLM_LIBRARY=vulkan is not active in the Ollama service; installation is aborted."
+  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_VULKAN=1'; then
+    error "OLLAMA_VULKAN=1 tidak aktif pada layanan Ollama; instalasi dihentikan." "OLLAMA_VULKAN=1 is not active in the Ollama service; installation is aborted."
+    exit 1
+  fi
+  if ! $SUDO systemctl show ollama.service -p UnsetEnvironment --value | grep -Fq 'OLLAMA_LLM_LIBRARY'; then
+    error "Override backend CPU/vendor lama tidak dibersihkan dari layanan Ollama." "A stale CPU/vendor backend override was not cleared from the Ollama service."
     exit 1
   fi
   if ! $SUDO systemctl show ollama.service -p ExecStart --value | grep -Fq '/usr/local/bin/ollama serve'; then
     error "Layanan Ollama tidak memakai /usr/local/bin/ollama serve." "Ollama service is not using /usr/local/bin/ollama serve."
     exit 1
   fi
-  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'GGML_VK_VISIBLE_DEVICES=0'; then
-    error "GGML_VK_VISIBLE_DEVICES=0 tidak aktif pada layanan Ollama." "GGML_VK_VISIBLE_DEVICES=0 is not active in the Ollama service."
+  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'GGML_VK_VISIBLE_DEVICES='; then
+    error "GGML_VK_VISIBLE_DEVICES tidak dikonfigurasi untuk semua perangkat Vulkan." "GGML_VK_VISIBLE_DEVICES is not configured for all Vulkan devices."
     exit 1
   fi
   success "Ollama memakai /usr/local/bin/ollama, llama-server, dan Vulkan dipaksa." "Ollama uses /usr/local/bin/ollama, llama-server, and forced Vulkan."
