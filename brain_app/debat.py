@@ -599,7 +599,12 @@ def _jalankan(debat_id):
                     eliminated.append(participant)
                     if participant in active_participants:
                         active_participants.remove(participant)
-            if final_status == "dihentikan":
+            if (
+                final_status == "dihentikan"
+                or not _tunggu_jika_dijeda(debat_id)
+                or _stop_diminta(debat_id)
+            ):
+                final_status = "dihentikan"
                 break
             if round_success == 0:
                 with DEBAT_LOCK:
