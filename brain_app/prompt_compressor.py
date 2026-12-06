@@ -13,6 +13,7 @@ import re
 
 from . import ollama_manager
 from .providers import (
+    OllamaRequestCancelled,
     _ollama_post_json,
     force_ollama_vulkan,
     konfig_aktif,
@@ -155,24 +156,23 @@ def _verbatim_user_quotes(messages, char_budget=5000):
 def _previous_user_quotes(summary):
     """Recover exact user quotes carried by the previous compaction summary."""
     match = re.search(
-        r"(?ms)^## User Requirements Retained Verbatim\\s*\\n(.*?)(?=^## |\\Z)",
+        r"(?ms)^## User Requirements Retained Verbatim\s*\n(.*?)(?=^## |\Z)",
         str(summary or ""),
     )
     if not match:
         return []
     quotes = []
-    for block in re.split(r"\\n\\s*\\n", match.group(1).strip()):
+    for block in re.split(r"\n\s*\n", match.group(1).strip()):
         lines = []
         for line in block.splitlines():
             value = line.lstrip()
             if value.startswith(">"):
                 value = value[1:].lstrip()
             lines.append(value)
-        quote = _redact_secrets("\\n".join(lines)).strip()
+        quote = _redact_secrets("\n".join(lines)).strip()
         if quote and quote not in quotes:
             quotes.append(quote)
     return quotes
-
 
 def _carry_user_quotes(previous_summary, middle):
     """Prioritize newest verbatim user messages while carrying earlier retained quotes forward."""
@@ -419,6 +419,8 @@ def compress_chat_messages(messages, previous_summary="", compacted_through=0, q
 
     try:
         summary, gpu_after = _call_summary_model(model, prompt, context_tokens)
+    except OllamaRequestCancelled:
+        raise
     except Exception as exc:
         # Never mutate the persistent summary on a failed or CPU-fallback attempt.
         return head + pending, active_summary, None, {
