@@ -695,7 +695,7 @@ cmd_webui_restart() {
     systemctl_root status hermes-webui.service --no-pager || true
   elif d="$(webui_dir 2>/dev/null)"; then
     user_has_command hermes || { say "Hermes Agent CLI tidak ditemukan; WebUI tidak diubah."; return 1; }
-    run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" HERMES_WEBUI_HOST=127.0.0.1 HERMES_WEBUI_STATE_DIR="$HERMES_HOME/webui" bash -c 'cd "$1" && ./ctl.sh restart && ./ctl.sh status' _ "$d"
+    run_as_user env HERMES_HOME="$HERMES_HOME" HERMES_WEBUI_PORT="$WEBUI_PORT" HERMES_WEBUI_HOST=127.0.0.1 HERMES_WEBUI_STATE_DIR="$HERMES_HOME/webui" bash -c 'cd "$1" && ./ctl.sh restart && ./ctl.sh status' _ "$d"
   else
     say "SIFO WebUI modifan unit/checkout tidak ditemukan. Tidak ada layanan lain yang disentuh."
     return 1
@@ -717,7 +717,7 @@ cmd_webui_restart() {
     if (( EUID == 0 )); then journalctl -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true
     else sudo journalctl -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true; fi
   elif d="$(webui_dir 2>/dev/null)"; then
-    run_as_user env HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh logs --lines 35' _ "$d" 2>/dev/null || true
+    run_as_user env HERMES_HOME="$HERMES_HOME" HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh logs --lines 35' _ "$d" 2>/dev/null || true
   fi
   return 1
 }
@@ -903,6 +903,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
   ./sifo-ecosystem.sh webui-restart
+  ./sifo-ecosystem.sh webui-diagnose
   ./sifo-ecosystem.sh native-webui-diagnose
   ./sifo-ecosystem.sh native-webui-open
   sudo ./sifo-ecosystem.sh bridge-fix
@@ -919,6 +920,7 @@ case "${1:-status}" in
   start) cmd_start ;;
   stop) cmd_stop ;;
   webui-restart) cmd_webui_restart ;;
+  webui-diagnose) webui_diagnose ;;
   native-webui-diagnose) cmd_native_webui_diagnose ;;
   native-webui-open) cmd_native_webui_open ;;
   bridge-fix) bridge_fix ;;
