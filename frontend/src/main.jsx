@@ -203,6 +203,7 @@ function App(){
     const fallback=axis==="top"?topbarHeight:prefs.sidebar;
     const current=Math.round(parseFloat(getComputedStyle(root).getPropertyValue(variable))||fallback);
     layoutDrag.current={axis,pointerId:e.pointerId,pointerStart:axis==="top"?e.clientY:e.clientX,startValue:current,width:window.innerWidth};
+    try{e.currentTarget.setPointerCapture(e.pointerId)}catch{}
     setLayoutDragActive(true);
   };
   const moveLayoutDrag=e=>{
@@ -364,7 +365,7 @@ function App(){
   const applyPalette=p=>setPrefs(v=>({...v,accent:p.accent,secondary:p.secondary,layout:"custom"}));
   const applyTheme=id=>{const t=THEME_BY_ID[id];if(t)setPrefs(v=>({...v,theme:t.id,themeMode:t.mode,themeBg:t.bg,themeSurface:t.surface,themeSurface2:t.surface2,themeSurface3:t.surface3,themeText:t.text,themeMuted:t.muted,themeLine:t.line,accent:t.accent,secondary:t.secondary,layout:"custom"}))};
   const toggleHidden=id=>setPrefs(p=>({...p,hidden:p.hidden.includes(id)?p.hidden.filter(x=>x!==id):[...p.hidden,id]}));
-  return <div className={"app-shell ui-"+(prefs.uiStyle||"minimal")+" "+(!prefs.motion?"no-motion":"")}>
+  return <div className={"app-shell ui-"+(prefs.uiStyle||"minimal")+" "+(!prefs.motion?"no-motion":"")} onPointerMove={moveLayoutDrag} onPointerUp={finishLayoutDrag} onPointerCancel={finishLayoutDrag}>
     <Scene prefs={prefs}/>
     <div className="ambient ambient-a"/><div className="ambient ambient-b"/><div className="scan-overlay" style={{opacity:prefs.uiStyle==="cyberpunk"?prefs.scanlines/180:0}}/>
     <header className="topbar">
@@ -380,7 +381,7 @@ function App(){
       onPointerDown={e=>beginLayoutDrag(e,"top")}
       onKeyDown={e=>{if(e.key==="ArrowUp"||e.key==="ArrowDown"){e.preventDefault();setTopbarHeight(v=>Math.max(44,Math.min(180,v+(e.key==="ArrowDown"?4:-4))))}else if(e.key==="Home"){e.preventDefault();setTopbarHeight(44)}else if(e.key==="End"){e.preventDefault();setTopbarHeight(180)}}}
     />
-    {layoutDragActive&&<div className={"layout-drag-overlay "+(layoutDrag.current?.axis==="top"?"drag-row":"drag-column")} onPointerMove={moveLayoutDrag} onPointerUp={finishLayoutDrag} onPointerCancel={finishLayoutDrag} />}
+    {layoutDragActive&&<div className={"layout-drag-overlay "+(layoutDrag.current?.axis==="top"?"drag-row":"drag-column")} aria-hidden="true" />}
     <div className={"body-grid "+(!sidebar?"sidebar-collapsed":"")}>
       <aside className={"sidebar "+(sidebar?"":"collapsed")}>
         <div className="side-caption">NAVIGATION MATRIX <span>01</span></div>
