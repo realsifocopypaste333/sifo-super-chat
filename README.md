@@ -16,7 +16,7 @@ npm install
 npm run build
 ```
 
-The normal `install.sh` flow installs Node.js/npm, builds the React/Three.js frontend, and launches the Node server on port 7779. Node starts the Django/Gunicorn backend privately on 127.0.0.1:7780; users continue to access SIFO at the same URL and port. Restart using `sudo systemctl restart sifo-super-chat`.
+The normal `install.sh` flow targets Debian/Ubuntu with APT, installs Node.js/npm, builds the React/Three.js frontend, and launches the Node server on port 7779. The build attempts to cache the 100-font catalog from Google Fonts; a first-time build without internet uses system-font fallbacks unless the WOFF2 assets are already cached. Node starts the Django/Gunicorn backend privately on 127.0.0.1:7780; users continue to access SIFO at the same URL and port. Restart using `sudo systemctl restart sifo-super-chat`.
 
 ## Local AI Service Control Center
 
@@ -166,7 +166,7 @@ Knowledge updates are committed to **Git repositories** (`vaults/`) and indexed 
 | 📁 Files | File picker upload, text preview and download, up to 200 MB default, auto Git commit |
 | 🗺️ Mind Map | Knowledge concepts and relation data; current page renders a concept list and relation count (spatial graph UI is pending) |
 | 🎨 UI | Responsive sidebar workspace, **dark/light theme**, accent colors, compact/comfortable density, sidebar layout and reduced-motion preferences; UI copy is primarily Indonesian |
-| ⚙️ Ops | One-command installer for all major distros, systemd services, Ollama override tuned for low-RAM iGPU machines |
+| ⚙️ Ops | Interactive APT-based installer for Debian/Ubuntu, systemd services, and strict Vulkan/iGPU configuration |
 
 ## 3. Architecture / Arsitektur
 
