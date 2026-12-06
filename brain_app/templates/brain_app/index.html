@@ -1,4 +1,5 @@
 <!doctype html>
+{% load static %}
 <html lang="id" data-theme="dark" data-accent="violet" data-density="comfortable">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -416,15 +417,15 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 @media(max-width:650px){.collab-hero{padding:17px}.collab-hero-mark{width:48px;height:48px;flex-basis:48px;font-size:26px;border-radius:14px}.collab-side{grid-template-columns:1fr}.collab-controls .btn.primary{flex:1}.collab-model-grid{grid-template-columns:1fr}}
 
 
-/* Native WebGL background — offline, no CDN or image fallback */
-#sifo-webgl-bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.32}
+/* Babylon.js game-engine scene — bundled locally, no CDN */
+#sifo-babylon-bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.58}
 body{position:relative}
 .app{position:relative;z-index:1}
-.workspace{background:color-mix(in srgb,var(--bg) 84%,transparent)}
-@media(prefers-reduced-motion:reduce){#sifo-webgl-bg{opacity:.16}}
+.workspace{background:color-mix(in srgb,var(--bg) 82%,transparent)}
+@media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
 </style>
 </head>
-<body>\n<canvas id="sifo-webgl-bg" aria-hidden="true"></canvas>
+<body>\n<canvas id="sifo-babylon-bg" aria-hidden="true"></canvas>
 <div class="app">
 <header class="topbar">
  <button class="icon-btn" id="nav-toggle" aria-controls="main-sidebar" aria-label="Buka navigasi" title="Navigasi" aria-expanded="false">☰</button>
@@ -1933,45 +1934,6 @@ $('shutdown-all-services').onclick=async()=>{
 refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadCustomProfiles();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
 })();
 
-/* SIFO native WebGL scene: procedural starfield, depth grid and moving energy rings. */
-(function initSifoWebGL(){
- const canvas=document.getElementById('sifo-webgl-bg');
- if(!canvas)return;
- const gl=canvas.getContext('webgl',{alpha:true,antialias:false,powerPreference:'low-power'});
- if(!gl)return;
- const vertexSource='attribute vec2 p; void main(){gl_Position=vec4(p,0.0,1.0);}';
- const fragmentSource='precision mediump float; uniform vec2 resolution; uniform float time;\n'+
- 'float hash(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453123);}\n'+
- 'void main(){vec2 uv=(gl_FragCoord.xy-.5*resolution)/min(resolution.x,resolution.y);float t=time*.12;'+
- 'float vignette=1.0-smoothstep(.25,1.15,length(uv));vec3 col=vec3(.012,.025,.052);'+
- 'float grid=pow(max(0.0,1.0-abs(fract((uv.y+1.0)*18.0)-.5)*34.0),9.0);'+
- 'grid*=smoothstep(-.7,.8,uv.y)*.13;col+=vec3(.02,.20,.29)*grid;'+
- 'for(int i=0;i<48;i++){float fi=float(i);vec2 cell=vec2(mod(fi,8.0),floor(fi/8.0));'+
- 'vec2 q=(cell/vec2(8.0,6.0)-.5)*vec2(1.55,1.05);'+
- 'q.x+=sin(t+fi*1.7)*.055;q.y+=cos(t*.8+fi)*.035;'+
- 'float d=length(uv-q);float pulse=.55+.45*sin(t*2.0+fi*2.1);'+
- 'float glow=exp(-d*38.0)*.012*pulse;col+=vec3(.12,.68,1.0)*glow;}'+
- 'float a=length(uv-vec2(.48*sin(t*.7),.12*cos(t*.5)));'+
- 'float ring=exp(-abs(a-.48)*75.0)*.035;float ring2=exp(-abs(a-.53)*110.0)*.012;'+
- 'col+=vec3(.30,.16,1.0)*(ring+ring2);'+
- 'float stars=step(.9975,hash(floor(gl_FragCoord.xy*.42)));col+=vec3(.30,.72,1.0)*stars*(.25+.75*sin(t*4.0+uv.x*9.0));'+
- 'col*=vignette;gl_FragColor=vec4(col,1.0);}';
- function shader(type,source){const s=gl.createShader(type);gl.shaderSource(s,source);gl.compileShader(s);if(!gl.getShaderParameter(s,gl.COMPILE_STATUS)){gl.deleteShader(s);return null;}return s;}
- const vs=shader(gl.VERTEX_SHADER,vertexSource),fs=shader(gl.FRAGMENT_SHADER,fragmentSource);
- if(!vs||!fs)return;
- const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
- if(!gl.getProgramParameter(program,gl.LINK_STATUS))return;
- gl.useProgram(program);
- const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
- gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
- const position=gl.getAttribLocation(program,'p');gl.enableVertexAttribArray(position);gl.vertexAttribPointer(position,2,gl.FLOAT,false,0,0);
- const resolution=gl.getUniformLocation(program,'resolution'),clock=gl.getUniformLocation(program,'time');
- let raf=0,start=performance.now(),last=0,disposed=false;
- const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
- function resize(){const dpr=Math.min(window.devicePixelRatio||1,1.35),w=Math.max(1,Math.floor(innerWidth*dpr)),h=Math.max(1,Math.floor(innerHeight*dpr));if(canvas.width!==w||canvas.height!==h){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);gl.uniform2f(resolution,w,h);}}
- function draw(now){if(disposed)return;resize();if(!reduced||!last||now-last>900){gl.uniform1f(clock,reduced?0:(now-start)/1000);gl.drawArrays(gl.TRIANGLES,0,6);last=now;}if(!reduced)raf=requestAnimationFrame(draw);}
- const onResize=()=>resize();window.addEventListener('resize',onResize,{passive:true});resize();draw(performance.now());
- window.addEventListener('pagehide',()=>{disposed=true;cancelAnimationFrame(raf);window.removeEventListener('resize',onResize);},{once:true});
-})();
 </script>
+<script type="module" src="{% static 'brain_app/frontend/scene3d.js' %}"></script>
 </body></html>
