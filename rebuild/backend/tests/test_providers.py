@@ -3,7 +3,7 @@ import threading
 import unittest
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-from sifo_next.providers import ProviderConfig, ProviderError, ProviderRegistry, ProviderRouter
+from sifo_next.providers import ProviderConfig, ProviderError, ProviderRegistry, ProviderRouter, AnthropicAdapter, GeminiAdapter
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -25,6 +25,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"version": "0.test"})
         elif self.path == "/api/tags":
             self._send(200, {"models": [{"name": "local-model:latest"}]})
+        elif self.path == "/anthropic/v1/models":
+            self._send(200, {"data": [{"id": "claude-test", "display_name": "Claude Test"}]})
+        elif self.path == "/gemini/v1beta/models":
+            self._send(200, {"models": [{"name": "models/gemini-test", "displayName": "Gemini Test", "supportedGenerationMethods": ["generateContent"]}]})
         else:
             self._send(404, {"error": "not found"})
 
@@ -35,6 +39,10 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, {"choices": [{"message": {"content": "mock response"}}]})
         elif self.path == "/api/chat":
             self._send(200, {"message": {"content": "ollama response"}})
+        elif self.path == "/anthropic/v1/messages":
+            self._send(200, {"content": [{"type": "text", "text": "anthropic response"}]})
+        elif self.path == "/gemini/v1beta/models/gemini-test:generateContent":
+            self._send(200, {"candidates": [{"content": {"parts": [{"text": "gemini response"}]}}]})
         elif self.path == "/v1/fail":
             self._send(401, {"error": "secret-response-body-must-not-leak"})
         else:
@@ -76,6 +84,18 @@ class ProviderTests(unittest.TestCase):
             _request_json(self.base + "/v1/fail", provider="custom_openai", operation="test")
         self.assertNotIn("secret-response-body", str(caught.exception))
         self.assertNotIn("super-secret", str(caught.exception))
+
+    def test_native_anthropic_adapter(self):
+        adapter = AnthropicAdapter(ProviderConfig("anthropic", self.base + "/anthropic/v1", "key"))
+        self.assertEqual(adapter.list_models()[0]["id"], "claude-test")
+        self.assertEqual(adapter.chat("claude-test", [{"role": "user", "content": "hi"}]),
+                         "anthropic response")
+
+    def test_native_gemini_adapter(self):
+        adapter = GeminiAdapter(ProviderConfig("gemini", self.base + "/gemini/v1beta", "key"))
+        self.assertEqual(adapter.list_models()[0]["id"], "gemini-test")
+        self.assertEqual(adapter.chat("gemini-test", [{"role": "user", "content": "hi"}]),
+                         "gemini response")
 
     def test_invalid_empty_chat_input(self):
         registry = ProviderRegistry(ProviderConfig("ollama", self.base))
