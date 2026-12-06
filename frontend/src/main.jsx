@@ -1,6 +1,5 @@
 import React,{useEffect,useMemo,useRef,useState} from "react";
 import{createRoot}from"react-dom/client";
-import*as THREE from"three";
 import"./style.css";
 
 const NAV=[
@@ -15,30 +14,6 @@ async function request(path,options={}){
  const data=type.includes("json")?await response.json():await response.text();
  if(!response.ok){if(response.status===401)throw new Error("LOGIN_REQUIRED");throw new Error(data?.error||data?.detail||"Request gagal ("+response.status+")");}
  return data;
-}
-function Scene3D(){
- const mount=useRef(null);
- useEffect(()=>{
-  const host=mount.current;if(!host)return;
-  let renderer,raf,observer;
-  const scene=new THREE.Scene();
-  const camera=new THREE.PerspectiveCamera(48,1,.1,160);camera.position.set(0,2.5,16);
-  try{renderer=new THREE.WebGLRenderer({alpha:true,antialias:true,powerPreference:"low-power"});}catch{return;}
-  renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));renderer.setClearColor(0x000000,0);
-  host.appendChild(renderer.domElement);
-  const group=new THREE.Group();scene.add(group);
-  const count=950,positions=new Float32Array(count*3);
-  for(let i=0;i<count;i++){positions[i*3]=(Math.random()-.5)*42;positions[i*3+1]=(Math.random()-.5)*25;positions[i*3+2]=(Math.random()-.5)*32;}
-  const geometry=new THREE.BufferGeometry();geometry.setAttribute("position",new THREE.BufferAttribute(positions,3));
-  const stars=new THREE.Points(geometry,new THREE.PointsMaterial({color:0x66eaff,size:.045,transparent:true,opacity:.72}));group.add(stars);
-  const torus=new THREE.Mesh(new THREE.TorusKnotGeometry(2.4,.012,180,8,2,5),new THREE.MeshBasicMaterial({color:0x00d9ff,transparent:true,opacity:.24}));torus.position.set(7,1,-5);group.add(torus);
-  const ring=new THREE.Mesh(new THREE.TorusGeometry(3.1,.008,6,180),new THREE.MeshBasicMaterial({color:0xc45dff,transparent:true,opacity:.2}));ring.position.set(-8,-2,-8);ring.rotation.x=1.1;group.add(ring);
-  const resize=()=>{const w=Math.max(1,host.clientWidth),h=Math.max(1,host.clientHeight);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();};
-  observer=new ResizeObserver(resize);observer.observe(host);resize();
-  let t=0;const animate=()=>{raf=requestAnimationFrame(animate);t+=.002;stars.rotation.y=t*.14;stars.rotation.x=Math.sin(t)*.025;torus.rotation.x+=.001;torus.rotation.y+=.002;ring.rotation.z-=.0008;renderer.render(scene,camera);};animate();
-  return()=>{cancelAnimationFrame(raf);observer?.disconnect();geometry.dispose();stars.material.dispose();torus.geometry.dispose();torus.material.dispose();ring.geometry.dispose();ring.material.dispose();renderer.dispose();renderer.domElement.remove();};
- },[]);
- return <div className="scene3d" ref={mount} aria-hidden="true"/>;
 }
 function App(){
  const[page,setPage]=useState("chat"),[messages,setMessages]=useState([]),[prompt,setPrompt]=useState(""),[busy,setBusy]=useState(false),[error,setError]=useState(""),[models,setModels]=useState([]),[stats,setStats]=useState(null),[history,setHistory]=useState([]),[graph,setGraph]=useState(null),[skills,setSkills]=useState([]),[files,setFiles]=useState([]),[config,setConfig]=useState(null),[sidebar,setSidebar]=useState(true),[dark,setDark]=useState(true);
@@ -80,7 +55,7 @@ function App(){
   if(page==="terminal")return <Panel title="System Terminal" sub="Terminal administratif tersedia sesuai kebijakan backend."><p>Jalankan perintah administratif melalui endpoint CLI yang dilindungi autentikasi dan kebijakan server.</p><p className="muted">Tidak menjalankan shell command langsung dari browser.</p></Panel>;
   return <Panel title="Preferences" sub="Preferensi tampilan lokal."><button className="outline" onClick={()=>setDark(v=>!v)}>Mode {dark?"gelap":"terang"} · Ubah tema</button><p className="muted">Preferensi visual disimpan pada browser ini.</p></Panel>;
  };
- return <div className="app"><Scene3D/><header className="topbar"><button className="icon-btn" onClick={()=>setSidebar(v=>!v)}>☰</button><div className="brand"><div className="brand-mark">S</div><div><b>SIFO</b><small>NEURAL WORKSPACE</small></div></div><div className="top-status"><i/> SYSTEM ONLINE <span>·</span> NODE INTERFACE</div><div className="top-actions"><button className="icon-btn" onClick={()=>setDark(v=>!v)}>{dark?"☼":"☾"}</button><a href="/accounts/logout/">Logout ↗</a></div></header><div className="layout">{sidebar&&<aside className="sidebar"><div className="side-label">WORKSPACE MODULES</div>{NAV.map(([id,label,icon])=><button key={id} className={"nav-item "+(page===id?"active":"")} onClick={()=>navigate(id)}><span>{icon}</span>{label}{page===id&&<b>›</b>}</button>)}<div className="side-bottom"><div className="pulse"/> LOCAL CORE <small>READY</small></div></aside>}<main className="main">{error&&<div className="error">{error}</div>}{pageContent()}</main></div></div>;
+ return <div className="app"><div className="scene3d" aria-hidden="true"/><header className="topbar"><button className="icon-btn" onClick={()=>setSidebar(v=>!v)}>☰</button><div className="brand"><div className="brand-mark">S</div><div><b>SIFO</b><small>NEURAL WORKSPACE</small></div></div><div className="top-status"><i/> SYSTEM ONLINE <span>·</span> NODE INTERFACE</div><div className="top-actions"><button className="icon-btn" onClick={()=>setDark(v=>!v)}>{dark?"☼":"☾"}</button><a href="/accounts/logout/">Logout ↗</a></div></header><div className="layout">{sidebar&&<aside className="sidebar"><div className="side-label">WORKSPACE MODULES</div>{NAV.map(([id,label,icon])=><button key={id} className={"nav-item "+(page===id?"active":"")} onClick={()=>navigate(id)}><span>{icon}</span>{label}{page===id&&<b>›</b>}</button>)}<div className="side-bottom"><div className="pulse"/> LOCAL CORE <small>READY</small></div></aside>}<main className="main">{error&&<div className="error">{error}</div>}{pageContent()}</main></div></div>;
 }
 function Panel({title,sub,children}){return <section className="panel"><div className="panel-head"><div><span className="eyebrow">SYSTEM MODULE</span><h2>{title}</h2><p>{sub}</p></div></div>{children}</section>}
 createRoot(document.getElementById("root")).render(<App/>);
