@@ -7,6 +7,7 @@ from django.core.management.base import BaseCommand, CommandError
 from brain_app import media, skills
 from brain_app.services import (
     CORE_BRAIN_REPO,
+    DB_PATH,
     commit_sqlite_dan_mindmap_ke_git,
     get_db,
     pulihkan_sqlite_dari_git_snapshot,
@@ -61,8 +62,8 @@ class Command(BaseCommand):
     def check_system(self):
         errors = []
         db = None
-        sqlite_corrupt = False
-        sqlite_error = None
+        sqlite_corrupt = not Path(DB_PATH).is_file()
+        sqlite_error = "database file is missing" if sqlite_corrupt else None
         try:
             db = get_db()
             integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
@@ -77,7 +78,7 @@ class Command(BaseCommand):
             lowered = sqlite_error.lower()
             sqlite_corrupt = any(marker in lowered for marker in (
                 "database disk image is malformed", "file is not a database",
-                "database corruption", "malformed database", "sqlite_corrupt",
+                "database corruption", "malformed database", "sqlite_corrupt",\n                "no such table: catatan", "no such table: mind_map",
             ))
         finally:
             if db:
