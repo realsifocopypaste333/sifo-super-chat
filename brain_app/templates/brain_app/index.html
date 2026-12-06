@@ -1942,6 +1942,24 @@ function renderKaraokeLine(display,text,highlight=false){
  display.append(line);
  requestAnimationFrame(drawKaraokeCanvas);
 
+
+}
+function renderKaraokeWords(display,words,activeIndex){
+ const line=document.createElement('span');line.className='karaoke-line';
+ words.forEach((word,index)=>{
+  if(index)line.append(document.createTextNode(' '));
+  if(index===activeIndex){const mark=document.createElement('mark');mark.textContent=word;line.append(mark)}
+  else{const span=document.createElement('span');span.className='karaoke-word';span.textContent=word;line.append(span)}
+ });
+ display.replaceChildren(line);display.dataset.karaokeText=words.join(' ');display.dataset.karaokeHighlight='1';
+ requestAnimationFrame(drawKaraokeCanvas);
+}
+const karaokeCanvasObserver=new MutationObserver(()=>requestAnimationFrame(drawKaraokeCanvas));
+const karaokeCanvasSource=$('karaoke-display');
+if(karaokeCanvasSource)karaokeCanvasObserver.observe(karaokeCanvasSource,{childList:true,subtree:true,characterData:true});
+const karaokeCanvasStage=$('tts-karaoke-stage');
+if(karaokeCanvasStage&&'ResizeObserver'in window)new ResizeObserver(()=>requestAnimationFrame(drawKaraokeCanvas)).observe(karaokeCanvasStage);
+requestAnimationFrame(drawKaraokeCanvas);
 /* Native same-document resize controller: the iframe owns its own TTS panel. */
 (function installNativeKaraokePanelResize(){
  const panel=$('subtitle-panel');
@@ -2016,23 +2034,6 @@ function renderKaraokeLine(display,text,highlight=false){
  window.addEventListener('resize',()=>apply(current(),true));
  window.addEventListener('blur',()=>{if(drag?.mode==='mouse')endMouse();else if(drag?.mode==='touch')endTouch()});
 })();
-}
-function renderKaraokeWords(display,words,activeIndex){
- const line=document.createElement('span');line.className='karaoke-line';
- words.forEach((word,index)=>{
-  if(index)line.append(document.createTextNode(' '));
-  if(index===activeIndex){const mark=document.createElement('mark');mark.textContent=word;line.append(mark)}
-  else{const span=document.createElement('span');span.className='karaoke-word';span.textContent=word;line.append(span)}
- });
- display.replaceChildren(line);display.dataset.karaokeText=words.join(' ');display.dataset.karaokeHighlight='1';
- requestAnimationFrame(drawKaraokeCanvas);
-}
-const karaokeCanvasObserver=new MutationObserver(()=>requestAnimationFrame(drawKaraokeCanvas));
-const karaokeCanvasSource=$('karaoke-display');
-if(karaokeCanvasSource)karaokeCanvasObserver.observe(karaokeCanvasSource,{childList:true,subtree:true,characterData:true});
-const karaokeCanvasStage=$('tts-karaoke-stage');
-if(karaokeCanvasStage&&'ResizeObserver'in window)new ResizeObserver(()=>requestAnimationFrame(drawKaraokeCanvas)).observe(karaokeCanvasStage);
-requestAnimationFrame(drawKaraokeCanvas);
 window.addEventListener('resize',()=>requestAnimationFrame(drawKaraokeCanvas));
 function stopKaraokePlayback(resetDisplay=true){
  audioRequestId++;
