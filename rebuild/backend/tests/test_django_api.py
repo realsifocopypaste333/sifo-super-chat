@@ -137,6 +137,16 @@ class DjangoApiTests(unittest.TestCase):
             response = django_views.knowledge_list(self.request("GET", "/api/next/knowledge/"))
         self.assertEqual(json.loads(response.content)["items"][0]["id"], item)
 
+    def test_skill_save_api_passes_authenticated_owner(self):
+        with patch.object(django_views, "_get_workbench", return_value=self.workbench):
+            response = django_views.skills_save(self.request("POST", "/api/next/skills/save/", {
+                "name": "Private Skill", "description": "Only my prompt",
+                "prompt": "Respond carefully.",
+            }))
+        self.assertEqual(response.status_code, 201)
+        self.assertEqual(len(self.workbench.list_skills("17")), 1)
+        self.assertEqual(self.workbench.list_skills("18"), [])
+
 
 if __name__ == "__main__":
     unittest.main()
