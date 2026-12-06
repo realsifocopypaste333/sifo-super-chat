@@ -591,11 +591,11 @@ info "Memasang dependensi React, Three.js, Express, dan Vite..." "Installing Rea
 run_as_app_user npm install --prefix "$DIR/frontend" --no-audit --no-fund
 info "Membangun frontend cyberpunk 3D..." "Building the cyberpunk 3D frontend..."
 run_as_app_user npm run build --prefix "$DIR/frontend"
-if [ ! -s "$DIR/brain_app/static/brain_app/frontend/app.js" ] || [ ! -s "$DIR/brain_app/static/brain_app/frontend/index.html" ]; then
+if [ ! -s "$DIR/brain_app/static/brain_app/frontend/app.js" ] || [ ! -s "$DIR/brain_app/static/brain_app/frontend/index.html" ] || [ ! -s "$DIR/brain_app/static/brain_app/frontend/scene3d.js" ]; then
   error "Build frontend Node.js gagal atau artefak tidak lengkap." "Node.js frontend build failed or its artifacts are incomplete."
   exit 1
 fi
-success "Frontend Node.js + React + Three.js berhasil dibangun." "Node.js + React + Three.js frontend built successfully."
+success "Frontend Node.js + React + Babylon.js 3D game engine berhasil dibangun." "Node.js + React + Babylon.js 3D game engine frontend built successfully."
 
 # Optional offline voice assets; Whisper small is a large download.
 DL_VOICE="n"
