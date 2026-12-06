@@ -476,6 +476,20 @@ def _jalankan(debat_id):
     with DEBAT_LOCK:
         initial = copy.deepcopy(DEBAT[debat_id])
     topik, peserta, target = initial["topik"], initial["peserta"], initial["ronde_target"]
+    agent_roles = (
+        "Lead Architect & Problem Planner",
+        "Root-Cause Analyst",
+        "Independent Red-Team Critic",
+        "Evidence & Verification Analyst",
+        "Implementation Engineer",
+        "Security & Risk Auditor",
+        "Performance & Optimization Specialist",
+        "Quality Assurance Reviewer",
+    )
+    role_by_participant = {
+        participant: agent_roles[index % len(agent_roles)]
+        for index, participant in enumerate(peserta)
+    }
     active_participants = list(peserta)
     eliminated = []
     try:
@@ -532,12 +546,15 @@ def _jalankan(debat_id):
                     final_status = "dihentikan"
                     break
                 nama = _nama_otak(participant)
+                agent_role = role_by_participant.get(participant, "Independent Problem Solver")
                 _ubah_sesi(
                     debat_id,
                     progres=f"Putaran {round_no} · {nama} sedang menganalisis dan menguji solusi...",
                 )
                 prompt_messages = _pesan_konteks(pesan)
                 prompt_messages.append({"role": "user", "content": (
+                    f"PERAN KHUSUS KAMU: {agent_role}. Jalankan tanggung jawab peran ini "
+                    "secara independen dan tambahkan sudut pandang yang belum dibahas agen lain. "
                     f"PUTARAN {round_no}. Evaluasi solusi sementara dan semua kritik dari agen "
                     f"sebelumnya untuk masalah: {topik}. Jangan mengulang jawaban lama. "
                     "Berikan koreksi atau perbaikan spesifik. Jika solusi sudah memadai, "
@@ -553,7 +570,7 @@ def _jalankan(debat_id):
                     vote = _vote_from_text(answer)
                     _tambah_transkrip(debat_id, {
                         "nama": nama, "provider_model": participant, "ronde": round_no,
-                        "teks": answer, "status": "ok", "vote": vote,
+                        "teks": answer, "status": "ok", "vote": vote, "role": agent_role,
                     })
                     pesan.append({"role": "assistant", "content": f"[{nama}, putaran {round_no}, vote {vote}]: {answer}"})
                     round_success += 1
