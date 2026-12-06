@@ -931,6 +931,8 @@ def _to_gemini(messages):
 # ==========================================
 def chat_llm(messages, tools=None, otak=None):
     provider, model = otak if otak else konfig_aktif()
+    if provider.startswith("custom_profile_"):
+        return _chat_custom_profile(provider.removeprefix("custom_profile_"), model, messages, tools)
     tipe = PROVIDERS[provider]["type"]
     if tipe == "ollama":
         return _chat_ollama(model, messages, tools)
@@ -1089,13 +1091,12 @@ def _chat_ollama(model, messages, tools):
     return {"content": msg.get("content", ""), "tool_calls": tool_calls}
 
 
-def _chat_openai(provider, model, messages, tools):
-    key = _api_key(provider)
+def _chat_openai_endpoint(base_url, key, model, messages, tools):
     payload = {"model": model, "messages": _to_openai_messages(messages)}
     if tools:
         payload["tools"] = tools
     res = requests.post(
-        f"{PROVIDERS[provider]['base_url']}/chat/completions", json=payload,
+        f"{base_url.rstrip('/')}/chat/completions", json=payload,
         headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
     )
     res.raise_for_status()
@@ -1113,6 +1114,25 @@ def _chat_openai(provider, model, messages, tools):
             "name": tc["function"]["name"], "arguments": args or {},
         })
     return {"content": msg.get("content") or "", "tool_calls": tool_calls}
+
+
+def _chat_openai(provider, model, messages, tools):
+    return _chat_openai_endpoint(
+        PROVIDERS[provider]["base_url"], _api_key(provider), model, messages, tools
+    )
+
+
+def _chat_custom_profile(profile_id, model, messages, tools):
+    profiles = _read_custom_profiles().get("profiles", [])
+    profile = next((item for item in profiles if item.get("id") == profile_id), None)
+    if not profile or not profile.get("base_url") or not profile.get("api_key"):
+        raise RuntimeError("Profil Custom AI tidak ditemukan atau kredensialnya belum lengkap.")
+    available = profile.get("models") or [profile.get("model", "")]
+    if model not in available:
+        raise RuntimeError("Model tidak terdaftar pada profil Custom AI yang dipilih.")
+    return _chat_openai_endpoint(
+        profile["base_url"], profile["api_key"], model, messages, tools
+    )
 
 
 def _chat_anthropic(model, messages, tools):
