@@ -189,7 +189,6 @@ stop_system_unit() {
     return 0
   fi
   if [[ "$before" == *"/active/"* || "$before" == active/* ]]; then
-    PREVIOUSLY_ACTIVE_SYSTEM_UNITS+=("$unit")
     printf '  [STOPPING]      system %s (before: %s)\n' "$unit" "$before"
     if ! $SUDO systemctl stop "$unit"; then
       after="$(system_unit_state "$unit")"
@@ -214,7 +213,6 @@ stop_user_unit() {
     return 0
   fi
   if [[ "$before" == *"/active/"* || "$before" == active/* ]]; then
-    PREVIOUSLY_ACTIVE_USER_UNITS+=("$unit")
     printf '  [STOPPING]      user %s (before: %s)\n' "$unit" "$before"
     if ! run_user_systemctl stop "$unit"; then
       after="$(user_unit_state "$unit")"
