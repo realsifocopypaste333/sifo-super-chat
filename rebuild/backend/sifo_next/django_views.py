@@ -16,6 +16,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from .collaborator import Collaborator
 from .providers import ProviderConfig, ProviderRouter
+from .provider_vault import ProviderVault
 from .storage import Store
 from .workbench import Workbench
 from .voice import VoiceService, VoiceError
@@ -24,6 +25,7 @@ from . import model_matrix
 _lock = threading.RLock()
 _store = None
 _collaborator = None
+_provider_vault = None
 
 
 def _database_path() -> Path:
@@ -43,8 +45,20 @@ def _get_store() -> Store:
         return _store
 
 
+def _get_provider_vault() -> ProviderVault:
+    global _provider_vault
+    with _lock:
+        database = _database_path()
+        key_path = Path(os.getenv("SIFO_NEXT_PROVIDER_VAULT_KEY_PATH", "")).expanduser() if os.getenv("SIFO_NEXT_PROVIDER_VAULT_KEY_PATH") else database.parent / "provider-vault.key"
+        if _provider_vault is None or _provider_vault.database != str(database) or _provider_vault.key_file != key_path:
+            _provider_vault = ProviderVault(database, key_path)
+        return _provider_vault
+
+
 def _get_router() -> ProviderRouter:
+    configs = []
     raw = os.getenv("SIFO_NEXT_PROVIDERS_JSON", "").strip()
+    environment_error = None
     if raw:
         try:
             items = json.loads(raw)
@@ -52,7 +66,6 @@ def _get_router() -> ProviderRouter:
             raise ValueError("SIFO_NEXT_PROVIDERS_JSON bukan JSON valid.") from None
         if not isinstance(items, list) or not items:
             raise ValueError("SIFO_NEXT_PROVIDERS_JSON harus berupa array provider.")
-        configs = []
         for item in items:
             if not isinstance(item, dict):
                 raise ValueError("Konfigurasi provider harus berupa objek.")
@@ -63,8 +76,18 @@ def _get_router() -> ProviderRouter:
                 timeout=float(item.get("timeout", 90)),
                 protocol=str(item.get("protocol", "auto")).strip().lower(),
             ))
-        return ProviderRouter(configs)
-    return ProviderRouter([ProviderConfig.from_environment()])
+    else:
+        try:
+            configs.append(ProviderConfig.from_environment())
+        except ValueError as exc:
+            environment_error = exc
+    stored = _get_provider_vault().configs()
+    stored_ids = {item.provider_id for item in stored}
+    configs = [item for item in configs if item.provider_id not in stored_ids]
+    configs.extend(stored)
+    if not configs:
+        raise environment_error or ValueError("Belum ada provider. Tambahkan profil atau konfigurasi environment.")
+    return ProviderRouter(configs)
 
 
 def _get_collaborator() -> Collaborator:
