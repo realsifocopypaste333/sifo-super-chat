@@ -689,14 +689,14 @@ cmd_webui_restart() {
     systemctl_root start hermes-gateway.service || say "WARN: Hermes Gateway system service gagal start."
   fi
   if has_user_unit hermes-webui.service; then
-    start_existing_webui_unit user
+    start_existing_webui_unit user || say "WARN: user hermes-webui.service gagal start/restart."
     user_systemctl status hermes-webui.service --no-pager || true
   elif has_sys_unit hermes-webui.service; then
-    start_existing_webui_unit system
+    start_existing_webui_unit system || say "WARN: system hermes-webui.service gagal start/restart."
     systemctl_root status hermes-webui.service --no-pager || true
   elif d="$(webui_dir 2>/dev/null)"; then
     user_has_command hermes || { say "Hermes Agent CLI tidak ditemukan; WebUI tidak diubah."; return 1; }
-    run_as_user env HERMES_HOME="$HERMES_HOME" HERMES_WEBUI_PORT="$WEBUI_PORT" HERMES_WEBUI_HOST=127.0.0.1 HERMES_WEBUI_STATE_DIR="$HERMES_HOME/webui" bash -c 'cd "$1" && ./ctl.sh restart && ./ctl.sh status' _ "$d"
+    run_as_user env HERMES_HOME="$HERMES_HOME" HERMES_WEBUI_PORT="$WEBUI_PORT" HERMES_WEBUI_HOST=127.0.0.1 HERMES_WEBUI_STATE_DIR="$HERMES_HOME/webui" bash -c 'cd "$1" && ./ctl.sh restart && ./ctl.sh status' _ "$d" || say "WARN: ctl.sh gagal; proses tetap diperiksa melalui health endpoint dan log."
   else
     say "SIFO WebUI modifan unit/checkout tidak ditemukan. Tidak ada layanan lain yang disentuh."
     return 1
