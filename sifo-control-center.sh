@@ -187,12 +187,12 @@ else
   optional_row_sys "sifo-litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys sifo-litellm.service)" ":4000" 4000 226
 fi
 if usr_exists "$HM-gateway.service"; then
-  optional_row_usr "$HM-gateway.service" "🤖" "Agent Gateway" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
+  optional_row_usr "$HM-gateway.service" "🤖" "Hermes Web UI bawaan" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
 elif sys_exists "$HM-gateway.service"; then
-  optional_row_sys "$HM-gateway.service" "🤖" "Agent Gateway" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
+  optional_row_sys "$HM-gateway.service" "🤖" "Hermes Web UI bawaan" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
 else
   if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8000/ 2>/dev/null; then
-    row "🤖" "Agent Gateway" process "AKTIF" ":8000" 8000 120
+    row "🤖" "Hermes Web UI bawaan" process "AKTIF" ":8000" 8000 120
   else
     printf " 💤 Hermes Gateway tidak aktif (port 8000)\n"
   fi
@@ -231,8 +231,10 @@ echo "   $BAR  $(fc "$SC")${PCT}%${N}"
 echo "   $(rb "$MSG" 0)"
 line 66 12
 echo
-echo " 🏠 $(rb "Lokal :" 4) ${E}[1;4;38;5;226mhttp://127.0.0.1:8787${N} 🔗"
+echo " 🏠 $(rb "Modif :" 4) ${E}[1;4;38;5;226mhttp://127.0.0.1:8787${N} 🔗"
 echo " 📱 $(rb "LAN   :" 8) ${E}[1;4;38;5;51mhttp://${LAN_IP}:8888${N} 📶"
+echo " 🤖 $(rb "Asli  :" 12) ${E}[1;4;38;5;213mhttp://127.0.0.1:8000${N} 🔗"
+echo " 🔐 ${D}Sesi Webapp asli: sifo-ecosystem native-webui-open | Diagnosis: native-webui-diagnose${N}"
 echo " 💡 ${D}Unit opsional yang tidak terpasang otomatis dilewati; tidak dibuat palsu.${N}"
 echo " 💡 ${D}Manager lengkap: bash sifo-ecosystem.sh status|start|stop|install-menu${N}"
 echo
