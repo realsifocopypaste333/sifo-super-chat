@@ -294,3 +294,30 @@
   .body-grid.sidebar-collapsed .outer-sidebar-resizer{display:none}
 }
 @media(max-width:720px){.outer-sidebar-resizer{display:none!important}}
+
+
+/* Keep sidebar resizing functional without rendering a stray vertical guide.
+   The guide was intermittently visible on hover/focus and looked like a
+   duplicate divider inside the left half of the workspace. */
+@media(min-width:721px){
+  .body-grid>.outer-sidebar-resizer{
+    background:transparent!important;
+    outline:0!important;
+    box-shadow:none!important;
+  }
+  .body-grid>.outer-sidebar-resizer::before,
+  .body-grid>.outer-sidebar-resizer::after{
+    display:none!important;
+    content:none!important;
+    background:transparent!important;
+    box-shadow:none!important;
+  }
+  .body-grid>.outer-sidebar-resizer:hover,
+  .body-grid>.outer-sidebar-resizer:focus,
+  .body-grid>.outer-sidebar-resizer:focus-visible,
+  .body-grid>.outer-sidebar-resizer:active{
+    background:transparent!important;
+    outline:0!important;
+    box-shadow:none!important;
+  }
+}
