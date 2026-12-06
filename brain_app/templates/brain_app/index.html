@@ -358,7 +358,15 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  body.mobile-nav-open:not(.history-hidden) #chat-history{grid-column:3;grid-row:2}
 }
 
- #custom-models-open.ui-hidden{display:inline-flex!important}
+
+/* Resizable left navigation rail */
+.app{position:relative}
+#sidebar-resizer{position:absolute;z-index:18;top:56px;bottom:0;left:calc(var(--sidebar-width) - 4px);width:9px;cursor:col-resize;touch-action:none;background:transparent;transition:background .15s}
+#sidebar-resizer:hover,#sidebar-resizer:focus-visible,#sidebar-resizer.dragging{background:color-mix(in srgb,var(--accent) 35%,transparent);outline:0}
+#sidebar-resizer:after{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:transparent}
+#sidebar-resizer:hover:after,#sidebar-resizer.dragging:after{background:var(--accent)}
+body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{display:none}
+@media(max-width:680px){#sidebar-resizer{display:none!important}}
 </style>
 </head>
 <body>
@@ -369,7 +377,6 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">SIFO Super Chat<small>Ultimate AI workspace</small></div></div>
  <div class="top-title" id="top-title">Chat Workspace</div><div class="top-spacer"></div>
  <div class="top-actions">
-  <button class="btn" id="custom-models-open" type="button" data-ui-key="top:custom-models" title="Buka Custom AI Models" style="white-space:nowrap">✧ Custom AI</button>
   <select class="select" id="lang-select" aria-label="Bahasa dikte dan suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🎙 ID</option><option value="en">🎙 EN</option></select>
   <button class="icon-btn" id="theme-toggle" title="Tema terang/gelap" aria-label="Ganti tema">◐</button>
   <button class="icon-btn" id="customize-btn" title="Kustomisasi tampilan" aria-label="Buka kustomisasi">⚙</button>
@@ -388,13 +395,14 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
   <button data-page="skills"><span class="ico">◇</span><span class="nav-text">Agent Skills</span></button>
   <button data-page="files"><span class="ico">▤</span><span class="nav-text">Knowledge & Files</span></button>
   <button data-page="terminal"><span class="ico">⌘</span><span class="nav-text">Terminal</span><span class="tag">ADMIN</span></button>
-  <button data-page="models"><span class="ico">◈</span><span class="nav-text">Ollama Model Center</span></button>
+  <button data-page="models"><span class="ico">◈</span><span class="nav-text">Model Matrix</span></button>
   <button data-page="custom-models"><span class="ico">⌘</span><span class="nav-text">Custom AI Models</span></button>
   <button data-page="voice"><span class="ico">♫</span><span class="nav-text">Voice Studio</span></button>
  </nav>
  <div class="nav-label">System</div><nav class="nav"><button data-page="overview"><span class="ico">▦</span><span class="nav-text">Overview</span></button><button data-page="settings"><span class="ico">⚙</span><span class="nav-text">Pengaturan</span></button></nav>
  <div class="side-bottom"><div class="server-card"><strong><span class="dot"></span>SIFO Local Engine</strong><p>Workspace privat di jaringan Anda</p></div><div class="muted" style="font-size:10px;text-align:center">SIFO • FLOSS AI Workspace</div></div>
 </aside>
+<div id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Ubah lebar menu kiri" tabindex="0" title="Seret untuk memperlebar atau memperkecil menu kiri"></div>
 <aside class="chat-history chat-history-panel" id="chat-history" aria-label="Riwayat percakapan">
  <div class="chat-history-heading"><span>Riwayat Chat</span><div class="chat-history-actions"><button id="sidebar-new-chat" type="button" title="Chat baru" aria-label="Chat baru">＋</button><button id="chat-history-refresh" type="button" title="Segarkan riwayat" aria-label="Segarkan riwayat">↻</button><button id="history-panel-close" type="button" title="Tutup riwayat" aria-label="Tutup riwayat">×</button></div></div>
  <div class="chat-history-list" id="chat-history-list"><div class="chat-history-empty">Memuat riwayat…</div></div>
@@ -540,10 +548,21 @@ const json=async(url,body)=>{const r=await api(url,{method:'POST',headers:{'Cont
 const status=m=>{if($('status'))$('status').textContent=m||''};
 let activeChatRequestId=null;
 let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUrl=null,audioRequestId=0,audioSeeking=false,recorder=null,tokenUsage={prompt:0,output:0},activeSubtitle='',subtitleTimeline=[],voiceCatalog=[],ttsStudioObjectUrl=null;
-const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Ollama Model Center','custom-models':'Custom AI Models',voice:'Voice Studio',settings:'Pengaturan'};
+const sidebarResizer=$('sidebar-resizer');
+if(sidebarResizer){
+ const storedWidth=Number(localStorage.getItem('sifo-sidebar-width'));
+ if(Number.isFinite(storedWidth)&&storedWidth>=180&&storedWidth<=440)document.documentElement.style.setProperty('--sidebar-width',storedWidth+'px');
+ let resizeStart=null;
+ const setSidebarWidth=value=>{const width=Math.max(180,Math.min(440,Math.round(value)));document.documentElement.style.setProperty('--sidebar-width',width+'px');localStorage.setItem('sifo-sidebar-width',String(width))};
+ sidebarResizer.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse'&&event.button!==0)return;resizeStart={x:event.clientX,width:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'))||224};sidebarResizer.classList.add('dragging');sidebarResizer.setPointerCapture(event.pointerId);event.preventDefault()});
+ sidebarResizer.addEventListener('pointermove',event=>{if(resizeStart)setSidebarWidth(resizeStart.width+event.clientX-resizeStart.x)});
+ const stopResize=()=>{resizeStart=null;sidebarResizer.classList.remove('dragging')};
+ sidebarResizer.addEventListener('pointerup',stopResize);sidebarResizer.addEventListener('pointercancel',stopResize);
+ sidebarResizer.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();const current=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'))||224;setSidebarWidth(current+(event.key==='ArrowRight'?16:-16))}});
+}
+const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Model Matrix','custom-models':'Custom AI Models',voice:'Voice Studio',settings:'Pengaturan'};
 function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));if(typeof applyLayout==='function')applyLayout(prefs.layouts?.['page-'+page]);document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='custom-models')loadCustomProvider();if(page==='debate')loadDebate();if(page==='voice'){loadVoiceStatus();loadPiperCatalog()}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
-$('custom-models-open').addEventListener('click',()=>go('custom-models'));
  $('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed));if(typeof prefs!=='undefined'){prefs.sidebar=collapsed?'collapsed':'expanded';persistPrefs();applyPrefs(prefs)}}});
 
 const prefsKey='sifo-ui-preferences';
@@ -1597,7 +1616,7 @@ $('shutdown-all-services').onclick=async()=>{
  try{const d=await json('/api/shutdown/',{});$('shutdown-status').textContent=d.detail||'Perintah shutdown dikirim.';b.textContent='⏳ Shutdown berjalan';}
  catch(e){$('shutdown-status').textContent='Shutdown gagal: '+e.message;b.disabled=false}
 };
-refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;$('custom-models-open').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
+refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
 })();
 </script>
 </body></html>
