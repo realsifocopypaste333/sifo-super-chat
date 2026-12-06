@@ -802,7 +802,7 @@ function applyPrefs(p){
  if(p.motion==='reduced')root.style.setProperty('--motion-duration','0s');else root.style.removeProperty('--motion-duration');
  $('theme-choice').value=root.dataset.theme;$('density-choice').value=root.dataset.density;
  $('sidebar-choice').value=p.sidebar==='collapsed'?'collapsed':'expanded';
- $('motion-choice').value=p.motion||'system';$('sidebar-width-choice').value=clamp(p.sidebarWidth,200,360);
+ $('motion-choice').value=p.motion||'system';$('sidebar-width-choice').value=clamp(p.sidebarWidth,76,360);
  $('message-width-choice').value=clamp(p.messageWidth,60,100);$('chat-font-choice').value=clamp(p.chatFontSize,12,18);
  $('customizer-width').value=clamp(p.customizerWidth,300,720);
  $('theme-toggle').textContent=root.dataset.theme==='dark'?'☼':'◐';
