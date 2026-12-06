@@ -17,7 +17,7 @@ Status definitions:
 | Model Matrix | mocked Ollama list/VRAM probe tests; real pull/delete/show against local Ollama pending | IN PROGRESS |
 | Vulkan | host loader/device probe and truthful VRAM reporting; real RADV/ANV/NVIDIA runner proof pending | IN PROGRESS |
 | Knowledge Base | owner-scoped CRUD and FTS5/LIKE search tests; semantic/vector retrieval pending | IN PROGRESS |
-| Skills | prompt-only CRUD tests; workflow execution and permission model intentionally pending | IN PROGRESS |
+| Skills | prompt CRUD and selected-skill chat injection tests; arbitrary code execution intentionally disabled | IN PROGRESS |
 | Files | text CRUD, binary upload/download, owner isolation, traversal and symlink rejection tests; media streaming/preview pending | IN PROGRESS |
 | Voice | Piper WAV and Faster-Whisper STT workflows with local-only model paths; mocked service tests pass, real audio/model/target-host tests pending | IN PROGRESS |
 | System Center | read-only host diagnostics implementation; API/browser integration pending | IN PROGRESS |
