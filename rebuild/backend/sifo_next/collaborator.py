@@ -26,7 +26,7 @@ class Collaborator:
         self._init_schema()
 
     def _init_schema(self) -> None:
-        with self.store.connect() as db:
+        with self.store.connection() as db:
             db.executescript("""
                 CREATE TABLE IF NOT EXISTS collaborator_sessions (
                     id TEXT PRIMARY KEY, owner_id TEXT NOT NULL, topic TEXT NOT NULL,
@@ -59,7 +59,7 @@ class Collaborator:
         if not isinstance(rounds, int) or not 1 <= rounds <= 10:
             raise ValueError("Jumlah ronde harus antara 1 dan 10.")
         session_id = uuid.uuid4().hex
-        with self.store.connect() as db:
+        with self.store.connection() as db:
             db.execute(
                 """INSERT INTO collaborator_sessions
                    (id,owner_id,topic,participants,rounds,status)
@@ -74,7 +74,7 @@ class Collaborator:
         return session_id
 
     def _read(self, session_id: str):
-        with self.store.connect() as db:
+        with self.store.connection() as db:
             row = db.execute("SELECT * FROM collaborator_sessions WHERE id=?",
                              (session_id,)).fetchone()
             return dict(row) if row else None
@@ -91,11 +91,11 @@ class Collaborator:
             params.append(value)
         assignments.append("updated_at=CURRENT_TIMESTAMP")
         params.append(session_id)
-        with self.store.connect() as db:
+        with self.store.connection() as db:
             db.execute(f"UPDATE collaborator_sessions SET {','.join(assignments)} WHERE id=?", params)
 
     def _control(self, owner_id: str, session_id: str, target: str) -> dict:
-        with self.store.connect() as db:
+        with self.store.connection() as db:
             row = db.execute("SELECT status FROM collaborator_sessions WHERE id=? AND owner_id=?",
                              (session_id, str(owner_id))).fetchone()
             if row is None:
@@ -123,7 +123,7 @@ class Collaborator:
         return self._control(owner_id, session_id, "stop")
 
     def get(self, owner_id: str, session_id: str) -> dict:
-        with self.store.connect() as db:
+        with self.store.connection() as db:
             row = db.execute("SELECT * FROM collaborator_sessions WHERE id=? AND owner_id=?",
                              (session_id, str(owner_id))).fetchone()
             if row is None:
@@ -153,7 +153,7 @@ class Collaborator:
         participants = json.loads(row["participants"])
         try:
             # Only claim queued sessions; preserve pause/stop commands sent before worker startup.
-            with self.store.connect() as db:
+            with self.store.connection() as db:
                 db.execute(
                     "UPDATE collaborator_sessions SET status='running', updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='queued'",
                     (session_id,),
@@ -180,6 +180,9 @@ class Collaborator:
                                            "round": round_no, "content": "",
                                            "status": "failed", "error": type(exc).__name__})
                     self._update(session_id, transcript=transcript)
+                    if self._wait_control(session_id) == "stopped":
+                        self._update(session_id, status="stopped", transcript=transcript)
+                        return
             successful = [x for x in transcript if x["status"] == "ok"]
             if len(successful) < 2:
                 self._update(session_id, status="failed", transcript=transcript,
