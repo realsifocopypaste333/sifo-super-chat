@@ -4,6 +4,8 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import subprocess
 import threading
 import time
 import urllib.error
@@ -44,6 +46,35 @@ def _json(path: str, payload: dict | None = None, method: str | None = None,
     return value
 
 
+def vulkan_probe():
+    executable = shutil.which("vulkaninfo")
+    if not executable:
+        return {"available": False, "reason": "vulkaninfo tidak ditemukan", "devices": []}
+    try:
+        result = subprocess.run([executable, "--summary"], capture_output=True, text=True,
+                                timeout=8, check=False)
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        return {"available": False, "reason": type(exc).__name__, "devices": []}
+    if result.returncode != 0:
+        return {"available": False, "reason": "vulkaninfo gagal", "devices": []}
+    text = result.stdout[:200000]
+    devices = []
+    current = {}
+    for line in text.splitlines():
+        line = line.strip()
+        for key in ("deviceName", "deviceType", "driverName", "driverInfo", "apiVersion"):
+            if line.startswith(key):
+                value = line.split("=", 1)[-1].strip().strip('"')
+                current[key] = value
+        if line.startswith("deviceName") and current.get("deviceName"):
+            devices.append(current)
+            current = {}
+    if current:
+        devices.append(current)
+    return {"available": True, "loader_verified": True, "devices": devices,
+            "note": "Vulkan loader/device terdeteksi. Ini tidak membuktikan Ollama sedang memakai Vulkan."}
+
+
 def summary():
     try:
         version = _json("/api/version", timeout=4).get("version")
@@ -67,7 +98,8 @@ def summary():
         pull = dict(_PULL)
     return {"ollama": health, "models": models, "running": running,
             "gpu_residency": residency, "pull": pull,
-            "gpu_note": "GPU hanya dilaporkan dari size_vram pada /api/ps; ini bukan bukti driver Vulkan yang dipilih."}
+            "vulkan": vulkan_probe(),
+            "gpu_note": "GPU residency berasal dari size_vram pada /api/ps. Vulkan probe hanya memeriksa loader/device; bukan bukti backend Ollama."}
 
 
 def _pull_worker(model):
