@@ -218,22 +218,34 @@
 .app-shell:not(.ui-cyberpunk) .scan-overlay{display:none}
 
 
-/* Sidebar collapse must override the desktop fixed-width rail. */
+/* Hide only the left navigation; keep the main workspace in explicit grid column 3. */
 @media(min-width:721px){
   .body-grid.sidebar-collapsed{
-    grid-template-columns:0 minmax(0,1fr)!important;
+    grid-template-columns:0 0 minmax(0,1fr)!important;
+    width:100%;
+    min-width:0;
   }
   .body-grid.sidebar-collapsed>.sidebar{
     display:none!important;
     min-width:0!important;
     width:0!important;
     padding:0!important;
+    margin:0!important;
     border:0!important;
+  }
+  .body-grid.sidebar-collapsed>.outer-sidebar-resizer{
+    display:none!important;
+    width:0!important;
+    min-width:0!important;
+    padding:0!important;
+    margin:0!important;
   }
   .body-grid.sidebar-collapsed>.main-area{
     grid-column:3!important;
-    width:100%;
-    min-width:0;
+    grid-row:1!important;
+    width:100%!important;
+    max-width:100%;
+    min-width:0!important;
     min-height:0;
     visibility:visible!important;
     display:flex!important;
