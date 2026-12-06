@@ -617,7 +617,7 @@
   .topbar .top-actions{margin-right:-4px!important}
 }
 
-/* Scale the complete right-side control group down by 30%, keeping its right edge anchored. */
+/* Scale the complete right-side control group down by 10%, keeping its right edge anchored. */
 .topbar .top-actions{
   transform:scale(.9)!important;
   transform-origin:right center!important;
