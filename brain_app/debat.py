@@ -579,7 +579,7 @@ def _jalankan(debat_id):
                     error_text = f"Model dinyatakan gugur pada putaran {round_no}: {str(exc)[:500]}"
                     _tambah_transkrip(debat_id, {
                         "nama": nama, "provider_model": participant, "ronde": round_no,
-                        "teks": error_text, "status": "gagal", "vote": "failed",
+                        "teks": error_text, "status": "gagal", "vote": "failed", "role": agent_role,
                     })
                     pesan.append({"role": "assistant", "content": f"[{nama}]: Agen ini gagal dan dieliminasi; lanjutkan tanpa menunggunya."})
                     eliminated.append(participant)
@@ -602,7 +602,7 @@ def _jalankan(debat_id):
             with DEBAT_LOCK:
                 transcript = copy.deepcopy(DEBAT[debat_id]["transkrip"])
             round_items = [item for item in transcript if item.get("ronde") == round_no and item.get("status") == "ok"]
-            round_summary = "\n\n".join(f"{item['nama']}: {item['teks']}" for item in round_items)
+            round_summary = "\n\n".join(f"{item['nama']} ({item.get('role', 'agent')}): {item['teks']}" for item in round_items)
             try:
                 learned = belajar_dari_interaksi(
                     f"AI Collaborator: {topik} (putaran {round_no})",
@@ -670,7 +670,7 @@ def _jalankan(debat_id):
                     f"Agen aktif: {len(active_participants)}; agen gugur: {len(eliminated)}. "
                     f"Vote putaran terakhir: {', '.join(votes) or 'tidak ada'}.\n\nTranskrip:\n"
                     + "\n\n".join(
-                        f"[{x['nama']} putaran {x['ronde']} vote {x.get('vote', 'unknown')}] {x['teks']}"
+                        f"[{x['nama']} · {x.get('role', 'agent')} · putaran {x['ronde']} · vote {x.get('vote', 'unknown')}] {x['teks']}"
                         for x in successful[-40:]
                     )
                     + "\n\nBuat kesimpulan profesional. Jika belum bulat, nyatakan sebagai rekomendasi terbaik sementara."
