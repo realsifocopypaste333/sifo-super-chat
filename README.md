@@ -866,22 +866,25 @@ so the standard installer does not unexpectedly download gigabytes or alter the
 Ollama/Vulkan runtime. Validate quality on your own Indonesian and English prompts.
 Token counts reported by the compressor are estimates, not provider billing counts.
 
-### 7-Zip Ultra
+### 7-Zip Standard (hemat sumber daya)
 
-Debian Testing: \`sudo apt install 7zip\`. The helper
-\`tools/sifo-archive.sh\` creates LZMA2 / Ultra / solid \`.7z\` archives and tests
-the archive after creation. Example:
+Debian Testing: `sudo apt install 7zip`. Helper `tools/sifo-archive.sh`
+membuat arsip `.7z` dengan kompresi standar LZMA2 (level 5), kamus 16 MiB,
+satu thread, dan solid mode nonaktif. Pengaturan ini sengaja mengutamakan
+beban laptop yang ringan daripada ukuran arsip sekecil mungkin.
 
-\`\`\`bash
+```bash
 bash tools/sifo-archive.sh create ~/sifo-backups/project.7z ~/project/sifo-super-chat
 bash tools/sifo-archive.sh test ~/sifo-backups/project.7z
-\`\`\`
+```
 
-The default 64 MiB dictionary and two threads are deliberately more practical
-than blindly forcing a 256 MiB Ultra dictionary on every machine. Raise
-\`SIFO_7Z_DICT\` and \`SIFO_7Z_THREADS\` only with sufficient memory and CPU
-headroom. Solid mode improves ratios for similar text files but can slow updates.
-7-Zip compresses storage bytes; it does not itself reduce LLM API tokens.
+Jika laptop masih terasa berat, gunakan kamus 8 MiB; jika ingin sedikit lebih
+kecil dan laptop mampu, gunakan 32 MiB. Contoh:
+`SIFO_7Z_DICT=8m bash tools/sifo-archive.sh create ...`.
+Default satu thread menghindari pemakaian semua core CPU. Solid mode nonaktif
+agar proses arsip lebih ringan dan file dapat diperbarui tanpa memproses ulang
+seluruh blok solid. Arsip tetap diuji setelah dibuat. 7-Zip mengompres ukuran
+berkas penyimpanan; tidak mengurangi token LLM.
 
 To prepare the optional model intentionally, run
 \`bash tools/prepare-prompt-compressor.sh\`. After the model has been cached,
