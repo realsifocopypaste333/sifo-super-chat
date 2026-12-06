@@ -23,6 +23,7 @@ urlpatterns = [
     path("api/konfig/", views.api_konfig, name="api_konfig"),
     path("api/provider/auto-configure/", views.api_provider_auto_configure, name="api_provider_auto_configure"),
     path("api/provider/discover/", views.api_provider_discover, name="api_provider_discover"),
+    path("api/provider/openrouter/models/", views.api_provider_openrouter_models, name="api_provider_openrouter_models"),
     path("api/provider/test/", views.api_provider_test, name="api_provider_test"),
     path("api/skill/", views.api_skill, name="api_skill"),
     path("api/skill/simpan/", views.api_skill_simpan, name="api_skill_simpan"),
