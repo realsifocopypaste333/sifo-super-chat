@@ -232,7 +232,7 @@ function App(){
       ${prefs.uiStyle==="cyberpunk"&&prefs.scanlines>0?"body:after{content:'';pointer-events:none;position:fixed;inset:0;z-index:9999;opacity:"+prefs.scanlines/500+";background:repeating-linear-gradient(0deg,transparent 0 2px,#7cecff 3px,transparent 4px)}":""}
       ${UI_STYLE_CSS[prefs.uiStyle]||UI_STYLE_CSS.minimal}
       /* SIFO typography system — single hierarchy, no stacked font overrides. */
-:root{--sifo-font-base:16px!important}
+:root{--sifo-font-base:${prefs.font||16}px!important}
 html,body{font-size:var(--sifo-font-base)!important;line-height:1.55!important}
 body,.page,.workspace,.chat-layout,.card,.model-card,.list-item{font-size:var(--sifo-font-base)!important;line-height:1.55!important}
 h1,.page h1,.card h1{font-size:34px!important;line-height:1.2!important;font-weight:700!important;letter-spacing:-.02em!important}
