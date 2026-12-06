@@ -201,7 +201,7 @@ if not success_found:
         insert_at += 1
     out.insert(insert_at, "SuccessExitStatus=143")
 
-path.write_text("\\n".join(out) + "\\n")
+path.write_text("\n".join(out) + "\n")
 PY
   then
     warning "Hermes LAN Bridge gagal diperbarui; unit asli tetap dicadangkan." "Hermes LAN Bridge could not be updated; the original unit remains backed up."
