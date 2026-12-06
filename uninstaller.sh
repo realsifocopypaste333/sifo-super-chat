@@ -156,7 +156,7 @@ if [ "$PURGE" -eq 1 ]; then
   BACKUP_ROOT="$(realpath -m "$BACKUP_ROOT")"
   [ "$BACKUP_ROOT" != "/" ] || fail "Backup directory cannot be the filesystem root."
   case "$BACKUP_ROOT/" in "$DIR/"*) fail "Backup directory must be outside the project folder." ;; esac
-  ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$APP_UID-$.tar.gz"
+  ARCHIVE="$BACKUP_ROOT/sifo-project-$STAMP-$APP_UID-$BASHPID.tar.gz"
   ARCHIVE_EXCLUDES=(
     --exclude='./venv' --exclude='./.venv' --exclude='*/venv' --exclude='*/.venv'
     --exclude='./node_modules' --exclude='*/node_modules'
@@ -246,14 +246,29 @@ elif [ -f "$USER_LITELLM" ]; then
 fi
 userctl daemon-reload >/dev/null 2>&1 || true
 
-# Remove the SIFO Vulkan drop-in and restore the newest backup, without touching
-# Ollama itself or any drop-in that cannot be identified as SIFO-managed.
+# Identify the current SIFO drop-in by its explicit marker when available, or
+# by the full distinctive profile written by install.sh (older installer versions
+# omitted the marker). Require several settings together to avoid deleting a
+# user-owned Ollama override that merely enables Vulkan.
+is_sifo_ollama_dropin() {
+  local file="$1"
+  if $SUDO grep -q '^# Managed by SIFO:' "$file"; then
+    return 0
+  fi
+  $SUDO grep -Fqx 'Environment="OLLAMA_HOST=0.0.0.0:11434"' "$file" && \
+  $SUDO grep -Fqx 'Environment="OLLAMA_VULKAN=1"' "$file" && \
+  $SUDO grep -Fqx 'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"' "$file" && \
+  $SUDO grep -Fqx 'Environment="OLLAMA_CONTEXT_LENGTH=262144"' "$file" && \
+  $SUDO grep -Fqx 'MemoryMax=6500M' "$file"
+}
+# Remove the SIFO Vulkan drop-in and restore the newest backup. Never delete an
+# override that lacks both the explicit marker and the exact SIFO profile.
 OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
 OLLAMA_DROPIN_CHANGED=0
 for name in zzzzzzzz-sifo-vulkan.conf zzzzzzz-sifo-vulkan.conf zzzzzz-sifo-vulkan.conf zzzzz-sifo-vulkan.conf zz-sifo-vulkan.conf 90-sifo-backend.conf override.conf; do
   current="$OLLAMA_DROPIN_DIR/$name"
   [ -f "$current" ] || continue
-  if ! $SUDO grep -q '^# Managed by SIFO:' "$current"; then
+  if ! is_sifo_ollama_dropin "$current"; then
     info "Preserved non-SIFO Ollama drop-in: $name"
     continue
   fi
