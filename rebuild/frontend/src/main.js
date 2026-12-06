@@ -7,7 +7,7 @@ const nav = [
   ["system","System Center","▦"],["settings","Settings","⚙"]
 ];
 const state = {page:"chat",sidebar:true,theme:"dark",providers:[],selectedConversation:null,
-  messages:[],busy:false,collabId:null,collabTimer:null,collabStatus:null,modelTimer:null,files:[],skills:[],knowledge:[]};
+  messages:[],busy:false,selectedSkill:"",collabId:null,collabTimer:null,collabStatus:null,modelTimer:null,files:[],skills:[],knowledge:[]};
 const $ = (s,root=document)=>root.querySelector(s);
 const esc = v => String(v ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const pretty = v => JSON.stringify(v,null,2);
@@ -57,7 +57,7 @@ function renderPage(){
 function renderChat(){
  const options=state.providers.flatMap(p=>(p.models||[]).map(m=>({id:p.id+"::"+(m.name||m.id),label:p.id+" · "+(m.name||m.id)})));
  return pageHead("PRIVATE AI WORKSPACE","Neural Chat","Percakapan dengan model lokal atau provider API yang dikonfigurasi.")+
- `<section class="chat-workspace"><div class="chat-toolbar"><select id="chat-model">${options.map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("")}</select><button class="btn ghost" id="new-chat">＋ Percakapan baru</button><select id="history-select"><option value="">Riwayat percakapan</option></select></div>
+ `<section class="chat-workspace"><div class="chat-toolbar"><select id="chat-model">${options.map(o=>`<option value="${esc(o.id)}">${esc(o.label)}</option>`).join("")}</select><select id="chat-skill"><option value="">Tanpa Skill</option>${state.skills.map(s=>`<option value="${esc(s.name)}" ${state.selectedSkill===s.name?"selected":""}>${esc(s.name)}</option>`).join("")}</select><button class="btn ghost" id="new-chat">＋ Percakapan baru</button><select id="history-select"><option value="">Riwayat percakapan</option></select></div>
  <div class="chat-stream" id="chat-stream">${state.messages.length?state.messages.map(m=>`<article class="msg ${m.role}"><div class="msg-avatar">${m.role==="user"?"YOU":"SIFO"}</div><div class="msg-body"><small>${m.role==="user"?"ANDA":"ASSISTANT"}</small><p>${esc(m.content)}</p></div></article>`).join(""):`<div class="welcome"><div class="orb">S</div><div class="kicker">SIFO NEURAL CORE</div><h2>Berpikir lebih jauh.<br><em>Bekerja bersama.</em></h2><p>Mulai percakapan dengan AI lokal maupun online.</p></div>`}</div>
  <form class="composer" id="chat-form"><textarea id="chat-input" rows="2" placeholder="Tulis pesan… (Enter untuk kirim, Shift+Enter untuk baris baru)"></textarea><button class="btn primary" type="submit" ${state.busy?"disabled":""}>${state.busy?"Memproses…":"Kirim ↑"}</button></form></section>
  <div id="chat-error"></div>`;
@@ -91,7 +91,7 @@ function renderSettings(){return pageHead("APPLICATION SETTINGS","Settings","Pen
 async function loadProviders(){try{const d=await api("/providers/");state.providers=d.providers||[];return state.providers;}catch(e){state.providers=[];throw e;}}
 async function loadPage(page){
  try{
-  if(["chat","collaborator","providers"].includes(page)){await loadProviders();render();if(page==="providers")loadProviderPanel();if(page==="chat")loadHistory();if(page==="collaborator")loadCollaboratorSessions();}
+  if(["chat","collaborator","providers"].includes(page)){await loadProviders();render();if(page==="providers")loadProviderPanel();if(page==="chat"){await loadSkills();render();loadHistory();}if(page==="collaborator")loadCollaboratorSessions();}
   if(page==="models")loadModels();
   if(page==="knowledge")loadKnowledge();
   if(page==="skills")loadSkills();
@@ -122,7 +122,7 @@ async function loadSystem(){try{const d=await api("/system/");const el=$("#syste
 async function sendChat(form){
  const input=$("#chat-input"),message=input.value.trim(),model=$("#chat-model")?.value;if(!message||!model)return notify("Pilih model dan isi pesan.","error");
  state.busy=true;state.messages.push({role:"user",content:message});render();const stream=$("#chat-stream");if(stream)stream.scrollTop=stream.scrollHeight;
- try{const d=await post("/chat/",{message,provider_model:model,conversation_id:state.selectedConversation});state.selectedConversation=d.conversation_id;state.messages.push({role:"assistant",content:d.response});}
+ try{const d=await post("/chat/",{message,provider_model:model,conversation_id:state.selectedConversation,skill_name:state.selectedSkill||""});state.selectedConversation=d.conversation_id;state.messages.push({role:"assistant",content:d.response});}
  catch(e){state.messages.push({role:"assistant",content:"Permintaan gagal: "+e.message});}
  finally{state.busy=false;render();loadHistory();}
 }
@@ -143,6 +143,7 @@ function bind(){
  $("#chat-form")?.addEventListener("submit",e=>{e.preventDefault();sendChat(e.currentTarget);});
  $("#new-chat")?.addEventListener("click",()=>{state.selectedConversation=null;state.messages=[];render();});
  $("#history-select")?.addEventListener("change",e=>{if(e.target.value)loadConversation(e.target.value);});
+ $("#chat-skill")?.addEventListener("change",e=>{state.selectedSkill=e.target.value;});
  $("#collab-form")?.addEventListener("submit",async e=>{e.preventDefault();const fd=new FormData(e.currentTarget);const participants=fd.getAll("participant").map(v=>{const [provider,...model]=v.split("::");return {provider,model:model.join("::")};});try{const d=await post("/collaborator/",{topic:fd.get("topic"),participants,rounds:Number(fd.get("rounds"))});state.collabId=d.session_id;notify("Sesi kolaborasi dimulai.");clearInterval(state.collabTimer);state.collabTimer=setInterval(pollCollaborator,1200);pollCollaborator();render();}catch(err){notify(err.message,"error");}});
  for(const [id,action] of [["collab-pause","pause"],["collab-resume","resume"],["collab-stop","stop"]])$("#"+id)?.addEventListener("click",async()=>{if(!state.collabId)return;try{await post("/collaborator/"+state.collabId+"/"+action+"/",{});pollCollaborator();}catch(e){notify(e.message,"error");}});
  $("#refresh-collab-sessions")?.addEventListener("click",loadCollaboratorSessions);
