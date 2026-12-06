@@ -16,7 +16,6 @@ info() { printf '\n[%s] %s\n' "$1" "$2"; }
 [[ "${EUID}" -eq 0 ]] || fail "Jalankan dengan hak root: sudo bash rebuild/install.sh"
 [[ -r /etc/os-release ]] || fail "/etc/os-release tidak ditemukan; distribusi Linux tidak dapat dikenali."
 command -v bash >/dev/null || fail "bash diperlukan."
-command -v rsync >/dev/null || fail "rsync diperlukan untuk instalasi aman."
 
 . /etc/os-release
 DISTRO_ID="${ID:-unknown}"
@@ -45,7 +44,7 @@ install_packages() {
       pacman -Sy --needed --noconfirm python python-pip base-devel openssl nodejs rsync curl ca-certificates util-linux
       ;;
     apk)
-      apk add --no-cache python3 py3-pip python3-dev build-base openssl-dev pkgconf nodejs rsync curl ca-certificates util-linux
+      apk add --no-cache python3 py3-pip python3-dev build-base openssl-dev pkgconf nodejs rsync curl ca-certificates util-linux shadow
       ;;
     *)
       return 1
@@ -65,6 +64,7 @@ fi
 
 info "1/9" "Memasang runtime Linux melalui package manager: $PM"
 install_packages "$PM" || fail "Gagal memasang dependensi menggunakan $PM."
+command -v rsync >/dev/null 2>&1 || fail "rsync tidak berhasil dipasang."
 
 command -v python3 >/dev/null 2>&1 && PYTHON_BIN="$(command -v python3)" || command -v python >/dev/null 2>&1 && PYTHON_BIN="$(command -v python)" || fail "Python 3 tidak ditemukan."
 command -v node >/dev/null 2>&1 || fail "Node.js tidak ditemukan setelah instalasi."
@@ -129,7 +129,7 @@ fi
 chown -R root:"$SERVICE_USER" "$APP_DIR/.venv"
 find "$APP_DIR/.venv" -type d -exec chmod 0750 {} +
 find "$APP_DIR/.venv" -type f -exec chmod 0640 {} +
-chmod 0750 "$APP_DIR/.venv/bin/python" "$APP_DIR/.venv/bin/gunicorn" 2>/dev/null || true
+chmod 0750 "$APP_DIR/.venv/bin/gunicorn" 2>/dev/null || true
 runuser -u "$SERVICE_USER" -- "$APP_DIR/.venv/bin/python" -c 'import django, gunicorn, cryptography; print("Django", django.get_version(), "| Gunicorn", gunicorn.__version__, "| cryptography", cryptography.__version__)'
 "$NODE_BIN" --check "$APP_DIR/node/server.mjs"
 
@@ -171,13 +171,12 @@ start_app() {
   if is_running; then echo "SIFO Next sudah berjalan (PID $(cat "$PID_FILE"))."; return 0; fi
   rm -f "$PID_FILE"
   load_env
-  runuser -u "$SERVICE_USER" -- env \
-    PYTHONPATH="$APP_DIR/backend" \
-    DJANGO_SETTINGS_MODULE=sifo_next_project.settings \
-    SIFO_NEXT_STATE_DIR="$STATE_DIR" \
-    SIFO_NEXT_DB_PATH="${SIFO_NEXT_DB_PATH:-$STATE_DIR/sifo-next.sqlite3}" \
-    SIFO_NEXT_DATA_DIR="${SIFO_NEXT_DATA_DIR:-$STATE_DIR/data}" \
-    "$NODE_BIN" "$APP_DIR/node/server.mjs" >>"$LOG_FILE" 2>&1 &
+  runuser -u "$SERVICE_USER" -- /bin/bash -c '
+    set -a
+    . "$1"
+    set +a
+    exec env PYTHONPATH="$2/backend" DJANGO_SETTINGS_MODULE=sifo_next_project.settings SIFO_NEXT_STATE_DIR="$3" "$4" "$2/node/server.mjs"
+  ' _ "$CONFIG_DIR/sifo-next.env" "$APP_DIR" "$STATE_DIR" "$NODE_BIN" >>"$LOG_FILE" 2>&1 &
   echo $! > "$PID_FILE"
   sleep 2
   if is_running; then echo "SIFO Next aktif pada http://127.0.0.1:8777 (PID $(cat "$PID_FILE"))."
