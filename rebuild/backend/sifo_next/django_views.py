@@ -191,6 +191,36 @@ def files_write(request):
 
 @login_required(login_url="/accounts/login/")
 @require_POST
+def files_upload(request):
+    upload = request.FILES.get("file")
+    if upload is None:
+        return _error("Pilih file yang akan diunggah.")
+    if upload.size <= 0 or upload.size > 20_000_000:
+        return _error("Ukuran file harus antara 1 byte dan 20 MB.")
+    try:
+        result = _get_workbench().save_upload(str(request.user.pk), upload)
+        return JsonResponse({"ok": True, **result}, status=201)
+    except FileExistsError as exc:
+        return _error(str(exc), 409)
+    except ValueError as exc:
+        return _error(str(exc))
+
+
+@login_required(login_url="/accounts/login/")
+@require_GET
+def files_download(request, name):
+    try:
+        path = _get_workbench().download_file(str(request.user.pk), name)
+        import mimetypes
+        content_type = mimetypes.guess_type(path.name)[0] or "application/octet-stream"
+        return FileResponse(path.open("rb"), content_type=content_type,
+                            filename=path.name, as_attachment=True)
+    except (ValueError, LookupError) as exc:
+        return _error(str(exc), 404)
+
+
+@login_required(login_url="/accounts/login/")
+@require_POST
 def files_read(request):
     data = _body(request)
     if data is None:
