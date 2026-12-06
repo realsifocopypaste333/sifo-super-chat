@@ -60,6 +60,7 @@ def _get_router() -> ProviderRouter:
                 base_url=str(item.get("base_url", "")).rstrip("/"),
                 api_key=str(item.get("api_key", "")),
                 timeout=float(item.get("timeout", 90)),
+                protocol=str(item.get("protocol", "auto")).strip().lower(),
             ))
         return ProviderRouter(configs)
     return ProviderRouter([ProviderConfig.from_environment()])
