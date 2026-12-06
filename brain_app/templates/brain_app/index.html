@@ -1259,7 +1259,7 @@ $('custom-provider-test').onclick=async()=>{
 $('custom-provider-save').onclick=async()=>{
  if(!IS_STAFF){$('custom-provider-status').textContent='Hanya administrator yang dapat mengubah provider.';return}
  const button=$('custom-provider-save');button.disabled=true;$('custom-provider-status').textContent='Menyimpan konfigurasi…';
- try{const d=await json('/api/konfig/',{provider:'custom_openai',label:$('custom-provider-label').value.trim(),model:$('custom-provider-model').value.trim(),base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value});$('custom-provider-key').value='';$('custom-provider-status').textContent='Tersimpan. '+d.label+' / '+d.model+' tersedia di menu Custom AI Model; jalur lokal tidak diubah.';await loadModels();await loadCustomProvider()}
+ try{const d=await json('/api/konfig/',{provider:'custom_openai',label:$('custom-provider-label').value.trim(),model:$('custom-provider-model').value.trim(),base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value,models:openRouterCatalogue.length?openRouterCatalogue.filter(m=>m.free).map(m=>m.id):undefined});$('custom-provider-key').value='';$('custom-provider-status').textContent='Tersimpan. '+d.label+' / '+d.model+' tersedia di menu Custom AI Model; jalur lokal tidak diubah.';await loadModels();await loadCustomProvider()}
  catch(e){$('custom-provider-status').textContent='Gagal menyimpan: '+e.message}
  finally{button.disabled=false}
 };
