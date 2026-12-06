@@ -1,5 +1,4 @@
 <!doctype html>
-{% load static %}
 <html lang="id" data-theme="dark" data-accent="violet" data-density="comfortable">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -115,38 +114,9 @@ body.history-hidden #chat-history{display:none!important}
 .welcome-mark{display:grid;place-items:center;width:68px;height:68px;margin:0 auto 18px;border-radius:23px;background:linear-gradient(145deg,var(--accent),var(--accent-2));color:#fff;font-size:31px;box-shadow:0 12px 36px color-mix(in srgb,var(--accent) 25%,transparent)}
 .welcome h2{margin:0 0 8px;font-size:28px;letter-spacing:-1px}.welcome p{max-width:490px;margin:0 auto 20px;color:var(--muted)}
 .suggestions{display:flex;justify-content:center;gap:8px;flex-wrap:wrap}.suggestions button{padding:8px 13px;border:1px solid var(--line);border-radius:30px;background:var(--surface);color:var(--muted);font-size:12px}
-.msg-row{display:flex;flex-direction:column;gap:5px;width:100%;max-width:100%;min-width:0}
-.msg-row.ai{width:100%;max-width:min(100%,2700px);align-self:stretch;align-items:stretch}
-.msg-row.user{width:auto;max-width:min(45%,900px);align-self:flex-end;align-items:flex-end}
-@media(max-width:720px){.msg-row.user{max-width:88%}}
+.msg-row{display:flex;flex-direction:column;gap:5px;max-width:min(var(--message-width,82%),900px)}
 .msg-row.user{align-self:flex-end;align-items:flex-end}.msg-row.ai{align-self:flex-start;align-items:flex-start}
 .bubble{padding:14px 17px;border:1px solid var(--line);border-radius:17px;background:var(--surface);font-size:var(--chat-font-size,14px);line-height:1.75;white-space:pre-wrap;overflow-wrap:anywhere}
-/* Encyclopedic Markdown renderer */
-
-#page-chat .bubble:has(.article-body){white-space:normal}
-#page-chat .article-body{color:var(--text);font-size:1em;line-height:1.78;white-space:normal;overflow-wrap:anywhere}
-#page-chat .article-body p{margin:0 0 1em;max-width:none;width:100%}
-#page-chat .article-body h2,#page-chat .article-body h3,#page-chat .article-body h4{font-weight:750;line-height:1.3;margin:1.6em 0 .65em;padding-bottom:.35em;border-bottom:1px solid color-mix(in srgb,var(--accent) 25%,var(--line))}
-#page-chat .article-body h2{font-size:1.42em}#page-chat .article-body h3{font-size:1.2em;border:0;margin-top:1.2em}#page-chat .article-body h4{font-size:1.06em;border:0}
-#page-chat .article-body .article-section-title{font-size:1.72em;line-height:1.2;margin:.05em 0 .8em;padding-bottom:.55em;border-bottom:2px solid color-mix(in srgb,var(--accent) 40%,var(--line))}
-#page-chat .article-body.has-article-title>p:first-of-type{font-size:1.07em;line-height:1.8}
-#page-chat .article-body ul,#page-chat .article-body ol{margin:.35em 0 1.1em;padding-left:1.65em}#page-chat .article-body li{padding:.15em 0}#page-chat .article-body li::marker{color:var(--accent)}
-#page-chat .article-body blockquote{margin:1em 0;padding:.7em 1em;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface-2));border-radius:0 10px 10px 0;color:var(--muted)}
-#page-chat .article-body hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
-#page-chat .article-body a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
-#page-chat .article-body code{font:.88em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:.12em .38em;border-radius:5px;background:var(--surface-3);color:var(--accent)}
-#page-chat .article-body pre{overflow:auto;padding:1em;margin:1em 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);white-space:pre}
-#page-chat .article-body pre code{padding:0;background:transparent;color:var(--text)}
-#page-chat .article-table-wrap{width:100%;overflow-x:auto;margin:1em 0;border:1px solid var(--line);border-radius:11px}
-#page-chat .article-body table{width:100%;border-collapse:collapse;font-size:.94em;line-height:1.55}
-#page-chat .article-body th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));text-align:left;font-weight:750}
-#page-chat .article-body th,#page-chat .article-body td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
-#page-chat .article-body tr:last-child td{border-bottom:0}
-#page-chat .article-toc{float:right;width:min(290px,36%);margin:0 0 1.2em 1.5em;padding:12px 15px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-size:.88em}
-#page-chat .article-toc>strong{display:block;margin-bottom:6px}#page-chat .article-toc ol{margin:0;padding-left:1.35em}#page-chat .article-toc li{padding:2px 0}#page-chat .article-toc .toc-sub{margin-left:10px;font-size:.95em}
-#page-chat .article-body::after{content:"";display:block;clear:both}
-@media(max-width:760px){#page-chat .article-toc{float:none;width:100%;margin:0 0 1em}#page-chat .article-body .article-section-title{font-size:1.45em}#page-chat .article-body h2{font-size:1.25em}#page-chat .article-body th,#page-chat .article-body td{padding:8px}}
-
 .user .bubble{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
 .meta{color:var(--muted);font-size:10px}.file-tag{display:block;margin-bottom:5px;color:var(--accent);font-size:11px}
 .bubble-actions{display:flex;gap:7px;margin-top:9px}.bubble-actions button{padding:6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);font-size:11px}
@@ -237,7 +207,7 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 
 @media(max-width:680px){body.sidebar-collapsed .app{grid-template-columns:1fr}}
 
-/* CHAT-FIRST LAYOUT: compact navigation to one-third width, preserving the chat canvas. */
+/* CHAT-FIRST LAYOUT: give the conversation the screen, not the chrome. */
 :root{--sidebar-width:224px}
 .app{grid-template-rows:56px minmax(0,1fr)}
 .topbar{gap:9px;padding:0 14px}
@@ -316,15 +286,8 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 
 
 
-/* Wide conversation canvas: history becomes an overlay, not a reserved column. */
-.app{grid-template-columns:var(--sidebar-width) minmax(0,1fr)!important}
-#chat-history.chat-history-panel{position:fixed!important;top:58px!important;right:0!important;bottom:0!important;z-index:80!important;width:min(320px,88vw)!important;height:calc(100dvh - 58px)!important;box-shadow:-18px 0 50px #02061770!important}
-#page-chat .chat-stream{width:100%!important;max-width:none!important;min-width:0!important}
-#page-chat .msg-row.ai{width:100%!important;max-width:none!important;min-width:0!important;align-self:stretch!important}
-#page-chat .msg-row.ai .bubble{width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important}
-#page-chat .msg-row.ai .article-body,#page-chat .msg-row.ai .article-body p{width:100%!important;max-width:none!important}
-#page-chat .msg-row.user{width:auto!important;max-width:min(45%,900px)!important}
-@media(max-width:720px){#page-chat .msg-row.user{max-width:88%!important}}
+/* DOCKED SIDE PANELS: reserve real layout columns so neither rail overlays chat. */
+.app{grid-template-columns:var(--sidebar-width) minmax(0,1fr) minmax(260px,320px)!important}
 .sidebar{grid-column:1;grid-row:2;min-width:0}
 .workspace{grid-column:2;grid-row:2;min-width:0}
 #chat-history.chat-history-panel{position:relative;inset:auto;grid-column:3;grid-row:2;width:auto;min-width:0;min-height:0;height:100%;max-height:none;margin:0;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;transform:none;z-index:1;overflow:hidden}
@@ -359,74 +322,9 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  body.mobile-nav-open:not(.history-hidden) #chat-history{grid-column:3;grid-row:2}
 }
 
-
-/* Resizable left navigation rail */
-.app{position:relative}
-#sidebar-resizer{position:absolute;z-index:18;top:56px;bottom:0;left:calc(var(--sidebar-width) - 4px);width:9px;cursor:col-resize;touch-action:none;background:transparent;transition:background .15s}
-#sidebar-resizer:hover,#sidebar-resizer:focus-visible,#sidebar-resizer.dragging{background:color-mix(in srgb,var(--accent) 35%,transparent);outline:0}
-#sidebar-resizer:after{content:"";position:absolute;top:0;bottom:0;left:4px;width:1px;background:transparent}
-#sidebar-resizer:hover:after,#sidebar-resizer.dragging:after{background:var(--accent)}
-body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{display:none}
-@media(max-width:680px){#sidebar-resizer{display:none!important}}
-
-.karaoke-next-line{min-height:18px;margin:0 4px 5px;color:var(--muted);font-size:12px;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
-.karaoke-progress-track{height:4px;width:100%;overflow:hidden;border-radius:99px;background:color-mix(in srgb,var(--accent) 13%,var(--surface-3));}
-.karaoke-progress-track>span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--accent-2));transform:scaleX(0);transform-origin:left center;transition:transform .08s linear;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 55%,transparent)}
-.karaoke-line .karaoke-word{color:var(--text);opacity:.8}
-.karaoke-display mark{padding:3px 8px;border-radius:7px;background:linear-gradient(120deg,var(--accent),var(--pink));color:#07101d;box-shadow:0 0 20px color-mix(in srgb,var(--accent) 42%,transparent)}
-.custom-ai-profile-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.custom-ai-profile-info{display:grid;gap:4px;min-width:180px;flex:1}
-.custom-ai-profile-info small{color:var(--muted);overflow-wrap:anywhere}
-.custom-ai-profile-actions{display:flex;gap:7px;flex-wrap:wrap}
-.custom-ai-manager{padding:clamp(16px,2vw,26px);background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 55%)}
-.manager-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}.manager-heading h2{margin:4px 0}.manager-heading p{margin:4px 0;max-width:760px}
-.manager-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
-.manager-metric{display:grid;gap:3px;padding:13px 15px;border:1px solid var(--line);border-radius:13px;background:var(--surface-2)}
-.manager-metric strong{font-size:23px;font-weight:850;font-variant-numeric:tabular-nums}.manager-metric span{font-size:11px;color:var(--muted)}
-.manager-columns{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,1.4fr);gap:14px;align-items:start}
-.manager-add-panel,.manager-list-panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 82%,transparent)}
-.manager-panel-title{display:flex;align-items:center;gap:10px;margin-bottom:12px}.manager-panel-title>div{display:grid;gap:2px}.manager-panel-title small{color:var(--muted);font-size:11px}
-.manager-step{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent);font-weight:850}
-.manager-add-panel .field{margin:9px 0}.manager-add-panel .field input{min-height:40px}
-.manager-security-note{margin:12px 0;padding:10px;border:1px solid color-mix(in srgb,var(--good) 25%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--good) 7%,transparent);color:var(--muted);font-size:11px}
-.manager-add-panel>#manager-profile-add{width:100%;min-height:42px}
-.manager-list-panel .list{max-height:520px;overflow:auto}.manager-list-panel .list-item{align-items:flex-start}
-@media(max-width:850px){.manager-columns{grid-template-columns:1fr}.manager-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:520px){.manager-heading{flex-direction:column}.manager-metrics{gap:6px}.manager-metric{padding:10px}.manager-metric strong{font-size:19px}.manager-add-panel,.manager-list-panel{padding:12px}}
-
-/* AI Collaborator — mission control */
-.collab-page{max-width:1600px;margin-inline:auto}
-.collab-hero{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 24px;margin-bottom:16px;border:1px solid color-mix(in srgb,var(--accent) 26%,var(--line));border-radius:18px;background:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--accent) 13%,transparent),transparent 55%),linear-gradient(135deg,color-mix(in srgb,var(--surface) 92%,var(--accent)),var(--surface));box-shadow:0 16px 48px #0002}
-.collab-hero-copy{max-width:900px}.collab-hero h1{font-size:clamp(25px,3vw,38px);letter-spacing:-1.1px;margin:5px 0 7px}.collab-hero p{color:var(--muted);line-height:1.65;margin:0;max-width:780px;font-size:13px}
-.collab-hero-mark{width:76px;height:76px;flex:0 0 76px;display:grid;place-items:center;border-radius:22px;border:1px solid color-mix(in srgb,var(--accent) 45%,var(--line));color:var(--accent);font-size:40px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));text-shadow:0 0 24px var(--accent);box-shadow:inset 0 0 30px color-mix(in srgb,var(--accent) 12%,transparent),0 0 35px color-mix(in srgb,var(--accent) 12%,transparent)}
-.collab-layout{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(280px,.85fr);gap:15px;align-items:start}.collab-setup,.collab-side>.card{min-width:0}.collab-side{display:grid;gap:15px}.collab-section-head,.collab-field-head,.collab-transcript-head{display:flex;align-items:center;justify-content:space-between;gap:12px}.collab-section-head{margin-bottom:12px}.collab-section-head h2{margin:4px 0}.collab-live-pill{font-size:9px;letter-spacing:1px;font-weight:900;color:var(--accent);border:1px solid color-mix(in srgb,var(--accent) 38%,var(--line));padding:6px 9px;border-radius:30px}
-.collab-model-tools{display:flex;align-items:center;gap:7px;min-width:0}.collab-model-tools input{width:min(220px,38vw);min-width:110px;min-height:34px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);padding:6px 9px;font:inherit;font-size:11px}.collab-model-more{width:100%;margin:8px 0;font-size:11px}
-.collab-model-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px;max-height:330px;overflow:auto;padding:2px}
-.collab-model-option{display:flex;align-items:center;justify-content:space-between;gap:12px;min-width:0;padding:11px 12px;border:1px solid var(--line);border-radius:11px;background:color-mix(in srgb,var(--surface-2) 78%,transparent);cursor:pointer;transition:border-color .16s,background .16s}
-.collab-model-option:has(input:checked){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 9%,var(--surface));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 15%,transparent)}
-.collab-model-option input{width:17px;height:17px;accent-color:var(--accent);flex:0 0 auto}.collab-model-copy{display:grid;gap:4px;min-width:0}.collab-model-copy strong{font-size:12px;overflow-wrap:anywhere}.collab-model-copy small{font-size:9px;color:var(--muted);letter-spacing:.7px}
-.collab-controls{display:flex;flex-wrap:wrap;gap:8px;margin:15px 0 10px}.collab-controls .btn{min-height:39px}.collab-controls .btn.primary{min-width:190px}.collab-controls .btn.danger{border-color:#d55b65;color:#ef8a91}
-.collab-status{padding:11px 13px;border:1px solid var(--line);border-radius:10px;background:color-mix(in srgb,var(--surface-2) 78%,transparent);color:var(--muted);font-size:11px;line-height:1.55;min-height:42px}
-.collab-progress{height:4px;background:color-mix(in srgb,var(--muted) 18%,transparent);border-radius:10px;overflow:hidden;margin:10px 0 18px}.collab-progress span{display:block;width:0;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--pink));transition:width .3s}
-.collab-transcript-head{margin:14px 0 9px}.collab-transcript-head h3{margin:4px 0}.collab-transcript{display:grid;gap:9px;max-height:850px;overflow:auto}
-.collab-turn{padding:13px 14px;border:1px solid var(--line);border-radius:12px;background:color-mix(in srgb,var(--surface-2) 82%,transparent);min-width:0}.collab-turn.failed{border-color:color-mix(in srgb,#e45c69 55%,var(--line));opacity:.82}.collab-turn-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:9px}.collab-turn-head strong{font-size:12px;overflow-wrap:anywhere}.collab-turn p{font-size:12px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;color:var(--text)}
-.collab-vote{font-size:9px;font-weight:900;letter-spacing:.7px;padding:4px 7px;border-radius:20px;border:1px solid var(--line);color:var(--muted);flex:0 0 auto}.collab-vote.agree{color:#56d6a0;border-color:#56d6a077;background:#56d6a012}.collab-vote.failed{color:#f18a91;border-color:#f18a9177}
-.collab-synthesis{max-height:700px;overflow:auto}.collab-synthesis-text{font-size:12px;line-height:1.8;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);padding:12px;border-radius:10px;background:color-mix(in srgb,var(--surface-2) 80%,transparent);border:1px solid var(--line)}
-.collab-side>.card{padding:16px}.collab-side .section-title{margin:5px 0 10px}.collab-side #debate-history{max-height:380px;overflow:auto}.collab-side #debate-history .list-item{gap:8px}
-@media(max-width:1050px){.collab-layout{grid-template-columns:1fr}.collab-side{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:650px){.collab-hero{padding:17px}.collab-hero-mark{width:48px;height:48px;flex-basis:48px;font-size:26px;border-radius:14px}.collab-side{grid-template-columns:1fr}.collab-controls .btn.primary{flex:1}.collab-model-grid{grid-template-columns:1fr}}
-
-
-/* Babylon.js game-engine scene — bundled locally, no CDN */
-#sifo-babylon-bg{position:fixed;inset:0;width:100%;height:100%;z-index:0;pointer-events:none;opacity:.58}
-body{position:relative}
-.app{position:relative;z-index:1}
-.workspace{background:color-mix(in srgb,var(--bg) 82%,transparent)}
-@media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
 </style>
 </head>
 <body>
-<canvas id="sifo-babylon-bg" aria-hidden="true"></canvas>
 <div class="app">
 <header class="topbar">
  <button class="icon-btn" id="nav-toggle" aria-controls="main-sidebar" aria-label="Buka navigasi" title="Navigasi" aria-expanded="false">☰</button>
@@ -444,33 +342,31 @@ body{position:relative}
  <div class="nav-label">Workspace</div>
  <nav class="nav" aria-label="Navigasi utama">
   <button class="active" data-page="chat" data-ui-key="nav:chat"><span class="ico">✧</span><span class="nav-text">Chat AI</span></button>
-  <button data-page="debate"><span class="ico">✧</span><span class="nav-text">AI Kolaborator</span><span class="tag">AGENT</span></button>
   <button data-page="mindmap"><span class="ico">⌘</span><span class="nav-text">Mind Map</span></button>
+  <button data-page="debate"><span class="ico">⚖</span><span class="nav-text">Debat Multi-AI</span></button>
  </nav>
  <div class="nav-label">Studio & Tools</div>
  <nav class="nav">
   <button data-page="skills"><span class="ico">◇</span><span class="nav-text">Agent Skills</span></button>
   <button data-page="files"><span class="ico">▤</span><span class="nav-text">Knowledge & Files</span></button>
   <button data-page="terminal"><span class="ico">⌘</span><span class="nav-text">Terminal</span><span class="tag">ADMIN</span></button>
-  <button data-page="models"><span class="ico">◈</span><span class="nav-text">Model Matrix</span></button>
-  <button data-page="custom-models"><span class="ico">⌘</span><span class="nav-text">Custom AI Models</span></button>
+  <button data-page="models"><span class="ico">◈</span><span class="nav-text">Model Center</span></button>
   <button data-page="voice"><span class="ico">♫</span><span class="nav-text">Voice Studio</span></button>
  </nav>
  <div class="nav-label">System</div><nav class="nav"><button data-page="overview"><span class="ico">▦</span><span class="nav-text">Overview</span></button><button data-page="settings"><span class="ico">⚙</span><span class="nav-text">Pengaturan</span></button></nav>
  <div class="side-bottom"><div class="server-card"><strong><span class="dot"></span>SIFO Local Engine</strong><p>Workspace privat di jaringan Anda</p></div><div class="muted" style="font-size:10px;text-align:center">SIFO • FLOSS AI Workspace</div></div>
 </aside>
-<div id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Ubah lebar menu kiri" tabindex="0" title="Seret untuk memperlebar atau memperkecil menu kiri"></div>
 <aside class="chat-history chat-history-panel" id="chat-history" aria-label="Riwayat percakapan">
  <div class="chat-history-heading"><span>Riwayat Chat</span><div class="chat-history-actions"><button id="sidebar-new-chat" type="button" title="Chat baru" aria-label="Chat baru">＋</button><button id="chat-history-refresh" type="button" title="Segarkan riwayat" aria-label="Segarkan riwayat">↻</button><button id="history-panel-close" type="button" title="Tutup riwayat" aria-label="Tutup riwayat">×</button></div></div>
  <div class="chat-history-list" id="chat-history-list"><div class="chat-history-empty">Memuat riwayat…</div></div>
 </aside>
 <main class="workspace">
 <section class="page active" id="page-chat"><div class="chat-layout">
- <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
+ <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
  <div class="usage-strip" aria-live="polite"><span>Prompt <b id="prompt-token-count">0</b> tok (estimasi)</span><span>Output <b id="output-token-count">0</b> tok (estimasi)</span><span>Total sesi <b id="total-token-count">0</b> tok</span><span class="usage-model" id="token-model-label">Model: —</span></div>
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
+ <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Tekan Dengarkan untuk memulai karaoke.</span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div>
 
 </div></section>
 <section class="page" id="page-overview">
@@ -479,61 +375,11 @@ body{position:relative}
  <div class="split"><div class="card"><h3 class="section-title">Aktivitas Git terbaru</h3><div id="git-log" class="list"><div class="empty">Memuat aktivitas…</div></div></div><div class="card"><h3 class="section-title">Mulai cepat</h3><div class="list"><button class="list-item" data-go="chat"><span><strong>Mulai percakapan</strong><small>Tanyakan apa pun kepada model AI</small></span>→</button><button class="list-item" data-go="models"><span><strong>Kelola model lokal</strong><small>Unduh dan atur model Ollama</small></span>→</button><button class="list-item" data-go="mindmap"><span><strong>Jelajahi pengetahuan</strong><small>Lihat relasi dalam mind map</small></span>→</button></div></div></div>
 </section>
 <section class="page" id="page-mindmap"><div class="page-head"><div><div class="eyebrow">Knowledge graph</div><h1>Mind Map</h1><p>Jelajahi konsep dan relasi pengetahuan yang telah tersimpan.</p></div><button class="btn" id="refresh-map">↻ Muat ulang</button></div><div class="card"><div id="map-summary" class="muted" style="margin-bottom:12px">Memuat graph…</div><div id="map-list" class="list"></div></div></section>
-<section class="page collab-page" id="page-debate">
- <div class="collab-hero">
-  <div class="collab-hero-copy"><div class="eyebrow">SIFO AGENT FABRIC · MULTI-MODEL REASONING</div><h1>AI Collaborator</h1><p>Beberapa AI lokal dan online bekerja bergiliran untuk menganalisis masalah, menguji asumsi, mengkritik solusi, dan menyusun keputusan yang bisa diverifikasi.</p></div>
-  <div class="collab-hero-mark" aria-hidden="true">✧</div>
- </div>
- <div class="collab-layout">
-  <section class="card collab-setup">
-   <div class="collab-section-head"><div><div class="eyebrow">01 · MISSION BRIEF</div><h2 class="section-title">Tentukan masalah</h2></div><span class="collab-live-pill">MULTI-AGENT</span></div>
-   <div class="field"><label for="debate-topic">Masalah / tujuan yang ingin dipecahkan</label><textarea id="debate-topic" maxlength="4000" placeholder="Jelaskan masalah, kondisi saat ini, batasan, hasil yang diharapkan, dan bukti yang sudah tersedia. Contoh: Rancang arsitektur AI lokal Vulkan yang stabil untuk Debian Testing dengan beberapa GPU AMD/Intel."></textarea><small class="hint">Semakin jelas konteks dan batasannya, semakin baik kualitas analisis. Jangan masukkan API key atau rahasia pribadi.</small></div>
-   <div class="field"><div class="collab-field-head"><label>Tim AI · pilih minimal 2, maksimal 8 model</label><div class="collab-model-tools"><span id="debate-model-selected-count" class="muted">0/8 dipilih</span><input id="debate-model-search" type="search" placeholder="Cari model / provider…" aria-label="Cari model AI"><button class="btn ghost" id="debate-model-refresh" type="button">↻ Muat model</button></div></div><div id="debate-models" class="collab-model-grid"><div class="empty">Memuat model lokal dan provider…</div></div><button class="btn ghost collab-model-more" id="debate-model-more" type="button" hidden>Muat 100 model berikutnya</button><small class="hint">Mendukung Ollama lokal, provider online yang sudah terkonfigurasi, LiteLLM, dan seluruh profil Custom AI API yang tersimpan. Setiap model bekerja dengan kredensial profilnya sendiri.</small></div>
-   <div class="field"><label for="debate-rounds">Strategi kolaborasi</label><select id="debate-rounds"><option value="consensus" selected>✧ Konsensus otomatis — sampai sepakat (maks. 8 putaran)</option><option value="1">1 putaran cepat</option><option value="2">2 putaran</option><option value="3">3 putaran</option><option value="unlimited">∞ Tanpa batas — sampai dihentikan manual</option></select><small class="hint">Mode konsensus meminta setiap agen memberi suara SETUJU / REVISI / TIDAK SETUJU. Tidak ada persetujuan palsu: jika belum bulat setelah 8 putaran, hasil diberi label rekomendasi terbaik sementara.</small></div>
-   <div class="collab-controls"><button class="btn primary" id="debate-start" type="button">✧ Mulai kolaborasi</button><button class="btn" id="debate-pause" type="button" hidden>Ⅱ Jeda</button><button class="btn danger" id="debate-stop" type="button" hidden>■ Stop</button><button class="btn ghost" id="debate-reset" type="button">↺ Reset</button></div>
-   <div id="debate-status" class="collab-status" role="status" aria-live="polite">Siap menerima misi. Pilih beberapa AI lalu mulai kolaborasi.</div>
-   <div class="collab-progress"><span id="debate-progress-bar"></span></div>
-   <div class="collab-transcript-head"><div><div class="eyebrow">02 · LIVE AGENT FEED</div><h3 class="section-title">Proses pemecahan masalah</h3></div><span id="debate-agent-count" class="muted">0 respons</span></div>
-   <div id="debate-live" class="collab-transcript" aria-live="polite"><div class="empty">Analisis, kritik, voting, dan kesimpulan akan muncul di sini.</div></div>
-  </section>
-  <aside class="collab-side">
-   <section class="card"><div class="eyebrow">03 · DECISION RECORD</div><h3 class="section-title">Kesimpulan akhir</h3><div id="debate-synthesis" class="collab-synthesis"><div class="empty">Belum ada keputusan. Kesimpulan akan muncul setelah sesi selesai atau dihentikan.</div></div></section>
-   <section class="card"><div class="page-head" style="margin-bottom:12px;align-items:center"><div><div class="eyebrow">SESSION ARCHIVE</div><h3 class="section-title" style="margin:0">Riwayat kolaborasi</h3></div><button class="btn danger" id="debate-history-clear" type="button">Bersihkan</button></div><p class="muted" style="font-size:11px;margin:0 0 12px">Entri yang disembunyikan tidak menghapus transkrip SQLite atau pengetahuan yang sudah disimpan.</p><div id="debate-history" class="list"><div class="empty">Memuat riwayat…</div></div></section>
-  </aside>
- </div>
-</section>
+<section class="page" id="page-debate"><div class="page-head"><div><div class="eyebrow">Collaborative intelligence</div><h1>Debat Multi-AI</h1><p>Uji gagasan lintas model, kembangkan subtema terkait, dan simpan hasilnya sebagai pengetahuan SIFO.</p></div></div><div class="split"><div class="card"><h3 class="section-title">Buat sesi debat</h3><div class="field"><label for="debate-topic">Tema / topik utama</label><textarea id="debate-topic" maxlength="4000" placeholder="Contoh: Apakah Vulkan lebih tepat untuk komputasi AI lokal? Bahas juga Mesa, AMD, Intel, performa, kompatibilitas, dan efisiensi energi bila relevan."></textarea><small class="hint">Tema bebas. AI boleh mengembangkan subtema yang berkaitan dan menjelaskan hubungannya dengan topik utama.</small></div><div class="field"><label>Model peserta (pilih minimal dua, maksimal lima)</label><div id="debate-models" class="list"><div class="empty">Memuat model…</div></div></div><div class="field"><label for="debate-rounds">Durasi debat</label><select id="debate-rounds"><option value="1">1 ronde</option><option value="2" selected>2 ronde</option><option value="3">3 ronde</option><option value="unlimited">∞ Unlimited — berjalan sampai dihentikan</option></select><small class="hint">Satu ronde berarti semua model peserta mendapat satu giliran. Unlimited akan terus mengulang ronde dan mempelajari hasil setiap ronde sampai tombol Berhenti ditekan.</small></div><div class="actions"><button class="btn primary" id="debate-start">Mulai debat ↗</button><button class="btn" id="debate-stop" type="button" hidden style="border-color:#dc5555;color:#dc5555">■ Berhenti debat</button></div><div id="debate-status" class="status" role="status" aria-live="polite"></div><div id="debate-live" class="list" aria-live="polite"></div></div><div class="card"><div class="page-head" style="margin-bottom:12px;align-items:center"><h3 class="section-title" style="margin:0">Riwayat debat</h3><button class="btn danger" id="debate-history-clear" type="button">Hapus semua riwayat</button></div><p class="muted" style="font-size:11px;margin:0 0 12px">Menghapus hanya menyembunyikan entri dari daftar. Transkrip SQLite dan pengetahuan hasil debat tetap tersimpan.</p><div id="debate-history" class="list"><div class="empty">Belum dimuat.</div></div></div></div></section>
 <section class="page" id="page-skills"><div class="page-head"><div><div class="eyebrow">Agent toolkit</div><h1>Agent Skills</h1><p>Kelola kemampuan agen dan jalankan workflow yang tersedia.</p></div><div class="actions"><button class="btn" id="skills-refresh">↻ Segarkan</button><button class="btn" id="skills-examples">Muat contoh</button></div></div><div class="split"><div class="card"><h3 class="section-title">Daftar skills</h3><div id="skills-list" class="list"><div class="empty">Memuat skills…</div></div></div><div class="card"><h3 class="section-title">Jalankan skill</h3><div class="field"><label>Nama skill</label><input id="skill-name" placeholder="nama-skill"></div><div class="field"><label>Input</label><textarea id="skill-input" placeholder="Masukkan konteks atau instruksi…"></textarea></div><button class="btn primary" id="skill-run">Jalankan skill</button><pre id="skill-output" class="empty" style="white-space:pre-wrap;overflow:auto">Output akan tampil di sini.</pre></div></div></section>
 <section class="page" id="page-files"><div class="page-head"><div><div class="eyebrow">Knowledge library</div><h1>Knowledge & Files</h1><p>Unggah dan kelola berkas yang menjadi konteks pengetahuan SIFO.</p></div><button class="btn primary" id="file-upload-trigger">＋ Unggah berkas</button><input id="library-upload" type="file" hidden></div><div class="card"><div id="files-list" class="list"><div class="empty">Memuat berkas…</div></div></div></section>
 <section class="page" id="page-terminal"><div class="page-head"><div><div class="eyebrow">GNU/Linux tools</div><h1>Terminal</h1><p>Terminal web dibatasi oleh kebijakan CLI server. Gunakan dengan hati-hati.</p></div></div><div class="card"><div class="field"><label>Perintah</label><input id="terminal-command" placeholder="contoh: uname -a"></div><button class="btn primary" id="terminal-run">Jalankan perintah</button><pre id="terminal-output" class="empty" style="white-space:pre-wrap;overflow:auto;margin-top:14px">Output terminal…</pre></div></section>
-<section class="page" id="page-models">
-<div class="page-head"><div><div class="eyebrow">LOCAL MODEL LIBRARY · OLLAMA</div><h1>Ollama Model Center</h1><p>Pilih model dari katalog, cari berdasarkan nama, lalu unduh langsung ke Ollama. / Browse, search, and pull models directly into Ollama.</p></div><button class="btn" id="models-refresh">↻ Segarkan / Refresh</button></div>
-<div class="card" style="margin-bottom:14px">
- <h3 class="section-title">Unduh model dari Ollama / Pull from Ollama</h3>
- <p class="muted">Pilih model katalog di bawah atau masukkan tag apa pun dari Ollama Library. Contoh: <code>qwen3:4b</code>, <code>llama3.2:3b</code>, <code>hf.co/username/model:Q4_K_M</code>.</p>
- <div class="field"><label for="model-pull-name">Nama / tag model / Model name or tag</label><div style="display:flex;gap:8px;flex-wrap:wrap"><input id="model-pull-name" list="ollama-model-tags" placeholder="Contoh / Example: qwen3:4b" style="flex:1;min-width:220px"><datalist id="ollama-model-tags"></datalist><button class="btn primary" id="model-pull-button">⬇ Unduh / Pull model</button></div></div>
- <div id="model-pull-progress" class="muted" role="status" aria-live="polite">Memeriksa layanan Ollama… / Checking Ollama…</div><div class="progress"><span id="pull-bar"></span></div>
-</div>
-<div class="card" style="margin-bottom:14px">
- <h3 class="section-title">Cari katalog resmi / Search official model catalogs</h3>
- <p class="muted">Cari model di Ollama Library atau repositori GGUF Hugging Face. Hasil berasal dari katalog sumber, bukan daftar contoh statis. / Search the Ollama Library or Hugging Face GGUF repositories. Results come from the source catalogs, not a static sample list.</p>
- <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
-  <div class="field"><label for="model-search-source">Sumber / Source</label><select class="select" id="model-search-source"><option value="ollama">Ollama Library</option><option value="huggingface">Hugging Face · GGUF</option></select></div>
-  <div class="field"><label for="model-search-query">Nama model / Search query</label><input id="model-search-query" type="search" placeholder="Contoh: qwen, llama, deepseek, gemma"></div>
- </div>
- <div class="actions"><button class="btn primary" id="model-search-button" type="button">Cari model / Search</button><span class="muted" id="model-search-status" role="status" aria-live="polite">Pilih sumber dan cari model. / Choose a source and search.</span></div>
- <div id="model-search-results" class="model-grid" style="margin-top:12px"></div>
-</div>
-<div class="card" style="margin-bottom:14px">
- <h3 class="section-title">Katalog model populer / Popular model catalog</h3>
- <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px">
-  <div class="field"><label for="ollama-catalog-search">Cari model / Search models</label><input id="ollama-catalog-search" type="search" placeholder="Nama, keluarga, kegunaan / Name, family, use case"></div>
-  <div class="field"><label for="ollama-catalog-category">Kategori / Category</label><select id="ollama-catalog-category" class="select"><option value="">Semua kategori / All categories</option><option value="general">Umum / General</option><option value="reasoning">Penalaran / Reasoning</option><option value="coding">Pemrograman / Coding</option><option value="vision">Vision / Multimodal</option><option value="embedding">Embedding</option></select></div>
- </div>
- <p class="muted">Katalog rekomendasi awal, bukan daftar lengkap seluruh Ollama Library. Tag dan varian dapat berubah; gunakan kolom unduh untuk tag lain. / Curated starter catalog, not the complete Ollama Library.</p>
- <div id="ollama-catalog-grid" class="model-grid"></div>
-</div>
-<div class="card"><h3 class="section-title">Model terpasang / Installed models</h3><div id="ollama-model-list" class="model-grid"></div></div>
-</section>
+<section class="page" id="page-models"><div class="page-head"><div><div class="eyebrow">Local model management</div><h1>Ollama Model Center</h1><p>Unduh, periksa, pilih, dan kelola model AI lokal.</p></div><button class="btn" id="models-refresh">↻ Segarkan</button></div><div class="card" style="margin-bottom:14px"><div class="field"><label>Nama model Ollama</label><div style="display:flex;gap:8px"><input id="model-pull-name" placeholder="contoh: qwen3:4b"><button class="btn primary" id="model-pull-button">Unduh model</button></div></div><div id="model-pull-progress" class="muted">Memeriksa layanan Ollama…</div><div class="progress"><span id="pull-bar"></span></div></div><div id="ollama-model-list" class="model-grid"></div></section>
 <section class="page" id="page-voice"><div class="page-head"><div><div class="eyebrow">Speech & audio</div><h1>Voice Studio</h1><p>Kelola suara Piper, uji TTS, dan gunakan dikte Whisper dari ruang chat.</p></div><button class="btn" id="voice-refresh">↻ Perbarui status</button></div><div class="split"><div class="card"><h3 class="section-title">Studio Text to Speech</h3><div class="field"><label for="tts-text">Teks untuk dibacakan</label><textarea id="tts-text" maxlength="12000" placeholder="Tulis atau tempel teks yang ingin dibacakan…"></textarea></div><div class="field"><label for="tts-language">Bahasa</label><select id="tts-language"><option value="id">Bahasa Indonesia</option><option value="en">English</option></select></div><div class="field"><label for="tts-voice">Profil suara</label><select id="tts-voice"></select><small class="hint">Daftar ini dapat berisi beberapa model suara yang kamu pasang sendiri.</small></div><button class="btn primary" id="tts-play">▶ Buat & putar suara</button><audio id="tts-audio" controls preload="none" style="width:100%;margin-top:15px"></audio><div id="voice-status" class="status" role="status" aria-live="polite"></div></div><div class="card"><h3 class="section-title">Katalog suara</h3><p class="muted">Cari dan unduh suara resmi Piper dari katalog multibahasa. File ONNX dan metadata JSON dipasang otomatis; kamu tidak perlu menyalin file manual.</p>
 <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px">
  <div class="field"><label for="voice-catalog-search">Cari nama voice / bahasa</label><input id="voice-catalog-search" placeholder="Contoh: Indonesian, Amy, Japanese"></div>
@@ -543,78 +389,26 @@ body{position:relative}
 <div id="voice-catalog-status" class="status" role="status" aria-live="polite">Menghubungkan ke katalog resmi Piper…</div>
 <div id="voice-catalog-results" class="list"></div>
 <div class="divider"></div><h3 class="section-title">Voice terpasang</h3><div id="voice-list" class="list"></div><div id="voice-health" class="status" role="status" aria-live="polite">Memeriksa layanan suara…</div><div class="divider"></div><div id="voice-admin-tools"><h3 class="section-title">Tambah / perbarui profil</h3><div class="field"><label for="voice-label">Nama tampilan</label><input id="voice-label" maxlength="60" placeholder="Contoh: Indonesian Female Warm"/></div><div class="field"><label for="voice-language">Bahasa</label><input id="voice-language" maxlength="6" value="id" placeholder="id, en, ja, en-US"/></div><div class="field"><label for="voice-path">Path model relatif ke models/</label><input id="voice-path" placeholder="voices/id/voice-name.onnx"/></div><div class="actions"><button class="btn primary" id="voice-save">Simpan profil</button><button class="btn" id="voice-refresh-list">Muat ulang</button></div><small class="hint">Tidak mengunggah model melalui browser. Salin file model ke folder models/ di server terlebih dahulu. Hanya administrator yang dapat mengubah katalog.</small></div></div></div></section>
-<section class="page" id="page-custom-models">
- <div class="page-head"><div><div class="eyebrow">ONLINE AI · PROVIDER MANAGER</div><h1>Custom AI Manager</h1><p>Pusat kendali API key, akun provider, endpoint, dan model eksternal. / Manage API credentials, provider accounts, endpoints, and external models.</p></div></div>
- <div class="card custom-ai-manager" style="margin-top:14px" id="custom-ai-profiles-card">
-   <div class="manager-heading"><div><div class="eyebrow">CREDENTIAL VAULT · PROVIDER CONTROL</div><h2 class="section-title">Custom AI API Key Manager</h2><p class="muted">Kelola beberapa akun provider, endpoint, model, dan API key dari satu panel. Key disimpan server-side dan tidak pernah ditampilkan kembali.</p></div><button class="btn" id="custom-ai-profiles-refresh" type="button">↻ Segarkan</button></div>
-   <div class="manager-metrics"><div class="manager-metric"><strong id="custom-ai-profile-count">—</strong><span>Total profil</span></div><div class="manager-metric"><strong id="custom-ai-active-count">—</strong><span>Profil aktif</span></div><div class="manager-metric"><strong id="custom-ai-model-count">—</strong><span>Model terdaftar</span></div></div>
-   <div class="manager-columns">
-    <section class="manager-add-panel"><div class="manager-panel-title"><span class="manager-step">01</span><div><strong>Tambah kredensial provider</strong><small>Buat profil baru tanpa menimpa profil lain</small></div></div>
-     <div class="field"><label for="manager-profile-label">Nama profil</label><input id="manager-profile-label" maxlength="60" placeholder="Contoh: OpenRouter pribadi"></div>
-     <div class="field"><label for="manager-profile-url">Base URL API</label><input id="manager-profile-url" type="url" placeholder="https://api.example.com/v1"></div>
-     <div class="field"><label for="manager-profile-model">Model ID utama</label><input id="manager-profile-model" maxlength="160" placeholder="provider/model-name"></div>
-     <div class="field"><label for="manager-profile-key">API key</label><input id="manager-profile-key" type="password" autocomplete="new-password" placeholder="Tempel API key di sini"></div>
-     <div class="manager-security-note">🔒 API key tidak ditampilkan di daftar profil. File kredensial server memakai izin terbatas dan dikecualikan dari Git.</div>
-     <button class="btn primary" id="manager-profile-add" type="button">＋ Simpan profil API</button>
-    </section>
-    <section class="manager-list-panel"><div class="manager-panel-title"><span class="manager-step">02</span><div><strong>Profil tersimpan</strong><small>Aktifkan satu profil untuk mengganti provider yang digunakan chat</small></div></div>
-     <div id="custom-ai-profiles-list" class="list"><div class="empty">Memuat profil API…</div></div>
-    </section>
-   </div>
-   <div id="custom-ai-profiles-status" class="status" role="status" aria-live="polite"></div>
-  </div>
- <div class="card" style="margin-top:14px" id="custom-ai-model-card">
+<section class="page" id="page-settings"><div class="page-head"><div><div class="eyebrow">Workspace preferences</div><h1>Pengaturan</h1><p>Atur preferensi tampilan dan akses administrasi.</p></div></div><div class="card"><h3 class="section-title">Preferensi tampilan</h3><p class="muted">Gunakan tombol kustomisasi di kanan atas untuk mengatur tema, warna aksen, kepadatan, dan tata letak.</p><button class="btn" id="settings-customize">Buka Customizer ↗</button></div><div class="card" style="margin-top:14px" id="custom-ai-model-card">
  <h3 class="section-title">Custom AI Model</h3>
  <p class="muted">Ollama lokal dan LiteLLM tetap menjadi pilihan utama di toolbar chat. Provider eksternal atau endpoint khusus hanya diaktifkan dari menu ini.</p>
  <div class="field"><label for="custom-ai-model-select">Pilih provider / model eksternal</label><select class="select" id="custom-ai-model-select"><option value="">Memuat model custom…</option></select></div>
  <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
 </div>
 <div class="card" style="margin-top:14px" id="custom-provider-card">
- <h3 class="section-title">Hubungkan Custom AI otomatis</h3>
- <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
- <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
- <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option></select></div>
- <div class="actions"><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan & aktifkan otomatis</button></div>
+ <h3 class="section-title">Hubungkan AI API lain</h3>
+ <p class="muted">Tambahkan layanan apa pun yang kompatibel dengan format OpenAI Chat Completions, misalnya server AI lokal, vLLM, LM Studio, llama.cpp server, atau gateway API. Endpoint harus mendukung <code>/chat/completions</code>.</p>
+ <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
+  <div class="field"><label for="custom-provider-label">Nama layanan</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh: LM Studio / API kantor"></div>
+  <div class="field"><label for="custom-provider-model">Model ID persis dari server</label><input id="custom-provider-model" maxlength="160" placeholder="Contoh: qwen2.5-14b-instruct"></div>
+ </div>
+ <div class="field"><label for="custom-provider-url">Base URL API</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.</small></div>
+ <div class="field"><label for="custom-provider-key">API key <span class="muted">(opsional untuk server lokal)</span></label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan untuk mempertahankan key tersimpan"><small class="muted">Key tidak pernah dikirim kembali oleh endpoint GET. Disimpan di .env dengan izin file 0600.</small></div>
+ <div class="actions"><button class="btn primary" id="custom-provider-save">Simpan Custom AI Model</button><button class="btn" id="custom-provider-test">Tes koneksi</button><button class="btn" id="custom-provider-refresh">Muat konfigurasi</button></div>
  <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
  <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
- <div class="divider" style="margin:18px 0"></div>
- <h3 class="section-title">Masukkan model custom sendiri / Manual custom model</h3>
- <p class="muted">Isi Model ID secara langsung jika model tidak muncul pada deteksi otomatis. Bisa digunakan untuk endpoint OpenAI-compatible seperti OpenRouter, LM Studio, vLLM, llama.cpp, LocalAI, dan server API sejenis.</p>
- <div class="field"><label for="custom-provider-preset">Pilih layanan / Provider preset</label><select class="select" id="custom-provider-preset">
-  <option value="">Pilih provider / Choose provider…</option>
-  <option value="openrouter">OpenRouter · banyak model dalam satu API</option>
-  <option value="google">Google AI Studio · Gemini API</option>
-  <option value="openai">OpenAI API · GPT models</option>
-  <option value="deepseek">DeepSeek API</option>
-  <option value="groq">Groq API</option>
-  <option value="mistral">Mistral API</option>
-  <option value="together">Together AI</option>
-  <option value="fireworks">Fireworks AI</option>
-  <option value="cerebras">Cerebras Inference</option>
-  <option value="xai">xAI API · Grok</option>
-  <option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option>
-  <option value="local">LM Studio / vLLM / llama.cpp / LocalAI</option>
-  <option value="custom">Endpoint lain / Other OpenAI-compatible endpoint</option>
- </select><small class="muted">Preset hanya mengisi alamat dan contoh. Kamu tetap bisa mengubah semua kolom secara manual.</small></div>
- <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-  <div class="field"><label for="custom-provider-label">Nama layanan / Display name</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh: Server AI Saya"></div>
-  <div class="field"><label for="custom-provider-model">Model ID / Nama model (WAJIB)</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="160" placeholder="Contoh: openai/gpt-4o-mini atau llama-3.3-70b"><datalist id="custom-provider-model-examples"></datalist><small class="muted">Ketik Model ID persis seperti yang diberikan provider. Tidak harus menunggu deteksi model.</small></div>
  </div>
- <div class="field"><label for="custom-provider-url">Base URL API / API base URL</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.</small></div>
- <div class="field"><label for="custom-provider-key">API key <span class="muted">(opsional untuk server lokal)</span></label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan untuk mempertahankan key tersimpan"><small class="muted">Key disimpan di server dalam file .env dengan izin 0600 dan tidak dikirim kembali ke browser.</small></div>
- <div class="actions" style="align-items:center;flex-wrap:wrap">
-  <button class="btn" id="custom-provider-discover" type="button">↻ Deteksi daftar model</button>
-  <select class="select" id="openrouter-model-filter" aria-label="Filter katalog OpenRouter"><option value="free">OpenRouter: Gratis</option><option value="all">OpenRouter: Semua model</option><option value="paid">OpenRouter: Berbayar</option></select>
-  <select class="select" id="custom-provider-model-list" aria-label="Pilih model hasil deteksi" style="min-width:min(100%,340px)"><option value="">Model hasil deteksi akan tampil di sini</option></select>
- </div>
- <div id="openrouter-model-summary" class="muted" role="status" aria-live="polite">Untuk OpenRouter, deteksi akan mengambil katalog lengkap dan menandai model gratis berdasarkan data harga API.</div>
- <div id="openrouter-model-details" class="muted" style="font-size:12px;line-height:1.5"></div>
- <div class="actions"><button class="btn primary" id="custom-provider-save" type="button">Simpan Model Custom</button><button class="btn" id="custom-provider-profile-add" type="button">＋ Simpan sebagai profil API key</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button></div>
- </div>
- 
- <div class="card" style="margin-top:14px"><h3 class="section-title">Panduan koneksi / Connection guide</h3><ol class="muted"><li>Hubungkan otomatis dengan API key, atau isi sendiri Nama layanan, Base URL, Model ID, dan API key.</li><li>Model ID boleh diketik langsung; tombol Deteksi daftar model hanya opsional.</li><li>Klik Simpan Model Custom, lalu pilih model di dropdown Custom AI pada toolbar chat.</li></ol><p class="muted">Catatan: langganan ChatGPT konsumen tidak otomatis memberi akses OpenAI API. / A consumer ChatGPT subscription does not automatically include OpenAI API access.</p></div>
-</section>
-<section class="page" id="page-settings"><div class="page-head"><div><div class="eyebrow">Workspace preferences</div><h1>Pengaturan</h1><p>Atur preferensi tampilan dan akses administrasi.</p></div></div><div class="card"><h3 class="section-title">Preferensi tampilan</h3><p class="muted">Gunakan tombol kustomisasi di kanan atas untuk mengatur tema, warna aksen, kepadatan, dan tata letak.</p><button class="btn" id="settings-customize">Buka Customizer ↗</button></div><div class="card" style="margin-top:14px" id="system-service-card">
+ <div class="card" style="margin-top:14px" id="system-service-card">
   <h3 class="section-title">Kontrol Layanan Sistem</h3>
   <p class="muted">Matikan layanan systemd SIFO, LiteLLM (termasuk unit <code>litellm.service</code>) dan Ollama. Jika LiteLLM macet, helper akan mengirim SIGKILL setelah batas tunggu. Tindakan ini akan mematikan aplikasi dan semua pengguna akan terputus.</p>
   <button class="btn danger" id="shutdown-all-services" type="button">⏻ Matikan Semua Layanan</button>
@@ -651,23 +445,10 @@ const json=async(url,body)=>{const r=await api(url,{method:'POST',headers:{'Cont
 const status=m=>{if($('status'))$('status').textContent=m||''};
 let activeChatRequestId=null;
 let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUrl=null,audioRequestId=0,audioSeeking=false,recorder=null,tokenUsage={prompt:0,output:0},activeSubtitle='',subtitleTimeline=[],voiceCatalog=[],ttsStudioObjectUrl=null;
-const sidebarResizer=$('sidebar-resizer');
-if(sidebarResizer){
- const storedWidth=Number(localStorage.getItem('sifo-sidebar-width'));
- if(Number.isFinite(storedWidth)&&storedWidth>=180&&storedWidth<=440)document.documentElement.style.setProperty('--sidebar-width',storedWidth+'px');
- let resizeStart=null;
- const setSidebarWidth=value=>{const width=Math.max(180,Math.min(440,Math.round(value)));document.documentElement.style.setProperty('--sidebar-width',width+'px');localStorage.setItem('sifo-sidebar-width',String(width))};
- sidebarResizer.addEventListener('pointerdown',event=>{if(event.pointerType==='mouse'&&event.button!==0)return;resizeStart={x:event.clientX,width:parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'))||224};sidebarResizer.classList.add('dragging');sidebarResizer.setPointerCapture(event.pointerId);event.preventDefault()});
- sidebarResizer.addEventListener('pointermove',event=>{if(resizeStart)setSidebarWidth(resizeStart.width+event.clientX-resizeStart.x)});
- const stopResize=()=>{resizeStart=null;sidebarResizer.classList.remove('dragging')};
- sidebarResizer.addEventListener('pointerup',stopResize);sidebarResizer.addEventListener('pointercancel',stopResize);
- sidebarResizer.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();const current=parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--sidebar-width'))||224;setSidebarWidth(current+(event.key==='ArrowRight'?16:-16))}});
-}
-const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Model Matrix','custom-models':'Custom AI Models',voice:'Voice Studio',settings:'Pengaturan'};
-function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));if(typeof applyLayout==='function')applyLayout(prefs.layouts?.['page-'+page]);document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='custom-models')loadCustomProvider();
-loadCustomProfiles();if(page==='debate')loadDebate();if(page==='voice'){loadVoiceStatus();loadPiperCatalog()}}
+const pageTitles={chat:'Chat Workspace',overview:'Overview',mindmap:'Mind Map',debate:'Debat Multi-AI',skills:'Agent Skills',files:'Knowledge & Files',terminal:'Terminal',models:'Ollama Model Center',voice:'Voice Studio',settings:'Pengaturan'};
+function go(page){document.querySelectorAll('.page').forEach(p=>p.classList.toggle('active',p.id==='page-'+page));if(typeof applyLayout==='function')applyLayout(prefs.layouts?.['page-'+page]);document.querySelectorAll('.nav [data-page]').forEach(b=>{const active=b.dataset.page===page;b.classList.toggle('active',active);if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')});$('top-title').textContent=pageTitles[page]||'SIFO';document.body.classList.remove('mobile-nav-open');if(page==='overview')loadOverview();if(page==='mindmap')loadMap();if(page==='skills')loadSkills();if(page==='files')loadFiles();if(page==='models')loadModelsCenter();if(page==='debate')loadDebate();if(page==='voice'){loadVoiceStatus();loadPiperCatalog()}}
 document.querySelectorAll('[data-page]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.page)));document.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>go(b.dataset.go)));
- $('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed));if(typeof prefs!=='undefined'){prefs.sidebar=collapsed?'collapsed':'expanded';persistPrefs();applyPrefs(prefs)}}});
+$('nav-toggle').addEventListener('click',()=>{if(innerWidth<=680){const open=document.body.classList.toggle('mobile-nav-open');$('nav-toggle').setAttribute('aria-expanded',String(open))}else{const collapsed=document.body.classList.toggle('sidebar-collapsed');$('nav-toggle').setAttribute('aria-expanded',String(!collapsed));if(typeof prefs!=='undefined'){prefs.sidebar=collapsed?'collapsed':'expanded';persistPrefs();applyPrefs(prefs)}}});
 
 const prefsKey='sifo-ui-preferences';
 const defaults={theme:'dark',accent:'violet',density:'comfortable',sidebar:'expanded',chatHistoryHidden:false,motion:'system',sidebarWidth:224,messageWidth:96,chatFontSize:14,hiddenElements:[],customizerPosition:'right',customizerWidth:420,customizerCollapsed:[],customizerSectionOrder:[],layouts:{},layoutPresets:{}};
@@ -694,7 +475,7 @@ function applyPrefs(p){
  if(p.motion==='reduced')root.style.setProperty('--motion-duration','0s');else root.style.removeProperty('--motion-duration');
  $('theme-choice').value=root.dataset.theme;$('density-choice').value=root.dataset.density;
  $('sidebar-choice').value=p.sidebar==='collapsed'?'collapsed':'expanded';
- $('motion-choice').value=p.motion||'system';$('sidebar-width-choice').value=clamp(p.sidebarWidth,76,360);
+ $('motion-choice').value=p.motion||'system';$('sidebar-width-choice').value=clamp(p.sidebarWidth,200,360);
  $('message-width-choice').value=clamp(p.messageWidth,60,100);$('chat-font-choice').value=clamp(p.chatFontSize,12,18);
  $('customizer-width').value=clamp(p.customizerWidth,300,720);
  $('theme-toggle').textContent=root.dataset.theme==='dark'?'☼':'◐';
@@ -1041,59 +822,7 @@ document.addEventListener('keydown',e=>{
  }
 });
 
-function safeWebUrl(raw){try{const u=new URL(String(raw||''),location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch(_){return null}}
-function appendInlineMarkdown(parent,source){
- const tick=String.fromCharCode(96),pat=new RegExp("(\\[[^\\]]+\\]\\([^)]+\\)|https?:\\/\\/[^\\s<]+|"+tick+"[^"+tick+"]+"+tick+"|\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|\\*[^*\\n]+\\*|_[^_\\n]+_)","g");
- const value=String(source??'');let last=0,m;
- while((m=pat.exec(value))){if(m.index>last)parent.append(document.createTextNode(value.slice(last,m.index)));const t=m[0],l=t.match(/^\[([^\]]+)\]\(([^)]+)\)$/);let n=null;
- if(l){const h=safeWebUrl(l[2]);if(h){n=document.createElement('a');n.href=h;n.target='_blank';n.rel='noopener noreferrer';n.className='article-link';appendInlineMarkdown(n,l[1])}}
- else if(/^https?:\/\//.test(t)){const h=safeWebUrl(t.replace(/[),.;!?]+$/,''));if(h){n=document.createElement('a');n.href=h;n.target='_blank';n.rel='noopener noreferrer';n.textContent=t}}
- else if(t.startsWith(tick)){n=document.createElement('code');n.textContent=t.slice(1,-1)}
- else if(t.startsWith('**')||t.startsWith('__')){n=document.createElement('strong');appendInlineMarkdown(n,t.slice(2,-2))}
- else if(t.startsWith('~~')){n=document.createElement('del');appendInlineMarkdown(n,t.slice(2,-2))}
- else if(t.startsWith('*')||t.startsWith('_')){n=document.createElement('em');appendInlineMarkdown(n,t.slice(1,-1))}
- parent.append(n||document.createTextNode(t));last=pat.lastIndex}
- if(last<value.length)parent.append(document.createTextNode(value.slice(last)))
-}
-function renderMarkdownArticle(container,raw){
- const fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
- const lines=src.split('\n'),heads=[];let i=0,first=null;
- const tableLine=x=>x.includes('|')&&/^\s*\|?.+\|.+\|?\s*$/.test(x);
- const cells=x=>x.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(v=>v.trim());
- while(i<lines.length){const t=lines[i].trim();if(!t){i++;continue}
- if(t.startsWith(fence)||t.startsWith('~~~')){const marker=t.slice(0,3);i++;const body=[];while(i<lines.length&&!lines[i].trim().startsWith(marker)){body.push(lines[i++])}if(i<lines.length)i++;const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=body.join('\n');pre.append(c);container.append(pre);continue}
- const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id='sifo-sec-'+heads.length;el.id=id;container.append(el);heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
- if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){container.append(document.createElement('hr'));i++;continue}
- if(tableLine(t)&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(lines[i+1])){const tab=document.createElement('table'),thd=document.createElement('thead'),tb=document.createElement('tbody'),tr=document.createElement('tr');cells(t).forEach(x=>{const th=document.createElement('th');appendInlineMarkdown(th,x);tr.append(th)});thd.append(tr);i+=2;while(i<lines.length&&tableLine(lines[i].trim())){const rr=document.createElement('tr');cells(lines[i]).forEach(x=>{const td=document.createElement('td');appendInlineMarkdown(td,x);rr.append(td)});tb.append(rr);i++}tab.append(thd,tb);const wrap=document.createElement('div');wrap.className='article-table-wrap';wrap.append(tab);container.append(wrap);continue}
- if(/^>\s?/.test(t)){const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));const b=document.createElement('blockquote'),p=document.createElement('p');appendInlineMarkdown(p,q.join(' '));b.append(p);container.append(b);continue}
- if(/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const ordered=/^\s*\d+[.)]/.test(lines[i]),list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const m=lines[i++].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/),li=document.createElement('li');appendInlineMarkdown(li,m[3]);list.append(li)}container.append(list);continue}
- const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\s|^~~~|^>\s?|^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}const p=document.createElement('p');appendInlineMarkdown(p,para.join(' '));container.append(p)
- }
- if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label','Daftar isi');const strong=document.createElement('strong');strong.textContent='Daftar isi';nav.append(strong);const ol=document.createElement('ol');heads.forEach(x=>{const li=document.createElement('li'),a=document.createElement('a');if(x.level===2)li.className='toc-sub';a.href='#'+x.id;a.textContent=x.label;li.append(a);ol.append(li)});nav.append(ol);container.insertBefore(nav,container.firstChild)}
- if(first){first.classList.add('article-section-title');container.classList.add('has-article-title')}
-}
-function addMessage(text,role,fileName){$('welcome')?.remove();const row=document.createElement('div');row.className='msg-row '+role;const bubble=document.createElement('div');bubble.className='bubble';if(fileName){const tag=document.createElement('span');tag.className='file-tag';tag.textContent='＋ '+fileName;bubble.append(tag)}const c=document.createElement('div');c.className='message-content';if(role==='ai')renderMarkdownArticle(c,text);else c.textContent=String(text??'');bubble.append(c);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.append(bubble,meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c}}
-function extractSpeechText(content){
- if(!content)return '';
- const root=content.cloneNode(true);
- root.querySelectorAll('.article-toc,script,style,button,[aria-hidden="true"]').forEach(node=>node.remove());
- const read=node=>{
-  if(node.nodeType===Node.TEXT_NODE)return node.nodeValue||'';
-  if(node.nodeType!==Node.ELEMENT_NODE)return '';
-  const tag=node.tagName;
-  if(['SCRIPT','STYLE','NOSCRIPT','BUTTON'].includes(tag)||node.getAttribute('aria-hidden')==='true')return '';
-  if(tag==='BR')return '\n';
-  if(tag==='UL'||tag==='OL'){
-   return Array.from(node.children).filter(x=>x.tagName==='LI').map((li,i)=>(tag==='OL'?(i+1)+'. ':'• ')+read(li)).join('\n')+'\n\n';
-  }
-  if(tag==='TABLE'){
-   return Array.from(node.querySelectorAll('tr')).map(tr=>Array.from(tr.children).map(cell=>read(cell).trim()).filter(Boolean).join('; ')).filter(Boolean).join('\n')+'\n\n';
-  }
-  const value=Array.from(node.childNodes).map(read).join('');
-  return /^(P|H[1-6]|BLOCKQUOTE|PRE|DIV|SECTION|ARTICLE)$/.test(tag)?value+'\n\n':value;
- };
- return read(root).replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();
-}
+function addMessage(text,role,fileName){$('welcome')?.remove();const row=document.createElement('div');row.className='msg-row '+role;const bubble=document.createElement('div');bubble.className='bubble';if(fileName){const tag=document.createElement('span');tag.className='file-tag';tag.textContent='＋ '+fileName;bubble.append(tag)}const c=document.createElement('span');c.textContent=String(text??'');c.className='message-content';bubble.append(c);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});row.append(bubble,meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c}}
 function renderChatHistory(items){
  const root=$('chat-history-list');if(!root)return;root.replaceChildren();
  if(!items.length){const empty=document.createElement('div');empty.className='chat-history-empty';empty.textContent='Belum ada percakapan tersimpan.';root.append(empty);return}
@@ -1116,7 +845,7 @@ function resetChatView(message='Chat baru siap'){
  const heading=document.createElement('h2');heading.textContent=message;
  const description=document.createElement('p');description.textContent='Mulai percakapan baru. Riwayat sebelumnya tetap tersimpan sampai Anda menghapusnya.';
  welcome.append(mark,heading,description);$('chat-container').append(welcome);
- $('chat-title').textContent='Ruang percakapan baru';$('msg-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
+ $('chat-title').textContent='Ruang percakapan baru';$('msg-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
  updateTokenMeter();$('audio-time').textContent='00:00 / 00:00';refreshChatHistory();
 }
 async function openChatConversation(id){
@@ -1124,13 +853,14 @@ async function openChatConversation(id){
   stopKaraokePlayback(false);
   $('audio-play').disabled=true;$('audio-pause').disabled=true;
   const d=await(await api('/api/chat/history/'+encodeURIComponent(id)+'/')).json();
-  conversationId=d.id;history=[];$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
+  conversationId=d.id;history=[];$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
   (d.messages||[]).forEach(item=>{
    const role=item.role==='assistant'?'ai':'user';const msg=addMessage(item.content,role,item.attachment_name||'');
    history.push({role:item.role,content:item.content});
    if(item.role==='assistant'){
-    const speechText=extractSpeechText(msg.content);
-    $('subtitle-text').value=speechText;renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=!speechText;activeSubtitle=speechText;
+    const actions=document.createElement('div');actions.className='bubble-actions';const speak=document.createElement('button');
+    speak.type='button';speak.textContent='♫ Dengarkan';speak.onclick=()=>playKaraoke(String(item.content),msg.content);actions.append(speak);msg.bubble.append(actions);
+    $('subtitle-text').value=String(item.content);renderKaraokeLine($('karaoke-display'),'Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;activeSubtitle=String(item.content);
    }
   });
   $('chat-title').textContent=d.title||'Percakapan';$('msg-input').value='';tokenUsage={prompt:0,output:0};updateTokenMeter();await refreshChatHistory();status('Riwayat percakapan dibuka.');
@@ -1158,9 +888,9 @@ async function send(){
  const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;status('Menghubungi Ollama Vulkan…');
  try{
   const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
-  if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
-  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));const speechText=extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=!speechText;
-await refreshChatHistory();status('Selesai · Ollama Vulkan');
+  if(d.conversation_id)conversationId=d.conversation_id;pending.content.textContent=answer;history.push({role:'assistant',content:String(answer)});
+  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));$('subtitle-text').value=String(answer);activeSubtitle=String(answer);renderKaraokeLine($('karaoke-display'),'Tekan Dengarkan untuk memulai karaoke.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=false;
+  const b=document.createElement('div');b.className='bubble-actions';const speak=document.createElement('button');speak.textContent='♫ Dengarkan';speak.onclick=()=>playKaraoke(String(answer),pending.content);b.append(speak);pending.bubble.append(b);await refreshChatHistory();status('Selesai · Ollama Vulkan');
  }catch(e){
   pending.content.textContent='Gagal: '+e.message;
   status(/dihentikan|cancel/i.test(e.message)?'Generasi dihentikan.':'Permintaan gagal: '+e.message);
@@ -1176,241 +906,11 @@ async function stopChat(){
 }
 $('stop-btn').onclick=stopChat;
 $('send-btn').onclick=send;$('msg-input').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.shiftKey){e.preventDefault();send()}});$('msg-input').addEventListener('input',e=>{e.target.style.height='auto';e.target.style.height=Math.min(e.target.scrollHeight,160)+'px'});$('attach-btn').onclick=()=>$('file-input').click();$('file-input').onchange=e=>{selectedFile=e.target.files?.[0]||null;status(selectedFile?'Berkas terlampir: '+selectedFile.name:'')};document.querySelectorAll('[data-prompt]').forEach(b=>b.onclick=()=>{$('msg-input').value=b.dataset.prompt;$('msg-input').focus()});
-const OLLAMA_CATALOG=[
- {name:'qwen3:4b',family:'Qwen 3',category:'general',use:'Model umum ringan · General-purpose, lightweight',size:'±2.5 GB'},
- {name:'qwen3:8b',family:'Qwen 3',category:'reasoning',use:'Penalaran dan chat · Reasoning and chat',size:'±5 GB'},
- {name:'qwen3:14b',family:'Qwen 3',category:'reasoning',use:'Penalaran lebih kuat · Stronger reasoning',size:'±9 GB'},
- {name:'llama3.2:1b',family:'Llama 3.2',category:'general',use:'Sangat ringan · Very lightweight',size:'±1.3 GB'},
- {name:'llama3.2:3b',family:'Llama 3.2',category:'general',use:'Asisten umum ringan · Lightweight assistant',size:'±2 GB'},
- {name:'llama3.1:8b',family:'Llama 3.1',category:'general',use:'Chat serbaguna · General chat',size:'±4.7 GB'},
- {name:'gemma3:1b',family:'Gemma 3',category:'general',use:'Perangkat terbatas · Small devices',size:'±0.8 GB'},
- {name:'gemma3:4b',family:'Gemma 3',category:'vision',use:'Multimodal dan gambar · Multimodal and vision',size:'±3.3 GB'},
- {name:'gemma3:12b',family:'Gemma 3',category:'vision',use:'Vision dan tugas umum · Vision and general tasks',size:'±8 GB'},
- {name:'deepseek-r1:1.5b',family:'DeepSeek R1',category:'reasoning',use:'Eksperimen reasoning ringan · Lightweight reasoning',size:'±1.1 GB'},
- {name:'deepseek-r1:7b',family:'DeepSeek R1',category:'reasoning',use:'Penalaran lokal · Local reasoning',size:'±4.7 GB'},
- {name:'phi4-mini',family:'Phi 4 Mini',category:'reasoning',use:'Penalaran ringkas · Compact reasoning',size:'±2.5 GB'},
- {name:'mistral:7b',family:'Mistral',category:'general',use:'Chat serbaguna · General assistant',size:'±4.1 GB'},
- {name:'qwen2.5-coder:7b',family:'Qwen 2.5 Coder',category:'coding',use:'Coding dan debugging · Coding and debugging',size:'±4.7 GB'},
- {name:'codellama:7b',family:'Code Llama',category:'coding',use:'Bantuan pemrograman · Coding assistant',size:'±3.8 GB'},
- {name:'gpt-oss:20b',family:'GPT-OSS',category:'reasoning',use:'Penalaran dan penggunaan tool · Reasoning and tools',size:'±13 GB'},
- {name:'nomic-embed-text',family:'Nomic Embed',category:'embedding',use:'Embedding untuk RAG · RAG embeddings',size:'±0.3 GB'},
- {name:'mxbai-embed-large',family:'MixedBread AI',category:'embedding',use:'Embedding retrieval · Retrieval embeddings',size:'±0.7 GB'}
-];
-async function searchModelCatalog(){
- const source=$('model-search-source').value,query=$('model-search-query').value.trim(),button=$('model-search-button'),results=$('model-search-results'),statusEl=$('model-search-status');
- if(query.length<2){statusEl.textContent='Masukkan minimal 2 karakter. / Enter at least 2 characters.';return}
- button.disabled=true;statusEl.textContent='Mencari katalog… / Searching catalog…';results.replaceChildren();
- try{
-  const response=await api('/api/models/search/?source='+encodeURIComponent(source)+'&q='+encodeURIComponent(query));
-  const data=await response.json();
-  if(!data.results?.length){statusEl.textContent='Tidak ada hasil. Coba kata kunci lain. / No results. Try another query.';return}
-  statusEl.textContent=data.results.length+' hasil ditemukan / results found';
-  data.results.forEach(item=>{
-   const card=document.createElement('article');card.className='model-card';
-   const title=document.createElement('strong');title.textContent=item.name;
-   const meta=document.createElement('small');meta.textContent=item.source==='ollama'?'Ollama Library · tag default':'Hugging Face · GGUF repository'+(item.downloads?' · '+Number(item.downloads).toLocaleString()+' downloads':'');
-   const link=document.createElement('a');link.href=item.url;link.target='_blank';link.rel='noopener noreferrer';link.textContent='Buka sumber / Open source ↗';link.className='muted';
-   const desc=document.createElement('p');desc.className='muted';desc.textContent=item.source==='ollama'?'Model resmi di Ollama Library. Klik unduh untuk mengambil tag model dari registry.':'Repositori GGUF terdaftar di Hugging Face. Pilih quantization yang tersedia agar tag unduhan tepat.';
-   const actions=document.createElement('div');actions.className='actions';
-   let tag=item.tag||item.name;
-   if(item.source==='huggingface'){
-    const quant=document.createElement('select');quant.className='select';
-    const choices=item.quantizations||[];
-    if(choices.length){choices.forEach(q=>quant.add(new Option(q,q)));tag='hf.co/'+item.name+':'+choices[0];}
-    else {quant.add(new Option('Tidak ada quant GGUF terdeteksi',''));quant.disabled=true}
-    quant.addEventListener('change',()=>{tag=quant.value?'hf.co/'+item.name+':'+quant.value:'hf.co/'+item.name});
-    actions.append(quant);
-   }
-   const pull=document.createElement('button');pull.type='button';pull.className='btn primary';pull.textContent='⬇ Unduh ke Ollama / Pull';
-   pull.disabled=!IS_STAFF||(item.source==='huggingface'&&!(item.quantizations||[]).length);
-   pull.title=pull.disabled?'Tidak ada quant GGUF terdeteksi atau hak admin diperlukan':'Unduh model ini ke Ollama';
-   pull.addEventListener('click',()=>{$('model-pull-name').value=tag;go('models');$('model-pull-button').click()});
-   actions.append(pull);card.append(title,meta,desc,link,actions);results.append(card);
-  });
- }catch(e){statusEl.textContent='Pencarian gagal: '+e.message}
- finally{button.disabled=false}
-}
-$('model-search-button')?.addEventListener('click',searchModelCatalog);
-$('model-search-query')?.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();searchModelCatalog()}});
-function renderOllamaCatalog(){
- const grid=$('ollama-catalog-grid');if(!grid)return;
- const tags=$('ollama-model-tags');if(tags){tags.replaceChildren();OLLAMA_CATALOG.forEach(m=>tags.append(new Option('',m.name)))}
- const q=($('ollama-catalog-search')?.value||'').trim().toLowerCase(),cat=$('ollama-catalog-category')?.value||'';
- const rows=OLLAMA_CATALOG.filter(m=>(!cat||m.category===cat)&&(!q||[m.name,m.family,m.use,m.category].join(' ').toLowerCase().includes(q)));
- grid.replaceChildren();
- if(!rows.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Model tidak ditemukan. Coba kata kunci lain atau masukkan tag Ollama secara manual. / No matches. Try another search or enter an Ollama tag manually.';grid.append(empty);return}
- rows.forEach(m=>{
-  const card=document.createElement('article');card.className='model-card';
-  const title=document.createElement('strong');title.textContent=m.name;
-  const meta=document.createElement('small');meta.textContent=m.family+' · '+m.category+' · '+m.size;
-  const desc=document.createElement('p');desc.className='muted';desc.textContent=m.use;
-  const action=document.createElement('button');action.className='btn primary';action.type='button';action.textContent='⬇ Unduh / Pull';
-  action.disabled=!IS_STAFF;action.onclick=()=>{ $('model-pull-name').value=m.name; $('model-pull-button').click(); };
-  card.append(title,meta,desc,action);grid.append(card);
- });
-}
-$('ollama-catalog-search')?.addEventListener('input',renderOllamaCatalog);
-$('ollama-catalog-category')?.addEventListener('change',renderOllamaCatalog);
-const OLLAMA_PRESETS={
- openrouter:{label:'OpenRouter',url:'https://openrouter.ai/api/v1',model:'openai/gpt-4o-mini',models:['openai/gpt-4o-mini','anthropic/claude-3.5-sonnet','google/gemini-2.5-flash','deepseek/deepseek-chat','meta-llama/llama-3.3-70b-instruct']},
- google:{label:'Google AI Studio / Gemini',url:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash',models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash']},
- openai:{label:'OpenAI API',url:'https://api.openai.com/v1',model:'gpt-4o-mini',models:['gpt-4o-mini','gpt-4o','gpt-4.1','gpt-4.1-mini','o4-mini']},
- deepseek:{label:'DeepSeek',url:'https://api.deepseek.com/v1',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner']},
- groq:{label:'Groq',url:'https://api.groq.com/openai/v1',model:'llama-3.3-70b-versatile',models:['llama-3.3-70b-versatile','llama-3.1-8b-instant']},
- mistral:{label:'Mistral AI',url:'https://api.mistral.ai/v1',model:'mistral-small-latest',models:['mistral-small-latest','mistral-large-latest','codestral-latest']},
- together:{label:'Together AI',url:'https://api.together.xyz/v1',model:'meta-llama/Llama-3.3-70B-Instruct-Turbo',models:['meta-llama/Llama-3.3-70B-Instruct-Turbo','Qwen/Qwen2.5-7B-Instruct-Turbo']},
- fireworks:{label:'Fireworks AI',url:'https://api.fireworks.ai/inference/v1',model:'accounts/fireworks/models/llama-v3p3-70b-instruct',models:['accounts/fireworks/models/llama-v3p3-70b-instruct']},
- cerebras:{label:'Cerebras',url:'https://api.cerebras.ai/v1',model:'llama3.3-70b',models:['llama3.3-70b','qwen-3-32b']},
- xai:{label:'xAI',url:'https://api.x.ai/v1',model:'grok-3-mini',models:['grok-3-mini','grok-3']},
- local:{label:'Local OpenAI-compatible server',url:'http://127.0.0.1:1234/v1',model:'local-model',models:['local-model']}
-};
-function applyProviderPreset(){
- const key=$('custom-provider-preset')?.value,p=OLLAMA_PRESETS[key];
- if(!key)return;
- if(p){$('custom-provider-label').value=p.label;$('custom-provider-url').value=p.url;$('custom-provider-model').value=p.model}
- else if(key==='custom'){$('custom-provider-label').value='My Custom API';$('custom-provider-url').value='https://api.example.com/v1';$('custom-provider-model').value='your-model-id'}
- const list=$('custom-provider-model-examples');if(list){list.replaceChildren();(p?.models||[]).forEach(m=>list.append(new Option('',m)))}
- $('custom-provider-status').textContent=key==='custom'?'Masukkan Base URL, Model ID, dan API key provider Anda. / Enter your endpoint, model ID, and API key.':'Preset terisi. Periksa Model ID dan tempel API key dari dashboard provider. / Preset filled. Verify the model ID and paste your provider API key.';
-}
-$('custom-provider-preset')?.addEventListener('change',applyProviderPreset);
 async function loadCustomProvider(){
  try{const d=await(await api('/api/konfig/')).json();const x=d.custom||{};$('custom-provider-label').value=x.label||'';$('custom-provider-model').value=x.model||'';$('custom-provider-url').value=x.base_url||'';$('custom-provider-key').value='';$('custom-provider-current').textContent=x.model?'Tersimpan: '+x.label+' · '+x.model+' · '+(x.key_ada?'API key tersimpan':'tanpa API key'):'Belum ada Custom API tersimpan.'}
  catch(e){$('custom-provider-status').textContent='Gagal memuat: '+e.message}
 }
-$('custom-provider-auto-connect').onclick=async()=>{
- if(!IS_STAFF){$('custom-provider-status').textContent='Hanya administrator yang dapat menghubungkan API.';return}
- const button=$('custom-provider-auto-connect'),key=$('custom-provider-auto-key').value.trim();
- if(!key){$('custom-provider-status').textContent='Tempel API key terlebih dahulu.';return}
- button.disabled=true;$('custom-provider-status').textContent='Mengenali provider, menguji API, dan mengambil daftar model…';
- try{
-  const d=await json('/api/provider/auto-configure/',{api_key:key,provider:$('custom-provider-auto-hint').value});
-  $('custom-provider-auto-key').value='';
-  $('custom-provider-status').textContent='Berhasil terhubung: '+d.label+' · '+d.model+' · '+d.total+' model ditemukan. Model sudah langsung diaktifkan.';
-  await loadModels();await loadCustomProvider();
-  const chatChoice=$('chat-custom-ai-select');if(chatChoice)chatChoice.value='custom_openai::'+d.model;
-  const settingsChoice=$('custom-ai-model-select');if(settingsChoice)settingsChoice.value='custom_openai::'+d.model;
- }catch(e){$('custom-provider-status').textContent='Belum berhasil: '+e.message}
- finally{button.disabled=false}
-};
 $('custom-provider-refresh').onclick=loadCustomProvider;
-async function loadCustomProfiles(){
- const list=$('custom-ai-profiles-list');if(!list)return;
- list.replaceChildren();
- try{
-  const d=await(await api('/api/provider/profiles/')).json();
-  const profiles=Array.isArray(d.profiles)?d.profiles:[];
-  const count=$('custom-ai-profile-count'),activeCount=$('custom-ai-active-count'),modelCount=$('custom-ai-model-count');
-  if(count)count.textContent=profiles.length;
-  if(activeCount)activeCount.textContent=profiles.filter(p=>p.active).length;
-  if(modelCount)modelCount.textContent=profiles.reduce((n,p)=>n+(Number(p.model_total)||0),0);
-  if(!profiles.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Belum ada profil API key. Tambahkan kredensial melalui formulir di sebelah kiri.';list.append(empty);return}
-  profiles.forEach(profile=>{
-   const row=document.createElement('div');row.className='list-item custom-ai-profile-row';
-   const info=document.createElement('span');info.className='custom-ai-profile-info';
-   const title=document.createElement('strong');title.textContent=profile.label+(profile.active?' · AKTIF':'');
-   const detail=document.createElement('small');detail.textContent=profile.base_url+' · '+profile.model_total+' model · '+(profile.key_ada?'API key tersimpan':'tanpa key')+(profile.source==='legacy_custom_provider'?' · Diimpor otomatis dari konfigurasi lama':'');
-   info.append(title,detail);
-   const actions=document.createElement('span');actions.className='custom-ai-profile-actions';
-   const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?'Aktif':'Aktifkan';activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
-   const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
-   actions.append(activate,remove);row.append(info,actions);list.append(row);
-  });
- }catch(e){list.replaceChildren();const error=document.createElement('div');error.className='empty';error.textContent='Gagal memuat profil: '+e.message;list.append(error)}
-}
-$('custom-ai-profiles-refresh')?.addEventListener('click',loadCustomProfiles);
-$('manager-profile-add')?.addEventListener('click',async()=>{
- const button=$('manager-profile-add'),label=$('manager-profile-label').value.trim(),baseUrl=$('manager-profile-url').value.trim(),model=$('manager-profile-model').value.trim(),apiKey=$('manager-profile-key').value;
- if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Akses administrator diperlukan untuk menyimpan kredensial.';return}
- if(!label||!baseUrl||!model||!apiKey){$('custom-ai-profiles-status').textContent='Lengkapi nama profil, Base URL, Model ID, dan API key.';return}
- button.disabled=true;$('custom-ai-profiles-status').textContent='Memvalidasi dan menyimpan profil…';
- try{
-  const d=await json('/api/provider/profiles/',{action:'add',label,base_url:baseUrl,model,api_key:apiKey,models:[]});
-  $('manager-profile-key').value='';$('manager-profile-label').value='';$('manager-profile-url').value='';$('manager-profile-model').value='';
-  $('custom-ai-profiles-status').textContent='Profil '+d.label+' tersimpan. Aktifkan profil dari daftar saat siap digunakan.';
-  await loadCustomProfiles();
- }catch(e){$('custom-ai-profiles-status').textContent='Gagal menyimpan profil: '+e.message}
- finally{button.disabled=false}
-});
-$('custom-provider-profile-add')?.addEventListener('click',async()=>{
- if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Hanya administrator yang dapat menyimpan API key.';return}
- const button=$('custom-provider-profile-add');button.disabled=true;
- $('custom-ai-profiles-status').textContent='Menyimpan profil secara aman di server…';
- try{
-  const models=openRouterCatalogue.length?openRouterCatalogue.filter(m=>m.free).map(m=>m.id):[];
-  const d=await json('/api/provider/profiles/',{action:'add',label:$('custom-provider-label').value.trim(),base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value,model:$('custom-provider-model').value.trim(),models});
-  $('custom-provider-key').value='';
-  $('custom-ai-profiles-status').textContent='Profil '+d.label+' berhasil disimpan. Tekan Aktifkan untuk memakai API key ini.';
-  await loadCustomProfiles();
- }catch(e){$('custom-ai-profiles-status').textContent='Gagal menyimpan profil: '+e.message}
- finally{button.disabled=false}
-});
-$('custom-ai-profiles-list')?.addEventListener('click',async event=>{
- const button=event.target.closest('button[data-profile-action]');if(!button)return;
- if(!IS_STAFF)return;
- const action=button.dataset.profileAction,profileId=button.dataset.profileId;
- if(action==='delete'&&!window.confirm('Hapus profil API key ini secara permanen dari server?'))return;
- button.disabled=true;
- try{
-  const d=await json('/api/provider/profiles/',{action,profile_id:profileId});
-  $('custom-ai-profiles-status').textContent=action==='activate'?'Profil '+d.label+' aktif. Model-modelnya dimuat ke Custom AI.':'Profil API key berhasil dihapus.';
-  await loadCustomProfiles();
-  if(action==='activate'){await loadModels();await loadCustomProvider()}
- }catch(e){$('custom-ai-profiles-status').textContent='Operasi manager gagal: '+e.message;button.disabled=false}
-});
-let openRouterCatalogue=[];
-function renderOpenRouterCatalogue(){
- const filter=$('openrouter-model-filter')?.value||'free';
- const list=$('custom-provider-model-list');
- if(!list)return;
- const shown=openRouterCatalogue.filter(m=>filter==='all'||(filter==='free'?m.free:!m.free));
- list.replaceChildren(new Option('Pilih model '+shown.length+' / '+openRouterCatalogue.length+'…',''));
- shown.forEach(m=>{
-  const price=m.free?'GRATIS':'BERBAYAR';
-  const context=m.context_length?(' · '+Number(m.context_length).toLocaleString()+' ctx'):'';
-  list.add(new Option('['+price+'] '+m.name+' · '+m.id+context,m.id));
- });
- $('openrouter-model-summary').textContent='OpenRouter: '+openRouterCatalogue.length+' model ditemukan · '+openRouterCatalogue.filter(m=>m.free).length+' gratis · '+openRouterCatalogue.filter(m=>!m.free).length+' berbayar. Filter: '+(filter==='free'?'Gratis':filter==='paid'?'Berbayar':'Semua model')+'.';
- $('openrouter-model-details').textContent='';
-}
-$('openrouter-model-filter')?.addEventListener('change',renderOpenRouterCatalogue);
-$('custom-provider-discover').onclick=async()=>{
- if(!IS_STAFF)return;
- const button=$('custom-provider-discover'),list=$('custom-provider-model-list');
- const isOpenRouter=$('custom-provider-url').value.trim().replace(/\/$/,'')==='https://openrouter.ai/api/v1';
- button.disabled=true;list.replaceChildren(new Option('Menghubungi API…',''));
- $('custom-provider-status').textContent=isOpenRouter?'Mengambil seluruh katalog model OpenRouter…':'Mendeteksi daftar model dari endpoint /models…';
- try{
-  if(isOpenRouter){
-   const d=await json('/api/provider/openrouter/models/',{api_key:$('custom-provider-key').value});
-   openRouterCatalogue=d.models||[];
-   renderOpenRouterCatalogue();
-   const firstFree=openRouterCatalogue.find(m=>m.free);
-   if(firstFree){list.value=firstFree.id;$('custom-provider-model').value=firstFree.id}
-   $('custom-provider-status').textContent='Katalog OpenRouter berhasil dimuat: '+d.total+' model ('+d.free_total+' gratis, '+d.paid_total+' berbayar). Pilih filter dan model yang ingin digunakan.';
-  }else{
-   openRouterCatalogue=[];
-   $('openrouter-model-summary').textContent='Katalog khusus OpenRouter aktif jika Base URL OpenRouter dipilih.';
-   $('openrouter-model-details').textContent='';
-   const d=await json('/api/provider/discover/',{base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value});
-   list.replaceChildren(new Option('Pilih model ('+d.total+')…',''));
-   (d.models||[]).forEach(m=>list.add(new Option(m,m)));
-   if(d.models?.length){list.value=d.models[0];$('custom-provider-model').value=d.models[0];$('custom-provider-status').textContent=d.total+' model ditemukan. Pilih model, lalu Simpan Custom AI Model.'}
-  }
- }catch(e){list.replaceChildren(new Option('Deteksi gagal',''));$('custom-provider-status').textContent='Deteksi model gagal: '+e.message+' · Anda masih bisa memasukkan Model ID manual.'}
- finally{button.disabled=false}
-};
-$('custom-provider-model-list').onchange=e=>{
- if(!e.target.value)return;
- $('custom-provider-model').value=e.target.value;
- const selected=openRouterCatalogue.find(m=>m.id===e.target.value);
- if(selected){
-  const price=selected.free?'GRATIS':'BERBAYAR';
-  const context=selected.context_length?(' · Context: '+Number(selected.context_length).toLocaleString()):'';
-  const cost=selected.free?' · Harga input/output: $0':(' · Harga input: '+(selected.prompt_price??'n/a')+' · output: '+(selected.completion_price??'n/a'));
-  $('openrouter-model-details').textContent=price+context+cost+(selected.description?' · '+selected.description:'');
- }
-};
-
 $('custom-provider-test').onclick=async()=>{
  if(!IS_STAFF)return;
  const button=$('custom-provider-test');button.disabled=true;$('custom-provider-status').textContent='Mengirim tes singkat ke model…';
@@ -1421,17 +921,16 @@ $('custom-provider-test').onclick=async()=>{
 $('custom-provider-save').onclick=async()=>{
  if(!IS_STAFF){$('custom-provider-status').textContent='Hanya administrator yang dapat mengubah provider.';return}
  const button=$('custom-provider-save');button.disabled=true;$('custom-provider-status').textContent='Menyimpan konfigurasi…';
- try{const d=await json('/api/konfig/',{provider:'custom_openai',label:$('custom-provider-label').value.trim(),model:$('custom-provider-model').value.trim(),base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value,models:openRouterCatalogue.length?openRouterCatalogue.filter(m=>m.free).map(m=>m.id):undefined});$('custom-provider-key').value='';$('custom-provider-status').textContent='Tersimpan. '+d.label+' / '+d.model+' tersedia di menu Custom AI Model; jalur lokal tidak diubah.';await loadModels();await loadCustomProvider()}
+ try{const d=await json('/api/konfig/',{provider:'custom_openai',label:$('custom-provider-label').value.trim(),model:$('custom-provider-model').value.trim(),base_url:$('custom-provider-url').value.trim(),api_key:$('custom-provider-key').value});$('custom-provider-key').value='';$('custom-provider-status').textContent='Tersimpan. '+d.label+' / '+d.model+' tersedia di menu Custom AI Model; jalur lokal tidak diubah.';await loadModels();await loadCustomProvider()}
  catch(e){$('custom-provider-status').textContent='Gagal menyimpan: '+e.message}
  finally{button.disabled=false}
 };
 async function loadModels(){
- const local=$('model-select'),custom=$('custom-ai-model-select'),chatCustom=$('chat-custom-ai-select');
- if(!local||!custom||!chatCustom)return;
- const previousLocal=local.value,previousCustom=custom.value,previousChatCustom=chatCustom.value;
+ const local=$('model-select'),custom=$('custom-ai-model-select');
+ if(!local||!custom)return;
+ const previousLocal=local.value,previousCustom=custom.value;
  local.replaceChildren(new Option('Memuat model…',''));
  custom.replaceChildren(new Option('Memuat Custom AI…',''));
- chatCustom.replaceChildren(new Option('Memuat Custom AI…',''));
  const refresh=$('model-refresh');if(refresh)refresh.disabled=true;
  try{
   const response=await api('/api/models/');
@@ -1441,7 +940,6 @@ async function loadModels(){
   const customProviders=d.providers.filter(p=>p.id==='custom_openai');
   local.replaceChildren();
   custom.replaceChildren();
-  chatCustom.replaceChildren(new Option('Custom AI · pilih model',''));
   localProviders.forEach(p=>{
    const g=document.createElement('optgroup');g.label=p.label||p.id;
    (p.models||[]).forEach(m=>{
@@ -1457,25 +955,21 @@ async function loadModels(){
     const value=p.id+'::'+m;
     const mainOption=new Option(m,value);
     const settingsOption=new Option(m,value);
-    const chatOption=new Option(m,value);
-    if(d.active?.provider===p.id&&d.active?.model===m){mainOption.selected=true;settingsOption.selected=true;chatOption.selected=true;}
+    if(d.active?.provider===p.id&&d.active?.model===m){mainOption.selected=true;settingsOption.selected=true;}
     g.append(mainOption);
     custom.append(settingsOption);
-    chatCustom.append(chatOption);
    });
    if(g.children.length)local.append(g);
   });
   if(!local.options.length)local.add(new Option('Belum ada model · periksa Ollama/LiteLLM',''));
   if(!custom.options.length)custom.add(new Option('Belum ada endpoint · atur Custom AI di Pengaturan',''));
-  if(chatCustom.options.length===1)chatCustom.add(new Option('Belum ada model · buka Custom AI Models',''));
   if(!['ollama','litellm','custom_openai'].includes(d.active?.provider)){
    local.insertBefore(new Option('Provider lama tidak tersedia · pilih model','',true,true),local.firstChild);
    local.selectedIndex=0;
   }
-  if(['ollama','litellm'].includes(d.active?.provider)){custom.selectedIndex=-1;chatCustom.selectedIndex=0;}
+  if(['ollama','litellm'].includes(d.active?.provider))custom.selectedIndex=-1;
   if(previousLocal&&[...local.options].some(o=>o.value===previousLocal)&&['ollama','litellm'].includes(d.active?.provider))local.value=previousLocal;
   if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!['ollama','litellm'].includes(d.active?.provider))custom.value=previousCustom;
-  if(previousChatCustom&&[...chatCustom.options].some(o=>o.value===previousChatCustom)&&!['ollama','litellm'].includes(d.active?.provider))chatCustom.value=previousChatCustom;
   const info=$('custom-ai-model-status');
   if(info)info.textContent=['ollama','litellm'].includes(d.active?.provider)
    ?'Aktif: '+(d.active.provider==='ollama'?'Ollama lokal':'LiteLLM lokal')+' / '+d.active.model
@@ -1486,7 +980,6 @@ async function loadModels(){
  }catch(e){
   local.replaceChildren(new Option('Gagal memuat model · tekan ↻ untuk coba lagi',''));
   custom.replaceChildren(new Option('Custom AI belum dapat dimuat',''));
-  chatCustom.replaceChildren(new Option('Custom AI gagal dimuat',''));
   status('Gagal memuat daftar model: '+e.message);
  }finally{
   if(refresh)refresh.disabled=false;
@@ -1499,10 +992,8 @@ async function activateModel(value,target){
 }
 $('model-select').onchange=e=>activateModel(e.target.value,'local');
 $('custom-ai-model-select').onchange=e=>activateModel(e.target.value,'custom');
-$('chat-custom-ai-select').onchange=e=>{if(e.target.value)activateModel(e.target.value,'custom');};
 if($('model-refresh'))$('model-refresh').onclick=loadModels;
 const size=n=>{if(!Number.isFinite(Number(n)))return 'ukuran tidak diketahui';let v=Number(n),u=['B','KB','MB','GB','TB'],i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+u[i]};
-renderOllamaCatalog();
 async function loadModelsCenter(){try{const d=await(await api('/api/ollama/manager/')).json();const list=$('ollama-model-list');list.replaceChildren();const gpu=d.gpu?.selected;$('model-pull-progress').textContent=d.ollama?.online?'Ollama '+(d.ollama.version||'aktif')+' · '+(d.models||[]).length+' model · '+(gpu?(gpu.gpu_percent+'% GPU '+(gpu.full_gpu?'Vulkan penuh':'GPU parsial/CPU')):'belum ada model aktif'):'Ollama offline: '+(d.ollama?.error||'layanan tidak tersedia');(d.models||[]).forEach(m=>{const c=document.createElement('article');c.className='model-card';const title=document.createElement('strong');title.textContent=m.name;const meta=document.createElement('small');meta.textContent=size(m.size)+' · '+(m.details?.parameter_size||'parameter ?')+' · '+(m.details?.quantization_level||'quantisasi ?');const actions=document.createElement('div');actions.className='actions';const choose=document.createElement('button');choose.className='btn';choose.textContent='Pilih';choose.disabled=!IS_STAFF;choose.title=IS_STAFF?'Pilih model aktif':'Hanya admin yang dapat mengganti model global';choose.onclick=async()=>{try{await json('/api/set-model/',{provider:'ollama',model:m.name});await loadModels();status('Model aktif: '+m.name)}catch(e){status(e.message)}};const details=document.createElement('button');details.className='btn';details.textContent='Detail';details.onclick=async()=>{try{const x=await json('/api/ollama/show/',{model:m.name});alert('Model: '+m.name+'\nFamily: '+(x.details?.family||'-')+'\nParameter: '+(x.details?.parameter_size||'-')+'\nQuantization: '+(x.details?.quantization_level||'-'))}catch(e){status(e.message)}};const del=document.createElement('button');del.className='btn danger';del.textContent='Hapus';del.disabled=!IS_STAFF;del.onclick=async()=>{if(!confirm('Hapus model '+m.name+'?'))return;try{await json('/api/ollama/delete/',{model:m.name});loadModelsCenter();loadModels()}catch(e){status(e.message)}};actions.append(choose,details,del);c.append(title,meta,actions);list.append(c)});const p=d.pull||{};if(p.running){const pct=p.total?Math.floor(100*p.completed/p.total):0;$('model-pull-progress').textContent='Mengunduh '+p.model+' · '+pct+'%';$('pull-bar').style.width=pct+'%'}else if(p.status==='error')$('model-pull-progress').textContent='Gagal: '+(p.error||'error');else if(p.status==='success')$('model-pull-progress').textContent='Unduhan selesai: '+p.model}catch(e){$('model-pull-progress').textContent='Model Center: '+e.message}}
 $('models-refresh').onclick=loadModelsCenter;$('model-pull-button').onclick=async()=>{const model=$('model-pull-name').value.trim();if(!model)return;try{await json('/api/ollama/pull/',{model});$('model-pull-name').value='';$('model-pull-progress').textContent='Unduhan dimulai…';loadModelsCenter()}catch(e){$('model-pull-progress').textContent=e.message}};
 async function loadOverview(){try{const d=await(await api('/api/stats/')).json();$('stat-notes').textContent=d.catatan??0;$('stat-relations').textContent=d.relasi??0;$('stat-repos').textContent=(d.repos||[]).length;const c=await(await api('/api/konfig/')).json();$('stat-provider').textContent=c.aktif?.provider||'—';const g=await(await api('/api/git-log/')).json();$('git-log').replaceChildren();(g.logs||[]).forEach(x=>{const el=document.createElement('div');el.className='list-item';el.textContent=x;$('git-log').append(el)})}catch(e){$('git-log').textContent='Tidak dapat memuat overview: '+e.message}}
@@ -1513,58 +1004,25 @@ async function loadSkills(){try{const d=await(await api('/api/skill/')).json();$
 $('skills-refresh').onclick=loadSkills;$('skills-examples').onclick=async()=>{try{const d=await json('/api/skill/contoh/',{});$('skill-output').textContent='Contoh skill dibuat: '+d.total;loadSkills()}catch(e){$('skill-output').textContent=e.message}};$('skill-run').onclick=async()=>{try{const d=await json('/api/skill/run/',{nama:$('skill-name').value,input:$('skill-input').value});$('skill-output').textContent=JSON.stringify(d,null,2)}catch(e){$('skill-output').textContent=e.message}};
 async function loadFiles(){try{const d=await(await api('/api/file/')).json();$('files-list').replaceChildren();(d.files||[]).forEach(f=>{const el=document.createElement('div');el.className='list-item';const left=document.createElement('div');const n=document.createElement('strong');n.textContent=f.nama||f.name||'File';const sm=document.createElement('small');sm.textContent=f.ukuran?size(f.ukuran):'Knowledge file';left.append(n,sm);const actions=document.createElement('div');actions.className='actions';const dl=document.createElement('a');dl.className='btn';dl.textContent='Unduh';dl.href='/api/file/download/?id='+encodeURIComponent(f.id);const preview=document.createElement('button');preview.className='btn';preview.textContent='Preview';preview.onclick=async()=>{try{const d=await(await api('/api/file/preview/?id='+encodeURIComponent(f.id))).json();alert(d.nama+'\n\n'+d.teks.slice(0,5000))}catch(e){status(e.message)}};actions.append(dl,preview);el.append(left,actions);$('files-list').append(el)});if(!d.files?.length)$('files-list').innerHTML='<div class="empty">Belum ada berkas.</div>'}catch(e){$('files-list').textContent=e.message}}
 $('file-upload-trigger').onclick=()=>$('library-upload').click();$('library-upload').onchange=async e=>{const f=e.target.files?.[0];if(!f)return;const fd=new FormData();fd.append('file',f);try{await api('/api/file/upload/',{method:'POST',body:fd});loadFiles()}catch(err){alert('Upload gagal: '+err.message)}e.target.value=''};
-let debateModelCatalog=[],debateModelLabels={},selectedDebateModels=new Set(),debateModelLimit=100;
-function renderDebateModels(resetLimit=false){
- if(resetLimit)debateModelLimit=100;
- const panel=$('debate-models');
- const query=($('debate-model-search').value||'').trim().toLowerCase();
- const filtered=debateModelCatalog.filter(model=>{
-  const label=debateModelLabels[model]||String(model);
-  return !query||(String(model)+' '+label).toLowerCase().includes(query);
- });
- panel.replaceChildren();
- const visible=filtered.slice(0,debateModelLimit);
- visible.forEach(model=>{
-  const label=document.createElement('label');label.className='collab-model-option';
-  const copy=document.createElement('span');copy.className='collab-model-copy';
-  const title=document.createElement('strong');title.textContent=debateModelLabels[model]||String(model);
-  const sub=document.createElement('small');sub.textContent=String(model).startsWith('ollama::')?'LOCAL · OLLAMA':String(model).startsWith('custom_profile_')?'CUSTOM API PROFILE':'ONLINE / API';
-  copy.append(title,sub);
-  const cb=document.createElement('input');cb.type='checkbox';cb.value=String(model);cb.checked=selectedDebateModels.has(model);cb.setAttribute('aria-label','Pilih '+title.textContent);
-  cb.addEventListener('change',()=>{
-   if(cb.checked){
-    if(selectedDebateModels.size>=8){cb.checked=false;$('debate-status').textContent='Maksimal 8 model dalam satu sesi.';return}
-    selectedDebateModels.add(model);
-   }else selectedDebateModels.delete(model);
-   $('debate-models').querySelectorAll('input:not(:checked)').forEach(x=>{x.disabled=selectedDebateModels.size>=8});
-   $('debate-model-selected-count').textContent=selectedDebateModels.size+'/8 dipilih';
-  });
-  cb.disabled=selectedDebateModels.size>=8&&!cb.checked;
-  label.append(copy,cb);panel.append(label);
- });
- if(!visible.length)panel.innerHTML='<div class="empty">Tidak ada model yang cocok dengan pencarian.</div>';
- $('debate-model-more').hidden=visible.length>=filtered.length;
- $('debate-model-more').textContent='Muat '+Math.min(100,filtered.length-visible.length)+' model berikutnya ('+visible.length+'/'+filtered.length+')';
- $('debate-model-selected-count').textContent=selectedDebateModels.size+'/8 dipilih';
-}
-$('debate-model-search').addEventListener('input',()=>renderDebateModels(true));
-$('debate-model-more').addEventListener('click',()=>{debateModelLimit+=100;renderDebateModels()});
 async function loadDebate(){
  try{
   const [models,history]=await Promise.all([
    api('/api/debat/otak/').then(r=>r.json()),
    api('/api/debat/riwayat/').then(r=>r.json())
   ]);
-  debateModelCatalog=models.otak||[];
-  debateModelLabels=models.labels||{};
-  selectedDebateModels=new Set([...selectedDebateModels].filter(model=>debateModelCatalog.includes(model)));
-  renderDebateModels(true);
+  $('debate-models').replaceChildren();
+  (models.otak||[]).forEach(model=>{
+   const label=document.createElement('label');label.className='list-item';
+   const title=document.createElement('span');title.textContent=String(model);
+   const cb=document.createElement('input');cb.type='checkbox';cb.value=String(model);
+   label.append(title,cb);$('debate-models').append(label);
+  });
   const historyPanel=$('debate-history');historyPanel.replaceChildren();
   const historyItems=history.debat||[];
   historyItems.forEach(item=>{
    const row=document.createElement('div');row.className='list-item';row.style.alignItems='center';
    const open=document.createElement('button');open.type='button';open.className='btn ghost';open.style.flex='1';open.style.minWidth='0';open.style.textAlign='left';
-   const state=item.status==='jalan'?' · BERJALAN':item.status==='jeda'?' · DIJEDA':item.status==='menghentikan'?' · MENGHENTIKAN':item.status==='dihentikan'?' · DIHENTIKAN':item.status==='gagal'?' · GAGAL':item.status==='parsial'?' · HASIL PARSIAL':item.status==='konsensus'?' · KONSENSUS TERCAPAI':' · SELESAI';
+   const state=item.status==='jalan'?' · BERJALAN':item.status==='dihentikan'?' · DIHENTIKAN':item.status==='gagal'?' · GAGAL':' · SELESAI';
    open.textContent=(item.topik||('Debat '+item.id))+state+' · '+(item.ronde||0)+' ronde · Buka';
    open.onclick=()=>pollDebate(item.id);
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.setAttribute('aria-label','Sembunyikan riwayat '+(item.topik||item.id));
@@ -1586,62 +1044,50 @@ async function loadDebate(){
   if(!historyItems.length)historyPanel.innerHTML='<div class="empty">Belum ada riwayat debat.</div>';
  }catch(error){$('debate-status').textContent='Gagal memuat daftar debat: '+error.message}
 }
-let debatePoll=null,activeDebateId=null,activeDebatePaused=false;
+let debatePoll=null,activeDebateId=null;
 async function pollDebate(id){
  if(debatePoll)clearInterval(debatePoll);
- debatePoll=null;activeDebateId=id;
- let currentStatus='tidak-ada';
+ activeDebateId=id;
  const refresh=async()=>{
   try{
    const response=await api('/api/debat/status/?id='+encodeURIComponent(id));
    const data=await response.json();
    if(!response.ok||data.status==='tidak-ada')throw Error(data.error||'Sesi tidak ditemukan atau bukan milik akun ini.');
-   currentStatus=data.status;
-   const live=['jalan','jeda','menghentikan'].includes(data.status);
-   const paused=data.status==='jeda';activeDebatePaused=paused;
+   const live=['jalan','menghentikan'].includes(data.status);
    $('debate-stop').hidden=!live;
-   $('debate-stop').disabled=data.status==='menghentikan'||data.stop_requested;
-   $('debate-stop').textContent=data.status==='menghentikan'?'⏳ Menghentikan…':'■ Stop';
-   $('debate-pause').hidden=!live||data.status==='menghentikan';
-   $('debate-pause').disabled=data.status==='menghentikan';
-   $('debate-pause').textContent=paused?'▶ Lanjutkan':'Ⅱ Jeda';
+   $('debate-stop').disabled=data.stop_requested||data.status==='menghentikan';
+   $('debate-stop').textContent=data.stop_requested?'⏳ Menunggu model berhenti…':'■ Berhenti debat';
    $('debate-start').disabled=live;
-   const target=data.ronde_target==='consensus'?'Konsensus otomatis':data.ronde_target==='unlimited'?'Tanpa batas':data.ronde_target+' putaran';
-   $('debate-status').textContent=(data.progres||data.status)+' · Putaran '+(data.ronde||0)+' · '+target+' · '+(data.knowledge_count||0)+' temuan tersimpan'+(data.error?' · '+data.error:'');
-   const bar=$('debate-progress-bar');
-   if(bar)bar.style.width=data.status==='konsensus'?'100%':data.ronde_target==='consensus'?Math.min(100,((data.ronde||0)/8)*100)+'%':data.ronde_target==='unlimited'?'8%':Math.min(100,((data.ronde||0)/Math.max(1,Number(data.ronde_target)||1))*100)+'%';
+   const roundLabel=data.ronde_target==='unlimited'?'Unlimited':data.ronde_target+' ronde';
+   $('debate-status').textContent=(data.progres||data.status)+' · Ronde '+(data.ronde||0)+' · Target '+roundLabel+' · Pengetahuan baru '+(data.knowledge_count||0)+(data.error?' · Error: '+data.error:'');
    const panel=$('debate-live');panel.replaceChildren();
-   const turns=data.transkrip||[];
-   $('debate-agent-count').textContent=turns.length+' respons · '+turns.filter(x=>x.status==='gagal').length+' gugur';
-   turns.forEach(item=>{
-    const card=document.createElement('article');card.className='collab-turn '+(item.status==='gagal'?'failed':'');
-    const head=document.createElement('div');head.className='collab-turn-head';
-    const title=document.createElement('strong');title.textContent=(item.nama||'AI')+(item.role?' · '+item.role:'')+' · Putaran '+(item.ronde||'?');
-    const vote=document.createElement('span');vote.className='collab-vote '+(item.vote==='agree'?'agree':item.status==='gagal'?'failed':'');
-    vote.textContent=item.status==='gagal'?'GUGUR':item.vote==='agree'?'SETUJU':item.vote==='revise'?'REVISI':item.vote==='disagree'?'TIDAK SETUJU':'RESPONS';
-    head.append(title,vote);
+   (data.transkrip||[]).forEach(item=>{
+    const card=document.createElement('article');card.className='list-item';
+    const body=document.createElement('div');const title=document.createElement('strong');
+    title.textContent=(item.nama||'AI')+' · Ronde '+(item.ronde||'?')+(item.status==='gagal'?' · GAGAL':'');
     const text=document.createElement('p');text.textContent=item.teks||'';text.style.whiteSpace='pre-wrap';
-    card.append(head,text);panel.append(card);
+    body.append(title,text);card.append(body);panel.append(card);
    });
-   if(!turns.length)panel.innerHTML='<div class="empty">Menunggu respons pertama dari tim AI…</div>';
-   const synthesis=$('debate-synthesis');synthesis.replaceChildren();
-   if(data.sintesis){const text=document.createElement('div');text.className='collab-synthesis-text';text.textContent=data.sintesis;synthesis.append(text)}
-   else synthesis.innerHTML='<div class="empty">'+(live?'Kesimpulan disusun setelah proses analisis dan voting.':'Belum ada kesimpulan.')+'</div>';
+   if(data.sintesis){
+    const card=document.createElement('article');card.className='card';
+    const title=document.createElement('strong');title.textContent='Sintesis akhir';
+    const text=document.createElement('p');text.textContent=data.sintesis;text.style.whiteSpace='pre-wrap';
+    card.append(title,text);panel.append(card);
+   }
    if(!live){
     if(debatePoll){clearInterval(debatePoll);debatePoll=null}
-    $('debate-start').disabled=false;$('debate-stop').hidden=true;$('debate-pause').hidden=true;
+    $('debate-start').disabled=false;$('debate-stop').hidden=true;
     await loadDebate();
    }
   }catch(error){
-   $('debate-status').textContent='Tidak dapat memuat sesi: '+error.message;
+   $('debate-status').textContent='Tidak dapat memuat status debat: '+error.message;
    if(debatePoll){clearInterval(debatePoll);debatePoll=null}
-   $('debate-stop').hidden=true;$('debate-pause').hidden=true;$('debate-start').disabled=false;
+   $('debate-stop').hidden=true;$('debate-start').disabled=false;
   }
  };
  await refresh();
- if(['jalan','jeda','menghentikan'].includes(currentStatus)){
-  if(debatePoll===null&&activeDebateId===id)debatePoll=setInterval(refresh,1800);
- }
+ if(['jalan','menghentikan'].includes(($('debate-status').textContent||'').toLowerCase().split(' · ')[0])){}
+ if(debatePoll===null&&activeDebateId===id&&$('debate-start').disabled)debatePoll=setInterval(refresh,2000);
 }
 $('debate-history-clear').onclick=async()=>{
  if(!confirm('Sembunyikan SEMUA riwayat debat dari daftar? Data debat, transkrip SQLite, dan seluruh pengetahuan hasil pembelajaran tetap disimpan.'))return;
@@ -1660,60 +1106,28 @@ $('debate-history-clear').onclick=async()=>{
  }
 };
 $('debate-start').onclick=async()=>{
- const participants=[...selectedDebateModels];
- const button=$('debate-start');
- if(participants.length<2){$('debate-status').textContent='Pilih minimal dua model AI.';return}
- if(participants.length>8){$('debate-status').textContent='Maksimal delapan model AI per sesi.';return}
- button.disabled=true;$('debate-status').textContent='Menyiapkan tim agen dan memulai misi…';
- $('debate-live').replaceChildren();$('debate-synthesis').innerHTML='<div class="empty">Kesimpulan akan disusun setelah analisis dan voting.</div>';
+ const participants=[...$('debate-models').querySelectorAll('input:checked')].map(x=>x.value);
+ const button=$('debate-start');button.disabled=true;
+ $('debate-status').textContent='Memvalidasi model dan memulai sesi…';$('debate-live').replaceChildren();
  try{
   const data=await json('/api/debat/mulai/',{
    topik:$('debate-topic').value,peserta:participants,ronde:$('debate-rounds').value
   });
-  $('debate-status').textContent='Misi kolaborasi dimulai · '+data.id;
+  $('debate-status').textContent='Sesi debat dibuat · ID '+data.id;
   await pollDebate(data.id);
- }catch(error){$('debate-status').textContent='Tidak dapat memulai kolaborasi: '+error.message;button.disabled=false}
-};
-$('debate-pause').onclick=async()=>{
- if(!activeDebateId)return;
- const paused=activeDebatePaused;
- const button=$('debate-pause');button.disabled=true;
- try{
-  const result=await json(paused?'/api/debat/lanjutkan/':'/api/debat/jeda/',{id:activeDebateId});
-  $('debate-status').textContent=result.detail||'Status kolaborasi diperbarui.';
-  button.textContent=paused?'Ⅱ Jeda':'▶ Lanjutkan';
- }catch(error){$('debate-status').textContent='Kontrol jeda gagal: '+error.message}
- finally{button.disabled=false}
+ }catch(error){$('debate-status').textContent='Tidak dapat memulai debat: '+error.message;button.disabled=false}
 };
 $('debate-stop').onclick=async()=>{
  if(!activeDebateId)return;
- const button=$('debate-stop');button.disabled=true;button.textContent='⏳ Menghentikan…';
+ const button=$('debate-stop');button.disabled=true;button.textContent='⏳ Mengirim perintah berhenti…';
  try{
   const result=await json('/api/debat/hentikan/',{id:activeDebateId});
-  $('debate-status').textContent=result.detail||'Perintah stop diterima.';
+  $('debate-status').textContent=result.detail||'Permintaan berhenti diterima.';
  }catch(error){
-  $('debate-status').textContent='Gagal menghentikan sesi: '+error.message;
-  button.disabled=false;button.textContent='■ Stop';
+  $('debate-status').textContent='Gagal meminta penghentian: '+error.message;
+  button.disabled=false;button.textContent='■ Berhenti debat';
  }
 };
-$('debate-reset').onclick=async()=>{
- const id=activeDebateId;
- if(id&&$('debate-start').disabled){
-  try{await json('/api/debat/hentikan/',{id})}catch(error){}
- }
- if(debatePoll){clearInterval(debatePoll);debatePoll=null}
- activeDebateId=null;activeDebatePaused=false;
- $('debate-topic').value='';
- selectedDebateModels.clear();$('debate-model-search').value='';renderDebateModels(true);
- $('debate-rounds').value='consensus';
- $('debate-live').innerHTML='<div class="empty">Sesi baru siap. Pilih model dan tulis masalah berikutnya.</div>';
- $('debate-synthesis').innerHTML='<div class="empty">Kesimpulan sesi baru akan muncul di sini.</div>';
- $('debate-agent-count').textContent='0 respons';
- $('debate-status').textContent='Workspace direset. Riwayat sesi sebelumnya tetap tersimpan.';
- $('debate-progress-bar').style.width='0%';
- $('debate-start').disabled=false;$('debate-pause').hidden=true;$('debate-stop').hidden=true;
-};
-$('debate-model-refresh').onclick=loadDebate;
 $('terminal-run').onclick=async()=>{try{const d=await json('/api/cli/',{perintah:$('terminal-command').value});$('terminal-output').textContent=JSON.stringify(d,null,2)}catch(e){$('terminal-output').textContent='Perintah ditolak/gagal: '+e.message}};
 function renderTtsVoiceOptions(){
  const lang=$('tts-language').value||'id',select=$('tts-voice');
@@ -1822,23 +1236,6 @@ function renderKaraokeLine(display,text,highlight=false){
  };
  requestAnimationFrame(fit);
 }
-function renderKaraokeWords(display,words,activeIndex){
- const line=document.createElement('span');line.className='karaoke-line';
- words.forEach((word,index)=>{
-  if(index)line.append(document.createTextNode(' '));
-  if(index===activeIndex){const mark=document.createElement('mark');mark.textContent=word;line.append(mark)}
-  else{const span=document.createElement('span');span.className='karaoke-word';span.textContent=word;line.append(span)}
- });
- display.replaceChildren(line);display.dataset.karaokeText=words.join(' ');display.dataset.karaokeHighlight='1';
- const fit=()=>{
-  if(!line.isConnected)return;
-  const available=Math.max(24,display.clientWidth-30),base=22;
-  line.style.fontSize=base+'px';line.style.transform='none';
-  const natural=line.getBoundingClientRect().width;
-  if(natural>available&&natural>0)line.style.fontSize=Math.max(10,base*(available/natural))+'px';
- };
- requestAnimationFrame(fit);
-}
 window.addEventListener('resize',()=>{
  const display=$('karaoke-display');
  if(display?.dataset.karaokeText)renderKaraokeLine(display,display.dataset.karaokeText,display.dataset.karaokeHighlight==='1');
@@ -1849,18 +1246,17 @@ function stopKaraokePlayback(resetDisplay=true){
  audioNow=null;releaseKaraokeUrl();audioSeeking=false;
  $('audio-play').disabled=!(($('subtitle-text')?.value||activeSubtitle||'').trim());
  $('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;$('audio-seek').value='0';$('audio-time').textContent='00:00 / 00:00';
- if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('subtitle-live-state').textContent='Stopped'}
+ if(resetDisplay){renderKaraokeLine($('karaoke-display'),'Karaoke dihentikan. Tekan Dengarkan untuk memutar lagi.');$('subtitle-live-state').textContent='Stopped'}
 }
 async function playKaraoke(text,content){
- const fromRenderedChat=content instanceof Element?extractSpeechText(content):'';
- const cleanText=String(fromRenderedChat||text||'').trim();
+ const cleanText=String(text||'').trim();
  if(!cleanText){status('Tidak ada teks untuk diputar.');return}
  const requestId=++audioRequestId;
  if(audioNow){audioNow.pause();audioNow=null}
  releaseKaraokeUrl();
  try{
   renderKaraokeLine($('karaoke-display'),'Menyiapkan karaoke…');$('subtitle-text').value=cleanText;activeSubtitle=cleanText;
-  $('subtitle-live-state').textContent='Menyiapkan audio…';$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(0)';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
+  $('subtitle-live-state').textContent='Menyiapkan audio…';$('audio-play').disabled=true;$('audio-pause').disabled=true;$('audio-stop').disabled=false;$('audio-seek').disabled=true;
   let lang=$('tts-language').value||'id';
   let voiceId=$('tts-voice').value||'';
   if(!voiceId){await loadVoiceStatus();if(requestId!==audioRequestId)return;lang=$('tts-language').value||'id';voiceId=$('tts-voice').value||''}
@@ -1874,32 +1270,19 @@ async function playKaraoke(text,content){
   const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
   a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
   const display=$('karaoke-display');
-  let activeSegment=-1,activeWord=-1;
-  $('karaoke-next-line').textContent=subtitleTimeline[0]?.teks||'';
+  let activeSegment=-1;
   const paint=()=>{
    const time=a.currentTime;
    const index=subtitleTimeline.findIndex(x=>time>=Number(x.mulai)&&time<Number(x.selesai));
+   content.textContent=cleanText;
    if(index!==activeSegment){
-    activeSegment=index;activeWord=-1;
-    $('karaoke-next-line').textContent=subtitleTimeline[index+1]?.teks||'';
+    activeSegment=index;
+    if(index>=0)renderKaraokeLine(display,String(subtitleTimeline[index].teks||''),true);
    }
-   if(index>=0){
-    const segment=subtitleTimeline[index];
-    const duration=Math.max(.001,Number(segment.selesai)-Number(segment.mulai));
-    const progress=Math.max(0,Math.min(.999,(time-Number(segment.mulai))/duration));
-    const words=String(segment.teks||'').trim().split(/\s+/).filter(Boolean);
-    const weights=words.map(word=>Math.max(1,word.replace(/[^\p{L}\p{N}]/gu,'').length));
-    const total=weights.reduce((sum,value)=>sum+value,0)||1;
-    let remaining=progress*total,wordIndex=0;
-    while(wordIndex<weights.length-1&&remaining>=weights[wordIndex]){remaining-=weights[wordIndex];wordIndex++}
-    if(wordIndex!==activeWord){activeWord=wordIndex;renderKaraokeWords(display,words,wordIndex)}
-   }
-   const totalProgress=Number.isFinite(a.duration)&&a.duration>0?Math.max(0,Math.min(1,time/a.duration)):0;
-   const fill=$('karaoke-progress-fill');if(fill)fill.style.transform='scaleX('+totalProgress+')';
    $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(a);
   };
   a.ontimeupdate=paint;
-  a.onended=()=>{renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.');$('karaoke-next-line').textContent='';$('karaoke-progress-fill').style.transform='scaleX(1)';audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
+  a.onended=()=>{content.textContent=cleanText;renderKaraokeLine(display,'Karaoke selesai. Tekan Dengarkan untuk memutar lagi.');audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Pemutaran selesai';$('audio-time').textContent=fmtTime(a.duration)+' / '+fmtTime(a.duration);$('audio-seek').value='1000';$('audio-seek').disabled=false;$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true};
   a.onerror=()=>{if(requestId!==audioRequestId)return;audioNow=null;releaseKaraokeUrl();$('subtitle-live-state').textContent='Audio gagal dibaca';$('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;status('Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.')};
   await a.play();
   if(requestId!==audioRequestId)return;
@@ -1932,9 +1315,7 @@ $('shutdown-all-services').onclick=async()=>{
  try{const d=await json('/api/shutdown/',{});$('shutdown-status').textContent=d.detail||'Perintah shutdown dikirim.';b.textContent='⏳ Shutdown berjalan';}
  catch(e){$('shutdown-status').textContent='Shutdown gagal: '+e.message;b.disabled=false}
 };
-refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadCustomProfiles();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
+refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('model-select').disabled=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
 })();
-
 </script>
-<script type="module" src="{% static 'brain_app/frontend/scene3d.js' %}"></script>
 </body></html>
