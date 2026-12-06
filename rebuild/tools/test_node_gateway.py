@@ -115,11 +115,19 @@ def main() -> None:
             assert script_match and style_match, "Built frontend assets are missing from index.html"
             with request(opener, base + script_match.group(1)) as response:
                 js = response.read()
-                assert response.status == 200 and len(js) > 100_000
+                assert response.status == 200 and len(js) > 1_000
                 assert "javascript" in response.headers.get("Content-Type", "")
             with request(opener, base + style_match.group(1)) as response:
                 css = response.read()
                 assert response.status == 200 and len(css) > 1000
+
+            # Every generated JS chunk must be reachable through the authenticated Node server.
+            js_assets = sorted((ROOT / "frontend" / "dist" / "assets").glob("*.js"))
+            assert len(js_assets) >= 2, "Babylon bundle was not split into local chunks"
+            for asset in js_assets:
+                with request(opener, base + "/assets/" + asset.name) as response:
+                    body = response.read()
+                    assert response.status == 200 and len(body) == asset.stat().st_size, asset.name
 
             with request(opener, base + "/api/next/session/") as response:
                 session = json.loads(response.read())
