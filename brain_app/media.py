@@ -507,10 +507,69 @@ def sinkronkan_berkas_dari_git():
 # ==========================================
 # TTS (PIPER, OFFLINE)
 # ==========================================
-def daftar_tts_engines(profiles=None):
-    """Report only TTS engines that this SIFO runtime can actually use."""
+def _normalize_tts_language(language):
+    parts = str(language or "").strip().replace("_", "-").split("-", 1)
+    if len(parts) == 2:
+        return parts[0].lower() + "-" + parts[1].upper()
+    return parts[0].lower()
+
+
+def daftar_voice_espeak_ng():
+    """Enumerate all installed eSpeak NG voices; each entry is selectable by its exact voice-file ID."""
+    executable = shutil.which("espeak-ng")
+    if not executable:
+        return []
+    try:
+        result = subprocess.run(
+            [executable, "--voices=all"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            timeout=12,
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    if result.returncode != 0:
+        return []
+
+    voices = []
+    seen = set()
+    for line in result.stdout.decode("utf-8", errors="replace").splitlines():
+        parts = line.split()
+        if len(parts) < 5 or not parts[0].isdigit():
+            continue
+        try:
+            priority = int(parts[0])
+        except ValueError:
+            continue
+        language = _normalize_tts_language(parts[1])
+        if not bahasa_voice_valid(language):
+            continue
+        # eSpeak NG's File column is the exact identifier accepted by -v.
+        model_id = parts[4].replace("\\", "/").strip("/")
+        if not model_id or model_id in seen:
+            continue
+        seen.add(model_id)
+        name = parts[3].replace("_", " ").strip()
+        voices.append({
+            "id": model_id,
+            "label": name or model_id,
+            "language": language,
+            "available": True,
+            "priority": priority,
+            "description": f"eSpeak NG voice · {language}",
+            "model": model_id,
+        })
+    voices.sort(key=lambda item: (item["language"], item["priority"], item["label"].casefold()))
+    return voices
+
+
+def daftar_tts_engines(profiles=None, espeak_models=None):
+    """Report each runtime engine plus every registered/installed selectable voice model."""
     if profiles is None:
         profiles = daftar_voice()
+    if espeak_models is None:
+        espeak_models = daftar_voice_espeak_ng()
     try:
         import importlib.util
         piper_module = any(
@@ -520,22 +579,34 @@ def daftar_tts_engines(profiles=None):
     except (ImportError, ModuleNotFoundError, ValueError):
         piper_module = False
 
-    piper_voice = any(item.get("available") for item in profiles)
-    espeak_binary = shutil.which("espeak-ng")
+    piper_models = [
+        {
+            "id": item["id"],
+            "label": item["label"],
+            "language": item["language"],
+            "available": bool(item.get("available")),
+            "model": item.get("path", ""),
+            "description": f"Piper ONNX voice · {item['language']}",
+        }
+        for item in profiles
+    ]
+    piper_available = bool(piper_module and any(item["available"] for item in piper_models))
     return [
         {
             "id": "piper",
             "label": "Piper Neural",
-            "available": bool(piper_module and piper_voice),
-            "description": "Neural TTS offline · ONNX voice profiles",
+            "available": piper_available,
+            "description": "Neural TTS offline · semua profil suara ONNX",
             "hint": "Pasang dependensi Piper dan minimal satu profil suara ONNX.",
+            "models": piper_models,
         },
         {
             "id": "espeak-ng",
             "label": "eSpeak NG",
-            "available": bool(espeak_binary),
-            "description": "TTS offline ringan · suara sistem",
+            "available": bool(espeak_models),
+            "description": "TTS offline ringan · semua voice sistem yang terpasang",
             "hint": "Pasang paket sistem espeak-ng untuk mengaktifkan engine ini.",
+            "models": espeak_models,
         },
     ]
 
@@ -599,45 +670,38 @@ def _sintesis_piper(voice, teks):
     return buf.getvalue()
 
 
-def _resolve_espeak_ng(language):
-    """Resolve an installed eSpeak NG binary and an exact language voice."""
-    executable = shutil.which("espeak-ng")
-    if not executable:
-        raise RuntimeError(
-            "Engine eSpeak NG belum terpasang. Pasang paket sistem: sudo apt install espeak-ng"
-        )
-
-    language_code = str(language or "").strip().replace("_", "-").lower()
+def _resolve_espeak_ng(language, model_id=None):
+    """Resolve an installed eSpeak NG model by exact voice-file ID."""
     if not bahasa_voice_valid(language):
         raise ValueError("Kode bahasa TTS tidak valid.")
-    if language_code.startswith("id"):
-        voice_name = "id"
-    elif language_code.startswith("en"):
-        voice_name = "en-us" if language_code == "en-us" else ("en-gb" if language_code == "en-gb" else "en")
-    else:
-        voice_name = language_code
-
-    try:
-        result = subprocess.run(
-            [executable, f"--voices={voice_name}"],
-            stdout=subprocess.PIPE,
-            stderr=subprocess.PIPE,
-            timeout=10,
-            check=False,
+    models = daftar_voice_espeak_ng()
+    if not models:
+        raise RuntimeError(
+            "Tidak ada voice eSpeak NG yang terdeteksi. Pasang paket sistem: sudo apt install espeak-ng"
         )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise RuntimeError(f"Tidak dapat memeriksa voice eSpeak NG: {exc}") from exc
 
-    voice_rows = [
-        line for line in result.stdout.decode("utf-8", errors="replace").splitlines()
-        if re.match(r"^\s*\d+\s+\S+", line)
+    normalized_language = _normalize_tts_language(language)
+    if model_id:
+        selected = next((item for item in models if item["id"] == model_id), None)
+        if selected is None:
+            raise ValueError("Model/voice eSpeak NG tidak ditemukan atau sudah tidak terpasang. Muat ulang daftar model.")
+        if selected["language"].lower() != normalized_language.lower():
+            raise ValueError(
+                f"Model eSpeak NG '{selected['label']}' memakai bahasa {selected['language']}, "
+                f"bukan {normalized_language}."
+            )
+        return shutil.which("espeak-ng"), selected["id"]
+
+    candidates = [
+        item for item in models
+        if item["language"].lower() == normalized_language.lower()
     ]
-    if result.returncode != 0 or not voice_rows:
-        raise ValueError(
-            f"eSpeak NG tidak memiliki voice untuk bahasa '{language}'. "
-            "Pilih bahasa yang didukung oleh paket voice sistem."
-        )
-    return executable, voice_name
+    if not candidates:
+        base_language = normalized_language.split("-", 1)[0]
+        candidates = [item for item in models if item["language"].lower() == base_language]
+    if not candidates:
+        raise ValueError(f"Tidak ada model/voice eSpeak NG untuk bahasa '{normalized_language}'.")
+    return shutil.which("espeak-ng"), candidates[0]["id"]
 
 
 def _sintesis_espeak_ng(executable, voice_name, teks):
@@ -690,7 +754,7 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
     if engine == "piper":
         voice = _muat_voice(voice_id, bahasa)
     elif engine == "espeak-ng":
-        espeak_executable, espeak_voice = _resolve_espeak_ng(bahasa)
+        espeak_executable, espeak_voice = _resolve_espeak_ng(bahasa, voice_id)
     else:
         raise ValueError("Engine TTS tidak dikenal. Pilih Piper Neural atau eSpeak NG.")
 
