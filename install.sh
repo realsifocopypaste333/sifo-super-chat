@@ -432,57 +432,39 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
       $SUDO rm -f "$OLD_OLLAMA_DROPIN"
     fi
   done
-  # Use the complete, explicit SIFO Vulkan service profile.
-  # SupplementaryGroups grants access to DRM devices without mutating the account.
-  GPU_GROUPS=""
-  for GPU_GROUP in render video; do
-    if getent group "$GPU_GROUP" >/dev/null 2>&1; then
-      GPU_GROUPS="${GPU_GROUPS:+$GPU_GROUPS }$GPU_GROUP"
-    fi
-  done
-  GPU_GROUP_DIRECTIVE=""
-  if [ -n "$GPU_GROUPS" ]; then
-    GPU_GROUP_DIRECTIVE="SupplementaryGroups=$GPU_GROUPS"
-  fi
-  printf '%s\n' \
-    '# Managed by SIFO: proven Vulkan Ollama service configuration' \
-    '[Service]' \
-    "$GPU_GROUP_DIRECTIVE" \
-    'ExecStart=' \
-    'ExecStart=/usr/local/bin/ollama serve' \
-    'Environment="OLLAMA_HOST=127.0.0.1:11434"' \
-    'UnsetEnvironment=OLLAMA_ORIGINS' \
-    'Environment="OLLAMA_VULKAN=1"' \
-    'UnsetEnvironment=OLLAMA_LLM_LIBRARY' \
-    'Environment="OLLAMA_IGPU_ENABLE=1"' \
-    'Environment="GGML_VK_VISIBLE_DEVICES="' \
+  # Apply the user's exact, proven Ollama Vulkan systemd profile.
+  printf '%s\\n' \\
+    '[Service]' \\
+    'Environment="OLLAMA_HOST=0.0.0.0:11434"' \\
+    'Environment="OLLAMA_ORIGINS=*"' \\
+    'Environment="OLLAMA_VULKAN=1"' \\
+    'Environment="OLLAMA_IGPU_ENABLE=1"' \\
+    'Environment="OLLAMA_FLASH_ATTENTION=1"' \\
+    'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"' \\
+    'Environment="OLLAMA_CONTEXT_LENGTH=262144"' \\
+    'Environment="OLLAMA_MAX_LOADED_MODELS=1"' \\
+    'Environment="OLLAMA_NUM_PARALLEL=1"' \\
+    'Environment="OLLAMA_GPU_OVERHEAD=0"' \\
+    'Environment="OLLAMA_KEEP_ALIVE=-1"' \\
+    'Environment="OLLAMA_LOAD_TIMEOUT=5m"' \\
+    '' \\
+    '# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)' \\
+    'MemoryHigh=3300M' \\
+    'MemoryMax=6500M' \\
+    'MemorySwapMax=6144M' \\
+    'OOMScoreAdjust=500' \\
     | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
   $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
   $SUDO systemctl daemon-reload
   $SUDO systemctl restart ollama
-  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_VULKAN=1'; then
-    error "OLLAMA_VULKAN=1 tidak aktif pada layanan Ollama; instalasi dihentikan." "OLLAMA_VULKAN=1 is not active in the Ollama service; installation is aborted."
-    exit 1
-  fi
-  if ! $SUDO grep -Fq 'UnsetEnvironment=OLLAMA_LLM_LIBRARY' "$OLLAMA_BACKEND_DROPIN" ||
-     ! $SUDO grep -Fq 'UnsetEnvironment=OLLAMA_ORIGINS' "$OLLAMA_BACKEND_DROPIN"; then
-    error "Override backend lama atau CORS wildcard tidak dibersihkan dari layanan Ollama." "A stale backend override or wildcard CORS setting was not cleared from the Ollama service."
-    exit 1
-  fi
-  if ! $SUDO systemctl show ollama.service -p ExecStart --value | grep -Fq '/usr/local/bin/ollama serve'; then
-    error "Layanan Ollama tidak memakai /usr/local/bin/ollama serve." "Ollama service is not using /usr/local/bin/ollama serve."
-    exit 1
-  fi
-  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_HOST=127.0.0.1:11434'; then
-    error "API Ollama tidak terikat ke loopback." "Ollama API is not bound to loopback."
-    exit 1
-  fi
-  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'OLLAMA_IGPU_ENABLE=1'; then
-    error "OLLAMA_IGPU_ENABLE=1 tidak aktif pada layanan Ollama." "OLLAMA_IGPU_ENABLE=1 is not active in the Ollama service."
-    exit 1
-  fi
-  if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq 'GGML_VK_VISIBLE_DEVICES='; then
-    error "GGML_VK_VISIBLE_DEVICES tidak dikonfigurasi untuk semua perangkat Vulkan." "GGML_VK_VISIBLE_DEVICES is not configured for all Vulkan devices."
+  for required in 'OLLAMA_HOST=0.0.0.0:11434' 'OLLAMA_ORIGINS=*' 'OLLAMA_VULKAN=1' 'OLLAMA_IGPU_ENABLE=1' 'OLLAMA_FLASH_ATTENTION=1' 'OLLAMA_KV_CACHE_TYPE=q4_0' 'OLLAMA_CONTEXT_LENGTH=262144' 'OLLAMA_MAX_LOADED_MODELS=1' 'OLLAMA_NUM_PARALLEL=1' 'OLLAMA_GPU_OVERHEAD=0' 'OLLAMA_KEEP_ALIVE=-1' 'OLLAMA_LOAD_TIMEOUT=5m'; do
+    if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq -- "$required"; then
+      error "Konfigurasi Ollama tidak sesuai profil Vulkan SIFO: %s" "Ollama configuration does not match the SIFO Vulkan profile: %s" "$required"
+      exit 1
+    fi
+  done
+  if ! $SUDO grep -Fq 'MemoryHigh=3300M' "$OLLAMA_BACKEND_DROPIN" || ! $SUDO grep -Fq 'MemoryMax=6500M' "$OLLAMA_BACKEND_DROPIN" || ! $SUDO grep -Fq 'MemorySwapMax=6144M' "$OLLAMA_BACKEND_DROPIN" || ! $SUDO grep -Fq 'OOMScoreAdjust=500' "$OLLAMA_BACKEND_DROPIN"; then
+    error "Batas memori systemd tidak sesuai profil Vulkan SIFO." "Systemd memory limits do not match the SIFO Vulkan profile."
     exit 1
   fi
   success "Ollama memakai /usr/local/bin/ollama, llama-server, dan Vulkan dipaksa." "Ollama uses /usr/local/bin/ollama, llama-server, and forced Vulkan."
