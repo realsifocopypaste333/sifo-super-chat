@@ -1115,10 +1115,6 @@ ensure_hermes_native_webapp_local() {
     fi
 
     mkdir -p "$HERMES_HOME/webapp"
-    chmod 700 "$HERMES_HOME/webapp"
-    if [[ -f "$HERMES_HOME/webapp/session-token" && ! -L "$HERMES_HOME/webapp/session-token" ]]; then
-      chmod 600 "$HERMES_HOME/webapp/session-token"
-    fi
 
     if [[ "$changed" -eq 1 ]]; then
       printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1\n"
@@ -1130,6 +1126,14 @@ ensure_hermes_native_webapp_local() {
     return 1
   fi
 
+  # Ensure the Webapp home and browser token are owned by the actual desktop
+  # account. Change only these two paths, never the full ~/.hermes directory.
+  $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home/webapp"
+  $SUDO chmod 700 "$hermes_home/webapp"
+  if $SUDO test -f "$hermes_home/webapp/session-token" && ! $SUDO test -L "$hermes_home/webapp/session-token"; then
+    $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home/webapp/session-token"
+    $SUDO chmod 600 "$hermes_home/webapp/session-token"
+  fi
   success "Hermes Webapp asli diarahkan lokal ke 127.0.0.1:8000; public_url dihapus agar tidak memicu login jaringan." "Native Hermes Webapp is pinned to 127.0.0.1:8000; public_url is cleared so remote sign-in is not forced."
 }
 
