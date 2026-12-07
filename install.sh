@@ -75,16 +75,6 @@ if [ "$(id -u)" -ne 0 ] && ! command -v sudo >/dev/null 2>&1; then
   error "Jalankan sebagai root atau pasang sudo terlebih dahulu." "Run as root or install sudo first."
   exit 2
 fi
-# Repair only the SIFO-owned sudoers fragment left by older broken installers.
-# Keep a timestamped copy for diagnosis; never touch unrelated sudoers files.
-SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"
-if $SUDO test -f "$SUDOERS_FILE"; then
-  if ! $SUDO visudo -cf "$SUDOERS_FILE" >/dev/null 2>&1; then
-    $SUDO cp -a "$SUDOERS_FILE" "$SUDOERS_FILE.invalid-backup.$(date +%Y%m%d-%H%M%S)"
-    $SUDO rm -f "$SUDOERS_FILE"
-    warning "Fragmen sudoers SIFO sebelumnya tidak valid dan sudah dicadangkan. Pengganti akan dibuat dan divalidasi." "The previous SIFO sudoers fragment was invalid and has been backed up. A validated replacement will be created."
-  fi
-fi
 if ! command -v apt-get >/dev/null 2>&1; then
   error "Installer ini mendukung Debian dan Ubuntu yang menggunakan APT." "This installer supports Debian and Ubuntu systems using APT."
   exit 2
@@ -127,7 +117,7 @@ fi
 # Select the installation profile before stopping services or changing the host.
 printf '\n%bINSTALLATION PROFILE / PROFIL INSTALASI%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
 say "  1. INSTALL ULANG SEMUA — jalankan seluruh komponen dalam installer ini: SIFO, Hermes Agent/Gateway, Hermes WebUI bawaan, Hermes WebUI modifan, OpenCode, dan LAN Bridge. Komponen existing diproses sesuai alur installer; data pengguna dipertahankan." "  1. REINSTALL ALL — run every component in this installer: SIFO, Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode, and LAN Bridge. Existing components follow the installer's flow; user data is preserved."
-say "  2. HANYA SIFO SUPER CHAT — hanya SIFO dan dependensi inti (termasuk Ollama dan LiteLLM). Hermes Agent/Gateway, kedua Hermes WebUI, OpenCode Web, dan LAN Bridge dinonaktifkan/dilepas bila integrasinya dikenali. Data pribadi Hermes dan instalasi global yang tidak terbukti milik SIFO tidak dihapus." "  2. SIFO SUPER CHAT ONLY — SIFO and core dependencies only (including Ollama and LiteLLM). Hermes Agent/Gateway, both Hermes WebUIs, OpenCode Web, and LAN Bridge are disabled/removed when their integration is positively identified. Personal Hermes data and global installs not proven to be SIFO-owned are not deleted."
+say "  2. HANYA SIFO SUPER CHAT — hanya SIFO dan dependensi inti (termasuk Ollama dan LiteLLM). Service Hermes Gateway/WebUI, OpenCode Web, dan LAN Bridge yang dikenali akan dihentikan/dilepas. Binary CLI global Hermes/OpenCode dan data pribadinya dipertahankan." "  2. SIFO SUPER CHAT ONLY — SIFO and core dependencies only (including Ollama and LiteLLM). Recognized Hermes Gateway/WebUI, OpenCode Web, and LAN Bridge services are stopped/removed. Global Hermes/OpenCode CLI binaries and personal data are preserved."
 say "  3. INSTALL MANUAL SATU PER SATU — gunakan alur manual saat ini; setiap komponen opsional ditawarkan terpisah dan hanya diproses jika disetujui." "  3. MANUAL ONE BY ONE — use the existing manual flow; each optional component is offered separately and processed only when approved."
 say "  4. BATAL — keluar sekarang tanpa menghentikan service atau mengubah sistem." "  4. CANCEL — exit now without stopping services or changing the system."
 prompt "Pilihan [1/2/3/4] (default 3): " "Choice [1/2/3/4] (default 3): "
@@ -140,7 +130,20 @@ case "$PROFILE_ANSWER" in
   *) error "Pilihan tidak valid. Instalasi dibatalkan tanpa perubahan." "Invalid choice. Installation cancelled without changes."; exit 2 ;;
 esac
 
-# Stop every known SIFO/companion systemd unit immediately after language selection.
+# Only after a non-cancelled profile is selected may the installer repair
+# its own invalid sudoers fragment. Unrelated sudoers files are never touched.
+# Repair only the SIFO-owned sudoers fragment left by older broken installers.
+# Keep a timestamped copy for diagnosis; never touch unrelated sudoers files.
+SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"
+if $SUDO test -f "$SUDOERS_FILE"; then
+  if ! $SUDO visudo -cf "$SUDOERS_FILE" >/dev/null 2>&1; then
+    $SUDO cp -a "$SUDOERS_FILE" "$SUDOERS_FILE.invalid-backup.$(date +%Y%m%d-%H%M%S)"
+    $SUDO rm -f "$SUDOERS_FILE"
+    warning "Fragmen sudoers SIFO sebelumnya tidak valid dan sudah dicadangkan. Pengganti akan dibuat dan divalidasi." "The previous SIFO sudoers fragment was invalid and has been backed up. A validated replacement will be created."
+  fi
+fi
+
+# Stop every known SIFO/companion systemd unit after profile selection.
 # Ollama is stopped here too, then restarted by the normal runtime setup below.
 RUN_UID="$(id -u "$RUN_USER")"
 USER_RUNTIME="/run/user/$RUN_UID"
