@@ -64,17 +64,20 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn("systemctl stop sifo-super-chat sifo-litellm ollama", source)
         self.assertIn("stop sifo-super-chat.service sifo-litellm.service", source)
 
-    def test_installer_exposes_four_profiles_and_cancel_precedes_host_changes(self):
+    def test_installer_exposes_five_profiles_and_cancel_precedes_host_changes(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("INSTALLATION PROFILE / PROFIL INSTALASI", source)
         for option in ("INSTALL ULANG SEMUA", "HANYA SIFO SUPER CHAT",
-                       "INSTALL MANUAL SATU PER SATU", "BATAL"):
+                       "INSTALL MANUAL SATU PER SATU", "SUDAH ADA SEMUA (SKIP)", "BATAL"):
             self.assertIn(option, source)
-        self.assertLess(source.index('4) say "Instalasi dibatalkan'),
+        self.assertLess(source.index('5) say "Instalasi dibatalkan'),
                         source.index('SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"'))
         self.assertIn('INSTALL_SELECTION_MODE="core"', source)
+        self.assertIn('INSTALL_SELECTION_MODE="skip"', source)
         self.assertIn('cleanup_companion_integrations_for_core', source)
         self.assertIn('INSTALL_SELECTION_MODE" != "core"', source)
+        self.assertIn('manual:hermes-webui.service|manual:hermes-lan-bridge.service', source)
+        self.assertIn('skip:hermes-webui.service|skip:hermes-lan-bridge.service', source)
         self.assertIn('hermes-lan-bridge.service', source)
         self.assertIn('opencode-web.pid', source)
         self.assertIn('hermes uninstall --yes', source)
@@ -83,6 +86,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('OpenCode data is preserved', source)
         self.assertIn('$APP_HOME/.opencode/bin/opencode', source)
         self.assertIn('$APP_HOME/.local/bin/opencode', source)
+        self.assertIn('REINSTALL_ALL=0', source)
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
         self.assertIn('SIFO_PROFILE_FILE="$APP_HOME/.config/sifo/install-profile"', source)
         self.assertIn('core_profile_active()', ecosystem)
