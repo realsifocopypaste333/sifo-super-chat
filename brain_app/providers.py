@@ -10,6 +10,7 @@ import tempfile
 import contextvars
 import threading
 import uuid
+from datetime import datetime, timezone
 from contextlib import contextmanager
 from urllib.parse import urlsplit
 
@@ -515,6 +516,204 @@ def uji_custom_provider():
 CUSTOM_PROFILES_PATH = os.path.join(settings.BASE_DIR, "custom_ai_profiles.json")
 _CUSTOM_PROFILES_LOCK = threading.RLock()
 
+
+
+_CUSTOM_PROVIDER_ENDPOINTS = {
+    "openrouter": ("OpenRouter", "openrouter.ai", "/api/v1"),
+    "requesty": ("Requesty", "router.requesty.ai", "/v1"),
+    "google": ("Google AI Studio / Gemini", "generativelanguage.googleapis.com", "/v1beta/openai"),
+    "openai": ("OpenAI", "api.openai.com", "/v1"),
+    "deepseek": ("DeepSeek", "api.deepseek.com", "/v1"),
+    "groq": ("Groq", "api.groq.com", "/openai/v1"),
+    "mistral": ("Mistral AI", "api.mistral.ai", "/v1"),
+    "together": ("Together AI", "api.together.xyz", "/v1"),
+    "fireworks": ("Fireworks AI", "api.fireworks.ai", "/inference/v1"),
+    "cerebras": ("Cerebras", "api.cerebras.ai", "/v1"),
+    "xai": ("xAI", "api.x.ai", "/v1"),
+    "perplexity": ("Perplexity", "api.perplexity.ai", ""),
+    "nvidia": ("NVIDIA NIM", "integrate.api.nvidia.com", "/v1"),
+    "novita": ("Novita AI", "api.novita.ai", "/v3/openai"),
+    "sambanova": ("SambaNova", "api.sambanova.ai", "/v1"),
+    "deepinfra": ("DeepInfra", "api.deepinfra.com", "/v1/openai"),
+    "siliconflow": ("SiliconFlow", "api.siliconflow.com", "/v1"),
+    "hyperbolic": ("Hyperbolic", "api.hyperbolic.xyz", "/v1"),
+    "nebius": ("Nebius AI Studio", "api.studio.nebius.ai", "/v1"),
+    "lambda": ("Lambda AI", "api.lambdalabs.com", "/v1"),
+    "venice": ("Venice AI", "api.venice.ai", "/api/v1"),
+    "friendli": ("Friendli AI", "api.friendli.ai", "/serverless/v1"),
+    "inference_net": ("Inference.net", "api.inference.net", "/v1"),
+    "01ai": ("01.AI", "api.01.ai", "/v1"),
+}
+
+
+def _custom_provider_identity(base_url):
+    """Identify a known API only when both its hostname and API path match."""
+    try:
+        parsed = urlsplit(_valid_custom_base_url(base_url))
+    except ValueError:
+        return "custom", "Custom Endpoint"
+    host = (parsed.hostname or "").lower().rstrip(".")
+    path = (parsed.path or "").rstrip("/")
+    for provider_id, (label, expected_host, expected_path) in _CUSTOM_PROVIDER_ENDPOINTS.items():
+        if host == expected_host and path == expected_path:
+            return provider_id, label
+    return "custom", "Custom Endpoint"
+
+
+def _utc_now_iso():
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def _safe_profile_summary(profile):
+    provider_id, provider_label = _custom_provider_identity(profile.get("base_url", ""))
+    if profile.get("provider_id") in _CUSTOM_PROVIDER_ENDPOINTS:
+        provider_id = profile["provider_id"]
+        provider_label = _CUSTOM_PROVIDER_ENDPOINTS[provider_id][0]
+    return {
+        "id": profile.get("id", ""),
+        "label": str(profile.get("label") or "Custom AI")[:80],
+        "provider_id": provider_id,
+        "provider_label": provider_label,
+        "base_url": profile.get("base_url", ""),
+        "model": profile.get("model", ""),
+        "models": profile.get("models", []),
+        "model_total": len(profile.get("models", [])),
+        "key_ada": bool(profile.get("api_key")),
+        "verification_status": profile.get("verification_status", "unchecked"),
+        "verification_message": profile.get("verification_message", ""),
+        "verified_at": profile.get("verified_at", ""),
+        "active": False,
+        "source": profile.get("source", "manual"),
+    }
+
+
+def _persist_verified_custom_profile(label, base_url, api_key, model, models, provider_id=None):
+    """Persist a profile only after its exact endpoint/key pair returned the model list."""
+    label = label.strip() if isinstance(label, str) else ""
+    model = model.strip() if isinstance(model, str) else ""
+    api_key = api_key.strip() if isinstance(api_key, str) else ""
+    if not label or len(label) > 60 or any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
+        raise ValueError("Nama profil wajib diisi (maksimal 60 karakter).")
+    if not api_key or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
+        raise ValueError("API key wajib diisi dan harus valid.")
+    if not model or len(model) > 200 or any(ch.isspace() for ch in model):
+        raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 200 karakter).")
+    base_url = _valid_custom_base_url(base_url)
+    clean_models = sorted({
+        item.strip() for item in (models or [])
+        if isinstance(item, str) and item.strip() and len(item.strip()) <= 200
+    })
+    if model not in clean_models:
+        raise ValueError(
+            "Model ID yang dipilih tidak ditemukan pada katalog dari pasangan Base URL dan API key ini."
+        )
+    detected_id, detected_label = _custom_provider_identity(base_url)
+    if provider_id:
+        provider_id = str(provider_id).strip().lower()
+        if provider_id not in _CUSTOM_PROVIDER_ENDPOINTS or detected_id != provider_id:
+            raise ValueError(
+                "Provider tidak cocok dengan hostname/path Base URL. Periksa provider atau gunakan Custom Endpoint."
+            )
+    else:
+        provider_id = detected_id
+    provider_label = _CUSTOM_PROVIDER_ENDPOINTS.get(provider_id, (detected_label, "", ""))[0]
+    data = _read_custom_profiles()
+    profiles = data.setdefault("profiles", [])
+    profile = next((
+        item for item in profiles
+        if isinstance(item, dict)
+        and item.get("base_url", "").rstrip("/") == base_url
+        and item.get("api_key") == api_key
+    ), None)
+    if profile is None:
+        if len(profiles) >= 100:
+            raise ValueError("Maksimal 100 profil API key.")
+        profile = {"id": uuid.uuid4().hex[:16]}
+        profiles.append(profile)
+    profile.update({
+        "label": label,
+        "base_url": base_url,
+        "api_key": api_key,
+        "model": model,
+        "models": clean_models[:1000],
+        "provider_id": provider_id,
+        "verification_status": "valid",
+        "verification_message": "API key, Base URL, dan Model ID cocok dengan katalog endpoint.",
+        "verified_at": _utc_now_iso(),
+    })
+    _write_custom_profiles(data)
+    return _safe_profile_summary(profile)
+
+
+def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
+    """Verify one saved API key against its own endpoint and the selected model."""
+    data = _read_custom_profiles()
+    profile = next((
+        item for item in data.get("profiles", [])
+        if isinstance(item, dict) and item.get("id") == str(profile_id)
+    ), None)
+    if profile is None:
+        raise ValueError("Profil Custom AI tidak ditemukan.")
+    base_url = profile.get("base_url", "")
+    api_key = profile.get("api_key", "")
+    selected_model = str(model if model is not None else profile.get("model", "")).strip()
+    message = ""
+    models = []
+    status = "invalid"
+    try:
+        if not api_key:
+            raise RuntimeError("API key pada profil ini kosong.")
+        models = discover_custom_provider_models(base_url, api_key)
+        if not selected_model:
+            raise RuntimeError("Profil belum memiliki Model ID.")
+        if selected_model not in models:
+            status = "model_missing"
+            message = (
+                "API key cocok dengan endpoint, tetapi Model ID tersimpan tidak ada pada katalog endpoint ini."
+            )
+        else:
+            status = "valid"
+            message = "API key, Base URL, dan Model ID terverifikasi."
+    except (ValueError, RuntimeError) as exc:
+        message = str(exc)[:300]
+    except Exception as exc:
+        message = "Validasi endpoint gagal (" + exc.__class__.__name__ + ")."
+    profile["verification_status"] = status
+    profile["verification_message"] = message
+    profile["verified_at"] = _utc_now_iso()
+    if models:
+        profile["models"] = models[:1000]
+        provider_id, _ = _custom_provider_identity(base_url)
+        if provider_id != "custom":
+            profile["provider_id"] = provider_id
+    if status == "valid":
+        profile["model"] = selected_model
+    _write_custom_profiles(data)
+    result = _safe_profile_summary(profile)
+    result.update({"valid": status == "valid", "models": models, "message": message})
+    if raise_on_error and status != "valid":
+        raise RuntimeError(message or "Profil Custom AI tidak lolos pemeriksaan.")
+    return result
+
+
+def verifikasi_semua_custom_profiles():
+    """Check all saved profiles without returning stored API keys."""
+    data = _read_custom_profiles()
+    profile_ids = [
+        item.get("id") for item in data.get("profiles", [])
+        if isinstance(item, dict) and item.get("id")
+    ]
+    results = []
+    for profile_id in profile_ids:
+        try:
+            results.append(verifikasi_custom_profile(profile_id))
+        except (ValueError, RuntimeError) as exc:
+            results.append({"id": profile_id, "valid": False, "message": str(exc)[:300]})
+    return {
+        "checked": len(results),
+        "valid": sum(1 for item in results if item.get("valid")),
+        "profiles": results,
+    }
 
 def _read_custom_profiles():
     with _CUSTOM_PROFILES_LOCK:
