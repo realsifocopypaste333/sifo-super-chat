@@ -226,7 +226,7 @@ def api_chat(request):
                and m.get("role") in {"user", "assistant"}
                and isinstance(m.get("content"), str) and m.get("content")][:6]
     try:
-        hasil = proses_chat_ai(pesan, riwayat)
+        hasil = proses_chat_ai(pesan, riwayat, response_language=data.get("language", "id"))
     except Exception as exc:
         return _bad(f"Chat gagal diproses: {exc}", status=502)
     gpu_error = _require_full_vulkan_gpu(hasil)
@@ -1208,6 +1208,7 @@ def api_chat_upload(request):
         with ollama_request_scope(request.user.id, request_id):
             hasil = proses_chat_ai(
                 pesan, riwayat, summary_context, summary_through,
+                response_language=request.POST.get("language", "id"),
             )
     except OllamaRequestCancelled:
         return JsonResponse({"cancelled": True, "error": "Generasi dihentikan."}, status=409)
