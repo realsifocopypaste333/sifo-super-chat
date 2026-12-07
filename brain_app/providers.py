@@ -12,7 +12,7 @@ import threading
 import uuid
 from datetime import datetime, timezone
 from contextlib import contextmanager
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import requests
 from django.conf import settings
@@ -149,7 +149,7 @@ PROVIDERS = {
     },
     "gemini": {
         "label": "Google Gemini", "type": "gemini", "env": "GEMINI_API_KEY",
-        "models": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"],
+        "models": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite"],
     },
     "groq": {
         "label": "Groq (Cepat, Free Tier)", "type": "openai",
@@ -350,14 +350,17 @@ _REQUESTY_FREE_MODEL_IDS = {
     "novita/inclusionai/ling-3.0-tiny",
 }
 _GEMINI_FREE_TIER_MODEL_IDS = {
+    # Current Google AI Studio pricing catalogue: Free Tier is available.
     "gemini-3.8-flash",
-    "gemini-3.7-flash",
+    "gemini-3.6-flash",
     "gemini-3.5-flash-lite",
-    "gemini-2.5-flash",
-    "gemini-2.5-flash-lite",
-    "gemini-2.5-pro",
+    "gemini-3.1-flash-lite",
 }
 _GEMINI_PAID_ONLY_MODEL_IDS = {
+    # Current models explicitly marked as having no Free Tier.
+    "gemini-4-carbon",
+    "gemini-4-neon",
+    "gemini-4-argon",
     "gemini-3.1-pro-preview",
     "gemini-3.1-pro-preview-customtools",
     "gemini-3-pro-image",
@@ -391,118 +394,170 @@ def _catalog_record(model_id, tier_class, name=None, source="", prompt_price=Non
 
 
 def _gemini_model_catalog(api_key):
-    """Use native Google ListModels; the OpenAI-compatible shim omits model metadata."""
+    """List current chat-capable Gemini models using either AI Studio key format.
+
+    Native Gemini API requests use x-goog-api-key (supports legacy AIza and
+    current AQ. keys). ListModels is read-only and paginated. baseModelId is
+    preferred because Google documents it as the model ID to send to methods.
+    """
     if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
         raise ValueError("API key Gemini tidak valid.")
+    key = api_key.strip()
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
+        raise ValueError("Format API key Gemini tidak valid.")
+    endpoint = "https://generativelanguage.googleapis.com/v1beta/models"
+    headers = {"x-goog-api-key": key, "Accept": "application/json"}
+    catalog, seen = [], set()
+    page_token, seen_tokens = None, set()
     try:
-        response = requests.get(
-            "https://generativelanguage.googleapis.com/v1beta/models",
-            params={"key": api_key.strip()},
-            timeout=(5, 15),
-        )
-        if response.status_code == 401:
-            raise RuntimeError("Google Gemini ListModels menolak API key (HTTP 401). Periksa API key.")
-        if response.status_code == 403:
-            raise AccountTierMismatch(
-                "Google Gemini ListModels menolak akses project (HTTP 403). "
-                "Free Tier tidak tersedia untuk project ini atau billing/permissions belum aktif."
+        for _ in range(100):
+            params = {"pageSize": 100}
+            if page_token:
+                params["pageToken"] = page_token
+            response = requests.get(
+                endpoint, headers=headers, params=params, timeout=(5, 20)
             )
-        if response.status_code == 429 or response.status_code >= 500:
+            if response.status_code == 401:
+                raise ValueError(
+                    "Google Gemini menolak API key (HTTP 401). Periksa key AI Studio, "
+                    "masa berlaku, dan pembatasan API key. Key AQ. dan AIza didukung."
+                )
+            if response.status_code == 403:
+                raise AccountTierMismatch(
+                    "Google menolak akses project/API (HTTP 403). Periksa Gemini API sudah aktif, "
+                    "API restrictions pada key, project verification AI Studio, dan kelayakan Free Tier."
+                )
+            if response.status_code == 429 or response.status_code >= 500:
+                raise ModelAccessUncertain(
+                    f"Google Gemini ListModels sementara tidak tersedia (HTTP {response.status_code})."
+                )
+            if response.status_code >= 400:
+                raise RuntimeError(
+                    f"Google Gemini ListModels gagal (HTTP {response.status_code}). "
+                    "Periksa API key, project, dan Gemini API restrictions."
+                )
+            payload = response.json()
+            entries = payload.get("models") if isinstance(payload, dict) else None
+            if not isinstance(entries, list):
+                raise RuntimeError("Google Gemini ListModels mengembalikan format yang tidak valid.")
+            for item in entries:
+                if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                    continue
+                methods = item.get("supportedGenerationMethods")
+                if not isinstance(methods, list) or "generateContent" not in methods:
+                    continue
+                resource_name = item["name"].removeprefix("models/").strip()
+                model_id = str(item.get("baseModelId") or resource_name).strip()
+                if not model_id or len(model_id) > 200 or model_id in seen:
+                    continue
+                lowered_id = model_id.casefold()
+                if any(marker in lowered_id for marker in ("-image", "-tts", "-live", "embedding", "transcribe")):
+                    continue
+                seen.add(model_id)
+                if model_id in _GEMINI_FREE_TIER_MODEL_IDS:
+                    tier_class, source = "free", "Google official pricing: Free Tier available"
+                elif model_id in _GEMINI_PAID_ONLY_MODEL_IDS:
+                    tier_class, source = "paid", "Google official pricing: Free Tier not available"
+                else:
+                    tier_class, source = "unknown", "Google pricing tier not explicitly classified by SIFO"
+                record = _catalog_record(
+                    model_id, tier_class, item.get("displayName") or model_id, source
+                )
+                record["resource_name"] = resource_name
+                record["version"] = item.get("version")
+                catalog.append(record)
+            next_token = payload.get("nextPageToken")
+            if not isinstance(next_token, str) or not next_token.strip():
+                break
+            if next_token in seen_tokens:
+                raise RuntimeError("Google Gemini ListModels mengulang pageToken; katalog tidak dapat dibaca lengkap.")
+            seen_tokens.add(next_token)
+            page_token = next_token
+        else:
             raise ModelAccessUncertain(
-                f"Google Gemini ListModels sementara tidak tersedia (HTTP {response.status_code})."
+                "Google Gemini ListModels melebihi batas halaman; katalog belum dapat dibaca lengkap."
             )
-        if response.status_code >= 400:
-            raise RuntimeError(
-                f"Google Gemini ListModels gagal (HTTP {response.status_code}). Periksa project dan akses API."
-            )
-        payload = response.json()
-        entries = payload.get("models") if isinstance(payload, dict) else None
-        if not isinstance(entries, list):
-            raise RuntimeError("Google Gemini ListModels mengembalikan format yang tidak valid.")
-        catalog = []
-        for item in entries:
-            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
-                continue
-            methods = item.get("supportedGenerationMethods")
-            if not isinstance(methods, list) or "generateContent" not in methods:
-                continue
-            model_id = item["name"].removeprefix("models/").strip()
-            if not model_id or len(model_id) > 200:
-                continue
-            lowered_id = model_id.casefold()
-            if any(marker in lowered_id for marker in ("-image", "-tts", "-live", "embedding", "transcribe")):
-                continue
-            if model_id in _GEMINI_FREE_TIER_MODEL_IDS:
-                tier_class, source = "free", "Google official pricing: Free Tier available"
-            elif model_id in _GEMINI_PAID_ONLY_MODEL_IDS:
-                tier_class, source = "paid", "Google official pricing: Free Tier not available"
-            else:
-                tier_class, source = "unknown", "Google pricing tier not explicitly classified by SIFO"
-            catalog.append(_catalog_record(
-                model_id, tier_class, item.get("displayName") or model_id, source
-            ))
         if not catalog:
-            raise RuntimeError("Google Gemini tidak mengembalikan model generateContent yang dapat dipilih.")
+            raise RuntimeError(
+                "Google Gemini tidak mengembalikan model chat generateContent. "
+                "Periksa apakah project dan API key berasal dari Google AI Studio."
+            )
         return sorted(catalog, key=lambda item: (
             {"free": 0, "paid": 1, "unknown": 2}[item["tier_class"]],
             item["name"].casefold(),
         ))
+    except (ValueError, RuntimeError, AccountTierMismatch, ModelAccessUncertain):
+        raise
     except requests.RequestException as exc:
-        raise RuntimeError(f"Tidak dapat menghubungi Google Gemini: {exc.__class__.__name__}.") from exc
-    except (ValueError, TypeError) as exc:
+        raise ModelAccessUncertain(
+            f"Tidak dapat menghubungi Google Gemini: {exc.__class__.__name__}."
+        ) from exc
+    except (TypeError, AttributeError) as exc:
         raise RuntimeError("Respons Google Gemini ListModels bukan JSON yang valid.") from exc
 
 
 def _probe_gemini_model_access(api_key, model):
-    """Use a one-token generateContent request to confirm this project's actual tier access."""
-    if not isinstance(api_key, str) or not api_key.strip():
+    """Read model metadata without sending a billable generateContent test.
+
+    This verifies that the key can inspect the requested model. It does NOT
+    prove that the project is on Google's Free billing tier or that quota is
+    currently available; those are project-level properties shown in AI Studio.
+    """
+    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
         raise ValueError("API key Gemini tidak valid.")
-    if not isinstance(model, str) or not model.strip():
+    if not isinstance(model, str) or not model.strip() or len(model) > 200:
         raise ValueError("Model Gemini wajib dipilih.")
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model.strip()}:generateContent"
-    payload = {
-        "contents": [{"parts": [{"text": "Reply OK."}]}],
-        "generationConfig": {"maxOutputTokens": 1, "temperature": 0},
-    }
+    if any(ch.isspace() for ch in model):
+        raise ValueError("Model ID Gemini tidak valid.")
+    url = "https://generativelanguage.googleapis.com/v1beta/models/" + quote(model.strip(), safe="")
     try:
-        response = requests.post(
-            url, params={"key": api_key.strip()}, json=payload, timeout=(5, 20)
+        response = requests.get(
+            url,
+            headers={"x-goog-api-key": api_key.strip(), "Accept": "application/json"},
+            timeout=(5, 15),
         )
         if response.status_code == 401:
-            raise RuntimeError("Google Gemini menolak API key (HTTP 401). Periksa API key.")
+            raise ValueError("Google Gemini menolak API key (HTTP 401). Periksa key, masa berlaku, dan API restrictions.")
         if response.status_code == 403:
             raise AccountTierMismatch(
-                "Google Gemini menolak model pada project ini (HTTP 403). "
-                "Periksa kelayakan Free Tier atau aktifkan billing project sebelum memilih Paid."
+                "Google menolak akses metadata model pada project ini (HTTP 403). "
+                "Periksa Gemini API, API restrictions, dan verifikasi project AI Studio."
             )
         if response.status_code == 404:
             raise ModelUnavailable(
-                f"Model Gemini '{model}' tidak tersedia untuk project/API ini (HTTP 404)."
+                f"Model Gemini '{model}' tidak tersedia pada project/API ini (HTTP 404)."
             )
-        if response.status_code == 429:
+        if response.status_code == 429 or response.status_code >= 500:
             raise ModelAccessUncertain(
-                "Tes Gemini mencapai batas kuota/rate limit (HTTP 429). "
-                "Key dan tier belum dapat dipastikan; coba ulang setelah kuota pulih."
-            )
-        if response.status_code >= 500:
-            raise ModelAccessUncertain(
-                f"Google Gemini sedang tidak tersedia (HTTP {response.status_code}); tes akses belum dapat dipastikan."
+                f"Pemeriksaan metadata Gemini sementara tidak tersedia (HTTP {response.status_code}); coba ulang."
             )
         if response.status_code >= 400:
             raise RuntimeError(
-                f"Tes generateContent Gemini gagal (HTTP {response.status_code}). "
-                "Periksa akses project, model, dan billing tier."
+                f"Pemeriksaan metadata Gemini gagal (HTTP {response.status_code}); periksa key dan akses project."
             )
-        result = response.json()
-        if not isinstance(result, dict) or not isinstance(result.get("candidates"), list) or not result["candidates"]:
-            raise RuntimeError("Tes generateContent Gemini tidak mengembalikan kandidat jawaban.")
+        payload = response.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get("name"), str):
+            raise RuntimeError("Google Gemini tidak mengembalikan metadata model yang valid.")
+        resource_model = payload["name"].removeprefix("models/").strip()
+        base_model = str(payload.get("baseModelId") or resource_model).strip()
+        if model.strip() not in {resource_model, base_model}:
+            raise ModelUnavailable(
+                f"Google mengembalikan metadata '{base_model}', bukan model '{model}'."
+            )
+        methods = payload.get("supportedGenerationMethods")
+        if isinstance(methods, list) and "generateContent" not in methods:
+            raise ModelUnavailable(
+                f"Model Gemini '{model}' tidak mendukung generateContent."
+            )
         return True
+    except (ValueError, RuntimeError, AccountTierMismatch, ModelUnavailable, ModelAccessUncertain):
+        raise
     except requests.RequestException as exc:
         raise ModelAccessUncertain(
-            f"Tidak dapat menyelesaikan tes Gemini ({exc.__class__.__name__}); coba ulang."
+            f"Tidak dapat memeriksa metadata Gemini: {exc.__class__.__name__}."
         ) from exc
-    except (ValueError, TypeError) as exc:
-        raise RuntimeError("Respons tes Gemini bukan JSON yang valid.") from exc
+    except (TypeError, AttributeError) as exc:
+        raise RuntimeError("Respons metadata Gemini bukan JSON yang valid.") from exc
 
 
 
@@ -826,18 +881,29 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
         return requested, "user_confirmed: selected explicitly in SIFO."
     if provider_id in {"openai", "deepseek"}:
         return "paid", "provider_pricing: direct API usage is billed per token."
-    if provider_id in {"google", "groq"}:
-        # Google billing tier belongs to the project; Groq tier belongs to the
-        # organization. Neither is exposed by an ordinary inference API key.
+    if provider_id == "google":
+        if requested == "auto":
+            # API keys cannot reveal project billing tier. Auto therefore only
+            # exposes models with a published Free Tier, while clearly retaining
+            # the billing caveat instead of falsely claiming that the project is Free.
+            return "free_unconfirmed", (
+                "free_model_filter: only models with official Free Tier pricing are enabled. "
+                "Google project billing tier cannot be read from an API key; confirm the project is Free in AI Studio."
+            )
+        return requested, "user_confirmed: Google project tier selected explicitly in SIFO."
+    if provider_id == "groq":
+        # Groq billing tier belongs to the organization and is not exposed by an inference API key.
         return "unresolved", (
             "manual_confirmation_required: billing tier cannot be read from this inference API key. "
-            "Choose Free only when the Google project/Groq organization is actually Free; "
-            "choose Paid only when billing is active."
+            "Choose Free only when the Groq organization is actually Free; choose Paid only when billing is active."
         )
     return "free", "safe_default: only provider-confirmed Free models are enabled in Auto."
 
 
 def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
+    if provider_id == "google" and resolved_tier == "free_unconfirmed":
+        # Auto never enables unknown-priced or known-paid Gemini models.
+        return [item for item in catalog if item.get("tier_class") == "free"]
     if provider_id == "requesty":
         if resolved_tier == "free":
             return [item for item in catalog if item.get("tier_class") == "free"]
@@ -938,7 +1004,8 @@ def detect_custom_provider(api_key, provider_hint=""):
             provider = "requesty"
         elif key.startswith("gsk_"):
             provider = "groq"
-        elif key.startswith("AIza"):
+        elif key.startswith(("AQ.", "AIza")):
+            # AI Studio current authorization-key format and legacy standard API keys.
             provider = "google"
         elif key.startswith(("xai-", "xai_")):
             provider = "xai"
@@ -1005,8 +1072,8 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
             "nvidia/nemotron-3-ultra-550b-a55b",
         ),
         "google": (
-            "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite",
-            "gemini-3.1-pro-preview", "gemini-2.5-flash-lite", "gemini-2.5-flash",
+            "gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite",
+            "gemini-3.1-flash-lite",
         ),
         "groq": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
         "openai": ("gpt-4.1-mini", "gpt-4o-mini"),
@@ -1014,26 +1081,32 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
     }.get(provider, ())
     model = next((candidate for candidate in preferred if candidate in models), None)
     if provider == "google":
-        if resolved_tier == "free":
+        if resolved_tier in {"free", "free_unconfirmed"}:
             free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
             free_preferred = (
-                "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite",
-                "gemini-2.5-flash-lite", "gemini-2.5-flash", "gemini-2.5-pro",
+                "gemini-3.8-flash", "gemini-3.6-flash",
+                "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
             )
             model = next((candidate for candidate in free_preferred if candidate in free_ids), None)
+            if not model:
+                raise RuntimeError(
+                    "API key Gemini valid, tetapi katalog project ini tidak memuat model dengan harga Free Tier resmi. "
+                    "Periksa project AI Studio atau pilih Paid hanya bila billing memang aktif."
+                )
         else:
-            paid_only_ids = [
+            paid_ids = [
                 item["id"] for item in allowed_catalog
                 if item.get("tier_class") == "paid"
             ]
             paid_preferred = (
+                "gemini-4-neon", "gemini-4-carbon",
                 "gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools",
             )
-            model = next((candidate for candidate in paid_preferred if candidate in paid_only_ids), None)
+            model = next((candidate for candidate in paid_preferred if candidate in paid_ids), None)
             if not model:
                 raise RuntimeError(
-                    "Project Gemini Paid sudah dipilih, tetapi katalog tidak memuat model yang diketahui Paid-only. "
-                    "Pilih model Paid secara manual setelah memeriksa harga resmi."
+                    "Project Gemini Paid dipilih, tetapi katalog tidak memuat model yang diketahui berbayar. "
+                    "Pilih model dari daftar harga resmi setelah memeriksa billing project."
                 )
     if provider == "groq" and resolved_tier == "paid":
         # Auto-select only when the live catalogue contains an explicit positive price.
@@ -1462,10 +1535,21 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
                     "API key Requesty valid melalui GET /v1/models; model ini termasuk katalog yang disetujui "
                     "untuk organisasi dan access list key tersebut. Biaya ditentukan per model."
                 )
-            elif provider_id in {"google", "groq"}:
+            elif provider_id == "google" and resolved_tier == "free_unconfirmed":
+                message = (
+                    "API key dan metadata model Gemini berhasil diverifikasi tanpa mengirim generateContent. "
+                    "Auto hanya mengizinkan model dengan harga Free Tier resmi; status billing project tidak dapat dibaca dari API key. "
+                    "Pastikan project benar-benar Free di Google AI Studio agar penggunaan tidak dikenai tarif Paid."
+                )
+            elif provider_id == "google":
+                message = (
+                    f"API key dan metadata model Gemini terverifikasi. Account tier {resolved_tier.upper()} "
+                    "dipilih pengguna; status billing project tidak dibaca dari API key."
+                )
+            elif provider_id == "groq":
                 message = (
                     f"API key dan model terjangkau. Account tier {resolved_tier.upper()} dipilih pengguna; "
-                    "provider tidak mengungkap tier billing project/organization lewat API key."
+                    "provider tidak mengungkap tier billing organization lewat API key."
                 )
             else:
                 message = f"API key, endpoint, dan model terverifikasi untuk Account tier {resolved_tier.upper()}."
@@ -1980,15 +2064,7 @@ def discover_provider_models(provider):
             return models or fallback
         if info["type"] == "gemini":
             key = _api_key(provider)
-            response = requests.get(
-                "https://generativelanguage.googleapis.com/v1beta/models",
-                params={"key": key}, timeout=(4, 8),
-            )
-            response.raise_for_status()
-            models = sorted({entry["name"].removeprefix("models/") for entry in response.json().get("models", [])
-                             if isinstance(entry, dict) and isinstance(entry.get("name"), str)
-                             and "generateContent" in entry.get("supportedGenerationMethods", [])})
-            return models or fallback
+            return [item["id"] for item in _gemini_model_catalog(key)] or fallback
     except (requests.RequestException, ValueError, KeyError, TypeError):
         return fallback
     return fallback
@@ -2254,8 +2330,10 @@ def generate_llm(prompt, json_mode=False):
         payload = {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
         if json_mode:
             payload["generationConfig"] = {"response_mime_type": "application/json"}
-        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
-        res = requests.post(url, json=payload, timeout=180)
+        url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+        res = requests.post(
+            url, json=payload, headers={"x-goog-api-key": key}, timeout=180
+        )
         res.raise_for_status()
         parts = res.json()["candidates"][0].get("content", {}).get("parts", [])
         return "".join(p.get("text", "") for p in parts)
@@ -2461,8 +2539,10 @@ def _chat_gemini(model, messages, tools):
             "description": t["function"]["description"],
             "parameters": t["function"]["parameters"],
         } for t in tools]}]
-    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={key}"
-    res = requests.post(url, json=payload, timeout=180)
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    res = requests.post(
+        url, json=payload, headers={"x-goog-api-key": key}, timeout=180
+    )
     res.raise_for_status()
     parts = res.json()["candidates"][0].get("content", {}).get("parts", [])
     content, tool_calls = "", []
