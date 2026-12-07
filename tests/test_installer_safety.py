@@ -77,6 +77,9 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('INSTALL_SELECTION_MODE" != "core"', source)
         self.assertIn('hermes-lan-bridge.service', source)
         self.assertIn('opencode-web.pid', source)
+        self.assertIn('INSTALL_LAN_BRIDGE=0', source)
+        self.assertIn('Pasang/aktifkan LAN Bridge?', source)
+        self.assertIn('INSTALL_LAN_BRIDGE=1', source)
         self.assertIn('personal Hermes', source)
 
     def test_installer_preserves_existing_env_and_virtualenv(self):
