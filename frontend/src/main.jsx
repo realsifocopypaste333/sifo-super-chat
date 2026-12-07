@@ -338,7 +338,16 @@ const I18N_MIXED_PAIRS = [
   ["Rose","Mawar","Rose"],
   ["Amber","Ambar","Amber"],
   ["Language / Bahasa","Bahasa","Language"],
-  ["SIFO full feature workspace","Ruang kerja SIFO dengan fitur lengkap","SIFO full-featured workspace"]
+  ["SIFO full feature workspace","Ruang kerja SIFO dengan fitur lengkap","SIFO full-featured workspace"],
+  ["🇮🇩 Bahasa Indonesia","🇮🇩 Bahasa Indonesia","🇮🇩 Indonesian"],
+  ["🇬🇧 English","🇬🇧 Inggris","🇬🇧 English"],
+  ["Monospace fonts","Font monospace","Monospace fonts"],
+  ["System Monospace","Monospace Sistem","System Monospace"],
+  ["Arial · System","Arial · Sistem","Arial · System"],
+  ["Verdana · System","Verdana · Sistem","Verdana · System"],
+  ["Tahoma · System","Tahoma · Sistem","Tahoma · System"],
+  ["Georgia · System","Georgia · Sistem","Georgia · System"],
+  ["Monospace · System","Monospace · Sistem","Monospace · System"]
 ];
 const I18N_INDONESIAN_MARKERS = /\b(?:dan|dari|di|ke|untuk|dengan|pilih|cari|muat|semua|kategori|umum|penalaran|pemrograman|terpasang|layanan|menunggu|menghubungkan|siap|nama|simpan|suara|contoh|riwayat|kelola|tampilan|buka|tutup|unduh|terlebih|dahulu|hanya|tidak|bisa|gunakan|akan|sudah|belum|pilihan|masukkan|pengaturan|bahasa|ketebalan|jarak|huruf|tinggi|baris|ukuran|dapat|setelah|memerlukan|perlu|harap|aktifkan|termasuk|berkas|folder|kunci|disimpan|dipasang|mengubah|membuka|menutup|bukan|terpisah|jangan|wajib|diizinkan|pribadi|teks|ringkasan|arsip|percakapan|dibacakan|berjalan|menjadi|ditampilkan|berfungsi|memilih|masuk|keluar|aktif|berhasil|gagal|anda|adalah|setiap|bagi|oleh|pada|saat|tanpa|lebih|kecil|besar|berikut|terkait|sebuah|suatu|hasil|perintah|batas|waktu|mulai|hentikan|lanjutkan|jeda|atur|ganti|ubah|perbarui|hapus|lihat|baca|tulis|kustom|khusus|layar|lebar|warna|gelap|terang|nyaman|ringkas|otomatis|manual|judul|mode|gaya|tombol|panel|kolom|menu|halaman|aplikasi|ruang|kerja|mesin|inti|status|selesai|misi|peserta|bekerja|terbaik|sementara|setuju|revisi|ditolak|agar|supaya|jika|ketika|sebelum|hingga|sampai|masing|harus|boleh|mungkin|atau|yang|ini|itu|tersebut|kamu|kami|milik|paling|banyak|beberapa|disediakan|tersedia|dijalankan|dipilih|dipakai|diatur|menggunakan|berisi|dibuat|terbuka|tertutup|berbeda|berikutnya|pertama|utama|lokal|global|seluruh|tertentu|sendiri|bersama|pengguna|data|sistem|akun|profil|satu|dua|delapan|putaran|layak|masih|tetap|muncul|menampilkan|menyembunyikan|mengganti|menambahkan|menyimpan|menghapus|mengaktifkan|menonaktifkan|kecerdasan|kolaboratif|kendali|pusat|perangkat|agen|analis|akar|masalah|perencana|implementasi|insinyur|bukti|verifikasi|spesialis|kinerja|optimasi|arsitek|pengkritik|independen|peninjau|jaminan|kualitas|tersimpan|penerapan|pemasangan)\b/i;
 function buildI18nMaps(){
@@ -374,7 +383,7 @@ function translateDocument(doc,language){
    node.__sifoLastSeen=node.nodeValue;
   }
   const title=doc.querySelector("title");if(title){const original=title.__sifoOriginalText??title.textContent;if(title.__sifoOriginalText===undefined)title.__sifoOriginalText=original;title.textContent=map.get(original)||original;}
-  const attributes=["placeholder","title","aria-label","aria-description","aria-valuetext","aria-roledescription","alt","data-tooltip","data-bs-title","data-original-title","data-title","data-i18n"];
+  const attributes=["placeholder","title","label","aria-label","aria-description","aria-valuetext","aria-roledescription","alt","data-tooltip","data-bs-title","data-original-title","data-title","data-i18n"];
   const selector=attributes.map(attr=>"["+attr+"]").join(",");
   const translateAttribute=(el,attr)=>{
    if(!el.hasAttribute(attr))return;

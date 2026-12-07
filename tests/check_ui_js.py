@@ -183,6 +183,7 @@ font_contract = [
     'data-tooltip',
     'data-bs-title',
     'data-original-title',
+    'label',
     'Language / Bahasa',
     'BAHASA ANTARMUKA / UI LANGUAGE',
     'NEURAL INTERFACE 3D',
@@ -213,6 +214,10 @@ if missing_fonts:
 translation_contract = [
     '["Language / Bahasa","Bahasa","Language"]',
     '["SIFO full feature workspace","Ruang kerja SIFO dengan fitur lengkap","SIFO full-featured workspace"]',
+    '["🇮🇩 Bahasa Indonesia","🇮🇩 Bahasa Indonesia","🇮🇩 Indonesian"]',
+    '["🇬🇧 English","🇬🇧 Inggris","🇬🇧 English"]',
+    '["Monospace fonts","Font monospace","Monospace fonts"]',
+    '["System Monospace","Monospace Sistem","System Monospace"]',
 ]
 missing_translation = [item for item in translation_contract if item not in main_js]
 if missing_translation:
