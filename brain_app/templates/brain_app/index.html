@@ -179,7 +179,7 @@ body.history-hidden #chat-history{display:none!important}
 
 .user .bubble{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
 .meta{color:var(--muted);font-size:10px}.file-tag{display:block;margin-bottom:5px;color:var(--accent);font-size:11px}
-.bubble-actions{display:flex;gap:5px;margin-top:9px;flex-wrap:wrap}.bubble-actions button{min-width:27px;padding:4px 7px;border:1px solid var(--line);border-radius:8px;background:var(--surface-2);font-size:10px;line-height:1.2}.msg-row.ai .bubble-actions button[title*="TTS"]{min-width:25px;padding:3px 6px}
+.bubble-actions{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-top:13px;padding:8px 9px;border:1px solid color-mix(in srgb,var(--line) 88%,var(--accent));border-radius:12px;background:color-mix(in srgb,var(--surface-2) 82%,transparent)}.bubble-action-group{display:flex;align-items:center;gap:6px}.bubble-actions button{display:grid;place-items:center;min-width:31px;height:29px;padding:0 9px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted);font-size:11px;font-weight:700;line-height:1;transition:background .15s,border-color .15s,color .15s}.bubble-actions button:hover{border-color:var(--accent);background:var(--surface-3);color:var(--text)}.bubble-tts-actions button{min-width:30px;padding:0 8px}.bubble-tts-actions button:first-child{color:var(--good)}.bubble-utility-actions{margin-left:auto}.bubble-utility-actions button[title^="Retry"]{color:var(--accent)}.msg-row.user .bubble-actions{justify-content:flex-end}.msg-row.user .bubble-action-group{justify-content:flex-end}@media(max-width:480px){.bubble-actions{gap:8px;padding:7px}.bubble-action-group{gap:5px}.bubble-actions button{min-width:29px;height:28px}}
 .composer-wrap{padding:12px 0 0}.composer{display:flex;align-items:flex-end;gap:9px;padding:10px;border:1px solid var(--line);border-radius:18px;background:var(--surface);box-shadow:var(--shadow)}
 .composer textarea{flex:1;min-width:0;min-height:44px;max-height:160px;padding:10px 7px;border:0;outline:0;background:transparent;color:var(--text);resize:none}
 .send{padding:12px 18px;border:0;border-radius:13px;background:linear-gradient(135deg,var(--accent-2),var(--accent));color:white;font-weight:800}
@@ -1230,18 +1230,18 @@ function addMessage(text,role,fileName){
  if(fileName){const tag=document.createElement('span');tag.className='file-tag';tag.textContent='＋ '+fileName;bubble.append(tag)}
  const c=document.createElement('div');c.className='message-content';if(role==='ai')renderMarkdownArticle(c,text);else c.textContent=String(text??'');bubble.append(c);
  const actions=document.createElement('div');actions.className='bubble-actions';
+ const ttsActions=document.createElement('div');ttsActions.className='bubble-action-group bubble-tts-actions';
+ const utilityActions=document.createElement('div');utilityActions.className='bubble-action-group bubble-utility-actions';
  const copy=document.createElement('button');copy.type='button';copy.textContent=uiLanguage()==='en'?'Copy':'Salin';copy.title=uiLanguage()==='en'?'Copy message':'Salin pesan';copy.onclick=async()=>{try{await navigator.clipboard.writeText(role==='ai'?extractSpeechText(c):String(text??''));status(uiLanguage()==='en'?'Copied.':'Pesan disalin.')}catch(e){status(uiLanguage()==='en'?'Clipboard access failed.':'Gagal mengakses clipboard.')}};
- const paste=document.createElement('button');paste.type='button';paste.textContent=uiLanguage()==='en'?'Paste':'Tempel';paste.title=uiLanguage()==='en'?'Paste into composer':'Tempel ke kolom chat';paste.onclick=async()=>{try{$('msg-input').value=await navigator.clipboard.readText();$('msg-input').focus();$('msg-input').dispatchEvent(new Event('input',{bubbles:true}))}catch(e){$('msg-input').focus();status(uiLanguage()==='en'?'Use Ctrl+V to paste.':'Gunakan Ctrl+V untuk menempelkan teks.')}};
- actions.append(copy,paste);
+ const retry=document.createElement('button');retry.type='button';retry.textContent='↻';retry.title=role==='ai'?'Retry AI answer':'Retry this message';retry.setAttribute('aria-label',retry.title);retry.onclick=()=>role==='ai'?retryLastAnswer():resendMessage(String(text??''));
  if(role==='ai'){
-  const play=document.createElement('button');play.type='button';play.textContent='▶';play.title='Play TTS';play.setAttribute('aria-label','Play TTS');play.onclick=()=>playKaraoke('',c);
+  const play=document.createElement('button');play.type='button';play.textContent='▶';play.title='Start TTS';play.setAttribute('aria-label','Start TTS');play.onclick=()=>playKaraoke('',c);
   const pause=document.createElement('button');pause.type='button';pause.textContent='Ⅱ';pause.title='Pause TTS';pause.setAttribute('aria-label','Pause TTS');pause.onclick=()=>{if(audioNow&&!audioNow.paused)audioNow.pause();else if(audioNow?.paused)audioNow.play().catch(()=>{})};
   const stop=document.createElement('button');stop.type='button';stop.textContent='■';stop.title='Stop TTS';stop.setAttribute('aria-label','Stop TTS');stop.onclick=()=>stopKaraokePlayback();
-  const retry=document.createElement('button');retry.type='button';retry.textContent='↻';retry.title='Retry AI answer';retry.setAttribute('aria-label','Retry AI answer');retry.onclick=()=>retryLastAnswer();
-  actions.append(play,pause,stop,retry);
- }else{
-  const retry=document.createElement('button');retry.type='button';retry.textContent='↻';retry.title='Retry this message';retry.setAttribute('aria-label','Retry this message');retry.onclick=()=>resendMessage(String(text??''));actions.append(retry);
+  ttsActions.append(play,pause,stop);
  }
+ utilityActions.append(copy,retry);
+ if(role==='ai')actions.append(ttsActions,utilityActions);else actions.append(utilityActions);
  bubble.append(actions);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
  row.append(bubble,meta);$('chat-container').append(row);$('chat-container').scrollTop=$('chat-container').scrollHeight;return {row,bubble,content:c};
 }
