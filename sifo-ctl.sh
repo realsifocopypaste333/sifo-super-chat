@@ -321,7 +321,7 @@ cmd_stop_deps() {
 
 cmd_stop_all() {
   banner
-  info "$(m id "Menghentikan SELURUH layanan SIFO dan runtime pendamping..." && m en "Stopping ALL SIFO and companion runtime services...")"
+  info "$(m id "Menghentikan layanan SIFO sesuai profil instalasi..." && m en "Stopping SIFO services according to the installed profile...")"
   local helper="/usr/local/sbin/sifo-system-stop"
   local result=0
   if [ -x "$helper" ]; then
@@ -349,7 +349,13 @@ cmd_stop_all() {
 
   # Stop companion units owned by the current desktop user's systemd session.
   if systemctl --user show-environment >/dev/null 2>&1; then
-    for unit in litellm.service hermes-gateway.service hermes-webui.service; do
+    local core_profile=0
+    if [ -r "$HOME/.config/sifo/install-profile" ] && grep -qx 'core' "$HOME/.config/sifo/install-profile"; then
+      core_profile=1
+    fi
+    local user_units=(litellm.service hermes-gateway.service hermes-webui.service)
+    if [ "$core_profile" -eq 1 ]; then user_units=(litellm.service); fi
+    for unit in "${user_units[@]}"; do
       if systemctl --user cat "$unit" >/dev/null 2>&1; then
         systemctl --user stop "$unit" 2>/dev/null || true
         if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
