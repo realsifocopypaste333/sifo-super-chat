@@ -893,11 +893,10 @@ fi
 
 # Configure the upstream Hermes Webapp on loopback only; keep its browser session token intact.
 ensure_hermes_native_webapp_local() {
-  local app_home="$APP_HOME"
-  [[ -n "$app_home" ]] || app_home="$(getent passwd "$RUN_USER" | cut -d: -f6)"
-  [[ -n "$app_home" ]] || app_home="$HOME"
-  local hermes_home="$HERMES_HOME"
-  [[ -n "$hermes_home" ]] || hermes_home="$app_home/.hermes"
+  local app_home hermes_home
+  app_home="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+  app_home="${app_home:-$HOME}"
+  hermes_home="${HERMES_HOME:-$app_home/.hermes}"
 
   if ! run_as_app_user env HOME="$app_home" HERMES_HOME="$hermes_home" bash -lc 'command -v hermes >/dev/null 2>&1'; then
     info "Hermes CLI belum terpasang; konfigurasi Webapp asli dilewati." "Hermes CLI is not installed; native Webapp configuration is skipped."
