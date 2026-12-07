@@ -456,8 +456,8 @@ body{position:relative}
 /* KARAOKE LIVE WINDOW — single elegant active text row */
 #page-chat .subtitle-panel{
  flex:0 0 auto!important;
- width:min(150%, calc(100vw - 20px))!important;
- max-width:calc(100vw - 20px)!important;
+ width:min(200%, calc(100vw - 24px))!important;
+ max-width:calc(100vw - 24px)!important;
  position:relative!important;left:50%!important;transform:translateX(-50%)!important;
  height:clamp(154px,20vh,208px)!important;
  min-height:150px!important;max-height:30vh!important;
@@ -469,14 +469,14 @@ body{position:relative}
 #page-chat .subtitle-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 5px!important}
 #page-chat .karaoke-display{
  display:block!important;width:100%!important;
- height:50px!important;min-height:50px!important;max-height:50px!important;
- box-sizing:border-box!important;padding:7px 10px!important;margin:0 0 5px!important;
- overflow:hidden!important;white-space:normal!important;
- border-radius:9px!important;text-align:left!important;
- font-size:clamp(16px,1.25vw,20px)!important;line-height:1.35!important;
+ height:clamp(58px,7vh,70px)!important;min-height:58px!important;max-height:70px!important;
+ box-sizing:border-box!important;padding:7px 14px!important;margin:0 0 5px!important;
+ overflow:hidden!important;white-space:nowrap!important;
+ border-radius:9px!important;text-align:center!important;
+ font-size:clamp(20px,2.4vw,34px)!important;line-height:1.15!important;
 }
 #page-chat .karaoke-two-lines{
- display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ display:flex!important;align-items:center!important;justify-content:center!important;
  gap:0!important;width:100%!important;height:100%!important;min-width:0!important;
  overflow:hidden!important;
 }
@@ -484,9 +484,9 @@ body{position:relative}
 #page-chat .karaoke-upcoming-line{display:none!important;}
 #page-chat .karaoke-line{
  display:block!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;max-width:100%!important;
- height:1.35em!important;max-height:1.35em!important;
- overflow:hidden!important;white-space:nowrap!important;text-overflow:ellipsis!important;
- line-height:1.35!important;font-size:inherit!important;transform:none!important;
+ height:1.15em!important;max-height:1.15em!important;
+ overflow:hidden!important;white-space:nowrap!important;text-overflow:clip!important;overflow-wrap:normal!important;word-break:keep-all!important;
+ line-height:1.15!important;font-size:inherit!important;transform:none!important;
 }
 #page-chat .karaoke-context-line,
 #page-chat .karaoke-upcoming-line{text-align:left!important;opacity:.43!important;font-weight:650!important}
@@ -2605,7 +2605,7 @@ function karaokeWordWeights(words){
   measure.style.letterSpacing=computed.letterSpacing;
   document.body.append(measure);
   const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
-  const available=Math.max(48,display.clientWidth-34);
+  const available=Math.max(48,display.clientWidth-36);
   const lines=[];
   let current=[],currentText='';
   for(let i=0;i<tokens.length;i++){
@@ -2638,6 +2638,18 @@ function karaokeWordWeights(words){
    element.append(word);
   });
  }
+ function fitKaraokeLine(line,baseSize){
+  if(!line||!line.isConnected)return;
+  const available=Math.max(0,line.clientWidth);
+  let size=Math.max(10,Number(baseSize)||18);
+  const minimum=Math.max(11,Math.min(16,size*.62));
+  line.style.setProperty('font-size',size.toFixed(2)+'px','important');
+  // Measure the actual row after the active word receives its highlight padding.
+  for(let attempt=0;attempt<40&&line.scrollWidth>available+0.5&&size>minimum;attempt++){
+   size=Math.max(minimum,size-.5);
+   line.style.setProperty('font-size',size.toFixed(2)+'px','important');
+  }
+ }
  function setKaraokeActiveWord(display,activeIndex,progress){
   const previous=display.querySelector('.karaoke-active-word');
   if(previous&&Number(previous.dataset.karaokeIndex)===activeIndex){
@@ -2656,34 +2668,43 @@ function karaokeWordWeights(words){
   }
   display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
   display.dataset.karaokeWordProgress=String(progress);
+  const activeLine=display.querySelector('.karaoke-active-line');
+  if(activeLine)fitKaraokeLine(activeLine,display.__karaokeBaseFontSize);
  }
  function renderKaraokeWindow(display,layout,currentLine,activeIndex,wordProgress=0){
   const wrapper=document.createElement('div');
   wrapper.className='karaoke-two-lines';
   const activeLine=document.createElement('div');
   activeLine.className='karaoke-line karaoke-active-line';
-  const upcomingLine=document.createElement('div');
-  upcomingLine.className='karaoke-line karaoke-context-line karaoke-upcoming-line';
   appendKaraokeLine(activeLine,layout.lines[currentLine]||[],layout);
-  appendKaraokeLine(upcomingLine,layout.lines[currentLine+1]||[],layout);
-  wrapper.append(activeLine,upcomingLine);
+  wrapper.append(activeLine);
   display.replaceChildren(wrapper);
   display.__karaokeLayout=layout;
   display.__karaokeFullTranscript=layout.source;
+  display.__karaokeBaseFontSize=layout.fontSize;
   display.dataset.karaokeText=layout.source;
   display.dataset.karaokeHighlight='1';
   display.dataset.karaokeCurrentLine=String(currentLine);
   display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
   display.dataset.karaokeWordProgress=String(wordProgress);
-  display.setAttribute('aria-label','Dua baris lirik Karaoke TTS: baris aktif dan baris berikutnya');
+  display.setAttribute('aria-label','Satu baris Karaoke TTS aktif');
   setKaraokeActiveWord(display,activeIndex,wordProgress);
  }
  function updateKaraokeWindow(display,layout,activeIndex,wordProgress=0){
   if(activeIndex<0||activeIndex>=layout.tokens.length)return;
   const currentLine=layout.tokenToLine[activeIndex]||0;
+  const displayedLine=Number(display.dataset.karaokeCurrentLine);
+  // Keep the completed row visible until the next row's first word is audibly underway.
+  if(display.dataset.karaokeHighlight==='1'&&
+     display.__karaokeLayout===layout&&
+     Number.isFinite(displayedLine)&&currentLine>displayedLine&&wordProgress<.12){
+   const previousLine=layout.lines[displayedLine]||[];
+   const lastToken=previousLine[previousLine.length-1];
+   if(Number.isInteger(lastToken))setKaraokeActiveWord(display,lastToken,1);
+   return;
+  }
   const alreadyShowing=display.dataset.karaokeHighlight==='1'&&
-   Number(display.dataset.karaokeCurrentLine)===currentLine&&
-   display.__karaokeLayout===layout;
+   displayedLine===currentLine&&display.__karaokeLayout===layout;
   if(!alreadyShowing){
    renderKaraokeWindow(display,layout,currentLine,activeIndex,wordProgress);
   }else{
