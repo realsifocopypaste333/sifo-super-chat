@@ -179,6 +179,41 @@ I18N_PAIRS.push(
   [") dan Ollama. Jika LiteLLM macet, helper akan mengirim SIGKILL setelah batas tunggu. Tindakan ini akan mematikan aplikasi dan semua pengguna akan terputus.",") and Ollama. If LiteLLM is unresponsive, the helper sends SIGKILL after the timeout. This will stop the application and disconnect all users."]
 );
 
+I18N_PAIRS.push(
+  ["Chat baru","New chat"],
+  ["Lebarkan area chat","Expand chat area"],
+  ["Lampirkan file","Attach file"],
+  ["Pesan","Message"],
+  ["Posisi audio","Audio position"],
+  ["Metode","Method"],
+  ["Ambang pemicu","Trigger threshold"],
+  ["Token dihemat","Tokens saved"],
+  ["0 (estimasi)","0 (estimate)"],
+  ["Efisiensi kompresi","Compression efficiency"],
+  ["Pesan lama dipadatkan","Older messages compacted"],
+  ["3 awal · 20 terbaru","3 initial · 20 latest"],
+  ["GPU compressor","Compressor GPU"],
+  ["Detail diagnostik compressor","Compressor diagnostic details"],
+  ["Kode diagnostik","Diagnostic code"],
+  ["Perlakuan data","Data handling"],
+  ["tok (estimasi)","tok (estimated)"],
+  ["♫ Dengarkan","♫ Listen"],
+  ["Posisi","Position"],
+  ["Kecepatan","Speed"],
+  ["Reset posisi","Reset position"],
+  ["Font sistem","System fonts"],
+  ["Tipis 300","Light 300"],
+  ["Sedang 500","Medium 500"],
+  ["Semi-tebal 600","Semi-bold 600"],
+  ["Tebal 700","Bold 700"],
+  ["Ekstra tebal 800","Extra-bold 800"],
+  ["Hitam 900","Black 900"],
+  ["Ollama · Vulkan saja","Ollama · Vulkan only"],
+  ["Navigasi","Navigation"],
+  ["Mesin","Engine"],
+  ["Penyedia","Provider"]
+);
+
 const I18N_MIXED_PAIRS = [
   ["Contoh / Example: qwen3:4b","Contoh: qwen3:4b","Example: qwen3:4b"],
   ["Nama, keluarga, kegunaan / Name, family, use case","Nama, keluarga, dan kegunaan","Name, family, and use case"],
@@ -279,6 +314,29 @@ const I18N_MIXED_PAIRS = [
   ["Model compressor","Kompresor model","Compressor model"],
   ["Ollama Model Center","Pusat Model Ollama","Ollama Model Center"],
   ["AI Provider","Penyedia AI","AI Provider"]
+,
+  ["Ready","Siap","Ready"],
+  ["Structured context compaction","Pemadatan konteks terstruktur","Structured context compaction"],
+  ["AI CONTEXT ENGINE · HERMES","MESIN KONTEKS AI · HERMES","AI CONTEXT ENGINE · HERMES"],
+  ["Knowledge graph","Graf pengetahuan","Knowledge graph"],
+  ["Ollama Library","Pustaka Ollama","Ollama Library"],
+  ["Custom AI Manager","Pengelola Custom AI","Custom AI Manager"],
+  ["Custom AI API Key Manager","Pengelola API Key Custom AI","Custom AI API Key Manager"],
+  ["OpenRouter: Gratis","OpenRouter: Gratis","OpenRouter: Free"],
+  ["OpenRouter: Berbayar","OpenRouter: Berbayar","OpenRouter: Paid"],
+  ["Workspace preferences","Preferensi ruang kerja","Workspace preferences"],
+  ["Personalize SIFO · drag header to move","Personalisasi SIFO · seret header untuk memindahkan","Personalize SIFO · drag header to move"],
+  ["UI Customizer 2.0","Kustomisasi UI 2.0","UI Customizer 2.0"],
+  ["✥ Edit layout","✥ Edit tata letak","✥ Edit layout"],
+  ["Advanced Layout & Visibility","Tata Letak Lanjutan & Visibilitas","Advanced Layout & Visibility"],
+  ["Ultimate AI workspace","Ruang kerja AI Ultimate","Ultimate AI workspace"],
+  ["Chat Workspace","Ruang kerja chat","Chat Workspace"],
+  ["SIFO • FLOSS AI Workspace","SIFO • Ruang Kerja AI FLOSS","SIFO • FLOSS AI Workspace"],
+  ["Violet","Ungu","Violet"],
+  ["Blue","Biru","Blue"],
+  ["Emerald","Zamrud","Emerald"],
+  ["Rose","Mawar","Rose"],
+  ["Amber","Ambar","Amber"]
 ];
 const I18N_INDONESIAN_MARKERS = /\b(?:dan|dari|di|ke|untuk|dengan|pilih|cari|muat|semua|kategori|umum|penalaran|pemrograman|terpasang|layanan|menunggu|menghubungkan|siap|nama|simpan|suara|contoh|riwayat|kelola|tampilan|buka|tutup|unduh|terlebih|dahulu|hanya|tidak|bisa|gunakan|akan|sudah|belum|pilihan|masukkan|pengaturan|bahasa|ketebalan|jarak|huruf|tinggi|baris|ukuran|dapat|setelah|memerlukan|perlu|harap|aktifkan|termasuk|berkas|folder|kunci|disimpan|dipasang|mengubah|membuka|menutup|bukan|terpisah|jangan|wajib|diizinkan|pribadi|teks|ringkasan|arsip|percakapan|dibacakan|berjalan|menjadi|ditampilkan|berfungsi|memilih|masuk|keluar|aktif|berhasil|gagal|anda|adalah|setiap|bagi|oleh|pada|saat|tanpa|lebih|kecil|besar|berikut|terkait|sebuah|suatu|hasil|perintah|batas|waktu|mulai|hentikan|lanjutkan|jeda|atur|ganti|ubah|perbarui|hapus|lihat|baca|tulis|kustom|khusus|layar|lebar|warna|gelap|terang|nyaman|ringkas|otomatis|manual|judul|mode|gaya|tombol|panel|kolom|menu|halaman|aplikasi|ruang|kerja|mesin|inti|status|selesai|misi|peserta|bekerja|terbaik|sementara|setuju|revisi|ditolak|agar|supaya|jika|ketika|sebelum|hingga|sampai|masing|harus|boleh|mungkin|atau|yang|ini|itu|tersebut|kamu|kami|milik|paling|banyak|beberapa|disediakan|tersedia|dijalankan|dipilih|dipakai|diatur|menggunakan|berisi|dibuat|terbuka|tertutup|berbeda|berikutnya|pertama|utama|lokal|global|seluruh|tertentu|sendiri|bersama|pengguna|data|sistem|akun|profil|satu|dua|delapan|putaran|layak|masih|tetap|muncul|menampilkan|menyembunyikan|mengganti|menambahkan|menyimpan|menghapus|mengaktifkan|menonaktifkan|kecerdasan|kolaboratif|kendali|pusat|perangkat|agen|analis|akar|masalah|perencana|implementasi|insinyur|bukti|verifikasi|spesialis|kinerja|optimasi|arsitek|pengkritik|independen|peninjau|jaminan|kualitas|tersimpan|penerapan|pemasangan)\b/i;
 function buildI18nMaps(){
@@ -307,8 +365,8 @@ function translateDocument(doc,language){
    const original=node.__sifoOriginal,key=original.trim();
    if(!key){node.__sifoLastSeen=current;continue;}
    let translated=map.get(key);
-   if(translated===undefined&&language==="en"){const dynamic=key.replace(/(\d+\/\d+)\s+dipilih/g,"$1 selected");if(dynamic!==key)translated=dynamic;}
-   if(translated===undefined&&language!=="en"){const dynamic=key.replace(/(\d+\/\d+)\s+selected/g,"$1 dipilih");if(dynamic!==key)translated=dynamic;}
+   if(translated===undefined&&language==="en"){let dynamic=key.replace(/(\d+\/\d+)\s+dipilih/g,"$1 selected");dynamic=dynamic.replace(/^(\d+)\s+pesan$/i,"$1 messages");if(dynamic!==key)translated=dynamic;}
+   if(translated===undefined&&language!=="en"){let dynamic=key.replace(/(\d+\/\d+)\s+selected/g,"$1 dipilih");dynamic=dynamic.replace(/^(\d+)\s+messages?$/i,"$1 pesan");if(dynamic!==key)translated=dynamic;}
    if(translated!==undefined){const lead=original.match(/^\s*/)?.[0]||"",tail=original.match(/\s*$/)?.[0]||"",next=lead+translated+tail;if(node.nodeValue!==next)node.nodeValue=next;node.__sifoLastTranslated=next;}
    else if(node.__sifoLastTranslated!==undefined){if(node.nodeValue!==original)node.nodeValue=original;node.__sifoLastTranslated=undefined;}
    node.__sifoLastSeen=node.nodeValue;
