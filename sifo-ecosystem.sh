@@ -1006,7 +1006,7 @@ native_webui_prepare_local() {
     say "GAGAL: pengaturan Webapp loopback gagal ditulis ke $HERMES_HOME/config.yaml."
     return 1
   fi
-  printf '%s\\n' "$configure_result" | sed '/^SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=/d'
+  printf '%s\n' "$configure_result" | sed '/^SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=/d'
 
   # Repair only the Webapp session directory and token permissions. Never
   # regenerate, delete, print, or rotate the existing session-token.
@@ -1045,10 +1045,8 @@ native_webui_prepare_local() {
 
   say "OK: konfigurasi Hermes Webapp lokal ditetapkan ke 127.0.0.1:8000; public_url dihapus."
   say "Memeriksa status Webapp dari Gateway yang sedang berjalan:"
-  run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --status' || {
-    say "GAGAL: Gateway belum mengonfirmasi Webapp siap. Periksa status/log Gateway; tidak mengubah kredensial."
-    return 1
-  }
+  run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --status' ||
+    say "INFO: Webapp belum siap menurut status Gateway; perintah hermes webapp berikutnya akan mencoba menyiapkan Gateway."
 }
 cmd_native_webui_diagnose() {
   say "=== HERMES BAWAAN :8000 (RINGKAS) ==="

@@ -126,7 +126,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('systemctl_root restart hermes-gateway.service', ecosystem)
         self.assertIn("hermes gateway restart", ecosystem)
         self.assertIn("hermes webapp --status", ecosystem)
-        self.assertIn("hermes webapp' ", ecosystem)
+        self.assertIn("bash -lc 'hermes webapp'", ecosystem)
         self.assertIn("session-token", ecosystem)
         self.assertIn("Never\n  # regenerate", ecosystem)
 
