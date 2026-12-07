@@ -26,6 +26,83 @@ def catalog_item(model_id, tier, prompt=None, completion=None):
     }
 
 
+class ModelPickerVisibilityTests(SimpleTestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.path_patch = patch.object(
+            providers, "CUSTOM_PROFILES_PATH",
+            str(Path(self.tempdir.name) / "custom_ai_profiles.json"),
+        )
+        self.path_patch.start()
+        self.addCleanup(self.path_patch.stop)
+        self.addCleanup(self.tempdir.cleanup)
+
+    def test_unresolved_api_key_profile_stays_visible_with_disabled_models(self):
+        model = "gemini-3.8-flash"
+        catalog = [catalog_item(model, "free")]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            created = providers.tambah_custom_profile(
+                "Gemini Project", "https://generativelanguage.googleapis.com/v1beta/openai",
+                "AIza-test-project-key", model, account_tier="auto",
+            )
+
+        with patch.object(providers, "ollama_models", return_value=[]):
+            listing = providers.daftar_provider()
+
+        group = next(item for item in listing if item["id"] == "custom_profile_" + created["id"])
+        self.assertEqual(group["verification_status"], "tier_unresolved")
+        self.assertEqual(group["catalog_models"], [model])
+        self.assertEqual(group["models"], [])
+        self.assertFalse(group["can_select"])
+        self.assertNotIn("AIza-test-project-key", repr(group))
+        self.assertNotIn("api_key", group)
+
+    def test_all_key_catalogue_models_are_visible_but_only_current_tier_models_selectable(self):
+        paid_model = "anthropic/claude-sonnet-4.5"
+        catalog = [
+            catalog_item(FREE_MODEL, "free", "0", "0"),
+            catalog_item(paid_model, "paid", "0.000003", "0.000015"),
+        ]
+        with patch.object(providers, "_detect_openrouter_funding_tier", return_value=("free", "test Free key")), \
+             patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            created = providers.tambah_custom_profile(
+                "OpenRouter Free", "https://openrouter.ai/api/v1",
+                "sk-or-v1-test-free-picker", FREE_MODEL, account_tier="auto",
+            )
+
+        with patch.object(providers, "ollama_models", return_value=[]):
+            listing = providers.daftar_provider()
+
+        group = next(item for item in listing if item["id"] == "custom_profile_" + created["id"])
+        self.assertEqual(set(group["catalog_models"]), {FREE_MODEL, paid_model})
+        self.assertEqual(group["models"], [FREE_MODEL])
+        self.assertTrue(group["can_select"])
+        self.assertNotIn("sk-or-v1-test-free-picker", repr(group))
+
+    def test_saved_legacy_model_is_not_dropped_when_catalog_is_not_yet_verified(self):
+        profile = {
+            "id": "legacyprofile123",
+            "label": "Legacy endpoint",
+            "base_url": "https://api.example.com/v1",
+            "api_key": "sk-legacy-secret",
+            "model": "example/model-a",
+            "models": ["example/model-a", "example/model-b"],
+            "provider_id": "custom",
+            "verification_status": "unchecked",
+            "verification_message": "Needs re-check",
+        }
+        with patch.object(providers, "daftar_custom_profiles", return_value=[
+            providers._safe_profile_summary(profile)
+        ]), patch.object(providers, "ollama_models", return_value=[]):
+            listing = providers.daftar_provider()
+
+        group = next(item for item in listing if item["id"] == "custom_profile_legacyprofile123")
+        self.assertEqual(group["catalog_models"], ["example/model-a", "example/model-b"])
+        self.assertEqual(group["models"], [])
+        self.assertFalse(group["can_select"])
+        self.assertNotIn("sk-legacy-secret", repr(group))
+
+
 class CustomAIProfileManagerTests(SimpleTestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
