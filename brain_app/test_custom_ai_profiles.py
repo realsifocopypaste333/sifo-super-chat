@@ -239,6 +239,31 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         )
         self.assertEqual(profile["verification_status"], "valid")
 
+    def test_direct_profile_chat_route_verifies_saved_key_before_sending(self):
+        model = "openrouter/selected-model"
+        profile = {
+            "id": "direct-profile",
+            "label": "Direct OpenRouter",
+            "base_url": "https://openrouter.ai/api/v1",
+            "api_key": "sk-direct-profile-key",
+            "model": model,
+            "models": [model],
+            "verification_status": "unchecked",
+        }
+        data = {"active_id": "", "profiles": [profile]}
+        messages = [{"role": "user", "content": "hello"}]
+        with patch.object(providers, "_read_custom_profiles", return_value=data), \
+             patch.object(providers, "discover_custom_provider_models", return_value=[model]) as discover, \
+             patch.object(providers, "_write_custom_profiles"), \
+             patch.object(providers, "_chat_openai_endpoint", return_value={"content": "ok", "tool_calls": []}) as send:
+            result = providers._chat_custom_profile("direct-profile", model, messages, [])
+        discover.assert_called_once_with("https://openrouter.ai/api/v1", "sk-direct-profile-key")
+        send.assert_called_once_with(
+            "https://openrouter.ai/api/v1", "sk-direct-profile-key", model, messages, []
+        )
+        self.assertEqual(profile["verification_status"], "valid")
+        self.assertEqual(result["content"], "ok")
+
     def test_activation_rejects_a_model_missing_from_the_live_catalog(self):
         model_saved = "old-model"
         model_live = "new-model"
