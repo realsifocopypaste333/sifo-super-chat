@@ -215,10 +215,39 @@ if 'id="lang-select"' in html or "$('lang-select')" in js:
     raise SystemExit("The chat toolbar must not expose a separate speech-language selector")
 if "fd.append('bahasa','auto')" not in js:
     raise SystemExit("Speech recognition must use automatic language detection after removing its toolbar selector")
-for item in ("SIFO is thinking…", "SIFO sedang berpikir…", "Waiting for karaoke…", "translateDynamicText", "I18N_DYNAMIC_PREFIXES"):
-for item in ("Kompresi berhasil", "Compression completed", "Transkripsi selesai.", "Transcription complete.", "models ready", "findings saved"):
-for item in ("Model available", "Model unavailable", "Built-in", "Debate ", "Indonesian"):
-for item in ("Preparing AI Collaborator...", "Collaboration round", "saving findings and evaluating consensus..."):
+for item in (
+    "SIFO is thinking…",
+    "SIFO sedang berpikir…",
+    "Waiting for karaoke…",
+    "translateDynamicText",
+    "I18N_DYNAMIC_PREFIXES",
+):
+    if item not in main_js and item not in js:
+        raise SystemExit("English runtime UI localization missing: " + item)
+for item in (
+    "Kompresi berhasil",
+    "Compression completed",
+    "Transkripsi selesai.",
+    "Transcription complete.",
+    "models ready",
+    "findings saved",
+):
+    if item not in main_js:
+        raise SystemExit("English dynamic compressor/voice status localization missing: " + item)
+for item in (
+    "Model available",
+    "Model unavailable",
+    "Built-in",
+    "Debate ",
+    "Indonesian",
+):
+    if item not in main_js and item not in js:
+        raise SystemExit("Remaining English UI translation contract missing: " + item)
+for item in (
+    "Preparing AI Collaborator...",
+    "Collaboration round",
+    "saving findings and evaluating consensus...",
+):
     if item not in main_js:
         raise SystemExit("AI Collaborator English status coverage missing: " + item)
 for item in (
@@ -232,22 +261,16 @@ for item in (
 ):
     if item not in main_js:
         raise SystemExit("AI Collaborator final status or synthesis translation missing: " + item)
-if "return target+value.slice(source.length)" not in main_js:
-    raise SystemExit("Model-generated synthesis body must remain untranslated after its English wrapper")
-if "translated=target+value.slice(source.length)" not in main_js or "return target+value.slice(source.length)" in main_js:
+if "translated=target+value.slice(source.length)" not in main_js:
     raise SystemExit("Dynamic English prefixes must keep translating the rest of combined status text")
-    if item not in main_js and item not in js:
-        raise SystemExit("Remaining English UI translation contract missing: " + item)
-    if item not in main_js and item not in js:
-        raise SystemExit("English dynamic status localization missing: " + item)
+if "return target+value.slice(source.length)" not in main_js:
+    raise SystemExit("English synthesis wrappers must preserve the model-generated body")
 if "toLocaleString(locale)" not in js:
     raise SystemExit("Token usage numbers must follow the active UI language locale")
 if r"(\d+\/\d+) model siap" not in main_js:
     raise SystemExit("Voice status ratio translation regex must match numeric ratios")
 if r"(\\d+\\/\\d+)" in main_js:
     raise SystemExit("Voice status ratio translation regex contains doubled escapes")
-    if item not in main_js and item not in js:
-        raise SystemExit("English runtime UI localization missing: " + item)
 
 translation_contract = [
     '["Language / Bahasa","Bahasa","Language"]',
