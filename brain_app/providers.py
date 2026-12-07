@@ -460,7 +460,7 @@ def _probe_gemini_model_access(api_key, model):
             url, params={"key": api_key.strip()}, json=payload, timeout=(5, 20)
         )
         if response.status_code == 401:
-            raise ValueError("Google Gemini menolak API key (HTTP 401). Periksa API key.")
+            raise RuntimeError("Google Gemini menolak API key (HTTP 401). Periksa API key.")
         if response.status_code == 403:
             raise AccountTierMismatch(
                 "Google Gemini menolak model pada project ini (HTTP 403). "
@@ -710,17 +710,28 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
     if requested not in {"auto", "free", "paid"}:
         raise ValueError("Account tier harus Auto, Free, atau Paid.")
     if requested in {"free", "paid"}:
-        return requested, "user_selected"
+        return requested, "user_confirmed: selected explicitly in SIFO."
     if provider_id == "openrouter":
         detected, message = _detect_openrouter_funding_tier(api_key)
         if detected:
             return detected, "provider_detected: " + message
+        # A regular inference key cannot expose credit balance. Restrict Auto
+        # to variants guaranteed not to require a credit purchase.
         return "free", "safe_default: " + message
     if provider_id in {"openai", "deepseek"}:
         return "paid", "provider_pricing: direct API usage is billed per token."
-    # Google tier is project-level; Requesty and Groq tier is account/org-level.
-    # Their ordinary inference keys do not expose billing tier, so Auto is Free-safe.
-    return "free", "safe_default: billing tier is not exposed by this provider's inference key."
+    if provider_id in {"google", "groq"}:
+        # A Gemini key identifies a project but not its billing eligibility;
+        # Groq tier is organization-level. A paid account would bill even for
+        # IDs shown in the Free Plan table. Never guess and risk hidden charges.
+        return "unresolved", (
+            "manual_confirmation_required: billing tier cannot be read from an inference API key. "
+            "Choose Free only when the Google project/Groq organization is on its Free plan; "
+            "choose Paid only when billing is active."
+        )
+    # Requesty Free models remain zero-cost on Free and PAYG plans; normal
+    # OpenAI-compatible endpoints without price metadata remain Free-only.
+    return "free", "safe_default: no paid usage unless the user explicitly selects Paid."
 
 
 def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
@@ -861,6 +872,12 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
     resolved_tier, detection = _resolve_profile_account_tier(provider, account_tier, api_key)
     allowed_catalog = _models_allowed_for_tier(provider, full_catalog, resolved_tier)
     models = [item["id"] for item in allowed_catalog]
+    if resolved_tier == "unresolved":
+        raise RuntimeError(
+            f"Tier billing {label} tidak dapat dibaca dari API key biasa. "
+            "Pilih Free hanya jika project/organization benar-benar memakai paket Free, "
+            "atau Paid jika billing sudah aktif."
+        )
     if not models:
         raise RuntimeError(
             f"Tidak ada model yang terbukti cocok untuk Account tier {resolved_tier.upper()} pada {label}. "
@@ -1156,6 +1173,7 @@ def _persist_verified_custom_profile(
     label, base_url, api_key, model, models, provider_id=None,
     account_tier="auto", resolved_tier="free", tier_detection="safe_default",
     full_model_catalog=None, allowed_model_catalog=None,
+    verification_status="valid", verification_message=None,
 ):
     """Persist only after provider, URL, key, model and billing-tier checks pass."""
     label = label.strip() if isinstance(label, str) else ""
@@ -1212,9 +1230,10 @@ def _persist_verified_custom_profile(
             item for item in (allowed_model_catalog or [])
             if isinstance(item, dict) and isinstance(item.get("id"), str)
         ][:1000],
-        "verification_status": "valid",
+        "verification_status": verification_status,
         "verification_message": (
-            f"API key, endpoint and model verified for {resolved_tier.upper()} tier."
+            str(verification_message)[:400] if verification_message
+            else f"API key, endpoint and model verified for {resolved_tier.upper()} tier."
         ),
         "verified_at": _utc_now_iso(),
     })
@@ -1246,15 +1265,20 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
         full_catalog = discover_profile_model_catalog(provider_id, base_url, api_key)
         if provider_id == "requesty":
             verify_requesty_api_key(api_key, full_catalog)
-        if provider_id == "google" and selected_model:
-            _probe_gemini_model_access(api_key, selected_model)
         resolved_tier, detection = _resolve_profile_account_tier(
             provider_id, profile.get("account_tier", "auto"), api_key
         )
         allowed_catalog = _models_allowed_for_tier(provider_id, full_catalog, resolved_tier)
         full_ids = {item["id"] for item in full_catalog}
         allowed_ids = {item["id"] for item in allowed_catalog}
-        if not selected_model:
+        if resolved_tier == "unresolved":
+            status = "tier_unresolved"
+            message = (
+                f"{provider_id.title()} cannot expose billing tier through an inference API key. "
+                "Choose Free only if the project/organization is definitely on its Free plan, "
+                "or choose Paid only if billing is active."
+            )
+        elif not selected_model:
             status, message = "model_missing", "Pilih Model ID untuk profil ini terlebih dahulu."
         elif selected_model not in full_ids:
             status, message = "model_missing", "Model ID tidak ditemukan pada katalog terbaru dari API key dan Base URL ini."
@@ -1265,6 +1289,12 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
                 "Pilih model dari daftar tier ini atau ubah tier hanya jika billing akun memang aktif."
             )
         else:
+            # This small, one-token probe happens only after the user has
+            # explicitly selected a Google billing tier and the model is
+            # confirmed to belong to that tier. It never probes a Paid model
+            # while the profile is in Free or Auto mode.
+            if provider_id == "google":
+                _probe_gemini_model_access(api_key, selected_model)
             status = "valid"
             message = f"API key, endpoint, dan model terverifikasi untuk Account tier {resolved_tier.upper()}."
     except RequestyVerificationUncertain as exc:
@@ -1481,9 +1511,21 @@ def tambah_custom_profile(
     resolved_tier, detection = _resolve_profile_account_tier(provider_id, account_tier, api_key)
     allowed_catalog = _models_allowed_for_tier(provider_id, full_catalog, resolved_tier)
     full_ids = {item["id"] for item in full_catalog}
-    allowed_ids = {item["id"] for item in allowed_catalog}
     if model not in full_ids:
         raise ValueError("Model ID tidak ditemukan pada katalog endpoint dan API key ini.")
+    if resolved_tier == "unresolved":
+        return _persist_verified_custom_profile(
+            label, base_url, api_key, model, [],
+            provider_id=provider_id, account_tier=account_tier,
+            resolved_tier=resolved_tier, tier_detection=detection,
+            full_model_catalog=full_catalog, allowed_model_catalog=[],
+            verification_status="tier_unresolved",
+            verification_message=(
+                f"{provider_id.title()} billing tier cannot be detected from this API key. "
+                "Select Free or Paid explicitly before models are enabled."
+            ),
+        )
+    allowed_ids = {item["id"] for item in allowed_catalog}
     if model not in allowed_ids:
         raise ValueError(
             f"Model '{model}' tidak cocok dengan Account tier {resolved_tier.upper()}. "
