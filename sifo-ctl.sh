@@ -324,11 +324,12 @@ cmd_stop_all() {
   info "$(m id "Menghentikan dan memverifikasi semua systemd SIFO/pendamping yang dikenali..." && m en "Stopping and verifying all recognized SIFO/companion systemd units...")"
   local helper="/usr/local/sbin/sifo-system-stop"
   local result=0
+  local systemd_stopped=0
   if [ -x "$helper" ]; then
     if [ "$(id -u)" -eq 0 ]; then
-      "$helper" || result=1
+      if "$helper"; then systemd_stopped=1; else result=1; fi
     elif command -v sudo >/dev/null 2>&1; then
-      sudo -n "$helper" || { gal "$(m id "Gagal menjalankan helper systemd. Pastikan installer sudah memasang aturan sudoers SIFO." && m en "Could not run the systemd helper. Ensure the installer installed the SIFO sudoers rule.")"; result=1; }
+      if sudo -n "$helper"; then systemd_stopped=1; else gal "$(m id "Gagal menjalankan helper systemd. Pastikan installer sudah memasang aturan sudoers SIFO." && m en "Could not run the systemd helper. Ensure the installer installed the SUDOERS rule.")"; result=1; fi
     else
       gal "$(m id "sudo tidak tersedia; layanan systemd sistem tidak dapat dihentikan." && m en "sudo is unavailable; system systemd services cannot be stopped.")"
       result=1
@@ -341,10 +342,17 @@ cmd_stop_all() {
   # Stop the exact SIFO-managed OpenCode/WebUI helper processes and companion
   # services as well as the system-level units stopped by the root helper.
   if [ -f "$DIR/sifo-ecosystem.sh" ]; then
-    bash "$DIR/sifo-ecosystem.sh" stop || {
-      gal "$(m id "Sebagian proses pendamping gagal dihentikan melalui manager ekosistem." && m en "Some companion processes could not be stopped by the ecosystem manager.")"
-      result=1
-    }
+    if [ "$systemd_stopped" -eq 1 ]; then
+      SIFO_SYSTEMD_ALREADY_STOPPED=1 bash "$DIR/sifo-ecosystem.sh" stop || {
+        gal "$(m id "Sebagian proses pendamping non-systemd gagal dihentikan melalui manager ekosistem." && m en "Some non-systemd companion processes could not be stopped by the ecosystem manager.")"
+        result=1
+      }
+    else
+      bash "$DIR/sifo-ecosystem.sh" stop || {
+        gal "$(m id "Sebagian proses pendamping gagal dihentikan melalui manager ekosistem." && m en "Some companion processes could not be stopped by the ecosystem manager.")"
+        result=1
+      }
+    fi
   fi
 
   # The root helper checks every allowlisted system and desktop-user unit,
