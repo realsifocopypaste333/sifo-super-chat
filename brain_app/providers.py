@@ -1238,8 +1238,40 @@ def _safe_profile_summary(profile):
         provider_id = profile["provider_id"]
         provider_label = _CUSTOM_PROVIDER_ENDPOINTS[provider_id][0]
     raw_models = profile.get("models", [])
-    models = raw_models if isinstance(raw_models, list) else []
-    models = [item for item in models if isinstance(item, str) and item.strip()]
+    models = list(dict.fromkeys(
+        item.strip() for item in raw_models
+        if isinstance(item, str) and item.strip()
+    )) if isinstance(raw_models, list) else []
+
+    # Return model IDs and public pricing metadata, never API-key material.
+    full_model_catalog = []
+    catalog_models = []
+    raw_catalog = profile.get("full_model_catalog", [])
+    if isinstance(raw_catalog, list):
+        for item in raw_catalog:
+            if not isinstance(item, dict):
+                continue
+            model_id = item.get("id")
+            if not isinstance(model_id, str) or not model_id.strip():
+                continue
+            model_id = model_id.strip()
+            if model_id not in catalog_models:
+                catalog_models.append(model_id)
+            full_model_catalog.append({
+                key: item.get(key)
+                for key in (
+                    "id", "name", "tier_class", "source", "prompt_price",
+                    "completion_price", "context_length", "api",
+                )
+                if item.get(key) is not None
+            })
+    for model_id in models + ([profile.get("model")] if isinstance(profile.get("model"), str) else []):
+        if model_id and model_id not in catalog_models:
+            catalog_models.append(model_id)
+
+    allowed_catalog = profile.get("allowed_model_catalog", [])
+    if not isinstance(allowed_catalog, list):
+        allowed_catalog = []
     return {
         "id": profile.get("id", ""),
         "label": str(profile.get("label") or "Custom AI")[:80],
@@ -1248,15 +1280,18 @@ def _safe_profile_summary(profile):
         "base_url": profile.get("base_url", ""),
         "model": profile.get("model", ""),
         "models": models,
+        "catalog_models": catalog_models,
         "model_total": len(models),
+        "catalog_model_total": len(catalog_models),
         "key_ada": bool(profile.get("api_key")),
         "verification_status": profile.get("verification_status", "unchecked"),
-        "verification_message": profile.get("verification_message", ""),
+        "verification_message": str(profile.get("verification_message", ""))[:400],
         "verified_at": profile.get("verified_at", ""),
         "account_tier": profile.get("account_tier", "auto"),
-        "resolved_tier": profile.get("resolved_tier", "free"),
+        "resolved_tier": profile.get("resolved_tier", "unresolved"),
         "tier_detection": profile.get("tier_detection", "safe_default"),
-        "model_catalog": profile.get("allowed_model_catalog", []),
+        "model_catalog": allowed_catalog,
+        "full_model_catalog": full_model_catalog,
         "active": False,
         "source": profile.get("source", "manual"),
     }
@@ -1922,7 +1957,7 @@ def discover_provider_models(provider):
 
 
 def daftar_provider():
-    """Return local models and independently tier-filtered saved API profiles."""
+    """Return every saved API profile; expose verified models as selectable and all others as disabled catalogue entries."""
     providers = [
         {
             "id": "ollama", "label": PROVIDERS["ollama"]["label"],
@@ -1937,49 +1972,71 @@ def daftar_provider():
         },
     ]
     profiles = daftar_custom_profiles()
+    selectable_statuses = {"valid", "tier_mismatch", "model_missing"}
     for profile in profiles:
         profile_id = str(profile.get("id") or "")
-        verified_tier_catalog = profile.get("model_catalog") or []
-        tier_verified = (
-            profile.get("verification_status") in {"valid", "tier_mismatch"}
-            and isinstance(verified_tier_catalog, list)
-            and bool(verified_tier_catalog)
-        )
-        models = profile.get("models") or [] if tier_verified else []
-        if not profile_id or not models:
+        if not profile_id:
             continue
+
+        status = str(profile.get("verification_status") or "unchecked")
+        resolved_tier = str(profile.get("resolved_tier") or "unresolved")
+        key_available = bool(profile.get("key_ada"))
+        allowed_catalog = profile.get("model_catalog") or []
+        allowed_ids = list(dict.fromkeys(
+            item.get("id") for item in allowed_catalog
+            if isinstance(item, dict) and isinstance(item.get("id"), str) and item.get("id").strip()
+        )) if isinstance(allowed_catalog, list) else []
+        saved_models = profile.get("models") or []
+        if not isinstance(saved_models, list):
+            saved_models = []
+
+        # Do not drop a key profile from the model menu because its tier or
+        # verification is unresolved. Only its selectable list is restricted.
+        can_select = (
+            key_available
+            and status in selectable_statuses
+            and resolved_tier in {"free", "paid"}
+            and bool(allowed_ids)
+        )
+        selectable_models = (
+            [model for model in saved_models if isinstance(model, str) and model in allowed_ids]
+            if can_select else []
+        )
+        if can_select and not selectable_models:
+            selectable_models = allowed_ids
+
+        catalog_models = profile.get("catalog_models") or []
+        if not isinstance(catalog_models, list):
+            catalog_models = []
+        catalog_models = list(dict.fromkeys(
+            [model for model in catalog_models if isinstance(model, str) and model.strip()]
+            + [model for model in saved_models if isinstance(model, str) and model.strip()]
+            + ([profile.get("model")] if isinstance(profile.get("model"), str) and profile.get("model").strip() else [])
+        ))
         provider_label = profile.get("provider_label") or "Custom Endpoint"
         profile_label = str(profile.get("label") or "API Profile")[:80]
         providers.append({
             "id": f"custom_profile_{profile_id}",
-            "profile_id": profile_id, "label": profile_label,
+            "profile_id": profile_id,
+            "label": profile_label,
             "provider_label": provider_label,
             "provider_id": profile.get("provider_id") or "custom",
             "group": f"{provider_label} · {profile_label}",
             "type": "openai-compatible",
-            "key_ada": bool(profile.get("key_ada")),
-            "verification_status": profile.get("verification_status", "unchecked"),
-            "models": models,
-            "model_catalog": profile.get("model_catalog", []),
+            "key_ada": key_available,
+            "verification_status": status,
+            "verification_message": profile.get("verification_message", ""),
+            "models": selectable_models,
+            "catalog_models": catalog_models,
+            "model_catalog": allowed_catalog if isinstance(allowed_catalog, list) else [],
+            "full_model_catalog": profile.get("full_model_catalog", []),
+            "can_select": bool(selectable_models),
             "account_tier": profile.get("account_tier", "auto"),
-            "resolved_tier": profile.get("resolved_tier", "free"),
+            "resolved_tier": resolved_tier,
             "tier_detection": profile.get("tier_detection", ""),
             "base_url": profile.get("base_url", ""),
         })
-    if not profiles:
-        custom = status_custom_provider()
-        if custom.get("base_url") and custom.get("key_ada"):
-            provider_id, provider_label = _custom_provider_identity(custom["base_url"])
-            providers.append({
-                "id": "custom_openai", "label": custom["label"],
-                "provider_label": provider_label, "provider_id": provider_id,
-                "group": f"{provider_label} · {custom['label']}",
-                "type": "openai-compatible", "key_ada": custom["key_ada"],
-                "verification_status": "unchecked",
-                "models": custom.get("models") or ([custom["model"]] if custom.get("model") else []),
-            })
     return providers
-
 
 def _active_custom_profile_for_model(model):
     """Resolve the active Custom AI model to its own verified URL and API key."""
