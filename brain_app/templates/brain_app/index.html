@@ -748,10 +748,10 @@ body{position:relative}
  <div class="field"><label for="custom-provider-key">API key <span class="muted">(opsional untuk server lokal)</span></label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan untuk mempertahankan key tersimpan"><small class="muted">Key disimpan di server dalam file .env dengan izin 0600 dan tidak dikirim kembali ke browser.</small></div>
  <div class="actions" style="align-items:center;flex-wrap:wrap">
   <button class="btn" id="custom-provider-discover" type="button">↻ Deteksi daftar model</button>
-  <select class="select" id="openrouter-model-filter" aria-label="Filter katalog OpenRouter"><option value="free">OpenRouter: Gratis</option><option value="all">OpenRouter: Semua model</option><option value="paid">OpenRouter: Berbayar</option></select>
+  <select class="select" id="openrouter-model-filter" aria-label="Filter katalog OpenRouter"><option value="free">OpenRouter: Free tier</option><option value="paid">OpenRouter: Paid models</option><option value="zero">Zero token price (credits may be required)</option><option value="all">OpenRouter: All models</option></select>
   <select class="select" id="custom-provider-model-list" aria-label="Pilih model hasil deteksi" style="min-width:min(100%,340px)"><option value="">Model hasil deteksi akan tampil di sini</option></select>
  </div>
- <div id="openrouter-model-summary" class="muted" role="status" aria-live="polite">Untuk OpenRouter, deteksi akan mengambil katalog lengkap dan menandai model gratis berdasarkan data harga API.</div>
+ <div id="openrouter-model-summary" class="muted" role="status" aria-live="polite">OpenRouter discovery uses live model pricing. Only the documented :free variants are guaranteed to be free without purchased credits; $0-priced non-free models are shown separately because account credits may still be required.</div>
  <div id="openrouter-model-details" class="muted" style="font-size:12px;line-height:1.5"></div>
  <div class="actions"><button class="btn primary" id="custom-provider-save" type="button">Simpan Model Custom</button><button class="btn" id="custom-provider-profile-add" type="button">＋ Simpan sebagai profil API key</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button></div>
  </div>
@@ -1600,14 +1600,14 @@ function renderOpenRouterCatalogue(){
  const filter=$('openrouter-model-filter')?.value||'free';
  const list=$('custom-provider-model-list');
  if(!list)return;
- const shown=openRouterCatalogue.filter(m=>filter==='all'||(filter==='free'?m.free:!m.free));
+ const shown=openRouterCatalogue.filter(m=>filter==='all'||(filter==='free'?m.price_class==='free':filter==='paid'?m.price_class==='paid':m.price_class==='zero_price_credit_may_be_required'));
  list.replaceChildren(new Option('Pilih model '+shown.length+' / '+openRouterCatalogue.length+'…',''));
  shown.forEach(m=>{
-  const price=m.free?'GRATIS':'BERBAYAR';
+  const price=m.price_class==='free'?'FREE':m.price_class==='paid'?'PAID':m.price_class==='zero_price_credit_may_be_required'?'$0 · CREDITS MAY BE REQUIRED':'PRICE UNKNOWN';
   const context=m.context_length?(' · '+Number(m.context_length).toLocaleString()+' ctx'):'';
   list.add(new Option('['+price+'] '+m.name+' · '+m.id+context,m.id));
  });
- $('openrouter-model-summary').textContent='OpenRouter: '+openRouterCatalogue.length+' model ditemukan · '+openRouterCatalogue.filter(m=>m.free).length+' gratis · '+openRouterCatalogue.filter(m=>!m.free).length+' berbayar. Filter: '+(filter==='free'?'Gratis':filter==='paid'?'Berbayar':'Semua model')+'.';
+ $('openrouter-model-summary').textContent='OpenRouter: '+openRouterCatalogue.length+' models · '+openRouterCatalogue.filter(m=>m.price_class==='free').length+' guaranteed free variants · '+openRouterCatalogue.filter(m=>m.price_class==='paid').length+' priced models · '+openRouterCatalogue.filter(m=>m.price_class==='zero_price_credit_may_be_required').length+' zero-priced (credits may be required) · '+openRouterCatalogue.filter(m=>m.price_class==='unknown').length+' unknown pricing. Filter: '+filter+'.';
  $('openrouter-model-details').textContent='';
 }
 $('openrouter-model-filter')?.addEventListener('change',renderOpenRouterCatalogue);
@@ -1642,9 +1642,9 @@ $('custom-provider-model-list').onchange=e=>{
  $('custom-provider-model').value=e.target.value;
  const selected=openRouterCatalogue.find(m=>m.id===e.target.value);
  if(selected){
-  const price=selected.free?'GRATIS':'BERBAYAR';
+  const price=selected.price_class==='free'?'FREE TIER':selected.price_class==='paid'?'PAID':selected.price_class==='zero_price_credit_may_be_required'?'ZERO TOKEN PRICE · CREDITS MAY STILL BE REQUIRED':'UNKNOWN PRICING';
   const context=selected.context_length?(' · Context: '+Number(selected.context_length).toLocaleString()):'';
-  const cost=selected.free?' · Harga input/output: $0':(' · Harga input: '+(selected.prompt_price??'n/a')+' · output: '+(selected.completion_price??'n/a'));
+  const cost=' · Input price: '+(selected.prompt_price??'n/a')+' · output price: '+(selected.completion_price??'n/a');
   $('openrouter-model-details').textContent=price+context+cost+(selected.description?' · '+selected.description:'');
  }
 };
