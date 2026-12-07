@@ -1478,13 +1478,26 @@ def _chat_openai(provider, model, messages, tools):
 
 
 def _chat_custom_profile(profile_id, model, messages, tools):
-    profiles = _read_custom_profiles().get("profiles", [])
-    profile = next((item for item in profiles if item.get("id") == profile_id), None)
+    data = _read_custom_profiles()
+    profile = next((
+        item for item in data.get("profiles", [])
+        if isinstance(item, dict) and item.get("id") == profile_id
+    ), None)
     if not profile or not profile.get("base_url") or not profile.get("api_key"):
         raise RuntimeError("Profil Custom AI tidak ditemukan atau kredensialnya belum lengkap.")
-    available = profile.get("models") or [profile.get("model", "")]
+    available = profile.get("models") if isinstance(profile.get("models"), list) else []
+    if profile.get("verification_status") != "valid" or profile.get("model") != model or model not in available:
+        verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
+        refreshed = _read_custom_profiles()
+        profile = next((
+            item for item in refreshed.get("profiles", [])
+            if isinstance(item, dict) and item.get("id") == profile_id
+        ), None)
+        if profile is None:
+            raise RuntimeError("Profil Custom AI tidak ditemukan setelah verifikasi.")
+    available = profile.get("models") if isinstance(profile.get("models"), list) else []
     if model not in available:
-        raise RuntimeError("Model tidak terdaftar pada profil Custom AI yang dipilih.")
+        raise RuntimeError("Model tidak terdaftar pada katalog API key profil Custom AI yang dipilih.")
     return _chat_openai_endpoint(
         profile["base_url"], profile["api_key"], model, messages, tools
     )
