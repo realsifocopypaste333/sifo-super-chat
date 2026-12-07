@@ -63,6 +63,8 @@ trusted proxy overwrites `X-Forwarded-Proto` with `https`; add the public HTTPS
 origin to `DJANGO_CSRF_TRUSTED_ORIGINS`. See `docs/nginx-https-example.conf`.
 Do not expose port 7779 directly to the public internet.
 
+The optional companion ecosystem can add other listeners. The native Hermes Webapp is intended for loopback `127.0.0.1:8000`; the modified Hermes WebUI is intended for loopback `127.0.0.1:8787`. The optional `hermes-lan-bridge.service` forwards TCP `0.0.0.0:8888` to the modified WebUI on `127.0.0.1:8787`, so it exposes that WebUI to the LAN and must only be enabled after its authentication is configured and the host firewall limits access to a trusted LAN/VPN. OpenCode Web is launched on `0.0.0.0:49374`; verify the authentication mechanism for the installed OpenCode version in `~/.local/state/sifo/opencode-web.log` before enabling network access, and restrict the port with a firewall. Do not expose either companion port directly to the public internet.
+
 ## Required operational safeguards
 
 1. Keep `.env` private with mode 0600 and use a persistent high-entropy
