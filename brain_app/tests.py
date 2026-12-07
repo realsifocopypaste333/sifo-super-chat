@@ -14,6 +14,7 @@ from django.urls import reverse
 from brain_app.skills import perintah_izinkan
 from brain_app.orchestrator import ensure_repo, atomic_write, commit_repo, create_sqlite_snapshot, run_git
 from brain_app import media as media_engine
+from brain_app import providers as provider_engine
 
 
 
@@ -690,3 +691,57 @@ class GitSqliteOrchestratorTests(SimpleTestCase):
                 self.assertEqual(snapshot.execute("PRAGMA integrity_check").fetchone()[0], "ok")
                 snapshot.close()
             db.close()
+
+
+
+class OpenRouterPricingClassificationTests(SimpleTestCase):
+    @patch("brain_app.providers.requests.get")
+    def test_only_free_variant_is_guaranteed_free(self, mock_get):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {"data": [
+            {"id": "vendor/model-free:free", "name": "Free variant",
+             "pricing": {"prompt": "0", "completion": "0"}},
+            {"id": "vendor/model-zero", "name": "Zero token price",
+             "pricing": {"prompt": "0", "completion": "0"}},
+            {"id": "vendor/model-paid", "name": "Paid",
+             "pricing": {"prompt": "0.000001", "completion": "0.000002"}},
+        ]}
+        mock_get.return_value = response
+
+        models = provider_engine.discover_openrouter_models("sk-or-test")
+        by_id = {item["id"]: item for item in models}
+
+        self.assertTrue(by_id["vendor/model-free:free"]["free"])
+        self.assertEqual(by_id["vendor/model-free:free"]["price_class"], "free")
+        self.assertFalse(by_id["vendor/model-zero"]["free"])
+        self.assertEqual(
+            by_id["vendor/model-zero"]["price_class"],
+            "zero_price_credit_may_be_required",
+        )
+        self.assertEqual(by_id["vendor/model-paid"]["price_class"], "paid")
+
+    @patch("brain_app.providers.simpan_konfig")
+    @patch("brain_app.providers.aktifkan_custom_profile")
+    @patch("brain_app.providers._persist_verified_custom_profile")
+    @patch("brain_app.providers.discover_openrouter_models")
+    @patch("brain_app.providers.detect_custom_provider")
+    def test_openrouter_auto_connect_never_defaults_to_paid_model(
+        self, mock_detect, mock_discover, mock_persist, mock_activate, mock_save
+    ):
+        mock_detect.return_value = (
+            "openrouter", "OpenRouter", "https://openrouter.ai/api/v1"
+        )
+        mock_discover.return_value = [
+            {"id": "vendor/model-paid", "price_class": "paid"},
+            {"id": "vendor/model-free:free", "price_class": "free"},
+        ]
+        mock_persist.return_value = {"id": "profile123"}
+
+        result = provider_engine.auto_configure_custom_provider(
+            "sk-or-test", "openrouter"
+        )
+
+        self.assertEqual(result["model"], "vendor/model-free:free")
+        mock_persist.assert_called_once()
+        self.assertEqual(mock_persist.call_args.args[3], "vendor/model-free:free")
