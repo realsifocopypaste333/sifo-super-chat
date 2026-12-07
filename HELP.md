@@ -96,6 +96,12 @@ The page lists installed skills and lets staff run a selected skill with input. 
 
 Python skills and `CLI_MODE=open` execute with the operating-system permissions of the SIFO service account; they are not a sandbox. Keep the terminal restricted and only run trusted skill definitions.
 
+### OpenCode Agent Skills
+
+SIFO also discovers OpenCode-compatible `SKILL.md` files for regular chat and AI Collaborator. Supported locations include project `.opencode/skills/<id>/SKILL.md`, `.claude/skills/<id>/SKILL.md`, `.agents/skills/<id>/SKILL.md`, and their global equivalents under the user's home directory. Root-level `<id>.md` files, configured local skill roots, and public HTTP(S) skill catalogues declared in `opencode.json[c]` are also supported. Skill IDs are path-derived and case-sensitive; `name` is only the display label. Relevant skills are loaded on demand, and supporting reference files can be read by the agent. Write `@skill-id` in the latest message to explicitly request a hidden skill or satisfy a configured `ask` rule. OpenCode `deny` rules are respected.
+
+The integration treats skill files as task instructions and reference text. It does not execute scripts bundled with a skill or grant arbitrary shell/Python access. This is separate from the legacy SIFO JSON skill runner described above.
+
 ## 7. Knowledge & Files
 
 - Use **Unggah berkas** to select a file.
@@ -357,6 +363,12 @@ Transkrip ditulis ke SQLite setelah setiap jawaban model, bukan hanya di akhir s
 ## 6. Agent Skills
 
 Gunakan Agent Skills untuk menjelajah dan menjalankan skill. Skill dapat berupa perintah shell, kode Python, prompt, atau pipeline sesuai konfigurasi. Jalankan hanya skill yang sumber dan dampaknya dipahami. Skill yang menjalankan shell/Python dapat memengaruhi sistem sesuai hak proses server.
+
+### OpenCode Agent Skills
+
+SIFO juga menemukan file `SKILL.md` yang kompatibel dengan OpenCode untuk chat biasa dan AI Collaborator. Lokasinya mencakup `.opencode/skills/<id>/SKILL.md`, `.claude/skills/<id>/SKILL.md`, `.agents/skills/<id>/SKILL.md`, dan lokasi global yang sesuai di home pengguna. File datar `<id>.md`, folder skill tambahan, serta katalog skill HTTP(S) dari `opencode.json[c]` juga didukung. ID berasal dari path dan peka huruf besar/kecil; `name` hanya nama tampilan. Skill yang relevan dimuat sesuai kebutuhan; referensi pendukung dapat dibaca oleh agen. Tulis `@skill-id` pada pesan terbaru untuk meminta skill tersembunyi atau memenuhi aturan `ask`. Aturan `deny` OpenCode tetap dihormati.
+
+Integrasi ini memperlakukan isi skill sebagai instruksi tugas dan referensi teks. Script yang disertakan dalam skill tidak dieksekusi dan integrasi ini tidak memberikan akses shell/Python arbitrer. Fitur ini terpisah dari runner skill JSON SIFO lama di atas.
 
 ## 7. Knowledge & Files
 

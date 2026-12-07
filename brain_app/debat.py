@@ -10,6 +10,7 @@ import uuid
 
 from .providers import chat_llm, PROVIDERS, daftar_custom_profiles
 from .services import get_db, simpan_markdown_ke_repo, belajar_dari_interaksi, commit_sqlite_dan_mindmap_ke_git, tool_cari_lokal
+from . import opencode_skills as agent_skills
 
 DEBAT = {}
 DEBAT_LOCK = threading.RLock()
@@ -486,6 +487,59 @@ def _arsipkan(debat_id, status):
     commit_sqlite_dan_mindmap_ke_git(f"Arsip debat {debat_id}")
 
 
+def _chat_agent_with_skills(messages, participant, explicit_skill_ids=None):
+    """Run a collaborator turn and resolve OpenCode skill calls on demand."""
+    agent_messages = copy.deepcopy(messages)
+    skills_used = []
+    last_response = {}
+    skill_tool_names = {item["function"]["name"] for item in agent_skills.TOOL_SCHEMAS}
+
+    for round_index in range(agent_skills.MAX_SKILL_TOOL_ROUNDS):
+        last_response = chat_llm(
+            agent_messages,
+            tools=agent_skills.TOOL_SCHEMAS,
+            otak=_pesan_otak(participant),
+        ) or {}
+        tool_calls = last_response.get("tool_calls") or []
+        if not tool_calls:
+            return last_response, skills_used
+
+        agent_messages.append({
+            "role": "assistant",
+            "content": last_response.get("content") or "",
+            "tool_calls": tool_calls,
+        })
+        for call_index, tool_call in enumerate(tool_calls):
+            if not isinstance(tool_call, dict):
+                continue
+            tool_name = str(tool_call.get("name") or "")
+            arguments = tool_call.get("arguments") or {}
+            if not isinstance(arguments, dict):
+                arguments = {}
+            if tool_name not in skill_tool_names:
+                result = "Unknown OpenCode skill tool."
+            else:
+                result = agent_skills.tool_dispatch(tool_name, arguments, explicit_skill_ids)
+            if tool_name == "load_opencode_skill" and str(result).startswith("[OPENCODE SKILL LOADED:"):
+                skill_id = str(arguments.get("skill_id") or "").strip()
+                if skill_id and skill_id not in skills_used:
+                    skills_used.append(skill_id)
+            agent_messages.append({
+                "role": "tool",
+                "tool_call_id": tool_call.get("id") or f"opencode-skill-{round_index}-{call_index}",
+                "name": tool_name,
+                "content": str(result),
+            })
+
+    return {
+        "content": (
+            str(last_response.get("content") or "").strip()
+            or "OpenCode skill loading reached its safe tool-call limit. Continue with the skill content already loaded."
+        ),
+        "tool_calls": [],
+    }, skills_used
+
+
 def _jalankan(debat_id):
     with DEBAT_LOCK:
         initial = copy.deepcopy(DEBAT[debat_id])
@@ -506,6 +560,7 @@ def _jalankan(debat_id):
     }
     active_participants = list(peserta)
     eliminated = []
+    explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", topik))
     try:
         local_knowledge = tool_cari_lokal(topik)
     except Exception:
@@ -533,6 +588,7 @@ def _jalankan(debat_id):
             "yang dapat diverifikasi. Sertakan asumsi yang masih perlu dikonfirmasi."
         )},
     ]
+    pesan[0]["content"] += "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids)
     round_no = 0
     final_status = "selesai"
     consensus_reached = False
@@ -577,7 +633,9 @@ def _jalankan(debat_id):
                     "akhiri VOTE: DISAGREE. Gunakan bukti dan langkah uji yang dapat dilakukan."
                 )})
                 try:
-                    response = chat_llm(prompt_messages, otak=_pesan_otak(participant))
+                    response, skills_used = _chat_agent_with_skills(
+                        prompt_messages, participant, explicit_skill_ids
+                    )
                     answer = str((response or {}).get("content") or (response or {}).get("response") or "").strip()
                     if not answer:
                         raise RuntimeError("Model mengembalikan jawaban kosong.")
@@ -585,6 +643,7 @@ def _jalankan(debat_id):
                     _tambah_transkrip(debat_id, {
                         "nama": nama, "provider_model": participant, "ronde": round_no,
                         "teks": answer, "status": "ok", "vote": vote, "role": agent_role,
+                        "skills_used": skills_used,
                     })
                     pesan.append({"role": "assistant", "content": f"[{nama}, putaran {round_no}, vote {vote}]: {answer}"})
                     round_success += 1
@@ -695,6 +754,7 @@ def _jalankan(debat_id):
                     + "\n\nBuat kesimpulan profesional. Jika belum bulat, nyatakan sebagai rekomendasi terbaik sementara."
                 )},
             ]
+            synthesis_prompt[0]["content"] += "\n\n" + agent_skills.prompt_skill_catalog()
             synthesis = ""
             tried = set()
             for item in reversed(successful):
@@ -703,7 +763,9 @@ def _jalankan(debat_id):
                     continue
                 tried.add(participant)
                 try:
-                    result = chat_llm(synthesis_prompt, otak=_pesan_otak(participant))
+                    result, _moderator_skills_used = _chat_agent_with_skills(
+                        synthesis_prompt, participant, explicit_skill_ids
+                    )
                     synthesis = str((result or {}).get("content") or "").strip()
                     if synthesis:
                         break

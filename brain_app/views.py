@@ -28,6 +28,7 @@ from .services import (
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, set_custom_profile_tier, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
 from . import skills as skill_engine
+from . import opencode_skills as opencode_skill_engine
 from . import media as media_engine
 from . import debat as debat_engine
 from . import ollama_manager
@@ -533,6 +534,7 @@ def api_set_model(request):
 def api_skill(request):
     return JsonResponse({
         "skills": skill_engine.daftar_skill(),
+        "opencode_skills": opencode_skill_engine.daftar_opencode_skills(include_hidden=True),
         "tipe": list(skill_engine.SKILL_TYPES),
         "cli_mode": skill_engine.CLI_MODE,
     })

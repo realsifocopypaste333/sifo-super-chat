@@ -26,6 +26,7 @@ from django.conf import settings
 from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_ollama_cancelled, OllamaRequestCancelled, force_ollama_vulkan, provider_uses_local_ollama, ollama_model_target, _ollama_post_json
 from .prompt_compressor import compress_chat_messages
 from . import ollama_manager
+from . import opencode_skills as agent_skills
 from .orchestrator import (OrchestrationError, ensure_repo, run_git, commit_repo,
                            atomic_write, create_sqlite_snapshot, write_manifest)
 
@@ -1026,6 +1027,13 @@ TOOL_DISPATCH = {
     "cari_di_internet": tool_web_search,
     "baca_halaman_web": tool_baca_url,
 }
+TOOLS.extend(agent_skills.TOOL_SCHEMAS)
+
+
+def _dispatch_opencode_skill_tool(tool_name, explicit_skill_ids):
+    def dispatch(**arguments):
+        return agent_skills.tool_dispatch(tool_name, arguments, explicit_skill_ids)
+    return dispatch
 
 
 def _normalize_chat_response_language(value):
@@ -1122,10 +1130,11 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
+    explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
     messages = [
         {
             "role": "system",
-            "content": _chat_system_prompt(response_language),
+            "content": _chat_system_prompt(response_language) + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids),
         },
     ]
     history = []
@@ -1175,6 +1184,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
 
     jejak_proses = []
     konteks_terkumpul = ""
+    skills_used = []
 
     for _ in range(MAX_TOOL_ROUNDS):
         check_ollama_cancelled()
@@ -1197,10 +1207,20 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             for tc in tool_calls:
                 fname = tc.get("name", "")
                 args = tc.get("arguments") or {}
+                if not isinstance(args, dict):
+                    args = {}
                 jejak_proses.append(f"🛠️ {fname}: {next(iter(args.values()), '') if args else ''}")
 
-                fungsi = TOOL_DISPATCH.get(fname)
+                skill_tool_names = {item["function"]["name"] for item in agent_skills.TOOL_SCHEMAS}
+                if fname in skill_tool_names:
+                    fungsi = _dispatch_opencode_skill_tool(fname, explicit_skill_ids)
+                else:
+                    fungsi = TOOL_DISPATCH.get(fname)
                 hasil = fungsi(**args) if fungsi else "Alat tidak dikenal."
+                if fname == "load_opencode_skill" and str(hasil).startswith("[OPENCODE SKILL LOADED:"):
+                    skill_id = str(args.get("skill_id") or "").strip()
+                    if skill_id and skill_id not in skills_used:
+                        skills_used.append(skill_id)
                 konteks_terkumpul += f"\n{hasil}"
                 messages.append({
                     "role": "tool", "tool_call_id": tc.get("id"),
@@ -1230,6 +1250,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             "jawaban": jawaban,
             "otak": label_otak,
             "jejak": jejak_proses or ["💡 Dijawab dari pengetahuan dasar"],
+            "skills_used": skills_used,
             "belajar": hasil_belajar,
             "gpu": gpu_status.get("selected") if gpu_status else None,
             "compression": compression_stats,
