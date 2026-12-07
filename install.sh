@@ -795,7 +795,7 @@ PYCIDR
     done
     success "Firewall UFW: semua port layanan SIFO diizinkan hanya dari %s." "UFW firewall: all SIFO service ports are allowed only from %s." "$LAN_CIDR"
   else
-    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, 4000, 8000, 8787, 8888, dan 49374." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, 4000, 8787, 8888, and 49374."
+    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, 4000, 8787, 8888, dan 49374." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, 4000, 8787, 8888, and 49374."
   fi
 fi
 
@@ -1084,6 +1084,20 @@ ensure_hermes_native_webapp_local() {
   if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc 'command -v hermes >/dev/null 2>&1'; then
     info "Hermes CLI belum terpasang; konfigurasi Webapp asli dilewati." "Hermes CLI is not installed; native Webapp configuration is skipped."
     return 0
+  fi
+
+  # Previous root-run Hermes commands may have left only these config paths
+  # owned by root. Repair these exact files so the real desktop user can update
+  # only the Webapp keys; do not recursively chown unrelated Hermes data.
+  if $SUDO test -d "$hermes_home"; then
+    $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home"
+    $SUDO chmod 700 "$hermes_home"
+    for hermes_file in "$hermes_home/config.yaml" "$hermes_home/.env"; do
+      if $SUDO test -f "$hermes_file" && ! $SUDO test -L "$hermes_file"; then
+        $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_file"
+      fi
+    done
+    if $SUDO test -f "$hermes_home/.env"; then $SUDO chmod 600 "$hermes_home/.env"; fi
   fi
 
   if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc '
