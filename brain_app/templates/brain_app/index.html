@@ -415,7 +415,7 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 .manager-metric strong{font-size:23px;font-weight:850;font-variant-numeric:tabular-nums}.manager-metric span{font-size:11px;color:var(--muted)}
 .manager-columns{display:grid;grid-template-columns:minmax(260px,.85fr) minmax(0,1.4fr);gap:14px;align-items:start}
 .manager-add-panel,.manager-list-panel{min-width:0;padding:16px;border:1px solid var(--line);border-radius:14px;background:color-mix(in srgb,var(--surface-2) 82%,transparent)}
-.manager-panel-title{display:flex;align-items:center;gap:10px;margin-bottom:12px}.manager-panel-title>div{display:grid;gap:2px}.manager-panel-title small{color:var(--muted);font-size:11px}
+.manager-panel-title{display:flex;align-items:center;gap:10px;margin-bottom:12px}.manager-panel-title>div{display:grid;gap:2px}.manager-panel-title>.actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-left:auto}.manager-panel-title small{color:var(--muted);font-size:11px}
 .manager-step{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent);font-weight:850}
 .manager-add-panel .field{margin:9px 0}.manager-add-panel .field input{min-height:40px}
 .manager-security-note{margin:12px 0;padding:10px;border:1px solid color-mix(in srgb,var(--good) 25%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--good) 7%,transparent);color:var(--muted);font-size:11px}
@@ -1490,6 +1490,7 @@ $('custom-provider-auto-connect').onclick=async()=>{
 $('custom-provider-refresh').onclick=loadCustomProvider;
 async function loadCustomProfiles(){
  const list=$('custom-ai-profiles-list');if(!list)return;
+ const english=uiLanguage()==='en';
  list.replaceChildren();
  try{
   const d=await(await api('/api/provider/profiles/')).json();
@@ -1498,22 +1499,35 @@ async function loadCustomProfiles(){
   if(count)count.textContent=profiles.length;
   if(activeCount)activeCount.textContent=profiles.filter(p=>p.active).length;
   if(modelCount)modelCount.textContent=profiles.reduce((n,p)=>n+(Number(p.model_total)||0),0);
-  if(!profiles.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='Belum ada profil API key. Tambahkan kredensial melalui formulir di sebelah kiri.';list.append(empty);return}
+  if(!profiles.length){
+   const empty=document.createElement('div');empty.className='empty';
+   empty.textContent=english?'No API profiles saved yet. Add credentials using the form on the left.':'Belum ada profil API key. Tambahkan kredensial melalui formulir di sebelah kiri.';
+   list.append(empty);return;
+  }
   profiles.forEach(profile=>{
    const row=document.createElement('div');row.className='list-item custom-ai-profile-row';
    const info=document.createElement('span');info.className='custom-ai-profile-info';
-   const title=document.createElement('strong');title.textContent=profile.label+(profile.active?' · AKTIF':'');
+   const title=document.createElement('strong');title.textContent=profile.label+(profile.active?(english?' · ACTIVE':' · AKTIF'):'');
    const checkState=profile.verification_status||'unchecked';
-   const checkLabel=checkState==='valid'?'✓ API, endpoint, model valid':checkState==='model_missing'?'⚠ Model tidak cocok':checkState==='invalid'?'✕ API key/endpoint gagal':'Belum diperiksa';
-   const detail=document.createElement('small');detail.textContent=(profile.provider_label||'Custom Endpoint')+' · '+profile.base_url+' · '+profile.model_total+' model · '+(profile.key_ada?'API key tersimpan':'tanpa key')+' · '+checkLabel+(profile.source==='legacy_custom_provider'?' · Diimpor dari konfigurasi lama':'')+(profile.verification_message?' · '+profile.verification_message:'');
+   const checkLabel=checkState==='valid'?(english?'✓ API, endpoint and model verified':'✓ API, endpoint, model valid'):
+    checkState==='model_missing'?(english?'⚠ Model mismatch':'⚠ Model tidak cocok'):
+    checkState==='invalid'?(english?'✕ API key/endpoint error':'✕ API key/endpoint gagal'):
+    (english?'Not checked':'Belum diperiksa');
+   const keyState=profile.key_ada?(english?'API key saved':'API key tersimpan'):(english?'No API key':'tanpa key');
+   const legacyState=profile.source==='legacy_custom_provider'?(english?' · Imported from legacy configuration':' · Diimpor dari konfigurasi lama'):'';
+   const detail=document.createElement('small');
+   detail.textContent=(profile.provider_label||'Custom Endpoint')+' · '+profile.base_url+' · '+profile.model_total+(english?' models':' model')+' · '+keyState+' · '+checkLabel+legacyState+(profile.verification_message?' · '+profile.verification_message:'');
    info.append(title,detail);
    const actions=document.createElement('span');actions.className='custom-ai-profile-actions';
-   const verify=document.createElement('button');verify.type='button';verify.className='btn';verify.textContent='Periksa';verify.dataset.profileAction='verify';verify.dataset.profileId=profile.id;verify.title='Uji API key pada Base URL profil ini';
-   const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?'Aktif':'Aktifkan';activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
-   const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
+   const verify=document.createElement('button');verify.type='button';verify.className='btn';verify.textContent=english?'Verify':'Periksa';verify.dataset.profileAction='verify';verify.dataset.profileId=profile.id;verify.title=english?'Test this profile API key against its Base URL':'Uji API key pada Base URL profil ini';
+   const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?(english?'Active':'Aktif'):(english?'Activate':'Aktifkan');activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
+   const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent=english?'Delete':'Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
    actions.append(verify,activate,remove);row.append(info,actions);list.append(row);
   });
- }catch(e){list.replaceChildren();const error=document.createElement('div');error.className='empty';error.textContent='Gagal memuat profil: '+e.message;list.append(error)}
+ }catch(e){
+  list.replaceChildren();const error=document.createElement('div');error.className='empty';
+  error.textContent=(english?'Failed to load profiles: ':'Gagal memuat profil: ')+e.message;list.append(error);
+ }
 }
 $('custom-ai-profiles-refresh')?.addEventListener('click',loadCustomProfiles);
 $('custom-ai-profiles-verify-all')?.addEventListener('click',async()=>{
