@@ -527,6 +527,36 @@ def discover_requesty_model_catalog(api_key):
     except (ValueError, TypeError) as exc:
         raise RuntimeError("Respons katalog Requesty bukan JSON yang valid.") from exc
 
+class RequestyVerificationUncertain(RuntimeError):
+    """Catalogue is visible but key validity could not be proven safely."""
+
+def verify_requesty_api_key(api_key, catalog):
+    """Verify with a zero-token-price model; Requesty /models may be public."""
+    free_model = next((item["id"] for item in catalog if item.get("tier_class") == "free"), None)
+    if not free_model:
+        raise RequestyVerificationUncertain("Tidak ada model Free Requesty untuk menguji API key tanpa biaya.")
+    try:
+        response = requests.post(
+            "https://router.requesty.ai/v1/chat/completions",
+            headers={"Authorization": f"Bearer {api_key.strip()}", "Content-Type": "application/json"},
+            json={"model": free_model, "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 1, "stream": False},
+            timeout=(5, 20),
+        )
+        if response.status_code in (401, 403):
+            raise RuntimeError(f"Requesty menolak API key saat tes inference (HTTP {response.status_code}). Periksa key dan izinnya.")
+        if response.status_code == 429:
+            raise RequestyVerificationUncertain("Tes Requesty terkena rate limit/quota Free (HTTP 429); key belum dapat dipastikan salah atau benar.")
+        if response.status_code >= 400:
+            raise RuntimeError(f"Tes inference Requesty gagal (HTTP {response.status_code}); periksa akses model dan status akun.")
+        payload = response.json()
+        if not isinstance(payload, dict) or not isinstance(payload.get("choices"), list) or not payload["choices"]:
+            raise RuntimeError("Respons tes inference Requesty tidak valid.")
+        return free_model
+    except requests.RequestException as exc:
+        raise RequestyVerificationUncertain(f"Tidak dapat menguji key Requesty: {exc.__class__.__name__}.") from exc
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Respons tes inference Requesty bukan JSON yang valid.") from exc
+
 def discover_profile_model_catalog(provider_id, base_url, api_key):
     """Classify models only from current provider catalogues or explicit price evidence."""
     provider_id = str(provider_id or "custom").strip().lower()
@@ -758,6 +788,12 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
         "deepseek": ("deepseek-flash", "deepseek-v4-pro", "deepseek-chat"),
     }.get(provider, ())
     model = next((candidate for candidate in preferred if candidate in models), None)
+    if provider == "requesty":
+        free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
+        model = next((candidate for candidate in preferred if candidate in free_ids), None) or (free_ids[0] if free_ids else None)
+        if not model:
+            raise RuntimeError("Tidak ada model Free Requesty yang terverifikasi; SIFO tidak akan memilih model berbayar otomatis.")
+        verify_requesty_api_key(api_key, full_catalog)
     if provider == "openrouter":
         if resolved_tier == "free":
             model = next((item["id"] for item in allowed_catalog if item.get("tier_class") == "free"), None)
@@ -1074,6 +1110,8 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
         if not api_key:
             raise RuntimeError("API key pada profil ini kosong.")
         full_catalog = discover_profile_model_catalog(provider_id, base_url, api_key)
+        if provider_id == "requesty":
+            verify_requesty_api_key(api_key, full_catalog)
         resolved_tier, detection = _resolve_profile_account_tier(
             provider_id, profile.get("account_tier", "auto"), api_key
         )
@@ -1093,6 +1131,8 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
         else:
             status = "valid"
             message = f"API key, endpoint, dan model terverifikasi untuk Account tier {resolved_tier.upper()}."
+    except RequestyVerificationUncertain as exc:
+        status, message = "unverified", str(exc)[:400]
     except (ValueError, RuntimeError) as exc:
         message = str(exc)[:400]
     except Exception as exc:
