@@ -53,7 +53,7 @@ brain_app/skill_orchestrator.py selects a small task-specific skill workflow usi
 - Selected instruction content is budget-limited. Skills remain read-only guidance; scripts are not executed.
 - Tool execution remains separate from skill selection. Web, local knowledge and native LSP tools run only when the conversation workflow calls them.
 
-The router is intentionally rule-based and auditable. Ambiguous or novel requests can use the model for interpretation and synthesis, but model calls are not needed for skill classification, ordering or Collaborator role assignment. This is not autonomous zero-AI coding: source edits and open-ended reasoning still require the relevant code tools and, where judgment is needed, an AI model.
+The router is intentionally rule-based and auditable. It injects only selected skill metadata/instructions instead of the entire catalogue, preserving prompt tokens. Ambiguous or novel requests can use the model for interpretation and synthesis, but model calls are not needed for skill classification, ordering or Collaborator role assignment. This is not autonomous zero-AI coding: source edits and open-ended reasoning still require the relevant code tools and, where judgment is needed, an AI model.
 
 ## Included skill packs (34 directories)
 

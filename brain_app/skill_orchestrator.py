@@ -278,7 +278,5 @@ def assign_skills_to_roles(role_names, selected_skill_ids):
                 role_skills = candidates
                 break
         assigned = [skill_id for skill_id in role_skills if skill_id in selected]
-        if not assigned:
-            assigned = [skill_id for skill_id in selected_skill_ids or ()][:1]
         assignments[label] = assigned[:MAX_ROLE_SKILLS]
     return assignments

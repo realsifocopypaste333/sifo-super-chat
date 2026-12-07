@@ -108,6 +108,9 @@ class OpenCodeSkillDiscoveryTests(SimpleTestCase):
         self.assertIn("AUTOMATIC SKILL WORKFLOW", prompt)
         self.assertIn("[OPENCODE SKILL LOADED: engineering-plan]", prompt)
         self.assertIn("[OPENCODE SKILL LOADED: test-driven-development]", prompt)
+        self.add_skill(self.agents_root, "rust-programming", description="Rust language guide")
+        prompt_without_irrelevant = opencode_skills.prompt_skill_catalog(task="Implement a new feature")
+        self.assertNotIn("[OPENCODE SKILL LOADED: rust-programming]", prompt_without_irrelevant)
 
     def test_external_skill_metadata_triggers_auto_selection(self):
         skill_text = """---
@@ -163,10 +166,15 @@ metadata:
             ["systematic-debugging", "lsp-code-intelligence", "test-driven-development"],
         )
         self.assertEqual(assignments["Security & Risk Auditor"], ["security-audit", "code-review"])
+        unrelated = opencode_skills.assign_skills_to_roles(
+            ["Quality Assurance Reviewer"], ["engineering-plan"]
+        )
+        self.assertEqual(unrelated["Quality Assurance Reviewer"], [])
 
     def test_skill_workflow_tool_returns_plan_without_model_calls(self):
         self.add_skill(self.agents_root, "engineering-plan", description="Plan engineering work")
         self.add_skill(self.agents_root, "architecture-review", description="Review architecture")
+        self.add_skill(self.agents_root, "manual-deploy", description="Deploy a service")
         result = json.loads(opencode_skills.tool_dispatch(
             "plan_opencode_skill_workflow",
             {"task": "Build a deterministic multi-agent skill workflow"},
@@ -175,6 +183,15 @@ metadata:
         self.assertFalse(result["requires_model_for_selection"])
         self.assertIn("engineering-plan", result["selected"])
         self.assertIn("architecture-review", result["selected"])
+        explicit = json.loads(opencode_skills.tool_dispatch(
+            "plan_opencode_skill_workflow",
+            {"task": "Run @manual-deploy"},
+        ))
+        self.assertIn("manual-deploy", explicit["selected"])
+        self.assertEqual(
+            explicit["reasons"]["manual-deploy"],
+            "explicitly requested by the user",
+        )
 
     def test_discovers_native_opencode_and_flat_markdown_skill_files(self):
         self.add_skill(self.global_root, "global-review", name="Global Review")
