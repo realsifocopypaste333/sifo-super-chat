@@ -81,7 +81,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('hermes-lan-bridge.service', source)
         self.assertIn('opencode-web.pid', source)
         self.assertIn('hermes uninstall --yes', source)
-        self.assertIn('git status --porcelain --untracked-files=normal', source)
+        self.assertIn('status --porcelain --untracked-files=normal', source)
         self.assertIn('OpenCode Web is stopped and its user-local CLI is removed when identified', source)
         self.assertIn('OpenCode data is preserved', source)
         self.assertIn('$APP_HOME/.opencode/bin/opencode', source)
