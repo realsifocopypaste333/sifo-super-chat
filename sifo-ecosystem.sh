@@ -436,7 +436,7 @@ install_one() {
       fi
       ;;
     webui)
-      if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
+      if has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
         say "Hermes WebUI/service atau port $WEBUI_PORT sudah ditemukan; tidak clone atau install ulang."
         return 0
       fi
@@ -530,7 +530,7 @@ EOF
 component_exists() {
   case "$1" in
     agent|hermes-agent) user_has_command hermes ;;
-    webui) has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
+    webui) has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
     gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service || port_open 8000 ;;
     opencode) user_has_command opencode ;;
     litellm) has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000 ;;
@@ -558,13 +558,31 @@ manage_existing() {
       say "OK: Hermes Agent siap: $(user_command_path hermes)"
       ;;
     webui)
+      local webui_user_active=0 webui_system_active=0 webui_process_active=0
+      if has_user_unit hermes-webui.service && user_systemctl is-active --quiet hermes-webui.service 2>/dev/null; then
+        webui_user_active=1
+      elif has_sys_unit hermes-webui.service && systemctl_root is-active --quiet hermes-webui.service 2>/dev/null; then
+        webui_system_active=1
+      elif port_open "$WEBUI_PORT"; then
+        webui_process_active=1
+      fi
       if d="$(webui_dir 2>/dev/null)"; then
         user_has_command hermes || { say "Hermes Agent CLI belum tersedia; WebUI tidak dapat diperbarui."; return 1; }
         say "Memperbarui checkout Hermes WebUI dari repository upstream (tanpa menghapus data pengguna)."
         run_as_user git -C "$d" pull --ff-only
-        say "Checkout Hermes WebUI diperbarui. Tidak menjalankan ctl.sh; service WebUI tetap berhenti."
-      elif has_user_unit hermes-webui.service; then
-        say "Unit Hermes WebUI ditemukan; konfigurasi dipertahankan dan service tidak dinyalakan."
+        if [[ "$webui_user_active" == "1" ]]; then
+          user_systemctl restart hermes-webui.service || { say "GAGAL: user Hermes WebUI gagal direstart setelah update."; return 1; }
+          say "Checkout diperbarui dan user Hermes WebUI yang sebelumnya aktif direstart."
+        elif [[ "$webui_system_active" == "1" ]]; then
+          systemctl_root restart hermes-webui.service || { say "GAGAL: system Hermes WebUI gagal direstart setelah update."; return 1; }
+          say "Checkout diperbarui dan system Hermes WebUI yang sebelumnya aktif direstart."
+        elif [[ "$webui_process_active" == "1" ]]; then
+          say "Checkout diperbarui; proses WebUI non-systemd dibiarkan berjalan karena PID-nya tidak dikelola manager."
+        else
+          say "Checkout diperbarui; WebUI tetap berhenti seperti kondisi sebelumnya."
+        fi
+      elif has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service; then
+        say "Unit Hermes WebUI ditemukan tanpa checkout lokal; konfigurasi dan status service dipertahankan."
       else
         say "Checkout Hermes WebUI tidak ditemukan; tidak ada yang dapat diperbarui."
         return 1
