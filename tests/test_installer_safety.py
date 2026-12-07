@@ -132,6 +132,22 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("session-token", ecosystem)
         self.assertIn("Never\n  # regenerate", ecosystem)
 
+    def test_installer_opens_native_hermes_only_through_cli_handoff(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("open_native_hermes_webapp()", source)
+        self.assertIn("/usr/local/bin/sifo-ecosystem native-webui-open", source)
+        self.assertIn('DISPLAY=$INSTALL_DESKTOP_DISPLAY', source)
+        self.assertIn('WAYLAND_DISPLAY=$INSTALL_DESKTOP_WAYLAND_DISPLAY', source)
+        self.assertIn('hermes-gateway.service', source)
+        self.assertIn('xdg-open tidak tersedia', source)
+        self.assertIn('open_native_hermes_webapp\\nopen_primary_sifo_web_ui', source)
+        self.assertNotIn('xdg-open "http://127.0.0.1:8000', source)
+        ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
+        self.assertIn("hermes webapp", ecosystem)
+        self.assertIn('browser_env+=("DISPLAY=$DISPLAY")', ecosystem)
+        self.assertIn('browser_env+=("WAYLAND_DISPLAY=$WAYLAND_DISPLAY")', ecosystem)
+        self.assertIn('browser_env+=("XAUTHORITY=$XAUTHORITY")', ecosystem)
+
     def test_installer_opens_only_the_primary_sifo_web_ui_on_a_desktop(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("open_primary_sifo_web_ui()", source)
@@ -146,7 +162,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn('xdg-open "http://127.0.0.1:8000', source)
         self.assertNotIn('xdg-open "http://127.0.0.1:8787', source)
         self.assertNotIn('xdg-open "http://127.0.0.1:49374', source)
-        self.assertIn("Native Hermes Webapp, modified Hermes WebUI and OpenCode Web are never auto-opened.", source)
+        self.assertIn("open_native_hermes_webapp", source)
+        self.assertIn("native-webui-open", source)
 
     def test_installer_preserves_existing_env_and_virtualenv(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")

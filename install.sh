@@ -81,6 +81,64 @@ open_primary_sifo_web_ui() {
   run_as_app_user env "${desktop_env[@]}" xdg-open "$url" >/dev/null 2>&1 </dev/null &
   info "Browser diarahkan hanya ke SIFO Super Chat Web UI: %s" "The browser is directed only to the SIFO Super Chat Web UI: %s" "$url"
 }
+
+# Open native Hermes Webapp through Hermes' official one-use browser handoff.
+# Never open :8000 as a plain URL: a fresh tab needs the CLI-minted handoff.
+open_native_hermes_webapp() {
+  local hermes_home="${HERMES_HOME:-$APP_HOME/.hermes}"
+  local gateway_available=0 http_status=""
+  local -a desktop_env=()
+
+  [ "$INSTALL_SELECTION_MODE" = "core" ] && return 0
+  if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+    info "Hermes Agent tidak tersedia; pembukaan Webapp asli dilewati." "Hermes Agent is unavailable; native Webapp launch is skipped."
+    return 0
+  fi
+
+  if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
+    gateway_available=1
+  elif [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+    gateway_available=1
+  elif $SUDO systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+    gateway_available=1
+  else
+    http_status="$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ 2>/dev/null || true)"
+    [[ "$http_status" =~ ^[0-9]{3}$ && "$http_status" != "000" ]] && gateway_available=1
+  fi
+
+  if [ "$gateway_available" -eq 0 ]; then
+    info "Hermes Gateway tidak aktif/tidak dipilih; Webapp asli tidak dibuka." "Hermes Gateway is inactive/not selected; the native Webapp is not opened."
+    return 0
+  fi
+  if [[ -z "$INSTALL_DESKTOP_DISPLAY$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]]; then
+    info "Tidak ada sesi desktop grafis; jalankan 'sudo sifo-ecosystem native-webui-open' saat desktop aktif untuk membuka Hermes Webapp." "No graphical desktop session; run 'sudo sifo-ecosystem native-webui-open' from the desktop to open Hermes Webapp."
+    return 0
+  fi
+  if ! command -v xdg-open >/dev/null 2>&1; then
+    info "xdg-open tidak tersedia; Hermes Webapp tidak dibuka otomatis." "xdg-open is unavailable; the Hermes Webapp is not opened automatically."
+    return 0
+  fi
+  if [ ! -x /usr/local/bin/sifo-ecosystem ]; then
+    warning "sifo-ecosystem tidak tersedia; handoff Hermes Webapp dilewati." "sifo-ecosystem is unavailable; Hermes Webapp handoff is skipped."
+    return 0
+  fi
+
+  desktop_env+=("HOME=$APP_HOME" "SUDO_USER=$RUN_USER" "HERMES_HOME=$hermes_home")
+  if [ -n "$INSTALL_DESKTOP_DISPLAY" ]; then desktop_env+=("DISPLAY=$INSTALL_DESKTOP_DISPLAY"); fi
+  if [ -n "$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]; then desktop_env+=("WAYLAND_DISPLAY=$INSTALL_DESKTOP_WAYLAND_DISPLAY"); fi
+  if [ -n "$INSTALL_DESKTOP_XAUTHORITY" ]; then desktop_env+=("XAUTHORITY=$INSTALL_DESKTOP_XAUTHORITY"); fi
+  if [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then desktop_env+=("XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP"); fi
+  if [ -n "${DESKTOP_SESSION:-}" ]; then desktop_env+=("DESKTOP_SESSION=$DESKTOP_SESSION"); fi
+  if [ -d "$USER_RUNTIME" ]; then desktop_env+=("XDG_RUNTIME_DIR=$USER_RUNTIME"); fi
+  if [ -S "$USER_RUNTIME/bus" ]; then desktop_env+=("DBUS_SESSION_BUS_ADDRESS=unix:path=$USER_RUNTIME/bus"); fi
+
+  if $SUDO env "${desktop_env[@]}" /usr/local/bin/sifo-ecosystem native-webui-open; then
+    success "Hermes Webapp asli dibuka melalui handoff resmi di 127.0.0.1:8000." "Native Hermes Webapp opened through the official handoff at 127.0.0.1:8000."
+  else
+    warning "Handoff Hermes Webapp gagal; installer tetap melanjutkan. Jalankan sifo-ecosystem native-webui-diagnose untuk diagnosis." "Hermes Webapp handoff failed; installation continues. Run sifo-ecosystem native-webui-diagnose to diagnose."
+  fi
+}
+
 cd "$DIR"
 # Honor an explicit language flag even for early validation errors.
 for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
@@ -1667,8 +1725,9 @@ else
   warning "sifo-desktop.sh tidak ditemukan; shortcut menu dilewati." "sifo-desktop.sh was not found; desktop launchers were skipped."
 fi
 
-# Only the main SIFO workspace is opened after a successful install. Native
-# Native Hermes Webapp, modified Hermes WebUI and OpenCode Web are never auto-opened.
+# Open Hermes Webapp through its one-use CLI handoff when Hermes Gateway is available.
+# The modified Hermes WebUI and OpenCode Web remain manual; the native URL is never opened raw.
+open_native_hermes_webapp
 open_primary_sifo_web_ui
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"

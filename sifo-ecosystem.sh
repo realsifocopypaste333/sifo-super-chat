@@ -1135,12 +1135,18 @@ cmd_native_webui_diagnose() {
 
 cmd_native_webui_open() {
   if core_profile_active; then say "BLOCKED: profil SIFO-only aktif; Hermes Webapp tidak tersedia."; return 1; fi
-  say "=== BUKA HERMES WEBAPP ASLI :8000 TANPA LOGIN PASSWORD JARINGAN ==="
+  say "=== BUKA HERMES WEBAPP ASLI :8000 MELALUI HANDOFF BROWSER RESMI ==="
   native_webui_prepare_local || return 1
   # The official CLI mints a private one-use link for this OS user, opens it
-  # in the browser and preserves the browser tab session across Gateway restarts.
-  # A bare URL in a fresh tab deliberately asks for this handoff again.
-  run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp'
+  # in that user's graphical desktop and preserves the browser tab session.
+  # Forward only desktop variables needed by the browser; never open a raw URL.
+  local -a browser_env=()
+  if [[ -n "${DISPLAY:-}" ]]; then browser_env+=("DISPLAY=$DISPLAY"); fi
+  if [[ -n "${WAYLAND_DISPLAY:-}" ]]; then browser_env+=("WAYLAND_DISPLAY=$WAYLAND_DISPLAY"); fi
+  if [[ -n "${XAUTHORITY:-}" ]]; then browser_env+=("XAUTHORITY=$XAUTHORITY"); fi
+  if [[ -n "${XDG_CURRENT_DESKTOP:-}" ]]; then browser_env+=("XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP"); fi
+  if [[ -n "${DESKTOP_SESSION:-}" ]]; then browser_env+=("DESKTOP_SESSION=$DESKTOP_SESSION"); fi
+  run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" "${browser_env[@]}" bash -lc 'hermes webapp'
 }
 
 usage() {

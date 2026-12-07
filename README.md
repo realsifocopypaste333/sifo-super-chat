@@ -825,7 +825,7 @@ Open Preferences (gear icon), then ADVANCED UI / Customizer, to configure:
 
 Use Apply Changes to apply settings. Reset Defaults restores default appearance values. Workspace, heading and monospace choices are applied independently. Locally cached WOFF2 files are served from `/static/brain_app/frontend/fonts/tts/`; families unavailable during an offline build use system-font fallbacks. UI preferences are stored in the current browser profile and are not synchronized between browsers or accounts.
 
-After a successful installation in a graphical desktop session, the installer opens only the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/`. It does not automatically open the native Hermes Webapp, modified Hermes WebUI or OpenCode Web; those remain separately managed services.
+After a successful installation in a graphical desktop session, the installer opens the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/`. When Hermes Agent/Gateway is installed and active, it also opens the native Hermes Webapp at `http://127.0.0.1:8000/` through the official `hermes webapp` one-use browser handoff (never by opening the raw URL). Headless sessions skip browser launch. The modified Hermes WebUI and OpenCode Web remain manual.
 
 | Header control | Purpose |
 |---|---|
@@ -852,7 +852,7 @@ Buka Preferences (ikon roda gigi), lalu ADVANCED UI / Customizer, untuk mengatur
 
 Gunakan Apply Changes untuk menerapkan pengaturan. Reset Defaults mengembalikan nilai tampilan awal. Pilihan font workspace, heading, dan monospace diterapkan secara terpisah. Berkas font lokal disajikan melalui jalur static frontend `/static/brain_app/frontend/fonts/tts/`; keluarga font yang tidak tersedia saat build offline akan memakai fallback font sistem. Preferensi UI disimpan pada profil browser saat ini dan tidak disinkronkan antar-browser atau akun.
 
-Setelah instalasi berhasil pada sesi desktop grafis, installer hanya membuka SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/`. Installer tidak otomatis membuka Hermes Webapp bawaan, Hermes WebUI modifan, atau OpenCode Web; layanan tersebut tetap dikelola secara terpisah.
+Setelah instalasi berhasil pada sesi desktop grafis, installer membuka SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/`. Jika Hermes Agent/Gateway terpasang dan aktif, installer juga membuka Hermes Webapp bawaan di `http://127.0.0.1:8000/` melalui handoff browser satu kali resmi dari `hermes webapp` (bukan membuka URL mentah). Instalasi tanpa desktop grafis tidak membuka browser. Hermes WebUI modifan dan OpenCode Web tetap dibuka secara manual.
 
 | Kontrol header | Fungsi |
 |---|---|
