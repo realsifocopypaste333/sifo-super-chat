@@ -516,6 +516,16 @@ else
   REINSTALL_ALL=0
 fi
 if [ "$INSTALL_SELECTION_MODE" = "core" ]; then REINSTALL_ALL=0; fi
+INSTALL_LAN_BRIDGE=0
+if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
+  INSTALL_LAN_BRIDGE=1
+elif [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
+  printf '\\n%bKOMPONEN OPSIONAL: LAN BRIDGE%b\\n' "$C_CYAN$C_BOLD" "$C_RESET"
+  say "LAN Bridge meneruskan port 8888 ke WebUI modifan pada 8787 untuk akses LAN. Pilih YA hanya jika WebUI modifan dipasang dan kamu memang memerlukan akses LAN." "LAN Bridge forwards port 8888 to the modified WebUI on 8787 for LAN access. Choose YES only if the modified WebUI is installed and LAN access is required."
+  prompt "Pasang/aktifkan LAN Bridge? [y/N]: " "Install/enable LAN Bridge? [y/N]: "
+  read -r BRIDGE_ANSWER || BRIDGE_ANSWER="n"
+  [[ "$BRIDGE_ANSWER" =~ ^[Yy]$ ]] && INSTALL_LAN_BRIDGE=1
+fi
 
 # All related system and user units were stopped after the profile selection above.
 
@@ -1459,11 +1469,11 @@ fi
 # Restore previously active companion services other than the Bridge.
 # The Bridge has its own target-based startup below and is not tied to whether
 # the socat unit happened to be active before the installer ran.
-restore_previously_active_optional_units
+if [ "$INSTALL_SELECTION_MODE" != "core" ]; then restore_previously_active_optional_units; fi
 
 # Install the dedicated socat unit from install.sh as well. Preserve any
 # existing non-SIFO unit; only create this known unit when it is absent.
-if [ "$INSTALL_SELECTION_MODE" != "core" ] && ! $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
+if [ "$INSTALL_LAN_BRIDGE" -eq 1 ] && ! $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
   if command -v socat >/dev/null 2>&1; then
     $SUDO tee /etc/systemd/system/hermes-lan-bridge.service >/dev/null <<'SIFOBRIDGE'
 [Unit]
@@ -1491,7 +1501,7 @@ fi
 # socat is exclusively the LAN forwarder for the modified SIFO WebUI:
 # LAN TCP/8888 -> 127.0.0.1:8787. Start it whenever that target is ready,
 # in MANUAL and INSTALL ALL alike. It is never coupled to Gateway/native Webapp.
-if [ "$INSTALL_SELECTION_MODE" != "core" ] && $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
+if [ "$INSTALL_LAN_BRIDGE" -eq 1 ] && $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
   BRIDGE_EXECSTART="$($SUDO systemctl show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
   if [[ "$BRIDGE_EXECSTART" != *"/usr/bin/socat"* || "$BRIDGE_EXECSTART" != *"TCP-LISTEN:8888"* || "$BRIDGE_EXECSTART" != *"TCP:127.0.0.1:8787"* ]]; then
     warning "Unit hermes-lan-bridge.service bukan konfigurasi SIFO 8888->8787; tidak dijalankan atau ditimpa." "hermes-lan-bridge.service is not the SIFO 8888->8787 configuration; it will not be started or overwritten."
