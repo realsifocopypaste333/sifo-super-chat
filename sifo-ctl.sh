@@ -321,7 +321,7 @@ cmd_stop_deps() {
 
 cmd_stop_all() {
   banner
-  info "$(m id "Menghentikan layanan SIFO sesuai profil instalasi..." && m en "Stopping SIFO services according to the installed profile...")"
+  info "$(m id "Menghentikan dan memverifikasi semua systemd SIFO/pendamping yang dikenali..." && m en "Stopping and verifying all recognized SIFO/companion systemd units...")"
   local helper="/usr/local/sbin/sifo-system-stop"
   local result=0
   if [ -x "$helper" ]; then
@@ -347,27 +347,9 @@ cmd_stop_all() {
     }
   fi
 
-  # Stop companion units owned by the current desktop user's systemd session.
-  if systemctl --user show-environment >/dev/null 2>&1; then
-    local core_profile=0
-    if [ -r "$HOME/.config/sifo/install-profile" ] && grep -qx 'core' "$HOME/.config/sifo/install-profile"; then
-      core_profile=1
-    fi
-    local user_units=(litellm.service hermes-gateway.service hermes-webui.service)
-    if [ "$core_profile" -eq 1 ]; then user_units=(litellm.service); fi
-    for unit in "${user_units[@]}"; do
-      if systemctl --user cat "$unit" >/dev/null 2>&1; then
-        systemctl --user stop "$unit" 2>/dev/null || true
-        if systemctl --user is-active --quiet "$unit" 2>/dev/null; then
-          gal "$(m id "Layanan user masih aktif: $unit" && m en "User service remains active: $unit")"
-          result=1
-        else
-          ok "$(m id "Layanan user dihentikan: $unit" && m en "User service stopped: $unit")"
-        fi
-      fi
-    done
-  fi
-
+  # The root helper checks every allowlisted system and desktop-user unit,
+  # including missing and already-inactive units. The ecosystem manager below
+  # then stops non-systemd WebUI/OpenCode processes by their verified PID/state.
   # Also clean up any manually launched SIFO processes tracked by this checkout.
   cmd_stop
   if [ "$result" -eq 0 ]; then
