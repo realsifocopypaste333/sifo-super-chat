@@ -117,7 +117,7 @@ fi
 # Select the installation profile before stopping services or changing the host.
 printf '\n%bINSTALLATION PROFILE / PROFIL INSTALASI%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
 say "  1. INSTALL ULANG SEMUA — jalankan seluruh komponen dalam installer ini: SIFO, Hermes Agent/Gateway, Hermes WebUI bawaan, Hermes WebUI modifan, OpenCode, dan LAN Bridge. Komponen existing diproses sesuai alur installer; data pengguna dipertahankan." "  1. REINSTALL ALL — run every component in this installer: SIFO, Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode, and LAN Bridge. Existing components follow the installer's flow; user data is preserved."
-say "  2. HANYA SIFO SUPER CHAT — hanya SIFO dan dependensi inti (termasuk Ollama dan LiteLLM). Hermes Agent dihapus dengan uninstaller resminya tanpa menghapus ~/.hermes; Gateway, kedua WebUI, dan LAN Bridge dilepas bila dikenali. Proses OpenCode Web dihentikan; binary CLI OpenCode dan datanya dipertahankan." "  2. SIFO SUPER CHAT ONLY — SIFO and core dependencies only (including Ollama and LiteLLM). Hermes Agent is removed with its official uninstaller while preserving ~/.hermes; recognized Gateway, both WebUIs, and LAN Bridge integrations are removed. The OpenCode Web process is stopped; its CLI binary and data are preserved."
+say "  2. HANYA SIFO SUPER CHAT — hanya SIFO dan dependensi inti (termasuk Ollama dan LiteLLM). Hermes Agent dihapus dengan uninstaller resmi tanpa menghapus ~/.hermes; Gateway, kedua WebUI, dan LAN Bridge dilepas bila dikenali. OpenCode Web dihentikan dan CLI user-local dihapus bila dikenali; data OpenCode dipertahankan." "  2. SIFO SUPER CHAT ONLY — SIFO and core dependencies only (including Ollama and LiteLLM). Hermes Agent is removed with its official uninstaller while preserving ~/.hermes; recognized Gateway, both WebUIs, and LAN Bridge integrations are removed. OpenCode Web is stopped and its user-local CLI is removed when identified; OpenCode data is preserved."
 say "  3. INSTALL MANUAL SATU PER SATU — gunakan alur manual saat ini; setiap komponen opsional ditawarkan terpisah dan hanya diproses jika disetujui." "  3. MANUAL ONE BY ONE — use the existing manual flow; each optional component is offered separately and processed only when approved."
 say "  4. BATAL — keluar sekarang tanpa menghentikan service atau mengubah sistem." "  4. CANCEL — exit now without stopping services or changing the system."
 prompt "Pilihan [1/2/3/4] (default 3): " "Choice [1/2/3/4] (default 3): "
@@ -508,6 +508,28 @@ cleanup_companion_integrations_for_core() {
     done
     run_user_systemctl daemon-reload >/dev/null 2>&1 || true
   fi
+  # Remove a user-local OpenCode CLI installed in the standard SIFO-supported
+  # locations. Preserve package-managed/global binaries and all OpenCode data.
+  local opencode_bin opencode_real
+  opencode_bin="$(run_as_app_user bash -lc 'command -v opencode 2>/dev/null || true' 2>/dev/null || true)"
+  if [[ "$opencode_bin" == "$APP_HOME/.opencode/bin/opencode" || "$opencode_bin" == "$APP_HOME/.local/bin/opencode" ]]; then
+    opencode_real="$(readlink -f -- "$opencode_bin" 2>/dev/null || true)"
+    case "$opencode_real" in
+      "$APP_HOME/.opencode/bin/opencode")
+        run_as_app_user rm -f -- "$opencode_real" "$opencode_bin"
+        success "OpenCode CLI user-local dihapus; konfigurasi dan data OpenCode dipertahankan." "User-local OpenCode CLI removed; OpenCode configuration and data are preserved." ;;
+      *)
+        # A user-local symlink to a system/package binary is removed only as a
+        # user-local entry point; the package-owned target is never deleted.
+        if [[ "$opencode_bin" == "$APP_HOME/.local/bin/opencode" && -L "$opencode_bin" ]]; then
+          run_as_app_user rm -f -- "$opencode_bin"
+          success "Shortcut OpenCode user-local dilepas; binary package/global dipertahankan." "User-local OpenCode launcher removed; package/global binary preserved."
+        else
+          warning "OpenCode CLI tidak dapat diverifikasi sebagai instalasi user-local; binary dipertahankan." "OpenCode CLI could not be verified as a user-local install; preserving the binary."
+        fi ;;
+    esac
+  fi
+
   # Stop only the OpenCode Web process recorded by SIFO's own manager.
   opid_file="$APP_HOME/.local/state/sifo/opencode-web.pid"
   if [ -r "$opid_file" ]; then
