@@ -378,6 +378,17 @@ cmd_start() {
 }
 
 cmd_stop() {
+  if core_profile_active; then
+    # In SIFO-only mode, only the core LiteLLM service belongs to this profile.
+    # Do not stop unrelated same-named Hermes/WebUI/Bridge services.
+    if has_user_unit litellm.service; then
+      user_systemctl stop litellm.service || true
+    elif has_sys_unit sifo-litellm.service; then
+      systemctl_root stop sifo-litellm.service || true
+    fi
+    say "SIFO-only profile aktif: hanya layanan inti SIFO yang dikelola; Hermes/OpenCode/Bridge eksternal tidak disentuh."
+    return 0
+  fi
   # Stop only named systemd units and the exact OpenCode PID recorded by this manager.
   for unit in hermes-lan-bridge.service; do
     has_sys_unit "$unit" && systemctl_root stop "$unit" || true
