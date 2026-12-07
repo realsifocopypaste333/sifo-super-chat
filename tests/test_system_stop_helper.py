@@ -21,7 +21,11 @@ class SystemStopHelperTests(unittest.TestCase):
                 "ollama.service",
             ]) + "\n", encoding="utf-8")
             log = root / "systemctl.log"
-            (fakebin / "id").write_text("#!/bin/sh\necho 0\n", encoding="utf-8")
+            (fakebin / "id").write_text(
+                "#!/bin/sh\n"
+                "if [ \"$1\" = \"-u\" ] && [ \"$2\" = \"sifo-test-user\" ]; then echo 987654; else echo 0; fi\n",
+                encoding="utf-8",
+            )
             (fakebin / "sleep").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             (fakebin / "logger").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             systemctl = """#!/bin/sh
