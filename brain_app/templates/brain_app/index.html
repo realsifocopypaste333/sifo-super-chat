@@ -1624,7 +1624,7 @@ $('custom-provider-discover').onclick=async()=>{
    renderOpenRouterCatalogue();
    const firstFree=openRouterCatalogue.find(m=>m.free);
    if(firstFree){list.value=firstFree.id;$('custom-provider-model').value=firstFree.id}
-   $('custom-provider-status').textContent='Katalog OpenRouter berhasil dimuat: '+d.total+' model ('+d.free_total+' gratis, '+d.paid_total+' berbayar). Pilih filter dan model yang ingin digunakan.';
+   $('custom-provider-status').textContent='Katalog OpenRouter berhasil dimuat: '+d.total+' model ('+d.free_total+' varian gratis, '+d.paid_total+' berbayar, '+(d.zero_price_total||0)+' harga token $0 tetapi kredit mungkin diperlukan, '+(d.unknown_price_total||0)+' harga tidak diketahui). Pilih filter dan model yang ingin digunakan.';
   }else{
    openRouterCatalogue=[];
    $('openrouter-model-summary').textContent='Katalog khusus OpenRouter aktif jika Base URL OpenRouter dipilih.';
