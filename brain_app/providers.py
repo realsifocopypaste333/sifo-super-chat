@@ -398,9 +398,16 @@ def detect_custom_provider(api_key, provider_hint=""):
 def auto_configure_custom_provider(api_key, provider_hint=""):
     """Detect provider, verify the exact API key/endpoint pair, then save a profile."""
     provider, label, base_url = detect_custom_provider(api_key, provider_hint)
-    models = discover_custom_provider_models(base_url, api_key)
+    openrouter_catalogue = discover_openrouter_models(api_key) if provider == "openrouter" else None
+    models = (
+        [item["id"] for item in openrouter_catalogue]
+        if openrouter_catalogue is not None
+        else discover_custom_provider_models(base_url, api_key)
+    )
     preferred = {
-        "openrouter": ("openai/gpt-4o-mini", "google/gemini-2.5-flash"),
+        # OpenRouter uses one key for free and paid models. Default to a guaranteed
+        # :free variant to avoid silently selecting a billable model on first connect.
+        "openrouter": (),
         "requesty": (),
         "google": ("gemini-2.5-flash", "gemini-2.0-flash"),
         "openai": ("gpt-4o-mini", "gpt-4.1-mini"),
@@ -414,7 +421,18 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
         "perplexity": ("sonar", "sonar-pro"),
         "nvidia": ("meta/llama-3.1-70b-instruct",),
     }.get(provider, ())
-    model = next((candidate for candidate in preferred if candidate in models), models[0])
+    if provider == "openrouter":
+        model = next(
+            (item["id"] for item in openrouter_catalogue if item.get("price_class") == "free"),
+            None,
+        )
+        if not model:
+            raise RuntimeError(
+                "OpenRouter berhasil terhubung, tetapi tidak ada varian :free pada katalog saat ini. "
+                "Pilih model secara manual; SIFO tidak akan otomatis memilih model yang mungkin berbayar."
+            )
+    else:
+        model = next((candidate for candidate in preferred if candidate in models), models[0])
     profile = _persist_verified_custom_profile(
         label, base_url, api_key, model, models, provider_id=provider
     )
