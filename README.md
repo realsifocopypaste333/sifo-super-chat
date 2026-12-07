@@ -223,12 +223,13 @@ sudo bash install.sh
 
 This branch is under active development; complete the release checklist before production use. The installer targets Debian/Ubuntu with APT, checks prerequisites, optionally installs Ollama and voice assets, preserves an existing .env and virtualenv, configures the LAN allowlist, creates SIFO systemd units, runs migrations and checks the web endpoint. It does not kill unknown processes bound to port 7779. Run sudo bash install.sh --help for options.
 
-After language selection, `install.sh` offers four profiles:
+After language selection, `install.sh` offers five profiles:
 
-1. **Install ulang semua** — runs the complete SIFO + companion-app flow (Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode and LAN Bridge) using the installer's existing per-component rules.
-2. **Hanya SIFO Super Chat** — installs SIFO core plus Ollama/LiteLLM, removes Hermes Agent through its official `hermes uninstall --yes` command (preserving `~/.hermes` data), and disables/removes positively identified Gateway/WebUI/LAN Bridge integrations. It stops the SIFO-recorded OpenCode Web process and removes a verified user-local OpenCode CLI launcher/binary while preserving OpenCode data. Package-managed/global OpenCode binaries and dirty or unverified WebUI checkouts are not deleted. The selected profile is recorded under `~/.config/sifo/install-profile`; while it is `core`, `sifo-ecosystem` blocks companion installation/start commands. Choosing INSTALL ALL or INSTALL MANUAL on a later installer run clears that restriction.
-3. **Install manual satu per satu** — keeps the existing opt-in prompts for each optional companion component and asks separately whether to install the LAN Bridge.
-4. **Batal** — exits before stopping services or changing system configuration.
+1. **Install ulang semua** — reinstalls/updates all SIFO companion components (Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode and LAN Bridge), while preserving user data.
+2. **Hanya SIFO Super Chat** — installs SIFO core plus Ollama/LiteLLM, removes Hermes Agent through its official `hermes uninstall --yes` command (preserving `~/.hermes` data), and disables/removes positively identified Gateway/WebUI/LAN Bridge integrations. It stops the SIFO-recorded OpenCode Web process and removes a verified user-local OpenCode CLI launcher/binary while preserving OpenCode data. Package-managed/global OpenCode binaries and dirty or unverified WebUI checkouts are not deleted. The selected profile is recorded under `~/.config/sifo/install-profile`; while it is `core`, `sifo-ecosystem` blocks companion installation/start commands. Choosing INSTALL ALL, INSTALL MANUAL, or SKIP on a later installer run clears that restriction.
+3. **Install manual satu per satu** — asks before each optional companion component is installed or updated and separately asks whether to install the LAN Bridge. Existing optional services are not stopped merely because the installer started.
+4. **Sudah ada semua (skip)** — automatically checks companion components, skips those already installed without reinstalling or stopping their existing WebUI/Gateway/Bridge services, and installs missing companion components. SIFO core itself is still updated by the main installer.
+5. **Batal** — exits before stopping services or changing system configuration.
 
 The SIFO-only profile deliberately does not claim to uninstall globally installed Hermes/OpenCode CLI binaries when their ownership cannot be proven. It removes recognized SIFO service integrations and stops only the OpenCode Web process recorded by SIFO.
 
