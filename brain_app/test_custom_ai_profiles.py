@@ -150,6 +150,37 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.path_patch.stop()
         self.tempdir.cleanup()
 
+    def test_gemini_auto_connect_activates_free_model_without_any_generation_probe(self):
+        free_model = "gemini-3.8-flash"
+        paid_model = "gemini-4-neon"
+        catalog = [
+            catalog_item(paid_model, "paid"),
+            catalog_item("gemini-future-preview", "unknown"),
+            catalog_item(free_model, "free"),
+        ]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(providers, "_probe_gemini_model_access", return_value=True) as metadata_check, \
+             patch.object(providers, "simpan_custom_provider") as save_legacy, \
+             patch.object(providers, "simpan_konfig"), \
+             patch.object(providers.requests, "post") as generation_post:
+            result = providers.auto_configure_custom_provider(
+                "AQ.test-ai-studio-key", provider_hint="google", account_tier="auto"
+            )
+
+        self.assertEqual(result["provider"], "google")
+        self.assertEqual(result["resolved_tier"], "free_unconfirmed")
+        self.assertEqual(result["model"], free_model)
+        self.assertEqual(result["models"], [free_model])
+        metadata_check.assert_called_once_with("AQ.test-ai-studio-key", free_model)
+        save_legacy.assert_called_once()
+        generation_post.assert_not_called()
+        stored = providers._read_custom_profiles()["profiles"][0]
+        self.assertEqual(
+            {item["id"] for item in stored["full_model_catalog"]},
+            {free_model, paid_model, "gemini-future-preview"},
+        )
+        self.assertIn("billing tier is not exposed", stored["verification_message"])
+
     def test_openrouter_free_profile_only_admits_no_top_up_free_variants(self):
         catalog = [
             catalog_item(FREE_MODEL, "free", "0", "0"),
