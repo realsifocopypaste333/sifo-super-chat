@@ -115,6 +115,58 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertNotIn("api_key", result)
         self.assertNotIn("sk-correct-key", repr(result))
 
+    def test_active_custom_openai_routes_to_the_exact_saved_profile_credentials(self):
+        model = "openrouter/test-model"
+        profile = {
+            "id": "active-profile",
+            "label": "OpenRouter Personal",
+            "base_url": "https://openrouter.ai/api/v1",
+            "api_key": "sk-profile-key",
+            "model": model,
+            "models": [model],
+            "verification_status": "valid",
+        }
+        data = {"active_id": "active-profile", "profiles": [profile]}
+        with patch.object(providers, "_read_custom_profiles", return_value=data), \
+             patch.object(providers, "_import_legacy_custom_profile", return_value=(data, False)), \
+             patch.object(providers, "_chat_openai_endpoint", return_value={"content": "ok", "tool_calls": []}) as send:
+            result = providers._chat_openai(
+                "custom_openai", model, [{"role": "user", "content": "hello"}], []
+            )
+        self.assertEqual(result["content"], "ok")
+        send.assert_called_once()
+        self.assertEqual(
+            send.call_args.args[:3],
+            ("https://openrouter.ai/api/v1", "sk-profile-key", model),
+        )
+
+    def test_first_chat_automatically_verifies_an_unchecked_saved_key(self):
+        model = "requesty/test-model"
+        profile = {
+            "id": "unchecked-profile",
+            "label": "Requesty Personal",
+            "base_url": "https://router.requesty.ai/v1",
+            "api_key": "sk-requesty-key",
+            "model": model,
+            "models": [model],
+            "verification_status": "unchecked",
+        }
+        data = {"active_id": "unchecked-profile", "profiles": [profile]}
+        with patch.object(providers, "_read_custom_profiles", return_value=data), \
+             patch.object(providers, "_import_legacy_custom_profile", return_value=(data, False)), \
+             patch.object(providers, "discover_custom_provider_models", return_value=[model]) as discover, \
+             patch.object(providers, "_write_custom_profiles"), \
+             patch.object(providers, "_chat_openai_endpoint", return_value={"content": "ok", "tool_calls": []}) as send:
+            providers._chat_openai(
+                "custom_openai", model, [{"role": "user", "content": "hello"}], []
+            )
+        discover.assert_called_once_with("https://router.requesty.ai/v1", "sk-requesty-key")
+        send.assert_called_once_with(
+            "https://router.requesty.ai/v1", "sk-requesty-key", model,
+            [{"role": "user", "content": "hello"}], [],
+        )
+        self.assertEqual(profile["verification_status"], "valid")
+
     def test_activation_rejects_a_model_missing_from_the_live_catalog(self):
         model_saved = "old-model"
         model_live = "new-model"
