@@ -1526,10 +1526,8 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
                 "Pilih model dari daftar tier ini atau ubah tier hanya jika billing akun memang aktif."
             )
         else:
-            # This small, one-token probe happens only after the user has
-            # explicitly selected a Google billing tier and the model is
-            # confirmed to belong to that tier. It never probes a Paid model
-            # while the profile is in Free or Auto mode.
+            # Google verification fetches model metadata only. It does not send
+            # generateContent, consume model tokens, or establish project billing.
             if provider_id == "google":
                 _probe_gemini_model_access(api_key, selected_model)
             if provider_id == "requesty":
