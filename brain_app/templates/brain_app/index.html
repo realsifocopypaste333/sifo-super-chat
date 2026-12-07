@@ -701,7 +701,7 @@ body{position:relative}
      <div class="manager-security-note">🔒 API key tidak ditampilkan di daftar profil. File kredensial server memakai izin terbatas dan dikecualikan dari Git.</div>
      <button class="btn primary" id="manager-profile-add" type="button">＋ Simpan profil API</button>
     </section>
-    <section class="manager-list-panel"><div class="manager-panel-title"><span class="manager-step">02</span><div><strong>Profil tersimpan</strong><small>Aktifkan satu profil untuk mengganti provider yang digunakan chat</small></div></div>
+    <section class="manager-list-panel"><div class="manager-panel-title"><span class="manager-step">02</span><div><strong>Profil tersimpan</strong><small>Setiap API key diperiksa terhadap Base URL profilnya sebelum digunakan</small></div><div class="actions"><button class="btn" id="custom-ai-profiles-verify-all" type="button">Periksa semua key</button><button class="btn" id="custom-ai-profiles-refresh" type="button" title="Muat ulang daftar profil">↻</button></div></div>
      <div id="custom-ai-profiles-list" class="list"><div class="empty">Memuat profil API…</div></div>
     </section>
    </div>
@@ -1481,8 +1481,9 @@ $('custom-provider-auto-connect').onclick=async()=>{
   $('custom-provider-auto-key').value='';
   $('custom-provider-status').textContent='Berhasil terhubung: '+d.label+' · '+d.model+' · '+d.total+' model ditemukan. Model sudah langsung diaktifkan.';
   await loadModels();await loadCustomProvider();
-  const chatChoice=$('chat-custom-ai-select');if(chatChoice)chatChoice.value='custom_openai::'+d.model;
-  const settingsChoice=$('custom-ai-model-select');if(settingsChoice)settingsChoice.value='custom_openai::'+d.model;
+  const profileChoice='custom_profile_'+d.profile_id+'::'+d.model;
+  const chatChoice=$('chat-custom-ai-select');if(chatChoice)chatChoice.value=profileChoice;
+  const settingsChoice=$('custom-ai-model-select');if(settingsChoice)settingsChoice.value=profileChoice;
  }catch(e){$('custom-provider-status').textContent='Belum berhasil: '+e.message}
  finally{button.disabled=false}
 };
@@ -1502,16 +1503,29 @@ async function loadCustomProfiles(){
    const row=document.createElement('div');row.className='list-item custom-ai-profile-row';
    const info=document.createElement('span');info.className='custom-ai-profile-info';
    const title=document.createElement('strong');title.textContent=profile.label+(profile.active?' · AKTIF':'');
-   const detail=document.createElement('small');detail.textContent=profile.base_url+' · '+profile.model_total+' model · '+(profile.key_ada?'API key tersimpan':'tanpa key')+(profile.source==='legacy_custom_provider'?' · Diimpor otomatis dari konfigurasi lama':'');
+   const checkState=profile.verification_status||'unchecked';
+   const checkLabel=checkState==='valid'?'✓ API, endpoint, model valid':checkState==='model_missing'?'⚠ Model tidak cocok':checkState==='invalid'?'✕ API key/endpoint gagal':'Belum diperiksa';
+   const detail=document.createElement('small');detail.textContent=(profile.provider_label||'Custom Endpoint')+' · '+profile.base_url+' · '+profile.model_total+' model · '+(profile.key_ada?'API key tersimpan':'tanpa key')+' · '+checkLabel+(profile.source==='legacy_custom_provider'?' · Diimpor dari konfigurasi lama':'')+(profile.verification_message?' · '+profile.verification_message:'');
    info.append(title,detail);
    const actions=document.createElement('span');actions.className='custom-ai-profile-actions';
+   const verify=document.createElement('button');verify.type='button';verify.className='btn';verify.textContent='Periksa';verify.dataset.profileAction='verify';verify.dataset.profileId=profile.id;verify.title='Uji API key pada Base URL profil ini';
    const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?'Aktif':'Aktifkan';activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
-   actions.append(activate,remove);row.append(info,actions);list.append(row);
+   actions.append(verify,activate,remove);row.append(info,actions);list.append(row);
   });
  }catch(e){list.replaceChildren();const error=document.createElement('div');error.className='empty';error.textContent='Gagal memuat profil: '+e.message;list.append(error)}
 }
 $('custom-ai-profiles-refresh')?.addEventListener('click',loadCustomProfiles);
+$('custom-ai-profiles-verify-all')?.addEventListener('click',async()=>{
+ const button=$('custom-ai-profiles-verify-all');if(!button||!IS_STAFF)return;
+ button.disabled=true;$('custom-ai-profiles-status').textContent='Memeriksa setiap API key tersimpan pada Base URL profilnya…';
+ try{
+  const d=await json('/api/provider/profiles/',{action:'verify_all'});
+  $('custom-ai-profiles-status').textContent='Pemeriksaan selesai: '+d.valid+' dari '+d.checked+' profil valid. Periksa detail tiap profil di daftar.';
+  await loadCustomProfiles();await loadModels();
+ }catch(e){$('custom-ai-profiles-status').textContent='Pemeriksaan profil gagal: '+e.message}
+ finally{button.disabled=false}
+});
 $('manager-profile-add')?.addEventListener('click',async()=>{
  const button=$('manager-profile-add'),label=$('manager-profile-label').value.trim(),baseUrl=$('manager-profile-url').value.trim(),model=$('manager-profile-model').value.trim(),apiKey=$('manager-profile-key').value;
  if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Akses administrator diperlukan untuk menyimpan kredensial.';return}
@@ -1546,9 +1560,11 @@ $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
  button.disabled=true;
  try{
   const d=await json('/api/provider/profiles/',{action,profile_id:profileId});
-  $('custom-ai-profiles-status').textContent=action==='activate'?'Profil '+d.label+' aktif. Model-modelnya dimuat ke Custom AI.':'Profil API key berhasil dihapus.';
+  if(action==='verify')$('custom-ai-profiles-status').textContent=d.valid?'Profil '+d.label+' valid: API key cocok dengan endpoint dan model.':'Profil '+(d.label||'Custom AI')+' perlu diperbaiki: '+(d.message||'pemeriksaan gagal');
+  else if(action==='activate')$('custom-ai-profiles-status').textContent='Profil '+d.label+' aktif setelah verifikasi endpoint dan model.';
+  else $('custom-ai-profiles-status').textContent='Profil API key berhasil dihapus.';
   await loadCustomProfiles();
-  if(action==='activate'){await loadModels();await loadCustomProvider()}
+  if(action==='activate'||action==='verify'){await loadModels();await loadCustomProvider()}
  }catch(e){$('custom-ai-profiles-status').textContent='Operasi manager gagal: '+e.message;button.disabled=false}
 });
 let openRouterCatalogue=[];
@@ -1623,62 +1639,81 @@ async function loadModels(){
  const local=$('model-select'),custom=$('custom-ai-model-select'),chatCustom=$('chat-custom-ai-select');
  if(!local||!custom||!chatCustom)return;
  const previousLocal=local.value,previousCustom=custom.value,previousChatCustom=chatCustom.value;
- local.replaceChildren(new Option('Memuat model…',''));
- custom.replaceChildren(new Option('Memuat Custom AI…',''));
- chatCustom.replaceChildren(new Option('Memuat Custom AI…',''));
+ local.replaceChildren(new Option('Memuat model lokal…',''));
+ custom.replaceChildren(new Option('Memuat profil API…',''));
+ chatCustom.replaceChildren(new Option('Custom AI · pilih provider/model',''));
  const refresh=$('model-refresh');if(refresh)refresh.disabled=true;
  try{
   const response=await api('/api/models/');
   const d=await response.json();
   if(!d||!Array.isArray(d.providers))throw Error('Format daftar model dari server tidak valid.');
   const localProviders=d.providers.filter(p=>['ollama','litellm'].includes(p.id));
-  const customProviders=d.providers.filter(p=>p.id.startsWith('custom_profile_')||p.id==='custom_openai');
+  const customProviders=d.providers.filter(p=>!['ollama','litellm'].includes(p.id));
   local.replaceChildren();
   custom.replaceChildren();
-  chatCustom.replaceChildren(new Option('Custom AI · pilih model',''));
+  chatCustom.replaceChildren(new Option('Custom AI · pilih provider/model',''));
   localProviders.forEach(p=>{
-   const g=document.createElement('optgroup');g.label=p.label||p.id;
+   const group=document.createElement('optgroup');group.label=p.label||p.id;
    (p.models||[]).forEach(m=>{
-    const o=new Option(m,p.id+'::'+m);
-    if(d.active?.provider===p.id&&d.active?.model===m)o.selected=true;
-    g.append(o);
+    const option=new Option(m,p.id+'::'+m);
+    if(d.active?.provider===p.id&&d.active?.model===m)option.selected=true;
+    group.append(option);
    });
-   if(g.children.length)local.append(g);
+   if(group.children.length)local.append(group);
   });
   customProviders.forEach(p=>{
-   const g=document.createElement('optgroup');g.label='Custom AI · '+(p.label||'Endpoint');
-   (p.models||[]).forEach(m=>{
-    const value=p.id+'::'+m;
-    const mainOption=new Option(m,value);
-    const settingsOption=new Option(m,value);
-    const chatOption=new Option(m,value);
-    if((d.active?.provider===p.id||p.profile_id&&d.active?.provider==='custom_openai'&&d.active?.profile_id===p.profile_id)&&d.active?.model===m){mainOption.selected=true;settingsOption.selected=true;chatOption.selected=true;}
-    g.append(mainOption);
-    custom.append(settingsOption);
-    chatCustom.append(chatOption);
+   const providerLabel=p.provider_label||'Custom Endpoint';
+   const profileLabel=p.label||'Saved API profile';
+   const groupLabel=providerLabel+' · '+profileLabel;
+   const settingsGroup=document.createElement('optgroup');settingsGroup.label=groupLabel;
+   const chatGroup=document.createElement('optgroup');chatGroup.label=groupLabel;
+   const activeProfile=(d.active?.provider===p.id)||
+    (p.profile_id&&d.active?.provider==='custom_openai'&&d.active?.profile_id===p.profile_id)||
+    (p.id==='custom_openai'&&d.active?.provider==='custom_openai');
+   (p.models||[]).forEach(model=>{
+    const value=p.id+'::'+model;
+    const settingsOption=new Option(model,value);
+    const chatOption=new Option(model,value);
+    if(activeProfile&&d.active?.model===model){settingsOption.selected=true;chatOption.selected=true;}
+    settingsGroup.append(settingsOption);
+    chatGroup.append(chatOption);
    });
-   if(g.children.length)local.append(g);
+   if(settingsGroup.children.length)custom.append(settingsGroup);
+   if(chatGroup.children.length)chatCustom.append(chatGroup);
   });
-  if(!local.options.length)local.add(new Option('Belum ada model · periksa Ollama/LiteLLM',''));
-  if(!custom.options.length)custom.add(new Option('Belum ada endpoint · atur Custom AI di Pengaturan',''));
+  if(!local.options.length)local.add(new Option('Belum ada model lokal · periksa Ollama/LiteLLM',''));
+  if(!custom.options.length)custom.add(new Option('Belum ada API profile · atur Custom AI',''));
   if(chatCustom.options.length===1)chatCustom.add(new Option('Belum ada model · buka Custom AI Models',''));
   if(!['ollama','litellm','custom_openai'].includes(d.active?.provider)){
-   local.insertBefore(new Option('Provider lama tidak tersedia · pilih model','',true,true),local.firstChild);
+   local.insertBefore(new Option('Provider aktif tidak tersedia · pilih model lokal','',true,true),local.firstChild);
    local.selectedIndex=0;
   }
-  if(['ollama','litellm'].includes(d.active?.provider)){custom.selectedIndex=-1;chatCustom.selectedIndex=0;}
+  if(['ollama','litellm'].includes(d.active?.provider)){
+   custom.selectedIndex=-1;
+   chatCustom.selectedIndex=0;
+  }
   if(previousLocal&&[...local.options].some(o=>o.value===previousLocal)&&['ollama','litellm'].includes(d.active?.provider))local.value=previousLocal;
   if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!['ollama','litellm'].includes(d.active?.provider))custom.value=previousCustom;
   if(previousChatCustom&&[...chatCustom.options].some(o=>o.value===previousChatCustom)&&!['ollama','litellm'].includes(d.active?.provider))chatCustom.value=previousChatCustom;
+  const activeProfile=customProviders.find(p=>
+   (p.profile_id&&p.profile_id===d.active?.profile_id)||
+   (p.id==='custom_openai'&&d.active?.provider==='custom_openai')
+  );
   const info=$('custom-ai-model-status');
-  if(info)info.textContent=['ollama','litellm'].includes(d.active?.provider)
-   ?'Aktif: '+(d.active.provider==='ollama'?'Ollama lokal':'LiteLLM lokal')+' / '+d.active.model
-   :'Aktif: '+d.active.provider+' / '+d.active.model+' (Custom AI Model).';
+  if(info){
+   if(['ollama','litellm'].includes(d.active?.provider)){
+    info.textContent='Aktif: '+(d.active.provider==='ollama'?'Ollama lokal':'LiteLLM lokal')+' / '+d.active.model;
+   }else if(activeProfile){
+    info.textContent='Aktif: '+(activeProfile.provider_label||'Custom Endpoint')+' · '+activeProfile.label+' / '+d.active.model;
+   }else{
+    info.textContent='Belum ada profil Custom AI aktif.';
+   }
+  }
   updateTokenMeter();
-  if(!localProviders.some(p=>p.id==='ollama'&&(p.models||[]).length))status('Menu model siap. Ollama belum melaporkan model; alias LiteLLM tetap tersedia.');
+  if(!localProviders.some(p=>p.id==='ollama'&&(p.models||[]).length))status('Menu AI siap. Ollama belum melaporkan model; LiteLLM tetap dipisahkan sebagai grup lokal.');
   else status('');
  }catch(e){
-  local.replaceChildren(new Option('Gagal memuat model · tekan ↻ untuk coba lagi',''));
+  local.replaceChildren(new Option('Gagal memuat model lokal · tekan ↻ untuk coba lagi',''));
   custom.replaceChildren(new Option('Custom AI belum dapat dimuat',''));
   chatCustom.replaceChildren(new Option('Custom AI gagal dimuat',''));
   status('Gagal memuat daftar model: '+e.message);
@@ -1691,7 +1726,7 @@ async function activateModel(value,target){
  try{
   if(provider.startsWith('custom_profile_')){
    const profileId=provider.slice('custom_profile_'.length);
-   await json('/api/provider/profiles/',{action:'activate',profile_id:profileId});
+   await json('/api/provider/profiles/',{action:'activate',profile_id:profileId,model});
    await json('/api/set-model/',{provider:'custom_openai',model});
   }else await json('/api/set-model/',{provider,model});
   await loadModels();status('Model aktif: '+model);
