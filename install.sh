@@ -789,13 +789,13 @@ import ipaddress, os
 ipaddress.ip_network(os.environ["SIFO_LAN_CIDR"], strict=False)
 PYCIDR
   if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
-    LAN_TCP_PORTS=(7779 7780 11434 4000 8000 8787 8888 49374)
+    LAN_TCP_PORTS=(7779 7780 11434 4000 8787 8888 49374)
     for lan_port in "${LAN_TCP_PORTS[@]}"; do
       $SUDO ufw allow from "$LAN_CIDR" to any port "$lan_port" proto tcp
     done
     success "Firewall UFW: semua port layanan SIFO diizinkan hanya dari %s." "UFW firewall: all SIFO service ports are allowed only from %s." "$LAN_CIDR"
   else
-    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, 4000, 8000, 8787, 8888, dan 49374." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, 4000, 8000, 8787, 8888, and 49374."
+    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, 4000, 8000, 8787, 8888, dan 49374." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, 4000, 8787, 8888, and 49374."
   fi
 fi
 
@@ -1075,6 +1075,64 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
 
+# Native Hermes Webapp at 127.0.0.1:8000 is deliberately local-only.
+# On loopback Hermes uses its private one-use browser handoff (hermes webapp),
+# not a username/password gate. Do not delete webapp/session-token: that stable
+# gateway credential is what lets existing browser tabs survive gateway restarts.
+ensure_hermes_native_webapp_local() {
+  local hermes_home="${HERMES_HOME:-$APP_HOME/.hermes}"
+  if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+    info "Hermes CLI belum terpasang; konfigurasi Webapp asli dilewati." "Hermes CLI is not installed; native Webapp configuration is skipped."
+    return 0
+  fi
+
+  if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc '
+    set -Eeuo pipefail
+    changed=0
+
+    current="$(hermes config get webapp.enabled --raw 2>/dev/null || true)"
+    if [[ "$current" != "true" ]]; then
+      hermes config set webapp.enabled true
+      changed=1
+    fi
+
+    current="$(hermes config get webapp.host --raw 2>/dev/null || true)"
+    if [[ "$current" != "127.0.0.1" ]]; then
+      hermes config set webapp.host 127.0.0.1
+      changed=1
+    fi
+
+    current="$(hermes config get webapp.port --raw 2>/dev/null || true)"
+    if [[ "$current" != "8000" ]]; then
+      hermes config set webapp.port 8000
+      changed=1
+    fi
+
+    public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
+    if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
+      hermes config unset webapp.public_url
+      changed=1
+    fi
+
+    mkdir -p "$HERMES_HOME/webapp"
+    chmod 700 "$HERMES_HOME/webapp"
+    if [[ -f "$HERMES_HOME/webapp/session-token" && ! -L "$HERMES_HOME/webapp/session-token" ]]; then
+      chmod 600 "$HERMES_HOME/webapp/session-token"
+    fi
+
+    if [[ "$changed" -eq 1 ]]; then
+      printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1\n"
+    else
+      printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=0\n"
+    fi
+  '; then
+    warning "Konfigurasi Hermes Webapp lokal gagal diterapkan; file sesi existing tetap dipertahankan." "Native Hermes Webapp local settings could not be applied; the existing session file was preserved."
+    return 1
+  fi
+
+  success "Hermes Webapp asli diarahkan lokal ke 127.0.0.1:8000; public_url dihapus agar tidak memicu login jaringan." "Native Hermes Webapp is pinned to 127.0.0.1:8000; public_url is cleared so remote sign-in is not forced."
+}
+
 # Preserve the native Hermes Dashboard Basic Auth signer across restarts.
 # This never disables auth or changes the existing username/password.
 ensure_hermes_dashboard_session_secret() {
@@ -1138,6 +1196,9 @@ PY
 
 # Generate/preserve the native Dashboard signing key before Gateway restore.
 ensure_hermes_dashboard_session_secret
+# Configure the separate native Gateway Webapp for loopback-only use.
+# Gateway startup later in this installer will read these settings.
+ensure_hermes_native_webapp_local
 
 # LiteLLM is a required core dependency and was enabled above in every mode.
 # Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
