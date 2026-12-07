@@ -692,7 +692,7 @@ body{position:relative}
 </aside>
 <main class="workspace">
 <section class="page active" id="page-chat"><div class="chat-layout">
- <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model utama" title="Pilih model Ollama, LiteLLM, atau Custom AI"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
+ <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal atau Custom AI" title="Model dikelompokkan menjadi LOCAL dan CUSTOM AI"><option value="">Memuat model…</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
  <div class="context-monitor" id="compression-monitor" data-state="idle" aria-live="polite" hidden>
   <div class="context-monitor-head">
    <div class="context-monitor-title"><span class="eyebrow">AI CONTEXT ENGINE · HERMES</span><strong id="compression-state-title">Compressor siap memantau</strong><small id="compression-state-description">Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia penuh di VRAM Vulkan.</small></div>
@@ -1629,7 +1629,7 @@ $('custom-provider-auto-connect').onclick=async()=>{
   $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
   await loadModels();await loadCustomProvider();
   const profileChoice='custom_profile_'+d.profile_id+'::'+d.model;
-  const chatChoice=$('chat-custom-ai-select');if(chatChoice)chatChoice.value=profileChoice;
+  const modelChoice=$('model-select');if(modelChoice&&[...modelChoice.options].some(option=>option.value===profileChoice))modelChoice.value=profileChoice;
   const settingsChoice=$('custom-ai-model-select');if(settingsChoice)settingsChoice.value=profileChoice;
  }catch(e){$('custom-provider-status').textContent='Belum berhasil: '+e.message}
  finally{button.disabled=false}
@@ -1879,12 +1879,11 @@ $('custom-provider-save').onclick=async()=>{
  finally{button.disabled=false}
 };
 async function loadModels(){
- const local=$('model-select'),custom=$('custom-ai-model-select'),chatCustom=$('chat-custom-ai-select');
- if(!local||!custom||!chatCustom)return;
- const previousLocal=local.value,previousCustom=custom.value,previousChatCustom=chatCustom.value;
+ const local=$('model-select'),custom=$('custom-ai-model-select');
+ if(!local||!custom)return;
+ const previousCustom=custom.value;
  local.replaceChildren(new Option('Memuat model utama…',''));
  custom.replaceChildren(new Option('Memuat profil API…',''));
- chatCustom.replaceChildren(new Option('Custom AI · pilih provider/model',''));
  const refresh=$('model-refresh');if(refresh)refresh.disabled=true;
  try{
   const response=await api('/api/models/');
@@ -1944,9 +1943,8 @@ async function loadModels(){
    return english?'not checked':'belum diperiksa';
   };
   local.replaceChildren();custom.replaceChildren();
-  chatCustom.replaceChildren(new Option('Custom AI · pilih provider/model',''));
   localProviders.forEach(p=>{
-   const group=document.createElement('optgroup');group.label=p.label||p.id;
+   const group=document.createElement('optgroup');group.label=(english?'LOCAL':'LOKAL')+' · '+(p.label||p.id).toUpperCase();
    (p.models||[]).forEach(model=>{
     const option=new Option(model,p.id+'::'+model);
     if(d.active?.provider===p.id&&d.active?.model===model)option.selected=true;
@@ -1962,7 +1960,6 @@ async function loadModels(){
    const groupLabel=providerLabel+' · '+profileLabel+' · '+tierLabel+' ('+tierMode+') · '+verificationText(p);
    const primaryGroup=document.createElement('optgroup');primaryGroup.label='CUSTOM AI · '+groupLabel;
    const settingsGroup=document.createElement('optgroup');settingsGroup.label=groupLabel;
-   const chatGroup=document.createElement('optgroup');chatGroup.label=groupLabel;
    const profileIsActive=(d.active?.provider===p.id)||
     (p.profile_id&&d.active?.provider==='custom_openai'&&d.active?.profile_id===p.profile_id)||
     (p.id==='custom_openai'&&d.active?.provider==='custom_openai');
@@ -1971,20 +1968,17 @@ async function loadModels(){
     const label=model+'  ·  '+describeModel(p,model);
     const primaryOption=new Option(label,value);
     const settingsOption=new Option(label,value);
-    const chatOption=new Option(label,value);
     if(profileIsActive&&d.active?.model===model){
-     primaryOption.selected=true;settingsOption.selected=true;chatOption.selected=true;
+     primaryOption.selected=true;settingsOption.selected=true;
     }
     primaryGroup.append(primaryOption);
-    settingsGroup.append(settingsOption);chatGroup.append(chatOption);
+    settingsGroup.append(settingsOption);
    });
    if(primaryGroup.children.length)local.append(primaryGroup);
    if(settingsGroup.children.length)custom.append(settingsGroup);
-   if(chatGroup.children.length)chatCustom.append(chatGroup);
   });
   if(!local.options.length)local.add(new Option('Belum ada model · periksa Ollama/LiteLLM atau Custom AI',''));
   if(!custom.options.length)custom.add(new Option('Belum ada model API yang cocok dengan tier · periksa profil',''));
-  if(chatCustom.options.length===1)chatCustom.add(new Option('Belum ada model · buka Custom AI Models',''));
   const activeIsLocal=['ollama','litellm'].includes(d.active?.provider);
   const activeProfile=customProviders.find(p=>
    (p.profile_id&&p.profile_id===d.active?.profile_id)||
@@ -1994,11 +1988,9 @@ async function loadModels(){
    local.insertBefore(new Option('Provider aktif tidak tersedia · pilih model utama','',true,true),local.firstChild);
    local.selectedIndex=0;
   }
-  if(activeIsLocal){custom.selectedIndex=-1;chatCustom.selectedIndex=0;}
-  if(previousLocal&&[...local.options].some(o=>o.value===previousLocal)&&activeIsLocal)local.value=previousLocal;
+  if(activeIsLocal)custom.selectedIndex=-1;
   // An active custom profile's model is authoritative; never restore a stale prior custom choice over it.
   if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!activeIsLocal&&!activeProfile)custom.value=previousCustom;
-  if(previousChatCustom&&[...chatCustom.options].some(o=>o.value===previousChatCustom)&&!activeIsLocal&&!activeProfile)chatCustom.value=previousChatCustom;
   const info=$('custom-ai-model-status');
   if(info){
    if(['ollama','litellm'].includes(d.active?.provider)){
@@ -2016,7 +2008,6 @@ async function loadModels(){
  }catch(e){
   local.replaceChildren(new Option('Gagal memuat model utama · tekan ↻ untuk coba lagi',''));
   custom.replaceChildren(new Option('Custom AI belum dapat dimuat',''));
-  chatCustom.replaceChildren(new Option('Custom AI gagal dimuat',''));
   status('Gagal memuat daftar model: '+e.message);
  }finally{
   if(refresh)refresh.disabled=false;
@@ -2033,7 +2024,7 @@ async function activateModel(value,target){
   await loadModels();
   // Keep every selector pointing at the same saved Custom AI profile/model.
   if(provider.startsWith('custom_profile_')||provider==='custom_openai'){
-   [ $('model-select'), $('custom-ai-model-select'), $('chat-custom-ai-select') ].forEach(select=>{
+   [ $('model-select'), $('custom-ai-model-select') ].forEach(select=>{
     if(select&&[...select.options].some(option=>option.value===value))select.value=value;
    });
   }
@@ -2042,7 +2033,6 @@ async function activateModel(value,target){
 }
 $('model-select').onchange=e=>activateModel(e.target.value,'local');
 $('custom-ai-model-select').onchange=e=>activateModel(e.target.value,'custom');
-$('chat-custom-ai-select').onchange=e=>activateModel(e.target.value,'custom');
 if($('model-refresh'))$('model-refresh').onclick=loadModels;
 const size=n=>{if(!Number.isFinite(Number(n)))return 'ukuran tidak diketahui';let v=Number(n),u=['B','KB','MB','GB','TB'],i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+u[i]};
 renderOllamaCatalog();
