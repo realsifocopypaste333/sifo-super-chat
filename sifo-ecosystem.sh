@@ -344,37 +344,15 @@ cmd_start() {
     say "SKIP: LiteLLM belum ditemukan. Tidak membuat konfigurasi proxy baru."
   fi
   if core_profile_active; then
-    say "SIFO-only profile aktif: startup Hermes, WebUI, LAN Bridge, dan OpenCode diblokir. Jalankan install.sh dan pilih profil lain untuk mengaktifkannya kembali."
+    say "SIFO-only profile aktif: hanya layanan inti SIFO yang dikelola; Hermes/OpenCode/Bridge eksternal tidak disentuh."
     return 0
   fi
-  if has_user_unit hermes-gateway.service; then
-    user_systemctl start hermes-gateway.service
-    say "OK: Hermes Gateway (user systemd)."
-  elif has_sys_unit hermes-gateway.service; then
-    systemctl_root start hermes-gateway.service
-    say "OK: Hermes Gateway (systemd system)."
-  else
-    say "SKIP: Hermes Gateway belum terpasang. Gunakan: $0 install gateway"
-  fi
 
-  # Neither the upstream Hermes WebUI service nor a checkout launched by ctl.sh
-  # is started by the ecosystem-wide start command. Start it explicitly only
-  # when the user asks for it.
-  say "INFO: SIFO WebUI modifan dikelola terpisah; socat LAN Bridge hanya meneruskan port 8888 ke 127.0.0.1:8787 saat WebUI tersebut aktif."
-
-  # The socat Bridge is only useful while the modified SIFO WebUI target is listening.
-  # Keep WebUI manual-only; never start it from this ecosystem-wide command.
-  if webui_healthy; then
-    start_unit_if_present system hermes-lan-bridge.service
-  else
-    if has_sys_unit hermes-lan-bridge.service && systemctl_root is-active --quiet hermes-lan-bridge.service; then
-      systemctl_root stop hermes-lan-bridge.service || true
-    fi
-    say "SKIP: socat LAN Bridge menunggu SIFO WebUI modifan pada 127.0.0.1:$WEBUI_PORT; Bridge tidak terkait Hermes Gateway atau native Webapp."
-  fi
-  # OpenCode uses the upstream foreground server command so SIFO can track the
-  # exact PID, stop it safely, and keep its listener restricted to localhost.
-  start_opencode_web
+  # This is the automatic SIFO startup path (including sifo-super-chat.service).
+  # Optional companion services are never started as a side effect of SIFO startup.
+  say "POLICY: SIFO startup manages only Ollama, LiteLLM, and the SIFO Super Chat Web UI."
+  say "SKIP: Hermes Gateway, native/modified Hermes WebUIs, LAN Bridge, and OpenCode are not started automatically."
+  say "MANUAL: use the dedicated sifo-ecosystem install/webui-restart commands only when you explicitly need a companion."
 }
 
 cmd_stop() {
@@ -730,7 +708,9 @@ cmd_auto() {
     # Starting the modified WebUI is an explicit consequence of choosing its
     # INSTALL/REPAIR action, never a side effect of skipping it.
     if [[ "$SIFO_MANUAL_WEBUI_SELECTED" == "1" ]]; then
-      if webui_healthy; then
+      if [[ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" == "1" ]]; then
+        say "POLICY: WebUI installation/repair completed; startup is suppressed for this installer run."
+      elif webui_healthy; then
         say "KEEP: SIFO WebUI modifan sudah sehat; tidak perlu restart."
       else
         cmd_webui_restart || say "WARN: WebUI dipilih untuk dipasang/diperbaiki tetapi belum berhasil aktif."

@@ -3,6 +3,7 @@
 # Lisensi kode teks & komentar / License for text & comments: CC BY-SA 4.0 (lihat / see LICENSE.md)
 # Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
+import ipaddress
 import json
 import logging
 import uuid
@@ -11,10 +12,10 @@ import signal
 import subprocess
 import threading
 from functools import wraps
+from urllib.parse import urlsplit
 
 from django.shortcuts import render
-from django.contrib.auth.decorators import login_required
-from django.http import HttpResponse, JsonResponse
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.views.decorators.clickjacking import xframe_options_exempt
@@ -35,10 +36,38 @@ from .model_discovery import search_models
 logger = logging.getLogger(__name__)
 
 
-@login_required(login_url="/accounts/login/")
+def _is_local_sifo_client(request):
+    """Allow passwordless access only through a loopback client using a loopback host."""
+    raw_host = request.META.get("HTTP_HOST") or ""
+    try:
+        host = urlsplit("//" + raw_host).hostname
+        peer = ipaddress.ip_address((request.META.get("REMOTE_ADDR") or "").split("%", 1)[0])
+    except ValueError:
+        return False
+    if (host or "").lower().rstrip(".") not in {"localhost", "127.0.0.1", "::1"}:
+        return False
+    if not (getattr(peer, "ipv4_mapped", None) or peer).is_loopback:
+        return False
+
+    # frontend/server.mjs overwrites this header with the accepted TCP peer address.
+    # Django trusts it only when its own upstream peer is loopback, so LAN clients
+    # cannot forge it by connecting directly to the backend.
+    proxy_client = request.META.get("HTTP_X_SIFO_CLIENT_ADDRESS")
+    if proxy_client is None:
+        return True
+    try:
+        client = ipaddress.ip_address(proxy_client.strip().split("%", 1)[0])
+    except ValueError:
+        return False
+    return (getattr(client, "ipv4_mapped", None) or client).is_loopback
+
+
 @ensure_csrf_cookie
 def index(request):
-    return render(request, "brain_app/index.html", {"is_staff": request.user.is_staff})
+    user = getattr(request, "user", None)
+    if not _is_local_sifo_client(request) and not (user and user.is_authenticated):
+        return HttpResponseRedirect("/accounts/login/?next=/")
+    return render(request, "brain_app/index.html", {"is_staff": bool(user and user.is_authenticated and user.is_staff)})
 
 
 def _bad(pesan, status=400):
@@ -54,11 +83,11 @@ def _json_body(request):
 
 
 def _authenticated_api_required(view):
-    """Require a signed-in user for API access, including loopback requests."""
+    """Require login for remote clients; loopback SIFO access is intentionally passwordless."""
     @wraps(view)
     def wrapped(request, *args, **kwargs):
         user = getattr(request, "user", None)
-        if not (user and user.is_authenticated):
+        if not (user and user.is_authenticated) and not _is_local_sifo_client(request):
             return _bad("Login diperlukan untuk menggunakan SIFO.", status=401)
         return view(request, *args, **kwargs)
     return wrapped

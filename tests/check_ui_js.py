@@ -215,6 +215,10 @@ if 'id="lang-select"' in html or "$('lang-select')" in js:
     raise SystemExit("The chat toolbar must not expose a separate speech-language selector")
 if "fd.append('bahasa','auto')" not in js:
     raise SystemExit("Speech recognition must use automatic language detection after removing its toolbar selector")
+if 'className="language-switch"' in main_js:
+    raise SystemExit("The top header must not show the interface language switch.")
+if "const uiLanguage=()=>" not in html or "saved.language==='en'" not in html:
+    raise SystemExit("The legacy frame must read the saved SIFO UI language for dynamic status messages.")
 for item in (
     "SIFO is thinking…",
     "SIFO sedang berpikir…",

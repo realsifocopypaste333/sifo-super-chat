@@ -789,6 +789,13 @@ body{position:relative}
 <script>
 (()=>{'use strict';
 const IS_STAFF={{ is_staff|yesno:"true,false" }};
+const uiLanguage=()=>{
+ try{
+  const saved=JSON.parse(localStorage.getItem('sifo-neural-prefs')||'{}');
+  if(saved.language==='en'||saved.language==='id')return saved.language;
+ }catch(_){}
+ return document.documentElement.lang==="en"?"en":"id";
+};
 const $=id=>document.getElementById(id), csrf=()=>{const x=document.cookie.split('; ').find(v=>v.trim().startsWith('csrftoken='));return x?decodeURIComponent(x.split('=').slice(1).join('=')):''};
 const api=async(url,opts={})=>{const h=new Headers(opts.headers||{});if(csrf())h.set('X-CSRFToken',csrf());const r=await fetch(url,{...opts,headers:h,credentials:'same-origin'});if(!r.ok){let d={};try{d=await r.json()}catch(e){}throw Error(d.error||d.detail||('HTTP '+r.status))}return r};
 const json=async(url,body)=>{const r=await api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json()};
@@ -1299,7 +1306,7 @@ async function send(){
  activeChatRequestId=requestId;
  const f=selectedFile;addMessage(message,'user',f?.name);history.push({role:'user',content:message});
  const data=new FormData();data.append('message',message);data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);
- const isEnglishUi=document.documentElement.lang==='en';
+ const isEnglishUi=uiLanguage()==='en';
  $('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';
  renderKaraokeLine($('karaoke-display'),isEnglishUi?'Waiting for karaoke…':'Menunggu karaoke…');
  $('subtitle-live-state').textContent=isEnglishUi?'Waiting for AI answer':'Menunggu jawaban AI';$('audio-play').disabled=true;
@@ -1722,7 +1729,7 @@ async function loadDebate(){
    const row=document.createElement('div');row.className='list-item';row.style.alignItems='center';
    const open=document.createElement('button');open.type='button';open.className='btn ghost';open.style.flex='1';open.style.minWidth='0';open.style.textAlign='left';
    const state=item.status==='jalan'?' · BERJALAN':item.status==='jeda'?' · DIJEDA':item.status==='menghentikan'?' · MENGHENTIKAN':item.status==='dihentikan'?' · DIHENTIKAN':item.status==='gagal'?' · GAGAL':item.status==='parsial'?' · HASIL PARSIAL':item.status==='konsensus'?' · KONSENSUS TERCAPAI':' · SELESAI';
-   const topicLabel=item.topik||((document.documentElement.lang==='en'?'Debate ':'Debat ')+item.id);
+   const topicLabel=item.topik||((uiLanguage()==='en'?'Debate ':'Debat ')+item.id);
    open.textContent=topicLabel+state+' · '+(item.ronde||0)+' ronde · Buka';
    open.onclick=()=>pollDebate(item.id);
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.setAttribute('aria-label','Sembunyikan riwayat '+(item.topik||item.id));
@@ -1995,12 +2002,12 @@ async function loadVoiceStatus(){
   const ttsLang=$('tts-language');
   const wantedTts=localStorage.getItem('sifo-tts-language')||ttsLang.value||'id';
   ttsLang.replaceChildren();
-  languages.forEach(code=>{const label=code==='id'?(document.documentElement.lang==='en'?'Indonesian':'Bahasa Indonesia'):code==='en'?'English':code.toUpperCase();ttsLang.add(new Option(label,code))});
+  languages.forEach(code=>{const label=code==='id'?(uiLanguage()==='en'?'Indonesian':'Bahasa Indonesia'):code==='en'?'English':code.toUpperCase();ttsLang.add(new Option(label,code))});
   ttsLang.value=languages.includes(wantedTts)?wantedTts:languages[0];
   renderTtsVoiceOptions();
   renderKaraokeEngineOptions(d.status?.tts_engines||[]);
   $('voice-list').replaceChildren();
-  voiceCatalog.forEach(v=>{const row=document.createElement('div');row.className='list-item';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=v.label;const meta=document.createElement('small');const english=document.documentElement.lang==='en';meta.textContent=v.language.toUpperCase()+' · '+(v.available?(english?'Model available':'Model tersedia'):(english?'Model unavailable':'Model belum tersedia'))+' · '+(v.builtin?(english?'Built-in':'Bawaan'):'Custom');info.append(name,meta);row.append(info);if(!v.builtin&&IS_STAFF){const del=document.createElement('button');del.className='btn danger';del.textContent=english?'Delete':'Hapus';del.onclick=async()=>{if(!confirm((english?'Delete voice profile ':'Hapus profil ')+v.label+(english?'? Model files will not be deleted.':'? File model tidak ikut dihapus.')))return;try{await json('/api/suara/voices/delete/',{voice_id:v.id});await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}};row.append(del)}$('voice-list').append(row)});
+  voiceCatalog.forEach(v=>{const row=document.createElement('div');row.className='list-item';const info=document.createElement('div');const name=document.createElement('strong');name.textContent=v.label;const meta=document.createElement('small');const english=uiLanguage()==='en';meta.textContent=v.language.toUpperCase()+' · '+(v.available?(english?'Model available':'Model tersedia'):(english?'Model unavailable':'Model belum tersedia'))+' · '+(v.builtin?(english?'Built-in':'Bawaan'):'Custom');info.append(name,meta);row.append(info);if(!v.builtin&&IS_STAFF){const del=document.createElement('button');del.className='btn danger';del.textContent=english?'Delete':'Hapus';del.onclick=async()=>{if(!confirm((english?'Delete voice profile ':'Hapus profil ')+v.label+(english?'? Model files will not be deleted.':'? File model tidak ikut dihapus.')))return;try{await json('/api/suara/voices/delete/',{voice_id:v.id});await loadVoiceStatus()}catch(e){$('voice-status').textContent=e.message}};row.append(del)}$('voice-list').append(row)});
   $('voice-health').textContent='TTS: '+voiceCatalog.filter(v=>v.available).length+'/'+voiceCatalog.length+' model siap · Engine: '+(d.status?.tts_engines||[]).map(engine=>engine.label+' '+(engine.available?'siap':'belum terpasang')).join(' / ')+' · STT Whisper: '+(d.status?.stt?'siap':'model belum tersedia')+' · Whisper '+(d.status?.stt_device||'cpu')+'/'+(d.status?.stt_compute_type||'int8');
  }catch(e){$('voice-health').textContent='Status suara gagal dimuat: '+e.message}
 }
@@ -2032,7 +2039,7 @@ const COMPRESSION_REASON_INFO={
  no_net_token_savings:{state:'idle',badge:'NO SAVING',title:'Tidak ada penghematan bersih',text:'Kompresi tidak menghasilkan pengurangan token.'}
 };
 function compressionText(id,value){const node=$(id);if(node)node.textContent=value==null||value===''?'—':String(value)}
-function compressionNumber(value){const number=Number(value);const locale=document.documentElement.lang==='en'?'en-US':'id-ID';return Number.isFinite(number)?Math.max(0,Math.round(number)).toLocaleString(locale):'—'}
+function compressionNumber(value){const number=Number(value);const locale=uiLanguage()==='en'?'en-US':'id-ID';return Number.isFinite(number)?Math.max(0,Math.round(number)).toLocaleString(locale):'—'}
 function compressionGpuText(gpu){
  if(!gpu)return 'Tidak dilaporkan';
  const percent=Number(gpu.gpu_percent);
@@ -2149,7 +2156,7 @@ function renderCompressionStatus(stats,response={}){
 }
 
 function estimateTokens(value){return Math.max(0,Math.ceil(String(value||'').length/4))}
-function updateTokenMeter(promptText='',outputText=''){if(promptText||outputText){const locale=document.documentElement.lang==='en'?'en-US':'id-ID';$('prompt-token-count').textContent=tokenUsage.prompt.toLocaleString(locale);$('output-token-count').textContent=tokenUsage.output.toLocaleString(locale);$('total-token-count').textContent=(tokenUsage.prompt+tokenUsage.output).toLocaleString(locale)}$('token-model-label').textContent='Model: '+($('model-select').selectedOptions[0]?.textContent||'—')}
+function updateTokenMeter(promptText='',outputText=''){if(promptText||outputText){const locale=uiLanguage()==='en'?'en-US':'id-ID';$('prompt-token-count').textContent=tokenUsage.prompt.toLocaleString(locale);$('output-token-count').textContent=tokenUsage.output.toLocaleString(locale);$('total-token-count').textContent=(tokenUsage.prompt+tokenUsage.output).toLocaleString(locale)}$('token-model-label').textContent='Model: '+($('model-select').selectedOptions[0]?.textContent||'—')}
 let karaokeAnimationFrame=0;
 function stopKaraokeAnimation(){if(karaokeAnimationFrame){cancelAnimationFrame(karaokeAnimationFrame);karaokeAnimationFrame=0}}
 function releaseKaraokeUrl(){if(audioObjectUrl){URL.revokeObjectURL(audioObjectUrl);audioObjectUrl=null}}

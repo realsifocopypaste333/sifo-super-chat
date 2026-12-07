@@ -177,6 +177,22 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("ctl.sh stop", ecosystem)
         self.assertIn("native-webui-open) cmd_native_webui_open", ecosystem)
 
+    def test_ecosystem_start_never_autostarts_hermes_or_companion_webuis(self):
+        ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
+        start_at = ecosystem.index("cmd_start() {")
+        stop_at = ecosystem.index("\ncmd_stop() {", start_at)
+        start_body = ecosystem[start_at:stop_at]
+        self.assertIn("POLICY: SIFO startup manages only Ollama, LiteLLM, and the SIFO Super Chat Web UI.", start_body)
+        self.assertNotIn("systemctl_root start hermes-gateway.service", start_body)
+        self.assertNotIn("user_systemctl start hermes-gateway.service", start_body)
+        self.assertNotIn("start_unit_if_present system hermes-lan-bridge.service", start_body)
+        self.assertNotIn("start_opencode_web", start_body)
+
+    def test_installer_suppresses_manual_companion_webui_autostart(self):
+        ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
+        self.assertIn('if [[ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" == "1" ]]; then', ecosystem)
+        self.assertIn("startup is suppressed for this installer run.", ecosystem)
+
     def test_installer_preserves_existing_env_and_virtualenv(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn(".env.backup.", source)
