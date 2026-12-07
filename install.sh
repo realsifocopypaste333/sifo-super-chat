@@ -519,11 +519,13 @@ cleanup_companion_integrations_for_core() {
         run_as_app_user rm -f -- "$opencode_real" "$opencode_bin"
         success "OpenCode CLI user-local dihapus; konfigurasi dan data OpenCode dipertahankan." "User-local OpenCode CLI removed; OpenCode configuration and data are preserved." ;;
       *)
-        # A user-local symlink to a system/package binary is removed only as a
-        # user-local entry point; the package-owned target is never deleted.
+        # A user-local launcher is removed without touching its package-owned target.
         if [[ "$opencode_bin" == "$APP_HOME/.local/bin/opencode" && -L "$opencode_bin" ]]; then
           run_as_app_user rm -f -- "$opencode_bin"
           success "Shortcut OpenCode user-local dilepas; binary package/global dipertahankan." "User-local OpenCode launcher removed; package/global binary preserved."
+        elif [[ "$opencode_bin" == "$APP_HOME/.local/bin/opencode" && -f "$opencode_bin" ]]; then
+          run_as_app_user rm -f -- "$opencode_bin"
+          success "Binary OpenCode user-local dihapus; data OpenCode dipertahankan." "User-local OpenCode binary removed; OpenCode data is preserved."
         else
           warning "OpenCode CLI tidak dapat diverifikasi sebagai instalasi user-local; binary dipertahankan." "OpenCode CLI could not be verified as a user-local install; preserving the binary."
         fi ;;
