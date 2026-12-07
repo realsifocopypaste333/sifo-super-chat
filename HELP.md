@@ -332,6 +332,8 @@ Buka Preferences melalui ikon gear, lalu ADVANCED UI / Customizer. Pengaturan da
 
 Pengaturan tipografi global mencakup keluarga font workspace/body dari katalog 100 keluarga atau font sistem, font judul terpisah, serta font monospace untuk kode/terminal. Ukuran teks dan kode, ketebalan teks dan judul, gaya normal/miring, tinggi baris, jarak huruf, dan jarak paragraf dapat diatur serta dilihat langsung pada pratinjau. Karaoke/TTS mempunyai pengaturan terpisah untuk keluarga font, ukuran, ketebalan, tinggi baris, jarak huruf, tinggi panel, warna, dan perataan. Saat build, berkas WOFF2 yang berhasil diambil disimpan dan disajikan melalui `/static/brain_app/frontend/fonts/tts/`; keluarga yang tidak tersedia saat build offline akan memakai fallback font sistem. Gunakan Apply Changes untuk menerapkan dan Reset Defaults untuk mengembalikan nilai awal. Preferensi disimpan pada profil browser saat ini, bukan disinkronkan ke semua perangkat.
 
+Ukuran font workspace, ketebalan, gaya, tinggi baris, dan jarak huruf diterapkan ke teks konten pada React shell maupun workspace Django yang tertanam; jarak paragraf diterapkan pada paragraf. Font judul dan monospace tetap memiliki keluarga terpisah, sedangkan ukuran kode dan tipografi Karaoke/TTS tetap independen. Perubahan langsung terlihat pada pratinjau dan disimpan otomatis di profil browser.
+
 Bahasa ID/EN juga mencakup tooltip, placeholder, judul dokumen, dan label aksesibilitas. Isi percakapan, teks pengguna, nama berkas, serta respons provider tidak diubah.
 
 Aktifkan reduced motion atau kurangi efek visual jika animasi mengganggu atau perangkat memiliki keterbatasan performa. Ketersediaan kontrol dapat berbeda menurut versi workspace.

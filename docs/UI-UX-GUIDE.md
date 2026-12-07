@@ -9,7 +9,7 @@ SIFO is a local-first AI workspace for GNU/Linux. The interface uses a desktop w
 ## Visual system
 
 - **Surfaces:** layered background, surface, elevated surface and card surfaces.
-- **Typography:** configurable workspace/body font from the 100-family catalog or system fonts, separate heading and monospace/code families, adjustable size/weight/style/line height/letter spacing/paragraph spacing, and live preview. Karaoke/TTS typography is configured independently.
+- **Typography:** configurable workspace/body font from the 100-family local catalog or system fonts, separate heading and monospace/code families, adjustable content size/weight/style/line height/letter spacing/paragraph spacing, and a live preview. The same content typography settings are applied to the React shell and embedded Django workspace; code sizing and Karaoke/TTS typography remain independent.
 - **Shape:** consistent 10–16 px rounded controls/cards.
 - **Accent:** Violet by default; Blue, Emerald, Rose and Amber are available.
 - **Themes:** Dark and Light.
@@ -17,7 +17,7 @@ SIFO is a local-first AI workspace for GNU/Linux. The interface uses a desktop w
 - **Motion:** follows the operating-system preference by default; users can explicitly reduce motion.
 - **Layout:** desktop sidebar can collapse; mobile navigation becomes a drawer.
 
-The UI Customizer stores preferences in browser `localStorage`. These settings are local to the browser profile and are not synced to a Django account or other devices.
+The UI Customizer stores preferences in browser `localStorage`. Workspace typography settings are applied to both the React shell and embedded Django workspace. These settings are local to the browser profile and are not synced to a Django account or other devices.
 
 ## Main navigation
 
