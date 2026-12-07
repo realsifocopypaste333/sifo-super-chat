@@ -689,7 +689,7 @@ body{position:relative}
 </aside>
 <main class="workspace">
 <section class="page active" id="page-chat"><div class="chat-layout">
- <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
+ <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model utama" title="Pilih model Ollama, LiteLLM, atau Custom AI"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
  <div class="context-monitor" id="compression-monitor" data-state="idle" aria-live="polite" hidden>
   <div class="context-monitor-head">
    <div class="context-monitor-title"><span class="eyebrow">AI CONTEXT ENGINE · HERMES</span><strong id="compression-state-title">Compressor siap memantau</strong><small id="compression-state-description">Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia penuh di VRAM Vulkan.</small></div>
@@ -1957,37 +1957,45 @@ async function loadModels(){
    const tierLabel=(p.resolved_tier||'free').toUpperCase();
    const tierMode=p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'free').toUpperCase();
    const groupLabel=providerLabel+' · '+profileLabel+' · '+tierLabel+' ('+tierMode+') · '+verificationText(p);
+   const primaryGroup=document.createElement('optgroup');primaryGroup.label='CUSTOM AI · '+groupLabel;
    const settingsGroup=document.createElement('optgroup');settingsGroup.label=groupLabel;
    const chatGroup=document.createElement('optgroup');chatGroup.label=groupLabel;
-   const activeProfile=(d.active?.provider===p.id)||
+   const profileIsActive=(d.active?.provider===p.id)||
     (p.profile_id&&d.active?.provider==='custom_openai'&&d.active?.profile_id===p.profile_id)||
     (p.id==='custom_openai'&&d.active?.provider==='custom_openai');
    (p.models||[]).forEach(model=>{
     const value=p.id+'::'+model;
     const label=model+'  ·  '+describeModel(p,model);
+    const primaryOption=new Option(label,value);
     const settingsOption=new Option(label,value);
     const chatOption=new Option(label,value);
-    if(activeProfile&&d.active?.model===model){settingsOption.selected=true;chatOption.selected=true;}
+    if(profileIsActive&&d.active?.model===model){
+     primaryOption.selected=true;settingsOption.selected=true;chatOption.selected=true;
+    }
+    primaryGroup.append(primaryOption);
     settingsGroup.append(settingsOption);chatGroup.append(chatOption);
    });
+   if(primaryGroup.children.length)local.append(primaryGroup);
    if(settingsGroup.children.length)custom.append(settingsGroup);
    if(chatGroup.children.length)chatCustom.append(chatGroup);
   });
   if(!local.options.length)local.add(new Option('Belum ada model lokal · periksa Ollama/LiteLLM',''));
   if(!custom.options.length)custom.add(new Option('Belum ada model API yang cocok dengan tier · periksa profil',''));
   if(chatCustom.options.length===1)chatCustom.add(new Option('Belum ada model · buka Custom AI Models',''));
-  if(!['ollama','litellm','custom_openai'].includes(d.active?.provider)){
-   local.insertBefore(new Option('Provider aktif tidak tersedia · pilih model lokal','',true,true),local.firstChild);
-   local.selectedIndex=0;
-  }
-  if(['ollama','litellm'].includes(d.active?.provider)){custom.selectedIndex=-1;chatCustom.selectedIndex=0;}
-  if(previousLocal&&[...local.options].some(o=>o.value===previousLocal)&&['ollama','litellm'].includes(d.active?.provider))local.value=previousLocal;
-  if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!['ollama','litellm'].includes(d.active?.provider))custom.value=previousCustom;
-  if(previousChatCustom&&[...chatCustom.options].some(o=>o.value===previousChatCustom)&&!['ollama','litellm'].includes(d.active?.provider))chatCustom.value=previousChatCustom;
+  const activeIsLocal=['ollama','litellm'].includes(d.active?.provider);
   const activeProfile=customProviders.find(p=>
    (p.profile_id&&p.profile_id===d.active?.profile_id)||
    (p.id==='custom_openai'&&d.active?.provider==='custom_openai')
   );
+  if(!activeIsLocal&&!activeProfile){
+   local.insertBefore(new Option('Provider aktif tidak tersedia · pilih model utama','',true,true),local.firstChild);
+   local.selectedIndex=0;
+  }
+  if(activeIsLocal){custom.selectedIndex=-1;chatCustom.selectedIndex=0;}
+  if(previousLocal&&[...local.options].some(o=>o.value===previousLocal)&&activeIsLocal)local.value=previousLocal;
+  // An active custom profile's model is authoritative; never restore a stale prior custom choice over it.
+  if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!activeIsLocal&&!activeProfile)custom.value=previousCustom;
+  if(previousChatCustom&&[...chatCustom.options].some(o=>o.value===previousChatCustom)&&!activeIsLocal&&!activeProfile)chatCustom.value=previousChatCustom;
   const info=$('custom-ai-model-status');
   if(info){
    if(['ollama','litellm'].includes(d.active?.provider)){
@@ -2019,7 +2027,14 @@ async function activateModel(value,target){
    await json('/api/provider/profiles/',{action:'activate',profile_id:profileId,model});
    await json('/api/set-model/',{provider:'custom_openai',model});
   }else await json('/api/set-model/',{provider,model});
-  await loadModels();status('Model aktif: '+model);
+  await loadModels();
+  // Keep every selector pointing at the same saved Custom AI profile/model.
+  if(provider.startsWith('custom_profile_')||provider==='custom_openai'){
+   [ $('model-select'), $('custom-ai-model-select'), $('chat-custom-ai-select') ].forEach(select=>{
+    if(select&&[...select.options].some(option=>option.value===value))select.value=value;
+   });
+  }
+  status('Model aktif: '+model);
  }catch(e){status(e.message);await loadModels()}
 }
 $('model-select').onchange=e=>activateModel(e.target.value,'local');
