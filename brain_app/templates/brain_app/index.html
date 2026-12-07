@@ -453,7 +453,7 @@ body{position:relative}
 .app{position:relative;z-index:1}
 .workspace{background:color-mix(in srgb,var(--bg) 82%,transparent)}
 @media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
-/* KARAOKE LIVE WINDOW — exactly two visible text rows */
+/* KARAOKE LIVE WINDOW — single elegant active text row */
 #page-chat .subtitle-panel{
  flex:0 0 auto!important;width:100%!important;
  height:clamp(154px,20vh,208px)!important;
@@ -466,21 +466,23 @@ body{position:relative}
 #page-chat .subtitle-head{display:flex;align-items:center;justify-content:space-between;margin:0 0 5px!important}
 #page-chat .karaoke-display{
  display:block!important;width:100%!important;
- height:76px!important;min-height:76px!important;max-height:76px!important;
+ height:50px!important;min-height:50px!important;max-height:50px!important;
  box-sizing:border-box!important;padding:7px 10px!important;margin:0 0 5px!important;
  overflow:hidden!important;white-space:normal!important;
  border-radius:9px!important;text-align:left!important;
  font-size:clamp(16px,1.25vw,20px)!important;line-height:1.35!important;
 }
 #page-chat .karaoke-two-lines{
- display:grid!important;grid-template-rows:repeat(2,minmax(0,1fr))!important;
- gap:3px!important;width:100%!important;height:100%!important;min-width:0!important;
- align-content:center!important;overflow:hidden!important;
+ display:flex!important;align-items:center!important;justify-content:flex-start!important;
+ gap:0!important;width:100%!important;height:100%!important;min-width:0!important;
+ overflow:hidden!important;
 }
+#page-chat .karaoke-context-line,
+#page-chat .karaoke-upcoming-line{display:none!important;}
 #page-chat .karaoke-line{
- display:block!important;width:100%!important;min-width:0!important;max-width:100%!important;
+ display:block!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;max-width:100%!important;
  height:1.35em!important;max-height:1.35em!important;
- overflow:hidden!important;white-space:nowrap!important;text-overflow:clip!important;
+ overflow:hidden!important;white-space:nowrap!important;text-overflow:ellipsis!important;
  line-height:1.35!important;font-size:inherit!important;transform:none!important;
 }
 #page-chat .karaoke-context-line,
@@ -519,8 +521,8 @@ body{position:relative}
 #page-chat .audio-time{font-size:9px!important;margin-left:auto!important;flex:0 0 auto!important}
 @media(max-width:680px){
  #page-chat .subtitle-panel{height:clamp(154px,22vh,190px)!important;min-height:148px!important;max-height:28vh!important;padding:7px!important}
- #page-chat .karaoke-display{height:70px!important;min-height:70px!important;max-height:70px!important;padding:6px 8px!important;font-size:16px!important}
- #page-chat .karaoke-two-lines{gap:2px!important}
+ #page-chat .karaoke-display{height:44px!important;min-height:44px!important;max-height:44px!important;padding:6px 8px!important;font-size:16px!important}
+ #page-chat .karaoke-two-lines{gap:0!important}
  #page-chat .karaoke-line{height:1.35em!important;max-height:1.35em!important}
  #page-chat .audio-controls{gap:4px!important}
  #page-chat .audio-controls input[type=range]{width:38px!important}
