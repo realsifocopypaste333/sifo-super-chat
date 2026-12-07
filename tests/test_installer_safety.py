@@ -158,6 +158,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('for optional_user_unit in litellm.service; do', installer)
         self.assertNotIn('for optional_user_unit in litellm.service hermes-gateway.service; do', installer)
         self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1', installer)
+        self.assertIn('export SIFO_INSTALLER_NO_COMPANION_AUTOSTART', installer)
         self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual', installer)
         self.assertIn('if [ "$INSTALL_SELECTION_MODE" != "core" ]; then', installer)
         self.assertIn('/usr/local/bin/sifo-ecosystem companion-ui-stop', installer)

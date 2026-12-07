@@ -161,6 +161,11 @@ case "$PROFILE_ANSWER" in
   *) error "Pilihan tidak valid. Instalasi dibatalkan tanpa perubahan." "Invalid choice. Installation cancelled without changes."; exit 2 ;;
 esac
 
+# All installer profiles keep companion services stopped by default.
+# Explicit starts remain available through sifo-ecosystem after installation.
+SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1
+export SIFO_INSTALLER_NO_COMPANION_AUTOSTART
+
 # Only after a non-cancelled profile is selected may the installer repair
 # its own invalid sudoers fragment. Unrelated sudoers files are never touched.
 # Repair only the SIFO-owned sudoers fragment left by older broken installers.

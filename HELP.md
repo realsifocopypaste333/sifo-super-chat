@@ -171,9 +171,9 @@ bash sifo-ctl.sh open
   1. **Install ulang semua:** update/reinstall SIFO and all supported companion integrations, including Hermes Agent/Gateway, native and modified Hermes WebUI, OpenCode and LAN Bridge; user data is retained.
   2. **Hanya SIFO Super Chat:** install/update SIFO core and its required dependencies. Recognized Hermes services and WebUI/Bridge integrations are removed; the official Hermes uninstaller is used without deleting `~/.hermes` data. Only a verified SIFO-managed OpenCode Web process/user-local CLI is removed; OpenCode data and package-managed/global binaries are preserved.
   3. **Manual satu per satu:** ask before each optional component; only approved components are installed/updated; all companion services remain stopped until manually started.
-  4. **Sudah ada semua (skip):** keep installed companions without reinstalling them and install missing companions; update SIFO core.
+  4. **Sudah ada semua (skip):** keep installed companions without reinstalling them and install missing companions; update SIFO core. All companion services remain stopped/disabled after installation.
   5. **Batal:** exit before stopping services or changing the system.
-- During a non-cancelled install, related SIFO/companion systemd units are checked and stopped as required by the selected profile; services required by the selected profile are started again by the installer. User-scope checks require the installing desktop user's systemd bus.
+- During installation, only SIFO and its required backend dependencies are started automatically. Hermes Gateway, native/modified Hermes WebUI, LAN Bridge and OpenCode Web are left stopped/disabled; users can start them explicitly after installation. User-scope systemd operations require the installing desktop user's bus.
 
 ### Safe uninstall
 
