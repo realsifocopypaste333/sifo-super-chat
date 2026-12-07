@@ -706,6 +706,8 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
              "pricing": {"prompt": "0", "completion": "0"}},
             {"id": "vendor/model-paid", "name": "Paid",
              "pricing": {"prompt": "0.000001", "completion": "0.000002"}},
+            {"id": "vendor/conflicting-free:free", "name": "Unexpected priced free suffix",
+             "pricing": {"prompt": "0.000001", "completion": "0.000002"}},
         ]}
         mock_get.return_value = response
 
@@ -720,6 +722,8 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
             "zero_price_credit_may_be_required",
         )
         self.assertEqual(by_id["vendor/model-paid"]["price_class"], "paid")
+        self.assertFalse(by_id["vendor/conflicting-free:free"]["free"])
+        self.assertEqual(by_id["vendor/conflicting-free:free"]["price_class"], "paid")
 
     @patch("brain_app.providers.simpan_konfig")
     @patch("brain_app.providers.aktifkan_custom_profile")
