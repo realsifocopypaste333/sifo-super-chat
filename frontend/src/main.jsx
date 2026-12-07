@@ -462,7 +462,26 @@ const I18N_DYNAMIC_PREFIXES = [
   ["Kesimpulan disusun setelah proses analisis dan voting.","A conclusion will be prepared after analysis and voting."],
   ["Belum ada kesimpulan.","No conclusion yet"],
   ["Siap diputar","Ready to play"],
-  ["Menunggu jawaban AI","Waiting for AI response"]
+  ["Menunggu jawaban AI","Waiting for AI response"],
+  ["Profil suara berhasil disimpan.","Voice profile saved successfully."],
+  ["Tidak ada model Piper yang siap untuk bahasa ini. Periksa katalog suara dan file model.","No Piper model is ready for this language. Check the voice catalog and model files."],
+  ["Memuat katalog suara resmi Piper…","Loading the official Piper voice catalog…"],
+  ["Katalog suara resmi Piper","Official Piper voice catalog"],
+  ["Isi subtitle/teks terlebih dahulu.","Enter subtitle/text first."],
+  ["Mikrofon membutuhkan HTTPS atau localhost.","The microphone requires HTTPS or localhost."],
+  ["Merekam… tekan lagi untuk berhenti.","Recording… press again to stop."],
+  ["Transkripsi selesai.","Transcription complete."],
+  ["Audio berhasil dibuat dan sedang diputar.","Audio was generated and is now playing."],
+  ["Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.","Audio was generated. Press Play on the audio player."],
+  ["Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.","The browser could not read the TTS WAV file. Check the SIFO service log."],
+  ["Debat ","Debate "],
+  ["jalan","running"],
+  ["jeda","paused"],
+  ["menghentikan","stopping"],
+  ["dihentikan","stopped"],
+  ["gagal","failed"],
+  ["parsial","partial"],
+  ["konsensus","consensus"]
 ];
 function translateDynamicText(value,language){
  for(const [idPrefix,enPrefix] of I18N_DYNAMIC_PREFIXES){
@@ -482,6 +501,16 @@ function translateDynamicText(value,language){
     .replace(/Bawaan/g,"Built-in")
     .replace(/\\bsiap\\b/gi,"ready");
   }
+  if(value.startsWith("Bahasa Indonesia"))translated=translated.replace("Bahasa Indonesia","Indonesian");
+  if(value.includes(" · Model tersedia")||value.includes(" · Model belum tersedia")||value.includes(" · Bawaan")){
+   translated=translated.replace("Model tersedia","Model available").replace("Model belum tersedia","Model unavailable").replace("Bawaan","Built-in");
+  }
+  if(/^(jalan|jeda|menghentikan|dihentikan|gagal|parsial|konsensus)(?= ·)/.test(translated)){
+   const states={jalan:"Running",jeda:"Paused",menghentikan:"Stopping",dihentikan:"Stopped",gagal:"Failed",parsial:"Partial",konsensus:"Consensus"};
+   const match=translated.match(/^(jalan|jeda|menghentikan|dihentikan|gagal|parsial|konsensus)(?= ·)/);
+   if(match)translated=translated.replace(match[1],states[match[1]]);
+  }
+  if(/ · Putaran [^ ]+$/.test(translated))translated=translated.replace(" · Putaran "," · Round ");
   if(/^\d+ respons · \d+ gugur$/.test(translated)){
    translated=translated.replace(/(\d+) respons · (\d+) gugur/,"$1 responses · $2 eliminated");
   }

@@ -217,6 +217,9 @@ if "fd.append('bahasa','auto')" not in js:
     raise SystemExit("Speech recognition must use automatic language detection after removing its toolbar selector")
 for item in ("SIFO is thinking…", "SIFO sedang berpikir…", "Waiting for karaoke…", "translateDynamicText", "I18N_DYNAMIC_PREFIXES"):
 for item in ("Kompresi berhasil", "Compression completed", "Transkripsi selesai.", "Transcription complete.", "models ready", "findings saved"):
+for item in ("Model available", "Model unavailable", "Built-in", "Debate ", "Indonesian"):
+    if item not in main_js and item not in js:
+        raise SystemExit("Remaining English UI translation contract missing: " + item)
     if item not in main_js and item not in js:
         raise SystemExit("English dynamic status localization missing: " + item)
 if "toLocaleString(locale)" not in js:
