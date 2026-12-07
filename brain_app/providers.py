@@ -1467,7 +1467,12 @@ def _persist_verified_custom_profile(
         "verification_status": verification_status,
         "verification_message": (
             str(verification_message)[:400] if verification_message
-            else f"API key, endpoint and model verified for {resolved_tier.upper()} tier."
+            else (
+                "API key and Gemini model metadata verified read-only. Auto enables only models with official Free Tier pricing; "
+                "Google project billing tier is not exposed by the API key. Confirm the project is Free in AI Studio."
+                if provider_id == "google" and resolved_tier == "free_unconfirmed"
+                else f"API key, endpoint and model verified for {resolved_tier.upper()} tier."
+            )
         ),
         "verified_at": _utc_now_iso(),
     })
