@@ -996,15 +996,15 @@ cmd_native_webui_diagnose() {
       sed -E 's/((token|api[_-]?key|password|secret)[=: ]+)[^ ,;]+/\1[REDACTED]/Ig; s/Bearer [A-Za-z0-9._~+\/-]+/Bearer [REDACTED]/g; s/sk-[A-Za-z0-9_-]{10,}/[REDACTED]/g' || say "Tidak ada pesan error yang cocok di 60 baris terakhir."
 
   local auth_env="$HERMES_HOME/.env"
-  printf '[DASHBOARD AUTH SECRET] '
+  printf '[SEPARATE DASHBOARD BASIC AUTH SECRET; NOT USED BY LOCAL WEBAPP] '
   if run_as_user grep -Eq '^HERMES_DASHBOARD_BASIC_AUTH_SECRET=[^[:space:]]{32,}$' "$auth_env" 2>/dev/null; then
     say "STABIL (nilai dirahasiakan)"
   else
     say "belum terdeteksi di ~/.hermes/.env"
   fi
   say "[WEBAPP BROWSER SESSION]"
-  say "Loopback memakai handoff satu-kali resmi; URL mentah pada tab baru bukan URL login permanen."
-  say "URL mentah/tab baru meminta handoff satu-kali. Buka sesi lokal tanpa login password dengan: sifo-ecosystem native-webui-open"
+  say "Mode loopback: tidak meminta username/password jaringan."
+  say "URL mentah/tab baru memang menampilkan petunjuk handoff satu-kali. Gunakan sifo-ecosystem native-webui-open untuk membuka tab yang sudah disahkan."
   say "Selesai. Tidak ada service atau konfigurasi yang diubah."
 }
 
