@@ -149,7 +149,7 @@ PROVIDERS = {
     },
     "gemini": {
         "label": "Google Gemini", "type": "gemini", "env": "GEMINI_API_KEY",
-        "models": ["gemini-2.0-flash", "gemini-1.5-flash"],
+        "models": ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"],
     },
     "groq": {
         "label": "Groq (Cepat, Free Tier)", "type": "openai",
@@ -409,7 +409,7 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
         # :free variant to avoid silently selecting a billable model on first connect.
         "openrouter": (),
         "requesty": (),
-        "google": ("gemini-2.5-flash", "gemini-2.0-flash"),
+        "google": ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"),
         "openai": ("gpt-4o-mini", "gpt-4.1-mini"),
         "deepseek": ("deepseek-chat", "deepseek-reasoner"),
         "groq": ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
@@ -430,6 +430,17 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
             raise RuntimeError(
                 "OpenRouter berhasil terhubung, tetapi tidak ada varian :free pada katalog saat ini. "
                 "Pilih model secara manual; SIFO tidak akan otomatis memilih model yang mungkin berbayar."
+            )
+    elif provider == "google":
+        # Gemini API keys do not reveal a project's billing tier. Auto-connect
+        # therefore chooses only a model documented as available on Free Tier;
+        # paid-only models remain a deliberate manual selection.
+        model = next((candidate for candidate in preferred if candidate in models), None)
+        if not model:
+            raise RuntimeError(
+                "Google Gemini key and model endpoint are reachable, but no currently documented "
+                "Free Tier model was found in this project's model list. SIFO will not guess a "
+                "paid model. Confirm the project's billing tier in Google AI Studio before selecting one manually."
             )
     else:
         model = next((candidate for candidate in preferred if candidate in models), models[0])
