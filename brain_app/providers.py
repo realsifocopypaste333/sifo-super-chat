@@ -1549,6 +1549,8 @@ def tambah_custom_profile(
         raise ValueError("Provider tidak cocok dengan hostname dan path Base URL.")
     provider_id = detected_id
     full_catalog = discover_profile_model_catalog(provider_id, base_url, api_key)
+    if provider_id == "requesty":
+        verify_requesty_api_key(api_key, full_catalog)
     resolved_tier, detection = _resolve_profile_account_tier(provider_id, account_tier, api_key)
     allowed_catalog = _models_allowed_for_tier(provider_id, full_catalog, resolved_tier)
     full_ids = {item["id"] for item in full_catalog}
@@ -1572,6 +1574,8 @@ def tambah_custom_profile(
             f"Model '{model}' tidak cocok dengan Account tier {resolved_tier.upper()}. "
             "Pilih model yang sesuai atau ubah tier hanya jika billing provider memang aktif."
         )
+    if provider_id == "google":
+        _probe_gemini_model_access(api_key, model)
     annotated = _annotate_catalog_for_account(provider_id, allowed_catalog, resolved_tier)
     return _persist_verified_custom_profile(
         label, base_url, api_key, model, [item["id"] for item in annotated],
@@ -1581,14 +1585,39 @@ def tambah_custom_profile(
     )
 
 
+def _profile_verification_is_recent(profile, model, max_age_seconds=300):
+    """Whether this exact model/key/tier combination was successfully checked recently."""
+    if not isinstance(profile, dict) or profile.get("verification_status") != "valid":
+        return False
+    if not isinstance(profile.get("allowed_model_catalog"), list) or not profile.get("allowed_model_catalog"):
+        return False
+    if profile.get("model") != model or model not in (profile.get("models") or []):
+        return False
+    try:
+        verified_at = datetime.fromisoformat(str(profile.get("verified_at", "")).replace("Z", "+00:00"))
+        if verified_at.tzinfo is None:
+            verified_at = verified_at.replace(tzinfo=timezone.utc)
+        age = (datetime.now(timezone.utc) - verified_at).total_seconds()
+        return 0 <= age <= max_age_seconds
+    except (TypeError, ValueError, OverflowError):
+        return False
+
+
 def aktifkan_custom_profile(profile_id, model=None):
-    """Re-check a saved key against its own Base URL before switching the active provider."""
-    checked = verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
+    """Activate only a model with recent provider/key/tier verification."""
     data = _read_custom_profiles()
     profile = next((item for item in data.get("profiles", []) if item.get("id") == profile_id), None)
     if profile is None:
         raise ValueError("Profil Custom AI tidak ditemukan.")
     selected_model = str(model if model is not None else profile.get("model", "")).strip()
+    if _profile_verification_is_recent(profile, selected_model):
+        checked = _safe_profile_summary(profile)
+    else:
+        checked = verifikasi_custom_profile(profile_id, model=selected_model, raise_on_error=True)
+        data = _read_custom_profiles()
+        profile = next((item for item in data.get("profiles", []) if item.get("id") == profile_id), None)
+        if profile is None:
+            raise ValueError("Profil Custom AI tidak ditemukan setelah verifikasi.")
     if selected_model not in (profile.get("models") or []):
         raise RuntimeError("Model tidak terdaftar pada katalog endpoint profil yang telah diverifikasi.")
     simpan_custom_provider(
@@ -1682,7 +1711,11 @@ def simpan_konfig(provider, model):
             if isinstance(item, dict) and item.get("id") == active_profile_id
         ), None)
         if active_profile:
-            checked = verifikasi_custom_profile(active_profile_id, model=model, raise_on_error=True)
+            if _profile_verification_is_recent(active_profile, model):
+                checked = _safe_profile_summary(active_profile)
+                checked["models"] = active_profile.get("models", [])
+            else:
+                checked = verifikasi_custom_profile(active_profile_id, model=model, raise_on_error=True)
             refreshed = _read_custom_profiles()
             active_profile = next((
                 item for item in refreshed.get("profiles", [])
@@ -1902,12 +1935,7 @@ def _active_custom_profile_for_model(model):
         raise RuntimeError("Profil Custom AI aktif tidak memiliki Base URL atau API key.")
     _valid_custom_base_url(profile["base_url"])
     available = profile.get("models") if isinstance(profile.get("models"), list) else []
-    if (
-        profile.get("verification_status") != "valid"
-        or not profile.get("allowed_model_catalog")
-        or profile.get("model") != model
-        or model not in available
-    ):
+    if not _profile_verification_is_recent(profile, model, max_age_seconds=24 * 60 * 60):
         verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
         refreshed = _read_custom_profiles()
         profile = next((
@@ -2220,12 +2248,7 @@ def _chat_custom_profile(profile_id, model, messages, tools):
     if not profile or not profile.get("base_url") or not profile.get("api_key"):
         raise RuntimeError("Profil Custom AI tidak ditemukan atau kredensialnya belum lengkap.")
     available = profile.get("models") if isinstance(profile.get("models"), list) else []
-    if (
-        profile.get("verification_status") != "valid"
-        or not profile.get("allowed_model_catalog")
-        or profile.get("model") != model
-        or model not in available
-    ):
+    if not _profile_verification_is_recent(profile, model, max_age_seconds=24 * 60 * 60):
         verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
         refreshed = _read_custom_profiles()
         profile = next((
