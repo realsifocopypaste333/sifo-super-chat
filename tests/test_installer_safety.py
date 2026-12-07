@@ -147,6 +147,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("is-active", source)
         self.assertIn("SYSTEM_UNITS=(", source)
         self.assertIn("USER_UNITS=(", source)
+        self.assertIn("sifo-backup.timer", source)
+        self.assertIn("sifo-backup.service", source)
         self.assertIn("userctl stop --no-block", source)
         self.assertIn("[NOT INSTALLED]", source)
         self.assertIn("[VERIFIED STOPPED]", source)
