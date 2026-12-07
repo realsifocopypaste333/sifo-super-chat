@@ -740,7 +740,16 @@ bash sifo-ctl.sh foreground  # jalankan web di terminal; Ctrl+C menghentikan pro
 bash sifo-ctl.sh open        # mulai layanan dan buka browser
 ```
 
-`stop-all` mencakup unit sistem SIFO/Ollama/Hermes yang terdaftar dan unit user LiteLLM/Hermes yang ditemukan. Perintah ini menghentikan layanan, bukan menghapus paket, model, konfigurasi, atau unit pihak ketiga.
+`stop-all` memeriksa seluruh daftar unit yang dikelola installer di system scope dan user scope: SIFO, Ollama, LiteLLM, Hermes Gateway, Hermes WebUI, dan LAN Bridge. Unit yang tidak terpasang dilaporkan sebagai `NOT INSTALLED`; unit aktif dihentikan, lalu semua unit diperiksa ulang. Profil SIFO-only hanya mencakup layanan inti yang masih menjadi bagian profil tersebut. Perintah ini menghentikan layanan, bukan menghapus paket, model, konfigurasi, atau unit pihak ketiga.
+
+Control Center juga menyediakan jalur yang sama:
+
+```bash
+bash sifo-control-center.sh stop-all
+sifo-control-center stop-all
+```
+
+Shortcut desktop **Stop All SIFO** menjalankan jalur Control Center ini; dari checkout lokal, ia meneruskan ke `sifo-ctl.sh stop-all` agar PID proses SIFO yang dikelola juga dibersihkan.
 
 ### Menu desktop Linux
 
