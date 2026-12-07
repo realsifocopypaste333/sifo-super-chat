@@ -462,6 +462,12 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
         "total": len(models),
         "active": True,
         "verification_status": "valid",
+        "account_tier": "unknown" if provider == "google" else None,
+        "model_pricing": (
+            {key: item.get(key) for key in ("price_class", "prompt_price", "completion_price")}
+            if provider == "openrouter"
+            for item in openrouter_catalogue if item["id"] == model
+        ).__next__() if provider == "openrouter" and any(item["id"] == model for item in openrouter_catalogue) else None,
     }
 
 
@@ -684,6 +690,12 @@ def _persist_verified_custom_profile(label, base_url, api_key, model, models, pr
             raise ValueError("Maksimal 100 profil API key.")
         profile = {"id": uuid.uuid4().hex[:16]}
         profiles.append(profile)
+    verification_message = "API key, Base URL, dan Model ID cocok dengan katalog endpoint."
+    if provider_id == "google":
+        verification_message = (
+            "API key, Base URL, and model endpoint verified. Google Gemini does not expose "
+            "the project billing tier through the API key or model-list response; account tier remains unknown."
+        )
     profile.update({
         "label": label,
         "base_url": base_url,
@@ -692,7 +704,7 @@ def _persist_verified_custom_profile(label, base_url, api_key, model, models, pr
         "models": clean_models[:1000],
         "provider_id": provider_id,
         "verification_status": "valid",
-        "verification_message": "API key, Base URL, dan Model ID cocok dengan katalog endpoint.",
+        "verification_message": verification_message,
         "verified_at": _utc_now_iso(),
     })
     _write_custom_profiles(data)
