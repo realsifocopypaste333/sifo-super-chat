@@ -447,8 +447,10 @@ def api_provider_openrouter_models(request):
         "status": "ok",
         "models": models,
         "total": len(models),
-        "free_total": sum(1 for model in models if model["free"]),
-        "paid_total": sum(1 for model in models if not model["free"]),
+        "free_total": sum(1 for model in models if model.get("price_class") == "free"),
+        "paid_total": sum(1 for model in models if model.get("price_class") == "paid"),
+        "zero_price_total": sum(1 for model in models if model.get("price_class") == "zero_price_credit_may_be_required"),
+        "unknown_price_total": sum(1 for model in models if model.get("price_class") == "unknown"),
         "source": "OpenRouter /api/v1/models",
     })
 
