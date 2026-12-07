@@ -444,8 +444,8 @@ cleanup_companion_integrations_for_core() {
   info "Membersihkan integrasi service pendamping yang dikenali; data pribadi dan binary global tidak dihapus." "Removing recognized companion service integrations; personal data and global binaries are preserved."
   # Use Hermes' own supported uninstaller: it removes the agent installation
   # while preserving ~/.hermes data/config (never pass --full or --data).
-  if run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$APP_HOME/.hermes" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-    if run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$APP_HOME/.hermes" bash -lc 'hermes uninstall --yes'; then
+  if run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+    if run_as_app_user env HOME="$APP_HOME" bash -lc 'hermes uninstall --yes'; then
       success "Hermes Agent dihapus dengan uninstaller resmi; data ~/.hermes dipertahankan." "Hermes Agent removed with its official uninstaller; ~/.hermes data is preserved."
     else
       warning "Uninstaller Hermes gagal atau instalasi dikelola package manager; binary tidak dihapus paksa." "Hermes uninstaller failed or the install is package-managed; the binary is not force-removed."
