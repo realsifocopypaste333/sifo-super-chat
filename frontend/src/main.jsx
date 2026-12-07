@@ -386,7 +386,83 @@ const I18N_DYNAMIC_PREFIXES = [
   ["Stop gagal: ","Stop failed: "],
   ["TTS gagal: ","TTS failed: "],
   ["Mikrofon: ","Microphone: "],
-  ["Gagal: ","Error: "]
+  ["Gagal: ","Error: "],
+  ["Kompresi berhasil","Compression completed"],
+  ["Riwayat lama sudah dipadatkan menjadi ringkasan terstruktur dan checkpoint disimpan.","Older history was compacted into a structured summary and the checkpoint was saved."],
+  ["Belum perlu dikompres","No compaction needed yet"],
+  ["Estimasi konteks masih di bawah ambang pemicu. Riwayat lengkap dipakai tanpa pemadatan.","Estimated context is still below the trigger threshold. Full history is used without compaction."],
+  ["Riwayat belum cukup panjang","History is not long enough yet"],
+  ["Jumlah pesan lama belum memenuhi syarat untuk membentuk bagian tengah yang aman diringkas.","There are not enough older messages to form a safe middle section to summarize."],
+  ["Belum ada bagian tengah yang aman","No safe middle section yet"],
+  ["Riwayat yang perlu dipadatkan belum terpisah dari bagian awal dan pesan terbaru yang dilindungi.","History eligible for compaction is not separated from the protected opening and latest messages."],
+  ["Model compressor Vulkan belum siap","Vulkan compressor model is not ready"],
+  ["Tidak ada model Ollama yang sedang aktif dan terbukti 100% berada di VRAM. Kompresi dilewati; riwayat asli tetap dipakai.","No active Ollama model has been verified as fully resident in VRAM. Compaction was skipped; the original history is used."],
+  ["Kompresi gagal dengan aman","Compaction safely failed"],
+  ["Model ringkasan gagal dipanggil atau tidak memenuhi syarat GPU. Riwayat percakapan asli tidak dipadatkan.","The summarization model could not be called or did not meet GPU requirements. The original conversation history was not compacted."],
+  ["Ringkasan tidak lolos validasi","Summary validation failed"],
+  ["Struktur ringkasan tidak lengkap. Checkpoint lama dan seluruh riwayat tetap dipertahankan.","The summary structure is incomplete. The previous checkpoint and full history are preserved."],
+  ["Ringkasan tidak cukup hemat","Summary is not compact enough"],
+  ["Ringkasan baru tidak lebih kecil dari bagian tengah yang akan diganti. Tidak ada riwayat yang dibuang.","The new summary is not smaller than the middle section it would replace. No history was discarded."],
+  ["Tidak ada penghematan bersih","No net savings"],
+  ["Ukuran konteks setelah pemadatan tidak lebih kecil. Riwayat asli tetap digunakan.","The context size after compaction is not smaller. The original history remains in use."],
+  ["ID arsip tidak tersedia","Archive IDs are unavailable"],
+  ["ID arsip belum tersedia","Archive IDs are not available yet"],
+  ["Kompresi bertahap membutuhkan ID pesan permanen agar tidak ada bagian riwayat yang terlewat.","Incremental compaction requires persistent message IDs so no part of the history is skipped."],
+  ["Riwayat tidak memiliki ID pesan permanen. Kompresi tidak dijalankan untuk mencegah kehilangan konteks.","The history has no persistent message IDs. Compaction was not run to prevent context loss."],
+  ["Compressor dinonaktifkan","Compressor disabled"],
+  ["SIFO_PROMPT_COMPRESSION sedang dimatikan melalui konfigurasi.","SIFO_PROMPT_COMPRESSION is disabled in configuration."],
+  ["Mode Vulkan tidak aktif","Vulkan mode is not active"],
+  ["Kompresi membutuhkan runtime Ollama Vulkan sesuai kebijakan GPU-only.","Compaction requires the Ollama Vulkan runtime under the GPU-only policy."],
+  ["Model lokal tidak ditemukan","Local model not found"],
+  ["Tidak ada model Ollama lokal yang dapat dipakai sebagai model ringkasan.","No local Ollama model is available for summarization."],
+  ["Respons compressor tidak valid","Invalid compressor response"],
+  ["Keluaran model tidak dapat dipakai dengan aman; riwayat asli dipertahankan.","The model output cannot be used safely; the original history is preserved."],
+  ["Tidak ada konteks aman untuk dikompres","No safe context available for compaction"],
+  ["Konten yang tersedia dipertahankan karena tidak memenuhi syarat kompresi aman.","Available content is preserved because it does not meet safe compaction requirements."],
+  ["Kompresi tidak menghasilkan pengurangan token.","Compaction did not reduce token usage."],
+  ["Ringkasan checkpoint diperbarui. Pesan asli tetap tersimpan di arsip SQLite.","The checkpoint summary was updated. Original messages remain stored in the SQLite archive."],
+  ["Menunggu pemicu","Waiting for trigger"],
+  ["Menunggu permintaan pertama","Waiting for the first request"],
+  ["Permintaan sedang dievaluasi oleh compressor.","The request is being evaluated by the compressor."],
+  ["Permintaan compressor belum selesai","Compressor request did not complete"],
+  ["Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.","Calculating context estimates, compaction limits, history window, and local model readiness."],
+  ["Belum dipanggil pada permintaan ini","Not called for this request"],
+  ["Belum dihitung","Not calculated"],
+  ["Belum diperiksa","Not checked"],
+  ["Belum dibuat","Not created"],
+  ["Belum dilaporkan","Not reported"],
+  ["Tidak dilaporkan","Not reported"],
+  ["Tidak dipakai / belum dipastikan","Not used / not verified"],
+  ["VRAM penuh","Full VRAM residency"],
+  ["VRAM parsial","Partial VRAM residency"],
+  ["residensi belum terverifikasi","Residency not verified"],
+  ["Transkrip asli tetap di SQLite","Original transcript retained in SQLite"],
+  ["Riwayat asli tidak dipotong","Original history is not truncated"],
+  ["Riwayat asli dipertahankan","Original history is preserved"],
+  ["Pesan awal dan terbaru dilindungi; transkrip asli SQLite tidak ditimpa; tanpa CPU fallback","Opening and latest messages are protected; the original SQLite transcript is not overwritten; no CPU fallback"],
+  ["Memutar karaoke","Playing karaoke"],
+  ["Pemutaran selesai","Playback finished"],
+  ["Audio gagal dibaca","Audio playback failed"],
+  ["Dijeda","Paused"],
+  ["Merekam… tekan lagi untuk berhenti.","Recording… press again to stop."],
+  ["Transkripsi selesai.","Transcription complete."],
+  ["Mikrofon membutuhkan HTTPS atau localhost.","The microphone requires HTTPS or localhost."],
+  ["Isi subtitle/teks terlebih dahulu.","Enter subtitle/text first."],
+  ["Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.","The browser could not read the TTS WAV file. Check the SIFO service log."],
+  ["Audio berhasil dibuat dan sedang diputar.","Audio was generated and is now playing."],
+  ["Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.","Audio was generated. Press Play on the audio player."],
+  ["Membuat audio Piper…","Generating Piper audio…"],
+  ["Gagal melanjutkan audio: ","Failed to resume audio: "],
+  ["Riwayat disembunyikan. Data debat dan pengetahuan tetap tersimpan.","History hidden. Debate data and knowledge remain saved."],
+  ["Belum ada riwayat debat.","No debate history yet"],
+  ["Sembunyikan riwayat debat ini dari daftar? Data debat dan pengetahuan di database tetap disimpan.","Hide this debate from the list? Debate data and knowledge remain stored in the database."],
+  ["Data debat, transkrip SQLite, dan seluruh pengetahuan hasil pembelajaran tetap disimpan.","Debate data, SQLite transcripts, and all learned knowledge remain saved."],
+  ["Data debat dan pengetahuan tetap tersimpan.","Debate data and knowledge remain saved."],
+  ["Misi kolaborasi dimulai","Collaboration mission started"],
+  ["Kesimpulan disusun setelah proses analisis dan voting.","A conclusion will be prepared after analysis and voting."],
+  ["Belum ada kesimpulan.","No conclusion yet"],
+  ["Siap diputar","Ready to play"],
+  ["Menunggu jawaban AI","Waiting for AI response"]
 ];
 function translateDynamicText(value,language){
  for(const [idPrefix,enPrefix] of I18N_DYNAMIC_PREFIXES){
@@ -394,13 +470,70 @@ function translateDynamicText(value,language){
   const target=language==="en"?enPrefix:idPrefix;
   if(value.startsWith(source))return target+value.slice(source.length);
  }
- return undefined;
+ let translated=value;
+ if(language==="en"){
+  if(value.startsWith("TTS: ")){
+   translated=translated
+    .replace(/(\\d+\\/\\d+) model siap/g,"$1 models ready")
+    .replace(/model belum tersedia/gi,"model unavailable")
+    .replace(/model belum terpasang/gi,"model not installed")
+    .replace(/Model tersedia/g,"Model available")
+    .replace(/Model belum tersedia/g,"Model unavailable")
+    .replace(/Bawaan/g,"Built-in")
+    .replace(/\\bsiap\\b/gi,"ready");
+  }
+  if(/^\\d+ respons · \\d+ gugur$/.test(translated)){
+   translated=translated.replace(/(\\d+) respons · (\\d+) gugur/,"$1 responses · $2 eliminated");
+  }
+  if(translated.includes(" · Putaran ")&&translated.includes(" ronde · Buka")){
+   translated=translated.replace(/ · Putaran (\\d+) ronde · Buka$/," · Round $1 rounds · Open");
+  }
+  if(translated.includes(" · Putaran ")&&translated.includes(" temuan tersimpan")){
+   translated=translated.replace(/ · Putaran (\\d+) · /," · Round $1 · ")
+    .replace(/(\\d+) temuan tersimpan/,"$1 findings saved");
+  }
+  const suffixes=[
+   [" · BERJALAN"," · RUNNING"],[" · DIJEDA"," · PAUSED"],
+   [" · MENGHENTIKAN"," · STOPPING"],[" · DIHENTIKAN"," · STOPPED"],
+   [" · GAGAL"," · FAILED"],[" · HASIL PARSIAL"," · PARTIAL RESULT"],
+   [" · KONSENSUS TERCAPAI"," · CONSENSUS REACHED"],[" · SELESAI"," · COMPLETED"]
+  ];
+  for(const [id,en] of suffixes)translated=translated.replace(id,en);
+ }else{
+  if(value.startsWith("TTS: ")){
+   translated=translated
+    .replace(/(\\d+\\/\\d+) models ready/g,"$1 model siap")
+    .replace(/model unavailable/gi,"model belum tersedia")
+    .replace(/model not installed/gi,"model belum terpasang")
+    .replace(/Model available/g,"Model tersedia")
+    .replace(/Built-in/g,"Bawaan")
+    .replace(/\\bready\\b/gi,"siap");
+  }
+  if(/^\\d+ responses · \\d+ eliminated$/.test(translated)){
+   translated=translated.replace(/(\\d+) responses · (\\d+) eliminated/,"$1 respons · $2 gugur");
+  }
+  if(translated.includes(" · Round ")&&translated.includes(" rounds · Open")){
+   translated=translated.replace(/ · Round (\\d+) rounds · Open$/," · Putaran $1 ronde · Buka");
+  }
+  if(translated.includes(" · Round ")&&translated.includes(" findings saved")){
+   translated=translated.replace(/ · Round (\\d+) · /," · Putaran $1 · ")
+    .replace(/(\\d+) findings saved/,"$1 temuan tersimpan");
+  }
+  const suffixes=[
+   [" · RUNNING"," · BERJALAN"],[" · PAUSED"," · DIJEDA"],
+   [" · STOPPING"," · MENGHENTIKAN"],[" · STOPPED"," · DIHENTIKAN"],
+   [" · FAILED"," · GAGAL"],[" · PARTIAL RESULT"," · HASIL PARSIAL"],
+   [" · CONSENSUS REACHED"," · KONSENSUS TERCAPAI"],[" · COMPLETED"," · SELESAI"]
+  ];
+  for(const [en,id] of suffixes)translated=translated.replace(en,id);
+ }
+ return translated===value?undefined:translated;
 }
 function translateDocument(doc,language){
  if(!doc?.documentElement)return;
  doc.documentElement.lang=language==="en"?"en":"id";
  const map=language==="en"?I18N_ID_TO_EN:I18N_EN_TO_ID;
- const skip=".bubble,.chat-history-item,.karaoke-line,.karaoke-display,textarea,input,[contenteditable=true],script,style,code,pre";
+ const skip=".bubble,.chat-history-item,.collab-turn p,.karaoke-line,.karaoke-display,textarea,input,[contenteditable=true],script,style,code,pre";
  const walk=()=>{
   const walker=doc.createTreeWalker(doc.body||doc.documentElement,doc.defaultView.NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
   for(const node of nodes){

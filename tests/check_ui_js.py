@@ -216,6 +216,11 @@ if 'id="lang-select"' in html or "$('lang-select')" in js:
 if "fd.append('bahasa','auto')" not in js:
     raise SystemExit("Speech recognition must use automatic language detection after removing its toolbar selector")
 for item in ("SIFO is thinking…", "SIFO sedang berpikir…", "Waiting for karaoke…", "translateDynamicText", "I18N_DYNAMIC_PREFIXES"):
+for item in ("Kompresi berhasil", "Compression completed", "Transkripsi selesai.", "Transcription complete.", "models ready", "findings saved"):
+    if item not in main_js and item not in js:
+        raise SystemExit("English dynamic status localization missing: " + item)
+if "toLocaleString(locale)" not in js:
+    raise SystemExit("Token usage numbers must follow the active UI language locale")
     if item not in main_js and item not in js:
         raise SystemExit("English runtime UI localization missing: " + item)
 

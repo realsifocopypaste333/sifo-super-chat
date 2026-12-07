@@ -2031,7 +2031,7 @@ const COMPRESSION_REASON_INFO={
  no_net_token_savings:{state:'idle',badge:'NO SAVING',title:'Tidak ada penghematan bersih',text:'Kompresi tidak menghasilkan pengurangan token.'}
 };
 function compressionText(id,value){const node=$(id);if(node)node.textContent=value==null||value===''?'—':String(value)}
-function compressionNumber(value){const number=Number(value);return Number.isFinite(number)?Math.max(0,Math.round(number)).toLocaleString('id-ID'):'—'}
+function compressionNumber(value){const number=Number(value);const locale=document.documentElement.lang==='en'?'en-US':'id-ID';return Number.isFinite(number)?Math.max(0,Math.round(number)).toLocaleString(locale):'—'}
 function compressionGpuText(gpu){
  if(!gpu)return 'Tidak dilaporkan';
  const percent=Number(gpu.gpu_percent);
@@ -2148,7 +2148,7 @@ function renderCompressionStatus(stats,response={}){
 }
 
 function estimateTokens(value){return Math.max(0,Math.ceil(String(value||'').length/4))}
-function updateTokenMeter(promptText='',outputText=''){if(promptText||outputText){$('prompt-token-count').textContent=tokenUsage.prompt.toLocaleString('id-ID');$('output-token-count').textContent=tokenUsage.output.toLocaleString('id-ID');$('total-token-count').textContent=(tokenUsage.prompt+tokenUsage.output).toLocaleString('id-ID')}$('token-model-label').textContent='Model: '+($('model-select').selectedOptions[0]?.textContent||'—')}
+function updateTokenMeter(promptText='',outputText=''){if(promptText||outputText){const locale=document.documentElement.lang==='en'?'en-US':'id-ID';$('prompt-token-count').textContent=tokenUsage.prompt.toLocaleString(locale);$('output-token-count').textContent=tokenUsage.output.toLocaleString(locale);$('total-token-count').textContent=(tokenUsage.prompt+tokenUsage.output).toLocaleString(locale)}$('token-model-label').textContent='Model: '+($('model-select').selectedOptions[0]?.textContent||'—')}
 let karaokeAnimationFrame=0;
 function stopKaraokeAnimation(){if(karaokeAnimationFrame){cancelAnimationFrame(karaokeAnimationFrame);karaokeAnimationFrame=0}}
 function releaseKaraokeUrl(){if(audioObjectUrl){URL.revokeObjectURL(audioObjectUrl);audioObjectUrl=null}}
