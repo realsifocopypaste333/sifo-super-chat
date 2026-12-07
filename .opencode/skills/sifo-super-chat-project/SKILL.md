@@ -22,6 +22,7 @@ SIFO is a Python/Django application with a React/Vite/PlayCanvas frontend and a 
 - Provider/model routing and saved provider profiles: brain_app/providers.py.
 - Multi-model AI Collaborator: brain_app/debat.py.
 - OpenCode SKILL.md discovery, permissions and resource reading: brain_app/opencode_skills.py.
+- Native read-only Language Server Protocol bridge: brain_app/lsp_native.py.
 - Separate user-created executable/custom skills: brain_app/skills.py, persisted as JSON in vaults/skills/.
 - Primary React/JSX frontend: frontend/src/main.jsx, scene3d.js and style.css.
 - Frontend build/package scripts: frontend/package.json (Vite).
@@ -44,6 +45,8 @@ The current shared skill flow is already implemented:
 Keep the same skill format: one directory per skill and a SKILL.md file with YAML frontmatter containing at least name and description. Preserve exact case-sensitive IDs and the loader's file/resource size limits, path containment, symlink protections, and OpenCode allow/deny/ask permission behavior.
 
 A SKILL.md is task guidance/reference text. The OpenCode reader does not execute scripts from a skill. Do not place executable payloads in skills, weaken permission checks, or confuse a loaded skill with a successful tool execution. The separate brain_app/skills.py engine is an older user-created execution system with shell/python/prompt/pipeline types; its storage and execution permissions are different. Never conflate these systems.
+
+SIFO also exposes native, read-only LSP tools through brain_app/lsp_native.py. The bridge starts only configured/installed language servers over stdio for a bounded request, blocks paths outside the source workspace and sensitive data folders, and never applies workspace edits. Native web research uses cari_di_internet and baca_halaman_web; it is separate from LSP. Both standard chat and AI Collaborator must receive the same web, LSP, local-knowledge and skill tool catalogue.
 
 ## 3. Standard chat and AI Collaborator must stay aligned
 

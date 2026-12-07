@@ -27,6 +27,7 @@ from .providers import chat_llm, generate_llm, konfig_aktif, OLLAMA_URL, check_o
 from .prompt_compressor import compress_chat_messages
 from . import ollama_manager
 from . import opencode_skills as agent_skills
+from . import lsp_native
 from .orchestrator import (OrchestrationError, ensure_repo, run_git, commit_repo,
                            atomic_write, create_sqlite_snapshot, write_manifest)
 
@@ -934,45 +935,72 @@ def db_fetch_catatan_by_id(row_id):
 
 
 def tool_web_search(query: str) -> str:
+    query = str(query or "").strip()
+    if not query or len(query) > 600:
+        return "Query pencarian harus diisi dan maksimal 600 karakter."
     try:
-        results = DDGS().text(query, max_results=6)
+        results = DDGS().text(query, max_results=8)
         if not results:
             return "Tidak ada hasil di internet."
-        return "\n\n".join(
-            f"Judul: {r.get('title', '')}\nURL: {r.get('href', '')}\nRingkasan: {r.get('body', '')}"
-            for r in results
-        )
-    except Exception as e:
-        return f"Gagal mencari di internet: {e}"
+        entries = []
+        for item in results:
+            title = str(item.get("title") or "").strip()
+            href = str(item.get("href") or "").strip()
+            body = str(item.get("body") or "").strip()
+            published = str(item.get("date") or item.get("published") or "").strip()
+            if not href:
+                continue
+            entries.append(
+                f"Judul: {title}\nURL: {href}\n"
+                + (f"Tanggal: {published}\n" if published else "")
+                + f"Ringkasan: {body}"
+            )
+        return "\n\n".join(entries) if entries else "Hasil pencarian tidak berisi URL yang dapat digunakan."
+    except Exception as exc:
+        return f"Gagal mencari di internet: {exc.__class__.__name__}"
 
 
 def tool_baca_url(url: str) -> str:
     """Fetch public HTTP(S) pages only; reject local/private targets and redirects."""
     try:
-        parsed = urlparse(str(url or "").strip())
+        raw_url = str(url or "").strip()
+        if not raw_url or len(raw_url) > 2048:
+            return "URL wajib diisi dan maksimal 2048 karakter."
+        parsed = urlparse(raw_url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname:
             return "URL harus menggunakan http:// atau https:// dengan hostname yang valid."
         if parsed.username or parsed.password:
             return "URL dengan username/password tidak diizinkan."
         host = parsed.hostname.rstrip(".").lower()
-        if host in {"localhost", "localhost.localdomain"} or host.endswith(".local"):
+        if host in {"localhost", "localhost.localdomain"} or host.endswith((".local", ".localhost")):
             return "Akses ke hostname lokal tidak diizinkan."
         try:
-            addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed.port or (443 if parsed.scheme == "https" else 80))}
-        except OSError as exc:
-            return f"Hostname tidak dapat di-resolve: {exc}"
-        if not addresses or any(not ipaddress.ip_address(address).is_global for address in addresses):
-            return "Akses ke alamat IP privat, lokal, link-local, atau reserved tidak diizinkan."
+            addresses = {
+                item[4][0]
+                for item in socket.getaddrinfo(
+                    host, parsed.port or (443 if parsed.scheme == "https" else 80)
+                )
+            }
+        except OSError:
+            return "Hostname tidak dapat di-resolve."
+        try:
+            if not addresses or any(not ipaddress.ip_address(address).is_global for address in addresses):
+                return "Akses ke alamat IP privat, lokal, link-local, atau reserved tidak diizinkan."
+        except ValueError:
+            return "Alamat IP hostname tidak valid."
         res = requests.get(
-            url, headers={"User-Agent": "SIFO-Super-Chat/1.0"}, timeout=(5, 15),
+            raw_url, headers={"User-Agent": "SIFO-Super-Chat/1.0"}, timeout=(5, 15),
             allow_redirects=False, stream=True,
         )
         if 300 <= res.status_code < 400:
             res.close()
-            return "Redirect tidak diikuti untuk mencegah SSRF."
+            return "Redirect tidak diikuti untuk mencegah SSRF. Cari URL tujuan yang canonical."
         res.raise_for_status()
         content_type = res.headers.get("Content-Type", "").lower()
-        if content_type and not any(kind in content_type for kind in ("text/html", "text/plain", "application/xhtml")):
+        if content_type and not any(
+            kind in content_type
+            for kind in ("text/html", "text/plain", "application/xhtml")
+        ):
             res.close()
             return "URL bukan halaman HTML/teks."
         max_bytes = 2 * 1024 * 1024
@@ -985,15 +1013,30 @@ def tool_baca_url(url: str) -> str:
                 res.close()
                 return "Halaman terlalu besar (maksimum 2 MiB)."
             chunks.append(chunk)
+        encoding = res.encoding or "utf-8"
+        source_url = res.url or raw_url
         res.close()
-        html = b"".join(chunks).decode(res.encoding or "utf-8", errors="replace")
+        html = b"".join(chunks).decode(encoding, errors="replace")
         soup = BeautifulSoup(html, "html.parser")
-        for tag in soup(["script", "style", "nav", "footer", "header"]):
+        page_title = soup.title.get_text(" ", strip=True) if soup.title else ""
+        description_tag = soup.find("meta", attrs={"name": "description"})
+        page_description = (
+            str(description_tag.get("content") or "").strip()
+            if description_tag else ""
+        )
+        for tag in soup(["script", "style", "nav", "footer", "header", "noscript", "svg"]):
             tag.decompose()
-        return " ".join(soup.get_text().split())[:2500]
+        page_text = " ".join(soup.get_text(" ", strip=True).split())
+        return (
+            f"Judul: {page_title or '(tidak tersedia)'}\n"
+            f"URL sumber: {source_url}\n"
+            + (f"Deskripsi: {page_description}\n" if page_description else "")
+            + f"Isi halaman:\n{page_text[:9000]}"
+        )
+    except requests.RequestException as exc:
+        return f"Gagal membaca halaman: {exc.__class__.__name__}"
     except Exception as exc:
-        return f"Gagal membaca halaman: {exc}"
-
+        return f"Gagal membaca halaman: {exc.__class__.__name__}"
 
 TOOLS = [
     {
@@ -1028,6 +1071,14 @@ TOOL_DISPATCH = {
     "baca_halaman_web": tool_baca_url,
 }
 TOOLS.extend(agent_skills.TOOL_SCHEMAS)
+TOOLS.extend(lsp_native.TOOL_SCHEMAS)
+LSP_TOOL_NAMES = {item["function"]["name"] for item in lsp_native.TOOL_SCHEMAS}
+
+
+def _dispatch_lsp_tool(tool_name):
+    def dispatch(**arguments):
+        return lsp_native.lsp_tool_dispatch(tool_name, arguments)
+    return dispatch
 
 
 def _dispatch_opencode_skill_tool(tool_name, explicit_skill_ids):
@@ -1134,7 +1185,11 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     messages = [
         {
             "role": "system",
-            "content": _chat_system_prompt(response_language) + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids),
+            "content": (
+                _chat_system_prompt(response_language)
+                + "\n\nNATIVE SIFO LSP: For source-code questions, call lsp_status first. When a matching language server is available, use lsp_diagnostics and lsp_query for real diagnostics, hover, definitions, references, symbols or call hierarchy. If no executable exists or the server does not return data, say so and fall back to source inspection and tests. Never invent LSP output. The LSP bridge is read-only and never applies workspace edits."
+                + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids)
+            ),
         },
     ]
     history = []
@@ -1214,6 +1269,8 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 skill_tool_names = {item["function"]["name"] for item in agent_skills.TOOL_SCHEMAS}
                 if fname in skill_tool_names:
                     fungsi = _dispatch_opencode_skill_tool(fname, explicit_skill_ids)
+                elif fname in LSP_TOOL_NAMES:
+                    fungsi = _dispatch_lsp_tool(fname)
                 else:
                     fungsi = TOOL_DISPATCH.get(fname)
                 hasil = fungsi(**args) if fungsi else "Alat tidak dikenal."
