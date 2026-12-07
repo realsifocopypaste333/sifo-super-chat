@@ -465,6 +465,17 @@ def _requesty_price_values(item):
     return values
 
 
+def _requesty_has_complete_prices(item):
+    if item.get("input_price") is not None and item.get("output_price") is not None:
+        return True
+    tiers = item.get("pricing")
+    rows = [row for row in tiers if isinstance(row, dict)] if isinstance(tiers, list) else []
+    return bool(rows) and all(
+        row.get("input_price") is not None and row.get("output_price") is not None
+        for row in rows
+    )
+
+
 def discover_requesty_model_catalog(api_key):
     """Requesty-only model discovery and price classification."""
     if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
@@ -496,7 +507,7 @@ def discover_requesty_model_catalog(api_key):
             prices = _requesty_price_values(item)
             if prices and any(value > 0 for value in prices):
                 tier_class = "paid"
-            elif prices and all(value == 0 for value in prices):
+            elif prices and all(value == 0 for value in prices) and _requesty_has_complete_prices(item):
                 tier_class = "free"
             elif model_id in _REQUESTY_FREE_MODEL_IDS:
                 tier_class = "free"
