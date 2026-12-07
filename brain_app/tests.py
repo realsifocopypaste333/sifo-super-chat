@@ -745,3 +745,43 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
         self.assertEqual(result["model"], "vendor/model-free:free")
         mock_persist.assert_called_once()
         self.assertEqual(mock_persist.call_args.args[3], "vendor/model-free:free")
+
+
+    @patch("brain_app.providers.simpan_konfig")
+    @patch("brain_app.providers.aktifkan_custom_profile")
+    @patch("brain_app.providers._persist_verified_custom_profile")
+    @patch("brain_app.providers.discover_custom_provider_models")
+    @patch("brain_app.providers.detect_custom_provider")
+    def test_gemini_auto_connect_prefers_documented_free_tier_model(
+        self, mock_detect, mock_discover, mock_persist, mock_activate, mock_save
+    ):
+        mock_detect.return_value = (
+            "google", "Google AI Studio / Gemini",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+        )
+        mock_discover.return_value = [
+            "gemini-4-carbon", "gemini-3.8-flash", "gemini-3.1-pro-preview"
+        ]
+        mock_persist.return_value = {"id": "gemini-profile"}
+
+        result = provider_engine.auto_configure_custom_provider("AIza-test", "google")
+
+        self.assertEqual(result["model"], "gemini-3.8-flash")
+        mock_persist.assert_called_once()
+
+    @patch("brain_app.providers._persist_verified_custom_profile")
+    @patch("brain_app.providers.discover_custom_provider_models")
+    @patch("brain_app.providers.detect_custom_provider")
+    def test_gemini_auto_connect_does_not_guess_paid_only_model(
+        self, mock_detect, mock_discover, mock_persist
+    ):
+        mock_detect.return_value = (
+            "google", "Google AI Studio / Gemini",
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+        )
+        mock_discover.return_value = ["gemini-4-carbon", "gemini-3.1-pro-preview"]
+
+        with self.assertRaisesRegex(RuntimeError, "will not guess a paid model"):
+            provider_engine.auto_configure_custom_provider("AIza-test", "google")
+
+        mock_persist.assert_not_called()
