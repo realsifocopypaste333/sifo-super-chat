@@ -618,6 +618,8 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh status
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
+  ./sifo-ecosystem.sh native-webui-open
+  ./sifo-ecosystem.sh native-webui-diagnose
   ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
@@ -630,6 +632,8 @@ case "${1:-status}" in
   status) cmd_status ;;
   start) cmd_start ;;
   stop) cmd_stop ;;
+  native-webui-open) cmd_native_webui_open ;;
+  native-webui-diagnose) cmd_native_webui_diagnose ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
     say "=== PILIH INSTALASI KOMPONEN ==="
