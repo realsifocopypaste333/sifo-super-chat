@@ -805,7 +805,14 @@ def _import_legacy_custom_profile(data):
         profile_id = profile["id"]
         changed = True
     active_provider, _ = konfig_aktif()
-    if active_provider == "custom_openai" and data.get("active_id") != profile_id:
+    active_id = data.get("active_id", "")
+    active_profile_exists = any(
+        isinstance(item, dict) and item.get("id") == active_id
+        for item in profiles
+    )
+    # An existing explicit profile selection always wins over stale legacy .env values.
+    # Import may become the active profile only when no valid selection exists yet.
+    if active_provider == "custom_openai" and not active_profile_exists and active_id != profile_id:
         data["active_id"] = profile_id
         changed = True
     return data, changed
