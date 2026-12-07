@@ -2306,6 +2306,12 @@ def generate_llm(prompt, json_mode=False):
             profile = _active_custom_profile_for_model(model)
         else:
             profile = None
+        # A detected Gemini profile is stored alongside generic Custom AI profiles,
+        # but must use Google's native API transport rather than the generic adapter.
+        if profile and _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
+            return _generate_gemini(
+                model, prompt, api_key=profile.get("api_key", ""), json_mode=json_mode
+            )
         base_url = profile["base_url"] if profile else PROVIDERS[provider]["base_url"]
         key = profile["api_key"] if profile else _api_key(provider)
         payload = {"model": model, "messages": [{"role": "user", "content": prompt}]}
@@ -2470,6 +2476,10 @@ def _chat_openai(provider, model, messages, tools):
     if provider == "custom_openai":
         profile = _active_custom_profile_for_model(model)
         if profile:
+            if _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
+                return _chat_gemini(
+                    model, messages, tools, api_key=profile.get("api_key", "")
+                )
             return _chat_openai_endpoint(
                 profile["base_url"], profile["api_key"], model, messages, tools
             )
@@ -2499,6 +2509,10 @@ def _chat_custom_profile(profile_id, model, messages, tools):
     available = profile.get("models") if isinstance(profile.get("models"), list) else []
     if model not in available:
         raise RuntimeError("Model tidak terdaftar pada katalog API key profil Custom AI yang dipilih.")
+    if _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
+        return _chat_gemini(
+            model, messages, tools, api_key=profile.get("api_key", "")
+        )
     return _chat_openai_endpoint(
         profile["base_url"], profile["api_key"], model, messages, tools
     )
@@ -2530,8 +2544,68 @@ def _chat_anthropic(model, messages, tools):
     return {"content": content, "tool_calls": tool_calls}
 
 
-def _chat_gemini(model, messages, tools):
-    key = _api_key("gemini")
+def _gemini_raise_for_status(response, model, operation):
+    """Preserve Google's actionable error message without exposing request credentials."""
+    status_code = getattr(response, "status_code", 0)
+    if status_code < 400:
+        return
+    error = {}
+    try:
+        body = response.json()
+        if isinstance(body, dict) and isinstance(body.get("error"), dict):
+            error = body["error"]
+    except (ValueError, TypeError, AttributeError):
+        pass
+    detail = str(error.get("message") or "").strip()
+    status = str(error.get("status") or "").strip()
+    code = error.get("code")
+    identifiers = []
+    if code is not None:
+        identifiers.append(str(code))
+    if status:
+        identifiers.append(status)
+    label = " / ".join(identifiers)
+    suffix = f" [{label}]" if label else ""
+    if detail:
+        detail = detail[:900]
+        raise RuntimeError(
+            f"Google Gemini {operation} untuk model '{model}' ditolak "
+            f"(HTTP {status_code}{suffix}): {detail}"
+        )
+    raise RuntimeError(
+        f"Google Gemini {operation} untuk model '{model}' gagal (HTTP {status_code}{suffix}). "
+        "Respons Google tidak menyertakan pesan error yang dapat dibaca."
+    )
+
+
+def _generate_gemini(model, prompt, api_key=None, json_mode=False):
+    """Generate a one-shot response through the native Gemini Developer API."""
+    key = str(api_key if api_key is not None else (_api_key("gemini") or "")).strip()
+    if not key:
+        raise RuntimeError("API key Google Gemini untuk profil aktif tidak ditemukan.")
+    payload = {"contents": [{"role": "user", "parts": [{"text": prompt}]}]}
+    if json_mode:
+        # Gemini REST uses Google's camelCase JSON field names.
+        payload["generationConfig"] = {"responseMimeType": "application/json"}
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent"
+    res = requests.post(
+        url, json=payload, headers={"x-goog-api-key": key}, timeout=180
+    )
+    _gemini_raise_for_status(res, model, "generateContent")
+    candidates = res.json().get("candidates") or []
+    if not candidates:
+        raise RuntimeError(
+            f"Google Gemini tidak mengembalikan kandidat jawaban untuk model '{model}'."
+        )
+    parts = candidates[0].get("content", {}).get("parts", [])
+    return "".join(part.get("text", "") for part in parts if isinstance(part, dict))
+
+
+def _chat_gemini(model, messages, tools, api_key=None):
+    """Chat through the native Gemini API, including saved Gemini custom-profile keys."""
+    key = str(api_key if api_key is not None else (_api_key("gemini") or "")).strip()
+    if not key:
+        raise RuntimeError("API key Google Gemini untuk profil aktif tidak ditemukan.")
     system, contents = _to_gemini(messages)
     payload = {"contents": contents}
     if system:
@@ -2546,10 +2620,17 @@ def _chat_gemini(model, messages, tools):
     res = requests.post(
         url, json=payload, headers={"x-goog-api-key": key}, timeout=180
     )
-    res.raise_for_status()
-    parts = res.json()["candidates"][0].get("content", {}).get("parts", [])
+    _gemini_raise_for_status(res, model, "generateContent")
+    candidates = res.json().get("candidates") or []
+    if not candidates:
+        raise RuntimeError(
+            f"Google Gemini tidak mengembalikan kandidat jawaban untuk model '{model}'."
+        )
+    parts = candidates[0].get("content", {}).get("parts", [])
     content, tool_calls = "", []
     for part in parts:
+        if not isinstance(part, dict):
+            continue
         if "text" in part:
             content += part["text"]
         elif "functionCall" in part:

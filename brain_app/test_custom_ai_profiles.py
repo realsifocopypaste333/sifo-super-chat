@@ -137,6 +137,93 @@ class GeminiNativeAPITransportTests(SimpleTestCase):
         self.assertNotIn("key=", post.call_args.args[0])
 
 
+class GeminiSavedProfileNativeRoutingTests(SimpleTestCase):
+    def setUp(self):
+        self.profile = {
+            "id": "gemini-profile",
+            "label": "Google AI Studio / Gemini",
+            "base_url": "https://generativelanguage.googleapis.com/v1beta/openai",
+            "api_key": "AQ.saved-gemini-key",
+            "model": "gemini-3.5-flash-lite",
+            "models": ["gemini-3.5-flash-lite"],
+        }
+
+    def test_active_gemini_custom_openai_profile_uses_native_chat_transport(self):
+        messages = [{"role": "user", "content": "hello"}]
+        expected = {"content": "native response", "tool_calls": []}
+        with patch.object(providers, "_active_custom_profile_for_model", return_value=self.profile), \
+             patch.object(providers, "_chat_gemini", return_value=expected) as native_chat, \
+             patch.object(providers, "_chat_openai_endpoint") as generic_chat:
+            result = providers._chat_openai(
+                "custom_openai", "gemini-3.5-flash-lite", messages, []
+            )
+        self.assertEqual(result, expected)
+        native_chat.assert_called_once_with(
+            "gemini-3.5-flash-lite", messages, [], api_key="AQ.saved-gemini-key"
+        )
+        generic_chat.assert_not_called()
+
+    def test_explicit_gemini_custom_profile_uses_native_chat_transport(self):
+        messages = [{"role": "user", "content": "hello"}]
+        expected = {"content": "native response", "tool_calls": []}
+        with patch.object(providers, "_read_custom_profiles", return_value={"profiles": [self.profile]}), \
+             patch.object(providers, "_profile_verification_is_recent", return_value=True), \
+             patch.object(providers, "_chat_gemini", return_value=expected) as native_chat, \
+             patch.object(providers, "_chat_openai_endpoint") as generic_chat:
+            result = providers._chat_custom_profile(
+                "gemini-profile", "gemini-3.5-flash-lite", messages, []
+            )
+        self.assertEqual(result, expected)
+        native_chat.assert_called_once_with(
+            "gemini-3.5-flash-lite", messages, [], api_key="AQ.saved-gemini-key"
+        )
+        generic_chat.assert_not_called()
+
+    def test_internal_gemini_generation_uses_saved_profile_key_and_native_endpoint(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "native generated"}]}}],
+        }
+        with patch.object(providers, "konfig_aktif", return_value=("custom_openai", "gemini-3.5-flash-lite")), \
+             patch.object(providers, "_active_custom_profile_for_model", return_value=self.profile), \
+             patch.object(providers.requests, "post", return_value=response) as post:
+            result = providers.generate_llm("hello", json_mode=True)
+        self.assertEqual(result, "native generated")
+        self.assertEqual(
+            post.call_args.args[0],
+            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        )
+        self.assertEqual(
+            post.call_args.kwargs["headers"],
+            {"x-goog-api-key": "AQ.saved-gemini-key"},
+        )
+        self.assertEqual(
+            post.call_args.kwargs["json"]["generationConfig"],
+            {"responseMimeType": "application/json"},
+        )
+
+    def test_gemini_http_error_includes_google_message_and_status(self):
+        response = Mock(status_code=400)
+        response.json.return_value = {
+            "error": {
+                "code": 400,
+                "status": "INVALID_ARGUMENT",
+                "message": "The supplied request field is not supported.",
+            },
+        }
+        with patch.object(providers, "_to_gemini", return_value=("", [
+            {"role": "user", "parts": [{"text": "hello"}]}
+        ])), patch.object(providers.requests, "post", return_value=response):
+            with self.assertRaisesRegex(
+                RuntimeError,
+                "INVALID_ARGUMENT.*The supplied request field is not supported",
+            ):
+                providers._chat_gemini(
+                    "gemini-3.5-flash-lite", [{"role": "user", "content": "hello"}],
+                    [], api_key="AQ.saved-gemini-key",
+                )
+
+
 class CustomAIProfileManagerTests(SimpleTestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
