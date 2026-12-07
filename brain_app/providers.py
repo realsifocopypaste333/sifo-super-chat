@@ -823,7 +823,8 @@ def daftar_custom_profiles():
     data, migrated = _import_legacy_custom_profile(data)
     if migrated:
         _write_custom_profiles(data)
-    active_id = data.get("active_id", "")
+    active_provider, _ = konfig_aktif()
+    active_id = data.get("active_id", "") if active_provider == "custom_openai" else ""
     output = []
     for item in data.get("profiles", []):
         if not isinstance(item, dict) or not item.get("id"):
