@@ -1518,7 +1518,7 @@ async function loadCustomProfiles(){
    const needsCheck=profiles.some(profile=>{
     if(!profile.key_ada)return false;
     const verifiedAt=Date.parse(profile.verified_at||'');
-    return profile.verification_status!=='valid'||!Number.isFinite(verifiedAt)||now-verifiedAt>24*60*60*1000;
+    return profile.verification_status!=='valid'||!Array.isArray(profile.model_catalog)||!profile.model_catalog.length||!Number.isFinite(verifiedAt)||now-verifiedAt>24*60*60*1000;
    });
    if(needsCheck){
     try{
