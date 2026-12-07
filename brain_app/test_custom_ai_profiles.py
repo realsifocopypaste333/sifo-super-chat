@@ -115,6 +115,43 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertNotIn("api_key", result)
         self.assertNotIn("sk-correct-key", repr(result))
 
+    def test_provider_catalog_keeps_local_services_and_each_api_profile_separate(self):
+        profiles = [
+            {
+                "id": "profile-openrouter", "label": "Personal",
+                "provider_id": "openrouter", "provider_label": "OpenRouter",
+                "base_url": "https://openrouter.ai/api/v1",
+                "model": "openrouter/model-a", "models": ["openrouter/model-a"],
+                "key_ada": True, "verification_status": "valid",
+            },
+            {
+                "id": "profile-requesty", "label": "Work",
+                "provider_id": "requesty", "provider_label": "Requesty",
+                "base_url": "https://router.requesty.ai/v1",
+                "model": "requesty/model-b", "models": ["requesty/model-b"],
+                "key_ada": True, "verification_status": "unchecked",
+            },
+        ]
+        with patch.object(providers, "ollama_models", return_value=["local-model"]), \
+             patch.object(providers, "daftar_custom_profiles", return_value=profiles):
+            catalog = providers.daftar_provider()
+
+        self.assertEqual([item["id"] for item in catalog[:2]], ["ollama", "litellm"])
+        custom = catalog[2:]
+        self.assertEqual(
+            [item["id"] for item in custom],
+            ["custom_profile_profile-openrouter", "custom_profile_profile-requesty"],
+        )
+        self.assertEqual(
+            [item["group"] for item in custom],
+            ["OpenRouter · Personal", "Requesty · Work"],
+        )
+        self.assertEqual(
+            [item["models"] for item in custom],
+            [["openrouter/model-a"], ["requesty/model-b"]],
+        )
+        self.assertNotIn("api_key", repr(catalog))
+
     def test_active_custom_openai_routes_to_the_exact_saved_profile_credentials(self):
         model = "openrouter/test-model"
         profile = {
