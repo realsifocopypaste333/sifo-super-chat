@@ -420,6 +420,7 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         data = {"active_id": "active-profile", "profiles": [profile]}
         with patch.object(providers, "_read_custom_profiles", return_value=data), \
              patch.object(providers, "_import_legacy_custom_profile", return_value=(data, False)), \
+             patch.object(providers, "_profile_verification_is_recent", return_value=True), \
              patch.object(providers, "_chat_openai_endpoint", return_value={"content": "ok", "tool_calls": []}) as send:
             result = providers._chat_openai(
                 "custom_openai", FREE_MODEL, [{"role": "user", "content": "hello"}], []
@@ -467,6 +468,7 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         messages = [{"role": "user", "content": "hello"}]
         with patch.object(providers, "_read_custom_profiles", return_value=data), \
              patch.object(providers, "discover_profile_model_catalog", return_value=catalog) as discover, \
+             patch.object(providers, "verify_requesty_api_key", return_value=REQUESTY_FREE_MODEL) as key_check, \
              patch.object(providers, "_write_custom_profiles"), \
              patch.object(providers, "_chat_openai_endpoint", return_value={"content": "ok", "tool_calls": []}) as send:
             result = providers._chat_custom_profile("direct-profile", REQUESTY_FREE_MODEL, messages, [])
