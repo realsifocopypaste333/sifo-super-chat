@@ -573,6 +573,9 @@ def _safe_profile_summary(profile):
     if profile.get("provider_id") in _CUSTOM_PROVIDER_ENDPOINTS:
         provider_id = profile["provider_id"]
         provider_label = _CUSTOM_PROVIDER_ENDPOINTS[provider_id][0]
+    raw_models = profile.get("models", [])
+    models = raw_models if isinstance(raw_models, list) else []
+    models = [item for item in models if isinstance(item, str) and item.strip()]
     return {
         "id": profile.get("id", ""),
         "label": str(profile.get("label") or "Custom AI")[:80],
@@ -580,8 +583,8 @@ def _safe_profile_summary(profile):
         "provider_label": provider_label,
         "base_url": profile.get("base_url", ""),
         "model": profile.get("model", ""),
-        "models": profile.get("models", []),
-        "model_total": len(profile.get("models", [])),
+        "models": models,
+        "model_total": len(models),
         "key_ada": bool(profile.get("api_key")),
         "verification_status": profile.get("verification_status", "unchecked"),
         "verification_message": profile.get("verification_message", ""),
@@ -734,19 +737,20 @@ def _read_custom_profiles():
 
 
 def _write_custom_profiles(data):
-    os.makedirs(os.path.dirname(CUSTOM_PROFILES_PATH), exist_ok=True)
-    fd, temp_path = tempfile.mkstemp(prefix=".custom-ai-profiles-", dir=os.path.dirname(CUSTOM_PROFILES_PATH), text=True)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as stream:
-            json.dump(data, stream, ensure_ascii=False, indent=2)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.replace(temp_path, CUSTOM_PROFILES_PATH)
-        os.chmod(CUSTOM_PROFILES_PATH, 0o600)
-    finally:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+    with _CUSTOM_PROFILES_LOCK:
+        os.makedirs(os.path.dirname(CUSTOM_PROFILES_PATH), exist_ok=True)
+        fd, temp_path = tempfile.mkstemp(prefix=".custom-ai-profiles-", dir=os.path.dirname(CUSTOM_PROFILES_PATH), text=True)
+        try:
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                json.dump(data, stream, ensure_ascii=False, indent=2)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temp_path, CUSTOM_PROFILES_PATH)
+            os.chmod(CUSTOM_PROFILES_PATH, 0o600)
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
 
 
 def _import_legacy_custom_profile(data):
@@ -763,16 +767,17 @@ def _import_legacy_custom_profile(data):
         return data, False
     models = _custom_models()
     profiles = data.setdefault("profiles", [])
+    # Match the exact credential pair. Two users may store different keys for the same host/model.
     existing = next((item for item in profiles if isinstance(item, dict)
                      and item.get("base_url", "").rstrip("/") == base_url
-                     and item.get("model") == model), None)
+                     and item.get("api_key") == api_key), None)
     changed = False
     if existing:
-        if existing.get("api_key") != api_key:
-            existing["api_key"] = api_key
+        if existing.get("model") != model:
+            existing["model"] = model
             changed = True
-        if not existing.get("models") and models:
-            existing["models"] = models
+        if models and (not existing.get("models") or model not in existing.get("models", [])):
+            existing["models"] = sorted(set(existing.get("models", []) + models))
             changed = True
         if not existing.get("label"):
             existing["label"] = label
@@ -825,6 +830,15 @@ def daftar_custom_profiles():
 
 def tambah_custom_profile(label, base_url, api_key, model, models=None, provider_id=None):
     """Validate the exact endpoint/key pair before storing a credential profile."""
+    label = label.strip() if isinstance(label, str) else ""
+    model = model.strip() if isinstance(model, str) else ""
+    api_key = api_key.strip() if isinstance(api_key, str) else ""
+    if not label or len(label) > 60 or any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
+        raise ValueError("Nama profil wajib diisi (maksimal 60 karakter).")
+    if not api_key or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
+        raise ValueError("API key wajib diisi dan harus valid.")
+    if not model or len(model) > 200 or any(ch.isspace() for ch in model):
+        raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 200 karakter).")
     base_url = _valid_custom_base_url(base_url)
     discovered = discover_custom_provider_models(base_url, api_key)
     if model not in discovered:
