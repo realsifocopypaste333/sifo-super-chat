@@ -9,7 +9,7 @@ SIFO is a local-first AI workspace for GNU/Linux. The interface uses a desktop w
 ## Visual system
 
 - **Surfaces:** layered background, surface, elevated surface and card surfaces.
-- **Typography:** system sans-serif stack with clear page titles, eyebrow labels, body text and subdued metadata.
+- **Typography:** configurable workspace/body font from the 100-family catalog or system fonts, separate heading and monospace/code families, adjustable size/weight/style/line height/letter spacing/paragraph spacing, and live preview. Karaoke/TTS typography is configured independently.
 - **Shape:** consistent 10–16 px rounded controls/cards.
 - **Accent:** Violet by default; Blue, Emerald, Rose and Amber are available.
 - **Themes:** Dark and Light.
