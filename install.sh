@@ -776,25 +776,52 @@ for required_model in "${OLLAMA_REQUIRED_PULL_MODELS[@]}"; do
   fi
 done
 
-# Create inexpensive local tags from the one LFM3 payload. Existing tags are
-# preserved exactly as requested; missing tags are created without a second pull.
-if ollama_model_exists "lfm3:latest"; then
+# Ensure both LFM3 variant names are true aliases of the single lfm3:latest payload.
+# Compare Ollama model IDs (manifest digests): identical IDs mean the tag already
+# points to the same model and must be skipped. Replace only mismatched alias tags.
+ollama_model_id() {
+  local requested_model="$1"
+  run_as_app_user ollama list 2>/dev/null |
+    awk -v requested_model="$requested_model" 'NR > 1 && $1 == requested_model { print $2; exit }'
+}
+
+OLLAMA_BASE_MODEL_ID="$(ollama_model_id "lfm3:latest")"
+if [ -z "$OLLAMA_BASE_MODEL_ID" ]; then
+  OLLAMA_MODEL_FAILURES+=("lfm3:latest (could not verify local model ID)")
+else
   for alias_model in "${OLLAMA_REQUIRED_ALIASES[@]}"; do
-    if ollama_model_exists "$alias_model"; then
-      success "Alias LFM3 sudah tersedia; dilewati: %s" "LFM3 alias already exists; skipping: %s" "$alias_model"
+    ALIAS_MODEL_ID="$(ollama_model_id "$alias_model")"
+
+    if [ "$ALIAS_MODEL_ID" = "$OLLAMA_BASE_MODEL_ID" ]; then
+      success "Alias sudah mengarah ke bobot lfm3:latest; dilewati: %s" "Alias already points to lfm3:latest weights; skipping: %s" "$alias_model"
+      continue
+    fi
+
+    # Do not overwrite an existing tag if Ollama's inventory could not verify it.
+    if [ -z "$ALIAS_MODEL_ID" ] && ollama_model_exists "$alias_model"; then
+      warning "ID alias %s tidak dapat diverifikasi; tag existing dipertahankan." "Could not verify alias ID for %s; preserving the existing tag." "$alias_model"
+      OLLAMA_MODEL_FAILURES+=("$alias_model (could not verify existing alias)")
+      continue
+    fi
+
+    if [ -n "$ALIAS_MODEL_ID" ]; then
+      info "Mengganti model terpisah %s menjadi alias dari lfm3:latest." "Replacing separate model %s with an alias of lfm3:latest." "$alias_model"
+      if ! run_as_app_user ollama rm "$alias_model"; then
+        warning "Tag lama %s gagal dihapus; alias tidak ditimpa." "Could not remove old tag %s; alias was not overwritten." "$alias_model"
+        OLLAMA_MODEL_FAILURES+=("$alias_model (could not replace old tag)")
+        continue
+      fi
     else
       info "Membuat alias lokal %s dari lfm3:latest." "Creating local alias %s from lfm3:latest." "$alias_model"
-      if run_as_app_user ollama cp "lfm3:latest" "$alias_model"; then
-        success "Alias LFM3 berhasil dibuat: %s" "LFM3 alias created: %s" "$alias_model"
-      else
-        warning "Alias LFM3 gagal dibuat: %s" "Could not create LFM3 alias: %s" "$alias_model"
-        OLLAMA_MODEL_FAILURES+=("$alias_model (ollama cp)")
-      fi
+    fi
+
+    if run_as_app_user ollama cp "lfm3:latest" "$alias_model"; then
+      success "Alias LFM3 siap dan memakai bobot yang sama: %s" "LFM3 alias is ready and uses the same weights: %s" "$alias_model"
+    else
+      warning "Alias LFM3 gagal dibuat: %s" "Could not create LFM3 alias: %s" "$alias_model"
+      OLLAMA_MODEL_FAILURES+=("$alias_model (ollama cp)")
     fi
   done
-else
-  OLLAMA_MODEL_FAILURES+=("lfm3-fast:latest (source lfm3:latest missing)")
-  OLLAMA_MODEL_FAILURES+=("lfm3-nothink:latest (source lfm3:latest missing)")
 fi
 
 if [ "${#OLLAMA_MODEL_FAILURES[@]}" -gt 0 ]; then
