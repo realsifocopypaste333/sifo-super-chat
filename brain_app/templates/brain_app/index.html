@@ -1879,7 +1879,7 @@ async function loadModels(){
  const local=$('model-select'),custom=$('custom-ai-model-select'),chatCustom=$('chat-custom-ai-select');
  if(!local||!custom||!chatCustom)return;
  const previousLocal=local.value,previousCustom=custom.value,previousChatCustom=chatCustom.value;
- local.replaceChildren(new Option('Memuat model lokal…',''));
+ local.replaceChildren(new Option('Memuat model utama…',''));
  custom.replaceChildren(new Option('Memuat profil API…',''));
  chatCustom.replaceChildren(new Option('Custom AI · pilih provider/model',''));
  const refresh=$('model-refresh');if(refresh)refresh.disabled=true;
@@ -1979,7 +1979,7 @@ async function loadModels(){
    if(settingsGroup.children.length)custom.append(settingsGroup);
    if(chatGroup.children.length)chatCustom.append(chatGroup);
   });
-  if(!local.options.length)local.add(new Option('Belum ada model lokal · periksa Ollama/LiteLLM',''));
+  if(!local.options.length)local.add(new Option('Belum ada model · periksa Ollama/LiteLLM atau Custom AI',''));
   if(!custom.options.length)custom.add(new Option('Belum ada model API yang cocok dengan tier · periksa profil',''));
   if(chatCustom.options.length===1)chatCustom.add(new Option('Belum ada model · buka Custom AI Models',''));
   const activeIsLocal=['ollama','litellm'].includes(d.active?.provider);
@@ -2011,7 +2011,7 @@ async function loadModels(){
   if(!localProviders.some(p=>p.id==='ollama'&&(p.models||[]).length))status('Menu AI siap. Ollama belum melaporkan model; LiteLLM tetap dipisahkan sebagai grup lokal.');
   else status('');
  }catch(e){
-  local.replaceChildren(new Option('Gagal memuat model lokal · tekan ↻ untuk coba lagi',''));
+  local.replaceChildren(new Option('Gagal memuat model utama · tekan ↻ untuk coba lagi',''));
   custom.replaceChildren(new Option('Custom AI belum dapat dimuat',''));
   chatCustom.replaceChildren(new Option('Custom AI gagal dimuat',''));
   status('Gagal memuat daftar model: '+e.message);
