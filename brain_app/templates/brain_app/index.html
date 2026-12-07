@@ -1350,7 +1350,7 @@ function renderMarkdownArticle(container,raw){
  if(/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const ordered=/^\s*\d+[.)]/.test(lines[i]),list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const m=lines[i++].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/),li=document.createElement('li');appendInlineMarkdown(li,m[3]);list.append(li)}container.append(list);continue}
  const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\s|^~~~|^>\s?|^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}const p=document.createElement('p');appendInlineMarkdown(p,para.join(' '));container.append(p)
  }
- if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label','Daftar isi');const strong=document.createElement('strong');strong.textContent='Daftar isi';nav.append(strong);const ol=document.createElement('ol');heads.forEach(x=>{const li=document.createElement('li'),a=document.createElement('a');if(x.level===2)li.className='toc-sub';a.href='#'+x.id;a.textContent=x.label;li.append(a);ol.append(li)});nav.append(ol);container.insertBefore(nav,container.firstChild)}
+ const tocLabel=uiLanguage()==='en'?'Table of Contents':'Daftar isi';if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label',tocLabel);const strong=document.createElement('strong');strong.textContent=tocLabel;nav.append(strong);const ol=document.createElement('ol');heads.forEach(x=>{const li=document.createElement('li'),a=document.createElement('a');if(x.level===2)li.className='toc-sub';a.href='#'+x.id;a.textContent=x.label;li.append(a);ol.append(li)});nav.append(ol);container.insertBefore(nav,container.firstChild)}
  if(first){first.classList.add('article-section-title');container.classList.add('has-article-title')}
 }
 function addMessage(text,role,fileName){
@@ -1462,7 +1462,7 @@ async function send(options={}){
  const requestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('sifo-'+Date.now()+'-'+Math.random().toString(16).slice(2));
  activeChatRequestId=requestId;
  const f=options.retry?null:selectedFile;if(!options.retry){addMessage(message,'user',f?.name);history.push({role:'user',content:message})}
- const data=new FormData();data.append('message',message);data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);if(options.retry)data.append('retry','1');
+ const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);if(options.retry)data.append('retry','1');
  const isEnglishUi=uiLanguage()==='en';
  if(!options.retry){$('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value=''}$('subtitle-text').value='';
  renderKaraokeLine($('karaoke-display'),isEnglishUi?'Waiting for karaoke…':'Menunggu karaoke…');
