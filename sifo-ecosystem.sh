@@ -531,7 +531,7 @@ component_exists() {
   case "$1" in
     agent|hermes-agent) user_has_command hermes ;;
     webui) has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
-    gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service ;;
+    gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service || port_open 8000 ;;
     opencode) user_has_command opencode ;;
     litellm) has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000 ;;
 
@@ -677,7 +677,13 @@ cmd_auto() {
       offer_install "$component"
     done
   fi
-  if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
+  if [[ "${SIFO_AUTO_SKIP_EXISTING:-0}" == "1" ]]; then
+    # Skip profile is deliberately observational for existing companion services:
+    # do not start/restart Gateway, WebUI, Bridge, or OpenCode just because the
+    # main SIFO core was refreshed. A newly installed Gateway is started by
+    # install_one; other new companions retain their normal manual-start policy.
+    say "MODE SKIP: service pendamping existing dibiarkan persis seperti sebelum installer; tidak ada startup massal."
+  elif [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if has_sys_unit hermes-lan-bridge.service; then
       if webui_healthy; then
         systemctl_root start hermes-lan-bridge.service
