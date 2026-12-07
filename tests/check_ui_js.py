@@ -222,4 +222,12 @@ if 'body *{font-family:${prefs.fontFamily' not in main_js:
     raise SystemExit("Legacy workspace font-family base rule is missing")
 if 'body :not(svg):not(path){font-family:' in main_js:
     raise SystemExit("Over-specific base font selector would override heading and monospace settings")
+if '.app-shell .font-preview>b{font-family:var(--sifo-heading-font' not in font_css:
+    raise SystemExit("Heading font preview is overridden by the global font-family rule")
+if '.app-shell .tts-font-preview{font-family:var(--sifo-preview-tts-font' not in font_css:
+    raise SystemExit("TTS font preview is overridden by the global font-family rule")
+if 'doc.getElementById("sifo-neural-skin")?.remove()' not in main_js:
+    raise SystemExit("Legacy typography skin is not replaced when preferences change")
+if '--sifo-preview-tts-font' not in main_js:
+    raise SystemExit("TTS typography preview is not wired to its independent preferences")
 print(f"UI static checks passed: {len(ids)} unique IDs, {len(refs)} DOM references, {len(routes)} URL routes, {len(api_paths)} UI API paths; JavaScript syntax OK.")
