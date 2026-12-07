@@ -74,6 +74,10 @@ wait_for_webui_health() {
   return 1
 }
 say() { printf '%s\n' "$*"; }
+core_profile_active() {
+  [[ -f "$USER_HOME/.config/sifo/install-profile" ]] &&
+    grep -qx 'core' "$USER_HOME/.config/sifo/install-profile"
+}
 
 animate_component() {
   local label="$1"
@@ -339,6 +343,10 @@ cmd_start() {
   else
     say "SKIP: LiteLLM belum ditemukan. Tidak membuat konfigurasi proxy baru."
   fi
+  if core_profile_active; then
+    say "SIFO-only profile aktif: startup Hermes, WebUI, LAN Bridge, dan OpenCode diblokir. Jalankan install.sh dan pilih profil lain untuk mengaktifkannya kembali."
+    return 0
+  fi
   if has_user_unit hermes-gateway.service; then
     user_systemctl start hermes-gateway.service
     say "OK: Hermes Gateway (user systemd)."
@@ -407,6 +415,10 @@ cmd_stop() {
 
 install_one() {
   local component="$1"
+  if core_profile_active && [[ "$component" != "litellm" ]]; then
+    say "BLOCKED: profil HANYA SIFO SUPER CHAT aktif; komponen pendamping tidak dapat dipasang. Jalankan install.sh dan pilih INSTALL ULANG SEMUA atau INSTALL MANUAL untuk mengaktifkannya kembali."
+    return 1
+  fi
   case "$component" in
     agent|hermes-agent)
       if user_has_command hermes; then
@@ -621,6 +633,11 @@ offer_install() {
   return 0
 }
 cmd_auto() {
+  if core_profile_active; then
+    say "SIFO-only profile aktif: tidak ada komponen Hermes/OpenCode/WebUI/Bridge yang akan dipasang atau dijalankan."
+    cmd_start
+    return 0
+  fi
   say "=== DETEKSI SIFO ECOSYSTEM ==="
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if [[ "${SIFO_AUTO_REINSTALL_EXISTING:-0}" == "1" ]]; then say "MODE INSTALL ULANG SEMUA: komponen existing diperbarui/dipasang ulang; konfigurasi dan data pengguna dipertahankan."; else say "MODE INSTALL ALL: komponen existing dipertahankan; semua komponen yang belum ada dipasang."; fi
