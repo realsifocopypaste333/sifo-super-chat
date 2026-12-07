@@ -124,7 +124,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('INSTALL_DESKTOP_DISPLAY="${DISPLAY:-}"', source)
         self.assertIn('INSTALL_DESKTOP_WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}"', source)
         self.assertIn('if ! command -v xdg-open', source)
-        self.assertIn('if ! curl -sS --max-time 5 -o /dev/null "$url"', source)
+        self.assertIn('if ! curl -fsS --max-time 5 -o /dev/null "$url"', source)
         self.assertIn("open_primary_sifo_web_ui\n", source)
         self.assertEqual(source.count('xdg-open "$url"'), 1)
         self.assertNotIn('xdg-open "http://127.0.0.1:8000', source)

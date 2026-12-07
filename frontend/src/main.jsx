@@ -70,6 +70,79 @@ I18N_PAIRS.push(
   ["Contoh teks workspace untuk menguji keluarga huruf, ukuran, ketebalan, tinggi baris, dan jarak antar huruf. ABC 123 — العربية — 日本語.","Workspace sample for testing font family, size, weight, line height, and letter spacing. ABC 123 — العربية — 日本語."],
 );
 
+I18N_PAIRS.push(
+  ["Seret untuk memperlebar atau memperkecil menu kiri","Drag to widen or narrow the left navigation"],
+  ["Tulis pesan untuk SIFO…","Write a message to SIFO…"],
+  ["Pasang paket sistem espeak-ng untuk mengaktifkan engine ini","Install the espeak-ng system package to enable this engine"],
+  ["Jelaskan masalah, kondisi saat ini, batasan, hasil yang diharapkan, dan bukti yang sudah tersedia. Contoh: Rancang arsitektur AI lokal Vulkan yang stabil untuk Debian Testing dengan beberapa GPU AMD/Intel.","Describe the problem, current conditions, constraints, expected outcome, and available evidence. Example: Design a stable Vulkan-based local AI architecture for Debian Testing with multiple AMD/Intel GPUs."],
+  ["nama-skill","skill-name"],
+  ["Masukkan konteks atau instruksi…","Enter context or instructions…"],
+  ["contoh: uname -a","e.g. uname -a"],
+  ["Contoh: qwen, llama, deepseek, gemma","Examples: qwen, llama, deepseek, gemma"],
+  ["Tulis atau tempel teks yang ingin dibacakan…","Type or paste the text to be read aloud…"],
+  ["Contoh: OpenRouter pribadi","e.g. Personal OpenRouter profile"],
+  ["Tempel API key provider di sini","Paste the provider API key here"],
+  ["Contoh: Server AI Saya","e.g. My AI Server"],
+  ["Contoh: openai/gpt-4o-mini atau llama-3.3-70b","Example: openai/gpt-4o-mini or llama-3.3-70b"],
+  ["Model compressor","Compressor model"],
+  ["Menunggu pemicu","Waiting for the trigger"],
+  ["Model chat","Chat model"],
+  ["Belum dibuat","Not created"],
+  ["Proteksi riwayat","History protection"],
+  ["Belum diperiksa","Not checked"],
+  ["GPU model chat","Chat model GPU"],
+  ["Menunggu permintaan pertama","Waiting for the first request"],
+  ["Konteks terbaru dan transkrip asli tidak dihapus","Recent context and the original transcript are retained"],
+  ["eSpeak NG · belum terpasang","eSpeak NG · not installed"],
+  ["Beberapa AI lokal dan online bekerja bergiliran untuk menganalisis masalah, menguji asumsi, mengkritik solusi, dan menyusun keputusan yang bisa diverifikasi.","Multiple local and online AI models take turns analyzing the problem, testing assumptions, challenging solutions, and producing a verifiable decision."],
+  ["Masalah / tujuan yang ingin dipecahkan","Problem / objective to solve"],
+  ["Tim AI · pilih minimal 2, maksimal 8 model","AI team · select at least 2 and up to 8 models"],
+  ["Memuat model lokal dan provider…","Loading local models and providers…"],
+  ["Mendukung Ollama lokal, provider online yang sudah terkonfigurasi, LiteLLM, dan seluruh profil Custom AI API yang tersimpan. Setiap model bekerja dengan kredensial profilnya sendiri.","Supports local Ollama, configured online providers, LiteLLM, and all saved Custom AI API profiles. Each model uses its own profile credentials."],
+  ["Mode konsensus meminta setiap agen memberi suara SETUJU / REVISI / TIDAK SETUJU. Tidak ada persetujuan palsu: jika belum bulat setelah 8 putaran, hasil diberi label rekomendasi terbaik sementara.","Consensus mode asks each agent to vote AGREE / REVISE / DISAGREE. No false consensus is reported: if all agents have not agreed after 8 rounds, the result is labeled the best provisional recommendation."],
+  ["Terminal web dibatasi oleh kebijakan CLI server. Gunakan dengan hati-hati.","The web terminal is restricted by the server CLI policy. Use it with care."],
+  ["Cari nama voice / bahasa","Search voice name or language"],
+  ["Voice terpasang","Installed voices"],
+  ["Tambah / perbarui profil","Add / update profile"],
+  ["Path model relatif ke models/","Model path relative to models/"],
+  ["Daftar ini dapat berisi beberapa model suara yang kamu pasang sendiri.","This list may contain multiple voice models that you installed yourself."],
+  ["Model terdaftar","Registered models"],
+  ["Tambah kredensial provider","Add provider credentials"],
+  ["Nama profil","Profile name"],
+  ["Model ID utama","Primary Model ID"],
+  ["🔒 API key tidak ditampilkan di daftar profil. File kredensial server memakai izin terbatas dan dikecualikan dari Git.","🔒 API keys are not displayed in the profile list. Server credential files use restricted permissions and are excluded from Git."],
+  ["＋ Simpan profil API","＋ Save API profile"],
+  ["Profil tersimpan","Saved profiles"],
+  ["Aktifkan satu profil untuk mengganti provider yang digunakan chat","Activate one profile to change the provider used by chat"],
+  ["Memuat profil API…","Loading API profiles…"],
+  ["Ollama lokal dan LiteLLM tetap menjadi pilihan utama di toolbar chat. Provider eksternal atau endpoint khusus hanya diaktifkan dari menu ini.","Local Ollama and LiteLLM remain the primary choices in the chat toolbar. External providers and custom endpoints are enabled only from this menu."],
+  ["Pilih provider / model eksternal","Select an external provider / model"],
+  ["Memuat model custom…","Loading custom models…"],
+  ["Hubungkan Custom AI otomatis","Connect Custom AI automatically"],
+  ["Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.","Connect quickly with a recognized provider API key. For a custom model or endpoint, fill in the Model ID and Base URL fields in the Enter a custom model manually section below."],
+  ["Provider (opsional jika key dikenali otomatis)","Provider (optional when the key is detected automatically)"],
+  ["Deteksi otomatis dari API key","Detect automatically from API key"],
+  ["✦ Hubungkan & aktifkan otomatis","✦ Connect and activate automatically"],
+  ["(opsional untuk server lokal)","(optional for local servers)"],
+  ["Key disimpan di server dalam file .env dengan izin 0600 dan tidak dikirim kembali ke browser.","The key is stored server-side in the .env file with 0600 permissions and is never sent back to the browser."],
+  ["↻ Deteksi daftar model","↻ Detect model list"],
+  ["OpenRouter: Semua model","OpenRouter: All models"],
+  ["Model hasil deteksi akan tampil di sini","Discovered models will appear here"],
+  ["Untuk OpenRouter, deteksi akan mengambil katalog lengkap dan menandai model gratis berdasarkan data harga API.","For OpenRouter, discovery retrieves the full catalog and identifies free models using API pricing data."],
+  ["Simpan Model Custom","Save Custom Model"],
+  ["＋ Simpan sebagai profil API key","＋ Save as API key profile"],
+  ["Hubungkan otomatis dengan API key, atau isi sendiri Nama layanan, Base URL, Model ID, dan API key.","Connect automatically with an API key, or enter the service name, Base URL, Model ID, and API key manually."],
+  ["Model ID boleh diketik langsung; tombol Deteksi daftar model hanya opsional.","You can enter a Model ID directly; the Detect model list button is optional."],
+  ["Klik Simpan Model Custom, lalu pilih model di dropdown Custom AI pada toolbar chat.","Click Save Custom Model, then select it from the Custom AI dropdown in the chat toolbar."],
+  ["Gunakan tombol kustomisasi di kanan atas untuk mengatur tema, warna aksen, kepadatan, dan tata letak.","Use the customizer button in the top-right corner to configure the theme, accent colors, density, and layout."],
+  ["⏻ Matikan Semua Layanan","⏻ Stop All Services"],
+  ["Aktifkan mode edit untuk memindahkan panel. Tarik sudut kanan bawah panel untuk mengubah ukurannya. Susunan dan ukuran disimpan lokal.","Enable edit mode to move panels. Drag a panel's lower-right corner to resize it. Positions and sizes are saved locally."],
+  ["＋ Simpan preset","＋ Save preset"],
+  ["Sembunyikan atau tampilkan tombol, kolom input, panel, kartu, dan navigasi. Pengaturan berlaku di browser ini.","Show or hide buttons, input fields, panels, cards, and navigation items. These settings apply in this browser."],
+  ["Tidak ada model yang cocok dengan pencarian.","No models match your search."],
+  ["Kesimpulan akan disusun setelah analisis dan voting.","The conclusion will be prepared after analysis and voting."]
+);
+
 const I18N_MIXED_PAIRS = [
   ["Contoh / Example: qwen3:4b","Contoh: qwen3:4b","Example: qwen3:4b"],
   ["Nama, keluarga, kegunaan / Name, family, use case","Nama, keluarga, dan kegunaan","Name, family, and use case"],
@@ -133,9 +206,53 @@ const I18N_MIXED_PAIRS = [
   ["GLOBAL TYPOGRAPHY / TIPOGRAFI GLOBAL","TIPOGRAFI GLOBAL","GLOBAL TYPOGRAPHY"],
   ["Italic / Miring","Miring","Italic"],
   ["SIFO full feature workspace","Ruang kerja lengkap SIFO","SIFO full-feature workspace"]
+,
+  ["Alasan / status","Alasan / status","Reason / status"],
+  ["Engine / mode","Mesin / mode","Engine / mode"],
+  ["AI Provider","Penyedia AI","AI Provider"],
+  ["LOCAL MODEL LIBRARY · OLLAMA","PUSTAKA MODEL LOKAL · OLLAMA","LOCAL MODEL LIBRARY · OLLAMA"],
+  ["ONLINE AI · PROVIDER MANAGER","AI ONLINE · PENGELOLA PROVIDER","ONLINE AI · PROVIDER MANAGER"],
+  ["CREDENTIAL VAULT · PROVIDER CONTROL","BRANKAS KREDENSIAL · KONTROL PROVIDER","CREDENTIAL VAULT · PROVIDER CONTROL"],
+  ["Model Matrix","Matriks Model","Model Matrix"],
+  ["Custom AI Model","Model Custom AI","Custom AI Model"],
+  ["Vision / Multimodal","Visi / Multimodal","Vision / Multimodal"],
+  ["Language / Bahasa","Bahasa","Language"],
+  ["BAHASA ANTARMUKA / UI LANGUAGE","BAHASA ANTARMUKA","INTERFACE LANGUAGE"],
+  ["SYSTEM ONLINE","SISTEM ONLINE","SYSTEM ONLINE"],
+  ["NEURAL INTERFACE 3D","ANTARMUKA NEURAL 3D","NEURAL INTERFACE 3D"],
+  ["NAVIGATION MATRIX","MATRIKS NAVIGASI","NAVIGATION MATRIX"],
+  ["LOCAL ENGINE","MESIN LOKAL","LOCAL ENGINE"],
+  ["READY","SIAP","READY"],
+  ["DRAG ITEMS TO REORDER","SERET ITEM UNTUK MENGUBAH URUTAN","DRAG ITEMS TO REORDER"],
+  ["PRIVATE SESSION","SESI PRIVAT","PRIVATE SESSION"],
+  ["⌁ PRIVATE SESSION","⌁ SESI PRIVAT","⌁ PRIVATE SESSION"],
+  ["SESSION","SESI","SESSION"],
+  ["BOOTING NEURAL CORE","MEMULAI INTI NEURAL","BOOTING NEURAL CORE"],
+  ["CONNECTING TO LOCAL AI SERVICES","MENGHUBUNGKAN KE LAYANAN AI LOKAL","CONNECTING TO LOCAL AI SERVICES"],
+  ["PERSONALIZATION ENGINE","MESIN PERSONALISASI","PERSONALIZATION ENGINE"],
+  ["GLOBAL APPEARANCE","TAMPILAN GLOBAL","GLOBAL APPEARANCE"],
+  ["COLOR DNA","DNA WARNA","COLOR DNA"],
+  ["3D ENVIRONMENT","LINGKUNGAN 3D","3D ENVIRONMENT"],
+  ["INTERFACE & MOTION","ANTARMUKA & GERAKAN","INTERFACE & MOTION"],
+  ["KARAOKE / TTS TYPOGRAPHY","TIPOGRAFI KARAOKE / TTS","KARAOKE / TTS TYPOGRAPHY"],
+  ["MODULE VISIBILITY","VISIBILITAS MODUL","MODULE VISIBILITY"],
+  ["GLOBAL TYPOGRAPHY / TIPOGRAFI GLOBAL","TIPOGRAFI GLOBAL","GLOBAL TYPOGRAPHY"],
+  ["Italic / Miring","Miring","Italic"],
+  ["SIFO full feature workspace","Ruang kerja lengkap SIFO","SIFO full-feature workspace"]
 ];
-const I18N_ID_TO_EN = new Map([...I18N_PAIRS, ...I18N_MIXED_PAIRS.map(([mixed, _id, en]) => [mixed, en])]);
-const I18N_EN_TO_ID = new Map([...I18N_PAIRS.map(([id, en]) => [en, id]), ...I18N_MIXED_PAIRS.map(([mixed, id]) => [mixed, id])]);
+const I18N_INDONESIAN_MARKERS = /\b(?:dan|dari|di|ke|untuk|dengan|pilih|cari|muat|semua|kategori|umum|penalaran|pemrograman|terpasang|layanan|menunggu|menghubungkan|siap|nama|simpan|suara|contoh|riwayat|kelola|tampilan|buka|tutup|unduh|terlebih|dahulu|hanya|tidak|bisa|gunakan|akan|sudah|belum|pilihan|masukkan|pengaturan|bahasa|ketebalan|jarak|huruf|tinggi|baris|ukuran|dapat|setelah|memerlukan|perlu|harap|aktifkan|termasuk|berkas|folder|kunci|disimpan|dipasang|mengubah|membuka|menutup|bukan|terpisah|jangan|wajib|diizinkan|pribadi|teks|ringkasan|arsip|percakapan|dibacakan|berjalan|menjadi|ditampilkan|berfungsi|memilih|masuk|keluar|aktif|berhasil|gagal|anda|adalah|setiap|bagi|oleh|pada|saat|tanpa|lebih|kecil|besar|berikut|terkait|sebuah|suatu|hasil|perintah|batas|waktu|mulai|hentikan|lanjutkan|jeda|atur|ganti|ubah|perbarui|hapus|lihat|baca|tulis|kustom|khusus|layar|lebar|warna|gelap|terang|nyaman|ringkas|otomatis|manual|judul|mode|gaya|tombol|panel|kolom|menu|halaman|aplikasi|ruang|kerja|mesin|inti|status|selesai|misi|peserta|bekerja|terbaik|sementara|setuju|revisi|ditolak|agar|supaya|jika|ketika|sebelum|hingga|sampai|masing|harus|boleh|mungkin|atau|yang|ini|itu|tersebut|kamu|kami|milik|paling|banyak|beberapa|disediakan|tersedia|dijalankan|dipilih|dipakai|diatur|menggunakan|berisi|dibuat|terbuka|tertutup|berbeda|berikutnya|pertama|utama|lokal|global|seluruh|tertentu|sendiri|bersama|pengguna|data|sistem|akun|profil|satu|dua|delapan|putaran|layak|masih|tetap|muncul|menampilkan|menyembunyikan|mengganti|menambahkan|menyimpan|menghapus|mengaktifkan|menonaktifkan)\b/i;
+function buildI18nMaps(){
+ const idToEn=new Map(),enToId=new Map();
+ for(const [first,second] of I18N_PAIRS){
+  const firstIsId=I18N_INDONESIAN_MARKERS.test(first),secondIsId=I18N_INDONESIAN_MARKERS.test(second);
+  const idValue=secondIsId&&!firstIsId?second:first;
+  const enValue=secondIsId&&!firstIsId?first:second;
+  idToEn.set(idValue,enValue);enToId.set(enValue,idValue);
+ }
+ for(const [source,idValue,enValue] of I18N_MIXED_PAIRS){idToEn.set(source,enValue);enToId.set(source,idValue);}
+ return {idToEn,enToId};
+}
+const {idToEn:I18N_ID_TO_EN,enToId:I18N_EN_TO_ID}=buildI18nMaps();
 const I18N_EN_TO_ID=new Map(I18N_PAIRS.map(([id,en])=>[en,id]));
 function translateDocument(doc,language){
  if(!doc?.documentElement)return;
@@ -144,7 +261,19 @@ function translateDocument(doc,language){
  const skip=".bubble,.chat-history-item,.karaoke-line,.karaoke-display,textarea,input,[contenteditable=true],script,style,code,pre";
  const walk=()=>{
   const walker=doc.createTreeWalker(doc.body||doc.documentElement,doc.defaultView.NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
-  for(const node of nodes){if(node.parentElement?.closest(skip)||!node.parentElement)continue;if(node.__sifoOriginal===undefined||(node.__sifoLastTranslated!==undefined&&node.nodeValue!==node.__sifoLastTranslated)){node.__sifoOriginal=node.nodeValue;node.__sifoLastTranslated=undefined;}const original=node.__sifoOriginal;const key=original.trim();if(!key)continue;const translated=map.get(key);if(translated!==undefined){const lead=original.match(/^\s*/)?.[0]||"",tail=original.match(/\s*$/)?.[0]||"",next=lead+translated+tail;if(node.nodeValue!==next)node.nodeValue=next;node.__sifoLastTranslated=next;}else if(node.__sifoLastTranslated!==undefined){if(node.nodeValue!==original)node.nodeValue=original;node.__sifoLastTranslated=undefined;}}
+  for(const node of nodes){
+   if(node.parentElement?.closest(skip)||!node.parentElement)continue;
+   const current=node.nodeValue;
+   if(node.__sifoOriginal===undefined||(node.__sifoLastSeen!==undefined&&current!==node.__sifoLastSeen)){node.__sifoOriginal=current;node.__sifoLastTranslated=undefined;}
+   const original=node.__sifoOriginal,key=original.trim();
+   if(!key){node.__sifoLastSeen=current;continue;}
+   let translated=map.get(key);
+   if(translated===undefined&&language==="en"){const dynamic=key.replace(/(\d+\/\d+)\s+dipilih/g,"$1 selected");if(dynamic!==key)translated=dynamic;}
+   if(translated===undefined&&language!=="en"){const dynamic=key.replace(/(\d+\/\d+)\s+selected/g,"$1 dipilih");if(dynamic!==key)translated=dynamic;}
+   if(translated!==undefined){const lead=original.match(/^\s*/)?.[0]||"",tail=original.match(/\s*$/)?.[0]||"",next=lead+translated+tail;if(node.nodeValue!==next)node.nodeValue=next;node.__sifoLastTranslated=next;}
+   else if(node.__sifoLastTranslated!==undefined){if(node.nodeValue!==original)node.nodeValue=original;node.__sifoLastTranslated=undefined;}
+   node.__sifoLastSeen=node.nodeValue;
+  }
   const title=doc.querySelector("title");if(title){const original=title.__sifoOriginalText??title.textContent;if(title.__sifoOriginalText===undefined)title.__sifoOriginalText=original;title.textContent=map.get(original)||original;}
   const attributes=["placeholder","title","aria-label","aria-description","aria-valuetext","aria-roledescription","alt","data-tooltip","data-bs-title","data-original-title","data-title","data-i18n"];
   const selector=attributes.map(attr=>"["+attr+"]").join(",");

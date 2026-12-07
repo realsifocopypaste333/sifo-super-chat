@@ -68,7 +68,7 @@ open_primary_sifo_web_ui() {
     info "xdg-open tidak tersedia; buka SIFO Web UI secara manual: %s" "xdg-open is unavailable; open the SIFO Web UI manually: %s" "$url"
     return 0
   fi
-  if ! curl -sS --max-time 5 -o /dev/null "$url"; then
+  if ! curl -fsS --max-time 5 -o /dev/null "$url"; then
     warning "SIFO Web UI belum merespons; browser tidak dibuka otomatis." "SIFO Web UI is not responding; the browser was not launched automatically."
     return 0
   fi
