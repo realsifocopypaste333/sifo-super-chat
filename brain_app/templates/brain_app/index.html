@@ -526,6 +526,81 @@ body{position:relative}
  #page-chat .audio-controls input[type=range]{width:38px!important}
  #page-chat .audio-controls #audio-seek{width:68px!important;min-width:55px!important}
 }
+
+/* Refined chat action rail and proportional user bubbles */
+#page-chat .msg-row.ai .bubble-actions{
+  display:grid!important;
+  grid-template-columns:minmax(0,1fr) auto!important;
+  align-items:center!important;
+  gap:8px!important;
+  margin-top:10px!important;
+  padding:6px 8px!important;
+  border-radius:10px!important;
+  flex-wrap:nowrap!important;
+}
+#page-chat .msg-row.ai .bubble-tts-actions{
+  display:flex!important;
+  align-items:center!important;
+  gap:5px!important;
+  min-width:0!important;
+  flex:0 1 auto!important;
+}
+#page-chat .msg-row.ai .bubble-tts-actions::before{
+  content:"TTS";
+  display:inline-flex;
+  align-items:center;
+  margin-right:3px;
+  color:var(--muted);
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.09em;
+}
+#page-chat .msg-row.ai .bubble-utility-actions{
+  display:flex!important;
+  align-items:center!important;
+  justify-content:flex-end!important;
+  gap:5px!important;
+  margin-left:0!important;
+  flex:0 0 auto!important;
+  padding-left:8px;
+  border-left:1px solid var(--line);
+}
+#page-chat .msg-row.ai .bubble-actions button{
+  min-width:29px!important;
+  width:auto!important;
+  height:27px!important;
+  padding:0 8px!important;
+  border-radius:7px!important;
+  font-size:10px!important;
+  line-height:1!important;
+}
+#page-chat .msg-row.ai .bubble-tts-actions button{
+  min-width:28px!important;
+  width:28px!important;
+  padding:0!important;
+}
+#page-chat .msg-row.ai .bubble-utility-actions button{
+  min-width:32px!important;
+  padding:0 9px!important;
+}
+#page-chat .msg-row.user{
+  max-width:min(31.5%,630px)!important;
+}
+@media(max-width:720px){
+  #page-chat .msg-row.user{max-width:61.6%!important}
+  #page-chat .msg-row.ai .bubble-actions{gap:5px!important;padding:5px 6px!important}
+  #page-chat .msg-row.ai .bubble-tts-actions{gap:4px!important}
+  #page-chat .msg-row.ai .bubble-tts-actions::before{font-size:8px;margin-right:1px}
+  #page-chat .msg-row.ai .bubble-utility-actions{gap:4px!important;padding-left:6px}
+  #page-chat .msg-row.ai .bubble-actions button{height:26px!important;min-width:27px!important;padding:0 7px!important}
+  #page-chat .msg-row.ai .bubble-tts-actions button{width:26px!important;min-width:26px!important;padding:0!important}
+}
+@media(max-width:380px){
+  #page-chat .msg-row.ai .bubble-actions{grid-template-columns:minmax(0,1fr) auto!important}
+  #page-chat .msg-row.ai .bubble-tts-actions::before{content:"♫"}
+  #page-chat .msg-row.user{max-width:61.6%!important}
+}
+
 </style></style>
 </head>
 <body>
