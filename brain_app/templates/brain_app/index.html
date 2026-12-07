@@ -1491,6 +1491,12 @@ $('custom-provider-refresh').onclick=loadCustomProvider;
 async function loadCustomProfiles(){
  const list=$('custom-ai-profiles-list');if(!list)return;
  const english=uiLanguage()==='en';
+ const verifyAll=$('custom-ai-profiles-verify-all');
+ if(verifyAll)verifyAll.textContent=english?'Verify all keys':'Periksa semua key';
+ const managerTitle=list.closest('.manager-list-panel')?.querySelector('.manager-panel-title strong');
+ const managerSubtitle=list.closest('.manager-list-panel')?.querySelector('.manager-panel-title small');
+ if(managerTitle)managerTitle.textContent=english?'Saved profiles':'Profil tersimpan';
+ if(managerSubtitle)managerSubtitle.textContent=english?'Each key is checked against its own Base URL before activation':'Setiap API key diperiksa terhadap Base URL profilnya sebelum digunakan';
  list.replaceChildren();
  try{
   const d=await(await api('/api/provider/profiles/')).json();
@@ -1532,12 +1538,15 @@ async function loadCustomProfiles(){
 $('custom-ai-profiles-refresh')?.addEventListener('click',loadCustomProfiles);
 $('custom-ai-profiles-verify-all')?.addEventListener('click',async()=>{
  const button=$('custom-ai-profiles-verify-all');if(!button||!IS_STAFF)return;
- button.disabled=true;$('custom-ai-profiles-status').textContent='Memeriksa setiap API key tersimpan pada Base URL profilnya…';
+ const english=uiLanguage()==='en';
+ button.disabled=true;$('custom-ai-profiles-status').textContent=english?'Checking every saved API key against its own profile Base URL…':'Memeriksa setiap API key tersimpan pada Base URL profilnya…';
  try{
   const d=await json('/api/provider/profiles/',{action:'verify_all'});
-  $('custom-ai-profiles-status').textContent='Pemeriksaan selesai: '+d.valid+' dari '+d.checked+' profil valid. Periksa detail tiap profil di daftar.';
+  $('custom-ai-profiles-status').textContent=english
+   ?'Verification complete: '+d.valid+' of '+d.checked+' profiles are valid. Review each profile in the list.'
+   :'Pemeriksaan selesai: '+d.valid+' dari '+d.checked+' profil valid. Periksa detail tiap profil di daftar.';
   await loadCustomProfiles();await loadModels();
- }catch(e){$('custom-ai-profiles-status').textContent='Pemeriksaan profil gagal: '+e.message}
+ }catch(e){$('custom-ai-profiles-status').textContent=(english?'Profile verification failed: ':'Pemeriksaan profil gagal: ')+e.message}
  finally{button.disabled=false}
 });
 $('manager-profile-add')?.addEventListener('click',async()=>{
@@ -1569,17 +1578,21 @@ $('custom-provider-profile-add')?.addEventListener('click',async()=>{
 $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
  const button=event.target.closest('button[data-profile-action]');if(!button)return;
  if(!IS_STAFF)return;
- const action=button.dataset.profileAction,profileId=button.dataset.profileId;
- if(action==='delete'&&!window.confirm('Hapus profil API key ini secara permanen dari server?'))return;
+ const action=button.dataset.profileAction,profileId=button.dataset.profileId,english=uiLanguage()==='en';
+ if(action==='delete'&&!window.confirm(english?'Delete this API key profile permanently from the server?':'Hapus profil API key ini secara permanen dari server?'))return;
  button.disabled=true;
  try{
   const d=await json('/api/provider/profiles/',{action,profile_id:profileId});
-  if(action==='verify')$('custom-ai-profiles-status').textContent=d.valid?'Profil '+d.label+' valid: API key cocok dengan endpoint dan model.':'Profil '+(d.label||'Custom AI')+' perlu diperbaiki: '+(d.message||'pemeriksaan gagal');
-  else if(action==='activate')$('custom-ai-profiles-status').textContent='Profil '+d.label+' aktif setelah verifikasi endpoint dan model.';
-  else $('custom-ai-profiles-status').textContent='Profil API key berhasil dihapus.';
+  if(action==='verify')$('custom-ai-profiles-status').textContent=d.valid
+   ?(english?'Profile '+d.label+' is valid: API key, endpoint and model match.':'Profil '+d.label+' valid: API key cocok dengan endpoint dan model.')
+   :(english?'Profile '+(d.label||'Custom AI')+' needs attention: '+(d.message||'verification failed'):'Profil '+(d.label||'Custom AI')+' perlu diperbaiki: '+(d.message||'pemeriksaan gagal'));
+  else if(action==='activate')$('custom-ai-profiles-status').textContent=english
+   ?'Profile '+d.label+' activated after endpoint and model verification.'
+   :'Profil '+d.label+' aktif setelah verifikasi endpoint dan model.';
+  else $('custom-ai-profiles-status').textContent=english?'API key profile deleted.':'Profil API key berhasil dihapus.';
   await loadCustomProfiles();
   if(action==='activate'||action==='verify'){await loadModels();await loadCustomProvider()}
- }catch(e){$('custom-ai-profiles-status').textContent='Operasi manager gagal: '+e.message;button.disabled=false}
+ }catch(e){$('custom-ai-profiles-status').textContent=(english?'Profile operation failed: ':'Operasi manager gagal: ')+e.message;button.disabled=false}
 });
 let openRouterCatalogue=[];
 function renderOpenRouterCatalogue(){
