@@ -44,6 +44,9 @@ jobs:
           bash -n uninstall.sh
           bash -n sifo-ctl.sh
           bash -n sifo-desktop.sh
+          bash -n sifo-control-center.sh
+          bash -n sifo-ecosystem.sh
+          bash -n sifo-system-stop.sh
           bash uninstall.sh --help
 
       - name: Validate UI JavaScript and DOM/API contracts
