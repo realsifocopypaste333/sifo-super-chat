@@ -1149,6 +1149,42 @@ def daftar_provider():
     return providers
 
 
+def _active_custom_profile_for_model(model):
+    """Resolve the active Custom AI model to its own verified URL and API key."""
+    data = _read_custom_profiles()
+    data, migrated = _import_legacy_custom_profile(data)
+    if migrated:
+        _write_custom_profiles(data)
+    profile_id = data.get("active_id", "")
+    profile = next((
+        item for item in data.get("profiles", [])
+        if isinstance(item, dict) and item.get("id") == profile_id
+    ), None)
+    if profile is None:
+        return None
+    if not profile.get("api_key") or not profile.get("base_url"):
+        raise RuntimeError("Profil Custom AI aktif tidak memiliki Base URL atau API key.")
+    _valid_custom_base_url(profile["base_url"])
+    available = profile.get("models") if isinstance(profile.get("models"), list) else []
+    if model not in available and model != profile.get("model"):
+        raise RuntimeError(
+            "Model tidak terdaftar pada profil Custom AI aktif. Pilih model dari kelompok profil yang benar."
+        )
+    if profile.get("verification_status") != "valid" or profile.get("model") != model:
+        verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
+        refreshed = _read_custom_profiles()
+        profile = next((
+            item for item in refreshed.get("profiles", [])
+            if isinstance(item, dict) and item.get("id") == profile_id
+        ), None)
+        if profile is None:
+            raise RuntimeError("Profil Custom AI tidak ditemukan setelah verifikasi.")
+    available = profile.get("models") if isinstance(profile.get("models"), list) else []
+    if model not in available and model != profile.get("model"):
+        raise RuntimeError("Model tidak tersedia pada katalog API key profil yang aktif.")
+    return profile
+
+
 def _api_key(provider):
     env = PROVIDERS[provider].get("env", "")
     key = os.environ.get(env, "")
@@ -1264,12 +1300,17 @@ def generate_llm(prompt, json_mode=False):
         return data.get("response", "")
 
     if tipe == "openai":
-        key = _api_key(provider)
+        if provider == "custom_openai":
+            profile = _active_custom_profile_for_model(model)
+        else:
+            profile = None
+        base_url = profile["base_url"] if profile else PROVIDERS[provider]["base_url"]
+        key = profile["api_key"] if profile else _api_key(provider)
         payload = {"model": model, "messages": [{"role": "user", "content": prompt}]}
         if json_mode:
             payload["response_format"] = {"type": "json_object"}
         res = requests.post(
-            f"{PROVIDERS[provider]['base_url']}/chat/completions", json=payload,
+            f"{base_url.rstrip('/')}/chat/completions", json=payload,
             headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
         )
         res.raise_for_status()
@@ -1422,6 +1463,12 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools):
 
 
 def _chat_openai(provider, model, messages, tools):
+    if provider == "custom_openai":
+        profile = _active_custom_profile_for_model(model)
+        if profile:
+            return _chat_openai_endpoint(
+                profile["base_url"], profile["api_key"], model, messages, tools
+            )
     return _chat_openai_endpoint(
         PROVIDERS[provider]["base_url"], _api_key(provider), model, messages, tools
     )
