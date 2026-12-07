@@ -1496,7 +1496,12 @@ if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem
   fi
 fi
 # Reconfigure native Webapp only when Hermes was selected.
-if [ "$INSTALL_SELECTION_MODE" = "all" ] || { [ "$INSTALL_SELECTION_MODE" = "skip" ] && [ "$HERMES_CLI_PRESENT_BEFORE" -eq 0 ] && run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; }; then ensure_hermes_native_webapp_local; fi
+if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
+  ensure_hermes_native_webapp_local
+elif [ "$INSTALL_SELECTION_MODE" = "skip" ] && [ "$HERMES_CLI_PRESENT_BEFORE" -eq 0 ] && run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+  ensure_hermes_native_webapp_local
+  ensure_hermes_dashboard_session_secret
+fi
 
 # Ensure the modified Hermes WebUI is live after installation, even when it
 # was previously stopped. This is a one-time start only: no enable/autostart
