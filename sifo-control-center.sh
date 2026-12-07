@@ -204,12 +204,12 @@ else
   optional_row_sys "sifo-litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys sifo-litellm.service)" ":4000" 4000 226
 fi
 if usr_exists "$HM-gateway.service"; then
-  optional_row_usr "$HM-gateway.service" "🤖" "Hermes Web UI bawaan" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
+  optional_row_usr "$HM-gateway.service" "🤖" "Hermes Webapp asli" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
 elif sys_exists "$HM-gateway.service"; then
-  optional_row_sys "$HM-gateway.service" "🤖" "Hermes Web UI bawaan" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
+  optional_row_sys "$HM-gateway.service" "🤖" "Hermes Webapp asli" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
 else
   if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8000/ 2>/dev/null; then
-    row "🤖" "Hermes Web UI bawaan" process "AKTIF" ":8000" 8000 120
+    row "🤖" "Hermes Webapp asli" process "AKTIF" ":8000" 8000 120
   else
     printf " 💤 Hermes Gateway tidak aktif (port 8000)\n"
   fi
