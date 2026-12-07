@@ -152,6 +152,12 @@ if [ "$UNINSTALL_MODE" = manual ]; then
   ask_part "Hapus virtualenv, node_modules, cache build, cache TTS dan runtime sementara?" && DO_CACHE=1 || DO_CACHE=0
 fi
 
+# Purging the project while retaining its service, manager, or desktop launchers
+# would leave broken integrations pointing at a directory that no longer exists.
+if [ "$PURGE" -eq 1 ] && { [ "$DO_SERVICES" -ne 1 ] || [ "$DO_TOOLS" -ne 1 ] || [ "$DO_DESKTOP" -ne 1 ]; }; then
+  fail "--purge tidak bisa mempertahankan service/helper/shortcut yang menunjuk ke folder proyek. Pilih Ya untuk ketiganya, atau batalkan --purge. / --purge cannot keep services, helpers, or desktop launchers that point to the project folder. Select Yes for all three, or cancel --purge."
+fi
+
 # Stop only SIFO-owned runtime units; never stop existing Ollama/Hermes services by name.
 # Stop all known runtime units first so SQLite and application files are quiescent.
 SYSTEM_UNITS=()
@@ -463,7 +469,7 @@ clean_project_caches() {
 
 if [ "$PURGE" -eq 1 ]; then
   cd /
-  rm -rf --one-file-system -- "$DIR"
+  $SUDO rm -rf --one-file-system -- "$DIR"
   ok "Project directory removed after verified backup."
 elif [ "$DO_CACHE" -eq 1 ]; then
   clean_project_caches
@@ -471,6 +477,14 @@ elif [ "$DO_CACHE" -eq 1 ]; then
 else
   say "Cache dan dependency proyek dipertahankan sesuai pilihan." "Project caches and dependencies were preserved as selected."
 fi
+fi
+
+# --purge is independent from the optional cache-cleanup selection. In manual
+# mode the user may keep home-directory caches while still purging the project.
+if [ "$PURGE" -eq 1 ] && [ "$DO_CACHE" -eq 0 ]; then
+  cd /
+  $SUDO rm -rf --one-file-system -- "$DIR"
+  ok "Project directory removed after verified backup."
 fi
 
 say "Pembersihan SIFO selesai sesuai pilihan. Runtime Ollama/Hermes eksternal dan model AI tidak dihapus." "SIFO cleanup completed as selected. External Ollama/Hermes runtimes and AI models were not deleted."

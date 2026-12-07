@@ -483,6 +483,30 @@ class InstallerSafetyTests(unittest.TestCase):
 
 
 
+    def test_installer_uses_one_exit_trap_for_both_temporary_paths(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("cleanup_installer_tmp_files() {", source)
+        self.assertIn("trap cleanup_installer_tmp_files EXIT", source)
+        self.assertIn('if [ -n "${OLLAMA_TMP:-}" ]', source)
+        self.assertIn('if [ -n "${SUDOERS_TMP:-}" ]', source)
+        self.assertNotIn("trap - EXIT", source)
+        self.assertNotIn('trap \'rm -rf "$OLLAMA_TMP"\' EXIT', source)
+        self.assertNotIn('trap \'rm -f "$SUDOERS_TMP"\' EXIT', source)
+        self.assertIn('SUDOERS_TMP=""', source)
+
+    def test_installer_uses_app_user_helper_for_cleanup_and_real_inventory_newlines(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn('run_as_app_user rm -f', source)
+        self.assertNotIn('runuser -u "$RUN_USER" -- rm -f', source)
+        self.assertIn('printf \'%s\\n\' "$inventory" |', source)
+        self.assertNotIn('printf \'%s\\\\n\' "$inventory" |', source)
+
+    def test_uninstaller_purge_is_independent_of_cache_cleanup_choice(self):
+        source = (ROOT / "uninstaller.sh").read_text(encoding="utf-8")
+        self.assertIn('if [ "$PURGE" -eq 1 ] && [ "$DO_CACHE" -eq 0 ]; then', source)
+        self.assertIn('$SUDO rm -rf --one-file-system -- "$DIR"', source)
+        self.assertIn('if [ "$PURGE" -eq 1 ] && { [ "$DO_SERVICES" -ne 1 ] || [ "$DO_TOOLS" -ne 1 ] || [ "$DO_DESKTOP" -ne 1 ]; }; then', source)
+
     def test_transient_sqlite_wal_shm_files_are_not_tracked(self):
         result = subprocess.run(
             ["git", "ls-files"], cwd=ROOT, text=True, capture_output=True, check=True

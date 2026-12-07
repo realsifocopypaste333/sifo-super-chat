@@ -45,6 +45,16 @@ animate_intro() {
   fi
 }
 trap 'code=$?; error "Installer berhenti pada baris %s (kode keluar %s). Periksa pesan di atas. Konfigurasi dan data lama tidak sengaja dihapus." "Installation stopped at line %s (exit code %s). Review the output above. Existing configuration and data have not been intentionally removed." "$LINENO" "$code"; exit "$code"' ERR
+
+# Keep one EXIT handler for every temporary artifact created during setup.
+OLLAMA_TMP=""
+SUDOERS_TMP=""
+cleanup_installer_tmp_files() {
+  if [ -n "${OLLAMA_TMP:-}" ]; then rm -rf -- "$OLLAMA_TMP" 2>/dev/null || true; fi
+  if [ -n "${SUDOERS_TMP:-}" ]; then rm -f -- "$SUDOERS_TMP" 2>/dev/null || true; fi
+}
+trap cleanup_installer_tmp_files EXIT
+
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 RUN_GROUP="$(id -gn "$RUN_USER" 2>/dev/null || id -gn)"
@@ -208,7 +218,7 @@ fi
 if [ -S "$USER_RUNTIME/bus" ]; then
   run_user_systemctl disable --now sifo-backup.timer >/dev/null 2>&1 || true
 fi
-runuser -u "$RUN_USER" -- rm -f \
+run_as_app_user rm -f \
   "$APP_HOME/.config/systemd/user/sifo-backup.timer" \
   "$APP_HOME/.config/systemd/user/sifo-backup.service"
 if [ -S "$USER_RUNTIME/bus" ]; then
@@ -712,7 +722,6 @@ case "$OLLAMA_ACTION" in
     OLLAMA_CACHE_DIR="/var/cache/sifo/ollama"
     OLLAMA_ARCHIVE="$OLLAMA_CACHE_DIR/ollama-linux-amd64.tar.zst"
     OLLAMA_TMP="$(mktemp -d)"
-    trap 'rm -rf "$OLLAMA_TMP"' EXIT
     $SUDO install -d -m 0755 "$OLLAMA_CACHE_DIR"
     info "Mengunduh arsip resmi generik Ollama terbaru. Arsip ROCm/CUDA tidak diminta." "Downloading the official latest generic Ollama archive. No ROCm/CUDA archive is requested."
     if ! command -v wget >/dev/null 2>&1; then
@@ -1103,7 +1112,6 @@ if ! command -v visudo >/dev/null 2>&1; then
   exit 1
 fi
 SUDOERS_TMP="$(mktemp)"
-trap 'rm -f "$SUDOERS_TMP"' EXIT
 printf '%s ALL=(root) NOPASSWD: /usr/local/sbin/sifo-system-stop\n' "$RUN_USER" > "$SUDOERS_TMP"
 chmod 0440 "$SUDOERS_TMP"
 # Validate the candidate before replacing any working sudoers configuration.
@@ -1113,7 +1121,7 @@ if ! $SUDO visudo -cf "$SUDOERS_TMP" >/dev/null; then
 fi
 $SUDO install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"
 rm -f "$SUDOERS_TMP"
-trap - EXIT
+SUDOERS_TMP=""
 
 # Detect a pre-existing per-user LiteLLM service before creating SIFO's system proxy.
 # Prefer the user's service to avoid two processes competing for TCP/4000.
@@ -1231,7 +1239,7 @@ ollama_model_id() {
   local requested_model="$1"
   local inventory
   inventory="$(run_as_app_user ollama list 2>/dev/null)" || return 0
-  printf '%s\\n' "$inventory" |
+  printf '%s\n' "$inventory" |
     awk -v requested_model="$requested_model" 'NR > 1 && $1 == requested_model { print $2; exit }'
 }
 
