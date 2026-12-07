@@ -159,7 +159,6 @@ font_contract = [
     'I18N_INDONESIAN_MARKERS',
     'buildI18nMaps',
     'const {idToEn:I18N_ID_TO_EN,enToId:I18N_EN_TO_ID}=buildI18nMaps();',
-    'const I18N_EN_TO_ID=new Map',
     'Ganti tema',
     'Navigasi utama',
     'Tempel API key di sini',
@@ -191,8 +190,10 @@ font_contract = [
     'ttsLetterSpacing',
     'ttsLineHeight',
 ]
-if main_js.count("const I18N_EN_TO_ID") != 1:
-    raise SystemExit("Expected exactly one English-to-Indonesian translation map declaration")
+if main_js.count("const {idToEn:I18N_ID_TO_EN,enToId:I18N_EN_TO_ID}=buildI18nMaps();") != 1:
+    raise SystemExit("Expected exactly one normalized English/Indonesian map declaration")
+if "const I18N_EN_TO_ID=new Map" in main_js:
+    raise SystemExit("A stale English-to-Indonesian map would override the normalized map")
 missing_fonts = [item for item in font_contract if item not in main_js]
 if missing_fonts:
     raise SystemExit("Global font UI contract missing: " + ", ".join(missing_fonts))
