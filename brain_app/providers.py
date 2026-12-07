@@ -363,7 +363,8 @@ def detect_custom_provider(api_key, provider_hint=""):
                     headers={"Authorization": f"Bearer {key}"},
                     timeout=(3, 6),
                 )
-                if probe.ok and isinstance(probe.json().get("data"), list):
+                probe_payload = probe.json() if probe.ok else {}
+                if isinstance(probe_payload, dict) and isinstance(probe_payload.get("data"), list):
                     provider = "requesty"
                 else:
                     raise ValueError("API key berawalan sk- dipakai beberapa layanan. Pilih Requesty atau provider asal key pada opsi deteksi.")
@@ -378,12 +379,11 @@ def detect_custom_provider(api_key, provider_hint=""):
 
 
 def auto_configure_custom_provider(api_key, provider_hint=""):
-    """Discover models, save the endpoint and activate the first available model."""
+    """Detect provider, verify the exact API key/endpoint pair, then save a profile."""
     provider, label, base_url = detect_custom_provider(api_key, provider_hint)
     models = discover_custom_provider_models(base_url, api_key)
     preferred = {
         "openrouter": ("openai/gpt-4o-mini", "google/gemini-2.5-flash"),
-        # Requesty is an OpenAI-compatible router; keep its live catalog IDs intact.
         "requesty": (),
         "google": ("gemini-2.5-flash", "gemini-2.0-flash"),
         "openai": ("gpt-4o-mini", "gpt-4.1-mini"),
@@ -396,22 +396,26 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
         "xai": ("grok-3-mini", "grok-3"),
         "perplexity": ("sonar", "sonar-pro"),
         "nvidia": ("meta/llama-3.1-70b-instruct",),
-        "novita": (),
-        "sambanova": (),
-        "deepinfra": (),
-        "siliconflow": (),
-        "hyperbolic": (),
-        "nebius": (),
-        "lambda": (),
-        "venice": (),
-        "friendli": (),
-        "inference_net": (),
-        "01ai": (),
     }.get(provider, ())
     model = next((candidate for candidate in preferred if candidate in models), models[0])
-    saved = simpan_custom_provider(label, base_url, model, api_key, models=models)
+    profile = _persist_verified_custom_profile(
+        label, base_url, api_key, model, models, provider_id=provider
+    )
+    aktifkan_custom_profile(profile["id"], model=model)
     simpan_konfig("custom_openai", model)
-    return {**saved, "models": models, "total": len(models), "active": True, "detected_provider": provider}
+    return {
+        "profile_id": profile["id"],
+        "provider": provider,
+        "detected_provider": provider,
+        "provider_label": label,
+        "label": label,
+        "base_url": base_url,
+        "model": model,
+        "models": models,
+        "total": len(models),
+        "active": True,
+        "verification_status": "valid",
+    }
 
 
 def simpan_custom_provider(label, base_url, model, api_key=None, models=None):
@@ -917,7 +921,7 @@ def status_custom_provider():
             "key_ada": bool(os.environ.get("SIFO_CUSTOM_API_KEY"))}
 
 def simpan_konfig(provider, model):
-    """Persist only a configured provider and an explicitly available model."""
+    """Persist a model only after it is confirmed to belong to its selected endpoint."""
     if not isinstance(provider, str) or provider not in PROVIDERS:
         raise ValueError("Provider tidak dikenal.")
     if not isinstance(model, str) or not model.strip():
@@ -925,13 +929,45 @@ def simpan_konfig(provider, model):
     model = model.strip()
     info = PROVIDERS[provider]
     if provider == "custom_openai":
-        custom = status_custom_provider()
-        if not custom["base_url"]:
-            raise RuntimeError("Konfigurasi Custom API belum lengkap. Simpan endpoint terlebih dahulu.")
-        tersedia = custom["models"]
+        profile_data = _read_custom_profiles()
+        active_profile_id = profile_data.get("active_id", "")
+        active_profile = next((
+            item for item in profile_data.get("profiles", [])
+            if isinstance(item, dict) and item.get("id") == active_profile_id
+        ), None)
+        if active_profile:
+            checked = verifikasi_custom_profile(active_profile_id, model=model, raise_on_error=True)
+            refreshed = _read_custom_profiles()
+            active_profile = next((
+                item for item in refreshed.get("profiles", [])
+                if isinstance(item, dict) and item.get("id") == active_profile_id
+            ), None)
+            if not active_profile:
+                raise RuntimeError("Profil API aktif tidak ditemukan setelah pemeriksaan.")
+            simpan_custom_provider(
+                active_profile["label"], active_profile["base_url"], model,
+                active_profile.get("api_key", ""), models=checked["models"]
+            )
+            for item in refreshed.get("profiles", []):
+                if isinstance(item, dict) and item.get("id") == active_profile_id:
+                    item["model"] = model
+                    item["models"] = checked["models"]
+                    break
+            _write_custom_profiles(refreshed)
+            tersedia = checked["models"]
+        else:
+            custom = status_custom_provider()
+            key = os.environ.get("SIFO_CUSTOM_API_KEY", "").strip()
+            if not custom["base_url"] or not key:
+                raise RuntimeError("Konfigurasi Custom API belum lengkap. Periksa Base URL dan API key.")
+            tersedia = discover_custom_provider_models(custom["base_url"], key)
+            if model not in tersedia:
+                raise ValueError(
+                    f"Model '{model}' tidak tersedia pada pasangan Base URL dan API key Custom AI tersimpan."
+                )
+            simpan_custom_provider(custom["label"], custom["base_url"], model, key, models=tersedia)
     elif provider == "litellm":
-        # Use the configured local proxy aliases directly. Do not call /models:
-        # some LiteLLM deployments disable model listing even though chat works.
+        # LiteLLM aliases are the configured local proxy names; its /models API is optional.
         tersedia = list(info.get("models", []))
         if not tersedia:
             raise RuntimeError("Belum ada alias model LiteLLM yang dikonfigurasi.")
@@ -940,7 +976,7 @@ def simpan_konfig(provider, model):
         if not tersedia:
             raise RuntimeError("Ollama tidak tersedia atau belum memiliki model lokal.")
     else:
-        if provider not in {"custom_openai"} and not os.environ.get(info.get("env", "")):
+        if not os.environ.get(info.get("env", "")):
             raise RuntimeError(f"API key untuk provider {info['label']} belum dikonfigurasi.")
         tersedia = discover_provider_models(provider)
 
@@ -1044,21 +1080,18 @@ def discover_provider_models(provider):
 
 
 def daftar_provider():
-    """Return local aliases and separately grouped saved OpenAI-compatible profiles.
-
-    Do not probe remote endpoints while rendering the selector. Each custom
-    profile is a separate group so a model ID can never be paired with another
-    profile's Base URL or API key by the UI.
-    """
+    """Return independent model groups for local services and each verified API profile."""
     providers = [
         {
             "id": "ollama", "label": PROVIDERS["ollama"]["label"],
             "type": "ollama", "key_ada": True, "models": ollama_models(),
+            "group": "Local AI",
         },
         {
             "id": "litellm", "label": PROVIDERS["litellm"]["label"],
             "type": "openai-compatible", "key_ada": True,
             "models": list(PROVIDERS["litellm"].get("models", [])),
+            "group": "Local AI",
         },
     ]
     profiles = daftar_custom_profiles()
@@ -1067,27 +1100,40 @@ def daftar_provider():
         models = profile.get("models") or ([profile.get("model")] if profile.get("model") else [])
         if not profile_id or not models:
             continue
+        provider_label = profile.get("provider_label") or "Custom Endpoint"
+        profile_label = str(profile.get("label") or "API Profile")[:80]
         providers.append({
             "id": f"custom_profile_{profile_id}",
             "profile_id": profile_id,
-            "label": str(profile.get("label") or "Custom AI")[:80],
+            "label": profile_label,
+            "provider_label": provider_label,
+            "provider_id": profile.get("provider_id") or "custom",
+            "group": f"{provider_label} · {profile_label}",
             "type": "openai-compatible",
             "key_ada": bool(profile.get("key_ada")),
+            "verification_status": profile.get("verification_status", "unchecked"),
             "models": models,
             "base_url": profile.get("base_url", ""),
         })
 
-    # Compatibility fallback for installations with a legacy Custom endpoint
-    # that has not yet been imported into the multi-profile manager.
+    # Read-only compatibility fallback for an older one-profile installation.
     if not profiles:
         custom = status_custom_provider()
         if custom.get("base_url"):
+            provider_id, provider_label = _custom_provider_identity(custom["base_url"])
             providers.append({
-                "id": "custom_openai", "label": custom["label"],
-                "type": "openai-compatible", "key_ada": custom["key_ada"],
+                "id": "custom_openai",
+                "label": custom["label"],
+                "provider_label": provider_label,
+                "provider_id": provider_id,
+                "group": f"{provider_label} · {custom['label']}",
+                "type": "openai-compatible",
+                "key_ada": custom["key_ada"],
+                "verification_status": "unchecked",
                 "models": custom.get("models") or ([custom["model"]] if custom.get("model") else []),
             })
     return providers
+
 
 def _api_key(provider):
     env = PROVIDERS[provider].get("env", "")
