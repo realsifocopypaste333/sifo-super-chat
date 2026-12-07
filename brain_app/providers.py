@@ -334,10 +334,19 @@ def discover_openrouter_models(api_key=""):
 
 # Provider-published model entitlement catalogues, checked 2026-12-08.
 _REQUESTY_FREE_MODEL_IDS = {
-    "nvidia/nemotron-3.5-lightning-30b-a3b",
     "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3-super-120b-a12b",
+    "nvidia/nemotron-3-nano-30b-a3b",
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "poolside/laguna-xs.2",
+    "poolside/laguna-m.1",
     "google/gemma-4-31b-it",
+    "mistral/leanstral-1-5",
+    "nvidia/nemotron-3.5-content-safety",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/muse-glimmer-30b",
+    "novita/ling-3.1-flash",
+    "novita/inclusionai/ling-3.0-tiny",
 }
 _GEMINI_FREE_TIER_MODEL_IDS = {
     "gemini-3.8-flash",
@@ -448,6 +457,8 @@ def discover_profile_model_catalog(provider_id, base_url, api_key):
             )
             for item in discover_openrouter_models(api_key)
         ]
+    if provider_id == "requesty":
+        return discover_requesty_model_catalog(api_key)
     if provider_id == "google":
         return _gemini_model_catalog(api_key)
 
@@ -460,10 +471,7 @@ def discover_profile_model_catalog(provider_id, base_url, api_key):
         both = prompt is not None and completion is not None
         zero = both and prompt == 0 and completion == 0
         paid_price = (prompt is not None and prompt > 0) or (completion is not None and completion > 0)
-        if provider_id == "requesty":
-            tier_class = "free" if model_id in _REQUESTY_FREE_MODEL_IDS else "paid"
-            source = "Requesty official Free Models page (current 4-model list)"
-        elif provider_id == "groq":
+        if provider_id == "groq":
             tier_class = "free" if model_id in _GROQ_FREE_PLAN_MODEL_IDS else ("paid" if paid_price else "unknown")
             source = "Groq official Free Plan Limits / model pricing"
         elif zero:
@@ -539,7 +547,9 @@ def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
     if provider_id == "google":
         # Paid Gemini projects are billed at Paid-tier rates even for Free-eligible IDs.
         return [item for item in catalog if item.get("tier_class") in {"free", "paid"}]
-    if provider_id in {"requesty", "groq"}:
+    if provider_id == "requesty":
+        return [item for item in catalog if item.get("tier_class") in {"free", "paid"}]
+    if provider_id == "groq":
         return [item for item in catalog if item.get("tier_class") in {"free", "paid", "unknown"}]
     if provider_id in {"openai", "deepseek"}:
         return [item for item in catalog if item.get("tier_class") == "paid"]
@@ -624,22 +634,12 @@ def detect_custom_provider(api_key, provider_hint=""):
         elif key.startswith("sk-proj-") or key.startswith("sk-svcacct-"):
             provider = "openai"
         elif key.startswith("sk-"):
-            # Requesty keys also commonly use the sk- prefix. Probe only the
-            # explicitly documented Requesty model-list endpoint before asking
-            # the user to choose among ambiguous sk- providers.
-            try:
-                probe = requests.get(
-                    "https://router.requesty.ai/v1/models",
-                    headers={"Authorization": f"Bearer {key}"},
-                    timeout=(3, 6),
-                )
-                probe_payload = probe.json() if probe.ok else {}
-                if isinstance(probe_payload, dict) and isinstance(probe_payload.get("data"), list):
-                    provider = "requesty"
-                else:
-                    raise ValueError("API key berawalan sk- dipakai beberapa layanan. Pilih Requesty atau provider asal key pada opsi deteksi.")
-            except requests.RequestException as exc:
-                raise ValueError("Key sk- tidak dapat diidentifikasi otomatis karena Requesty tidak dapat diuji. Pilih provider pada opsi deteksi.") from exc
+            # Requesty and several providers use sk-. Its public /models catalogue
+            # can be returned without auth, so it cannot identify a key reliably.
+            raise ValueError(
+                "Format key sk- ambigu. Pilih provider secara eksplisit (Requesty, OpenAI, atau provider asal key); "
+                "deteksi tidak akan menebak dari katalog publik."
+            )
         else:
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
     if provider not in presets:
