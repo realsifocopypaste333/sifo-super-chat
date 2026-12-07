@@ -1620,8 +1620,16 @@ $('custom-provider-auto-connect').onclick=async()=>{
  const manualBaseUrl=($('custom-provider-url')?.value||'').trim();
  const requestyContext=$('custom-provider-preset')?.value==='requesty'||
   /https?:\/\/router(?:\.eu)?\.requesty\.ai\/v1\/?$/i.test(manualBaseUrl);
- const effectiveProviderHint=providerHint||(requestyContext?'requesty':'');
- const probableProvider=effectiveProviderHint||(key.startsWith('AIza')?'google':key.startsWith('gsk_')?'groq':'');
+ let effectiveProviderHint=providerHint||(requestyContext?'requesty':'');
+ const isAmbiguousSkKey=key.startsWith('sk-')&&!key.startsWith('sk-or-v1-')&&
+  !key.startsWith('sk-proj-')&&!key.startsWith('sk-svcacct-');
+ if(!effectiveProviderHint&&isAmbiguousSkKey){
+  const requestyKey=window.confirm(uiLanguage()==='en'
+   ?'This sk- API key format is shared by legacy Requesty and OpenAI keys. Is this key from Requesty? Select OK for Requesty or Cancel to test it as OpenAI.'
+   :'Format API key sk- lama dipakai oleh Requesty dan OpenAI. Apakah key ini dari Requesty? Pilih OK untuk Requesty atau Cancel untuk mengujinya sebagai OpenAI.');
+  if(requestyKey)effectiveProviderHint='requesty';
+ }
+ const probableProvider=effectiveProviderHint||(key.startsWith('rqsty-')?'requesty':key.startsWith('AIza')?'google':key.startsWith('gsk_')?'groq':'');
  if(['google','groq'].includes(probableProvider)&&tier!=='auto'){
   const confirmText=tier==='free'
    ?(uiLanguage()==='en'?'Confirm the Google project/Groq organization is truly on its Free billing plan.':'Pastikan project Google/organisasi Groq benar-benar memakai billing Free.')
