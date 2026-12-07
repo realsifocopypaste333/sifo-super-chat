@@ -738,9 +738,23 @@ class RequestyProviderIsolationTests(SimpleTestCase):
             ["model-free", "model-paid"],
         )
 
-    def test_ambiguous_sk_key_is_not_guessed_as_requesty_or_openai(self):
+    @patch("brain_app.providers.requests.get")
+    def test_ambiguous_sk_key_is_not_guessed_as_requesty_when_openai_rejects_it(self, mock_get):
+        response = Mock()
+        response.status_code = 401
+        mock_get.return_value = response
         with self.assertRaisesRegex(ValueError, "Format key sk- ambigu"):
             provider_engine.detect_custom_provider("sk-generic-test")
+
+    @patch("brain_app.providers.requests.get")
+    def test_legacy_openai_sk_key_is_detected_only_after_openai_authenticates(self, mock_get):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {"data": [{"id": "gpt-4.1-mini"}]}
+        mock_get.return_value = response
+        provider, label, base_url = provider_engine.detect_custom_provider("sk-legacy-test")
+        self.assertEqual(provider, "openai")
+        self.assertEqual(base_url, "https://api.openai.com/v1")
 
     @patch("brain_app.providers.requests.post")
     def test_requesty_key_probe_uses_free_model_and_rejects_invalid_key(self, mock_post):
