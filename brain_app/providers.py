@@ -503,10 +503,13 @@ def discover_requesty_model_catalog(api_key):
             else:
                 tier_class = "unknown"
             input_price, output_price = item.get("input_price"), item.get("output_price")
-            if input_price is None and isinstance(item.get("pricing"), list):
+            if isinstance(item.get("pricing"), list):
                 rows = [row for row in item["pricing"] if isinstance(row, dict)]
-                input_price = rows[0].get("input_price") if rows else None
-                output_price = rows[0].get("output_price") if rows else None
+                if rows:
+                    if input_price is None:
+                        input_price = rows[0].get("input_price")
+                    if output_price is None:
+                        output_price = rows[0].get("output_price")
             record = _catalog_record(
                 model_id, tier_class, item.get("name") or item.get("model_canonical_name") or model_id,
                 "Requesty /v1/models live pricing + official Free Models catalogue",
