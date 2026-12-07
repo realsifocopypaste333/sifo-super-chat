@@ -170,6 +170,31 @@ fi
 if [ "$CORE_PROFILE" -eq 1 ]; then
   printf " 🛡️ Profil SIFO-only aktif — Hermes, kedua WebUI, OpenCode, dan LAN Bridge bukan layanan dalam profil ini.\\n"
 else
+  # Start only companion units that are actually installed. The modified
+  # WebUI and Bridge stay coupled to their known systemd units and health check.
+  if usr_exists "$HM-gateway.service"; then
+    start_usr_optional "$HM-gateway.service" "Start Hermes Gateway"
+  elif sys_exists "$HM-gateway.service"; then
+    start_sys_optional "$HM-gateway.service" "Start Hermes Gateway"
+  else
+    printf " 💤 Hermes Gateway tidak ditemukan — dilewati\\n"
+  fi
+  if usr_exists "$HM-webui.service"; then
+    start_usr_optional "$HM-webui.service" "Start SIFO WebUI modifan"
+  elif sys_exists "$HM-webui.service"; then
+    start_sys_optional "$HM-webui.service" "Start SIFO WebUI modifan"
+  else
+    printf " 💤 Unit SIFO WebUI modifan tidak ditemukan — dilewati\\n"
+  fi
+  if sys_exists "$HM-lan-bridge.service"; then
+    if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8787/health 2>/dev/null; then
+      start_sys_optional "$HM-lan-bridge.service" "Start LAN Bridge"
+    else
+      printf " 💤 LAN Bridge menunggu WebUI modifan sehat di port 8787\\n"
+    fi
+  else
+    printf " 💤 LAN Bridge tidak ditemukan — dilewati\\n"
+  fi
   if usr_exists "$HM-gateway.service"; then
     optional_row_usr "$HM-gateway.service" "🤖" "Hermes Webapp asli" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
   elif sys_exists "$HM-gateway.service"; then
