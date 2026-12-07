@@ -1100,7 +1100,8 @@ ensure_hermes_native_webapp_local() {
     if $SUDO test -f "$hermes_home/.env"; then $SUDO chmod 600 "$hermes_home/.env"; fi
   fi
 
-  if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc '
+  local configure_result
+  if ! configure_result="$(run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc '
     set -Eeuo pipefail
     changed=0
 
@@ -1129,13 +1130,8 @@ ensure_hermes_native_webapp_local() {
     fi
 
     mkdir -p "$HERMES_HOME/webapp"
-
-    if [[ "$changed" -eq 1 ]]; then
-      printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1\n"
-    else
-      printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=0\n"
-    fi
-  '; then
+    printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=%s\n" "$changed"
+  ')"; then
     warning "Konfigurasi Hermes Webapp lokal gagal diterapkan; file sesi existing tetap dipertahankan." "Native Hermes Webapp local settings could not be applied; the existing session file was preserved."
     return 1
   fi
@@ -1147,6 +1143,13 @@ ensure_hermes_native_webapp_local() {
   if $SUDO test -f "$hermes_home/webapp/session-token" && ! $SUDO test -L "$hermes_home/webapp/session-token"; then
     $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home/webapp/session-token"
     $SUDO chmod 600 "$hermes_home/webapp/session-token"
+  fi
+  if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]]; then
+    if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+      run_user_systemctl restart hermes-gateway.service || warning "Hermes Gateway user gagal direstart setelah Webapp diubah." "Hermes Gateway user service could not restart after Webapp settings changed."
+    elif $SUDO systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+      $SUDO systemctl restart hermes-gateway.service || warning "Hermes Gateway system gagal direstart setelah Webapp diubah." "Hermes Gateway system service could not restart after Webapp settings changed."
+    fi
   fi
   success "Hermes Webapp asli diarahkan lokal ke 127.0.0.1:8000; public_url dihapus agar tidak memicu login jaringan." "Native Hermes Webapp is pinned to 127.0.0.1:8000; public_url is cleared so remote sign-in is not forced."
 }
@@ -1212,11 +1215,10 @@ PY
   fi
 }
 
-# Generate/preserve the native Dashboard signing key before Gateway restore.
-ensure_hermes_dashboard_session_secret
-# Configure the separate native Gateway Webapp for loopback-only use.
-# Gateway startup later in this installer will read these settings.
+# Repair Hermes home ownership / local Webapp settings before creating
+# or preserving the dashboard signer. This is limited to Hermes config paths.
 ensure_hermes_native_webapp_local
+ensure_hermes_dashboard_session_secret
 
 # LiteLLM is a required core dependency and was enabled above in every mode.
 # Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
@@ -1283,6 +1285,10 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
     fi
   fi
 fi
+# Run the native Webapp configuration again after optional Hermes installation.
+# This covers a fresh Hermes CLI/Gateway installed by sifo-ecosystem auto.
+ensure_hermes_native_webapp_local
+
 # Ensure the modified Hermes WebUI is live after installation, even when it
 # was previously stopped. This is a one-time start only: no enable/autostart
 # operation is performed on hermes-webui.service.
