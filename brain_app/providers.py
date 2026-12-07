@@ -271,11 +271,26 @@ def discover_openrouter_models(api_key=""):
             prompt = pricing.get("prompt")
             completion = pricing.get("completion")
             try:
-                is_zero_price = prompt is not None and completion is not None and float(prompt) == 0 and float(completion) == 0
-            except (TypeError, ValueError):
+                has_prices = prompt is not None and completion is not None
+                prompt_value = float(prompt) if has_prices else None
+                completion_value = float(completion) if has_prices else None
+                is_zero_price = has_prices and prompt_value == 0 and completion_value == 0
+                has_paid_price = has_prices and (prompt_value > 0 or completion_value > 0)
+            except (TypeError, ValueError, OverflowError):
+                has_prices = False
                 is_zero_price = False
+                has_paid_price = False
             model_id = item["id"].strip()
-            free = model_id.endswith(":free") or is_zero_price
+            # OpenRouter documents :free variants as usable without purchasing credits.
+            # A different model with $0 token pricing can still require a funded account,
+            # so never classify it as free solely because both prices happen to be zero.
+            free = model_id.endswith(":free") or model_id == "openrouter/free"
+            price_class = (
+                "free" if free else
+                "zero_price_credit_may_be_required" if is_zero_price else
+                "paid" if has_paid_price else
+                "unknown"
+            )
             models.append({
                 "id": model_id,
                 "name": str(item.get("name") or model_id)[:240],
@@ -284,6 +299,8 @@ def discover_openrouter_models(api_key=""):
                 "prompt_price": str(prompt) if prompt is not None else None,
                 "completion_price": str(completion) if completion is not None else None,
                 "free": free,
+                "zero_price": is_zero_price,
+                "price_class": price_class,
                 "architecture": item.get("architecture") if isinstance(item.get("architecture"), dict) else {},
                 "supported_parameters": item.get("supported_parameters") if isinstance(item.get("supported_parameters"), list) else [],
             })
