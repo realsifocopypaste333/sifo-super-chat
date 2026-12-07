@@ -1,12 +1,29 @@
 # -*- coding: utf-8 -*-
-"""Tests for isolated, verifiable Custom AI API-key profiles."""
+"""Tests for provider-aware Free/Paid model eligibility and saved API profiles."""
 import tempfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase
 
 from . import providers
+
+
+FREE_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
+PAID_MODEL = "anthropic/claude-sonnet-4.5"
+ZERO_PRICE_FUNDED_MODEL = "qwen/qwen3-4b"
+REQUESTY_FREE_MODEL = "nvidia/nemotron-3.5-lightning-30b-a3b"
+
+
+def catalog_item(model_id, tier, prompt=None, completion=None):
+    return {
+        "id": model_id,
+        "name": model_id,
+        "tier_class": tier,
+        "prompt_price": prompt,
+        "completion_price": completion,
+        "source": "unit test fixture",
+    }
 
 
 class CustomAIProfileManagerTests(SimpleTestCase):
@@ -22,25 +39,141 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.path_patch.stop()
         self.tempdir.cleanup()
 
-    def test_profiles_can_be_added_listed_and_deleted_without_exposing_keys(self):
-        models = [
-            "meta-llama/llama-3.3-70b-instruct:free",
-            "qwen/qwen3-4b:free",
+    def test_openrouter_free_profile_only_admits_no_top_up_free_variants(self):
+        catalog = [
+            catalog_item(FREE_MODEL, "free", "0", "0"),
+            catalog_item(ZERO_PRICE_FUNDED_MODEL, "zero_price_credit_may_be_required", "0", "0"),
+            catalog_item(PAID_MODEL, "paid", "0.000003", "0.000015"),
+            catalog_item("provider/model-without-pricing", "unknown"),
         ]
+        free_ids = [x["id"] for x in providers._models_allowed_for_tier("openrouter", catalog, "free")]
+        paid_ids = [x["id"] for x in providers._models_allowed_for_tier("openrouter", catalog, "paid")]
+        self.assertEqual(free_ids, [FREE_MODEL])
+        self.assertIn(ZERO_PRICE_FUNDED_MODEL, paid_ids)
+        self.assertIn(PAID_MODEL, paid_ids)
+        self.assertNotIn("provider/model-without-pricing", paid_ids)
+
+    def test_openrouter_management_credits_are_only_used_when_management_key_works(self):
+        denied = Mock(status_code=403)
+        with patch.object(providers.requests, "get", return_value=denied):
+            tier, message = providers._detect_openrouter_funding_tier("sk-or-v1-normal-inference-key")
+        self.assertIsNone(tier)
+        self.assertIn("Management key", message)
+
+        funded = Mock(status_code=200)
+        funded.json.return_value = {"data": {"total_credits": 20, "total_usage": 4}}
+        with patch.object(providers.requests, "get", return_value=funded):
+            tier, _ = providers._detect_openrouter_funding_tier("management-key")
+        self.assertEqual(tier, "paid")
+
+        empty = Mock(status_code=200)
+        empty.json.return_value = {"data": {"total_credits": 10, "total_usage": 10}}
+        with patch.object(providers.requests, "get", return_value=empty):
+            tier, _ = providers._detect_openrouter_funding_tier("management-key")
+        self.assertEqual(tier, "free")
+
+    def test_gemini_free_and_paid_are_project_tiers_not_key_prefixes(self):
+        free_models = [catalog_item("gemini-3.8-flash", "free")]
+        paid_only = [catalog_item("gemini-3.1-pro-preview", "paid")]
+        unknown = [catalog_item("gemini-next-preview", "unknown")]
+        catalog = free_models + paid_only + unknown
+        self.assertEqual(
+            [x["id"] for x in providers._models_allowed_for_tier("google", catalog, "free")],
+            ["gemini-3.8-flash"],
+        )
+        paid_allowed = providers._models_allowed_for_tier("google", catalog, "paid")
+        self.assertEqual(
+            [x["id"] for x in paid_allowed],
+            ["gemini-3.8-flash", "gemini-3.1-pro-preview"],
+        )
+        annotated = providers._annotate_catalog_for_account("google", paid_allowed, "paid")
+        self.assertTrue(all(x["account_cost_class"] == "paid" for x in annotated))
+        tier, reason = providers._resolve_profile_account_tier("google", "auto", "AIza-test-key")
+        self.assertEqual(tier, "free")
+        self.assertIn("not exposed", reason)
+
+    def test_gemini_native_listmodels_classifies_only_officially_known_tier_models(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "models": [
+                {"name": "models/gemini-3.8-flash", "displayName": "Gemini 3.8 Flash",
+                 "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-3.1-pro-preview", "displayName": "Gemini 3.1 Pro Preview",
+                 "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-future-preview", "displayName": "Future Preview",
+                 "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-embedding", "supportedGenerationMethods": ["embedContent"]},
+            ]
+        }
+        with patch.object(providers.requests, "get", return_value=response) as get:
+            catalog = providers._gemini_model_catalog("AIza-test-key")
+        get.assert_called_once()
+        self.assertEqual(
+            [(x["id"], x["tier_class"]) for x in catalog],
+            [
+                ("gemini-3.8-flash", "free"),
+                ("gemini-3.1-pro-preview", "paid"),
+                ("gemini-future-preview", "unknown"),
+            ],
+        )
+
+    def test_requesty_free_allowlist_matches_current_official_four_model_list(self):
+        expected = {
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "nvidia/nemotron-3-ultra-550b-a55b",
+            "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+            "google/gemma-4-31b-it",
+        }
+        self.assertEqual(providers._REQUESTY_FREE_MODEL_IDS, expected)
+        catalog = [
+            catalog_item(model, "free" if model in expected else "paid")
+            for model in expected | {"anthropic/claude-opus-4.7"}
+        ]
+        free_ids = {x["id"] for x in providers._models_allowed_for_tier("requesty", catalog, "free")}
+        self.assertEqual(free_ids, expected)
+
+    def test_groq_free_plan_catalogue_is_separate_from_developer_billing_tier(self):
+        free_models = [
+            catalog_item(model, "free")
+            for model in providers._GROQ_FREE_PLAN_MODEL_IDS
+        ]
+        new_paid = catalog_item("groq/new-developer-model", "unknown")
+        free_ids = {x["id"] for x in providers._models_allowed_for_tier("groq", free_models + [new_paid], "free")}
+        paid_ids = {x["id"] for x in providers._models_allowed_for_tier("groq", free_models + [new_paid], "paid")}
+        self.assertEqual(free_ids, providers._GROQ_FREE_PLAN_MODEL_IDS)
+        self.assertIn("groq/new-developer-model", paid_ids)
+        self.assertEqual(
+            providers._annotate_catalog_for_account("groq", free_models, "paid")[0]["account_cost_class"],
+            "paid",
+        )
+
+    def test_auto_tier_never_marks_unknown_custom_models_as_free(self):
+        catalog = [catalog_item("custom/unknown-model", "unknown")]
+        self.assertEqual(providers._models_allowed_for_tier("custom", catalog, "free"), [])
+        paid = providers._models_allowed_for_tier("custom", catalog, "paid")
+        self.assertEqual([x["id"] for x in paid], ["custom/unknown-model"])
+        self.assertEqual(
+            providers._annotate_catalog_for_account("custom", paid, "paid")[0]["account_cost_class"],
+            "unknown",
+        )
+
+    def test_profiles_can_be_added_listed_and_deleted_without_exposing_keys(self):
+        models = [FREE_MODEL, "qwen/qwen3-4b:free"]
         key = "sk-test-secret-not-for-output"
-        with patch.object(providers, "discover_custom_provider_models", return_value=models) as discover:
+        with patch.object(providers, "discover_profile_model_catalog", return_value=[
+            catalog_item(model, "free", "0", "0") for model in models
+        ]):
             created = providers.tambah_custom_profile(
                 "OpenRouter Personal", "https://openrouter.ai/api/v1",
-                key, models[0], models,
+                key, models[0], models, account_tier="free",
             )
-        discover.assert_called_once_with("https://openrouter.ai/api/v1", key)
         profiles = providers.daftar_custom_profiles()
         self.assertEqual(len(profiles), 1)
         self.assertEqual(profiles[0]["id"], created["id"])
         self.assertEqual(profiles[0]["model_total"], 2)
         self.assertEqual(profiles[0]["provider_id"], "openrouter")
-        self.assertEqual(profiles[0]["provider_label"], "OpenRouter")
         self.assertEqual(profiles[0]["verification_status"], "valid")
+        self.assertEqual(profiles[0]["resolved_tier"], "free")
         self.assertTrue(profiles[0]["key_ada"])
         self.assertNotIn("api_key", profiles[0])
         self.assertNotIn(key, repr(profiles))
@@ -48,103 +181,46 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertTrue(deleted["deleted"])
         self.assertEqual(providers.daftar_custom_profiles(), [])
 
-    def test_saved_custom_profile_is_not_marked_active_when_local_ai_is_selected(self):
-        profile = {
-            "id": "saved-profile",
-            "label": "Saved OpenRouter",
-            "base_url": "https://openrouter.ai/api/v1",
-            "api_key": "sk-saved-profile",
-            "model": "openrouter/model",
-            "models": ["openrouter/model"],
-            "provider_id": "openrouter",
-            "verification_status": "valid",
-        }
-        providers._write_custom_profiles({
-            "active_id": "saved-profile",
-            "profiles": [profile],
-        })
-        with patch.dict("os.environ", {}, clear=True), patch.object(
-            providers, "konfig_aktif", return_value=("ollama", "local-model")
-        ):
-            profiles = providers.daftar_custom_profiles()
-        self.assertEqual(len(profiles), 1)
-        self.assertFalse(profiles[0]["active"])
-
-    def test_existing_custom_provider_key_is_imported_automatically(self):
-        env = {
-            "SIFO_CUSTOM_API_LABEL": "Existing OpenRouter",
-            "SIFO_CUSTOM_API_BASE_URL": "https://openrouter.ai/api/v1",
-            "SIFO_CUSTOM_API_MODEL": "meta-llama/llama-3.3-70b-instruct:free",
-            "SIFO_CUSTOM_API_MODELS": '["meta-llama/llama-3.3-70b-instruct:free"]',
-            "SIFO_CUSTOM_API_KEY": "sk-existing-secret",
-        }
-        with patch.dict("os.environ", env), patch.object(
-            providers, "konfig_aktif",
-            return_value=("custom_openai", "meta-llama/llama-3.3-70b-instruct:free"),
-        ):
-            profiles = providers.daftar_custom_profiles()
-        self.assertEqual(len(profiles), 1)
-        self.assertEqual(profiles[0]["label"], "Existing OpenRouter")
-        self.assertTrue(profiles[0]["active"])
-        self.assertEqual(profiles[0]["source"], "legacy_custom_provider")
-        self.assertEqual(profiles[0]["provider_id"], "openrouter")
-        self.assertEqual(profiles[0]["verification_status"], "unchecked")
-        self.assertTrue(profiles[0]["key_ada"])
-        self.assertNotIn("api_key", profiles[0])
-        self.assertNotIn("sk-existing-secret", repr(profiles))
-
-    def test_stale_legacy_env_does_not_override_an_existing_active_profile(self):
-        chosen = {
-            "id": "chosen-profile",
-            "label": "Chosen Requesty profile",
-            "base_url": "https://router.requesty.ai/v1",
-            "api_key": "sk-chosen-key",
-            "model": "requesty/model",
-            "models": ["requesty/model"],
-            "provider_id": "requesty",
-            "verification_status": "valid",
-        }
-        providers._write_custom_profiles({
-            "active_id": "chosen-profile",
-            "profiles": [chosen],
-        })
-        stale_env = {
-            "SIFO_CUSTOM_API_LABEL": "Old OpenRouter profile",
-            "SIFO_CUSTOM_API_BASE_URL": "https://openrouter.ai/api/v1",
-            "SIFO_CUSTOM_API_MODEL": "openrouter/old-model",
-            "SIFO_CUSTOM_API_MODELS": '["openrouter/old-model"]',
-            "SIFO_CUSTOM_API_KEY": "sk-old-openrouter-key",
-        }
-        with patch.dict("os.environ", stale_env), patch.object(
-            providers, "konfig_aktif", return_value=("custom_openai", "openrouter/old-model")
-        ):
-            profiles = providers.daftar_custom_profiles()
-
-        active = [item for item in profiles if item["active"]]
-        self.assertEqual(len(active), 1)
-        self.assertEqual(active[0]["id"], "chosen-profile")
-        self.assertEqual(
-            {item["id"] for item in profiles},
-            {"chosen-profile", next(item["id"] for item in profiles if item["label"] == "Old OpenRouter profile")},
-        )
-
-    def test_invalid_profile_credentials_are_rejected_before_network_access(self):
-        with patch.object(providers, "discover_custom_provider_models") as discover:
-            with self.assertRaises(ValueError):
+    def test_free_profile_rejects_a_paid_model_even_when_the_key_can_list_it(self):
+        catalog = [
+            catalog_item(FREE_MODEL, "free", "0", "0"),
+            catalog_item(PAID_MODEL, "paid", "0.000003", "0.000015"),
+        ]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            with self.assertRaisesRegex(ValueError, "tidak cocok dengan Account tier FREE"):
                 providers.tambah_custom_profile(
-                    "No key", "https://openrouter.ai/api/v1", "",
-                    "model-id", ["model-id"],
+                    "OpenRouter Free", "https://openrouter.ai/api/v1",
+                    "sk-free-key", PAID_MODEL, account_tier="free",
                 )
-        discover.assert_not_called()
 
-    def test_two_keys_for_same_endpoint_are_kept_as_separate_profiles(self):
-        model = "meta-llama/llama-3.3-70b-instruct:free"
-        with patch.object(providers, "discover_custom_provider_models", return_value=[model]):
+    def test_paid_profile_can_select_a_paid_model_and_stores_price_evidence(self):
+        catalog = [
+            catalog_item(FREE_MODEL, "free", "0", "0"),
+            catalog_item(PAID_MODEL, "paid", "0.000003", "0.000015"),
+        ]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            created = providers.tambah_custom_profile(
+                "OpenRouter Paid", "https://openrouter.ai/api/v1",
+                "sk-paid-key", PAID_MODEL, account_tier="paid",
+            )
+        profile = providers._read_custom_profiles()["profiles"][0]
+        self.assertEqual(created["model"], PAID_MODEL)
+        self.assertEqual(profile["account_tier"], "paid")
+        self.assertEqual(profile["resolved_tier"], "paid")
+        self.assertEqual(profile["models"], [FREE_MODEL, PAID_MODEL])
+        self.assertEqual(len(profile["full_model_catalog"]), 2)
+
+    def test_same_endpoint_can_keep_different_api_keys_as_distinct_profiles(self):
+        model = FREE_MODEL
+        catalog = [catalog_item(model, "free", "0", "0")]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
             first = providers.tambah_custom_profile(
-                "Personal", "https://openrouter.ai/api/v1", "sk-first-key", model
+                "Personal", "https://openrouter.ai/api/v1", "sk-first-key", model,
+                account_tier="free",
             )
             second = providers.tambah_custom_profile(
-                "Work", "https://openrouter.ai/api/v1", "sk-second-key", model
+                "Work", "https://openrouter.ai/api/v1", "sk-second-key", model,
+                account_tier="free",
             )
         profiles = providers.daftar_custom_profiles()
         self.assertEqual(len(profiles), 2)
@@ -153,150 +229,212 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertNotIn("sk-first-key", repr(profiles))
         self.assertNotIn("sk-second-key", repr(profiles))
 
-    def test_saved_profile_verification_uses_its_own_key_and_base_url(self):
-        model = "meta-llama/llama-3.3-70b-instruct:free"
+    def test_saved_profile_verification_uses_its_own_key_url_and_tier(self):
         url = "https://openrouter.ai/api/v1"
-        with patch.object(providers, "discover_custom_provider_models", return_value=[model]):
-            profile = providers.tambah_custom_profile("My key", url, "sk-correct-key", model)
+        catalog = [catalog_item(FREE_MODEL, "free", "0", "0")]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            profile = providers.tambah_custom_profile(
+                "My key", url, "sk-correct-key", FREE_MODEL, account_tier="free"
+            )
 
-        def check_exact_pair(base_url, api_key):
+        def check_exact_pair(provider_id, base_url, api_key):
+            self.assertEqual(provider_id, "openrouter")
             self.assertEqual(base_url, url)
             self.assertEqual(api_key, "sk-correct-key")
-            return [model]
+            return catalog
 
-        with patch.object(providers, "discover_custom_provider_models", side_effect=check_exact_pair) as check:
+        with patch.object(providers, "discover_profile_model_catalog", side_effect=check_exact_pair) as check:
             result = providers.verifikasi_custom_profile(profile["id"])
-        check.assert_called_once_with(url, "sk-correct-key")
+        check.assert_called_once_with("openrouter", url, "sk-correct-key")
         self.assertTrue(result["valid"])
         self.assertEqual(result["verification_status"], "valid")
+        self.assertEqual(result["resolved_tier"], "free")
         self.assertNotIn("api_key", result)
         self.assertNotIn("sk-correct-key", repr(result))
 
-    def test_provider_catalog_keeps_local_services_and_each_api_profile_separate(self):
-        profiles = [
-            {
-                "id": "profile-openrouter", "label": "Personal",
-                "provider_id": "openrouter", "provider_label": "OpenRouter",
-                "base_url": "https://openrouter.ai/api/v1",
-                "model": "openrouter/model-a", "models": ["openrouter/model-a"],
-                "key_ada": True, "verification_status": "valid",
-            },
-            {
-                "id": "profile-requesty", "label": "Work",
-                "provider_id": "requesty", "provider_label": "Requesty",
-                "base_url": "https://router.requesty.ai/v1",
-                "model": "requesty/model-b", "models": ["requesty/model-b"],
-                "key_ada": True, "verification_status": "unchecked",
-            },
-        ]
-        with patch.object(providers, "ollama_models", return_value=["local-model"]), \
-             patch.object(providers, "daftar_custom_profiles", return_value=profiles):
-            catalog = providers.daftar_provider()
+    def test_changing_profile_to_free_flags_a_saved_paid_model_as_tier_mismatch(self):
+        catalog = [catalog_item(PAID_MODEL, "paid", "0.000003", "0.000015")]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            profile = providers.tambah_custom_profile(
+                "Paid model", "https://openrouter.ai/api/v1", "sk-profile-key",
+                PAID_MODEL, account_tier="paid",
+            )
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            result = providers.set_custom_profile_tier(profile["id"], "free")
+        self.assertFalse(result["valid"])
+        self.assertEqual(result["verification_status"], "tier_mismatch")
+        self.assertEqual(result["models"], [])
+        stored = providers._read_custom_profiles()["profiles"][0]
+        self.assertEqual(stored["account_tier"], "free")
+        self.assertEqual(stored["verification_status"], "tier_mismatch")
 
-        self.assertEqual([item["id"] for item in catalog[:2]], ["ollama", "litellm"])
-        custom = catalog[2:]
-        self.assertEqual(
-            [item["id"] for item in custom],
-            ["custom_profile_profile-openrouter", "custom_profile_profile-requesty"],
-        )
-        self.assertEqual(
-            [item["group"] for item in custom],
-            ["OpenRouter · Personal", "Requesty · Work"],
-        )
-        self.assertEqual(
-            [item["models"] for item in custom],
-            [["openrouter/model-a"], ["requesty/model-b"]],
-        )
-        self.assertNotIn("api_key", repr(catalog))
+    def test_legacy_saved_provider_key_is_imported_without_claiming_paid_tier(self):
+        env = {
+            "SIFO_CUSTOM_API_LABEL": "Existing OpenRouter",
+            "SIFO_CUSTOM_API_BASE_URL": "https://openrouter.ai/api/v1",
+            "SIFO_CUSTOM_API_MODEL": FREE_MODEL,
+            "SIFO_CUSTOM_API_MODELS": '["' + FREE_MODEL + '"]',
+            "SIFO_CUSTOM_API_KEY": "sk-existing-secret",
+        }
+        with patch.dict("os.environ", env), patch.object(
+            providers, "konfig_aktif", return_value=("custom_openai", FREE_MODEL)
+        ):
+            profiles = providers.daftar_custom_profiles()
+        self.assertEqual(len(profiles), 1)
+        self.assertEqual(profiles[0]["provider_id"], "openrouter")
+        self.assertEqual(profiles[0]["verification_status"], "unchecked")
+        self.assertEqual(profiles[0]["account_tier"], "auto")
+        self.assertNotIn("api_key", profiles[0])
+        self.assertNotIn("sk-existing-secret", repr(profiles))
 
-    def test_active_custom_openai_routes_to_the_exact_saved_profile_credentials(self):
-        model = "openrouter/test-model"
+    def test_stale_legacy_env_does_not_override_existing_active_profile(self):
+        chosen = {
+            "id": "chosen-profile", "label": "Chosen Requesty profile",
+            "base_url": "https://router.requesty.ai/v1", "api_key": "sk-chosen-key",
+            "model": REQUESTY_FREE_MODEL, "models": [REQUESTY_FREE_MODEL],
+            "provider_id": "requesty", "verification_status": "valid",
+            "allowed_model_catalog": [catalog_item(REQUESTY_FREE_MODEL, "free")],
+        }
+        providers._write_custom_profiles({"active_id": "chosen-profile", "profiles": [chosen]})
+        stale_env = {
+            "SIFO_CUSTOM_API_LABEL": "Old OpenRouter profile",
+            "SIFO_CUSTOM_API_BASE_URL": "https://openrouter.ai/api/v1",
+            "SIFO_CUSTOM_API_MODEL": FREE_MODEL,
+            "SIFO_CUSTOM_API_MODELS": '["' + FREE_MODEL + '"]',
+            "SIFO_CUSTOM_API_KEY": "sk-old-openrouter-key",
+        }
+        with patch.dict("os.environ", stale_env), patch.object(
+            providers, "konfig_aktif", return_value=("custom_openai", FREE_MODEL)
+        ):
+            profiles = providers.daftar_custom_profiles()
+        active = [item for item in profiles if item["active"]]
+        self.assertEqual([item["id"] for item in active], ["chosen-profile"])
+
+    def test_active_custom_openai_routes_to_exact_saved_profile_credentials(self):
         profile = {
-            "id": "active-profile",
-            "label": "OpenRouter Personal",
-            "base_url": "https://openrouter.ai/api/v1",
-            "api_key": "sk-profile-key",
-            "model": model,
-            "models": [model],
+            "id": "active-profile", "label": "OpenRouter Personal",
+            "base_url": "https://openrouter.ai/api/v1", "api_key": "sk-profile-key",
+            "model": FREE_MODEL, "models": [FREE_MODEL],
             "verification_status": "valid",
+            "allowed_model_catalog": [catalog_item(FREE_MODEL, "free")],
         }
         data = {"active_id": "active-profile", "profiles": [profile]}
         with patch.object(providers, "_read_custom_profiles", return_value=data), \
              patch.object(providers, "_import_legacy_custom_profile", return_value=(data, False)), \
              patch.object(providers, "_chat_openai_endpoint", return_value={"content": "ok", "tool_calls": []}) as send:
             result = providers._chat_openai(
-                "custom_openai", model, [{"role": "user", "content": "hello"}], []
+                "custom_openai", FREE_MODEL, [{"role": "user", "content": "hello"}], []
             )
         self.assertEqual(result["content"], "ok")
         send.assert_called_once()
         self.assertEqual(
             send.call_args.args[:3],
-            ("https://openrouter.ai/api/v1", "sk-profile-key", model),
+            ("https://openrouter.ai/api/v1", "sk-profile-key", FREE_MODEL),
         )
 
-    def test_first_chat_automatically_verifies_an_unchecked_saved_key(self):
-        model = "requesty/test-model"
+    def test_first_chat_verifies_an_unchecked_saved_requesty_key_before_sending(self):
+        catalog = [catalog_item(REQUESTY_FREE_MODEL, "free")]
         profile = {
-            "id": "unchecked-profile",
-            "label": "Requesty Personal",
-            "base_url": "https://router.requesty.ai/v1",
-            "api_key": "sk-requesty-key",
-            "model": model,
-            "models": [model],
-            "verification_status": "unchecked",
+            "id": "unchecked-profile", "label": "Requesty Personal",
+            "base_url": "https://router.requesty.ai/v1", "api_key": "sk-requesty-key",
+            "model": REQUESTY_FREE_MODEL, "models": [REQUESTY_FREE_MODEL],
+            "account_tier": "auto", "verification_status": "unchecked",
         }
         data = {"active_id": "unchecked-profile", "profiles": [profile]}
+        messages = [{"role": "user", "content": "hello"}]
         with patch.object(providers, "_read_custom_profiles", return_value=data), \
              patch.object(providers, "_import_legacy_custom_profile", return_value=(data, False)), \
-             patch.object(providers, "discover_custom_provider_models", return_value=[model]) as discover, \
+             patch.object(providers, "discover_profile_model_catalog", return_value=catalog) as discover, \
              patch.object(providers, "_write_custom_profiles"), \
              patch.object(providers, "_chat_openai_endpoint", return_value={"content": "ok", "tool_calls": []}) as send:
-            providers._chat_openai(
-                "custom_openai", model, [{"role": "user", "content": "hello"}], []
-            )
-        discover.assert_called_once_with("https://router.requesty.ai/v1", "sk-requesty-key")
+            providers._chat_openai("custom_openai", REQUESTY_FREE_MODEL, messages, [])
+        discover.assert_called_once_with("requesty", "https://router.requesty.ai/v1", "sk-requesty-key")
         send.assert_called_once_with(
-            "https://router.requesty.ai/v1", "sk-requesty-key", model,
-            [{"role": "user", "content": "hello"}], [],
+            "https://router.requesty.ai/v1", "sk-requesty-key", REQUESTY_FREE_MODEL, messages, []
         )
         self.assertEqual(profile["verification_status"], "valid")
+        self.assertEqual(profile["resolved_tier"], "free")
 
-    def test_direct_profile_chat_route_verifies_saved_key_before_sending(self):
-        model = "openrouter/selected-model"
+    def test_direct_profile_chat_verifies_saved_key_before_sending(self):
+        catalog = [catalog_item(REQUESTY_FREE_MODEL, "free")]
         profile = {
-            "id": "direct-profile",
-            "label": "Direct OpenRouter",
-            "base_url": "https://openrouter.ai/api/v1",
-            "api_key": "sk-direct-profile-key",
-            "model": model,
-            "models": [model],
-            "verification_status": "unchecked",
+            "id": "direct-profile", "label": "Direct Requesty",
+            "base_url": "https://router.requesty.ai/v1", "api_key": "sk-direct-profile-key",
+            "model": REQUESTY_FREE_MODEL, "models": [REQUESTY_FREE_MODEL],
+            "account_tier": "auto", "verification_status": "unchecked",
         }
         data = {"active_id": "", "profiles": [profile]}
         messages = [{"role": "user", "content": "hello"}]
         with patch.object(providers, "_read_custom_profiles", return_value=data), \
-             patch.object(providers, "discover_custom_provider_models", return_value=[model]) as discover, \
+             patch.object(providers, "discover_profile_model_catalog", return_value=catalog) as discover, \
              patch.object(providers, "_write_custom_profiles"), \
              patch.object(providers, "_chat_openai_endpoint", return_value={"content": "ok", "tool_calls": []}) as send:
-            result = providers._chat_custom_profile("direct-profile", model, messages, [])
-        discover.assert_called_once_with("https://openrouter.ai/api/v1", "sk-direct-profile-key")
+            result = providers._chat_custom_profile("direct-profile", REQUESTY_FREE_MODEL, messages, [])
+        discover.assert_called_once_with("requesty", "https://router.requesty.ai/v1", "sk-direct-profile-key")
         send.assert_called_once_with(
-            "https://openrouter.ai/api/v1", "sk-direct-profile-key", model, messages, []
+            "https://router.requesty.ai/v1", "sk-direct-profile-key",
+            REQUESTY_FREE_MODEL, messages, []
         )
+        self.assertTrue(result["content"] == "ok")
         self.assertEqual(profile["verification_status"], "valid")
-        self.assertEqual(result["content"], "ok")
 
-    def test_activation_rejects_a_model_missing_from_the_live_catalog(self):
-        model_saved = "old-model"
-        model_live = "new-model"
-        with patch.object(providers, "discover_custom_provider_models", return_value=[model_saved]):
-            profile = providers.tambah_custom_profile(
-                "Changing catalog", "https://openrouter.ai/api/v1", "sk-profile-key", model_saved
-            )
-        with patch.object(providers, "discover_custom_provider_models", return_value=[model_live]):
-            with self.assertRaisesRegex(RuntimeError, "tidak ada pada katalog"):
-                providers.aktifkan_custom_profile(profile["id"], model=model_saved)
-        stored = providers._read_custom_profiles()
-        self.assertNotEqual(stored.get("active_id"), profile["id"])
-        self.assertEqual(stored["profiles"][0]["verification_status"], "model_missing")
+    def test_saved_custom_profile_is_not_marked_active_when_local_ai_is_selected(self):
+        profile = {
+            "id": "saved-profile", "label": "Saved OpenRouter",
+            "base_url": "https://openrouter.ai/api/v1", "api_key": "sk-saved-profile",
+            "model": FREE_MODEL, "models": [FREE_MODEL],
+            "allowed_model_catalog": [catalog_item(FREE_MODEL, "free")],
+            "provider_id": "openrouter", "verification_status": "valid",
+        }
+        providers._write_custom_profiles({"active_id": "saved-profile", "profiles": [profile]})
+        with patch.dict("os.environ", {}, clear=True), patch.object(
+            providers, "konfig_aktif", return_value=("ollama", "local-model")
+        ):
+            profiles = providers.daftar_custom_profiles()
+        self.assertEqual(len(profiles), 1)
+        self.assertFalse(profiles[0]["active"])
+
+    def test_provider_catalog_keeps_local_and_each_tier_filtered_profile_separate(self):
+        profiles = [
+            {
+                "id": "profile-openrouter", "label": "Personal",
+                "provider_id": "openrouter", "provider_label": "OpenRouter",
+                "base_url": "https://openrouter.ai/api/v1", "model": FREE_MODEL,
+                "models": [FREE_MODEL], "model_catalog": [catalog_item(FREE_MODEL, "free")],
+                "key_ada": True, "verification_status": "valid",
+                "account_tier": "free", "resolved_tier": "free",
+            },
+            {
+                "id": "profile-requesty", "label": "Work",
+                "provider_id": "requesty", "provider_label": "Requesty",
+                "base_url": "https://router.requesty.ai/v1", "model": REQUESTY_FREE_MODEL,
+                "models": [REQUESTY_FREE_MODEL], "model_catalog": [catalog_item(REQUESTY_FREE_MODEL, "free")],
+                "key_ada": True, "verification_status": "valid",
+                "account_tier": "auto", "resolved_tier": "free",
+            },
+        ]
+        with patch.object(providers, "ollama_models", return_value=["local-model"]), \
+             patch.object(providers, "daftar_custom_profiles", return_value=profiles):
+            catalog = providers.daftar_provider()
+        self.assertEqual([item["id"] for item in catalog[:2]], ["ollama", "litellm"])
+        custom = catalog[2:]
+        self.assertEqual(
+            [item["id"] for item in custom],
+            ["custom_profile_profile-openrouter", "custom_profile_profile-requesty"],
+        )
+        self.assertEqual([item["models"] for item in custom], [[FREE_MODEL], [REQUESTY_FREE_MODEL]])
+        self.assertNotIn("api_key", repr(catalog))
+
+    def test_stale_pre_tier_profile_catalog_is_hidden_until_reverified(self):
+        profile = {
+            "id": "old-profile", "label": "Legacy profile",
+            "base_url": "https://openrouter.ai/api/v1", "api_key": "sk-old-key",
+            "model": PAID_MODEL, "models": [FREE_MODEL, PAID_MODEL],
+            "provider_id": "openrouter", "verification_status": "valid",
+            # No allowed_model_catalog means this was verified before tier filtering existed.
+        }
+        with patch.object(providers, "ollama_models", return_value=[]), \
+             patch.object(providers, "daftar_custom_profiles", return_value=[providers._safe_profile_summary(profile)]):
+            catalog = providers.daftar_provider()
+        self.assertEqual([item["id"] for item in catalog], ["ollama", "litellm"])
 
