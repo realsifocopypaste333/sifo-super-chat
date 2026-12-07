@@ -275,3 +275,28 @@ class DebateValidationTests(SimpleTestCase):
         self.assertTrue(debate_id)
         thread.assert_called_once()
         thread.return_value.start.assert_called_once()
+
+class ChatResponseLanguageTests(SimpleTestCase):
+    def test_english_request_overrides_indonesian_interface(self):
+        from .services import _chat_system_prompt, _resolve_chat_response_language
+
+        language = _resolve_chat_response_language("id", "Please answer fully in English.")
+        self.assertEqual(language, "en")
+        prompt = _chat_system_prompt(language)
+        self.assertIn("STRICT RESPONSE LANGUAGE", prompt)
+        self.assertIn("Table of Contents", prompt)
+        self.assertIn("Never use Indonesian labels", prompt)
+
+    def test_indonesian_request_overrides_english_interface(self):
+        from .services import _resolve_chat_response_language
+
+        self.assertEqual(
+            _resolve_chat_response_language("en", "Tolong jawab seluruhnya dalam bahasa Indonesia."),
+            "id",
+        )
+
+    def test_interface_language_is_used_when_no_explicit_language_is_requested(self):
+        from .services import _resolve_chat_response_language
+
+        self.assertEqual(_resolve_chat_response_language("en", "Explain this topic."), "en")
+        self.assertEqual(_resolve_chat_response_language("id", "Jelaskan topik ini."), "id")
