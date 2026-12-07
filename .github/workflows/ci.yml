@@ -49,9 +49,6 @@ jobs:
           bash -n sifo-system-stop.sh
           bash uninstall.sh --help
 
-      - name: Validate UI JavaScript and DOM/API contracts
-        run: python tests/check_ui_js.py
-
       - name: Compile Python sources
         run: python -m compileall -q .
 
@@ -66,6 +63,9 @@ jobs:
           DJANGO_SECRET_KEY: ci-only-not-for-production
           DJANGO_DEBUG: "1"
         run: python manage.py test brain_app --verbosity 2
+
+      - name: Validate UI JavaScript and DOM/API contracts
+        run: python tests/check_ui_js.py
 
       - name: Run Mesa Vulkan detector tests
         run: python -m unittest discover -s tests -p "test_*.py" -v
