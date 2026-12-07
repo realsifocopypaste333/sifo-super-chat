@@ -84,13 +84,75 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         paid_allowed = providers._models_allowed_for_tier("google", catalog, "paid")
         self.assertEqual(
             [x["id"] for x in paid_allowed],
-            ["gemini-3.8-flash", "gemini-3.1-pro-preview"],
+            ["gemini-3.8-flash", "gemini-3.1-pro-preview", "gemini-next-preview"],
         )
         annotated = providers._annotate_catalog_for_account("google", paid_allowed, "paid")
         self.assertTrue(all(x["account_cost_class"] == "paid" for x in annotated))
         tier, reason = providers._resolve_profile_account_tier("google", "auto", "AIza-test-key")
-        self.assertEqual(tier, "free")
-        self.assertIn("not exposed", reason)
+        self.assertEqual(tier, "unresolved")
+        self.assertIn("manual_confirmation_required", reason)
+        self.assertEqual(providers._models_allowed_for_tier("google", catalog, tier), [])
+
+    def test_gemini_auto_does_not_guess_project_billing_tier(self):
+        tier, reason = providers._resolve_profile_account_tier("google", "auto", "AIza-example")
+        self.assertEqual(tier, "unresolved")
+        self.assertIn("manual_confirmation_required", reason)
+        self.assertEqual(
+            providers._models_allowed_for_tier(
+                "google", [catalog_item("gemini-3.8-flash", "free")], tier
+            ),
+            [],
+        )
+
+    def test_google_free_profile_is_saved_disabled_until_billing_tier_is_selected(self):
+        model = "gemini-3.8-flash"
+        catalog = [catalog_item(model, "free")]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            created = providers.tambah_custom_profile(
+                "Gemini Project", "https://generativelanguage.googleapis.com/v1beta/openai",
+                "AIza-test-project-key", model, account_tier="auto",
+            )
+        profile = providers._read_custom_profiles()["profiles"][0]
+        self.assertEqual(created["verification_status"], "tier_unresolved")
+        self.assertEqual(profile["resolved_tier"], "unresolved")
+        self.assertEqual(profile["models"], [])
+        self.assertEqual(profile["allowed_model_catalog"], [])
+        self.assertEqual(profile["model"], model)
+
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(providers, "_probe_gemini_model_access", return_value=True) as probe:
+            checked = providers.set_custom_profile_tier(created["id"], "free")
+        probe.assert_called_once_with("AIza-test-project-key", model)
+        self.assertTrue(checked["valid"])
+        self.assertEqual(checked["resolved_tier"], "free")
+        self.assertEqual(checked["models"], [model])
+
+    def test_google_403_blocks_profile_catalog_even_when_listmodels_shows_the_model(self):
+        model = "gemini-3.8-flash"
+        catalog = [catalog_item(model, "free")]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            created = providers.tambah_custom_profile(
+                "Gemini Free Project", "https://generativelanguage.googleapis.com/v1beta/openai",
+                "AIza-free-project-key", model, account_tier="free",
+            )
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(
+                 providers, "_probe_gemini_model_access",
+                 side_effect=providers.AccountTierMismatch("Free Tier is unavailable for this project (HTTP 403)."),
+             ):
+            checked = providers.verifikasi_custom_profile(created["id"])
+        self.assertFalse(checked["valid"])
+        self.assertEqual(checked["verification_status"], "access_denied")
+        self.assertEqual(checked["models"], [])
+        listed = providers.daftar_custom_profiles()[0]
+        self.assertEqual(listed["verification_status"], "access_denied")
+
+    def test_gemini_probe_treats_rate_limit_as_uncertain_not_invalid_key(self):
+        response = Mock(status_code=429)
+        response.json.return_value = {"error": {"message": "quota exceeded"}}
+        with patch.object(providers.requests, "post", return_value=response):
+            with self.assertRaises(providers.ModelAccessUncertain):
+                providers._probe_gemini_model_access("AIza-example", "gemini-3.8-flash")
 
     def test_gemini_native_listmodels_classifies_only_officially_known_tier_models(self):
         response = Mock(status_code=200)
@@ -135,17 +197,20 @@ class CustomAIProfileManagerTests(SimpleTestCase):
     def test_groq_free_plan_catalogue_is_separate_from_developer_billing_tier(self):
         free_models = [
             catalog_item(model, "free")
-            for model in providers._GROQ_FREE_PLAN_MODEL_IDS
+            for model in providers._GROQ_FREE_PLAN_CHAT_MODEL_IDS
         ]
         new_paid = catalog_item("groq/new-developer-model", "unknown")
         free_ids = {x["id"] for x in providers._models_allowed_for_tier("groq", free_models + [new_paid], "free")}
         paid_ids = {x["id"] for x in providers._models_allowed_for_tier("groq", free_models + [new_paid], "paid")}
-        self.assertEqual(free_ids, providers._GROQ_FREE_PLAN_MODEL_IDS)
+        self.assertEqual(free_ids, providers._GROQ_FREE_PLAN_CHAT_MODEL_IDS)
         self.assertIn("groq/new-developer-model", paid_ids)
         self.assertEqual(
             providers._annotate_catalog_for_account("groq", free_models, "paid")[0]["account_cost_class"],
             "paid",
         )
+        tier, reason = providers._resolve_profile_account_tier("groq", "auto", "gsk-example")
+        self.assertEqual(tier, "unresolved")
+        self.assertIn("manual_confirmation_required", reason)
 
     def test_auto_tier_never_marks_unknown_custom_models_as_free(self):
         catalog = [catalog_item("custom/unknown-model", "unknown")]
