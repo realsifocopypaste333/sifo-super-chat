@@ -28,6 +28,14 @@ A Requesty API key does not encode a distinct "free key" or "premium key" tier. 
 
 Requesty and several unrelated services use keys beginning with `sk-`. SIFO does not guess Requesty from that prefix or from `/v1/models` alone, because Requesty's documented model-list endpoint can return public models when the request is unauthenticated. Select **Requesty** explicitly in the provider selector. During profile verification, SIFO performs one minimal completion against a zero-price Free model to confirm that the credential actually authenticates; a 401/403 is an authentication failure, while a 429 means the Free request quota prevented verification and is not misreported as a definitely invalid key.
 
+## Groq API key detection and plan-safe model selection
+
+Groq API keys use the gsk_ format shown in Groq's official security guidance. SIFO recognizes that prefix for automatic provider detection, then authenticates the exact key against Groq's documented GET https://api.groq.com/openai/v1/models endpoint using Authorization: Bearer. Chat requests use Groq's OpenAI-compatible base URL, https://api.groq.com/openai/v1, and the /chat/completions endpoint.
+
+The authenticated Models API verifies that the key can access the current model catalogue; it does not expose the organization billing plan or per-model prices. Therefore Auto must not claim that the key itself is a Free or Paid key. Auto filters selectable models to SIFO's maintained allowlist of chat models listed in Groq's official Free Plan Limits. The profile reports the billing tier as unconfirmed and displays the limitation. Verify the actual organization plan in Groq Console before assuming usage is free. Selecting Free or Paid explicitly remains a user confirmation; Paid selection can incur token charges.
+
+The catalogue refresh is read-only and does not send a billable test completion. An HTTP 401 means Groq rejected the key, 403 indicates access/permission restrictions, and 429 indicates a rate-limit condition rather than proof that the key is invalid. Groq's organization-level limits are visible in Console and can change independently of the key.
+
 ## Provider tier and model-price verification
 
 OpenRouter uses the same API key for both free and paid models. SIFO classifies model variants from the live `GET /api/v1/models` catalogue: only model IDs ending in `:free` (and the `openrouter/free` router) are treated as guaranteed free variants. A model with zero prompt and completion token prices but without the `:free` suffix is shown separately because OpenRouter documents that such a model can still require a funded account. Auto-connect chooses a guaranteed-free variant and never silently defaults to a billable model. The model catalogue is refreshed from OpenRouter when requested; it is not inferred from the key prefix.

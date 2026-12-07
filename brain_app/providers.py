@@ -264,6 +264,80 @@ def discover_custom_provider_models(base_url, api_key=""):
     return [item["id"].strip() for item in discover_custom_provider_model_records(base_url, api_key)]
 
 
+def _groq_model_records(base_url, api_key):
+    """Authenticate a Groq key through its documented, read-only Models API."""
+    base_url = _valid_custom_base_url(base_url)
+    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
+        raise ValueError("API key Groq tidak valid.")
+    key = api_key.strip()
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
+        raise ValueError("Format API key Groq tidak valid.")
+    try:
+        response = requests.get(
+            f"{base_url}/models",
+            headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+            timeout=(5, 15),
+        )
+    except requests.RequestException as exc:
+        raise ModelAccessUncertain(
+            f"Tidak dapat menghubungi Groq Models API ({exc.__class__.__name__})."
+        ) from exc
+
+    payload = {}
+    if response.status_code >= 400:
+        try:
+            body = response.json()
+            if isinstance(body, dict):
+                payload = body
+        except (ValueError, TypeError, AttributeError):
+            pass
+        error = payload.get("error") if isinstance(payload.get("error"), dict) else {}
+        detail = str(error.get("message") or "").strip()
+        if response.status_code == 401:
+            raise ValueError(
+                "Groq menolak API key (HTTP 401). Key tidak valid, dicabut, atau sudah kedaluwarsa."
+                + (f" Detail Groq: {detail[:500]}" if detail else "")
+            )
+        if response.status_code == 403:
+            raise RuntimeError(
+                "Groq menolak akses ke katalog model (HTTP 403). Periksa project, role organisasi, "
+                "dan izin API key." + (f" Detail Groq: {detail[:500]}" if detail else "")
+            )
+        if response.status_code == 429 or response.status_code >= 500:
+            raise ModelAccessUncertain(
+                f"Groq Models API sementara tidak tersedia (HTTP {response.status_code})."
+                + (f" Detail Groq: {detail[:500]}" if detail else "")
+            )
+        raise RuntimeError(
+            f"Groq Models API menolak permintaan (HTTP {response.status_code})."
+            + (f" Detail Groq: {detail[:500]}" if detail else "")
+        )
+
+    try:
+        payload = response.json()
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Groq Models API tidak mengembalikan JSON yang valid.") from exc
+    entries = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise RuntimeError("Groq Models API mengembalikan format tidak valid; data harus berupa array.")
+
+    records, seen = [], set()
+    for item in entries:
+        if not isinstance(item, dict) or item.get("active") is False:
+            continue
+        model_id = item.get("id")
+        if not isinstance(model_id, str):
+            continue
+        model_id = model_id.strip()
+        if not model_id or len(model_id) > 200 or model_id in seen:
+            continue
+        seen.add(model_id)
+        records.append(item)
+    if not records:
+        raise RuntimeError("API key Groq terhubung, tetapi tidak ada model aktif pada katalog /models.")
+    return records[:1000]
+
+
 
 def discover_openrouter_models(api_key=""):
     """Fetch the complete public OpenRouter catalogue and annotate free/paid pricing."""
@@ -765,8 +839,10 @@ def discover_profile_model_catalog(provider_id, base_url, api_key):
         return discover_requesty_model_catalog(api_key, base_url=base_url)
     if provider_id == "google":
         return _gemini_model_catalog(api_key)
-
-    records = discover_custom_provider_model_records(base_url, api_key)
+    if provider_id == "groq":
+        records = _groq_model_records(base_url, api_key)
+    else:
+        records = discover_custom_provider_model_records(base_url, api_key)
     catalog = []
     for item in records:
         model_id = item["id"].strip()
@@ -892,17 +968,18 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
             )
         return requested, "user_confirmed: Google project tier selected explicitly in SIFO."
     if provider_id == "groq":
-        # Groq billing tier belongs to the organization and is not exposed by an inference API key.
-        return "unresolved", (
-            "manual_confirmation_required: billing tier cannot be read from this inference API key. "
-            "Choose Free only when the Groq organization is actually Free; choose Paid only when billing is active."
+        # Groq's authenticated inference key does not reveal the organization billing
+        # plan. Auto therefore keeps only the official Free Plan model allowlist.
+        return "free_unconfirmed", (
+            "free_plan_model_filter: Auto enables only chat models listed in Groq's official Free Plan Limits. "
+            "The API key cannot reveal the organization billing plan; confirm Free/Paid in the Groq console."
         )
     return "free", "safe_default: only provider-confirmed Free models are enabled in Auto."
 
 
 def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
-    if provider_id == "google" and resolved_tier == "free_unconfirmed":
-        # Auto never enables unknown-priced or known-paid Gemini models.
+    if provider_id in {"google", "groq"} and resolved_tier == "free_unconfirmed":
+        # Auto never enables models outside the provider's official Free-eligible catalogue.
         return [item for item in catalog if item.get("tier_class") == "free"]
     if provider_id == "requesty":
         if resolved_tier == "free":
@@ -1109,12 +1186,14 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
                     "Pilih model dari daftar harga resmi setelah memeriksa billing project."
                 )
     if provider == "groq" and resolved_tier == "paid":
-        # Auto-select only when the live catalogue contains an explicit positive price.
-        premium = [item["id"] for item in allowed_catalog if item.get("tier_class") == "paid"]
-        model = next((candidate for candidate in premium if candidate not in _GROQ_FREE_PLAN_CHAT_MODEL_IDS), None)
+        # Groq /models returns active model IDs, not billing prices. Paid is an
+        # explicit user confirmation, so select a known chat model from that
+        # authenticated live catalogue and label its account cost as Paid.
+        model = next((candidate for candidate in preferred if candidate in models), None)
         if not model:
             raise RuntimeError(
-                "Groq Developer tier dipilih, tetapi tidak ada model di luar Free Plan yang dapat dipilih otomatis."
+                "API key Groq valid, tetapi tidak ada model chat default yang dikenal pada katalog /models. "
+                "Pilih model chat yang tersedia secara manual setelah memeriksa harga dan aksesnya."
             )
     if provider == "requesty":
         if resolved_tier in {"all", "free"}:
@@ -1471,7 +1550,12 @@ def _persist_verified_custom_profile(
                 "API key and Gemini model metadata verified read-only. Auto enables only models with official Free Tier pricing; "
                 "Google project billing tier is not exposed by the API key. Confirm the project is Free in AI Studio."
                 if provider_id == "google" and resolved_tier == "free_unconfirmed"
-                else f"API key, endpoint and model verified for {resolved_tier.upper()} tier."
+                else (
+                    "Groq API key authenticated through GET /models. Auto enables only models in Groq's official Free Plan Limits allowlist; "
+                    "the API key does not expose organization billing tier. Confirm the organization is on Free in the Groq console."
+                    if provider_id == "groq" and resolved_tier == "free_unconfirmed"
+                    else f"API key, endpoint and model verified for {resolved_tier.upper()} tier."
+                )
             )
         ),
         "verified_at": _utc_now_iso(),
@@ -1549,10 +1633,16 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
                     f"API key dan metadata model Gemini terverifikasi. Account tier {resolved_tier.upper()} "
                     "dipilih pengguna; status billing project tidak dibaca dari API key."
                 )
+            elif provider_id == "groq" and resolved_tier == "free_unconfirmed":
+                message = (
+                    "API key Groq dan katalog model aktif berhasil diverifikasi melalui GET /models. "
+                    "Auto hanya mengaktifkan model dalam daftar resmi Free Plan Limits. "
+                    "API key tidak mengungkap billing organisasi; pastikan plan organisasi benar-benar Free di Groq Console."
+                )
             elif provider_id == "groq":
                 message = (
-                    f"API key dan model terjangkau. Account tier {resolved_tier.upper()} dipilih pengguna; "
-                    "provider tidak mengungkap tier billing organization lewat API key."
+                    f"API key, endpoint, dan model Groq terverifikasi melalui GET /models. "
+                    f"Account tier {resolved_tier.upper()} dipilih pengguna; penggunaan model pada Developer tier dapat ditagih."
                 )
             else:
                 message = f"API key, endpoint, dan model terverifikasi untuk Account tier {resolved_tier.upper()}."
@@ -2112,7 +2202,7 @@ def daftar_provider():
         can_select = (
             key_available
             and status in selectable_statuses
-            and resolved_tier in {"free", "paid"}
+            and resolved_tier in {"free", "paid", "free_unconfirmed"}
             and bool(allowed_ids)
         )
         selectable_models = (

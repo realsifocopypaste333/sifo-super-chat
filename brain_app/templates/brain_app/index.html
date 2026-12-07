@@ -835,7 +835,7 @@ body{position:relative}
      <div class="field"><label for="manager-profile-label">Nama profil</label><input id="manager-profile-label" maxlength="60" placeholder="Contoh: OpenRouter pribadi"></div>
      <div class="field"><label for="manager-profile-url">Base URL API</label><input id="manager-profile-url" type="url" placeholder="https://api.example.com/v1"></div>
      <div class="field"><label for="manager-profile-model">Model ID utama</label><input id="manager-profile-model" maxlength="160" placeholder="provider/model-name"></div>
-     <div class="field"><label for="manager-profile-tier">Account tier / billing project</label><select class="select" id="manager-profile-tier"><option value="auto">Auto · Gemini/Groq perlu konfirmasi tier</option><option value="free">Free · hanya jika project/organization benar-benar Free</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
+     <div class="field"><label for="manager-profile-tier">Account tier / billing project</label><select class="select" id="manager-profile-tier"><option value="auto">Auto · hanya model eligible Free; tier billing tidak terbaca dari key</option><option value="free">Free · hanya jika project/organization benar-benar Free</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
      <div class="field"><label for="manager-profile-key">API key</label><input id="manager-profile-key" type="password" autocomplete="new-password" placeholder="Tempel API key di sini"></div>
      <div class="manager-security-note">🔒 API key tidak ditampilkan di daftar profil. File kredensial server memakai izin terbatas dan dikecualikan dari Git.</div>
      <button class="btn primary" id="manager-profile-add" type="button">＋ Simpan profil API</button>
@@ -857,8 +857,8 @@ body{position:relative}
  <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
  <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
  <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty AI Gateway · app.requesty.ai</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option></select></div>
- <div class="field"><label for="custom-provider-auto-tier">Account tier / tingkat billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · Gemini hanya model yang eligible Free Tier</option><option value="free">Free · project benar-benar pada Free Tier</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
- <div class="muted">OpenRouter memeriksa is_free_tier pada endpoint resmi /key. Requesty memakai katalog yang disetujui per API key dan harga per model. Google AI Studio mengenali key AQ. terbaru maupun AIza lama; Auto hanya mengaktifkan model dengan harga Free Tier resmi dan tidak mengirim generateContent untuk tes key. Namun API key Google tidak mengungkap billing project: pastikan status Free di AI Studio, karena project dengan billing aktif tetap dapat ditagih meskipun model tersedia pada Free Tier. Groq meminta konfirmasi tier organisasi.</div>
+ <div class="field"><label for="custom-provider-auto-tier">Account tier / tingkat billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · Gemini/Groq hanya model eligible Free Plan</option><option value="free">Free · project benar-benar pada Free Tier</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
+ <div class="muted">OpenRouter memeriksa is_free_tier pada endpoint resmi /key. Requesty memakai katalog yang disetujui per API key dan harga per model. Google AI Studio mengenali key AQ. terbaru maupun AIza lama; Auto hanya mengaktifkan model dengan harga Free Tier resmi dan tidak mengirim generateContent untuk tes key. Namun API key Google tidak mengungkap billing project: pastikan status Free di AI Studio. Groq mengenali key gsk_ dan memverifikasi akses melalui GET /models. Auto hanya mengaktifkan model dalam daftar resmi Free Plan Limits; API key tidak mengungkap billing organisasi, jadi periksa plan organisasi di Groq Console.</div>
  <div class="actions"><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan & aktifkan otomatis</button></div>
  <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
  <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
@@ -1657,13 +1657,16 @@ $('custom-provider-auto-connect').onclick=async()=>{
      ?(english?' · Gemini Free models only; project tier was confirmed as Free in SIFO.':' · Hanya model Gemini Free; tier project dikonfirmasi Free di SIFO.')
      :(english?' · Gemini Paid project selection confirmed; model usage may be billed.':' · Pilihan project Gemini Paid dikonfirmasi; penggunaan model dapat ditagih.'))
    :'';
+  const groqNote=d.provider==='groq'&&d.resolved_tier==='free_unconfirmed'
+   ?(english?' · Groq key authenticated via GET /models. Auto enabled only official Free Plan models; the API key cannot reveal organization billing, so verify the plan in Groq Console.':' · Key Groq terautentikasi melalui GET /models. Auto hanya mengaktifkan model Free Plan resmi; API key tidak mengungkap billing organisasi, jadi periksa plan di Groq Console.')
+   :'';
   const requestyNote=d.provider==='requesty'
    ?(english?' · Requesty key verified through its approved-model catalogue. All key-approved models are listed; Auto activates a Free model when available, with prices shown per model.':' · Key Requesty diverifikasi melalui katalog model yang disetujui. Semua model yang diizinkan untuk key ditampilkan; mode Auto mengaktifkan model Free bila tersedia, dengan harga per model.')
    :'';
   const priceNote=d.model_pricing?.tier_class
    ?(english?' · selected model pricing: '+d.model_pricing.tier_class:' · kategori harga model: '+d.model_pricing.tier_class)
    :'';
-  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+geminiNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
+  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+geminiNote+groqNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
   await loadModels();await loadCustomProvider();
   const profileChoice='custom_profile_'+d.profile_id+'::'+d.model;
   const modelChoice=$('model-select');if(modelChoice&&[...modelChoice.options].some(option=>option.value===profileChoice))modelChoice.value=profileChoice;
@@ -1719,9 +1722,11 @@ async function loadCustomProfiles(){
    const title=document.createElement('strong');title.textContent=profile.label+(profile.active?(english?' · ACTIVE':' · AKTIF'):'');
    const checkState=profile.verification_status||'unchecked';
    const tierNeedsUserConfirmation=['google','groq'].includes(profile.provider_id);
-   const checkLabel=checkState==='valid'?(tierNeedsUserConfirmation
-     ?(english?'✓ key/model checked · tier user-confirmed':'✓ key/model diuji · tier dikonfirmasi pengguna')
-     :(english?'✓ key, endpoint and model verified':'✓ key, endpoint, model valid')):
+   const checkLabel=checkState==='valid'?(profile.resolved_tier==='free_unconfirmed'
+     ?(english?'✓ key/model verified · Auto limited to Free-eligible models · billing unknown':'✓ key/model valid · Auto dibatasi model eligible Free · billing belum diketahui')
+     :tierNeedsUserConfirmation
+      ?(english?'✓ key/model checked · tier user-confirmed':'✓ key/model diuji · tier dikonfirmasi pengguna')
+      :(english?'✓ key, endpoint and model verified':'✓ key, endpoint, model valid')):
     checkState==='tier_unresolved'?(english?'⚠ choose Free or Paid; key cannot reveal billing tier':'⚠ pilih Free atau Paid; key tidak mengungkap billing tier'):
     checkState==='access_denied'?(english?'✕ project/org has no verified access to this model':'✕ project/organisasi tidak punya akses model terverifikasi'):
     checkState==='unverified'?(english?'? access check inconclusive; retry later':'? akses belum dapat dipastikan; coba lagi'):
@@ -1743,7 +1748,7 @@ async function loadCustomProfiles(){
    const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?(english?'Active':'Aktif'):(english?'Activate':'Aktifkan');activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent=english?'Delete':'Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
    const tierSelect=document.createElement('select');tierSelect.className='select custom-ai-tier-select';tierSelect.title=english?'Change this profile billing tier':'Ubah tier billing profil ini';
-   [['auto',english?'Auto (confirm for Gemini/Groq)':'Auto (konfirmasi Gemini/Groq)'],['free','Free'],['paid','Paid']].forEach(([value,label])=>tierSelect.add(new Option(label,value)));
+   [['auto',english?'Auto (Free-eligible models only)':'Auto (hanya model eligible Free)'],['free','Free'],['paid','Paid']].forEach(([value,label])=>tierSelect.add(new Option(label,value)));
    tierSelect.value=profile.account_tier||'auto';
    tierSelect.addEventListener('change',async()=>{
     const selected=tierSelect.value,providerId=profile.provider_id||'custom';
@@ -1965,6 +1970,7 @@ async function loadModels(){
     return english?'Price not supplied by Requesty · check Model Library':'Requesty tidak memberi harga · periksa Model Library';
    }
    if(provider==='groq'){
+    if(tier==='free_unconfirmed')return english?'Official Free Plan models only · organization billing not exposed by key':'Hanya model Free Plan resmi · billing organisasi tidak terbaca dari key';
     if(tier==='unresolved')return english?'Plan unconfirmed · choose Free or Paid':'Paket belum dikonfirmasi · pilih Free atau Paid';
     return tier==='free'
      ?(english?'Free plan · official rate limits':'Paket Free · mengikuti limit resmi')
@@ -2018,13 +2024,13 @@ async function loadModels(){
    const profileLabel=p.label||'Saved API profile';
    const tierLabel=p.provider_id==='requesty'
     ?(english?'MODEL-BASED BILLING':'BIAYA PER MODEL')
-    :p.provider_id==='google'&&p.resolved_tier==='free_unconfirmed'
-     ?(english?'FREE MODELS · BILLING UNKNOWN':'MODEL FREE · BILLING BELUM DIKETAHUI')
+    :['google','groq'].includes(p.provider_id)&&p.resolved_tier==='free_unconfirmed'
+     ?(english?'FREE-ELIGIBLE MODELS · BILLING UNKNOWN':'MODEL ELIGIBLE FREE · BILLING BELUM DIKETAHUI')
      :(p.resolved_tier||'unresolved').toUpperCase();
    const tierMode=p.provider_id==='requesty'
     ?(english?'Key-scoped catalogue': 'Katalog sesuai key')
-    :p.provider_id==='google'&&p.resolved_tier==='free_unconfirmed'
-     ?(english?'Project tier not exposed by key':'Tier project tidak dibaca dari key')
+    :['google','groq'].includes(p.provider_id)&&p.resolved_tier==='free_unconfirmed'
+     ?(english?'Billing tier not exposed by key':'Tier billing tidak terbaca dari key')
      :(p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'unknown').toUpperCase());
    const groupLabel=providerLabel+' · '+profileLabel+' · '+tierLabel+' ('+tierMode+') · '+verificationText(p);
    const heading=document.createElement('div');heading.className='custom-ai-model-group';heading.textContent=groupLabel;modelGrid.append(heading);
@@ -2093,8 +2099,8 @@ async function loadModels(){
    }else if(activeProfile){
     const tier=activeProfile.provider_id==='requesty'
      ?(english?'model-based pricing':'biaya per model')
-     :activeProfile.provider_id==='google'&&activeProfile.resolved_tier==='free_unconfirmed'
-      ?(english?'Free Tier model filter · billing unknown':'filter model Free Tier · billing belum diketahui')
+     :['google','groq'].includes(activeProfile.provider_id)&&activeProfile.resolved_tier==='free_unconfirmed'
+      ?(english?'Free-eligible model filter · billing unknown':'filter model eligible Free · billing belum diketahui')
       :(activeProfile.resolved_tier||'free').toUpperCase()+' tier';
     info.textContent='Aktif: '+(activeProfile.provider_label||'Custom Endpoint')+' · '+activeProfile.label+' / '+d.active.model+' · '+tier;
    }else{

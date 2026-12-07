@@ -224,6 +224,113 @@ class GeminiSavedProfileNativeRoutingTests(SimpleTestCase):
                 )
 
 
+class GroqAutomaticDetectionTests(SimpleTestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.path_patch = patch.object(
+            providers, "CUSTOM_PROFILES_PATH",
+            str(Path(self.tempdir.name) / "custom_ai_profiles.json"),
+        )
+        self.path_patch.start()
+        self.addCleanup(self.path_patch.stop)
+        self.addCleanup(self.tempdir.cleanup)
+
+    def test_gsk_api_key_is_detected_as_groq_with_official_openai_base_url(self):
+        provider, label, base_url = providers.detect_custom_provider("gsk_test-groq-key")
+        self.assertEqual(provider, "groq")
+        self.assertEqual(label, "Groq")
+        self.assertEqual(base_url, "https://api.groq.com/openai/v1")
+
+    def test_groq_models_catalogue_uses_authenticated_models_endpoint(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "object": "list",
+            "data": [
+                {"id": "openai/gpt-oss-120b", "active": True},
+                {"id": "openai/retired-model", "active": False},
+                {"id": "openai/gpt-oss-20b", "active": True},
+            ],
+        }
+        with patch.object(providers.requests, "get", return_value=response) as get:
+            records = providers._groq_model_records(
+                "https://api.groq.com/openai/v1", "gsk_test-groq-key"
+            )
+        get.assert_called_once_with(
+            "https://api.groq.com/openai/v1/models",
+            headers={
+                "Authorization": "Bearer gsk_test-groq-key",
+                "Accept": "application/json",
+            },
+            timeout=(5, 15),
+        )
+        self.assertEqual(
+            [item["id"] for item in records],
+            ["openai/gpt-oss-120b", "openai/gpt-oss-20b"],
+        )
+
+    def test_groq_auto_uses_only_official_free_plan_models_without_claiming_billing_tier(self):
+        catalog = [
+            catalog_item(model_id, "free")
+            for model_id in sorted(providers._GROQ_FREE_PLAN_CHAT_MODEL_IDS)
+        ] + [catalog_item("provider/new-developer-model", "unknown")]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(providers, "aktifkan_custom_profile") as activate, \
+             patch.object(providers, "simpan_konfig"):
+            result = providers.auto_configure_custom_provider(
+                "gsk_test-groq-key", account_tier="auto"
+            )
+
+        self.assertEqual(result["provider"], "groq")
+        self.assertEqual(result["resolved_tier"], "free_unconfirmed")
+        self.assertEqual(result["model"], "openai/gpt-oss-120b")
+        self.assertEqual(set(result["models"]), providers._GROQ_FREE_PLAN_CHAT_MODEL_IDS)
+        self.assertIn("official Free Plan Limits", result["tier_detection"])
+        self.assertTrue(result["active"])
+        activate.assert_called_once()
+
+        with patch.object(providers, "ollama_models", return_value=[]):
+            listing = providers.daftar_provider()
+        group = next(
+            item for item in listing
+            if item["id"] == "custom_profile_" + result["profile_id"]
+        )
+        self.assertEqual(group["resolved_tier"], "free_unconfirmed")
+        self.assertEqual(set(group["models"]), providers._GROQ_FREE_PLAN_CHAT_MODEL_IDS)
+        self.assertTrue(group["can_select"])
+
+        stored = providers._read_custom_profiles()["profiles"][0]
+        self.assertIn("billing tier", stored["verification_message"].lower())
+
+    def test_groq_auto_tier_filter_never_admits_unknown_models_as_free(self):
+        catalog = [
+            catalog_item("openai/gpt-oss-120b", "free"),
+            catalog_item("provider/unpriced-model", "unknown"),
+            catalog_item("provider/paid-model", "paid", "0.1", "0.2"),
+        ]
+        tier, message = providers._resolve_profile_account_tier(
+            "groq", "auto", "gsk_test-groq-key"
+        )
+        allowed = providers._models_allowed_for_tier("groq", catalog, tier)
+        self.assertEqual(tier, "free_unconfirmed")
+        self.assertIn("cannot reveal", message)
+        self.assertEqual([item["id"] for item in allowed], ["openai/gpt-oss-120b"])
+
+    def test_groq_paid_auto_uses_live_known_chat_model_when_org_tier_is_confirmed_paid(self):
+        catalog = [
+            catalog_item("openai/gpt-oss-120b", "free"),
+            catalog_item("provider/new-developer-model", "unknown"),
+        ]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(providers, "aktifkan_custom_profile"), \
+             patch.object(providers, "simpan_konfig"):
+            result = providers.auto_configure_custom_provider(
+                "gsk_test-groq-key", account_tier="paid"
+            )
+        self.assertEqual(result["resolved_tier"], "paid")
+        self.assertEqual(result["model"], "openai/gpt-oss-120b")
+        self.assertEqual(result["model_pricing"]["account_cost_class"], "paid")
+
+
 class CustomAIProfileManagerTests(SimpleTestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
