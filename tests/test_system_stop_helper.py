@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 class SystemStopHelperTests(unittest.TestCase):
-    def _run_helper(self, stuck_litellm=False):
+    def _run_helper(self, stuck_litellm=False, user_scope=False):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             fakebin = root / "bin"
@@ -65,6 +65,7 @@ esac
                 "FAKE_STATE": str(state),
                 "FAKE_LOG": str(log),
                 "FAKE_STUCK": "1" if stuck_litellm else "0",
+                "SUDO_USER": "sifo-test-user" if user_scope else "",
             })
             result = subprocess.run(
                 ["bash", str(ROOT / "sifo-system-stop.sh")],
@@ -85,6 +86,12 @@ esac
         self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
         self.assertEqual(remaining.strip(), "")
         self.assertIn("--signal=SIGKILL litellm.service", log)
+
+    def test_reports_incomplete_when_known_user_systemd_bus_is_unavailable(self):
+        result, remaining, log = self._run_helper(user_scope=True)
+        self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
+        self.assertIn("[USER MANAGER UNAVAILABLE]", result.stdout)
+        self.assertIn("system sifo-super-chat.service", log)
 
 
 if __name__ == "__main__":
