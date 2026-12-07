@@ -59,13 +59,13 @@ bash sifo-ecosystem.sh install litellm
 Menu `install-menu` menanyakan setiap komponen secara terpisah (`y/N`). Menjawab `y` hanya memasang komponen itu; menjawab `N` melewati komponen tersebut. Tidak perlu memasang WebUI untuk memperoleh Hermes Agent CLI.
 
 Komponen yang dikenali:
-- **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Perintah `sifo-ecosystem auto` memakai Ollama yang sudah ada tanpa reinstall. Installer utama memasang runtime Vulkan jika belum ada dan menerapkan drop-in SIFO yang mengaktifkan Vulkan serta iGPU, menghapus override library CPU/vendor yang diwariskan, dan membiarkan semua adapter Vulkan terlihat; model dan data pengguna dipertahankan.
+- **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Perintah `sifo-ecosystem auto` memakai Ollama yang sudah ada tanpa reinstall. Jika runtime belum ada, installer menawarkan pemasangan runtime Vulkan. Drop-in SIFO mengaktifkan Vulkan serta iGPU, menghapus override library CPU/vendor yang diwariskan, dan membiarkan semua adapter Vulkan terlihat; model dan data pengguna dipertahankan.
 - **LiteLLM**: memakai `litellm.service` user atau `sifo-litellm.service` system yang sudah ada. Jika keduanya tidak ada, `install litellm` dapat memasang paket ke `venv` SIFO dan membuat user unit dengan `deploy/litellm_config.yaml` yang sudah ada (tanpa menimpa config).
 - **Hermes Agent CLI**: komponen mandiri dari installer resmi Nous Research: `https://hermes-agent.nousresearch.com/install.sh`. Perintah `install agent` memasang CLI saja; jika sudah terpasang, tidak diinstal ulang.
 - **Hermes Agent Gateway**: komponen terpisah dari CLI. Memakai `hermes-gateway.service` user/system jika tersedia; `install gateway` memasang service resmi melalui `hermes gateway install` setelah CLI tersedia.
 - **Hermes WebUI**: komponen terpisah dari CLI dan Gateway, upstream [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui), memakai `ctl.sh` upstream dan state Hermes pengguna. WebUI memiliki manajemen sesi/chat termasuk hapus sesi.
 - **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia.
-- **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `0.0.0.0:49374` agar dapat diakses dari LAN. Autentikasi password bawaan OpenCode tetap aktif; gunakan firewall/VPN dan jangan ekspos ke internet atau Wi-Fi tidak tepercaya. Port yang sedang dipakai proses lain tidak akan diganggu.
+- **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang dan bind ke `0.0.0.0:49374` agar dapat diakses dari LAN. SIFO menyimpan output server di `~/.local/state/sifo/opencode-web.log` dengan permission `0600`; verifikasi mekanisme autentikasi yang digunakan versi CLI terpasang dari log tersebut sebelum membuka akses jaringan. Batasi dengan firewall/VPN dan jangan ekspos ke internet atau Wi-Fi tidak tepercaya. Port yang sedang dipakai proses lain tidak akan diganggu.
 - **Hermes Webapp asli**: Webapp bawaan Hermes terpisah dari WebUI modifan dan menggunakan loopback `127.0.0.1:8000`. Jalankan `sifo-ecosystem native-webui-open` untuk handoff sesi browser satu kali, atau `sifo-ecosystem native-webui-diagnose` untuk diagnosis. Token sesi yang sudah ada dipertahankan.
 
 LAN Bridge yang tidak memiliki unit lokal tidak dibuat otomatis karena akan mengekspos Hermes WebUI ke jaringan dan membutuhkan konfigurasi keamanan jaringan. Manager menampilkan kondisi tersebut dan tidak membuat bridge terbuka tanpa autentikasi. Mode `auto` mendeteksi komponen existing, lalu menawarkan Hermes Agent CLI, WebUI, Gateway, OpenCode, dan LiteLLM satu per satu. Setiap pilihan dapat diterima atau dilewati tanpa menghentikan pilihan komponen berikutnya. `start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
@@ -515,7 +515,7 @@ Semua yang dipelajari di-commit ke **repositori Git** (`vaults/`) dan diindeks d
 | 📁 Berkas | Pilih berkas untuk unggah, pratinjau teks dan unduh; default hingga 200 MB, commit Git otomatis |
 | 🗺️ Mind Map | Data konsep dan relasi pengetahuan; halaman saat ini menampilkan daftar konsep dan jumlah relasi (graf spasial interaktif masih direncanakan) |
 | 🎨 UI | Workspace sidebar responsif, **tema gelap/terang**, warna aksen, kepadatan, tata letak sidebar, dan pengurangan animasi; teks UI terutama berbahasa Indonesia |
-| ⚙️ Operasional | Installer satu perintah untuk semua distro utama, layanan systemd, override Ollama untuk mesin iGPU RAM kecil |
+| ⚙️ Operasional | Installer APT untuk Debian/Ubuntu, layanan systemd, dan konfigurasi Vulkan/iGPU yang diwajibkan |
 
 ## 3. Arsitektur
 
