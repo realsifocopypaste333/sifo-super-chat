@@ -702,10 +702,17 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
     message = ""
     models = []
     status = "invalid"
+    model_pricing = None
     try:
         if not api_key:
             raise RuntimeError("API key pada profil ini kosong.")
-        models = discover_custom_provider_models(base_url, api_key)
+        provider_id, _ = _custom_provider_identity(base_url)
+        if provider_id == "openrouter":
+            catalogue = discover_openrouter_models(api_key)
+            models = [item["id"] for item in catalogue]
+            model_pricing = next((item for item in catalogue if item["id"] == selected_model), None)
+        else:
+            models = discover_custom_provider_models(base_url, api_key)
         if not selected_model:
             raise RuntimeError("Profil belum memiliki Model ID.")
         if selected_model not in models:
@@ -715,7 +722,19 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
             )
         else:
             status = "valid"
-            message = "API key, Base URL, dan Model ID terverifikasi."
+            if provider_id == "openrouter":
+                category = (model_pricing or {}).get("price_class", "unknown")
+                message = (
+                    "API key and model verified. OpenRouter account keys can use both free and paid models; "
+                    f"selected model pricing class: {category}."
+                )
+            elif provider_id == "google":
+                message = (
+                    "API key, Base URL, and model endpoint verified. Google Gemini does not expose the "
+                    "project billing tier through the API key or model-list response; account tier remains unknown."
+                )
+            else:
+                message = "API key, Base URL, dan Model ID terverifikasi."
     except (ValueError, RuntimeError) as exc:
         message = str(exc)[:300]
     except Exception as exc:
@@ -732,7 +751,16 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
         profile["model"] = selected_model
     _write_custom_profiles(data)
     result = _safe_profile_summary(profile)
-    result.update({"valid": status == "valid", "models": models, "message": message})
+    result.update({
+        "valid": status == "valid",
+        "models": models,
+        "message": message,
+        "model_pricing": (
+            {key: model_pricing.get(key) for key in ("price_class", "free", "zero_price", "prompt_price", "completion_price")}
+            if isinstance(model_pricing, dict) else None
+        ),
+        "account_tier": "unknown" if _custom_provider_identity(base_url)[0] == "google" else None,
+    })
     if raise_on_error and status != "valid":
         raise RuntimeError(message or "Profil Custom AI tidak lolos pemeriksaan.")
     return result
