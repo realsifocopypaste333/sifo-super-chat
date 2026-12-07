@@ -933,11 +933,33 @@ function App(){
       #page-chat .msg-row.ai .article-body{width:100%!important;max-width:none!important}
       #page-chat .msg-row.ai .article-body p{width:100%!important;max-width:none!important}
       #page-chat .msg-row.ai .article-body table{width:100%!important;max-width:100%!important}
-      #page-chat .msg-row.user{width:auto!important;max-width:min(31.5%,630px)!important}
-      @media(max-width:720px){#page-chat .msg-row.user{max-width:61.6%!important}}
-      #page-chat .msg-row.ai .bubble{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
-      #page-chat .msg-row.user{width:auto!important;max-width:min(31.5%,630px)!important}
-      #page-chat .msg-row.user .bubble{max-width:100%!important;box-sizing:border-box!important}
+      /* Keep both speaker bubbles full-width in the live React workspace. */
+      #page-chat .msg-row.ai,
+      #page-chat .msg-row.user{display:flex!important;width:100%!important;max-width:100%!important;min-width:0!important;align-self:stretch!important;align-items:stretch!important}
+      #page-chat .msg-row.ai .bubble,
+      #page-chat .msg-row.user .bubble{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+      /* Shrink the TTS and Copy/Retry rails uniformly for AI and user messages. */
+      #page-chat .msg-row .bubble-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;width:fit-content!important;max-width:70%!important;min-height:0!important;gap:4px!important;margin:7px 0 0!important;padding:4px 6px!important;border-radius:8px!important;box-sizing:border-box!important}
+      #page-chat .msg-row .bubble-action-group{display:flex!important;align-items:center!important;gap:4px!important;min-width:0!important}
+      #page-chat .msg-row .bubble-tts-actions{flex:0 0 auto!important;margin:0!important}
+      #page-chat .msg-row .bubble-tts-actions::before{content:"TTS";display:inline-flex;align-items:center;margin-right:2px;color:var(--muted);font-size:8px;font-weight:800;letter-spacing:.07em}
+      #page-chat .msg-row .bubble-utility-actions{flex:0 0 auto!important;justify-content:flex-start!important;margin:0!important;padding-left:5px!important;border-left:1px solid var(--line)}
+      #page-chat .msg-row .bubble-actions button{display:grid!important;place-items:center!important;min-width:22px!important;width:auto!important;height:20px!important;padding:0 6px!important;border-radius:6px!important;font-size:8px!important;line-height:1!important}
+      #page-chat .msg-row .bubble-tts-actions button{min-width:21px!important;width:21px!important;height:20px!important;padding:0!important}
+      #page-chat .msg-row .bubble-utility-actions button{min-width:25px!important;height:20px!important;padding:0 6px!important}
+      @media(max-width:720px){
+        #page-chat .msg-row .bubble-actions{max-width:85%!important;gap:3px!important;padding:4px 5px!important}
+        #page-chat .msg-row .bubble-action-group{gap:3px!important}
+        #page-chat .msg-row .bubble-tts-actions::before{font-size:7px;margin-right:1px}
+        #page-chat .msg-row .bubble-utility-actions{padding-left:4px!important}
+        #page-chat .msg-row .bubble-actions button{min-width:21px!important;height:19px!important;padding:0 5px!important;font-size:8px!important}
+        #page-chat .msg-row .bubble-tts-actions button{min-width:20px!important;width:20px!important;height:19px!important;padding:0!important}
+        #page-chat .msg-row .bubble-utility-actions button{min-width:24px!important;height:19px!important;padding:0 5px!important}
+      }
+      @media(max-width:380px){
+        #page-chat .msg-row .bubble-actions{max-width:100%!important}
+        #page-chat .msg-row .bubble-tts-actions::before{content:"♫"}
+      }
       .global-appearance-section .palette-section{margin:0 0 12px!important;padding:10px!important;background:rgba(5,14,28,.42)!important}
       .global-appearance-section .palette-section h3{margin-bottom:9px!important}
       @media(max-width:680px){
