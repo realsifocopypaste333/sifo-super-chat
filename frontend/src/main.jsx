@@ -143,6 +143,37 @@ I18N_PAIRS.push(
   ["Kesimpulan akan disusun setelah analisis dan voting.","The conclusion will be prepared after analysis and voting."]
 );
 
+I18N_PAIRS.push(
+  ["Ganti tema","Change theme"],
+  ["Navigasi utama","Main navigation"],
+  ["Ubah lebar menu kiri","Resize the left menu"],
+  ["Gulir panel Token Compressor","Scroll the Token Compressor panel"],
+  ["Gulir ke atas","Scroll up"],
+  ["Gulir ke bawah","Scroll down"],
+  ["Tempel API key di sini","Paste the API key here"],
+  ["Tempel API key; kosongkan untuk mempertahankan key tersimpan","Paste the API key; leave blank to keep the saved key"],
+  ["Sembunyikan menu kanan","Hide the right menu"],
+  ["Mesin compressor","Compressor engine"],
+  ["Konteks sebelum → sesudah","Context before → after"],
+  ["Ringkasan tersimpan","Saved summary"],
+  ["Arsip percakapan","Conversation archive"],
+  ["Total sesi","Total sessions"],
+  ["↻ Muat ulang","↻ Refresh"],
+  ["↻ Muat model","↻ Load models"],
+  ["Muat contoh","Load sample"],
+  ["↻ Perbarui status","↻ Refresh status"],
+  ["▶ Buat & putar suara","▶ Generate & play voice"],
+  ["Cari dan unduh suara resmi Piper dari katalog multibahasa. File ONNX dan metadata JSON dipasang otomatis; kamu tidak perlu menyalin file manual.","Search and download official Piper voices from the multilingual catalog. ONNX files and JSON metadata are installed automatically; no manual file copying is required."],
+  ["↻ Muat katalog","↻ Load catalog"],
+  ["Muat ulang","Reload"],
+  ["Total profil","Total profiles"],
+  ["Profil aktif","Active profile"],
+  ["Buat profil baru tanpa menimpa profil lain","Create a new profile without overwriting another profile"],
+  ["Buat profil baru","Create a new profile"],
+  ["Lebar","Width"],
+  ["⚙ Tampilkan menu kanan","⚙ Show the right menu"]
+);
+
 const I18N_MIXED_PAIRS = [
   ["Contoh / Example: qwen3:4b","Contoh: qwen3:4b","Example: qwen3:4b"],
   ["Nama, keluarga, kegunaan / Name, family, use case","Nama, keluarga, dan kegunaan","Name, family, and use case"],
@@ -239,8 +270,12 @@ const I18N_MIXED_PAIRS = [
   ["GLOBAL TYPOGRAPHY / TIPOGRAFI GLOBAL","TIPOGRAFI GLOBAL","GLOBAL TYPOGRAPHY"],
   ["Italic / Miring","Miring","Italic"],
   ["SIFO full feature workspace","Ruang kerja lengkap SIFO","SIFO full-feature workspace"]
+,
+  ["Model compressor","Kompresor model","Compressor model"],
+  ["Ollama Model Center","Pusat Model Ollama","Ollama Model Center"],
+  ["AI Provider","Penyedia AI","AI Provider"]
 ];
-const I18N_INDONESIAN_MARKERS = /\b(?:dan|dari|di|ke|untuk|dengan|pilih|cari|muat|semua|kategori|umum|penalaran|pemrograman|terpasang|layanan|menunggu|menghubungkan|siap|nama|simpan|suara|contoh|riwayat|kelola|tampilan|buka|tutup|unduh|terlebih|dahulu|hanya|tidak|bisa|gunakan|akan|sudah|belum|pilihan|masukkan|pengaturan|bahasa|ketebalan|jarak|huruf|tinggi|baris|ukuran|dapat|setelah|memerlukan|perlu|harap|aktifkan|termasuk|berkas|folder|kunci|disimpan|dipasang|mengubah|membuka|menutup|bukan|terpisah|jangan|wajib|diizinkan|pribadi|teks|ringkasan|arsip|percakapan|dibacakan|berjalan|menjadi|ditampilkan|berfungsi|memilih|masuk|keluar|aktif|berhasil|gagal|anda|adalah|setiap|bagi|oleh|pada|saat|tanpa|lebih|kecil|besar|berikut|terkait|sebuah|suatu|hasil|perintah|batas|waktu|mulai|hentikan|lanjutkan|jeda|atur|ganti|ubah|perbarui|hapus|lihat|baca|tulis|kustom|khusus|layar|lebar|warna|gelap|terang|nyaman|ringkas|otomatis|manual|judul|mode|gaya|tombol|panel|kolom|menu|halaman|aplikasi|ruang|kerja|mesin|inti|status|selesai|misi|peserta|bekerja|terbaik|sementara|setuju|revisi|ditolak|agar|supaya|jika|ketika|sebelum|hingga|sampai|masing|harus|boleh|mungkin|atau|yang|ini|itu|tersebut|kamu|kami|milik|paling|banyak|beberapa|disediakan|tersedia|dijalankan|dipilih|dipakai|diatur|menggunakan|berisi|dibuat|terbuka|tertutup|berbeda|berikutnya|pertama|utama|lokal|global|seluruh|tertentu|sendiri|bersama|pengguna|data|sistem|akun|profil|satu|dua|delapan|putaran|layak|masih|tetap|muncul|menampilkan|menyembunyikan|mengganti|menambahkan|menyimpan|menghapus|mengaktifkan|menonaktifkan)\b/i;
+const I18N_INDONESIAN_MARKERS = /\b(?:dan|dari|di|ke|untuk|dengan|pilih|cari|muat|semua|kategori|umum|penalaran|pemrograman|terpasang|layanan|menunggu|menghubungkan|siap|nama|simpan|suara|contoh|riwayat|kelola|tampilan|buka|tutup|unduh|terlebih|dahulu|hanya|tidak|bisa|gunakan|akan|sudah|belum|pilihan|masukkan|pengaturan|bahasa|ketebalan|jarak|huruf|tinggi|baris|ukuran|dapat|setelah|memerlukan|perlu|harap|aktifkan|termasuk|berkas|folder|kunci|disimpan|dipasang|mengubah|membuka|menutup|bukan|terpisah|jangan|wajib|diizinkan|pribadi|teks|ringkasan|arsip|percakapan|dibacakan|berjalan|menjadi|ditampilkan|berfungsi|memilih|masuk|keluar|aktif|berhasil|gagal|anda|adalah|setiap|bagi|oleh|pada|saat|tanpa|lebih|kecil|besar|berikut|terkait|sebuah|suatu|hasil|perintah|batas|waktu|mulai|hentikan|lanjutkan|jeda|atur|ganti|ubah|perbarui|hapus|lihat|baca|tulis|kustom|khusus|layar|lebar|warna|gelap|terang|nyaman|ringkas|otomatis|manual|judul|mode|gaya|tombol|panel|kolom|menu|halaman|aplikasi|ruang|kerja|mesin|inti|status|selesai|misi|peserta|bekerja|terbaik|sementara|setuju|revisi|ditolak|agar|supaya|jika|ketika|sebelum|hingga|sampai|masing|harus|boleh|mungkin|atau|yang|ini|itu|tersebut|kamu|kami|milik|paling|banyak|beberapa|disediakan|tersedia|dijalankan|dipilih|dipakai|diatur|menggunakan|berisi|dibuat|terbuka|tertutup|berbeda|berikutnya|pertama|utama|lokal|global|seluruh|tertentu|sendiri|bersama|pengguna|data|sistem|akun|profil|satu|dua|delapan|putaran|layak|masih|tetap|muncul|menampilkan|menyembunyikan|mengganti|menambahkan|menyimpan|menghapus|mengaktifkan|menonaktifkan|kecerdasan|kolaboratif|kendali|pusat|perangkat|agen|analis|akar|masalah|perencana|implementasi|insinyur|bukti|verifikasi|spesialis|kinerja|optimasi|arsitek|pengkritik|independen|peninjau|jaminan|kualitas|tersimpan|penerapan|pemasangan)\b/i;
 function buildI18nMaps(){
  const idToEn=new Map(),enToId=new Map();
  for(const [first,second] of I18N_PAIRS){
@@ -253,7 +288,6 @@ function buildI18nMaps(){
  return {idToEn,enToId};
 }
 const {idToEn:I18N_ID_TO_EN,enToId:I18N_EN_TO_ID}=buildI18nMaps();
-const I18N_EN_TO_ID=new Map(I18N_PAIRS.map(([id,en])=>[en,id]));
 function translateDocument(doc,language){
  if(!doc?.documentElement)return;
  doc.documentElement.lang=language==="en"?"en":"id";

@@ -158,6 +158,13 @@ font_contract = [
     'I18N_MIXED_PAIRS',
     'I18N_INDONESIAN_MARKERS',
     'buildI18nMaps',
+    'const {idToEn:I18N_ID_TO_EN,enToId:I18N_EN_TO_ID}=buildI18nMaps();',
+    'const I18N_EN_TO_ID=new Map',
+    'Ganti tema',
+    'Navigasi utama',
+    'Tempel API key di sini',
+    'Ollama Model Center',
+    'Model compressor',
     '__sifoLastSeen',
     'translateAttribute',
     'Model compressor',
@@ -184,6 +191,8 @@ font_contract = [
     'ttsLetterSpacing',
     'ttsLineHeight',
 ]
+if main_js.count("const I18N_EN_TO_ID") != 1:
+    raise SystemExit("Expected exactly one English-to-Indonesian translation map declaration")
 missing_fonts = [item for item in font_contract if item not in main_js]
 if missing_fonts:
     raise SystemExit("Global font UI contract missing: " + ", ".join(missing_fonts))
