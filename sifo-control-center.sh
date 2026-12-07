@@ -107,46 +107,48 @@ else
   start_sys_optional "sifo-litellm.service" "Start SIFO LiteLLM Proxy"
 fi
 if [ "$CORE_PROFILE" -eq 1 ]; then
-  printf " 🛡️ Profil SIFO-only aktif — Hermes Gateway tidak dinyalakan\\n"
+  printf " 🛡️ Profil SIFO-only aktif — Hermes Gateway tidak dinyalakan\n"
 elif usr_exists "$HM-gateway.service"; then
   start_usr_optional "$HM-gateway.service" "Start Hermes Gateway"
 elif sys_exists "$HM-gateway.service"; then
   start_sys_optional "$HM-gateway.service" "Start Hermes Gateway"
 else
-  printf " 💤 Hermes Gateway tidak ditemukan — dilewati\\n"
+  printf " 💤 Hermes Gateway tidak ditemukan — dilewati\n"
 fi
 
 # The modified nesquena WebUI is separate from the original Hermes Webapp.
 # Use the scope-aware manager; when there is no unit it runs ctl.sh as RUN_USER.
 if [ "$CORE_PROFILE" -eq 1 ]; then
-  printf " 🛡️ Profil SIFO-only aktif — WebUI modifan tidak dinyalakan\\n"
+  printf " 🛡️ Profil SIFO-only aktif — WebUI modifan tidak dinyalakan\n"
 elif [ -x /usr/local/bin/sifo-ecosystem ]; then
   /usr/local/bin/sifo-ecosystem webui-restart || true
 elif [ -x "$SCRIPT_DIR/sifo-ecosystem.sh" ]; then
   bash "$SCRIPT_DIR/sifo-ecosystem.sh" webui-restart || true
 else
-  printf " ❌ sifo-ecosystem manager tidak ditemukan; WebUI tidak diubah.\\n"
+  printf " ❌ sifo-ecosystem manager tidak ditemukan; WebUI tidak diubah.\n"
 
 fi
 
 # Start the LAN Bridge only after the modified WebUI /health endpoint answers.
 WEBUI_READY=0
-for _ in $(seq 1 40); do
-  if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8787/health 2>/dev/null; then
-    WEBUI_READY=1
-    break
-  fi
-  sleep 0.5
-done
+if [ "$CORE_PROFILE" -eq 0 ]; then
+  for _ in $(seq 1 40); do
+    if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8787/health 2>/dev/null; then
+      WEBUI_READY=1
+      break
+    fi
+    sleep 0.5
+  done
+fi
 if [ "$CORE_PROFILE" -eq 1 ]; then
-  printf " 🛡️ Profil SIFO-only aktif — LAN Bridge tidak diubah oleh Control Center\\n"
+  printf " 🛡️ Profil SIFO-only aktif — LAN Bridge tidak diubah oleh Control Center\n"
 elif [ "$WEBUI_READY" -eq 1 ]; then
-  printf " ✅ WebUI sehat; status socat Bridge sudah ditangani manager SIFO.\\n"
+  printf " ✅ WebUI sehat; status socat Bridge sudah ditangani manager SIFO.\n"
 else
   if sys_exists "$HM-lan-bridge.service" && sysctl is-active --quiet "$HM-lan-bridge.service" 2>/dev/null; then
     step "⏸️" "Stop Bridge because modified WebUI is offline" r sysctl stop "$HM-lan-bridge.service"
   fi
-  printf " 💤 SIFO WebUI modifan belum sehat di 127.0.0.1:8787; Bridge 8888 tidak dijalankan.\\n"
+  printf " 💤 SIFO WebUI modifan belum sehat di 127.0.0.1:8787; Bridge 8888 tidak dijalankan.\n"
 
 fi
 
