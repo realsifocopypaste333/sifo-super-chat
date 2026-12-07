@@ -116,6 +116,20 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('stop_all_services()', control_center)
         self.assertIn('stop-all|--stop-all)', control_center)
 
+    def test_native_hermes_webapp_forces_loopback_clears_public_url_and_restarts_gateway(self):
+        ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
+        self.assertIn('hermes config set webapp.host 127.0.0.1', ecosystem)
+        self.assertIn('hermes config set webapp.port 8000', ecosystem)
+        self.assertIn('hermes config unset webapp.public_url', ecosystem)
+        self.assertIn('SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1', ecosystem)
+        self.assertIn('user_systemctl restart hermes-gateway.service', ecosystem)
+        self.assertIn('systemctl_root restart hermes-gateway.service', ecosystem)
+        self.assertIn("hermes gateway restart", ecosystem)
+        self.assertIn("hermes webapp --status", ecosystem)
+        self.assertIn("hermes webapp' ", ecosystem)
+        self.assertIn("session-token", ecosystem)
+        self.assertIn("Never\n  # regenerate", ecosystem)
+
     def test_installer_opens_only_the_primary_sifo_web_ui_on_a_desktop(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("open_primary_sifo_web_ui()", source)

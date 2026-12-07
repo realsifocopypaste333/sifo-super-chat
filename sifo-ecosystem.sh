@@ -967,30 +967,46 @@ native_webui_prepare_local() {
     if run_as_user test -f "$HERMES_HOME/.env"; then run_as_user chmod 600 "$HERMES_HOME/.env"; fi
   fi
 
-  # 8000 is the private native Webapp, not the modified WebUI or the LAN Bridge.
-  # Hermes requires a one-use local handoff; a fresh tab must be opened through
-  # 'hermes webapp'. Binding loopback disables the remote sign-in gate.
-  if ! run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
+  # Port 8000 is the private gateway Webapp. The auth gate is enabled if either
+  # the listener is non-loopback OR webapp.public_url is set. Clear both causes.
+  # Hermes reads Webapp settings only when the gateway starts, so restart the
+  # exact existing Gateway unit after a config change before minting a browser link.
+  local configure_result=""
+  if ! configure_result="$(run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
     set -Eeuo pipefail
+    changed=0
+
     current="$(hermes config get webapp.enabled --raw 2>/dev/null || true)"
-    [[ "$current" == "true" ]] || hermes config set webapp.enabled true
+    if [[ "$current" != "true" ]]; then
+      hermes config set webapp.enabled true
+      changed=1
+    fi
 
     current="$(hermes config get webapp.host --raw 2>/dev/null || true)"
-    [[ "$current" == "127.0.0.1" ]] || hermes config set webapp.host 127.0.0.1
+    if [[ "$current" != "127.0.0.1" ]]; then
+      hermes config set webapp.host 127.0.0.1
+      changed=1
+    fi
 
     current="$(hermes config get webapp.port --raw 2>/dev/null || true)"
-    [[ "$current" == "8000" ]] || hermes config set webapp.port 8000
+    if [[ "$current" != "8000" ]]; then
+      hermes config set webapp.port 8000
+      changed=1
+    fi
 
     public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
     if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
       hermes config unset webapp.public_url
+      changed=1
     fi
 
     mkdir -p "$HERMES_HOME/webapp"
-  '; then
+    printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=%s\\n" "$changed"
+  ')"; then
     say "GAGAL: pengaturan Webapp loopback gagal ditulis ke $HERMES_HOME/config.yaml."
     return 1
   fi
+  printf '%s\\n' "$configure_result" | sed '/^SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=/d'
 
   # Repair only the Webapp session directory and token permissions. Never
   # regenerate, delete, print, or rotate the existing session-token.
@@ -1007,9 +1023,33 @@ native_webui_prepare_local() {
       run_as_user chmod 600 "$HERMES_HOME/webapp/session-token" || return 1
     fi
   fi
-  say "OK: Webapp lokal 127.0.0.1:8000 siap; sesi tersimpan tidak dihapus."
-}
 
+  if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]]; then
+    if has_user_unit hermes-gateway.service; then
+      user_systemctl restart hermes-gateway.service || {
+        say "GAGAL: Hermes Gateway user service tidak bisa direstart untuk menerapkan mode lokal."
+        return 1
+      }
+    elif has_sys_unit hermes-gateway.service; then
+      systemctl_root restart hermes-gateway.service || {
+        say "GAGAL: Hermes Gateway system service tidak bisa direstart untuk menerapkan mode lokal."
+        return 1
+      }
+    else
+      run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway restart' || {
+        say "GAGAL: Hermes Gateway tidak bisa direstart untuk menerapkan mode lokal."
+        return 1
+      }
+    fi
+  fi
+
+  say "OK: konfigurasi Hermes Webapp lokal ditetapkan ke 127.0.0.1:8000; public_url dihapus."
+  say "Memeriksa status Webapp dari Gateway yang sedang berjalan:"
+  run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --status' || {
+    say "GAGAL: Gateway belum mengonfirmasi Webapp siap. Periksa status/log Gateway; tidak mengubah kredensial."
+    return 1
+  }
+}
 cmd_native_webui_diagnose() {
   say "=== HERMES BAWAAN :8000 (RINGKAS) ==="
 
