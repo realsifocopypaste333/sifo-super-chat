@@ -303,6 +303,7 @@ def detect_custom_provider(api_key, provider_hint=""):
     # intentionally not mislabeled as compatible; they need dedicated adapters.
     presets = {
         "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1"),
+        "requesty": ("Requesty", "https://router.requesty.ai/v1"),
         "google": ("Google AI Studio / Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
         "openai": ("OpenAI API", "https://api.openai.com/v1"),
         "deepseek": ("DeepSeek", "https://api.deepseek.com/v1"),
@@ -367,6 +368,8 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
     models = discover_custom_provider_models(base_url, api_key)
     preferred = {
         "openrouter": ("openai/gpt-4o-mini", "google/gemini-2.5-flash"),
+        # Requesty is an OpenAI-compatible router; keep its live catalog IDs intact.
+        "requesty": (),
         "google": ("gemini-2.5-flash", "gemini-2.0-flash"),
         "openai": ("gpt-4o-mini", "gpt-4.1-mini"),
         "deepseek": ("deepseek-chat", "deepseek-reasoner"),
@@ -820,12 +823,12 @@ def discover_provider_models(provider):
 
 
 def daftar_provider():
-    """Fast model menu: local Ollama, configured LiteLLM aliases, and one custom endpoint.
+    """Return local aliases and separately grouped saved OpenAI-compatible profiles.
 
-    Never probe remote vendor APIs while rendering the chat model selector. The
-    menu must stay usable when the internet or a third-party API is unavailable.
+    Do not probe remote endpoints while rendering the selector. Each custom
+    profile is a separate group so a model ID can never be paired with another
+    profile's Base URL or API key by the UI.
     """
-    custom = status_custom_provider()
     providers = [
         {
             "id": "ollama", "label": PROVIDERS["ollama"]["label"],
@@ -833,15 +836,36 @@ def daftar_provider():
         },
         {
             "id": "litellm", "label": PROVIDERS["litellm"]["label"],
-            "type": "openai", "key_ada": True,
+            "type": "openai-compatible", "key_ada": True,
             "models": list(PROVIDERS["litellm"].get("models", [])),
         },
-        {
-            "id": "custom_openai", "label": custom["label"],
-            "type": "openai", "key_ada": custom["key_ada"],
-            "models": (custom.get("models") or ([custom["model"]] if custom.get("model") else [])) if custom.get("base_url") else [],
-        },
     ]
+    profiles = daftar_custom_profiles()
+    for profile in profiles:
+        profile_id = str(profile.get("id") or "")
+        models = profile.get("models") or ([profile.get("model")] if profile.get("model") else [])
+        if not profile_id or not models:
+            continue
+        providers.append({
+            "id": f"custom_profile_{profile_id}",
+            "profile_id": profile_id,
+            "label": str(profile.get("label") or "Custom AI")[:80],
+            "type": "openai-compatible",
+            "key_ada": bool(profile.get("key_ada")),
+            "models": models,
+            "base_url": profile.get("base_url", ""),
+        })
+
+    # Compatibility fallback for installations with a legacy Custom endpoint
+    # that has not yet been imported into the multi-profile manager.
+    if not profiles:
+        custom = status_custom_provider()
+        if custom.get("base_url"):
+            providers.append({
+                "id": "custom_openai", "label": custom["label"],
+                "type": "openai-compatible", "key_ada": custom["key_ada"],
+                "models": custom.get("models") or ([custom["model"]] if custom.get("model") else []),
+            })
     return providers
 
 def _api_key(provider):
