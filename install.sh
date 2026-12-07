@@ -434,6 +434,34 @@ cleanup_companion_integrations_for_core() {
   local unit fragment execstart opid opcmd opid_file
   [ "$INSTALL_SELECTION_MODE" = "core" ] || return 0
   info "Membersihkan integrasi service pendamping yang dikenali; data pribadi dan binary global tidak dihapus." "Removing recognized companion service integrations; personal data and global binaries are preserved."
+  # Use Hermes' own supported uninstaller: it removes the agent installation
+  # while preserving ~/.hermes data/config (never pass --full or --data).
+  if run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$APP_HOME/.hermes" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+    if run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$APP_HOME/.hermes" bash -lc 'hermes uninstall --yes'; then
+      success "Hermes Agent dihapus dengan uninstaller resmi; data ~/.hermes dipertahankan." "Hermes Agent removed with its official uninstaller; ~/.hermes data is preserved."
+    else
+      warning "Uninstaller Hermes gagal atau instalasi dikelola package manager; binary tidak dihapus paksa." "Hermes uninstaller failed or the install is package-managed; the binary is not force-removed."
+    fi
+  fi
+
+  # Remove only a clean checkout of the exact upstream modified-WebUI project.
+  # Preserve local edits, forks, and directories whose remote cannot be verified.
+  local candidate remote dirty
+  for candidate in "$APP_HOME/hermes-webui" "$APP_HOME/src/hermes-webui" "$APP_HOME/project/hermes-webui" "$APP_HOME/.hermes/hermes-webui" "$DIR/hermes-webui"; do
+    [ -d "$candidate/.git" ] || continue
+    remote="$(git -C "$candidate" remote get-url origin 2>/dev/null || true)"
+    case "$remote" in
+      https://github.com/nesquena/hermes-webui.git|git@github.com:nesquena/hermes-webui.git) ;;
+      *) continue ;;
+    esac
+    dirty="$(git -C "$candidate" status --porcelain --untracked-files=normal 2>/dev/null || true)"
+    if [ -z "$dirty" ]; then
+      run_as_app_user rm -rf -- "$candidate"
+      success "Checkout Hermes WebUI upstream yang bersih dihapus: %s" "Removed clean upstream Hermes WebUI checkout: %s" "$candidate"
+    else
+      warning "Checkout Hermes WebUI memiliki perubahan lokal; dipertahankan: %s" "Hermes WebUI checkout has local changes; preserving: %s" "$candidate"
+    fi
+  done
   for unit in hermes-lan-bridge.service hermes-webui.service hermes-gateway.service; do
     if $SUDO systemctl cat "$unit" >/dev/null 2>&1; then
       fragment="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
