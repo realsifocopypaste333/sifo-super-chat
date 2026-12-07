@@ -697,7 +697,7 @@ body{position:relative}
      <div class="field"><label for="manager-profile-label">Nama profil</label><input id="manager-profile-label" maxlength="60" placeholder="Contoh: OpenRouter pribadi"></div>
      <div class="field"><label for="manager-profile-url">Base URL API</label><input id="manager-profile-url" type="url" placeholder="https://api.example.com/v1"></div>
      <div class="field"><label for="manager-profile-model">Model ID utama</label><input id="manager-profile-model" maxlength="160" placeholder="provider/model-name"></div>
-     <div class="field"><label for="manager-profile-tier">Account tier / billing project</label><select class="select" id="manager-profile-tier"><option value="auto">Auto · aman, hanya model Free terverifikasi bila tier tidak terbaca</option><option value="free">Free · akun/proyek tanpa billing aktif</option><option value="paid">Paid · akun/proyek billing aktif</option></select></div>
+     <div class="field"><label for="manager-profile-tier">Account tier / billing project</label><select class="select" id="manager-profile-tier"><option value="auto">Auto · Gemini/Groq perlu konfirmasi tier</option><option value="free">Free · hanya jika project/organization benar-benar Free</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
      <div class="field"><label for="manager-profile-key">API key</label><input id="manager-profile-key" type="password" autocomplete="new-password" placeholder="Tempel API key di sini"></div>
      <div class="manager-security-note">🔒 API key tidak ditampilkan di daftar profil. File kredensial server memakai izin terbatas dan dikecualikan dari Git.</div>
      <button class="btn primary" id="manager-profile-add" type="button">＋ Simpan profil API</button>
@@ -719,8 +719,8 @@ body{position:relative}
  <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
  <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
  <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty AI Gateway · app.requesty.ai</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option></select></div>
- <div class="field"><label for="custom-provider-auto-tier">Account tier / tingkat billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · mode aman, pilih Free jika tier tidak dapat dibaca</option><option value="free">Free · tanpa billing berbayar</option><option value="paid">Paid · billing aktif dan siap ditagih</option></select></div>
- <div class="muted">OpenRouter memakai satu key untuk model Free dan Paid. Requesty juga memakai key gateway yang sama; Free/Paid ditentukan dari harga model, bukan format key. Gemini dan Groq menyimpan tier pada project/organization; API key biasa tidak mengungkap tier billing.</div>
+ <div class="field"><label for="custom-provider-auto-tier">Account tier / tingkat billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · Gemini/Groq meminta konfirmasi tier</option><option value="free">Free · hanya jika project/organization benar-benar Free</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
+ <div class="muted">OpenRouter memakai satu key untuk model Free dan Paid; Auto memilih varian :free bila saldo tidak dapat dibaca. Requesty Free memakai empat model $0 resminya; PAYG memilih model dengan harga positif. Gemini dan Groq tidak mengungkap billing tier lewat API key biasa, jadi pilih Free atau Paid dengan benar. Gemini Free diuji dengan satu token hanya setelah tier dipilih.</div>
  <div class="actions"><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan & aktifkan otomatis</button></div>
  <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
  <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
@@ -1548,6 +1548,9 @@ async function loadCustomProfiles(){
    const title=document.createElement('strong');title.textContent=profile.label+(profile.active?(english?' · ACTIVE':' · AKTIF'):'');
    const checkState=profile.verification_status||'unchecked';
    const checkLabel=checkState==='valid'?(english?'✓ key, endpoint and tier verified':'✓ key, endpoint, tier valid'):
+    checkState==='tier_unresolved'?(english?'⚠ choose Free or Paid; key cannot reveal billing tier':'⚠ pilih Free atau Paid; key tidak mengungkap billing tier'):
+    checkState==='access_denied'?(english?'✕ project/org has no verified access to this model':'✕ project/organisasi tidak punya akses model terverifikasi'):
+    checkState==='unverified'?(english?'? access check inconclusive; retry later':'? akses belum dapat dipastikan; coba lagi'):
     checkState==='tier_mismatch'?(english?'⚠ model does not match tier':'⚠ model tidak cocok dengan tier'):
     checkState==='model_missing'?(english?'⚠ Model mismatch':'⚠ Model tidak cocok'):
     checkState==='invalid'?(english?'✕ API key/endpoint error':'✕ API key/endpoint gagal'):
@@ -1564,7 +1567,7 @@ async function loadCustomProfiles(){
    const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?(english?'Active':'Aktif'):(english?'Activate':'Aktifkan');activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent=english?'Delete':'Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
    const tierSelect=document.createElement('select');tierSelect.className='select custom-ai-tier-select';tierSelect.title=english?'Change this profile billing tier':'Ubah tier billing profil ini';
-   [['auto',english?'Auto (safe Free)':'Otomatis (Free aman)'],['free','Free'],['paid','Paid']].forEach(([value,label])=>tierSelect.add(new Option(label,value)));
+   [['auto',english?'Auto (confirm for Gemini/Groq)':'Auto (konfirmasi Gemini/Groq)'],['free','Free'],['paid','Paid']].forEach(([value,label])=>tierSelect.add(new Option(label,value)));
    tierSelect.value=profile.account_tier||'auto';
    tierSelect.addEventListener('change',async()=>{
     const selected=tierSelect.value;tierSelect.disabled=true;
@@ -1764,6 +1767,9 @@ async function loadModels(){
   const verificationText=p=>{
    const state=p.verification_status||'unchecked';
    if(state==='valid')return english?'✓ verified':'✓ terverifikasi';
+   if(state==='tier_unresolved')return english?'⚠ choose Free or Paid':'⚠ pilih Free atau Paid';
+   if(state==='access_denied')return english?'✕ project/org access denied':'✕ akses project/organisasi ditolak';
+   if(state==='unverified')return english?'? access check inconclusive':'? akses belum dipastikan';
    if(state==='tier_mismatch')return english?'⚠ wrong account tier':'⚠ tier akun tidak cocok';
    if(state==='model_missing')return english?'⚠ model missing':'⚠ model tidak ditemukan';
    if(state==='invalid')return english?'✕ key/endpoint error':'✕ key/endpoint gagal';
