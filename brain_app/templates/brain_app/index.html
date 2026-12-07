@@ -1664,7 +1664,9 @@ async function loadModels(){
   customProviders.forEach(p=>{
    const providerLabel=p.provider_label||'Custom Endpoint';
    const profileLabel=p.label||'Saved API profile';
-   const groupLabel=providerLabel+' · '+profileLabel;
+   const verification=p.verification_status||'unchecked';
+   const verificationTag=verification==='valid'?' · ✓ verified':verification==='model_missing'?' · ⚠ model mismatch':verification==='invalid'?' · ✕ key/endpoint error':' · not checked';
+   const groupLabel=providerLabel+' · '+profileLabel+verificationTag;
    const settingsGroup=document.createElement('optgroup');settingsGroup.label=groupLabel;
    const chatGroup=document.createElement('optgroup');chatGroup.label=groupLabel;
    const activeProfile=(d.active?.provider===p.id)||
