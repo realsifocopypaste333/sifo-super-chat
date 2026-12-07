@@ -23,6 +23,7 @@ SIFO is a Python/Django application with a React/Vite/PlayCanvas frontend and a 
 - Multi-model AI Collaborator: brain_app/debat.py.
 - OpenCode SKILL.md discovery, permissions and resource reading: brain_app/opencode_skills.py.
 - Native read-only Language Server Protocol bridge: brain_app/lsp_native.py.
+- Bounded read-only repository discovery/search/source reading tools: brain_app/workspace_native.py.
 - Separate user-created executable/custom skills: brain_app/skills.py, persisted as JSON in vaults/skills/.
 - Primary React/JSX frontend: frontend/src/main.jsx, scene3d.js and style.css.
 - Frontend build/package scripts: frontend/package.json (Vite).
@@ -49,7 +50,7 @@ Keep the same skill format: one directory per skill and a SKILL.md file with YAM
 
 A SKILL.md is task guidance/reference text. The OpenCode reader does not execute scripts from a skill. Do not place executable payloads in skills, weaken permission checks, or confuse a loaded skill with a successful tool execution. The separate brain_app/skills.py engine is an older user-created execution system with shell/python/prompt/pipeline types; its storage and execution permissions are different. Never conflate these systems.
 
-SIFO also exposes native, read-only LSP tools through brain_app/lsp_native.py. The bridge starts only configured/installed language servers over stdio for a bounded request, blocks paths outside the source workspace and sensitive data folders, and never applies workspace edits. Native web research uses cari_di_internet and baca_halaman_web; it is separate from LSP. Both standard chat and AI Collaborator must receive the same web, LSP, local-knowledge and skill tool catalogue.
+SIFO exposes native, read-only LSP tools through brain_app/lsp_native.py and bounded workspace list/search/read tools through brain_app/workspace_native.py. Workspace inspection never invokes a shell, rejects secrets, databases, vault/user data, dependencies, build output and symlinks, and caps file sizes/results. LSP starts only configured/installed language servers over stdio for a bounded request, blocks protected paths and never applies workspace edits. Native web research uses cari_di_internet and baca_halaman_web; it is separate from code inspection. Both standard chat and AI Collaborator must receive the same web, workspace, LSP, local-knowledge and skill tool catalogue.
 
 The deterministic skill orchestrator lives in brain_app/skill_orchestrator.py. It chooses and orders a bounded skill workflow without an LLM call, then injects only selected guidance (not the full skill catalogue) into normal chat. It matches built-in task signals plus external skill metadata.hermes.tags, metadata.tags and metadata.sifo.triggers. AI Collaborator uses the same plan and assigns role-specific skill subsets to its specialists without falling back to unrelated skills. Keep both paths aligned, preserve allow/ask/deny permissions, and never confuse skill selection with execution of a tool or bundled script.
 

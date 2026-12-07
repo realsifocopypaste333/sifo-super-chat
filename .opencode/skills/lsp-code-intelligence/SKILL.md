@@ -15,7 +15,7 @@ metadata:
 LSP is a client/server protocol. A skill file does not start a server or create LSP connectivity by itself.
 
 1. Inspect the tools actually available in this session. Use LSP operations only when a real LSP client/tool is exposed: diagnostics, hover, definition, references, document/workspace symbols, rename, or code actions.
-2. If no LSP client/tool is available, say so plainly. Fall back to repository search, source inspection, compiler/type checker, and tests. Never invent diagnostics, symbol locations, or successful refactors.
+2. If no LSP client/tool is available, say so plainly. Use SIFO's `workspace_list_files`, `workspace_search` and `workspace_read` tools for repository discovery and source evidence, then use configured static checks and tests. Never invent diagnostics, symbol locations, or successful refactors.
 3. Identify language, repository root, configuration, and installed language server before suggesting setup.
 4. Prefer project-local FLOSS servers and reproducible configuration. Never silently install packages or modify global user configuration.
 

@@ -14,10 +14,17 @@ Load this skill for repository debugging, API/library research, technical verifi
 
 ## Native tools available in SIFO
 
+### Read-only repository inspection
+- `workspace_list_files`: list bounded source files while excluding secrets, user data, dependencies and build output.
+- `workspace_search`: search literal text and return source locations with bounded context.
+- `workspace_read`: read a bounded UTF-8 source excerpt by relative path and line range.
+
 ### Code intelligence through LSP
 - `lsp_status`: detect executable language servers and supported extensions.
 - `lsp_diagnostics`: request real document diagnostics.
 - `lsp_query`: hover, definition, references, implementation, document/workspace symbols and call hierarchy operations.
+
+Workspace inspection tools are the reliable fallback when a suitable language server is not installed. Both tool families are read-only; they do not edit source files or execute shell commands.
 
 ### Research and knowledge
 - `cari_pengetahuan_lokal`: search SIFO's local notes and knowledge map.
@@ -28,10 +35,12 @@ These tools are implemented in SIFO, not supplied by the skill text itself. The 
 
 ## Code investigation workflow
 
-1. Inspect the repository and identify the actual language, project root, package manager, build system, versions and tests.
-2. Call `lsp_status`. If no suitable executable is available, do not pretend an LSP server exists.
-3. For an available language server, call `lsp_diagnostics` on the smallest relevant source file.
-4. Use `lsp_query` for the needed code relation:
+1. Call `workspace_list_files` to discover relevant source/config/test files; narrow the result by file glob when useful.
+2. Use `workspace_search` to locate entry points, symbols, callers and configuration, then `workspace_read` for the smallest relevant file ranges.
+3. Identify the actual language, project root, package manager, build system, versions and tests from source/configuration evidence.
+4. Call `lsp_status`. If no suitable language server is available, do not pretend an LSP server exists; continue with workspace search/read and project tests.
+5. For an available language server, call `lsp_diagnostics` on the smallest relevant source file.
+6. Use `lsp_query` for the needed code relation:
    - `hover` to inspect a symbol's type or documentation.
    - `definition` to navigate to its implementation.
    - `references` to locate usages before changing a contract.

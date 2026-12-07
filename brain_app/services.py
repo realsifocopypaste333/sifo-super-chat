@@ -28,6 +28,7 @@ from .prompt_compressor import compress_chat_messages
 from . import ollama_manager
 from . import opencode_skills as agent_skills
 from . import lsp_native
+from . import workspace_native
 from .orchestrator import (OrchestrationError, ensure_repo, run_git, commit_repo,
                            atomic_write, create_sqlite_snapshot, write_manifest)
 
@@ -1070,9 +1071,16 @@ TOOL_DISPATCH = {
     "cari_di_internet": tool_web_search,
     "baca_halaman_web": tool_baca_url,
 }
+for _workspace_schema in workspace_native.TOOL_SCHEMAS:
+    _workspace_tool_name = _workspace_schema["function"]["name"]
+    TOOL_DISPATCH[_workspace_tool_name] = (
+        lambda name: lambda **arguments: workspace_native.workspace_tool_dispatch(name, arguments)
+    )(_workspace_tool_name)
 TOOLS.extend(agent_skills.TOOL_SCHEMAS)
 TOOLS.extend(lsp_native.TOOL_SCHEMAS)
+TOOLS.extend(workspace_native.TOOL_SCHEMAS)
 LSP_TOOL_NAMES = {item["function"]["name"] for item in lsp_native.TOOL_SCHEMAS}
+WORKSPACE_TOOL_NAMES = {item["function"]["name"] for item in workspace_native.TOOL_SCHEMAS}
 
 
 def _dispatch_lsp_tool(tool_name):
@@ -1189,7 +1197,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             "role": "system",
             "content": (
                 _chat_system_prompt(response_language)
-                + "\n\nNATIVE SIFO LSP: For source-code questions, call lsp_status first. When a matching language server is available, use lsp_diagnostics and lsp_query for real diagnostics, hover, definitions, references, symbols or call hierarchy. If no executable exists or the server does not return data, say so and fall back to source inspection and tests. Never invent LSP output. The LSP bridge is read-only and never applies workspace edits."
+                + "\n\nNATIVE SIFO CODE INTELLIGENCE: For source-code tasks, use workspace_list_files/workspace_search/workspace_read for real bounded source discovery and reading. Call lsp_status for language-server detection; if a compatible server exists, use lsp_diagnostics/lsp_query for actual diagnostics and navigation. Without LSP, continue using the workspace read/search tools and tests. These workspace/LSP tools are read-only; never claim they edited files or ran tests."
                 + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids, task=pertanyaan)
             ),
         },

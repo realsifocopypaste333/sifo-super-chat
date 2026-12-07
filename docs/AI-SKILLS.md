@@ -8,9 +8,16 @@ The same skill catalogue and tool-dispatch path is used by:
 - Standard chat: brain_app/services.py.
 - AI Collaborator: brain_app/debat.py.
 
-Both modes receive local knowledge search, web search, safe web page fetching, skill loading/resource tools, and native LSP tools. Both use the same skill permission and resource-loading implementation in brain_app/opencode_skills.py.
+Both modes receive local knowledge search, web search, safe web page fetching, skill loading/resource tools, bounded workspace inspection tools, and native LSP tools. Both use the same skill permission and resource-loading implementation in brain_app/opencode_skills.py.
 
 ## Native code intelligence
+
+SIFO provides three bounded read-only workspace tools in brain_app/workspace_native.py:
+- workspace_list_files: list project source/text files with glob filtering.
+- workspace_search: literal case-insensitive text search with line numbers and bounded context.
+- workspace_read: read a source excerpt by relative path and line range.
+
+The workspace tools do not invoke a shell or write files. They reject secrets, databases, user data, dependency/build folders and symlinks, and cap file size, scan count and output size. They provide the source-inspection fallback even if no language server is installed.
 
 SIFO provides its own read-only LSP client in brain_app/lsp_native.py. It communicates with configured language servers using the Language Server Protocol over JSON-RPC stdio. It is independent of the OpenCode executable/runtime.
 

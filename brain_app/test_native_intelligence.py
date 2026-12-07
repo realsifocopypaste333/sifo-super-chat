@@ -22,6 +22,9 @@ class NativeIntelligenceIntegrationTests(SimpleTestCase):
             "list_opencode_skills",
             "plan_opencode_skill_workflow",
             "load_opencode_skill",
+            "workspace_list_files",
+            "workspace_search",
+            "workspace_read",
         }.issubset(names))
 
     def test_collaborator_receives_deterministic_skill_planner_tool(self):
@@ -44,7 +47,37 @@ class NativeIntelligenceIntegrationTests(SimpleTestCase):
             )
         for schema in send.call_args.kwargs["tools"]:
             names.add(schema["function"]["name"])
-        self.assertTrue({"cari_di_internet", "baca_halaman_web", "lsp_status", "lsp_diagnostics", "lsp_query"}.issubset(names))
+        self.assertTrue({
+            "cari_di_internet", "baca_halaman_web",
+            "lsp_status", "lsp_diagnostics", "lsp_query",
+            "workspace_list_files", "workspace_search", "workspace_read",
+        }.issubset(names))
+
+    def test_collaborator_dispatches_workspace_search_tool(self):
+        responses = [
+            {
+                "content": "",
+                "tool_calls": [{
+                    "id": "workspace-search",
+                    "name": "workspace_search",
+                    "arguments": {"query": "def proses_chat_ai", "file_glob": "*.py"},
+                }],
+            },
+            {"content": "Source inspected. VOTE: AGREE", "tool_calls": []},
+        ]
+        with patch("brain_app.debat.chat_llm", side_effect=responses) as send, patch(
+            "brain_app.debat.SHARED_TOOL_DISPATCH",
+            {"workspace_search": lambda **_args: '{"count":1,"matches":["services.py:1"]}'},
+        ):
+            result, _skills_used = debat._chat_agent_with_skills(
+                [{"role": "system", "content": "Inspect source."}],
+                "ollama::test-model",
+            )
+        self.assertEqual(result["content"], "Source inspected. VOTE: AGREE")
+        self.assertTrue(any(
+            item.get("role") == "tool" and "services.py:1" in item.get("content", "")
+            for item in send.call_args_list[1].args[0]
+        ))
 
     def test_collaborator_dispatches_web_search_tool_before_final_answer(self):
         responses = [
