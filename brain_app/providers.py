@@ -284,7 +284,8 @@ def discover_openrouter_models(api_key=""):
             # OpenRouter documents :free variants as usable without purchasing credits.
             # A different model with $0 token pricing can still require a funded account,
             # so never classify it as free solely because both prices happen to be zero.
-            free = model_id.endswith(":free") or model_id == "openrouter/free"
+            free_variant = model_id.endswith(":free") or model_id == "openrouter/free"
+            free = free_variant and not has_paid_price
             price_class = (
                 "free" if free else
                 "zero_price_credit_may_be_required" if is_zero_price else
