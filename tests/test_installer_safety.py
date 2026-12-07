@@ -97,6 +97,11 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('Pasang/aktifkan LAN Bridge?', source)
         self.assertIn('INSTALL_LAN_BRIDGE=1', source)
         self.assertIn('personal Hermes', source)
+        control_center = (ROOT / "sifo-control-center.sh").read_text(encoding="utf-8")
+        self.assertIn('CORE_PROFILE_FILE="$RUN_HOME/.config/sifo/install-profile"', control_center)
+        self.assertIn('Hermes Gateway tidak dinyalakan', control_center)
+        self.assertIn('WebUI modifan tidak dinyalakan', control_center)
+        self.assertIn('LAN Bridge tidak diubah oleh Control Center', control_center)
 
     def test_installer_preserves_existing_env_and_virtualenv(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
