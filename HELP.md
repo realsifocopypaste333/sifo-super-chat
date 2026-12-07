@@ -41,17 +41,34 @@ User and staff roles are different. Staff-only controls are hidden or disabled f
 
 ## 4. Model Center and AI providers
 
-The model selector changes the global active provider/model. Ollama models are discovered from the local Ollama service. Built-in cloud model names are currently a static catalog and require the corresponding API key on the server.
+The model selector changes the globally active provider/model. Ollama models are discovered from the local Ollama service. Cloud providers require a server-side key or a saved Custom AI profile. The Custom AI manager supports up to 100 named profiles, with one profile active globally at a time; profiles can be added, verified, activated and deleted.
 
-To configure one additional compatible endpoint, open **Pengaturan → Hubungkan AI API lain** as an administrator:
+### Connect a recognized API key automatically
+
+Open **Pengaturan → Hubungkan Custom AI otomatis** as an administrator, paste the API key, and leave the provider selector on automatic detection when the key format is recognized. SIFO currently recognizes:
+
+- Google AI Studio / Gemini: current keys beginning with `AQ.` and legacy keys beginning with `AIza`.
+- Groq: keys beginning with `gsk_`.
+
+SIFO does not trust the prefix alone. It checks the key against that provider's authenticated model catalogue before saving the profile. For other or ambiguous key formats, choose the provider explicitly or use the manual endpoint form.
+
+**Gemini:** SIFO reads `GET /v1beta/models`, checks model metadata and uses Google's native `generateContent` API with `x-goog-api-key` for chat from a saved Gemini profile. The first verification is read-only; it does not send a billable completion. Auto enables only the Gemini models in SIFO's maintained Free Tier allowlist. The API key cannot reveal whether the Google AI Studio project has billing enabled. See Google's [Models API](https://ai.google.dev/api/models) and [pricing](https://ai.google.dev/gemini-api/docs/pricing).
+
+**Groq:** SIFO checks the key using `GET https://api.groq.com/openai/v1/models` with Bearer authentication, then sends chat to Groq's OpenAI-compatible `/chat/completions` endpoint. Auto enables only SIFO's current Free Plan chat allowlist (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, and `qwen/qwen3.8-27b`). The key cannot reveal the Groq organization's billing plan; Free Plan limits are shared at organization level. See Groq's [API reference](https://console.groq.com/docs/api-reference) and [rate limits](https://console.groq.com/docs/rate-limits).
+
+Choosing **Free** or **Paid** in the tier selector is an explicit administrator confirmation, not automatic billing detection. Confirm the actual project/organization billing status in Google AI Studio or Groq Console before assuming usage is free. Paid usage can incur charges.
+
+### Add a manual OpenAI-compatible endpoint
+
+To configure a generic compatible endpoint, open **Pengaturan → Hubungkan AI API lain** as an administrator:
 
 1. Set a display label.
 2. Enter the Base URL, e.g. `https://gateway.example/v1`.
-3. Enter the exact model ID.
+3. Enter the exact model ID expected by the server.
 4. Enter an API key if required.
-5. Save and activate, then use **Tes koneksi**.
+5. Save, verify and activate the profile.
 
-Up to 100 named Custom AI endpoint profiles can be saved; one profile is active at a time. Profiles can be added, activated and deleted. Each endpoint must support OpenAI Chat Completions at `POST /chat/completions`. Public endpoints require HTTPS; HTTP is allowed only for localhost/private IPs. The API key is stored server-side in `.env` with permission `0600`; it is not encrypted at rest and is never returned by the configuration GET endpoint. See [Provider Configuration](docs/PROVIDER-CONFIGURATION.md).
+Manual generic endpoints must implement OpenAI Chat Completions at `POST /chat/completions`. Public endpoints require HTTPS; HTTP is allowed only for localhost/private IPs. Gemini auto-detection is a documented exception using Google's native API. Groq uses the OpenAI-compatible chat protocol plus its own authenticated model-list check. The API key is stored server-side in `.env` with permission `0600`; it is not encrypted at rest and is never returned by configuration GET endpoints. See [Provider Configuration](docs/PROVIDER-CONFIGURATION.md).
 
 ## 5. Debat Multi-AI
 
@@ -124,9 +141,19 @@ See [SECURITY.md](SECURITY.md), [LAN-MULTIUSER.md](LAN-MULTIUSER.md) and [docs/R
 | Symptom | What to check |
 |---|---|
 | Login page or HTTP 400 | Check `DJANGO_ALLOWED_HOSTS`, host header and CSRF trusted origins |
-| Model list empty | Check `systemctl status ollama`, `ollama list`, and API keys in server `.env` |
-| Provider test fails | Verify Base URL, exact model ID, key, outbound network and OpenAI-compatible response |
-| Chat returns provider error | Check SIFO, Ollama/LiteLLM and provider logs |
+| Model list empty | Check `systemctl status ollama`, `ollama list`, and server-side provider keys; for a saved profile, run **Verify** to refresh its authenticated catalogue |
+| Provider test fails | Verify Base URL, exact model ID, key, outbound network and the provider's documented API format |
+| Gemini key not detected | Current AI Studio keys begin with `AQ.`; legacy keys begin with `AIza`. Keep Provider on Auto or choose Google Gemini explicitly |
+| Gemini chat returns HTTP 400 | Read the Google status/message surfaced by SIFO. Check that the exact model ID is present in the key's catalogue, the project/API restrictions permit it, and the model supports the requested feature. HTTP 400 does not automatically mean the key is invalid |
+| Gemini returns 401 / 403 | Check the key, Google AI Studio project, Gemini API access, API-key restrictions and project permissions |
+| Gemini returns 429 | Check the project's quota/rate limits and retry window. A quota/rate-limit response is not proof that the key is invalid |
+| Groq key not detected | Current Groq keys begin with `gsk_`; select Groq explicitly for a non-standard or legacy key format |
+| Groq returns 401 / 403 | 401 means Groq rejected the key; 403 usually indicates project, organization-role, permission or model-access restrictions |
+| Groq returns 429 | Check the model-specific, organization-level Free/Developer rate limits in Groq Console; a 429 is not an invalid-key verdict |
+| Groq Auto shows no selectable chat model | Verify the saved profile and refresh its `/models` catalogue; Auto only selects models in SIFO's current Free Plan chat allowlist |
+| Auto shows billing tier unknown | Expected for Gemini project keys and Groq inference keys: neither exposes project/organization billing tier through the key. Confirm it in the provider console |
+| A key is recognized but no models appear | Check network access, API restrictions and authenticated model-list permissions; refresh/verify the saved profile |
+| Chat returns provider error | Check SIFO, Ollama/LiteLLM and provider logs; use the provider's returned status/message to distinguish invalid key, access denied, model mismatch and rate limiting |
 | Microphone unavailable | Grant browser microphone permission; use localhost or HTTPS |
 | TTS/STT unavailable | Check Voice Studio status and installed model assets |
 | File upload rejected | Check `MAX_UPLOAD_MB`, Django request limits and Nginx `client_max_body_size` |
@@ -135,6 +162,8 @@ See [SECURITY.md](SECURITY.md), [LAN-MULTIUSER.md](LAN-MULTIUSER.md) and [docs/R
 ## 12. Developer/API notes
 
 API endpoints require an authenticated session and POST requests require CSRF protection. Use the current route list in [core_project/urls.py](core_project/urls.py) as the source of truth; do not assume older prototype endpoints or UI controls still exist.
+
+Manual generic Custom AI profiles require an OpenAI Chat Completions-compatible endpoint at `POST /chat/completions`. Automatically detected Gemini profiles use Google's native `generateContent` transport; Groq uses OpenAI-compatible chat plus authenticated `GET /models` discovery. Never place provider secrets in browser JavaScript or public source files. See [Provider Configuration](docs/PROVIDER-CONFIGURATION.md).
 
 ## 13. Service controls, desktop menu and uninstall
 
@@ -284,17 +313,34 @@ Buka alamat SIFO yang diberikan administrator. Masuk menggunakan akun Django yan
 
 ## 4. Model Center dan provider AI
 
-Pemilih model mengganti provider/model aktif secara global. Model Ollama ditemukan melalui layanan Ollama lokal. Nama model cloud bawaan merupakan katalog statis dan memerlukan API key provider terkait di server.
+Pemilih model mengganti provider/model aktif secara global. Model Ollama ditemukan melalui layanan Ollama lokal. Provider cloud memerlukan API key di sisi server atau profil Custom AI yang tersimpan. Manager Custom AI mendukung hingga 100 profil bernama dan satu profil aktif secara global; profil dapat ditambahkan, diverifikasi, diaktifkan, dan dihapus.
 
-Untuk menambahkan satu endpoint kompatibel, buka Pengaturan → Hubungkan AI API lain sebagai administrator:
+### Hubungkan API key yang dikenali secara otomatis
+
+Buka **Pengaturan → Hubungkan Custom AI otomatis** sebagai administrator, tempel API key, lalu biarkan pilihan provider pada deteksi otomatis jika format key dikenali. SIFO saat ini mengenali:
+
+- Google AI Studio / Gemini: key terbaru yang diawali `AQ.` dan key lama yang diawali `AIza`.
+- Groq: key yang diawali `gsk_`.
+
+SIFO tidak hanya mempercayai prefix. Key diuji melalui katalog model provider yang memerlukan autentikasi sebelum profil disimpan. Untuk format key lain atau ambigu, pilih provider secara eksplisit atau gunakan formulir endpoint manual.
+
+**Gemini:** SIFO membaca `GET /v1beta/models`, memeriksa metadata model, lalu menggunakan API native Google `generateContent` dengan header `x-goog-api-key` untuk chat dari profil Gemini tersimpan. Verifikasi awal bersifat read-only dan tidak mengirim completion yang dapat ditagih. Mode Auto hanya mengaktifkan model Gemini dalam allowlist Free Tier yang dipelihara SIFO. API key tidak dapat mengungkap apakah billing project Google AI Studio aktif. Lihat [Models API Google](https://ai.google.dev/api/models) dan [harga Gemini API](https://ai.google.dev/gemini-api/docs/pricing).
+
+**Groq:** SIFO menguji key melalui `GET https://api.groq.com/openai/v1/models` dengan autentikasi Bearer, lalu mengirim chat ke endpoint Groq OpenAI-compatible `/chat/completions`. Mode Auto hanya mengaktifkan allowlist chat Free Plan SIFO saat ini (`openai/gpt-oss-120b`, `openai/gpt-oss-20b`, dan `qwen/qwen3.8-27b`). Key tidak mengungkap billing organisasi Groq; batas Free Plan berlaku bersama pada tingkat organisasi. Lihat [API reference Groq](https://console.groq.com/docs/api-reference) dan [batas rate Groq](https://console.groq.com/docs/rate-limits).
+
+Pilihan tier **Free** atau **Paid** adalah konfirmasi administrator, bukan deteksi billing otomatis. Pastikan status billing project/organisasi langsung di Google AI Studio atau Groq Console sebelum menganggap pemakaian gratis. Penggunaan Paid dapat dikenai biaya.
+
+### Tambahkan endpoint OpenAI-compatible secara manual
+
+Untuk mengatur endpoint kompatibel generik, buka **Pengaturan → Hubungkan AI API lain** sebagai administrator:
 
 1. Isi label layanan.
-2. Masukkan Base URL, misalnya https://gateway.example/v1.
+2. Masukkan Base URL, misalnya `https://gateway.example/v1`.
 3. Masukkan Model ID persis seperti yang dikenali server.
 4. Masukkan API key jika diperlukan.
-5. Simpan dan aktifkan, lalu gunakan Tes koneksi.
+5. Simpan, verifikasi, lalu aktifkan profil.
 
-Saat ini hanya satu endpoint kustom yang dapat disimpan. Endpoint harus mendukung OpenAI Chat Completions pada POST /chat/completions. Endpoint publik wajib menggunakan HTTPS; HTTP hanya diizinkan untuk localhost/IP privat. API key disimpan di sisi server dalam file .env dengan izin 0600; key tidak dienkripsi saat tersimpan dan tidak dikembalikan oleh endpoint GET konfigurasi. Lihat dokumentasi Provider Configuration.
+Endpoint generik yang dimasukkan manual harus mendukung OpenAI Chat Completions pada `POST /chat/completions`. Endpoint publik wajib menggunakan HTTPS; HTTP hanya diizinkan untuk localhost/IP privat. Deteksi otomatis Gemini merupakan pengecualian yang memakai API native Google. Groq memakai protokol chat OpenAI-compatible sekaligus pemeriksaan katalog `/models` terautentikasi. API key disimpan di sisi server dalam `.env` dengan izin `0600`; key tidak dienkripsi saat tersimpan dan tidak dikembalikan oleh endpoint GET konfigurasi. Lihat dokumentasi [Provider Configuration](docs/PROVIDER-CONFIGURATION.md).
 
 ## 5. Debat Multi-AI
 
@@ -348,18 +394,28 @@ Gunakan hanya pada jaringan tepercaya. Sebelum mengekspos aplikasi ke internet a
 
 | Masalah | Pemeriksaan / solusi |
 |---|---|
-| Ollama offline atau chat gagal | Jalankan systemctl status ollama dan ollama list; pastikan model tersedia |
-| Model TTS tidak ditemukan | Unduh atau pasang ulang model suara yang dipilih |
-| Model STT tidak ditemukan | Periksa direktori model faster-whisper dan unduh ulang jika perlu |
-| Mikrofon tidak berfungsi | Izinkan akses mikrofon untuk localhost/HTTPS pada browser |
-| Perintah terminal ditolak | Periksa CLI_MODE; mode restricted memang membatasi perintah |
-| Port web sudah digunakan | Periksa proses pemilik port dengan sudo ss -ltnp dan ubah konfigurasi secara terencana |
-| Skill tidak muncul setelah reset DB | Gunakan Sync dari Git jika tersedia |
-| Modul SQLite tidak ditemukan | Aktifkan virtualenv proyek dan pasang dependensi dari requirements |
+| Login atau HTTP 400 | Periksa `DJANGO_ALLOWED_HOSTS`, host header, dan CSRF trusted origins |
+| Daftar model kosong | Periksa `systemctl status ollama`, `ollama list`, dan API key server; untuk profil tersimpan, jalankan **Periksa** agar katalog terautentikasi diperbarui |
+| Tes provider gagal | Verifikasi Base URL, Model ID persis, key, jaringan keluar, dan format API yang didukung provider |
+| Key Gemini tidak terdeteksi | Key AI Studio terbaru diawali `AQ.`; key lama diawali `AIza`. Biarkan Provider pada Auto atau pilih Google Gemini secara eksplisit |
+| Chat Gemini mengembalikan HTTP 400 | Baca kode/status dan pesan Google yang ditampilkan SIFO. Pastikan Model ID persis ada pada katalog key, project/API restriction mengizinkannya, dan model mendukung fitur yang diminta. HTTP 400 tidak otomatis berarti key salah |
+| Gemini mengembalikan 401 / 403 | Periksa key, project Google AI Studio, akses Gemini API, pembatasan API key, dan izin project |
+| Gemini mengembalikan 429 | Periksa kuota/batas request project dan waktu tunggu untuk mencoba lagi. Respons kuota/rate limit bukan bukti key invalid |
+| Key Groq tidak terdeteksi | Key Groq saat ini diawali `gsk_`; pilih Groq secara eksplisit jika format key tidak standar atau lama |
+| Groq mengembalikan 401 / 403 | 401 berarti key ditolak Groq; 403 biasanya terkait project, role organisasi, izin, atau akses model |
+| Groq mengembalikan 429 | Periksa batas rate model dan organisasi Free/Developer di Groq Console; 429 bukan kesimpulan bahwa key invalid |
+| Groq Auto tidak menampilkan model chat yang bisa dipilih | Periksa profil dan segarkan katalog `/models`; Auto hanya memilih model dalam allowlist chat Free Plan SIFO saat ini |
+| Auto menampilkan billing tier belum diketahui | Normal untuk key project Gemini dan key inference Groq: keduanya tidak membuka status billing project/organisasi melalui key. Periksa langsung di console provider |
+| Key dikenali tetapi model tidak muncul | Periksa jaringan, API restriction dan izin katalog model terautentikasi; segarkan/verifikasi profil tersimpan |
+| Chat mengembalikan error provider | Periksa log SIFO, Ollama/LiteLLM, dan provider; gunakan status/pesan provider untuk membedakan key invalid, akses ditolak, model tidak cocok, dan rate limit |
+| Mikrofon tidak tersedia | Berikan izin mikrofon browser; gunakan localhost atau HTTPS |
+| TTS/STT tidak tersedia | Periksa status Voice Studio dan aset model yang terpasang |
+| Unggahan file ditolak | Periksa `MAX_UPLOAD_MB`, batas request Django, dan `client_max_body_size` Nginx |
+| Terminal mengatakan diblokir | Wajar pada `CLI_MODE=restricted`; hanya perintah dalam allowlist yang diterima |
 
 ## 12. Catatan developer dan API
 
-Backend menyediakan API yang digunakan workspace frontend. Konfigurasi provider kustom hanya menerima endpoint OpenAI Chat Completions-compatible pada POST /chat/completions; protokol native yang tidak kompatibel tidak otomatis didukung. Lindungi endpoint dan API key, jangan menaruh secret di frontend, dan gunakan HTTPS untuk endpoint publik. Untuk detail endpoint, lihat dokumentasi developer di direktori docs.
+Backend menyediakan API yang digunakan workspace frontend. Endpoint Custom AI generik yang dimasukkan manual harus kompatibel dengan OpenAI Chat Completions pada `POST /chat/completions`. Profil Gemini yang dideteksi otomatis memakai transport native Google `generateContent`; Groq memakai chat OpenAI-compatible beserta discovery `GET /models` terautentikasi. Jangan menaruh secret provider di JavaScript browser atau berkas sumber publik. Untuk daftar rute API, gunakan [core_project/urls.py](core_project/urls.py); untuk konfigurasi provider, lihat [Provider Configuration](docs/PROVIDER-CONFIGURATION.md).
 
 ## 13. Kontrol layanan, menu desktop, dan uninstall
 

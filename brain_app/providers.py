@@ -299,7 +299,7 @@ def _groq_model_records(base_url, api_key):
                 + (f" Detail Groq: {detail[:500]}" if detail else "")
             )
         if response.status_code == 403:
-            raise AccountTierMismatch(
+            raise RuntimeError(
                 "Groq menolak akses ke katalog model (HTTP 403). Periksa project, role organisasi, "
                 "dan izin API key." + (f" Detail Groq: {detail[:500]}" if detail else "")
             )
@@ -322,10 +322,6 @@ def _groq_model_records(base_url, api_key):
         raise RuntimeError("Groq Models API mengembalikan format tidak valid; data harus berupa array.")
 
     records, seen = [], set()
-    non_chat_markers = (
-        "whisper", "orpheus", "playai", "transcribe", "speech-to-text",
-        "text-to-speech", "tts", "embedding", "prompt-guard", "safeguard",
-    )
     for item in entries:
         if not isinstance(item, dict) or item.get("active") is False:
             continue
@@ -333,10 +329,7 @@ def _groq_model_records(base_url, api_key):
         if not isinstance(model_id, str):
             continue
         model_id = model_id.strip()
-        if (
-            not model_id or len(model_id) > 200 or model_id in seen
-            or any(marker in model_id.casefold() for marker in non_chat_markers)
-        ):
+        if not model_id or len(model_id) > 200 or model_id in seen:
             continue
         seen.add(model_id)
         records.append(item)
