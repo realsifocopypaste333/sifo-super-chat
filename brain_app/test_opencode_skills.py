@@ -77,6 +77,105 @@ class OpenCodeSkillDiscoveryTests(SimpleTestCase):
         skills = opencode_skills.daftar_opencode_skills(include_hidden=False)
         self.assertIn("codex-hermes-compatible", {item["id"] for item in skills})
 
+    def test_deterministic_skill_router_selects_debug_and_language_workflow(self):
+        for skill_id in (
+            "systematic-debugging",
+            "test-driven-development",
+            "code-review",
+            "python-professional",
+            "lsp-code-intelligence",
+        ):
+            self.add_skill(self.agents_root, skill_id, description=f"Guidance for {skill_id}")
+        plan = opencode_skills.plan_opencode_skill_workflow("Fix Django API traceback and failing test")
+        self.assertEqual(plan["selection_mode"], "deterministic-rules")
+        self.assertFalse(plan["requires_model_for_selection"])
+        self.assertIn("debugging", plan["signals"])
+        self.assertEqual(
+            plan["selected"],
+            [
+                "systematic-debugging",
+                "test-driven-development",
+                "code-review",
+                "python-professional",
+                "lsp-code-intelligence",
+            ],
+        )
+
+    def test_skill_prompt_injects_selected_instructions_automatically(self):
+        self.add_skill(self.agents_root, "engineering-plan", description="Plan a feature")
+        self.add_skill(self.agents_root, "test-driven-development", description="Write regression tests")
+        prompt = opencode_skills.prompt_skill_catalog(task="Implement a new feature")
+        self.assertIn("AUTOMATIC SKILL WORKFLOW", prompt)
+        self.assertIn("[OPENCODE SKILL LOADED: engineering-plan]", prompt)
+        self.assertIn("[OPENCODE SKILL LOADED: test-driven-development]", prompt)
+
+    def test_external_skill_metadata_triggers_auto_selection(self):
+        skill_text = """---
+name: Kubernetes Deployment
+description: Deploy and operate Kubernetes workloads using Helm.
+metadata:
+  hermes:
+    tags: [kubernetes, helm, deployment]
+  sifo:
+    domain: infrastructure
+    triggers: [helm release, cluster rollout]
+---
+
+# Kubernetes deployment guidance
+"""
+        parsed = opencode_skills._parse_skill_text(
+            skill_text, "kubernetes-deployment", "test"
+        )
+        public_record = opencode_skills._public_record(
+            {**parsed, "visible_to_agent": True}, []
+        )
+        self.assertIn("helm", public_record["tags"])
+        plan = opencode_skills.skill_orchestrator.plan_skill_workflow(
+            "Help deploy a Helm release to the cluster",
+            [public_record],
+        )
+        self.assertIn("kubernetes-deployment", plan["selected"])
+        self.assertIn(
+            "matched declared skill metadata",
+            plan["reasons"]["kubernetes-deployment"],
+        )
+
+    def test_skill_role_assignment_is_deterministic_and_specialized(self):
+        selected = [
+            "engineering-plan",
+            "systematic-debugging",
+            "lsp-code-intelligence",
+            "code-review",
+            "security-audit",
+            "sifo-web-research",
+            "test-driven-development",
+            "safe-refactoring",
+            "performance-profiling",
+            "web-app-qa",
+        ]
+        assignments = opencode_skills.assign_skills_to_roles(
+            ["Lead Architect & Problem Planner", "Root-Cause Analyst", "Security & Risk Auditor"],
+            selected,
+        )
+        self.assertEqual(assignments["Lead Architect & Problem Planner"], ["engineering-plan"])
+        self.assertEqual(
+            assignments["Root-Cause Analyst"],
+            ["systematic-debugging", "lsp-code-intelligence", "test-driven-development"],
+        )
+        self.assertEqual(assignments["Security & Risk Auditor"], ["security-audit", "code-review"])
+
+    def test_skill_workflow_tool_returns_plan_without_model_calls(self):
+        self.add_skill(self.agents_root, "engineering-plan", description="Plan engineering work")
+        self.add_skill(self.agents_root, "architecture-review", description="Review architecture")
+        result = json.loads(opencode_skills.tool_dispatch(
+            "plan_opencode_skill_workflow",
+            {"task": "Build a deterministic multi-agent skill workflow"},
+        ))
+        self.assertEqual(result["selection_mode"], "deterministic-rules")
+        self.assertFalse(result["requires_model_for_selection"])
+        self.assertIn("engineering-plan", result["selected"])
+        self.assertIn("architecture-review", result["selected"])
+
     def test_discovers_native_opencode_and_flat_markdown_skill_files(self):
         self.add_skill(self.global_root, "global-review", name="Global Review")
         (self.project_root / "project-plan.md").write_text(

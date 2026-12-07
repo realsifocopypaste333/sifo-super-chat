@@ -493,10 +493,10 @@ def _arsipkan(debat_id, status):
     commit_sqlite_dan_mindmap_ke_git(f"Arsip debat {debat_id}")
 
 
-def _chat_agent_with_skills(messages, participant, explicit_skill_ids=None):
+def _chat_agent_with_skills(messages, participant, explicit_skill_ids=None, automatic_skill_ids=None):
     """Run a collaborator turn and resolve OpenCode skill calls on demand."""
     agent_messages = copy.deepcopy(messages)
-    skills_used = []
+    skills_used = list(dict.fromkeys(automatic_skill_ids or ()))
     last_response = {}
     skill_tool_names = {item["function"]["name"] for item in agent_skills.TOOL_SCHEMAS}
     shared_tool_names = {item["function"]["name"] for item in SHARED_AGENT_TOOLS}
@@ -579,6 +579,9 @@ def _jalankan(debat_id):
     active_participants = list(peserta)
     eliminated = []
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", topik))
+    skill_plan = agent_skills.plan_opencode_skill_workflow(topik, explicit_skill_ids)
+    automatic_skill_ids = list(skill_plan["selected"])
+    skill_assignments = agent_skills.assign_skills_to_roles(agent_roles, automatic_skill_ids)
     try:
         local_knowledge = tool_cari_lokal(topik)
     except Exception:
@@ -617,7 +620,7 @@ def _jalankan(debat_id):
         "a real language-server executable is available. If no server is available or returns no diagnostics, "
         "state that limitation and use repository inspection and existing tests as fallbacks. "
         "Never invent LSP results, never execute arbitrary code, and never apply LSP workspace edits."
-        + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids)
+        + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids, task=topik, include_selected_instructions=False)
     )
     round_no = 0
     final_status = "selesai"
@@ -652,6 +655,18 @@ def _jalankan(debat_id):
                     progres=f"Putaran {round_no} · {nama} sedang menganalisis dan menguji solusi...",
                 )
                 prompt_messages = _pesan_konteks(pesan)
+                assigned_skill_ids = skill_assignments.get(agent_role, [])
+                skill_context = agent_skills.render_skill_bundle(
+                    assigned_skill_ids, explicit_skill_ids, max_chars=12_000
+                )
+                assignment_text = (
+                    "\n\nAUTOMATIC SPECIALIST SKILLS (assigned by deterministic local rules; "
+                    "no AI model was used for routing): "
+                    + (", ".join("@" + item for item in assigned_skill_ids) or "none")
+                    + ". Apply these in order, avoid duplicate work with other specialists, and pass "
+                    "verifiable findings forward to the team."
+                    + ("\n\n" + skill_context if skill_context else "")
+                )
                 prompt_messages.append({"role": "user", "content": (
                     f"PERAN KHUSUS KAMU: {agent_role}. Jalankan tanggung jawab peran ini "
                     "secara independen dan tambahkan sudut pandang yang belum dibahas agen lain. "
@@ -661,10 +676,11 @@ def _jalankan(debat_id):
                     "jelaskan mengapa dan akhiri dengan VOTE: AGREE. Jika masih ada celah "
                     "yang dapat diperbaiki, akhiri VOTE: REVISE. Jika ada cacat mendasar, "
                     "akhiri VOTE: DISAGREE. Gunakan bukti dan langkah uji yang dapat dilakukan."
+                    + assignment_text
                 )})
                 try:
                     response, skills_used = _chat_agent_with_skills(
-                        prompt_messages, participant, explicit_skill_ids
+                        prompt_messages, participant, explicit_skill_ids, assigned_skill_ids
                     )
                     answer = str((response or {}).get("content") or (response or {}).get("response") or "").strip()
                     if not answer:

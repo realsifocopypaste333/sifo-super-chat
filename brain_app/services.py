@@ -1182,13 +1182,15 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
+    skill_plan = agent_skills.plan_opencode_skill_workflow(pertanyaan, explicit_skill_ids)
+    automatic_skill_ids = list(skill_plan["selected"])
     messages = [
         {
             "role": "system",
             "content": (
                 _chat_system_prompt(response_language)
                 + "\n\nNATIVE SIFO LSP: For source-code questions, call lsp_status first. When a matching language server is available, use lsp_diagnostics and lsp_query for real diagnostics, hover, definitions, references, symbols or call hierarchy. If no executable exists or the server does not return data, say so and fall back to source inspection and tests. Never invent LSP output. The LSP bridge is read-only and never applies workspace edits."
-                + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids)
+                + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids, task=pertanyaan)
             ),
         },
     ]
@@ -1239,7 +1241,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
 
     jejak_proses = []
     konteks_terkumpul = ""
-    skills_used = []
+    skills_used = list(automatic_skill_ids)
+    if automatic_skill_ids:
+        jejak_proses.append("🧩 Alur skill otomatis: " + ", ".join(automatic_skill_ids))
 
     for _ in range(MAX_TOOL_ROUNDS):
         check_ollama_cancelled()

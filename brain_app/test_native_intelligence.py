@@ -20,8 +20,19 @@ class NativeIntelligenceIntegrationTests(SimpleTestCase):
             "lsp_diagnostics",
             "lsp_query",
             "list_opencode_skills",
+            "plan_opencode_skill_workflow",
             "load_opencode_skill",
         }.issubset(names))
+
+    def test_collaborator_receives_deterministic_skill_planner_tool(self):
+        responses = [{"content": "Planning available. VOTE: AGREE", "tool_calls": []}]
+        with patch("brain_app.debat.chat_llm", side_effect=responses) as send:
+            debat._chat_agent_with_skills(
+                [{"role": "system", "content": "Test."}],
+                "ollama::test-model",
+            )
+        names = {item["function"]["name"] for item in send.call_args.kwargs["tools"]}
+        self.assertIn("plan_opencode_skill_workflow", names)
 
     def test_collaborator_receives_web_and_lsp_tool_schemas(self):
         names = set()
