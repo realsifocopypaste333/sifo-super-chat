@@ -615,6 +615,12 @@ function translateDynamicText(value,language){
 function translateDocument(doc,language){
  if(!doc?.documentElement)return;
  doc.documentElement.lang=language==="en"?"en":"id";
+ const tocLabel=language==="en"?"Table of Contents":"Daftar isi";
+ for(const toc of doc.querySelectorAll(".article-toc")){
+  toc.setAttribute("aria-label",tocLabel);
+  const heading=toc.firstElementChild;
+  if(heading?.tagName==="STRONG")heading.textContent=tocLabel;
+ }
  const map=language==="en"?I18N_ID_TO_EN:I18N_EN_TO_ID;
  const skip=".bubble,.chat-history-item,.collab-turn p,.karaoke-line,.karaoke-display,textarea,input,[contenteditable=true],script,style,code,pre";
  const walk=()=>{
