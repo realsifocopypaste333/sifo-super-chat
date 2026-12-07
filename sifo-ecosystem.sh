@@ -474,6 +474,144 @@ cmd_auto() {
   fi
   cmd_status
 }
+# Native Hermes Webapp (the built-in Gateway web client on 127.0.0.1:8000).
+# It is separate from the modified SIFO WebUI (8787) and socat LAN Bridge (8888).
+native_webui_prepare_local() {
+  if ! user_has_command hermes; then
+    say "GAGAL: Hermes CLI tidak ditemukan untuk pengguna $USER_NAME."
+    return 1
+  fi
+
+  # Repair only the Hermes home/config ownership left by older root-run commands.
+  # Never recursively chown unrelated Hermes data and never replace the session token.
+  if [[ -d "$HERMES_HOME" ]]; then
+    local owner config_file
+    owner="$(stat -c '%U' "$HERMES_HOME" 2>/dev/null || true)"
+    if [[ "$owner" != "$USER_NAME" ]]; then
+      if (( EUID == 0 )); then
+        chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME" || return 1
+      elif command -v sudo >/dev/null 2>&1; then
+        sudo chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME" || return 1
+      else
+        say "GAGAL: $HERMES_HOME dimiliki $owner; jalankan sudo sifo-ecosystem native-webui-open."
+        return 1
+      fi
+    fi
+    for config_file in "$HERMES_HOME/config.yaml" "$HERMES_HOME/.env"; do
+      if [[ -f "$config_file" && ! -L "$config_file" ]]; then
+        owner="$(stat -c '%U' "$config_file" 2>/dev/null || true)"
+        if [[ "$owner" != "$USER_NAME" ]]; then
+          if (( EUID == 0 )); then
+            chown "$USER_NAME:$(id -gn "$USER_NAME")" "$config_file" || return 1
+          elif command -v sudo >/dev/null 2>&1; then
+            sudo chown "$USER_NAME:$(id -gn "$USER_NAME")" "$config_file" || return 1
+          else
+            say "GAGAL: $config_file bukan milik $USER_NAME; jalankan sudo sifo-ecosystem native-webui-open."
+            return 1
+          fi
+        fi
+      fi
+    done
+    run_as_user chmod 700 "$HERMES_HOME" || return 1
+    if run_as_user test -f "$HERMES_HOME/.env"; then run_as_user chmod 600 "$HERMES_HOME/.env" || return 1; fi
+  fi
+
+  local configure_result
+  if ! configure_result="$(run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
+    set -Eeuo pipefail
+    changed=0
+    current="$(hermes config get webapp.enabled --raw 2>/dev/null || true)"
+    if [[ "$current" != "true" ]]; then hermes config set webapp.enabled true; changed=1; fi
+    current="$(hermes config get webapp.host --raw 2>/dev/null || true)"
+    if [[ "$current" != "127.0.0.1" ]]; then hermes config set webapp.host 127.0.0.1; changed=1; fi
+    current="$(hermes config get webapp.port --raw 2>/dev/null || true)"
+    if [[ "$current" != "8000" ]]; then hermes config set webapp.port 8000; changed=1; fi
+    public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
+    if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
+      hermes config unset webapp.public_url
+      changed=1
+    fi
+    mkdir -p "$HERMES_HOME/webapp"
+    printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=%s\\n" "$changed"
+  ')"; then
+    say "GAGAL: pengaturan Hermes Webapp lokal tidak dapat ditulis; sesi lama tetap dipertahankan."
+    return 1
+  fi
+
+  if (( EUID == 0 )); then
+    chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp" || return 1
+    chmod 700 "$HERMES_HOME/webapp" || return 1
+    if [[ -f "$HERMES_HOME/webapp/session-token" && ! -L "$HERMES_HOME/webapp/session-token" ]]; then
+      chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp/session-token" || return 1
+      chmod 600 "$HERMES_HOME/webapp/session-token" || return 1
+    fi
+  else
+    run_as_user chmod 700 "$HERMES_HOME/webapp" || return 1
+    if run_as_user test -f "$HERMES_HOME/webapp/session-token" && ! run_as_user test -L "$HERMES_HOME/webapp/session-token"; then
+      run_as_user chmod 600 "$HERMES_HOME/webapp/session-token" || return 1
+    fi
+  fi
+
+  if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]]; then
+    if has_user_unit hermes-gateway.service && user_systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+      user_systemctl restart hermes-gateway.service || say "PERINGATAN: Hermes Gateway user gagal direstart setelah konfigurasi Webapp berubah."
+    elif has_sys_unit hermes-gateway.service && systemctl_root is-active --quiet hermes-gateway.service 2>/dev/null; then
+      systemctl_root restart hermes-gateway.service || say "PERINGATAN: Hermes Gateway system gagal direstart setelah konfigurasi Webapp berubah."
+    fi
+  fi
+  say "OK: Hermes Webapp asli diarahkan ke 127.0.0.1:8000; public_url dilepas, sesi browser lama dipertahankan."
+}
+
+cmd_native_webui_diagnose() {
+  say "=== DIAGNOSIS HERMES WEBAPP ASLI :8000 ==="
+  say "[PORT]"
+  ss -ltnp 'sport = :8000' 2>/dev/null | tail -n 2 || true
+  say "[HTTP]"
+  curl -sS --max-time 3 -o /dev/null -w '127.0.0.1:8000 -> HTTP %{http_code}\\n' http://127.0.0.1:8000/ 2>&1 || true
+  say "[HERMES]"
+  if user_has_command hermes; then
+    run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
+      hermes webapp --status 2>&1 || true
+      printf "webapp.enabled: "; hermes config get webapp.enabled --raw 2>/dev/null || true
+      printf "webapp.host: "; hermes config get webapp.host --raw 2>/dev/null || true
+      printf "webapp.port: "; hermes config get webapp.port --raw 2>/dev/null || true
+      public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
+      if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
+        echo "webapp.public_url: CONFIGURED (value hidden; remote sign-in gate is enabled)"
+      else
+        echo "webapp.public_url: unset"
+      fi
+      token_file="$HERMES_HOME/webapp/session-token"
+      if [[ -f "$token_file" && ! -L "$token_file" ]]; then
+        printf "webapp/session-token: "
+        stat -c "%U:%G mode=%a size=%s bytes" "$token_file" 2>/dev/null || true
+      else
+        echo "webapp/session-token: not created yet"
+      fi
+    '
+  else
+    say "Perintah hermes tidak ditemukan untuk pengguna ini."
+  fi
+  say "[GATEWAY SERVICE]"
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl show hermes-gateway.service -p ActiveState -p SubState -p Result --value 2>&1 | paste -sd '/' - || true
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root show hermes-gateway.service -p ActiveState -p SubState -p Result --value 2>&1 | paste -sd '/' - || true
+  else
+    say "hermes-gateway.service tidak ditemukan."
+  fi
+  say "Mode loopback tidak meminta username/password jaringan."
+  say "Tab baru/URL mentah tetap memerlukan handoff satu-kali; gunakan native-webui-open."
+}
+
+cmd_native_webui_open() {
+  say "=== BUKA HERMES WEBAPP ASLI :8000 ==="
+  native_webui_prepare_local || return 1
+  # The official CLI opens a private one-use sign-in link for this desktop user.
+  # Use the same tab afterward; a fresh tab must repeat this handoff.
+  run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp'
+}
+
 usage() {
   cat <<'EOF'
 SIFO Ecosystem Manager
