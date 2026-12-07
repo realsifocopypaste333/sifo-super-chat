@@ -43,6 +43,11 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .icon-btn{width:40px;height:40px;display:grid;place-items:center;padding:0;font-size:16px;transition:background .15s,border-color .15s,transform .15s}
 .icon-btn:hover,.pill:hover{background:var(--surface-3);border-color:var(--accent);transform:translateY(-1px)}
 .select{padding:9px 12px;max-width:220px}
+#custom-ai-model-card .custom-ai-model-picker-field{margin-top:12px}
+#custom-ai-model-select{display:block;width:100%;max-width:none;min-height:220px;max-height:380px;padding:8px 10px;overflow-y:auto;white-space:normal;line-height:1.45}
+#custom-ai-model-select optgroup{font-weight:800;color:var(--accent)}
+#custom-ai-model-select option{padding:5px 8px;white-space:normal}
+@media(max-width:620px){#custom-ai-model-select{min-height:200px;max-height:320px}}
 .sidebar{grid-column:1;grid-row:2;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:18px;padding:19px 13px;background:var(--surface);border-right:1px solid var(--line)}
 .nav-label{padding:0 11px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:1.5px;text-transform:uppercase}
 .nav{display:grid;gap:5px}
@@ -837,7 +842,7 @@ body{position:relative}
  <div class="card" style="margin-top:14px" id="custom-ai-model-card">
  <h3 class="section-title">Custom AI Model</h3>
  <p class="muted">Ollama lokal dan LiteLLM tetap menjadi pilihan utama di toolbar chat. Provider eksternal atau endpoint khusus hanya diaktifkan dari menu ini.</p>
- <div class="field"><label for="custom-ai-model-select">Pilih provider / model eksternal</label><select class="select" id="custom-ai-model-select"><option value="">Memuat model custom…</option></select></div>
+ <div class="field custom-ai-model-picker-field"><label for="custom-ai-model-select">Pilih provider / model eksternal</label><select class="select" id="custom-ai-model-select" size="10" aria-label="Daftar model custom berdasarkan profil API"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Semua model custom akan ditampilkan per profil API.</small></div>
  <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
 </div>
 <div class="card" style="margin-top:14px" id="custom-provider-card">
@@ -2016,6 +2021,14 @@ async function loadModels(){
   });
   if(!local.options.length)local.add(new Option(english?'No models available · check Ollama/LiteLLM or API profiles':'Belum ada model · periksa Ollama/LiteLLM atau profil API',''));
   if(!custom.options.length)custom.add(new Option(english?'No saved API profiles':'Belum ada profil API tersimpan',''));
+  custom.size=Math.max(6,Math.min(14,custom.options.length+custom.querySelectorAll('optgroup').length));
+  const listSummary=$('custom-ai-model-list-summary');
+  if(listSummary){
+   const modelCount=[...custom.options].filter(option=>option.value).length;
+   listSummary.textContent=english
+    ?modelCount+' custom models across '+customProviders.length+' saved API profiles. Scroll to view the complete list; unverified models remain visible but disabled.'
+    :modelCount+' model custom dari '+customProviders.length+' profil API. Gulir daftar untuk melihat semuanya; model belum terverifikasi tetap terlihat tetapi tidak bisa dipilih.';
+  }
   const info=$('custom-ai-model-status');
   if(info){
    if(['ollama','litellm'].includes(d.active?.provider)){
