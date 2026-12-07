@@ -793,7 +793,6 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
         model = next((candidate for candidate in preferred if candidate in free_ids), None) or (free_ids[0] if free_ids else None)
         if not model:
             raise RuntimeError("Tidak ada model Free Requesty yang terverifikasi; SIFO tidak akan memilih model berbayar otomatis.")
-        verify_requesty_api_key(api_key, full_catalog)
     if provider == "openrouter":
         if resolved_tier == "free":
             model = next((item["id"] for item in allowed_catalog if item.get("tier_class") == "free"), None)
@@ -835,6 +834,7 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
         "active": True, "verification_status": "valid",
         "account_tier": account_tier, "resolved_tier": resolved_tier,
         "tier_detection": detection,
+        "model_pricing": next((item for item in annotated if item.get("id") == model), None),
     }
 
 
