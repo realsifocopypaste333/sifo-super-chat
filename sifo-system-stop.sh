@@ -112,13 +112,16 @@ sleep 2
 for unit in "${SYSTEM_UNITS[@]}"; do stop_unit system "$unit"; done
 
 USER_MANAGER_AVAILABLE=0
+USER_SCOPE_INCOMPLETE=0
 if [[ -n "$TARGET_USER" && -S "$TARGET_RUNTIME/bus" ]]; then
   USER_MANAGER_AVAILABLE=1
   for unit in "${USER_UNITS[@]}"; do stop_unit user "$unit"; done
 elif [[ -n "$TARGET_USER" ]]; then
   log "[USER MANAGER UNAVAILABLE] $TARGET_USER ($TARGET_RUNTIME/bus); no user-scope service can be queried from this session."
+  USER_SCOPE_INCOMPLETE=1
 else
   log "[USER SCOPE NOT REQUESTED] Run Stop All through the desktop user's sudo session to include that user's systemd services."
+  USER_SCOPE_INCOMPLETE=1
 fi
 
 # Give all requested services time to shut down gracefully.
@@ -155,7 +158,7 @@ if [[ "$USER_MANAGER_AVAILABLE" -eq 1 ]]; then
 fi
 
 # Verify every allowlisted unit, including units that were absent/inactive.
-failed=0
+failed="$USER_SCOPE_INCOMPLETE"
 for unit in "${SYSTEM_UNITS[@]}"; do
   state="$(unit_load_state system "$unit")"
   if unit_active system "$unit"; then
