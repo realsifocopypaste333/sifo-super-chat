@@ -95,6 +95,10 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('bridge_fix()', ecosystem)
         self.assertIn('SIFO_AUTO_SKIP_EXISTING', ecosystem)
         self.assertIn('service pendamping existing dibiarkan persis seperti sebelum installer', ecosystem)
+        self.assertIn('MODE SKIP:', ecosystem)
+        self.assertIn('cmd_start', ecosystem)
+        self.assertIn('cmd_webui_restart', ecosystem)
+        self.assertIn('SIFO_MANUAL_WEBUI_SELECTED=1', ecosystem)
         self.assertIn('has_sys_unit hermes-webui.service', ecosystem)
         self.assertIn('webui_user_active=1', ecosystem)
         self.assertIn('webui_system_active=1', ecosystem)
@@ -127,7 +131,9 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("tar -czf", source)
         self.assertIn("90-sifo-backend.conf", source)
         self.assertIn("zz-sifo-vulkan.conf", source)
-        self.assertIn("override.conf", source)
+        self.assertIn("is_sifo_ollama_dropin()", source)
+        self.assertIn('OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"', source)
+        self.assertIn('Environment="OLLAMA_VULKAN=1"', source)
         self.assertIn("zzzzzzzz-sifo-vulkan.conf", source)
         self.assertLess(source.index("tar -czf"), source.index('rm -rf --one-file-system -- "$DIR"'))
 
@@ -245,9 +251,13 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
 
-    def test_installer_offers_yes_no_full_reinstall_without_touching_user_data_or_ollama(self):
+    def test_installer_profiles_preserve_user_data_and_keep_ollama_reinstall_explicit(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn("REINSTALL_ALL_ANSWER", source)
+        self.assertIn('INSTALL_SELECTION_MODE="all"', source)
+        self.assertIn('INSTALL_SELECTION_MODE="core"', source)
+        self.assertIn('INSTALL_SELECTION_MODE="manual"', source)
+        self.assertIn('INSTALL_SELECTION_MODE="skip"', source)
+        self.assertIn('if [ "$REINSTALL_ALL_SET" -eq 0 ]; then REINSTALL_ALL=1; fi', source)
         self.assertIn("--reinstall-all", source)
         self.assertIn("--keep-existing", source)
         self.assertIn('OLLAMA_ACTION="keep"', source)
