@@ -135,6 +135,8 @@ font_contract = [
     'headingFont:"\'Rajdhani\', \'Arial Narrow\', sans-serif"',
     'monoFont:"\'JetBrains Mono\', \'Fira Code\', monospace"',
     'fontWeight:500',
+    'fontWeight:${prefs.fontWeight||500}!important',
+    'fontStyle:${prefs.fontStyle||"normal"}!important',
     'headingWeight:700',
     'lineHeight:1.45',
     'letterSpacing:0',
