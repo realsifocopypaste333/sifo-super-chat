@@ -444,6 +444,89 @@ def _gemini_model_catalog(api_key):
         raise RuntimeError("Respons Google Gemini ListModels bukan JSON yang valid.") from exc
 
 
+def _requesty_price_values(item):
+    """Read Requesty's documented per-token prices, including threshold-based pricing."""
+    values = []
+    for key in ("input_price", "output_price"):
+        if key in item:
+            number = _number_or_none(item.get(key))
+            if number is not None:
+                values.append(number)
+    tiers = item.get("pricing")
+    if isinstance(tiers, list):
+        for tier in tiers:
+            if not isinstance(tier, dict):
+                continue
+            for key in ("input_price", "output_price"):
+                if key in tier:
+                    number = _number_or_none(tier.get(key))
+                    if number is not None:
+                        values.append(number)
+    return values
+
+
+def discover_requesty_model_catalog(api_key):
+    """Requesty-only model discovery and price classification."""
+    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
+        raise ValueError("API key Requesty tidak valid.")
+    if any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
+        raise ValueError("Format API key Requesty tidak valid.")
+    try:
+        response = requests.get(
+            "https://router.requesty.ai/v1/models",
+            headers={"Authorization": f"Bearer {api_key.strip()}"},
+            timeout=(5, 20),
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(f"Requesty /v1/models mengembalikan HTTP {response.status_code}. Periksa API key dan jaringan.")
+        payload = response.json()
+        entries = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(entries, list):
+            raise RuntimeError("Katalog Requesty tidak valid: data harus berupa array.")
+        catalog, seen = [], set()
+        for item in entries:
+            if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                continue
+            if item.get("api") not in (None, "chat"):
+                continue
+            model_id = item["id"].strip()
+            if not model_id or len(model_id) > 200 or model_id in seen:
+                continue
+            seen.add(model_id)
+            prices = _requesty_price_values(item)
+            if model_id in _REQUESTY_FREE_MODEL_IDS or (prices and all(value == 0 for value in prices)):
+                tier_class = "free"
+            elif prices and any(value > 0 for value in prices):
+                tier_class = "paid"
+            else:
+                tier_class = "unknown"
+            input_price, output_price = item.get("input_price"), item.get("output_price")
+            if input_price is None and isinstance(item.get("pricing"), list):
+                rows = [row for row in item["pricing"] if isinstance(row, dict)]
+                input_price = rows[0].get("input_price") if rows else None
+                output_price = rows[0].get("output_price") if rows else None
+            record = _catalog_record(
+                model_id, tier_class, item.get("name") or item.get("model_canonical_name") or model_id,
+                "Requesty /v1/models live pricing + official Free Models catalogue",
+                input_price, output_price,
+            )
+            record.update({
+                "context_length": item.get("context_window"),
+                "api": item.get("api", "chat"),
+                "supports_tool_calling": item.get("supports_tool_calling"),
+                "supports_vision": item.get("supports_vision"),
+                "description": str(item.get("description") or "")[:600],
+            })
+            catalog.append(record)
+        if not catalog:
+            raise RuntimeError("Requesty tidak mengembalikan model chat yang dapat dipilih.")
+        catalog.sort(key=lambda item: ({"free": 0, "paid": 1, "unknown": 2}[item["tier_class"]], item["name"].casefold()))
+        return catalog
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Tidak dapat menghubungi Requesty: {exc.__class__.__name__}.") from exc
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Respons katalog Requesty bukan JSON yang valid.") from exc
+
 def discover_profile_model_catalog(provider_id, base_url, api_key):
     """Classify models only from current provider catalogues or explicit price evidence."""
     provider_id = str(provider_id or "custom").strip().lower()
