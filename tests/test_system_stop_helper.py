@@ -28,6 +28,14 @@ class SystemStopHelperTests(unittest.TestCase):
 echo "$*" >> "$FAKE_LOG"
 action="$1"; shift
 case "$action" in
+  show)
+    unit="$1"
+    if grep -qx "$unit" "$FAKE_STATE"; then
+      echo "loaded"
+    else
+      echo "not-found"
+    fi
+    ;;
   is-active)
     [ "$1" = "--quiet" ] && shift
     grep -qx "$1" "$FAKE_STATE"
