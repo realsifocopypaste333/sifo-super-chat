@@ -350,7 +350,6 @@ _GEMINI_FREE_TIER_MODEL_IDS = {
 _GEMINI_PAID_ONLY_MODEL_IDS = {
     "gemini-3.1-pro-preview",
     "gemini-3.1-pro-preview-customtools",
-    "gemini-4-argon",
     "gemini-3-pro-image",
     "gemini-3.1-flash-image",
     "gemini-3.1-flash-lite-image",
@@ -600,7 +599,7 @@ class RequestyVerificationUncertain(RuntimeError):
     """Catalogue is visible but key validity could not be proven safely."""
 
 
-class AccountTierMismatch(RuntimeError):
+class AccountTierMismatch(ValueError):
     """Provider rejected the selected model for the configured billing tier."""
 
 
