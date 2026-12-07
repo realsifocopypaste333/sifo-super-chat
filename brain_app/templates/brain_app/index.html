@@ -2605,7 +2605,7 @@ function karaokeWordWeights(words){
   measure.style.letterSpacing=computed.letterSpacing;
   document.body.append(measure);
   const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
-  const available=Math.max(48,display.clientWidth-36);
+  const available=Math.max(48,display.clientWidth-54);
   const lines=[];
   let current=[],currentText='';
   for(let i=0;i<tokens.length;i++){
@@ -2668,8 +2668,6 @@ function karaokeWordWeights(words){
   }
   display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
   display.dataset.karaokeWordProgress=String(progress);
-  const activeLine=display.querySelector('.karaoke-active-line');
-  if(activeLine)fitKaraokeLine(activeLine,display.__karaokeBaseFontSize);
  }
  function renderKaraokeWindow(display,layout,currentLine,activeIndex,wordProgress=0){
   const wrapper=document.createElement('div');
@@ -2689,6 +2687,7 @@ function karaokeWordWeights(words){
   display.dataset.karaokeWordProgress=String(wordProgress);
   display.setAttribute('aria-label','Satu baris Karaoke TTS aktif');
   setKaraokeActiveWord(display,activeIndex,wordProgress);
+  fitKaraokeLine(activeLine,layout.fontSize);
  }
  function updateKaraokeWindow(display,layout,activeIndex,wordProgress=0){
   if(activeIndex<0||activeIndex>=layout.tokens.length)return;
