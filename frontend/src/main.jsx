@@ -474,7 +474,6 @@ const I18N_DYNAMIC_PREFIXES = [
   ["Audio berhasil dibuat dan sedang diputar.","Audio was generated and is now playing."],
   ["Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.","Audio was generated. Press Play on the audio player."],
   ["Browser gagal membaca WAV hasil TTS. Periksa log layanan SIFO.","The browser could not read the TTS WAV file. Check the SIFO service log."],
-  ["Debat ","Debate "],
   ["jalan","running"],
   ["jeda","paused"],
   ["menghentikan","stopping"],
@@ -496,12 +495,15 @@ const I18N_DYNAMIC_PREFIXES = [
   ["Tanpa batas","Unlimited"]
 ];
 function translateDynamicText(value,language){
+ let translated=value;
  for(const [idPrefix,enPrefix] of I18N_DYNAMIC_PREFIXES){
   const source=language==="en"?idPrefix:enPrefix;
   const target=language==="en"?enPrefix:idPrefix;
-  if(value.startsWith(source))return target+value.slice(source.length);
+  if(value.startsWith(source)){
+   translated=target+value.slice(source.length);
+   break;
+  }
  }
- let translated=value;
  if(language==="en"){
   if(value.startsWith("TTS: ")){
    translated=translated

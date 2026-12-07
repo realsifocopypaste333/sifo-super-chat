@@ -221,6 +221,8 @@ for item in ("Model available", "Model unavailable", "Built-in", "Debate ", "Ind
 for item in ("Preparing AI Collaborator...", "Collaboration round", "saving findings and evaluating consensus..."):
     if item not in main_js:
         raise SystemExit("AI Collaborator English status coverage missing: " + item)
+if "translated=target+value.slice(source.length)" not in main_js or "return target+value.slice(source.length)" in main_js:
+    raise SystemExit("Dynamic English prefixes must keep translating the rest of combined status text")
     if item not in main_js and item not in js:
         raise SystemExit("Remaining English UI translation contract missing: " + item)
     if item not in main_js and item not in js:
