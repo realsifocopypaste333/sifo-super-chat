@@ -1984,11 +1984,16 @@ async function loadModels(){
    (p.profile_id&&p.profile_id===d.active?.profile_id)||
    (p.id==='custom_openai'&&d.active?.provider==='custom_openai')
   );
-  if(!activeIsLocal&&!activeProfile){
+  const activeValue=activeIsLocal
+   ?d.active?.provider+'::'+d.active?.model
+   :activeProfile?activeProfile.id+'::'+d.active?.model:'';
+  if(activeIsLocal)custom.selectedIndex=-1;
+  if(activeValue&&[...local.options].some(option=>option.value===activeValue)){
+   local.value=activeValue;
+  }else if(d.active?.provider){
    local.insertBefore(new Option('Provider aktif tidak tersedia · pilih model utama','',true,true),local.firstChild);
    local.selectedIndex=0;
   }
-  if(activeIsLocal)custom.selectedIndex=-1;
   // An active custom profile's model is authoritative; never restore a stale prior custom choice over it.
   if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!activeIsLocal&&!activeProfile)custom.value=previousCustom;
   const info=$('custom-ai-model-status');
@@ -2013,7 +2018,7 @@ async function loadModels(){
   if(refresh)refresh.disabled=false;
  }
 }
-async function activateModel(value,target){
+async function activateModel(value){
  if(!value)return;const [provider,...rest]=value.split('::'),model=rest.join('::');
  try{
   if(provider.startsWith('custom_profile_')){
@@ -2031,8 +2036,8 @@ async function activateModel(value,target){
   status('Model aktif: '+model);
  }catch(e){status(e.message);await loadModels()}
 }
-$('model-select').onchange=e=>activateModel(e.target.value,'local');
-$('custom-ai-model-select').onchange=e=>activateModel(e.target.value,'custom');
+$('model-select').onchange=e=>activateModel(e.target.value);
+$('custom-ai-model-select').onchange=e=>activateModel(e.target.value);
 if($('model-refresh'))$('model-refresh').onclick=loadModels;
 const size=n=>{if(!Number.isFinite(Number(n)))return 'ukuran tidak diketahui';let v=Number(n),u=['B','KB','MB','GB','TB'],i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+u[i]};
 renderOllamaCatalog();
