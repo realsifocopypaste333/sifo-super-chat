@@ -378,28 +378,35 @@ cmd_start() {
 }
 
 cmd_stop() {
+  local systemd_done="${SIFO_SYSTEMD_ALREADY_STOPPED:-0}"
   if core_profile_active; then
     # In SIFO-only mode, only the core LiteLLM service belongs to this profile.
     # Do not stop unrelated same-named Hermes/WebUI/Bridge services.
-    if has_user_unit litellm.service; then
-      user_systemctl stop litellm.service || true
-    elif has_sys_unit sifo-litellm.service; then
-      systemctl_root stop sifo-litellm.service || true
+    if [[ "$systemd_done" != "1" ]]; then
+      if has_user_unit litellm.service; then
+        user_systemctl stop litellm.service || true
+      elif has_sys_unit sifo-litellm.service; then
+        systemctl_root stop sifo-litellm.service || true
+      fi
     fi
     say "SIFO-only profile aktif: hanya layanan inti SIFO yang dikelola; Hermes/OpenCode/Bridge eksternal tidak disentuh."
     return 0
   fi
-  # Stop only named systemd units and the exact OpenCode PID recorded by this manager.
-  for unit in hermes-lan-bridge.service; do
-    has_sys_unit "$unit" && systemctl_root stop "$unit" || true
-  done
-  for unit in litellm.service hermes-webui.service; do
-    has_user_unit "$unit" && user_systemctl stop "$unit" || true
-  done
-  if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
-  elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
+  # The root allowlist helper may already have stopped all system/user units.
+  # In that case this manager handles only non-systemd checkout processes and
+  # the exact OpenCode PID recorded by this manager, avoiding duplicate sudo.
+  if [[ "$systemd_done" != "1" ]]; then
+    for unit in hermes-lan-bridge.service; do
+      has_sys_unit "$unit" && systemctl_root stop "$unit" || true
+    done
+    for unit in litellm.service hermes-webui.service; do
+      has_user_unit "$unit" && user_systemctl stop "$unit" || true
+    done
+    if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
+    elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
+    fi
+    has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
   fi
-  has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
   if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true; fi
   local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p="" command_line=""
   if [[ -r "$pfile" ]]; then
