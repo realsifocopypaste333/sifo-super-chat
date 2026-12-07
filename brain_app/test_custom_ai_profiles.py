@@ -248,6 +248,9 @@ class GroqAutomaticDetectionTests(SimpleTestCase):
             "data": [
                 {"id": "openai/gpt-oss-120b", "active": True},
                 {"id": "openai/retired-model", "active": False},
+                {"id": "whisper-large-v3", "active": True},
+                {"id": "canopylabs/orpheus-v1-english", "active": True},
+                {"id": "meta-llama/llama-prompt-guard-2-22m", "active": True},
                 {"id": "openai/gpt-oss-20b", "active": True},
             ],
         }
