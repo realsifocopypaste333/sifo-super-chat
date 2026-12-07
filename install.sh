@@ -1374,7 +1374,7 @@ if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem
     fi
   else
     info "Tahap MANUAL: setiap aplikasi pendamping akan ditanyakan satu per satu." "MANUAL phase: each companion app will be offered one at a time."
-    if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual /usr/local/bin/sifo-ecosystem auto; then
+    if $SUDO env SIFO_ROOT="$DIR" SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual /usr/local/bin/sifo-ecosystem auto; then
       success "Pilihan manual selesai." "Manual choices completed."
     else
       warning "Sebagian pilihan manual gagal diproses. Pilihan komponen berikutnya tetap dapat dijalankan." "Some manual choices could not be processed. Other component choices remain available."
@@ -1385,8 +1385,8 @@ fi
 # Native Hermes configuration is not changed during automatic installation.
 # Manual access is handled by sifo-ecosystem native-webui-open.
 
-# INSTALL ALL and SKIP never restore or start companion WebUIs/Gateway.
-# Manual mode remains explicit: only components the user selects may be started.
+# Every non-core installer profile leaves companion WebUIs/Gateway stopped.
+# Components can be installed/updated manually, then started later with sifo-ecosystem.
 
 # Install the dedicated socat unit from install.sh as well. Preserve any
 # existing non-SIFO unit; only create this known unit when it is absent.
@@ -1409,7 +1409,9 @@ SuccessExitStatus=143
 WantedBy=multi-user.target
 SIFOBRIDGE
     $SUDO systemctl daemon-reload
-    $SUDO systemctl enable hermes-lan-bridge.service
+    if [ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" != "1" ]; then
+      $SUDO systemctl enable hermes-lan-bridge.service
+    fi
     BRIDGE_CREATED=1
     info "Unit socat LAN Bridge dibuat dan diaktifkan untuk port 8888 -> 8787." "socat LAN Bridge unit created and enabled for port 8888 -> 8787."
   else
@@ -1420,7 +1422,7 @@ fi
 # socat is exclusively the LAN forwarder for the modified SIFO WebUI:
 # LAN TCP/8888 -> 127.0.0.1:8787. Start it whenever that target is ready,
 # in MANUAL and INSTALL ALL alike. It is never coupled to Gateway/native Webapp.
-if [ "$INSTALL_LAN_BRIDGE" -eq 1 ] && $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
+if [ "$INSTALL_LAN_BRIDGE" -eq 1 ] && [ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" != "1" ] && $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
   if [ "$INSTALL_SELECTION_MODE" != "skip" ] || [ "$BRIDGE_CREATED" -eq 1 ]; then
   BRIDGE_EXECSTART="$($SUDO systemctl show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
   if [[ "$BRIDGE_EXECSTART" != *"/usr/bin/socat"* || "$BRIDGE_EXECSTART" != *"TCP-LISTEN:8888"* || "$BRIDGE_EXECSTART" != *"TCP:127.0.0.1:8787"* ]]; then
@@ -1458,7 +1460,7 @@ fi
 
 # Ensure automatic profiles leave any recognized companion runtimes stopped and disabled.
 # No Hermes configuration, credentials, session token, checkout or user data is removed.
-if [ "$INSTALL_SELECTION_MODE" = "all" ] || [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
+if [ "$INSTALL_SELECTION_MODE" != "core" ]; then
   APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
   APP_HOME="${APP_HOME:-$HOME}"
   if [ -x /usr/local/bin/sifo-ecosystem ]; then

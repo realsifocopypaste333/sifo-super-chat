@@ -592,14 +592,16 @@ manage_existing() {
         user_has_command hermes || { say "Hermes Agent CLI belum tersedia; WebUI tidak dapat diperbarui."; return 1; }
         say "Memperbarui checkout Hermes WebUI dari repository upstream (tanpa menghapus data pengguna)."
         run_as_user git -C "$d" pull --ff-only
-        if [[ "$webui_user_active" == "1" ]]; then
+        if [[ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" == "1" ]]; then
+          say "Checkout diperbarui; Hermes WebUI tetap berhenti sesuai kebijakan installer."
+        elif [[ "$webui_user_active" == "1" ]]; then
           user_systemctl restart hermes-webui.service || { say "GAGAL: user Hermes WebUI gagal direstart setelah update."; return 1; }
           say "Checkout diperbarui dan user Hermes WebUI yang sebelumnya aktif direstart."
         elif [[ "$webui_system_active" == "1" ]]; then
           systemctl_root restart hermes-webui.service || { say "GAGAL: system Hermes WebUI gagal direstart setelah update."; return 1; }
           say "Checkout diperbarui dan system Hermes WebUI yang sebelumnya aktif direstart."
         elif [[ "$webui_process_active" == "1" ]]; then
-          say "Checkout diperbarui; proses WebUI non-systemd dibiarkan berjalan karena PID-nya tidak dikelola manager."
+          say "Checkout diperbarui; proses WebUI non-systemd dibiarkan berjalan hingga cleanup installer."
         else
           say "Checkout diperbarui; WebUI tetap berhenti seperti kondisi sebelumnya."
         fi
