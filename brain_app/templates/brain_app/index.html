@@ -1665,7 +1665,8 @@ async function loadModels(){
    const providerLabel=p.provider_label||'Custom Endpoint';
    const profileLabel=p.label||'Saved API profile';
    const verification=p.verification_status||'unchecked';
-   const verificationTag=verification==='valid'?' · ✓ verified':verification==='model_missing'?' · ⚠ model mismatch':verification==='invalid'?' · ✕ key/endpoint error':' · not checked';
+   const english=uiLanguage()==='en';
+   const verificationTag=verification==='valid'?(english?' · ✓ verified':' · ✓ terverifikasi'):verification==='model_missing'?(english?' · ⚠ model mismatch':' · ⚠ model tidak cocok'):verification==='invalid'?(english?' · ✕ key/endpoint error':' · ✕ key/endpoint bermasalah'):(english?' · not checked':' · belum diperiksa');
    const groupLabel=providerLabel+' · '+profileLabel+verificationTag;
    const settingsGroup=document.createElement('optgroup');settingsGroup.label=groupLabel;
    const chatGroup=document.createElement('optgroup');chatGroup.label=groupLabel;
