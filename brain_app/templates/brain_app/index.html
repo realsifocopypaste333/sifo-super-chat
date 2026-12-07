@@ -1486,10 +1486,13 @@ $('custom-provider-auto-connect').onclick=async()=>{
   const tierNote=d.account_tier==='unknown'
    ?(english?' · Gemini billing tier is not exposed by the API key; confirm Free/Paid in Google AI Studio.':' · Tier tagihan Gemini tidak dapat dibaca dari API key; pastikan Free/Paid di Google AI Studio.')
    :'';
-  const priceNote=d.model_pricing?.price_class
-   ?(english?' · selected model pricing: '+d.model_pricing.price_class:' · kategori harga model: '+d.model_pricing.price_class)
+  const requestyNote=d.provider==='requesty'
+   ?(english?' · Requesty keys do not encode Free/Paid. Auto uses verified $0 models; one free inference request validates the key.':' · API key Requesty tidak menandakan Free/Paid. Mode Auto memakai model $0 terverifikasi; satu request gratis dipakai untuk menguji key.')
    :'';
-  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+(english?' Model activated.':' Model sudah diaktifkan.');
+  const priceNote=d.model_pricing?.tier_class
+   ?(english?' · selected model pricing: '+d.model_pricing.tier_class:' · kategori harga model: '+d.model_pricing.tier_class)
+   :'';
+  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
   await loadModels();await loadCustomProvider();
   const profileChoice='custom_profile_'+d.profile_id+'::'+d.model;
   const chatChoice=$('chat-custom-ai-select');if(chatChoice)chatChoice.value=profileChoice;
