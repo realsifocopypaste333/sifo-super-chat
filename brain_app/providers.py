@@ -1190,7 +1190,7 @@ def _persist_verified_custom_profile(
         item.strip() for item in (models or [])
         if isinstance(item, str) and item.strip() and len(item.strip()) <= 200
     })
-    if model not in clean_models:
+    if model not in clean_models and resolved_tier != "unresolved":
         raise ValueError("Model tidak cocok dengan katalog dan Account tier profil ini.")
     detected_id, detected_label = _custom_provider_identity(base_url)
     if provider_id:
