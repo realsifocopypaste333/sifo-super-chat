@@ -705,6 +705,9 @@ class RequestyProviderIsolationTests(SimpleTestCase):
             {"id": "openai/gpt-6-luna", "api": "chat",
              "input_price": 0.000002, "output_price": 0.00001},
             {"id": "vendor/unknown", "api": "chat"},
+            {"id": "vendor/partial-price", "api": "chat", "input_price": 0},
+            {"id": "nvidia/nemotron-3-super-120b-a12b", "api": "chat",
+             "input_price": 0.000001, "output_price": 0.000001},
             {"id": "vendor/image-model", "api": "image",
              "input_price": 0, "output_price": 0},
         ]}
@@ -715,6 +718,8 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         self.assertEqual(by_id["nvidia/nemotron-3-super-120b-a12b"]["tier_class"], "free")
         self.assertEqual(by_id["openai/gpt-6-luna"]["tier_class"], "paid")
         self.assertEqual(by_id["vendor/unknown"]["tier_class"], "unknown")
+        self.assertEqual(by_id["vendor/partial-price"]["tier_class"], "unknown")
+        self.assertEqual(by_id["nvidia/nemotron-3-super-120b-a12b"]["tier_class"], "paid")
         self.assertNotIn("vendor/image-model", by_id)
         self.assertEqual(mock_get.call_args.args[0], "https://router.requesty.ai/v1/models")
 
