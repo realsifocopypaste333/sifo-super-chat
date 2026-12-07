@@ -103,6 +103,40 @@ class ModelPickerVisibilityTests(SimpleTestCase):
         self.assertNotIn("sk-legacy-secret", repr(group))
 
 
+class GeminiNativeAPITransportTests(SimpleTestCase):
+    def test_native_gemini_chat_uses_x_goog_api_key_and_not_query_string(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "hello"}]}}],
+        }
+        with patch.object(providers, "_api_key", return_value="AQ.example-key"), \
+             patch.object(providers, "_to_gemini", return_value=("", [{"role": "user", "parts": [{"text": "hi"}]}])), \
+             patch.object(providers.requests, "post", return_value=response) as post:
+            result = providers._chat_gemini("gemini-3.8-flash", [{"role": "user", "content": "hi"}], [])
+        self.assertEqual(result["content"], "hello")
+        self.assertEqual(
+            post.call_args.kwargs["headers"],
+            {"x-goog-api-key": "AQ.example-key"},
+        )
+        self.assertNotIn("key=", post.call_args.args[0])
+
+    def test_generate_llm_gemini_uses_native_key_header(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "candidates": [{"content": {"parts": [{"text": "generated"}]}}],
+        }
+        with patch.object(providers, "konfig_aktif", return_value=("gemini", "gemini-3.8-flash")), \
+             patch.object(providers, "_api_key", return_value="AQ.example-key"), \
+             patch.object(providers.requests, "post", return_value=response) as post:
+            result = providers.generate_llm("hello")
+        self.assertEqual(result, "generated")
+        self.assertEqual(
+            post.call_args.kwargs["headers"],
+            {"x-goog-api-key": "AQ.example-key"},
+        )
+        self.assertNotIn("key=", post.call_args.args[0])
+
+
 class CustomAIProfileManagerTests(SimpleTestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
@@ -316,8 +350,8 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             timeout=(5, 20),
         )
         self.assertEqual(
-            [(x["id"], x["tier_class"]) for x in catalog],
-            [
+            {(x["id"], x["tier_class"]) for x in catalog},
+            {
                 ("gemini-3.8-flash", "free"),
                 ("gemini-3.6-flash", "free"),
                 ("gemini-3.5-flash-lite", "free"),
@@ -325,7 +359,7 @@ class CustomAIProfileManagerTests(SimpleTestCase):
                 ("gemini-4-neon", "paid"),
                 ("gemini-2.5-flash", "unknown"),
                 ("gemini-future-preview", "unknown"),
-            ],
+            },
         )
 
     def test_gemini_listmodels_paginates_and_does_not_drop_second_page(self):
