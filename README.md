@@ -32,11 +32,11 @@ Jika menjalankan langsung dari clone repository:
 bash sifo-control-center.sh
 ```
 
-Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer. Ollama adalah layanan wajib. Hermes LAN Bridge, LiteLLM user service, Hermes Agent Gateway, dan Hermes Official WebUI bersifat opsional: hanya unit yang benar-benar terpasang yang akan direstart dan ditampilkan. Unit yang tidak ada dilewati, tidak dibuat secara otomatis, dan tidak dihitung sebagai kegagalan.
+Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer dan menyalakan unit yang benar-benar terpasang. Profil SIFO-only hanya menjalankan komponen inti dan tidak menyalakan Hermes, WebUI, OpenCode, atau LAN Bridge. Di profil lengkap, Hermes Webapp asli (`127.0.0.1:8000`), WebUI modifan (`8787`), dan LAN Bridge (`8888`) ditampilkan terpisah; Bridge hanya dinyalakan jika health endpoint WebUI modifan sehat. Gunakan `bash sifo-control-center.sh stop-all` atau `sifo-ctl.sh stop-all` untuk jalur Stop All yang sama dengan shortcut desktop.
 
 ## SIFO Ecosystem Manager (Ollama, LiteLLM, Hermes, OpenCode)
 
-Manager layanan pendamping yang **mendeteksi lebih dahulu** dan menggunakan unit/konfigurasi yang sudah ada. Installer utama `install.sh` menjalankan deteksi otomatis: komponen existing dipertahankan/dinyalakan, sedangkan setiap komponen yang belum ada ditawarkan satu per satu untuk dipasang. Tidak ada pemasangan komponen opsional tanpa persetujuan pengguna.
+Manager layanan pendamping menggunakan komponen yang terdeteksi dan mengikuti profil installer. Profil **Install ulang semua** memperbarui/memasang seluruh komponen pendamping; **SIFO-only** menonaktifkan integrasi pendamping yang dikenali; **manual** meminta persetujuan per komponen; **skip existing** mempertahankan komponen terpasang dan memasang yang belum ada; **batal** keluar sebelum perubahan host. Perintah `auto` juga dapat dipakai langsung untuk mendeteksi dan memilih komponen.
 
 ```bash
 # Otomatis dipanggil pada akhir install.sh:
@@ -59,13 +59,14 @@ bash sifo-ecosystem.sh install litellm
 Menu `install-menu` menanyakan setiap komponen secara terpisah (`y/N`). Menjawab `y` hanya memasang komponen itu; menjawab `N` melewati komponen tersebut. Tidak perlu memasang WebUI untuk memperoleh Hermes Agent CLI.
 
 Komponen yang dikenali:
-- **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Perintah `sifo-ecosystem auto` memakai Ollama yang sudah ada tanpa reinstall. Installer utama `install.sh` memasang arsip Vulkan-only jika Ollama belum ada dan menerapkan drop-in SIFO yang memaksa `OLLAMA_LLM_LIBRARY=vulkan` serta `GGML_VK_VISIBLE_DEVICES=0`; model dan data pengguna dipertahankan.
+- **Ollama**: memakai `ollama.service` atau daemon yang sudah berjalan. Perintah `sifo-ecosystem auto` memakai Ollama yang sudah ada tanpa reinstall. Installer utama memasang runtime Vulkan jika belum ada dan menerapkan drop-in SIFO yang mengaktifkan Vulkan serta iGPU, menghapus override library CPU/vendor yang diwariskan, dan membiarkan semua adapter Vulkan terlihat; model dan data pengguna dipertahankan.
 - **LiteLLM**: memakai `litellm.service` user atau `sifo-litellm.service` system yang sudah ada. Jika keduanya tidak ada, `install litellm` dapat memasang paket ke `venv` SIFO dan membuat user unit dengan `deploy/litellm_config.yaml` yang sudah ada (tanpa menimpa config).
 - **Hermes Agent CLI**: komponen mandiri dari installer resmi Nous Research: `https://hermes-agent.nousresearch.com/install.sh`. Perintah `install agent` memasang CLI saja; jika sudah terpasang, tidak diinstal ulang.
 - **Hermes Agent Gateway**: komponen terpisah dari CLI. Memakai `hermes-gateway.service` user/system jika tersedia; `install gateway` memasang service resmi melalui `hermes gateway install` setelah CLI tersedia.
 - **Hermes WebUI**: komponen terpisah dari CLI dan Gateway, upstream [nesquena/hermes-webui](https://github.com/nesquena/hermes-webui), memakai `ctl.sh` upstream dan state Hermes pengguna. WebUI memiliki manajemen sesi/chat termasuk hapus sesi.
 - **Hermes LAN Bridge**: memakai `hermes-lan-bridge.service` system jika sudah tersedia.
-- **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `127.0.0.1:49374`. Port yang sedang dipakai proses lain tidak akan diganggu.
+- **OpenCode Web**: memakai CLI OpenCode yang sudah terpasang, bind ke `0.0.0.0:49374` agar dapat diakses dari LAN. Autentikasi password bawaan OpenCode tetap aktif; gunakan firewall/VPN dan jangan ekspos ke internet atau Wi-Fi tidak tepercaya. Port yang sedang dipakai proses lain tidak akan diganggu.
+- **Hermes Webapp asli**: Webapp bawaan Hermes terpisah dari WebUI modifan dan menggunakan loopback `127.0.0.1:8000`. Jalankan `sifo-ecosystem native-webui-open` untuk handoff sesi browser satu kali, atau `sifo-ecosystem native-webui-diagnose` untuk diagnosis. Token sesi yang sudah ada dipertahankan.
 
 LAN Bridge yang tidak memiliki unit lokal tidak dibuat otomatis karena akan mengekspos Hermes WebUI ke jaringan dan membutuhkan konfigurasi keamanan jaringan. Manager menampilkan kondisi tersebut dan tidak membuat bridge terbuka tanpa autentikasi. Mode `auto` mendeteksi komponen existing, lalu menawarkan Hermes Agent CLI, WebUI, Gateway, OpenCode, dan LiteLLM satu per satu. Setiap pilihan dapat diterima atau dilewati tanpa menghentikan pilihan komponen berikutnya. `start` hanya menyalakan unit yang ditemukan; tidak membuat unit palsu. `stop` menghentikan unit pendamping yang dikenal dan PID OpenCode yang dicatat manager, tetapi sengaja membiarkan Ollama berjalan serta tidak memakai `pkill`. Akses LAN ke Hermes WebUI sebaiknya melalui bridge/VPN dan autentikasi; jangan mengekspos UI tanpa perlindungan.
 
@@ -205,7 +206,7 @@ Ollama :11434                LiteLLM :4000 (optional)
 
 ## 4. Requirements / Kebutuhan
 
-- **GNU/Linux** (Debian/Ubuntu, Fedora/RHEL, Arch, openSUSE, Alpine — installer auto-detects)
+- **GNU/Linux Debian/Ubuntu** dengan manajer paket APT (target installer saat ini)
 - **Python 3.10+**, **Git**, **curl** (installer installs these)
 - **Ollama** (installer installs it) — for local LLMs and the `nomic-embed-text` embedding model
 - RAM: ≥ 4 GB works with the recommended 1–2 GB models; disk: ~3 GB for voice models + DB, plus your LLMs
@@ -460,8 +461,8 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 
 **EN** — Installer and removal scripts use explicit, conservative behavior:
 
-- **Installer** — sudo bash install.sh asks for language and, when Ollama already exists, separately asks whether you explicitly want to reinstall its runtime (default: No). Answer No to preserve the existing Ollama binary, service and models without download/update/reinstall. `--reinstall-all` applies only to SIFO; `--reinstall-ollama` is the explicit runtime-reinstall switch. If Ollama is missing, setup asks whether to install it. Options: --help, --lang=id|en, --skip-voice, --skip-ollama-install, --reinstall-ollama. It stops only SIFO-owned services and never kills an unknown listener on port 7779.
-- **Service control** — sifo-ctl.sh start|stop|restart|status|foreground|open. Review service ownership before using foreground mode.
+- **Installer** — `sudo bash install.sh` asks for language, then offers five profiles: reinstall all, SIFO-only, manual one-by-one, skip existing/install missing, or cancel. Existing Ollama runtime and models are preserved unless the explicit reinstall prompt is accepted or `--reinstall-ollama` is supplied. `--reinstall-all` enables reinstalling existing SIFO ecosystem components in the all profile; `--keep-existing` overrides that behavior. The installer never kills an unknown listener on port 7779. Options: `--help`, `--lang=id|en`, `--skip-voice`, `--skip-ollama-install`, `--reinstall-ollama`, `--reinstall-all`, `--keep-existing`.
+- **Service control** — `sifo-ctl.sh start|stop|stop-all|restart|status|foreground|open`. `stop` keeps legacy behavior; `stop-all` uses the fixed system/user systemd allowlist and SIFO-tracked processes. User-scope verification requires the target user's systemd bus.
 - **Desktop launchers** — sifo-desktop.sh installs two freedesktop menu entries, `super-sifo-chat` and `super-sifo-chat-stop`, with custom scalable SVG icons for the current user. Use `--remove` or `--status`.
 - **Safe uninstaller** — uninstaller.sh removes only SIFO-owned systemd units and shortcuts. Project files, .env, databases, vaults and voice models are preserved by default. --yes is non-interactive and still keeps data. --purge explicitly requests removal of the project folder after creating a protected backup archive. uninstall.sh is a compatibility alias. Ollama and its model store are never removed.
 
@@ -475,8 +476,8 @@ bash uninstaller.sh --yes --purge   # back up then remove project folder
 ```
 **ID** — Skrip instalasi dan pencopotan memakai perilaku konservatif:
 
-- **Installer** — sudo bash install.sh menanyakan bahasa. Jika Ollama sudah terpasang, setup bertanya secara terpisah apakah runtime Ollama memang ingin dipasang ulang (default: Tidak). Jawab Tidak untuk mempertahankan binary, service, dan model tanpa download/update/instal ulang. `--reinstall-all` hanya memasang ulang komponen SIFO; `--reinstall-ollama` adalah persetujuan eksplisit untuk memasang ulang runtime. Jika Ollama belum ada, setup menanyakan apakah runtime baru ingin dipasang. Opsi: --help, --lang=id|en, --skip-voice, --skip-ollama-install, --reinstall-ollama. Installer hanya menghentikan layanan milik SIFO dan tidak membunuh proses asing di port 7779.
-- **Kendali layanan** — sifo-ctl.sh start|stop|restart|status|foreground|open. Periksa skrip dan kepemilikan proses sebelum memakai mode foreground.
+- **Installer** — `sudo bash install.sh` menanyakan bahasa lalu menawarkan lima profil: install ulang semua, hanya SIFO Super Chat, instalasi manual satu per satu, pertahankan komponen existing dan pasang yang belum ada, atau batal. Runtime dan model Ollama yang sudah ada dipertahankan kecuali prompt persetujuan reinstall Ollama dijawab Ya atau `--reinstall-ollama` diberikan. `--reinstall-all` mengaktifkan reinstall komponen ekosistem existing pada profil semua; `--keep-existing` menjadi override untuk mempertahankannya. Installer tidak membunuh proses asing di port 7779. Opsi: `--help`, `--lang=id|en`, `--skip-voice`, `--skip-ollama-install`, `--reinstall-ollama`, `--reinstall-all`, `--keep-existing`.
+- **Kendali layanan** — `sifo-ctl.sh start|stop|stop-all|restart|status|foreground|open`. `stop` mempertahankan perilaku lama; `stop-all` menggunakan allowlist system/user systemd dan proses SIFO yang tercatat. Verifikasi user scope memerlukan user systemd bus pengguna target.
 - **Shortcut desktop** — sifo-desktop.sh memasang dua menu freedesktop, `super-sifo-chat` dan `super-sifo-chat-stop`, dengan ikon SVG khusus yang dapat diskalakan untuk pengguna saat ini. Gunakan `--remove` atau `--status`.
 - **Uninstaller aman** — uninstaller.sh hanya menghapus unit systemd dan shortcut milik SIFO. Folder proyek, .env, database, vaults dan model suara dipertahankan secara default. --yes tanpa prompt tetap mempertahankan data. --purge meminta penghapusan folder proyek setelah membuat arsip backup terlindungi. uninstall.sh adalah alias kompatibilitas. Ollama dan modelnya tidak pernah dihapus.
 
@@ -487,7 +488,7 @@ bash uninstaller.sh --yes --purge   # back up then remove project folder
 
 ### Stop all systemd services from the administrator UI
 
-Open **Pengaturan → Kontrol Layanan Sistem → Matikan Semua Layanan**. This administrator-only action stops the allow-listed units `sifo-super-chat.service`, `sifo-litellm.service`, `litellm.service`, and `ollama.service`. The installer installs a root-owned helper at `/usr/local/sbin/sifo-system-stop` and grants the SIFO service account permission to run only that fixed helper (validated with `visudo`); it does not grant arbitrary `systemctl` access. The helper requests graceful stops, waits up to 20 seconds, escalates remaining units with SIGKILL, and checks that all four units are inactive. A stuck LiteLLM process is therefore explicitly covered. The action disconnects every user and shuts down the web application. Check `journalctl -t sifo-system-stop` and `systemctl is-active sifo-super-chat sifo-litellm litellm ollama` afterward. The normal `bash sifo-ctl.sh stop` command intentionally retains its safer legacy behavior and does not stop system-managed Ollama.
+The staff-only `POST /api/shutdown/` endpoint schedules the root-owned helper at `/usr/local/sbin/sifo-system-stop`; its sudoers rule permits that exact helper only, not arbitrary `systemctl` commands. The helper checks the fixed system-unit allowlist (SIFO, Ollama, LiteLLM, Hermes Gateway/WebUI and LAN Bridge) and the user-unit allowlist (LiteLLM, Hermes Gateway/WebUI and legacy SIFO backup units). It requests graceful stops, waits up to 20 seconds, escalates still-active allowlisted units with SIGKILL, and verifies system-scope units. User-scope checks require the target user's systemd bus; otherwise the helper logs `[USER MANAGER UNAVAILABLE]` or `[USER SCOPE NOT REQUESTED]` and returns an incomplete status. Because the web endpoint runs as the SIFO service account, use the desktop **Stop All SIFO** shortcut or run `bash sifo-control-center.sh stop-all` from the desktop user's session when you need that desktop user's systemd scope included. The helper never removes external software, models or configuration. The normal `bash sifo-ctl.sh stop` command intentionally retains its legacy behavior and does not stop system-managed Ollama.
 
 ## 1. Apa itu SIFO Super Chat?
 
@@ -506,7 +507,7 @@ Semua yang dipelajari di-commit ke **repositori Git** (`vaults/`) dan diindeks d
 
 | Area | Kemampuan |
 |------|-----------|
-| 💬 Chat | Multi-provider (Ollama, proxy LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, satu endpoint OpenAI-compatible custom), konteks multi-giliran selama sesi halaman, alat pencarian web otomatis, self-learning ke SQLite+Git |
+| 💬 Chat | Multi-provider (Ollama, proxy LiteLLM, OpenAI, Anthropic, Gemini, Groq, DeepSeek, OpenRouter, Mistral, Together, multiple Custom AI profiles), percakapan disimpan di SQLite per akun dan tersedia di drawer riwayat, alat pencarian web otomatis, self-learning ke SQLite+Git |
 | 🤝 Debat AI | 2–N model berdebat per ronde, progres langsung, transkrip → Git, sintesis → memori + Mind Map |
 | 🎧 Suara | Piper TTS dengan katalog profil kustom, preview dan sorotan karaoke; faster-whisper STT dengan pengaturan model/device/precision melalui .env |
 | 🧩 Skill | 4 tipe skill (shell/python/prompt/pipeline), file JSON berversi Git, riwayat eksekusi di SQLite, skill contoh |
@@ -523,11 +524,11 @@ File inti: `services.py` (chat + memori + belajar), `providers.py` (router LLM),
 
 ## 4. Kebutuhan
 
-- **GNU/Linux** (Debian/Ubuntu, Fedora/RHEL, Arch, openSUSE, Alpine — terdeteksi otomatis)
+- **GNU/Linux Debian/Ubuntu** dengan manajer paket APT (target installer saat ini)
 - **Python 3.10+**, **Git**, **curl** (dipasang oleh installer)
 - **Ollama** (dipasang installer) — untuk LLM lokal dan model embedding `nomic-embed-text`
 - RAM: ≥ 4 GB cukup untuk model 1–2 GB yang direkomendasikan; disk: ~3 GB untuk model suara + DB, ditambah LLM-mu
-- **Opsional**: GPU/iGPU (override Ollama mengaktifkan Vulkan) — tanpa GPU pun jalan mulus di CPU
+- **Wajib untuk installer ketat**: GPU/iGPU fisik yang mendukung Vulkan dengan driver Mesa/Vulkan berfungsi; mode CPU-only sengaja ditolak installer dan guard inferensi chat
 - **Opsional API key** untuk otak cloud — sistem tetap bisa dipakai penuh hanya dengan Ollama
 - Browser modern. Akses mikrofon butuh `localhost` atau HTTPS — `127.0.0.1` sudah cukup.
 
