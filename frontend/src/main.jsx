@@ -938,6 +938,7 @@ function App(){
       #page-chat .msg-row.user{display:flex!important;width:100%!important;max-width:100%!important;min-width:0!important;align-self:stretch!important;align-items:stretch!important}
       #page-chat .msg-row.ai .bubble,
       #page-chat .msg-row.user .bubble{display:block!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box!important}
+      #page-chat .msg-row.user .meta{align-self:flex-end!important;text-align:right!important}
       /* Shrink the TTS and Copy/Retry rails uniformly for AI and user messages. */
       #page-chat .msg-row .bubble-actions{display:flex!important;align-items:center!important;justify-content:flex-start!important;flex-wrap:nowrap!important;width:fit-content!important;max-width:70%!important;min-height:0!important;gap:4px!important;margin:7px 0 0!important;padding:4px 6px!important;border-radius:8px!important;box-sizing:border-box!important}
       #page-chat .msg-row .bubble-action-group{display:flex!important;align-items:center!important;gap:4px!important;min-width:0!important}
