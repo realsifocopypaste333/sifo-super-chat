@@ -1381,13 +1381,8 @@ if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem
     fi
   fi
 fi
-# Reconfigure native Webapp only when Hermes was selected.
-if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-  ensure_hermes_native_webapp_local
-elif [ "$INSTALL_SELECTION_MODE" = "skip" ] && [ "$HERMES_CLI_PRESENT_BEFORE" -eq 0 ] && run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-  ensure_hermes_native_webapp_local
-  ensure_hermes_dashboard_session_secret
-fi
+# Native Hermes configuration is not changed during automatic installation.
+# Manual access is handled by sifo-ecosystem native-webui-open.
 
 # INSTALL ALL and SKIP never restore or start companion WebUIs/Gateway.
 # Manual mode remains explicit: only components the user selects may be started.

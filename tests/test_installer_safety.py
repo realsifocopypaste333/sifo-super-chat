@@ -162,6 +162,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('INSTALL_LAN_BRIDGE=0', installer)
         self.assertNotIn('open_native_hermes_webapp', installer)
         self.assertIn('cmd_companion_ui_stop()', ecosystem)
+        self.assertNotIn("ensure_hermes_native_webapp_local", installer)
+        self.assertNotIn("ensure_hermes_dashboard_session_secret", installer)
         self.assertIn('disable --now hermes-gateway.service', ecosystem)
         self.assertIn('disable --now hermes-webui.service', ecosystem)
         self.assertIn('disable --now hermes-lan-bridge.service', ecosystem)
