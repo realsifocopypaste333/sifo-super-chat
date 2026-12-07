@@ -1722,7 +1722,8 @@ async function loadDebate(){
    const row=document.createElement('div');row.className='list-item';row.style.alignItems='center';
    const open=document.createElement('button');open.type='button';open.className='btn ghost';open.style.flex='1';open.style.minWidth='0';open.style.textAlign='left';
    const state=item.status==='jalan'?' · BERJALAN':item.status==='jeda'?' · DIJEDA':item.status==='menghentikan'?' · MENGHENTIKAN':item.status==='dihentikan'?' · DIHENTIKAN':item.status==='gagal'?' · GAGAL':item.status==='parsial'?' · HASIL PARSIAL':item.status==='konsensus'?' · KONSENSUS TERCAPAI':' · SELESAI';
-   open.textContent=(item.topik||('Debat '+item.id))+state+' · '+(item.ronde||0)+' ronde · Buka';
+   const topicLabel=item.topik||((document.documentElement.lang==='en'?'Debate ':'Debat ')+item.id);
+   open.textContent=topicLabel+state+' · '+(item.ronde||0)+' ronde · Buka';
    open.onclick=()=>pollDebate(item.id);
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent='Hapus';remove.setAttribute('aria-label','Sembunyikan riwayat '+(item.topik||item.id));
    remove.onclick=async()=>{

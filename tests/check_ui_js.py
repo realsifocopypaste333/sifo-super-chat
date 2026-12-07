@@ -218,6 +218,9 @@ if "fd.append('bahasa','auto')" not in js:
 for item in ("SIFO is thinking…", "SIFO sedang berpikir…", "Waiting for karaoke…", "translateDynamicText", "I18N_DYNAMIC_PREFIXES"):
 for item in ("Kompresi berhasil", "Compression completed", "Transkripsi selesai.", "Transcription complete.", "models ready", "findings saved"):
 for item in ("Model available", "Model unavailable", "Built-in", "Debate ", "Indonesian"):
+for item in ("Preparing AI Collaborator...", "Collaboration round", "saving findings and evaluating consensus..."):
+    if item not in main_js:
+        raise SystemExit("AI Collaborator English status coverage missing: " + item)
     if item not in main_js and item not in js:
         raise SystemExit("Remaining English UI translation contract missing: " + item)
     if item not in main_js and item not in js:

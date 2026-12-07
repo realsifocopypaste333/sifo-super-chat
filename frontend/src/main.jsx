@@ -481,7 +481,19 @@ const I18N_DYNAMIC_PREFIXES = [
   ["dihentikan","stopped"],
   ["gagal","failed"],
   ["parsial","partial"],
-  ["konsensus","consensus"]
+  ["konsensus","consensus"],
+  ["Sesi terputus. Transkrip yang sudah tersimpan tetap dapat dibuka.","Session disconnected. The saved transcript remains available."],
+  ["Menyiapkan AI Collaborator...","Preparing AI Collaborator..."],
+  ["Gagal memulai worker.","Failed to start the worker."],
+  ["Permintaan berhenti diterima; menunggu giliran model selesai...","Stop request received; waiting for the current model turn to finish..."],
+  ["Dijeda. Giliran model berikutnya menunggu perintah lanjut.","Paused. The next model turn is waiting for the resume command."],
+  ["Dilanjutkan. AI kembali bekerja...","Resumed. AI is working again..."],
+  ["Tidak ada respons baru. Menyusun kesimpulan dari jawaban terakhir yang berhasil.","No new responses. Building the conclusion from the most recent successful answer."],
+  ["Semua agen yang masih aktif menyatakan SETUJU. Memvalidasi kesimpulan akhir...","All remaining active agents agree. Validating the final conclusion..."],
+  ["Semua agen yang tersisa gagal pada putaran ini. Kesimpulan memakai jawaban terakhir yang berhasil.","All remaining agents failed in this round. The conclusion uses the most recent successful answer."],
+  ["Semua model gagal sebelum menghasilkan jawaban.","All models failed before producing an answer."],
+  ["Konsensus otomatis","Automatic consensus"],
+  ["Tanpa batas","Unlimited"]
 ];
 function translateDynamicText(value,language){
  for(const [idPrefix,enPrefix] of I18N_DYNAMIC_PREFIXES){
@@ -499,7 +511,14 @@ function translateDynamicText(value,language){
     .replace(/Model tersedia/g,"Model available")
     .replace(/Model belum tersedia/g,"Model unavailable")
     .replace(/Bawaan/g,"Built-in")
-    .replace(/\\bsiap\\b/gi,"ready");
+    .replace(/\bsiap\b/gi,"ready");
+  }
+  if(value.startsWith("Putaran kolaborasi ")){
+   translated=value.replace(/^Putaran kolaborasi (\d+)/,"Collaboration round $1").replace(" dimulai..."," started...");
+  }else if(/^Putaran (\d+) · .* sedang menganalisis dan menguji solusi\.\.\.$/.test(value)){
+   translated=value.replace(/^Putaran (\d+) · /,"Round $1 · ").replace(" sedang menganalisis dan menguji solusi..."," is analyzing and testing the solution...");
+  }else if(/^Putaran (\d+) selesai · menyimpan temuan dan menilai konsensus\.\.\.$/.test(value)){
+   translated=value.replace(/^Putaran (\d+) selesai · /,"Round $1 completed · ").replace("menyimpan temuan dan menilai konsensus...","saving findings and evaluating consensus...");
   }
   if(value.startsWith("Bahasa Indonesia"))translated=translated.replace("Bahasa Indonesia","Indonesian");
   if(value.includes(" · Model tersedia")||value.includes(" · Model belum tersedia")||value.includes(" · Bawaan")){
@@ -536,7 +555,7 @@ function translateDynamicText(value,language){
     .replace(/model not installed/gi,"model belum terpasang")
     .replace(/Model available/g,"Model tersedia")
     .replace(/Built-in/g,"Bawaan")
-    .replace(/\\bready\\b/gi,"siap");
+    .replace(/\bready\b/gi,"siap");
   }
   if(/^\d+ responses · \d+ eliminated$/.test(translated)){
    translated=translated.replace(/(\d+) responses · (\d+) eliminated/,"$1 respons · $2 gugur");
