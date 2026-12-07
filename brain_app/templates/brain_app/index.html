@@ -44,10 +44,16 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .icon-btn:hover,.pill:hover{background:var(--surface-3);border-color:var(--accent);transform:translateY(-1px)}
 .select{padding:9px 12px;max-width:220px}
 #custom-ai-model-card .custom-ai-model-picker-field{margin-top:12px}
-#custom-ai-model-select{display:block;width:100%;max-width:none;min-height:220px;max-height:380px;padding:8px 10px;overflow-y:auto;white-space:normal;line-height:1.45}
-#custom-ai-model-select optgroup{font-weight:800;color:var(--accent)}
-#custom-ai-model-select option{padding:5px 8px;white-space:normal}
-@media(max-width:620px){#custom-ai-model-select{min-height:200px;max-height:320px}}
+.custom-ai-model-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:min(58vh,560px);min-height:150px;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-gutter:stable}
+.custom-ai-model-group{grid-column:1/-1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--accent);font-size:11px;font-weight:850;line-height:1.45;overflow-wrap:anywhere}
+.custom-ai-model-option{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-width:0;min-height:66px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);color:var(--text);text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
+.custom-ai-model-option:hover:not(:disabled){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface-2));transform:translateY(-1px)}
+.custom-ai-model-option.is-active{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 13%,var(--surface-2));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--accent) 20%,transparent)}
+.custom-ai-model-option strong{max-width:100%;font-size:12px;line-height:1.4;overflow-wrap:anywhere}
+.custom-ai-model-option small{color:var(--muted);font-size:10px;line-height:1.4;overflow-wrap:anywhere}
+.custom-ai-model-option:disabled{opacity:.62;cursor:not-allowed}
+.custom-ai-model-empty{grid-column:1/-1}
+@media(max-width:540px){.custom-ai-model-grid{grid-template-columns:1fr;max-height:52vh}}
 .sidebar{grid-column:1;grid-row:2;min-height:0;overflow:auto;display:flex;flex-direction:column;gap:18px;padding:19px 13px;background:var(--surface);border-right:1px solid var(--line)}
 .nav-label{padding:0 11px;color:var(--muted);font-size:10px;font-weight:850;letter-spacing:1.5px;text-transform:uppercase}
 .nav{display:grid;gap:5px}
@@ -842,7 +848,7 @@ body{position:relative}
  <div class="card" style="margin-top:14px" id="custom-ai-model-card">
  <h3 class="section-title">Custom AI Model</h3>
  <p class="muted">Ollama lokal dan LiteLLM tetap menjadi pilihan utama di toolbar chat. Provider eksternal atau endpoint khusus hanya diaktifkan dari menu ini.</p>
- <div class="field custom-ai-model-picker-field"><label for="custom-ai-model-select">Pilih provider / model eksternal</label><select class="select" id="custom-ai-model-select" size="10" aria-label="Daftar model custom berdasarkan profil API"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Semua model custom akan ditampilkan per profil API.</small></div>
+ <div class="field custom-ai-model-picker-field"><label>Pilih provider / model eksternal</label><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model custom dalam dua kolom"><div class="empty custom-ai-model-empty">Memuat semua model custom…</div></div><select class="select" id="custom-ai-model-select" hidden aria-hidden="true" tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Semua model custom akan ditampilkan dalam dua kolom menurut profil API.</small></div>
  <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
 </div>
 <div class="card" style="margin-top:14px" id="custom-provider-card">
@@ -1889,9 +1895,8 @@ $('custom-provider-save').onclick=async()=>{
  finally{button.disabled=false}
 };
 async function loadModels(){
- const local=$('model-select'),custom=$('custom-ai-model-select');
- if(!local||!custom)return;
- const previousCustom=custom.value;
+ const local=$('model-select'),custom=$('custom-ai-model-select'),modelGrid=$('custom-ai-model-grid');
+ if(!local||!custom||!modelGrid)return;
  local.replaceChildren(new Option('Memuat model utama…',''));
  custom.replaceChildren(new Option('Memuat profil API…',''));
  const refresh=$('model-refresh');if(refresh)refresh.disabled=true;
@@ -1901,6 +1906,8 @@ async function loadModels(){
   if(!d||!Array.isArray(d.providers))throw Error('Format daftar model dari server tidak valid.');
   const localProviders=d.providers.filter(p=>['ollama','litellm'].includes(p.id));
   const customProviders=d.providers.filter(p=>!['ollama','litellm'].includes(p.id));
+  const activeProfile=customProviders.find(p=>p.id===d.active?.provider||
+   (p.profile_id&&d.active?.profile_id&&String(p.profile_id)===String(d.active.profile_id)))||null;
   const english=uiLanguage()==='en';
   const pricePerMillion=value=>{
    const n=Number(value);return Number.isFinite(n)&&n>=0?'$'+(n*1000000).toFixed(n*1000000<0.01?5:3):null;
@@ -1970,7 +1977,7 @@ async function loadModels(){
    if(full&&tier==='free'&&full.tier_class==='paid')return english?'Paid model · not available on the selected Free tier':'Model berbayar · tidak tersedia pada tier Free terpilih';
    return english?'Not eligible for the verified account tier':'Tidak sesuai dengan account tier yang diverifikasi';
   };
-  local.replaceChildren();custom.replaceChildren();
+  local.replaceChildren();custom.replaceChildren();modelGrid.replaceChildren();
   localProviders.forEach(p=>{
    const group=document.createElement('optgroup');group.label=(english?'LOCAL':'LOKAL')+' · '+(p.label||p.id).toUpperCase();
    (p.models||[]).forEach(model=>{
@@ -1986,6 +1993,7 @@ async function loadModels(){
    const tierLabel=(p.resolved_tier||'unresolved').toUpperCase();
    const tierMode=p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'unknown').toUpperCase();
    const groupLabel=providerLabel+' · '+profileLabel+' · '+tierLabel+' ('+tierMode+') · '+verificationText(p);
+   const heading=document.createElement('div');heading.className='custom-ai-model-group';heading.textContent=groupLabel;modelGrid.append(heading);
    const primaryGroup=document.createElement('optgroup');primaryGroup.label='CUSTOM AI · '+groupLabel;
    const settingsGroup=document.createElement('optgroup');settingsGroup.label=groupLabel;
    const profileIsActive=(d.active?.provider===p.id)||
@@ -2000,19 +2008,29 @@ async function loadModels(){
     const settingsOption=new Option(emptyLabel,'');
     primaryOption.disabled=true;settingsOption.disabled=true;
     primaryGroup.append(primaryOption);settingsGroup.append(settingsOption);
+    const empty=document.createElement('div');empty.className='empty custom-ai-model-empty';empty.textContent=emptyLabel;modelGrid.append(empty);
    }else{
     displayModels.forEach(model=>{
      const value=p.id+'::'+model;
      const allowed=selectable.has(model)&&p.key_ada!==false;
-     const label=model+'  ·  '+describeModel(p,model)+(allowed?'':'  ·  '+disabledReason(p,model));
+     const description=describeModel(p,model);
+     const reason=allowed?'':disabledReason(p,model);
+     const label=model+'  ·  '+description+(allowed?'':'  ·  '+reason);
      const primaryOption=new Option(label,value);
      const settingsOption=new Option(label,value);
      primaryOption.disabled=!allowed;settingsOption.disabled=!allowed;
-     if(profileIsActive&&d.active?.model===model){
-      primaryOption.selected=true;settingsOption.selected=true;
-     }
+     const isActive=profileIsActive&&d.active?.model===model;
+     if(isActive){primaryOption.selected=true;settingsOption.selected=true;}
      primaryGroup.append(primaryOption);
      settingsGroup.append(settingsOption);
+     const tile=document.createElement('button');tile.type='button';
+     tile.className='custom-ai-model-option'+(isActive?' is-active':'');
+     tile.disabled=!allowed;tile.setAttribute('aria-pressed',String(!!isActive));
+     const title=document.createElement('strong');title.textContent=model;
+     const detail=document.createElement('small');detail.textContent=description+(reason?' · '+reason:'');
+     tile.append(title,detail);
+     tile.addEventListener('click',()=>{custom.value=value;activateModel(value);});
+     modelGrid.append(tile);
     });
    }
    // Always keep every stored API-key profile visible, even when its models need verification.
@@ -2021,13 +2039,18 @@ async function loadModels(){
   });
   if(!local.options.length)local.add(new Option(english?'No models available · check Ollama/LiteLLM or API profiles':'Belum ada model · periksa Ollama/LiteLLM atau profil API',''));
   if(!custom.options.length)custom.add(new Option(english?'No saved API profiles':'Belum ada profil API tersimpan',''));
-  custom.size=Math.max(6,Math.min(14,custom.options.length+custom.querySelectorAll('optgroup').length));
+  if(!modelGrid.children.length){
+   const empty=document.createElement('div');empty.className='empty custom-ai-model-empty';
+   empty.textContent=english?'No saved Custom AI models. Add an API profile first.':'Belum ada model Custom AI. Tambahkan profil API terlebih dahulu.';
+   modelGrid.append(empty);
+  }
   const listSummary=$('custom-ai-model-list-summary');
   if(listSummary){
    const modelCount=[...custom.options].filter(option=>option.value).length;
+   const selectableCount=[...custom.options].filter(option=>option.value&&!option.disabled).length;
    listSummary.textContent=english
-    ?modelCount+' custom models across '+customProviders.length+' saved API profiles. Scroll to view the complete list; unverified models remain visible but disabled.'
-    :modelCount+' model custom dari '+customProviders.length+' profil API. Gulir daftar untuk melihat semuanya; model belum terverifikasi tetap terlihat tetapi tidak bisa dipilih.';
+    ?modelCount+' models discovered · '+selectableCount+' selectable · shown in two columns across '+customProviders.length+' API profiles.'
+    :modelCount+' model ditemukan · '+selectableCount+' bisa dipilih · ditampilkan dalam dua kolom dari '+customProviders.length+' profil API.';
   }
   const info=$('custom-ai-model-status');
   if(info){
