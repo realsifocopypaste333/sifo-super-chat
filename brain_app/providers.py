@@ -616,32 +616,77 @@ class ModelAccessUncertain(RuntimeError):
 class ModelUnavailable(RuntimeError):
     """Provider catalogue listed a model but inference returned model not found."""
 
-def verify_requesty_api_key(api_key, catalog):
-    """Verify with a zero-token-price model; Requesty /models may be public."""
-    free_model = next((item["id"] for item in catalog if item.get("tier_class") == "free"), None)
-    if not free_model:
-        raise RequestyVerificationUncertain("Tidak ada model Free Requesty untuk menguji API key tanpa biaya.")
+def verify_requesty_api_key(api_key, catalog, model=None):
+    """Test the exact selected Requesty model with a one-token request."""
+    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
+        raise ValueError("API key Requesty tidak valid.")
+    if not isinstance(catalog, list):
+        raise RequestyVerificationUncertain("Katalog Requesty tidak valid untuk verifikasi key.")
+    selected = next((
+        item for item in catalog
+        if isinstance(item, dict) and item.get("id") == model
+    ), None) if model else None
+    if selected is not None:
+        if selected.get("tier_class") not in {"free", "paid"}:
+            raise RequestyVerificationUncertain(
+                "Harga Model Requesty belum terbukti. SIFO tidak akan mengirim tes berbayar untuk model dengan harga tidak diketahui."
+            )
+        test_model = selected["id"]
+    else:
+        test_model = next((
+            item["id"] for item in catalog
+            if isinstance(item, dict) and item.get("tier_class") == "free"
+        ), None)
+        if not test_model:
+            raise RequestyVerificationUncertain(
+                "Tidak ada model Free Requesty untuk menguji API key tanpa biaya."
+            )
     try:
         response = requests.post(
             "https://router.requesty.ai/v1/chat/completions",
             headers={"Authorization": f"Bearer {api_key.strip()}", "Content-Type": "application/json"},
-            json={"model": free_model, "messages": [{"role": "user", "content": "Reply OK."}], "max_tokens": 1, "stream": False},
+            json={
+                "model": test_model,
+                "messages": [{"role": "user", "content": "Reply OK."}],
+                "max_tokens": 1,
+                "stream": False,
+            },
             timeout=(5, 20),
         )
-        if response.status_code in (401, 403):
-            raise RuntimeError(f"Requesty menolak API key saat tes inference (HTTP {response.status_code}). Periksa key dan izinnya.")
+        if response.status_code == 401:
+            raise RuntimeError("Requesty menolak API key saat tes inference (HTTP 401). Periksa key.")
+        if response.status_code in (402, 403):
+            raise AccountTierMismatch(
+                f"Requesty menolak model '{test_model}' pada plan/key ini (HTTP {response.status_code}). "
+                "Periksa apakah akun memakai Free atau PAYG dan apakah billing aktif."
+            )
+        if response.status_code == 404:
+            raise ModelUnavailable(f"Model Requesty '{test_model}' tidak tersedia (HTTP 404).")
         if response.status_code == 429:
-            raise RequestyVerificationUncertain("Tes Requesty terkena rate limit/quota Free (HTTP 429); key belum dapat dipastikan salah atau benar.")
+            raise RequestyVerificationUncertain(
+                "Tes Requesty terkena rate limit/quota (HTTP 429); akses belum dapat dipastikan."
+            )
+        if response.status_code >= 500:
+            raise RequestyVerificationUncertain(
+                f"Requesty sementara tidak tersedia (HTTP {response.status_code}); coba ulang."
+            )
         if response.status_code >= 400:
-            raise RuntimeError(f"Tes inference Requesty gagal (HTTP {response.status_code}); periksa akses model dan status akun.")
+            raise RuntimeError(
+                f"Tes inference Requesty gagal (HTTP {response.status_code}); periksa akses model dan status akun."
+            )
         payload = response.json()
         if not isinstance(payload, dict) or not isinstance(payload.get("choices"), list) or not payload["choices"]:
             raise RuntimeError("Respons tes inference Requesty tidak valid.")
-        return free_model
+        return test_model
+    except (ValueError, RuntimeError, AccountTierMismatch, ModelUnavailable, RequestyVerificationUncertain):
+        raise
     except requests.RequestException as exc:
-        raise RequestyVerificationUncertain(f"Tidak dapat menguji key Requesty: {exc.__class__.__name__}.") from exc
-    except (ValueError, TypeError) as exc:
+        raise RequestyVerificationUncertain(
+            f"Tidak dapat menguji key Requesty: {exc.__class__.__name__}."
+        ) from exc
+    except (TypeError, ValueError) as exc:
         raise RuntimeError("Respons tes inference Requesty bukan JSON yang valid.") from exc
+
 
 def discover_profile_model_catalog(provider_id, base_url, api_key):
     """Classify models only from current provider catalogues or explicit price evidence."""
@@ -1005,7 +1050,7 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
     if not model:
         model = models[0]
     if provider == "requesty":
-        verify_requesty_api_key(api_key, full_catalog)
+        verify_requesty_api_key(api_key, full_catalog, model=model)
     if provider == "google":
         _probe_gemini_model_access(api_key, model)
     annotated = _annotate_catalog_for_account(provider, allowed_catalog, resolved_tier)
@@ -1311,8 +1356,6 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
         if not api_key:
             raise RuntimeError("API key pada profil ini kosong.")
         full_catalog = discover_profile_model_catalog(provider_id, base_url, api_key)
-        if provider_id == "requesty":
-            verify_requesty_api_key(api_key, full_catalog)
         resolved_tier, detection = _resolve_profile_account_tier(
             provider_id, profile.get("account_tier", "auto"), api_key
         )
@@ -1343,6 +1386,8 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
             # while the profile is in Free or Auto mode.
             if provider_id == "google":
                 _probe_gemini_model_access(api_key, selected_model)
+            if provider_id == "requesty":
+                verify_requesty_api_key(api_key, full_catalog, model=selected_model)
             status = "valid"
             if provider_id in {"google", "groq"}:
                 message = (
@@ -1567,8 +1612,6 @@ def tambah_custom_profile(
         raise ValueError("Provider tidak cocok dengan hostname dan path Base URL.")
     provider_id = detected_id
     full_catalog = discover_profile_model_catalog(provider_id, base_url, api_key)
-    if provider_id == "requesty":
-        verify_requesty_api_key(api_key, full_catalog)
     resolved_tier, detection = _resolve_profile_account_tier(provider_id, account_tier, api_key)
     allowed_catalog = _models_allowed_for_tier(provider_id, full_catalog, resolved_tier)
     full_ids = {item["id"] for item in full_catalog}
@@ -1594,6 +1637,8 @@ def tambah_custom_profile(
         )
     if provider_id == "google":
         _probe_gemini_model_access(api_key, model)
+    if provider_id == "requesty":
+        verify_requesty_api_key(api_key, full_catalog, model=model)
     annotated = _annotate_catalog_for_account(provider_id, allowed_catalog, resolved_tier)
     return _persist_verified_custom_profile(
         label, base_url, api_key, model, [item["id"] for item in annotated],
