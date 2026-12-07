@@ -16,6 +16,9 @@ bash -n uninstall.sh
 bash uninstall.sh --help
 bash -n sifo-ctl.sh
 bash -n sifo-desktop.sh
+bash -n sifo-control-center.sh
+bash -n sifo-ecosystem.sh
+bash -n sifo-system-stop.sh
 python tests/check_ui_js.py  # requires Node.js for JavaScript syntax validation
 ```
 
@@ -30,7 +33,9 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 - Django application system checks.
 - Tests discovered by Django under `brain_app`, including the Ollama model-manager helper, authenticated API guard, staff-only
   action guard, and LAN login flow.
-- Unit tests for installer/uninstaller safety: no arbitrary port killing, preserve existing .env/virtualenv, optional single voice download, data-preserving uninstall defaults, backup-before-purge and compatibility entry point.
+- Unit tests for installer/uninstaller safety: profile/cleanup boundaries, no arbitrary port killing, preserve existing .env/virtualenv, optional single voice download, data-preserving uninstall defaults, backup-before-purge and compatibility entry point.
+- Unit tests for the Stop All helper: system/user allowlists, missing/inactive units, graceful stop, bounded SIGKILL escalation, and explicit incomplete status when the known desktop-user systemd bus is unavailable.
+- Frontend contract checks for the 100-family font catalog, workspace/heading/monospace typography controls, CSS variables and Indonesian/English labels.
 - Unit tests for the Mesa Vulkan driver preflight, including RADV, ANV, NVK,
   missing `vulkaninfo`, failed Vulkan queries, and fallback when a non-Mesa
   or mixed driver set is reported.
