@@ -36,11 +36,13 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 ## 3. Browser UI/UX
 
 - [ ] Login/logout and expired-session behavior.
+- [ ] Installer browser launch: only `http://127.0.0.1:7779/` opens in a graphical desktop session; headless/SSH sessions do not launch a browser; Hermes/OpenCode companion URLs are never auto-opened.
 - [ ] All sidebar destinations open without console errors.
 - [ ] Desktop expanded/collapsed sidebar and mobile drawer.
 - [ ] Dark/light, all accent colors, density, reduced motion and reset preferences.
 - [ ] Customizer keyboard focus, Escape close, focus return and screen-reader labels.
-- [ ] Workspace typography: body, heading and monospace font selectors; 100-family catalog; size/weight/style/line-height/letter-spacing/paragraph-spacing; live preview and reset behavior.
+- [ ] Switch ID / EN and verify shell/legacy labels, headings, placeholders, title/data tooltips, aria-label/aria-description/aria-valuetext and dynamically rendered controls; confirm chat/model/user content is not rewritten.
+- [ ] Workspace typography: body, heading and monospace selectors each visibly change their intended targets; verify font-face requests resolve under `/static/brain_app/frontend/fonts/tts/`; verify font size/weight/style/line-height/letter-spacing/paragraph-spacing, live preview and reset behavior.
 - [ ] Karaoke/TTS typography remains independently configurable from workspace typography; verify system-font fallback when cached WOFF2 assets are unavailable offline.
 - [ ] Chat send, Shift+Enter, file attachment, errors and model switching.
 - [ ] Debate participant validation, live progress, transcript and history.

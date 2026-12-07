@@ -198,7 +198,7 @@ Known companion services may be stopped during removal, but third-party unit fil
 
 ## 14. React workspace language and header
 
-The React workspace top bar includes an **ID / EN** selector. Choose **ID** for Bahasa Indonesia or **EN** for English. This changes the workspace interface language, including translated navigation and interface labels. It does not change the spoken voice, speech-recognition language, or automatically translate AI answers. Configure those voice settings separately in Voice Studio.
+The React workspace top bar includes an **ID / EN** selector. Choose **ID** for Bahasa Indonesia or **EN** for English. The language dictionary covers the React shell and embedded legacy workspace, including navigation, labels, mixed-language headings, placeholders, tooltips, document titles and accessibility attributes on dynamically rendered controls. Chat/model responses, user-authored text, filenames and external provider content are intentionally not translated. The selector does not change spoken voice or speech-recognition language; configure those separately in Voice Studio.
 
 The header action group is aligned to the right side of the top bar. It contains:
 
@@ -222,11 +222,13 @@ Open **Preferences** from the gear icon, then open **ADVANCED UI / Customizer**.
 - Glass transparency, scanline intensity and animation/reduced-motion preferences.
 - **Global workspace typography:** choose the body/workspace font from the 100-family font catalog or system fonts; choose separate heading and code/terminal monospace fonts; adjust body and heading weight, normal/italic style, workspace and code size, line height, letter spacing and paragraph spacing; preview changes live.
 - **Karaoke/TTS typography:** configure its font family, size, weight, line height, letter spacing, panel height, text color and alignment independently from the workspace.
-- Fonts not already cached by the frontend build fall back to available system fonts when the machine is offline. The font catalog lists families; it does not mean every WOFF2 file is guaranteed to be present on a fresh offline build.
+- The prebuild step stores available WOFF2 files in generated frontend assets and serves them from `/static/brain_app/frontend/fonts/tts/`, matching the configured Vite base path. Fonts not cached during an offline build fall back to system fonts; the catalog lists families but does not guarantee that every WOFF2 asset is bundled.
 
 Use **Apply Changes** to apply the selected appearance. **Reset Defaults** returns appearance controls to their default values. Preferences are stored in the current browser profile; they are not shared across browsers or synchronized to the Django account.
 
-**Language is separate from voice:** the top-bar ID / EN selector changes the workspace interface. Piper voice profiles and dictation/STT language are configured independently in Voice Studio.
+**Language is separate from voice:** the top-bar ID / EN selector changes interface copy and UI accessibility labels/tooltips in both the React shell and embedded workspace. It does not translate conversations or change Piper voice profiles or dictation/STT language; those are configured independently in Voice Studio.
+
+After installation on a graphical desktop, only the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/` is opened automatically. Hermes Webapp (`8000`), modified Hermes WebUI (`8787`) and OpenCode Web (`49374`) are not automatically opened in a browser.
 
 
 ## 16. Lisensi setiap bagian proyek dan aset
@@ -328,7 +330,9 @@ TTS mengubah teks menjadi suara; STT mengubah ucapan menjadi teks. Piper merupak
 
 Buka Preferences melalui ikon gear, lalu ADVANCED UI / Customizer. Pengaturan dapat mencakup tema gelap/terang, palet warna, kepadatan layout, lebar sidebar, visibilitas modul, efek 3D/partikel, glow, transparansi, scanline, gerakan, dan tipografi.
 
-Pengaturan tipografi global mencakup pemilihan keluarga font workspace/body dari katalog 100 keluarga atau font sistem, font judul terpisah, dan font monospace untuk kode/terminal. Ukuran teks, ukuran kode, ketebalan teks dan judul, gaya normal/miring, tinggi baris, jarak huruf, serta jarak paragraf dapat diatur dengan pratinjau langsung. Karaoke/TTS memiliki pengaturan tipografi tersendiri: keluarga font, ukuran, ketebalan, tinggi baris, jarak huruf, tinggi panel, warna, dan perataan. Font WOFF2 yang belum tersimpan dari proses build akan memakai fallback font sistem saat offline. Gunakan Apply Changes untuk menerapkan dan Reset Defaults untuk mengembalikan nilai awal. Preferensi disimpan pada profil browser saat ini, bukan disinkronkan ke semua perangkat.
+Pengaturan tipografi global mencakup keluarga font workspace/body dari katalog 100 keluarga atau font sistem, font judul terpisah, serta font monospace untuk kode/terminal. Ukuran teks dan kode, ketebalan teks dan judul, gaya normal/miring, tinggi baris, jarak huruf, dan jarak paragraf dapat diatur serta dilihat langsung pada pratinjau. Karaoke/TTS mempunyai pengaturan terpisah untuk keluarga font, ukuran, ketebalan, tinggi baris, jarak huruf, tinggi panel, warna, dan perataan. Saat build, berkas WOFF2 yang berhasil diambil disimpan dan disajikan melalui `/static/brain_app/frontend/fonts/tts/`; keluarga yang tidak tersedia saat build offline akan memakai fallback font sistem. Gunakan Apply Changes untuk menerapkan dan Reset Defaults untuk mengembalikan nilai awal. Preferensi disimpan pada profil browser saat ini, bukan disinkronkan ke semua perangkat.
+
+Bahasa ID/EN juga mencakup tooltip, placeholder, judul dokumen, dan label aksesibilitas. Isi percakapan, teks pengguna, nama berkas, serta respons provider tidak diubah.
 
 Aktifkan reduced motion atau kurangi efek visual jika animasi mengganggu atau perangkat memiliki keterbatasan performa. Ketersediaan kontrol dapat berbeda menurut versi workspace.
 
@@ -380,7 +384,9 @@ Uninstall default mempertahankan folder proyek dan data. Mode --purge membuat se
 
 ## 14. Bahasa workspace dan kontrol header
 
-Pemilih ID / EN pada top bar mengganti bahasa antarmuka workspace antara Bahasa Indonesia dan English. Pemilih ini tidak mengganti bahasa TTS Piper, STT, atau menerjemahkan jawaban model. Pengaturan suara tetap berada di Voice Studio.
+Pemilih ID / EN pada top bar mengganti bahasa antarmuka workspace React dan legacy, termasuk label, tooltip, placeholder, serta nama aksesibilitas. Pemilih ini tidak mengganti bahasa TTS Piper atau STT dan tidak menerjemahkan jawaban model. Pengaturan suara tetap berada di Voice Studio.
+
+Setelah instalasi pada desktop grafis, hanya SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/` yang dibuka otomatis. Hermes Webapp (`8000`), Hermes WebUI modifan (`8787`), dan OpenCode Web (`49374`) tidak otomatis dibuka di browser.
 
 Kelompok kontrol di sisi kanan top bar mencakup pemilih bahasa, status Local AI Core, riwayat chat, Preferences/Customizer, dan sign-out. Pada layar kecil, teks status bagian tengah dapat disembunyikan agar tombol tetap terlihat.
 

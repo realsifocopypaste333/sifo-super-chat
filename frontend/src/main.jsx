@@ -68,7 +68,6 @@ I18N_PAIRS.push(
   ["15 gaya visual berbeda. Garis CRT dan scanline hanya aktif pada Cyberpunk.","15 visual styles are available. CRT and scanline effects are enabled only for Cyberpunk."],
   ["SIFO — Preview tipografi global","SIFO — Global typography preview"],
   ["Contoh teks workspace untuk menguji keluarga huruf, ukuran, ketebalan, tinggi baris, dan jarak antar huruf. ABC 123 — العربية — 日本語.","Workspace sample for testing font family, size, weight, line height, and letter spacing. ABC 123 — العربية — 日本語."],
-  ["SIFO full feature workspace","SIFO full-feature workspace"]
 );
 
 const I18N_MIXED_PAIRS = [
@@ -110,7 +109,30 @@ const I18N_MIXED_PAIRS = [
   ["Riwayat asli dipertahankan","Riwayat asli tetap dipertahankan","Original history is preserved"],
   ["Semua angka penghematan dan ukuran konteks di panel ini adalah estimasi lintas-model, bukan hitungan tokenizer vendor. Kompresor tidak memakai CPU fallback.","Semua angka penghematan dan ukuran konteks pada panel ini merupakan estimasi lintas-model, bukan hitungan tokenizer vendor. Kompresor tidak menggunakan fallback CPU.","All savings and context-size figures in this panel are cross-model estimates, not vendor tokenizer counts. The compressor does not use a CPU fallback."],
   ["Contoh: Indonesian, Amy, Japanese","Contoh: Indonesian, Amy, Japanese","For example: Indonesian, Amy, Japanese"],
-  ["Contoh: Indonesian Female Warm","Contoh: Indonesian Female Warm","For example: Indonesian Female Warm"]
+  ["Contoh: Indonesian Female Warm","Contoh: Indonesian Female Warm","For example: Indonesian Female Warm"],
+  ["Language / Bahasa","Bahasa","Language"],
+  ["BAHASA ANTARMUKA / UI LANGUAGE","BAHASA ANTARMUKA","INTERFACE LANGUAGE"],
+  ["SYSTEM ONLINE","SISTEM ONLINE","SYSTEM ONLINE"],
+  ["NEURAL INTERFACE 3D","ANTARMUKA NEURAL 3D","NEURAL INTERFACE 3D"],
+  ["NAVIGATION MATRIX","MATRIKS NAVIGASI","NAVIGATION MATRIX"],
+  ["LOCAL ENGINE","MESIN LOKAL","LOCAL ENGINE"],
+  ["READY","SIAP","READY"],
+  ["DRAG ITEMS TO REORDER","SERET ITEM UNTUK MENGUBAH URUTAN","DRAG ITEMS TO REORDER"],
+  ["PRIVATE SESSION","SESI PRIVAT","PRIVATE SESSION"],
+  ["⌁ PRIVATE SESSION","⌁ SESI PRIVAT","⌁ PRIVATE SESSION"],
+  ["SESSION","SESI","SESSION"],
+  ["BOOTING NEURAL CORE","MEMULAI INTI NEURAL","BOOTING NEURAL CORE"],
+  ["CONNECTING TO LOCAL AI SERVICES","MENGHUBUNGKAN KE LAYANAN AI LOKAL","CONNECTING TO LOCAL AI SERVICES"],
+  ["PERSONALIZATION ENGINE","MESIN PERSONALISASI","PERSONALIZATION ENGINE"],
+  ["GLOBAL APPEARANCE","TAMPILAN GLOBAL","GLOBAL APPEARANCE"],
+  ["COLOR DNA","DNA WARNA","COLOR DNA"],
+  ["3D ENVIRONMENT","LINGKUNGAN 3D","3D ENVIRONMENT"],
+  ["INTERFACE & MOTION","ANTARMUKA & GERAKAN","INTERFACE & MOTION"],
+  ["KARAOKE / TTS TYPOGRAPHY","TIPOGRAFI KARAOKE / TTS","KARAOKE / TTS TYPOGRAPHY"],
+  ["MODULE VISIBILITY","VISIBILITAS MODUL","MODULE VISIBILITY"],
+  ["GLOBAL TYPOGRAPHY / TIPOGRAFI GLOBAL","TIPOGRAFI GLOBAL","GLOBAL TYPOGRAPHY"],
+  ["Italic / Miring","Miring","Italic"],
+  ["SIFO full feature workspace","Ruang kerja lengkap SIFO","SIFO full-feature workspace"]
 ];
 const I18N_ID_TO_EN = new Map([...I18N_PAIRS, ...I18N_MIXED_PAIRS.map(([mixed, _id, en]) => [mixed, en])]);
 const I18N_EN_TO_ID = new Map([...I18N_PAIRS.map(([id, en]) => [en, id]), ...I18N_MIXED_PAIRS.map(([mixed, id]) => [mixed, id])]);
@@ -124,10 +146,18 @@ function translateDocument(doc,language){
   const walker=doc.createTreeWalker(doc.body||doc.documentElement,doc.defaultView.NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
   for(const node of nodes){if(node.parentElement?.closest(skip)||!node.parentElement)continue;if(node.__sifoOriginal===undefined||(node.__sifoLastTranslated!==undefined&&node.nodeValue!==node.__sifoLastTranslated)){node.__sifoOriginal=node.nodeValue;node.__sifoLastTranslated=undefined;}const original=node.__sifoOriginal;const key=original.trim();if(!key)continue;const translated=map.get(key);if(translated!==undefined){const lead=original.match(/^\s*/)?.[0]||"",tail=original.match(/\s*$/)?.[0]||"",next=lead+translated+tail;if(node.nodeValue!==next)node.nodeValue=next;node.__sifoLastTranslated=next;}else if(node.__sifoLastTranslated!==undefined){if(node.nodeValue!==original)node.nodeValue=original;node.__sifoLastTranslated=undefined;}}
   const title=doc.querySelector("title");if(title){const original=title.__sifoOriginalText??title.textContent;if(title.__sifoOriginalText===undefined)title.__sifoOriginalText=original;title.textContent=map.get(original)||original;}
-  const attributes=["placeholder","title","aria-label","aria-description","aria-valuetext","alt","data-tooltip","data-i18n"];
+  const attributes=["placeholder","title","aria-label","aria-description","aria-valuetext","aria-roledescription","alt","data-tooltip","data-bs-title","data-original-title","data-title","data-i18n"];
   const selector=attributes.map(attr=>"["+attr+"]").join(",");
-  for(const el of doc.querySelectorAll(selector))for(const attr of attributes){if(!el.hasAttribute(attr))continue;const key="__sifoOriginal_"+attr;const original=el[key]??el.getAttribute(attr);if(el[key]===undefined)el[key]=original;el.setAttribute(attr,map.get(original)||original);}
-  for(const el of doc.querySelectorAll("button,input[type=button],input[type=submit],input[type=reset]")){if(!el.hasAttribute("value"))continue;const key="__sifoOriginal_value";const original=el[key]??el.getAttribute("value");if(el[key]===undefined)el[key]=original;el.setAttribute("value",map.get(original)||original);}
+  const translateAttribute=(el,attr)=>{
+   if(!el.hasAttribute(attr))return;
+   const key="__sifoOriginal_"+attr,lastKey=key+"_translated",current=el.getAttribute(attr);
+   if(el[key]===undefined||(el[lastKey]!==undefined&&current!==el[lastKey])){el[key]=current;el[lastKey]=undefined;}
+   const original=el[key],translated=map.get(original);
+   if(translated!==undefined){if(current!==translated)el.setAttribute(attr,translated);el[lastKey]=translated;}
+   else if(el[lastKey]!==undefined){if(current!==original)el.setAttribute(attr,original);el[lastKey]=undefined;}
+  };
+  for(const el of doc.querySelectorAll(selector))for(const attr of attributes)translateAttribute(el,attr);
+  for(const el of doc.querySelectorAll("button,input[type=button],input[type=submit],input[type=reset]"))translateAttribute(el,"value");
  };
  walk();doc.__sifoLanguageObserver?.disconnect();const Observer=doc.defaultView.MutationObserver;doc.__sifoLanguageObserver=new Observer(records=>{if(doc.__sifoTranslating)return;const relevant=records.some(record=>{const target=record.target.nodeType===1?record.target:record.target.parentElement;return !target?.closest(skip);});if(relevant){doc.__sifoTranslating=true;walk();doc.__sifoTranslating=false;}});doc.__sifoLanguageObserver.observe(doc.body||doc.documentElement,{subtree:true,childList:true,characterData:true});
 }
@@ -487,7 +517,7 @@ function App(){
         onLostPointerCapture={e=>{e.currentTarget.dataset.resizing="false";}}
       />
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
-        <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / SESSION</div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" type="button" onClick={()=>{const d=frame.current?.contentDocument;const panel=d?.getElementById("customizer");if(panel?.classList.contains("open"))d?.getElementById("customizer-close")?.click();else d?.getElementById("customize-btn")?.click();}}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>
+        <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / <span>SESSION</span></div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" type="button" onClick={()=>{const d=frame.current?.contentDocument;const panel=d?.getElementById("customizer");if(panel?.classList.contains("open"))d?.getElementById("customizer-close")?.click();else d?.getElementById("customize-btn")?.click();}}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>
         <div className="legacy-frame-wrap"><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
         {!legacyReady&&<div className="loading-cover"><div className="loader-orb"/><b>BOOTING NEURAL CORE</b><small>CONNECTING TO LOCAL AI SERVICES</small></div>}
       </main>

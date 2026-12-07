@@ -61,7 +61,7 @@ This is a baseline, not a formal WCAG conformance claim. Screen-reader testing, 
 3. **Mind Map visualization:** the current page renders concept rows and counts, not an interactive spatial node/edge graph.
 4. **Skills authoring:** API capabilities exist, but the UI is currently a browser/runner rather than a full create/edit/version editor.
 5. **Provider catalog:** multiple named Custom AI profiles can be saved (up to 100), with add, activate and delete actions. One profile is active at a time; in-place edit and failover across profiles are not implemented.
-6. **Interface translation:** most UI labels are Indonesian. The voice-language selector controls speech language only; a complete English interface pack is not shipped.
+6. **Interface translation:** the ID/EN dictionary is applied to the React shell and embedded legacy workspace, including navigation labels, static controls, placeholders, document titles, tooltips and accessibility attributes. Chat/model responses, user-authored content, filenames and external provider output remain unchanged by design; voice/dictation language is managed separately.
 7. **Live status:** service health and model pull status refresh when the relevant page is loaded or refreshed; there is no global real-time system-health center.
 8. **Voice management:** multiple Piper voice profiles are now supported; STT still uses one Whisper model and has no model catalog.
 9. **Browser verification:** automated JavaScript syntax checks do not replace browser visual, responsive, keyboard, screen-reader and end-to-end tests.
@@ -74,7 +74,7 @@ This is a baseline, not a formal WCAG conformance claim. Screen-reader testing, 
 - Add a complete skill editor with validation, diff preview and run history.
 - Add in-place editing and optional failover policies to the existing multi-profile Custom AI manager.
 - Add a multi-model STT catalog and managed download/verification UI.
-- Add a complete translation dictionary and language switch for all interface strings.
+- Add browser-based language snapshots and coverage checks for newly introduced visible strings, tooltips and accessibility labels.
 - Add browser automation for desktop/mobile flows and accessibility checks.
 
 Do not claim a gap above is complete until its implementation and tests are merged.

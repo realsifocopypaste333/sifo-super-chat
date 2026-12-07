@@ -631,7 +631,7 @@ Sepuluh tujuan navigasi saat ini:
 9. **Voice Studio** — cek status mesin suara dan buat/putar TTS.
 10. **Pengaturan** — Customizer, pengaturan satu Custom AI API, dan tautan Django Admin.
 
-Pemilih ID/EN pada top bar mengatur **bahasa suara/dikte**, bukan terjemahan UI. UI Customizer mengatur tema gelap/terang, warna aksen, kepadatan, lebar sidebar, dan reduced motion. Preferensi tersimpan di browser saat ini, bukan di akun pengguna.
+Pemilih ID/EN pada top bar mengubah **bahasa antarmuka workspace**. Pengaturan suara/dikte Piper dan STT tetap terpisah di Voice Studio dan tidak berubah saat bahasa UI diganti. UI Customizer mengatur tema gelap/terang, warna aksen, kepadatan, lebar sidebar, reduced motion, serta tipografi. Preferensi tersimpan di browser saat ini, bukan di akun pengguna.
 
 ## 9. Suara: STT, TTS, Karaoke
 
@@ -812,7 +812,7 @@ API key disimpan di file `.env` dengan izin `0600`; endpoint GET tidak pernah me
 
 ### English
 
-The React workspace provides an ID / EN selector in the top bar. Choose ID for Bahasa Indonesia or EN for English. This changes workspace navigation, labels, controls and interface copy. It does not change Piper's spoken language, speech-recognition language, or automatically translate AI responses. Configure voice and dictation languages separately in Voice Studio.
+The React workspace provides an ID / EN selector in the top bar. Choose ID for Bahasa Indonesia or EN for English. The language pack is applied to the React shell and embedded legacy workspace, including navigation, labels, mixed-language headings, placeholders, tooltips, document titles and accessibility attributes on dynamically rendered controls. Chat/model responses, user-authored text, filenames and external provider content are intentionally left unchanged. The selector does not change Piper's spoken language or speech-recognition language; configure voice and dictation languages separately in Voice Studio.
 
 The header action group contains the language selector, local-core status, chat-history access, Preferences/Customizer access and sign-out. It is aligned to the right edge. On narrow screens, the center status label may be hidden to keep controls accessible.
 
@@ -823,7 +823,9 @@ Open Preferences (gear icon), then ADVANCED UI / Customizer, to configure:
 - Typography: workspace/body font family from the 100-font local catalog, separate heading and monospace families, font size, body/heading weight, normal/italic style, line height, letter spacing, paragraph spacing, and a live preview; Karaoke/TTS has independent font family, size, weight, line height, letter spacing, panel height, color and alignment.
 - Language: use the top-bar ID / EN selector.
 
-Use Apply Changes to apply settings. Reset Defaults restores default appearance values. UI preferences are stored in the current browser profile and are not synchronized between browsers or accounts.
+Use Apply Changes to apply settings. Reset Defaults restores default appearance values. Workspace, heading and monospace choices are applied independently. Locally cached WOFF2 files are served from `/static/brain_app/frontend/fonts/tts/`; families unavailable during an offline build use system-font fallbacks. UI preferences are stored in the current browser profile and are not synchronized between browsers or accounts.
+
+After a successful installation in a graphical desktop session, the installer opens only the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/`. It does not automatically open the native Hermes Webapp, modified Hermes WebUI or OpenCode Web; those remain separately managed services.
 
 | Header control | Purpose |
 |---|---|
@@ -837,7 +839,7 @@ Important: UI language, TTS voice language and STT recognition language are sepa
 
 ### Bahasa Indonesia
 
-Workspace React menyediakan pemilih ID / EN pada top bar. Pilih ID untuk Bahasa Indonesia atau EN untuk English. Pengaturan ini mengganti bahasa navigasi, label, kontrol, dan teks antarmuka workspace. Pengaturan ini tidak mengubah bahasa suara Piper, bahasa pengenalan ucapan, atau menerjemahkan jawaban AI secara otomatis. Atur bahasa suara dan dikte secara terpisah melalui Voice Studio.
+Workspace React menyediakan pemilih ID / EN pada top bar. Pilih ID untuk Bahasa Indonesia atau EN untuk English. Paket bahasa diterapkan pada shell React dan workspace legacy yang disematkan, termasuk navigasi, label, judul bagian, placeholder, tooltip, judul dokumen, dan atribut aksesibilitas pada kontrol yang dibuat secara dinamis. Jawaban chat/model, teks buatan pengguna, nama berkas, dan konten provider eksternal sengaja tidak diterjemahkan. Pemilih ini tidak mengubah bahasa suara Piper atau bahasa pengenalan ucapan; atur bahasa suara dan dikte secara terpisah di Voice Studio.
 
 Kelompok tombol header berisi pemilih bahasa, status Local AI Core, akses riwayat chat, akses Preferences/Customizer, dan tombol keluar. Kelompok tombol ditempatkan di sisi kanan. Pada layar kecil, label status bagian tengah dapat disembunyikan agar tombol tetap mudah diakses.
 
@@ -848,7 +850,9 @@ Buka Preferences (ikon roda gigi), lalu ADVANCED UI / Customizer, untuk mengatur
 - Tipografi: keluarga font workspace dari katalog lokal 100 font, font judul dan monospace terpisah, ukuran, ketebalan teks/judul, gaya normal/miring, tinggi baris, jarak huruf, jarak paragraf, serta pratinjau langsung; Karaoke/TTS memiliki pengaturan terpisah untuk keluarga, ukuran, ketebalan, tinggi baris, jarak huruf, tinggi panel, warna, dan perataan.
 - Bahasa: gunakan pemilih ID / EN pada top bar.
 
-Gunakan Apply Changes untuk menerapkan pengaturan. Reset Defaults mengembalikan nilai tampilan awal. Preferensi UI disimpan pada profil browser saat ini dan tidak disinkronkan antar-browser atau akun.
+Gunakan Apply Changes untuk menerapkan pengaturan. Reset Defaults mengembalikan nilai tampilan awal. Pilihan font workspace, heading, dan monospace diterapkan secara terpisah. Berkas font lokal disajikan melalui jalur static frontend `/static/brain_app/frontend/fonts/tts/`; keluarga font yang tidak tersedia saat build offline akan memakai fallback font sistem. Preferensi UI disimpan pada profil browser saat ini dan tidak disinkronkan antar-browser atau akun.
+
+Setelah instalasi berhasil pada sesi desktop grafis, installer hanya membuka SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/`. Installer tidak otomatis membuka Hermes Webapp bawaan, Hermes WebUI modifan, atau OpenCode Web; layanan tersebut tetap dikelola secara terpisah.
 
 | Kontrol header | Fungsi |
 |---|---|
