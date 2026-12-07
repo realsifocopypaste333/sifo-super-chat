@@ -392,7 +392,7 @@ def _gemini_model_catalog(api_key):
             timeout=(5, 15),
         )
         if response.status_code == 401:
-            raise ValueError("Google Gemini ListModels menolak API key (HTTP 401). Periksa API key.")
+            raise RuntimeError("Google Gemini ListModels menolak API key (HTTP 401). Periksa API key.")
         if response.status_code == 403:
             raise AccountTierMismatch(
                 "Google Gemini ListModels menolak akses project (HTTP 403). "
@@ -467,9 +467,8 @@ def _probe_gemini_model_access(api_key, model):
                 "Periksa kelayakan Free Tier atau aktifkan billing project sebelum memilih Paid."
             )
         if response.status_code == 404:
-            raise ValueError(
-                f"Model Gemini '{model}' tidak tersedia untuk API ini (HTTP 404). "
-                "Periksa nama model dan dukungan generateContent."
+            raise ModelUnavailable(
+                f"Model Gemini '{model}' tidak tersedia untuk project/API ini (HTTP 404)."
             )
         if response.status_code == 429:
             raise ModelAccessUncertain(
@@ -608,6 +607,10 @@ class AccountTierMismatch(RuntimeError):
 class ModelAccessUncertain(RuntimeError):
     """Provider could not decide access because the request was throttled or unavailable."""
 
+
+class ModelUnavailable(RuntimeError):
+    """Provider catalogue listed a model but inference returned model not found."""
+
 def verify_requesty_api_key(api_key, catalog):
     """Verify with a zero-token-price model; Requesty /models may be public."""
     free_model = next((item["id"] for item in catalog if item.get("tier_class") == "free"), None)
@@ -684,54 +687,87 @@ def discover_profile_model_catalog(provider_id, base_url, api_key):
 
 
 def _detect_openrouter_funding_tier(api_key):
-    """OpenRouter /credits requires a Management key; ordinary inference keys cannot reveal balance."""
+    """Read the current authenticated API key's actual Free/Paid tier."""
+    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
+        raise ValueError("API key OpenRouter tidak valid.")
     try:
         response = requests.get(
-            "https://openrouter.ai/api/v1/credits",
-            headers={"Authorization": f"Bearer {api_key.strip()}"},
-            timeout=(3, 8),
+            "https://openrouter.ai/api/v1/key",
+            headers={"Authorization": f"Bearer {api_key.strip()}", "Accept": "application/json"},
+            timeout=(4, 10),
         )
-        if response.status_code in (401, 403):
-            return None, "OpenRouter funding is not exposed to this inference key (Management key required)."
+        if response.status_code == 401:
+            raise ValueError("OpenRouter menolak API key (HTTP 401). Periksa key yang tersimpan.")
+        if response.status_code == 403:
+            raise AccountTierMismatch("OpenRouter menolak akses informasi API key (HTTP 403).")
+        if response.status_code == 429 or response.status_code >= 500:
+            raise ModelAccessUncertain(
+                f"OpenRouter /key sementara tidak tersedia (HTTP {response.status_code})."
+            )
         if response.status_code >= 400:
-            return None, f"OpenRouter /credits returned HTTP {response.status_code}."
-        data = response.json().get("data", {})
-        total = _number_or_none(data.get("total_credits"))
-        usage = _number_or_none(data.get("total_usage"))
-        if total is None or usage is None:
-            return None, "OpenRouter /credits did not return valid credit totals."
-        return ("paid" if total > usage else "free"), "Detected from OpenRouter Management /credits."
-    except (requests.RequestException, ValueError, TypeError):
-        return None, "OpenRouter funding could not be read; applying Free-safe filtering."
+            raise RuntimeError(f"OpenRouter /key gagal (HTTP {response.status_code}).")
+        payload = response.json()
+        data = payload.get("data") if isinstance(payload, dict) else None
+        if not isinstance(data, dict) or not isinstance(data.get("is_free_tier"), bool):
+            raise ModelAccessUncertain(
+                "OpenRouter /key tidak mengembalikan is_free_tier; tier key tidak dapat dipastikan."
+            )
+        tier = "free" if data["is_free_tier"] else "paid"
+        detail = (
+            "Detected from authenticated OpenRouter /key: "
+            + "is_free_tier=" + str(data["is_free_tier"]).lower() + "."
+        )
+        free_limits = data.get("free_model_daily_requests")
+        if isinstance(free_limits, dict):
+            remaining = free_limits.get("remaining")
+            limit = free_limits.get("limit")
+            if isinstance(remaining, (int, float)) and isinstance(limit, (int, float)):
+                detail += " Free-model daily requests remaining: " + str(remaining) + "/" + str(limit) + "."
+        limit_remaining = _number_or_none(data.get("limit_remaining"))
+        if limit_remaining is not None:
+            detail += " API-key limit remaining: $" + format(limit_remaining, "g") + "."
+        return tier, detail
+    except (ValueError, RuntimeError, AccountTierMismatch, ModelAccessUncertain):
+        raise
+    except requests.RequestException as exc:
+        raise ModelAccessUncertain(
+            f"Tidak dapat memeriksa OpenRouter /key ({exc.__class__.__name__})."
+        ) from exc
+    except (TypeError, AttributeError) as exc:
+        raise ModelAccessUncertain("Respons OpenRouter /key tidak valid.") from exc
+
 
 
 def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
     requested = str(requested_tier or "auto").strip().lower()
     if requested not in {"auto", "free", "paid"}:
         raise ValueError("Account tier harus Auto, Free, atau Paid.")
+    if provider_id == "openrouter":
+        # /key reports is_free_tier for this exact authenticated inference key.
+        detected, message = _detect_openrouter_funding_tier(api_key)
+        if requested == "paid" and detected == "free":
+            raise AccountTierMismatch(
+                "OpenRouter menandai API key ini sebagai Free tier. "
+                "Model Paid tidak akan ditampilkan untuk key ini."
+            )
+        if requested == "free":
+            return "free", "user_selected: Free models only. " + message
+        if requested == "paid":
+            return "paid", "user_selected: Paid models allowed by this OpenRouter key. " + message
+        return detected, "provider_detected: " + message
     if requested in {"free", "paid"}:
         return requested, "user_confirmed: selected explicitly in SIFO."
-    if provider_id == "openrouter":
-        detected, message = _detect_openrouter_funding_tier(api_key)
-        if detected:
-            return detected, "provider_detected: " + message
-        # A regular inference key cannot expose credit balance. Restrict Auto
-        # to variants guaranteed not to require a credit purchase.
-        return "free", "safe_default: " + message
     if provider_id in {"openai", "deepseek"}:
         return "paid", "provider_pricing: direct API usage is billed per token."
     if provider_id in {"google", "groq"}:
-        # A Gemini key identifies a project but not its billing eligibility;
-        # Groq tier is organization-level. A paid account would bill even for
-        # IDs shown in the Free Plan table. Never guess and risk hidden charges.
+        # Google billing tier belongs to the project; Groq tier belongs to the
+        # organization. Neither is exposed by an ordinary inference API key.
         return "unresolved", (
-            "manual_confirmation_required: billing tier cannot be read from an inference API key. "
-            "Choose Free only when the Google project/Groq organization is on its Free plan; "
+            "manual_confirmation_required: billing tier cannot be read from this inference API key. "
+            "Choose Free only when the Google project/Groq organization is actually Free; "
             "choose Paid only when billing is active."
         )
-    # Requesty Free models remain zero-cost on Free and PAYG plans; normal
-    # OpenAI-compatible endpoints without price metadata remain Free-only.
-    return "free", "safe_default: no paid usage unless the user explicitly selects Paid."
+    return "free", "safe_default: only provider-confirmed Free models are enabled in Auto."
 
 
 def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
@@ -1300,10 +1336,11 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
     except RequestyVerificationUncertain as exc:
         status, message = "unverified", str(exc)[:400]
     except AccountTierMismatch as exc:
-        # A 403 from Gemini ListModels/generateContent means the project has
-        # no proven entitlement. Hide the entire catalogue until the account
-        # owner confirms/corrects billing, instead of offering models that fail.
+        # A 403 means this key/project has no verified entitlement.
         status, message = "access_denied", str(exc)[:400]
+        allowed_catalog = []
+    except ModelUnavailable as exc:
+        status, message = "model_missing", str(exc)[:400]
         allowed_catalog = []
     except ModelAccessUncertain as exc:
         status, message = "unverified", str(exc)[:400]
