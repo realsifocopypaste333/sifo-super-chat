@@ -1899,9 +1899,10 @@ async function loadModels(){
    const n=Number(value);return Number.isFinite(n)&&n>=0?'$'+(n*1000000).toFixed(n*1000000<0.01?5:3):null;
   };
   const describeModel=(profile,model)=>{
-   const item=(profile.model_catalog||[]).find(entry=>entry.id===model)||{};
+   const item=(profile.full_model_catalog||[]).find(entry=>entry.id===model)||
+    (profile.model_catalog||[]).find(entry=>entry.id===model)||{};
    const provider=profile.provider_id||'custom';
-   const tier=profile.resolved_tier||'free';
+   const tier=profile.resolved_tier||'unresolved';
    const klass=item.account_cost_class||item.tier_class||'unknown';
    if(provider==='openrouter'){
     if(klass==='free')return english?'Free · no top-up required':'Gratis · tanpa top-up';
@@ -1912,19 +1913,21 @@ async function loadModels(){
     }
    }
    if(provider==='google'){
+    if(tier==='unresolved')return english?'Billing tier unconfirmed · choose Free or Paid':'Tier billing belum dikonfirmasi · pilih Free atau Paid';
     return tier==='free'
-     ?(english?'Free-tier eligible · project must remain on Free billing':'Layak Free tier · project harus tetap di billing Free')
+     ?(english?'Free-tier model':'Model Free tier')
      :(english?'Paid Google project · usage is billed':'Project Google Paid · pemakaian ditagih');
    }
    if(provider==='requesty'){
-    if(item.tier_class==='free')return english?'Free model · verified $0/token':'Model gratis · terverifikasi $0/token';
-    if(item.tier_class==='paid'){
+    if(klass==='free')return english?'Free model · verified $0/token':'Model gratis · terverifikasi $0/token';
+    if(klass==='paid'){
      const input=pricePerMillion(item.prompt_price),output=pricePerMillion(item.completion_price);
      return english?'Paid model · '+(input||'input ?')+' in / '+(output||'output ?')+' out per 1M tokens':'Model berbayar · '+(input||'input ?')+' masuk / '+(output||'output ?')+' keluar per 1 juta token';
     }
-    return english?'Unknown Requesty price · hidden':'Harga Requesty belum diketahui · disembunyikan';
+    return english?'Unknown price · unavailable until verified':'Harga belum diketahui · tidak tersedia sebelum diverifikasi';
    }
    if(provider==='groq'){
+    if(tier==='unresolved')return english?'Plan unconfirmed · choose Free or Paid':'Paket belum dikonfirmasi · pilih Free atau Paid';
     return tier==='free'
      ?(english?'Free plan · official rate limits':'Paket Free · mengikuti limit resmi')
      :(english?'Developer tier · token usage billed':'Developer tier · token ditagih');
@@ -1932,18 +1935,33 @@ async function loadModels(){
    if(klass==='free')return english?'Free · provider catalogue confirmed':'Gratis · terverifikasi di katalog provider';
    if(klass==='paid')return english?'Paid · provider pricing confirmed':'Berbayar · harga dikonfirmasi provider';
    if(tier==='paid')return english?'Paid tier · model price not supplied':'Paid tier · harga model tidak disediakan';
-   return english?'Unknown price · hidden from Free tier':'Harga belum diketahui · disembunyikan dari Free tier';
+   if(tier==='unresolved')return english?'Billing tier not confirmed':'Tier billing belum dikonfirmasi';
+   return english?'Price not verified':'Harga belum terverifikasi';
   };
   const verificationText=p=>{
    const state=p.verification_status||'unchecked';
+   if(!p.key_ada)return english?'✕ API key missing':'✕ API key belum ada';
    if(state==='valid')return english?'✓ verified':'✓ terverifikasi';
    if(state==='tier_unresolved')return english?'⚠ choose Free or Paid':'⚠ pilih Free atau Paid';
    if(state==='access_denied')return english?'✕ project/org access denied':'✕ akses project/organisasi ditolak';
    if(state==='unverified')return english?'? access check inconclusive':'? akses belum dipastikan';
-   if(state==='tier_mismatch')return english?'⚠ wrong account tier':'⚠ tier akun tidak cocok';
-   if(state==='model_missing')return english?'⚠ model missing':'⚠ model tidak ditemukan';
+   if(state==='tier_mismatch')return english?'⚠ choose a model for this tier':'⚠ pilih model sesuai tier';
+   if(state==='model_missing')return english?'⚠ saved model missing · alternatives listed':'⚠ model tersimpan hilang · alternatif ditampilkan';
    if(state==='invalid')return english?'✕ key/endpoint error':'✕ key/endpoint gagal';
-   return english?'not checked':'belum diperiksa';
+   return english?'? verification required':'? perlu verifikasi';
+  };
+  const disabledReason=(profile,model)=>{
+   const state=profile.verification_status||'unchecked';
+   const tier=profile.resolved_tier||'unresolved';
+   const full=(profile.full_model_catalog||[]).find(entry=>entry.id===model);
+   if(!profile.key_ada)return english?'API key is missing':'API key belum ada';
+   if(state==='tier_unresolved'||tier==='unresolved')return english?'Choose and verify the account tier first':'Pilih dan verifikasi account tier terlebih dahulu';
+   if(state==='access_denied')return english?'Provider denied access to this key/project':'Provider menolak akses key/project ini';
+   if(state==='invalid')return english?'API key or endpoint verification failed':'Verifikasi API key atau endpoint gagal';
+   if(state==='unverified'||state==='unchecked')return english?'Model is listed but key access is not verified':'Model terdaftar tetapi akses key belum diverifikasi';
+   if(state==='model_missing')return english?'This saved model is no longer in the provider catalogue':'Model tersimpan tidak ada di katalog provider';
+   if(full&&tier==='free'&&full.tier_class==='paid')return english?'Paid model · not available on the selected Free tier':'Model berbayar · tidak tersedia pada tier Free terpilih';
+   return english?'Not eligible for the verified account tier':'Tidak sesuai dengan account tier yang diverifikasi';
   };
   local.replaceChildren();custom.replaceChildren();
   localProviders.forEach(p=>{
@@ -1958,47 +1976,44 @@ async function loadModels(){
   customProviders.forEach(p=>{
    const providerLabel=p.provider_label||'Custom Endpoint';
    const profileLabel=p.label||'Saved API profile';
-   const tierLabel=(p.resolved_tier||'free').toUpperCase();
-   const tierMode=p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'free').toUpperCase();
+   const tierLabel=(p.resolved_tier||'unresolved').toUpperCase();
+   const tierMode=p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'unknown').toUpperCase();
    const groupLabel=providerLabel+' · '+profileLabel+' · '+tierLabel+' ('+tierMode+') · '+verificationText(p);
    const primaryGroup=document.createElement('optgroup');primaryGroup.label='CUSTOM AI · '+groupLabel;
    const settingsGroup=document.createElement('optgroup');settingsGroup.label=groupLabel;
    const profileIsActive=(d.active?.provider===p.id)||
     (p.profile_id&&d.active?.provider==='custom_openai'&&d.active?.profile_id===p.profile_id)||
     (p.id==='custom_openai'&&d.active?.provider==='custom_openai');
-   (p.models||[]).forEach(model=>{
-    const value=p.id+'::'+model;
-    const label=model+'  ·  '+describeModel(p,model);
-    const primaryOption=new Option(label,value);
-    const settingsOption=new Option(label,value);
-    if(profileIsActive&&d.active?.model===model){
-     primaryOption.selected=true;settingsOption.selected=true;
-    }
-    primaryGroup.append(primaryOption);
-    settingsGroup.append(settingsOption);
-   });
-   if(primaryGroup.children.length)local.append(primaryGroup);
-   if(settingsGroup.children.length)custom.append(settingsGroup);
+   const selectable=new Set(Array.isArray(p.models)?p.models:[]);
+   const catalogue=Array.isArray(p.catalog_models)?p.catalog_models:[...selectable];
+   const displayModels=[...new Set([...catalogue,...selectable])];
+   if(!displayModels.length){
+    const emptyLabel=english?'No model catalogue returned · check this API profile':'Katalog model kosong · periksa profil API ini';
+    const primaryOption=new Option(emptyLabel,'');
+    const settingsOption=new Option(emptyLabel,'');
+    primaryOption.disabled=true;settingsOption.disabled=true;
+    primaryGroup.append(primaryOption);settingsGroup.append(settingsOption);
+   }else{
+    displayModels.forEach(model=>{
+     const value=p.id+'::'+model;
+     const allowed=selectable.has(model)&&p.key_ada!==false;
+     const label=model+'  ·  '+describeModel(p,model)+(allowed?'':'  ·  '+disabledReason(p,model));
+     const primaryOption=new Option(label,value);
+     const settingsOption=new Option(label,value);
+     primaryOption.disabled=!allowed;settingsOption.disabled=!allowed;
+     if(profileIsActive&&d.active?.model===model){
+      primaryOption.selected=true;settingsOption.selected=true;
+     }
+     primaryGroup.append(primaryOption);
+     settingsGroup.append(settingsOption);
+    });
+   }
+   // Always keep every stored API-key profile visible, even when its models need verification.
+   local.append(primaryGroup);
+   custom.append(settingsGroup);
   });
-  if(!local.options.length)local.add(new Option('Belum ada model · periksa Ollama/LiteLLM atau Custom AI',''));
-  if(!custom.options.length)custom.add(new Option('Belum ada model API yang cocok dengan tier · periksa profil',''));
-  const activeIsLocal=['ollama','litellm'].includes(d.active?.provider);
-  const activeProfile=customProviders.find(p=>
-   (p.profile_id&&p.profile_id===d.active?.profile_id)||
-   (p.id==='custom_openai'&&d.active?.provider==='custom_openai')
-  );
-  const activeValue=activeIsLocal
-   ?d.active?.provider+'::'+d.active?.model
-   :activeProfile?activeProfile.id+'::'+d.active?.model:'';
-  if(activeIsLocal)custom.selectedIndex=-1;
-  if(activeValue&&[...local.options].some(option=>option.value===activeValue)){
-   local.value=activeValue;
-  }else if(d.active?.provider){
-   local.insertBefore(new Option('Provider aktif tidak tersedia · pilih model utama','',true,true),local.firstChild);
-   local.selectedIndex=0;
-  }
-  // An active custom profile's model is authoritative; never restore a stale prior custom choice over it.
-  if(previousCustom&&[...custom.options].some(o=>o.value===previousCustom)&&!activeIsLocal&&!activeProfile)custom.value=previousCustom;
+  if(!local.options.length)local.add(new Option(english?'No models available · check Ollama/LiteLLM or API profiles':'Belum ada model · periksa Ollama/LiteLLM atau profil API',''));
+  if(!custom.options.length)custom.add(new Option(english?'No saved API profiles':'Belum ada profil API tersimpan',''));
   const info=$('custom-ai-model-status');
   if(info){
    if(['ollama','litellm'].includes(d.active?.provider)){
