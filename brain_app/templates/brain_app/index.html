@@ -1583,6 +1583,7 @@ $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
  button.disabled=true;
  try{
   const d=await json('/api/provider/profiles/',{action,profile_id:profileId});
+  if(action==='activate'&&d.model)await json('/api/set-model/',{provider:'custom_openai',model:d.model});
   if(action==='verify')$('custom-ai-profiles-status').textContent=d.valid
    ?(english?'Profile '+d.label+' is valid: API key, endpoint and model match.':'Profil '+d.label+' valid: API key cocok dengan endpoint dan model.')
    :(english?'Profile '+(d.label||'Custom AI')+' needs attention: '+(d.message||'verification failed'):'Profil '+(d.label||'Custom AI')+' perlu diperbaiki: '+(d.message||'pemeriksaan gagal'));
