@@ -71,6 +71,41 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertNotIn("api_key", profiles[0])
         self.assertNotIn("sk-existing-secret", repr(profiles))
 
+    def test_stale_legacy_env_does_not_override_an_existing_active_profile(self):
+        chosen = {
+            "id": "chosen-profile",
+            "label": "Chosen Requesty profile",
+            "base_url": "https://router.requesty.ai/v1",
+            "api_key": "sk-chosen-key",
+            "model": "requesty/model",
+            "models": ["requesty/model"],
+            "provider_id": "requesty",
+            "verification_status": "valid",
+        }
+        providers._write_custom_profiles({
+            "active_id": "chosen-profile",
+            "profiles": [chosen],
+        })
+        stale_env = {
+            "SIFO_CUSTOM_API_LABEL": "Old OpenRouter profile",
+            "SIFO_CUSTOM_API_BASE_URL": "https://openrouter.ai/api/v1",
+            "SIFO_CUSTOM_API_MODEL": "openrouter/old-model",
+            "SIFO_CUSTOM_API_MODELS": '["openrouter/old-model"]',
+            "SIFO_CUSTOM_API_KEY": "sk-old-openrouter-key",
+        }
+        with patch.dict("os.environ", stale_env), patch.object(
+            providers, "konfig_aktif", return_value=("custom_openai", "openrouter/old-model")
+        ):
+            profiles = providers.daftar_custom_profiles()
+
+        active = [item for item in profiles if item["active"]]
+        self.assertEqual(len(active), 1)
+        self.assertEqual(active[0]["id"], "chosen-profile")
+        self.assertEqual(
+            {item["id"] for item in profiles},
+            {"chosen-profile", next(item["id"] for item in profiles if item["label"] == "Old OpenRouter profile")},
+        )
+
     def test_invalid_profile_credentials_are_rejected_before_network_access(self):
         with patch.object(providers, "discover_custom_provider_models") as discover:
             with self.assertRaises(ValueError):
