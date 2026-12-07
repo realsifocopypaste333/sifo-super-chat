@@ -773,6 +773,13 @@ def _import_legacy_custom_profile(data):
         if not existing.get("label"):
             existing["label"] = label
             changed = True
+        if not existing.get("provider_id"):
+            existing["provider_id"] = _custom_provider_identity(base_url)[0]
+            changed = True
+        if not existing.get("verification_status"):
+            existing["verification_status"] = "unchecked"
+            existing["verification_message"] = "Profil lama belum diverifikasi."
+            changed = True
         profile_id = existing.get("id", "")
     else:
         if len(profiles) >= 100:
@@ -781,6 +788,9 @@ def _import_legacy_custom_profile(data):
             "id": uuid.uuid4().hex[:16], "label": label, "base_url": base_url,
             "api_key": api_key, "model": model, "models": models or [model],
             "source": "legacy_custom_provider",
+            "provider_id": _custom_provider_identity(base_url)[0],
+            "verification_status": "unchecked",
+            "verification_message": "Profil lama diimpor; periksa API key sebelum digunakan.",
         }
         profiles.append(profile)
         profile_id = profile["id"]
@@ -798,52 +808,50 @@ def daftar_custom_profiles():
     if migrated:
         _write_custom_profiles(data)
     active_id = data.get("active_id", "")
-    return [{
-        "id": item["id"], "label": item["label"], "base_url": item["base_url"],
-        "model": item["model"], "models": item.get("models", []),
-        "model_total": len(item.get("models", [])), "key_ada": bool(item.get("api_key")),
-        "active": item["id"] == active_id, "source": item.get("source", "manual"),
-    } for item in data.get("profiles", []) if isinstance(item, dict) and item.get("id")]
+    output = []
+    for item in data.get("profiles", []):
+        if not isinstance(item, dict) or not item.get("id"):
+            continue
+        summary = _safe_profile_summary(item)
+        summary["active"] = item["id"] == active_id
+        summary["source"] = item.get("source", "manual")
+        output.append(summary)
+    return output
 
 
-def tambah_custom_profile(label, base_url, api_key, model, models=None):
-    label = label.strip() if isinstance(label, str) else ""
-    model = model.strip() if isinstance(model, str) else ""
-    api_key = api_key.strip() if isinstance(api_key, str) else ""
-    if not label or len(label) > 60 or any(ord(ch) < 32 or ord(ch) == 127 for ch in label):
-        raise ValueError("Nama profil wajib diisi (maksimal 60 karakter).")
-    if not api_key or len(api_key) > 4096 or "\n" in api_key or "\r" in api_key or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
-        raise ValueError("API key wajib diisi dan harus valid.")
-    if not model or len(model) > 200 or any(ch.isspace() for ch in model):
-        raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 200 karakter).")
+def tambah_custom_profile(label, base_url, api_key, model, models=None, provider_id=None):
+    """Validate the exact endpoint/key pair before storing a credential profile."""
     base_url = _valid_custom_base_url(base_url)
-    clean_models = sorted({item.strip() for item in (models or []) if isinstance(item, str) and item.strip() and len(item.strip()) <= 200})
-    if model not in clean_models:
-        clean_models.insert(0, model)
-    if len(clean_models) > 1000:
-        clean_models = clean_models[:1000]
-    data = _read_custom_profiles()
-    if len(data.get("profiles", [])) >= 100:
-        raise ValueError("Maksimal 100 profil API key.")
-    profile = {"id": uuid.uuid4().hex[:16], "label": label, "base_url": base_url,
-               "api_key": api_key, "model": model, "models": clean_models}
-    data.setdefault("profiles", []).append(profile)
-    _write_custom_profiles(data)
-    return {"id": profile["id"], "label": label, "base_url": base_url,
-            "model": model, "model_total": len(clean_models), "key_ada": True}
+    discovered = discover_custom_provider_models(base_url, api_key)
+    if model not in discovered:
+        raise ValueError(
+            "Model ID yang dimasukkan tidak tersedia pada katalog dari endpoint dan API key ini."
+        )
+    return _persist_verified_custom_profile(
+        label, base_url, api_key, model, discovered, provider_id=provider_id
+    )
 
-
-def aktifkan_custom_profile(profile_id):
+def aktifkan_custom_profile(profile_id, model=None):
+    """Re-check a saved key against its own Base URL before switching the active provider."""
+    checked = verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
     data = _read_custom_profiles()
     profile = next((item for item in data.get("profiles", []) if item.get("id") == profile_id), None)
     if profile is None:
         raise ValueError("Profil Custom AI tidak ditemukan.")
-    simpan_custom_provider(profile["label"], profile["base_url"], profile["model"],
-                           profile.get("api_key", ""), models=profile.get("models", []))
+    selected_model = str(model if model is not None else profile.get("model", "")).strip()
+    if selected_model not in (profile.get("models") or []):
+        raise RuntimeError("Model tidak terdaftar pada katalog endpoint profil yang telah diverifikasi.")
+    simpan_custom_provider(
+        profile["label"], profile["base_url"], selected_model,
+        profile.get("api_key", ""), models=profile.get("models", [])
+    )
     data["active_id"] = profile_id
     _write_custom_profiles(data)
-    return {"id": profile_id, "label": profile["label"], "model": profile["model"]}
-
+    return {
+        "id": profile_id, "label": profile["label"], "model": selected_model,
+        "provider_id": checked.get("provider_id"),
+        "provider_label": checked.get("provider_label"),
+    }
 
 def _clear_custom_provider_env():
     env_path = os.path.join(settings.BASE_DIR, ".env")
