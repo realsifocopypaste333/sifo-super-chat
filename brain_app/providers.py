@@ -933,6 +933,9 @@ def detect_custom_provider(api_key, provider_hint=""):
     if not provider:
         if key.startswith("sk-or-v1-"):
             provider = "openrouter"
+        elif key.startswith("rqsty-"):
+            # Current Requesty CLI/API-key profile format documented by Requesty.
+            provider = "requesty"
         elif key.startswith("gsk_"):
             provider = "groq"
         elif key.startswith("AIza"):
