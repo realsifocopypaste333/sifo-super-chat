@@ -569,7 +569,7 @@ body{position:relative}
 </aside>
 <main class="workspace">
 <section class="page active" id="page-chat"><div class="chat-layout">
- <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><select class="select" id="lang-select" aria-label="Bahasa dikte dan suara" title="Bahasa untuk dikte dan pembacaan suara"><option value="id">🎙 ID</option><option value="en">🎙 EN</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
+ <div class="chat-toolbar"><div class="chat-heading"><div><div class="eyebrow">AI Conversation</div><strong id="chat-title">Ruang percakapan baru</strong></div><div class="chat-toolbar-actions"><select class="select" id="model-select" aria-label="Pilih model lokal" title="Pilih Ollama lokal atau alias LiteLLM"><option value="">Memuat model…</option></select><select class="select" id="chat-custom-ai-select" aria-label="Pilih Custom AI" title="Pilih model Custom AI"><option value="">Custom AI · pilih model</option></select><button class="icon-btn" id="model-refresh" type="button" title="Muat ulang daftar model" aria-label="Muat ulang daftar model">↻</button><button class="btn primary" id="new-chat-btn" type="button" title="New chat" aria-label="New chat">＋</button><button class="icon-btn" id="chat-fullscreen" type="button" title="Lebarkan area chat" aria-label="Lebarkan area chat">⛶</button></div></div>
  <div class="context-monitor" id="compression-monitor" data-state="idle" aria-live="polite" hidden>
   <div class="context-monitor-head">
    <div class="context-monitor-title"><span class="eyebrow">AI CONTEXT ENGINE · HERMES</span><strong id="compression-state-title">Compressor siap memantau</strong><small id="compression-state-description">Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia penuh di VRAM Vulkan.</small></div>
@@ -1299,17 +1299,28 @@ async function send(){
  activeChatRequestId=requestId;
  const f=selectedFile;addMessage(message,'user',f?.name);history.push({role:'user',content:message});
  const data=new FormData();data.append('message',message);data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);
- $('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Menunggu karaoke…');$('subtitle-live-state').textContent='Waiting for AI answer';$('audio-play').disabled=true;
- const pending=addMessage('SIFO sedang berpikir…','ai');$('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();status('Menghubungi Ollama Vulkan…');
+ const isEnglishUi=document.documentElement.lang==='en';
+ $('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value='';$('subtitle-text').value='';
+ renderKaraokeLine($('karaoke-display'),isEnglishUi?'Waiting for karaoke…':'Menunggu karaoke…');
+ $('subtitle-live-state').textContent=isEnglishUi?'Waiting for AI answer':'Menunggu jawaban AI';$('audio-play').disabled=true;
+ const pending=addMessage(isEnglishUi?'SIFO is thinking…':'SIFO sedang berpikir…','ai');
+ $('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();
+ status(isEnglishUi?'Contacting Ollama Vulkan…':'Menghubungi Ollama Vulkan…');
  try{
-  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();renderCompressionStatus(d.compression,d);const answer=d.jawaban??d.response??d.error??'Tidak ada jawaban.';
+  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();renderCompressionStatus(d.compression,d);
+  const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
-  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));const speechText=extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=!speechText;
-await refreshChatHistory();status('Selesai · Ollama Vulkan');
+  tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));
+  const speechText=extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;
+  renderKaraokeLine($('karaoke-display'),isEnglishUi?'Use the Play button in the Karaoke TTS panel.':'Gunakan tombol Putar di panel Karaoke TTS.');
+  $('subtitle-live-state').textContent=isEnglishUi?'Ready to play':'Siap diputar';$('audio-play').disabled=!speechText;
+  await refreshChatHistory();status(isEnglishUi?'Done · Ollama Vulkan':'Selesai · Ollama Vulkan');
  }catch(e){
-  pending.content.textContent='Gagal: '+e.message;
+  pending.content.textContent=(isEnglishUi?'Error: ':'Gagal: ')+e.message;
   setCompressionFailure(e.message);
-  status(/dihentikan|cancel/i.test(e.message)?'Generasi dihentikan.':'Permintaan gagal: '+e.message);
+  status(/dihentikan|cancel/i.test(e.message)
+    ?(isEnglishUi?'Generation stopped.':'Generasi dihentikan.')
+    :(isEnglishUi?'Request failed: ':'Permintaan gagal: ')+e.message);
  }finally{
   activeChatRequestId=null;$('send-btn').disabled=false;$('stop-btn').hidden=true;$('stop-btn').disabled=true;$('msg-input').focus();
  }
@@ -1979,16 +1990,12 @@ async function loadVoiceStatus(){
   const d=await(await api('/api/suara/voices/')).json();
   voiceCatalog=Array.isArray(d.voices)?d.voices:[];
   const languages=[...new Set(voiceCatalog.filter(v=>v.available).map(v=>v.language))].sort();
-  const chatLanguages=[...new Set(languages.map(code=>code.split(/[-_]/)[0]))].sort();
   if(!languages.length)languages.push('id','en');
-  const ttsLang=$('tts-language'),chatLang=$('lang-select');
+  const ttsLang=$('tts-language');
   const wantedTts=localStorage.getItem('sifo-tts-language')||ttsLang.value||'id';
-  const wantedChat=localStorage.getItem('sifo-voice-language')||chatLang.value||'id';
-  ttsLang.replaceChildren();chatLang.replaceChildren();
+  ttsLang.replaceChildren();
   languages.forEach(code=>{const label=code==='id'?'Bahasa Indonesia':code==='en'?'English':code.toUpperCase();ttsLang.add(new Option(label,code))});
-  chatLanguages.forEach(code=>chatLang.add(new Option('🎙 '+code.toUpperCase(),code)));
   ttsLang.value=languages.includes(wantedTts)?wantedTts:languages[0];
-  chatLang.value=chatLanguages.includes(wantedChat)?wantedChat:(chatLanguages[0]||'id');
   renderTtsVoiceOptions();
   renderKaraokeEngineOptions(d.status?.tts_engines||[]);
   $('voice-list').replaceChildren();
@@ -2453,8 +2460,8 @@ $('voice-speed').onchange=()=>{if(audioNow)audioNow.playbackRate=Number($('voice
 $('new-chat-btn').onclick=()=>{resetChatView('Chat baru siap');status('Percakapan baru dimulai.')};
 $('chat-fullscreen').onclick=()=>{const on=document.body.classList.toggle('chat-fullscreen');$('chat-fullscreen').textContent=on?'⤢':'⛶';$('chat-fullscreen').title=on?'Kembalikan navigasi':'Lebarkan area chat'};
 
-$('mic-btn').onclick=async()=>{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){status('Mikrofon membutuhkan HTTPS atau localhost.');return}if(recorder?.state==='recording'){recorder.stop();$('mic-btn').textContent='🎙';return}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const fd=new FormData();fd.append('audio',new Blob(chunks,{type:recorder.mimeType||'audio/webm'}),'voice.webm');fd.append('bahasa',$('lang-select').value);try{const d=await(await api('/api/suara/stt/',{method:'POST',body:fd})).json();$('msg-input').value=d.teks||d.text||'';go('chat');$('msg-input').focus();status('Transkripsi selesai.')}catch(e){status(e.message)}};recorder.start();$('mic-btn').textContent='■';status('Merekam… tekan lagi untuk berhenti.')}catch(e){status('Mikrofon: '+e.message)}};
-$('lang-select').onchange=e=>localStorage.setItem('sifo-voice-language',e.target.value);
+$('mic-btn').onclick=async()=>{if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){status('Mikrofon membutuhkan HTTPS atau localhost.');return}if(recorder?.state==='recording'){recorder.stop();$('mic-btn').textContent='🎙';return}try{const stream=await navigator.mediaDevices.getUserMedia({audio:true}),chunks=[];recorder=new MediaRecorder(stream);recorder.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};recorder.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const fd=new FormData();fd.append('audio',new Blob(chunks,{type:recorder.mimeType||'audio/webm'}),'voice.webm');fd.append('bahasa','auto');try{const d=await(await api('/api/suara/stt/',{method:'POST',body:fd})).json();$('msg-input').value=d.teks||d.text||'';go('chat');$('msg-input').focus();status('Transkripsi selesai.')}catch(e){status(e.message)}};recorder.start();$('mic-btn').textContent='■';status('Merekam… tekan lagi untuk berhenti.')}catch(e){status('Mikrofon: '+e.message)}};
+
 $('shutdown-all-services').onclick=async()=>{
  if(!IS_STAFF)return;
  if(!confirm('Matikan SIFO, semua layanan LiteLLM, dan Ollama melalui systemd? Aplikasi dan semua sesi pengguna akan terputus.'))return;

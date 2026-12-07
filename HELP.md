@@ -228,7 +228,7 @@ Use **Apply Changes** to apply the selected appearance. **Reset Defaults** retur
 
 **Language is separate from voice:** the top-bar ID / EN selector changes interface copy and UI accessibility labels/tooltips in both the React shell and embedded workspace. It does not translate conversations or change Piper voice profiles or dictation/STT language; those are configured independently in Voice Studio.
 
-After installation on a graphical desktop, the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/` is opened automatically. When the Hermes Gateway is available, the installer also opens native Hermes Webapp (`127.0.0.1:8000`) by running the official `hermes webapp` one-use browser handoff; it does not open the raw URL. Headless installs skip browser launch. Modified Hermes WebUI (`8787`) and OpenCode Web (`49374`) remain manual.
+After installation, only the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/` is opened automatically. INSTALL ALL and SKIP leave Hermes Gateway, native Hermes Webapp (`8000`), modified Hermes WebUI (`8787`), LAN Bridge and OpenCode Web stopped and disabled for automatic startup while preserving their configuration and data. To use native Hermes manually, run `sifo-ecosystem native-webui-open` from the desktop; this prepares loopback access and uses the official one-use `hermes webapp` browser handoff. MANUAL continues to honor components explicitly selected by the user.
 
 
 ## 16. Lisensi setiap bagian proyek dan aset
@@ -388,7 +388,7 @@ Uninstall default mempertahankan folder proyek dan data. Mode --purge membuat se
 
 Pemilih ID / EN pada top bar mengganti bahasa antarmuka workspace React dan legacy, termasuk label, tooltip, placeholder, serta nama aksesibilitas. Pemilih ini tidak mengganti bahasa TTS Piper atau STT dan tidak menerjemahkan jawaban model. Pengaturan suara tetap berada di Voice Studio.
 
-Setelah instalasi pada desktop grafis, SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/` dibuka otomatis. Jika Hermes Gateway tersedia, installer juga membuka Hermes Webapp bawaan (`127.0.0.1:8000`) dengan menjalankan handoff browser satu kali resmi dari `hermes webapp`, bukan membuka URL mentah. Instalasi headless tidak membuka browser. Hermes WebUI modifan (`8787`) dan OpenCode Web (`49374`) tetap dibuka manual.
+Setelah instalasi, hanya SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/` yang dibuka otomatis. Profil INSTALL ALL dan SKIP membiarkan Hermes Gateway, Hermes Webapp bawaan (`8000`), Hermes WebUI modifan (`8787`), LAN Bridge, dan OpenCode Web berhenti serta menonaktifkan startup otomatis sambil mempertahankan konfigurasi dan data. Untuk memakai Hermes bawaan secara manual, jalankan `sifo-ecosystem native-webui-open` dari desktop; perintah ini menyiapkan akses loopback dan menggunakan handoff browser satu kali resmi `hermes webapp`. Profil MANUAL tetap menghormati komponen yang dipilih secara eksplisit.
 
 Kelompok kontrol di sisi kanan top bar mencakup pemilih bahasa, status Local AI Core, riwayat chat, Preferences/Customizer, dan sign-out. Pada layar kecil, teks status bagian tengah dapat disembunyikan agar tombol tetap terlihat.
 

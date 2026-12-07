@@ -211,6 +211,14 @@ if missing_legacy_ui:
 missing_fonts = [item for item in font_contract if item not in main_js]
 if missing_fonts:
     raise SystemExit("Global font UI contract missing: " + ", ".join(missing_fonts))
+if 'id="lang-select"' in html or "$('lang-select')" in js:
+    raise SystemExit("The chat toolbar must not expose a separate speech-language selector")
+if "fd.append('bahasa','auto')" not in js:
+    raise SystemExit("Speech recognition must use automatic language detection after removing its toolbar selector")
+for item in ("SIFO is thinking…", "SIFO sedang berpikir…", "Waiting for karaoke…", "translateDynamicText", "I18N_DYNAMIC_PREFIXES"):
+    if item not in main_js and item not in js:
+        raise SystemExit("English runtime UI localization missing: " + item)
+
 translation_contract = [
     '["Language / Bahasa","Bahasa","Language"]',
     '["SIFO full feature workspace","Ruang kerja SIFO dengan fitur lengkap","SIFO full-featured workspace"]',

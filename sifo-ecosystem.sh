@@ -492,8 +492,12 @@ install_one() {
       fi
       say "Memasang Hermes Gateway melalui CLI resmi Hermes sebagai pengguna $USER_NAME."
       run_as_user bash -lc "hermes gateway install"
-      run_as_user bash -lc "hermes gateway start"
-      native_webui_prepare_local || say "WARN: Gateway aktif tetapi persiapan Webapp lokal gagal."
+      if [[ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" == "1" ]]; then
+        say "Gateway terpasang tetapi tetap berhenti sesuai kebijakan installer; start manual tersedia melalui sifo-ecosystem start."
+      else
+        run_as_user bash -lc "hermes gateway start"
+        native_webui_prepare_local || say "WARN: Gateway aktif tetapi persiapan Webapp lokal gagal."
+      fi
       ;;
     litellm)
       if has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000; then
@@ -609,9 +613,13 @@ manage_existing() {
     gateway)
       user_has_command hermes || { say "Hermes Agent CLI belum tersedia; pasang Agent dahulu."; return 1; }
       run_as_user bash -lc 'hermes gateway install'
-      run_as_user bash -lc 'hermes gateway start'
-      native_webui_prepare_local || say "WARN: Gateway aktif tetapi persiapan Webapp lokal gagal."
-      say "OK: Hermes Gateway dipasang ulang/diaktifkan atas pilihan pengguna."
+      if [[ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" == "1" ]]; then
+        say "OK: Hermes Gateway diperbarui dan tetap berhenti sesuai kebijakan installer."
+      else
+        run_as_user bash -lc 'hermes gateway start'
+        native_webui_prepare_local || say "WARN: Gateway aktif tetapi persiapan Webapp lokal gagal."
+        say "OK: Hermes Gateway dipasang ulang/diaktifkan atas pilihan pengguna."
+      fi
       ;;
     opencode)
       say "Memperbarui OpenCode CLI melalui installer upstream. OpenCode Web TIDAK dijalankan."
@@ -727,7 +735,9 @@ cmd_auto() {
       fi
     fi
   fi
-  if [[ "${SIFO_AUTO_SKIP_EXISTING:-0}" == "1" ]]; then
+  if [[ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" == "1" ]]; then
+    say "INSTALLER POLICY: Hermes Gateway, companion WebUIs, LAN Bridge and OpenCode Web remain stopped. Only SIFO Super Chat is auto-launched."
+  elif [[ "${SIFO_AUTO_SKIP_EXISTING:-0}" == "1" ]]; then
     # The skip profile does not reinstall existing components, but it must leave
     # every installed companion runtime available. Repair/start the modified
     # WebUI only if its health endpoint is down; then bring up Gateway, LiteLLM,
@@ -1149,6 +1159,123 @@ cmd_native_webui_open() {
   run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" "${browser_env[@]}" bash -lc 'hermes webapp'
 }
 
+
+cmd_companion_ui_stop() {
+  if core_profile_active; then
+    say "SIFO-only profile: companion runtimes are already excluded."
+    return 0
+  fi
+
+  local execstart pid command_line wait_count
+  local gateway_unit_found=0 webui_user_unit=0 webui_system_unit=0
+
+  if has_user_unit hermes-gateway.service; then
+    execstart="$(user_systemctl show hermes-gateway.service -p ExecStart --value 2>/dev/null || true)"
+    if [[ "$execstart" == *"hermes"* && "$execstart" == *"gateway"* ]]; then
+      gateway_unit_found=1
+      if user_systemctl disable --now hermes-gateway.service; then
+        say "STOPPED: recognized user Hermes Gateway (disabled from automatic startup)."
+      else
+        say "WARN: user Hermes Gateway could not be stopped/disabled."
+      fi
+    else
+      say "KEEP: user hermes-gateway.service does not match the Hermes Gateway command; left untouched."
+    fi
+  fi
+  if has_sys_unit hermes-gateway.service; then
+    execstart="$(systemctl_root show hermes-gateway.service -p ExecStart --value 2>/dev/null || true)"
+    if [[ "$execstart" == *"hermes"* && "$execstart" == *"gateway"* ]]; then
+      gateway_unit_found=1
+      if systemctl_root disable --now hermes-gateway.service; then
+        say "STOPPED: recognized system Hermes Gateway (disabled from automatic startup)."
+      else
+        say "WARN: system Hermes Gateway could not be stopped/disabled."
+      fi
+    else
+      say "KEEP: system hermes-gateway.service does not match the Hermes Gateway command; left untouched."
+    fi
+  fi
+
+  if has_user_unit hermes-webui.service; then
+    execstart="$(user_systemctl show hermes-webui.service -p ExecStart --value 2>/dev/null || true)"
+    if [[ "$execstart" == *"hermes-webui"* || "$execstart" == *"/ctl.sh"* ]]; then
+      webui_user_unit=1
+      if user_systemctl disable --now hermes-webui.service; then
+        say "STOPPED: recognized user Hermes WebUI (disabled from automatic startup)."
+      else
+        say "WARN: user Hermes WebUI could not be stopped/disabled."
+      fi
+    else
+      say "KEEP: user hermes-webui.service does not match the Hermes WebUI command; left untouched."
+    fi
+  fi
+  if has_sys_unit hermes-webui.service; then
+    execstart="$(systemctl_root show hermes-webui.service -p ExecStart --value 2>/dev/null || true)"
+    if [[ "$execstart" == *"hermes-webui"* || "$execstart" == *"/ctl.sh"* ]]; then
+      webui_system_unit=1
+      if systemctl_root disable --now hermes-webui.service; then
+        say "STOPPED: recognized system Hermes WebUI (disabled from automatic startup)."
+      else
+        say "WARN: system Hermes WebUI could not be stopped/disabled."
+      fi
+    else
+      say "KEEP: system hermes-webui.service does not match the Hermes WebUI command; left untouched."
+    fi
+  fi
+
+  if [[ "$gateway_unit_found" == "0" ]] && port_open 8000 && user_has_command hermes; then
+    if run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway stop'; then
+      say "STOPPED: Hermes Gateway through its own CLI."
+    else
+      say "INFO: Hermes CLI could not stop a non-systemd Gateway; inspect its diagnostics."
+    fi
+  fi
+
+  if [[ "$webui_user_unit" == "0" && "$webui_system_unit" == "0" ]] && d="$(webui_dir 2>/dev/null)"; then
+    if run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d"; then
+      say "STOPPED: modified Hermes WebUI via its own ctl.sh."
+    else
+      say "INFO: modified Hermes WebUI checkout was found but ctl.sh stop did not confirm a stop."
+    fi
+  fi
+
+  if has_sys_unit hermes-lan-bridge.service; then
+    execstart="$(systemctl_root show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
+    if [[ "$execstart" == *"/usr/bin/socat"* && "$execstart" == *"TCP-LISTEN:8888"* && "$execstart" == *"TCP:127.0.0.1:8787"* ]]; then
+      if systemctl_root disable --now hermes-lan-bridge.service; then
+        say "STOPPED: verified SIFO LAN Bridge (disabled from automatic startup)."
+      else
+        say "WARN: verified SIFO LAN Bridge could not be stopped/disabled."
+      fi
+    else
+      say "KEEP: hermes-lan-bridge.service is not the recognized SIFO 8888-to-8787 bridge; left untouched."
+    fi
+  fi
+
+  if opencode_pid; then
+    pid="$(cat "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true)"
+    command_line="$(run_as_user ps -p "$pid" -o args= 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ && "$command_line" == *"opencode"* && ( "$command_line" == *"serve"* || "$command_line" == *"web"* ) ]]; then
+      run_as_user kill "$pid" 2>/dev/null || true
+      wait_count=0
+      while run_as_user kill -0 "$pid" 2>/dev/null && [[ "$wait_count" -lt 30 ]]; do
+        sleep 0.2
+        wait_count=$((wait_count+1))
+      done
+      if run_as_user kill -0 "$pid" 2>/dev/null; then
+        command_line="$(run_as_user ps -p "$pid" -o args= 2>/dev/null || true)"
+        if [[ "$command_line" == *"opencode"* && ( "$command_line" == *"serve"* || "$command_line" == *"web"* ) ]]; then
+          run_as_user kill -9 "$pid" 2>/dev/null || true
+        fi
+      fi
+      run_as_user rm -f "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true
+      say "STOPPED: manager-tracked OpenCode Web; CLI, config and data remain installed."
+    fi
+  fi
+
+  say "Companion WebUIs are stopped; Hermes configuration, credentials, session token and user data are preserved."
+}
+
 usage() {
   cat <<'EOF'
 SIFO Ecosystem Manager
@@ -1159,6 +1286,7 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh webui-diagnose
   ./sifo-ecosystem.sh native-webui-diagnose
   ./sifo-ecosystem.sh native-webui-open
+  ./sifo-ecosystem.sh companion-ui-stop
   sudo ./sifo-ecosystem.sh bridge-fix
   ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
@@ -1176,6 +1304,7 @@ case "${1:-status}" in
   webui-diagnose) webui_diagnose ;;
   native-webui-diagnose) cmd_native_webui_diagnose ;;
   native-webui-open) cmd_native_webui_open ;;
+  companion-ui-stop) cmd_companion_ui_stop ;;
   bridge-fix) bridge_fix ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)

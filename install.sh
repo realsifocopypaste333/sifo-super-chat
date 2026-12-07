@@ -82,63 +82,6 @@ open_primary_sifo_web_ui() {
   info "Browser diarahkan hanya ke SIFO Super Chat Web UI: %s" "The browser is directed only to the SIFO Super Chat Web UI: %s" "$url"
 }
 
-# Open native Hermes Webapp through Hermes' official one-use browser handoff.
-# Never open :8000 as a plain URL: a fresh tab needs the CLI-minted handoff.
-open_native_hermes_webapp() {
-  local hermes_home="${HERMES_HOME:-$APP_HOME/.hermes}"
-  local gateway_available=0 http_status=""
-  local -a desktop_env=()
-
-  [ "$INSTALL_SELECTION_MODE" = "core" ] && return 0
-  if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-    info "Hermes Agent tidak tersedia; pembukaan Webapp asli dilewati." "Hermes Agent is unavailable; native Webapp launch is skipped."
-    return 0
-  fi
-
-  if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-    gateway_available=1
-  elif [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
-    gateway_available=1
-  elif $SUDO systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
-    gateway_available=1
-  else
-    http_status="$(curl -sS --max-time 3 -o /dev/null -w '%{http_code}' http://127.0.0.1:8000/ 2>/dev/null || true)"
-    [[ "$http_status" =~ ^[0-9]{3}$ && "$http_status" != "000" ]] && gateway_available=1
-  fi
-
-  if [ "$gateway_available" -eq 0 ]; then
-    info "Hermes Gateway tidak aktif/tidak dipilih; Webapp asli tidak dibuka." "Hermes Gateway is inactive/not selected; the native Webapp is not opened."
-    return 0
-  fi
-  if [[ -z "$INSTALL_DESKTOP_DISPLAY$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]]; then
-    info "Tidak ada sesi desktop grafis; jalankan 'sudo sifo-ecosystem native-webui-open' saat desktop aktif untuk membuka Hermes Webapp." "No graphical desktop session; run 'sudo sifo-ecosystem native-webui-open' from the desktop to open Hermes Webapp."
-    return 0
-  fi
-  if ! command -v xdg-open >/dev/null 2>&1; then
-    info "xdg-open tidak tersedia; Hermes Webapp tidak dibuka otomatis." "xdg-open is unavailable; the Hermes Webapp is not opened automatically."
-    return 0
-  fi
-  if [ ! -x /usr/local/bin/sifo-ecosystem ]; then
-    warning "sifo-ecosystem tidak tersedia; handoff Hermes Webapp dilewati." "sifo-ecosystem is unavailable; Hermes Webapp handoff is skipped."
-    return 0
-  fi
-
-  desktop_env+=("HOME=$APP_HOME" "SUDO_USER=$RUN_USER" "HERMES_HOME=$hermes_home")
-  if [ -n "$INSTALL_DESKTOP_DISPLAY" ]; then desktop_env+=("DISPLAY=$INSTALL_DESKTOP_DISPLAY"); fi
-  if [ -n "$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]; then desktop_env+=("WAYLAND_DISPLAY=$INSTALL_DESKTOP_WAYLAND_DISPLAY"); fi
-  if [ -n "$INSTALL_DESKTOP_XAUTHORITY" ]; then desktop_env+=("XAUTHORITY=$INSTALL_DESKTOP_XAUTHORITY"); fi
-  if [ -n "${XDG_CURRENT_DESKTOP:-}" ]; then desktop_env+=("XDG_CURRENT_DESKTOP=$XDG_CURRENT_DESKTOP"); fi
-  if [ -n "${DESKTOP_SESSION:-}" ]; then desktop_env+=("DESKTOP_SESSION=$DESKTOP_SESSION"); fi
-  if [ -d "$USER_RUNTIME" ]; then desktop_env+=("XDG_RUNTIME_DIR=$USER_RUNTIME"); fi
-  if [ -S "$USER_RUNTIME/bus" ]; then desktop_env+=("DBUS_SESSION_BUS_ADDRESS=unix:path=$USER_RUNTIME/bus"); fi
-
-  if $SUDO env "${desktop_env[@]}" /usr/local/bin/sifo-ecosystem native-webui-open; then
-    success "Hermes Webapp asli dibuka melalui handoff resmi di 127.0.0.1:8000." "Native Hermes Webapp opened through the official handoff at 127.0.0.1:8000."
-  else
-    warning "Handoff Hermes Webapp gagal; installer tetap melanjutkan. Jalankan sifo-ecosystem native-webui-diagnose untuk diagnosis." "Hermes Webapp handoff failed; installation continues. Run sifo-ecosystem native-webui-diagnose to diagnose."
-  fi
-}
-
 cd "$DIR"
 # Honor an explicit language flag even for early validation errors.
 for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
@@ -689,9 +632,7 @@ else
 fi
 if [ "$INSTALL_SELECTION_MODE" = "core" ]; then REINSTALL_ALL=0; fi
 INSTALL_LAN_BRIDGE=0
-if [ "$INSTALL_SELECTION_MODE" = "all" ] || [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
-  INSTALL_LAN_BRIDGE=1
-elif [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
+if [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
   printf '\\n%bKOMPONEN OPSIONAL: LAN BRIDGE%b\\n' "$C_CYAN$C_BOLD" "$C_RESET"
   say "LAN Bridge meneruskan port 8888 ke WebUI modifan pada 8787 untuk akses LAN. Pilih YA hanya jika WebUI modifan dipasang dan kamu memang memerlukan akses LAN." "LAN Bridge forwards port 8888 to the modified WebUI on 8787 for LAN access. Choose YES only if the modified WebUI is installed and LAN access is required."
   prompt "Pasang/aktifkan LAN Bridge? [y/N]: " "Install/enable LAN Bridge? [y/N]: "
@@ -1375,166 +1316,6 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
 
-# Native Hermes Webapp at 127.0.0.1:8000 is deliberately local-only.
-# On loopback Hermes uses its private one-use browser handoff (hermes webapp),
-# not a username/password gate. Do not delete webapp/session-token: that stable
-# gateway credential is what lets existing browser tabs survive gateway restarts.
-ensure_hermes_native_webapp_local() {
-  local app_home hermes_home
-  app_home="$(getent passwd "$RUN_USER" | cut -d: -f6)"
-  app_home="${app_home:-$HOME}"
-  hermes_home="${HERMES_HOME:-$app_home/.hermes}"
-  if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-    info "Hermes CLI belum terpasang; konfigurasi Webapp asli dilewati." "Hermes CLI is not installed; native Webapp configuration is skipped."
-    return 0
-  fi
-
-  # Previous root-run Hermes commands may have left only these config paths
-  # owned by root. Repair these exact files so the real desktop user can update
-  # only the Webapp keys; do not recursively chown unrelated Hermes data.
-  if $SUDO test -d "$hermes_home"; then
-    $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home"
-    $SUDO chmod 700 "$hermes_home"
-    for hermes_file in "$hermes_home/config.yaml" "$hermes_home/.env"; do
-      if $SUDO test -f "$hermes_file" && ! $SUDO test -L "$hermes_file"; then
-        $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_file"
-      fi
-    done
-    if $SUDO test -f "$hermes_home/.env"; then $SUDO chmod 600 "$hermes_home/.env"; fi
-  fi
-
-  local configure_result
-  if ! configure_result="$(run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc '
-    set -Eeuo pipefail
-    changed=0
-
-    current="$(hermes config get webapp.enabled --raw 2>/dev/null || true)"
-    if [[ "$current" != "true" ]]; then
-      hermes config set webapp.enabled true
-      changed=1
-    fi
-
-    current="$(hermes config get webapp.host --raw 2>/dev/null || true)"
-    if [[ "$current" != "127.0.0.1" ]]; then
-      hermes config set webapp.host 127.0.0.1
-      changed=1
-    fi
-
-    current="$(hermes config get webapp.port --raw 2>/dev/null || true)"
-    if [[ "$current" != "8000" ]]; then
-      hermes config set webapp.port 8000
-      changed=1
-    fi
-
-    public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
-    if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
-      hermes config unset webapp.public_url
-      changed=1
-    fi
-
-    mkdir -p "$HERMES_HOME/webapp"
-    printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=%s\n" "$changed"
-  ')"; then
-    warning "Konfigurasi Hermes Webapp lokal gagal diterapkan; file sesi existing tetap dipertahankan." "Native Hermes Webapp local settings could not be applied; the existing session file was preserved."
-    return 1
-  fi
-
-  # Ensure the Webapp home and browser token are owned by the actual desktop
-  # account. Change only these two paths, never the full ~/.hermes directory.
-  $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home/webapp"
-  $SUDO chmod 700 "$hermes_home/webapp"
-  if $SUDO test -f "$hermes_home/webapp/session-token" && ! $SUDO test -L "$hermes_home/webapp/session-token"; then
-    $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home/webapp/session-token"
-    $SUDO chmod 600 "$hermes_home/webapp/session-token"
-  fi
-  if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]]; then
-    if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
-      run_user_systemctl restart hermes-gateway.service || warning "Hermes Gateway user gagal direstart setelah Webapp diubah." "Hermes Gateway user service could not restart after Webapp settings changed."
-    elif $SUDO systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
-      $SUDO systemctl restart hermes-gateway.service || warning "Hermes Gateway system gagal direstart setelah Webapp diubah." "Hermes Gateway system service could not restart after Webapp settings changed."
-    fi
-  fi
-  success "Hermes Webapp asli diarahkan lokal ke 127.0.0.1:8000; public_url dihapus agar tidak memicu login jaringan." "Native Hermes Webapp is pinned to 127.0.0.1:8000; public_url is cleared so remote sign-in is not forced."
-}
-
-# Preserve the native Hermes Dashboard Basic Auth signer across restarts.
-# This never disables auth or changes the existing username/password.
-ensure_hermes_dashboard_session_secret() {
-  local hermes_home="${HERMES_HOME:-$APP_HOME/.hermes}"
-  if ! run_as_app_user test -d "$hermes_home"; then return 0; fi
-  if ! run_as_app_user python3 - "$hermes_home" <<'PY'
-import pathlib, secrets, stat, sys
-home = pathlib.Path(sys.argv[1]).expanduser()
-env_path, config_path = home / ".env", home / "config.yaml"
-lines = env_path.read_text(encoding="utf-8").splitlines() if env_path.exists() else []
-env = {}
-for line in lines:
-    t = line.strip()
-    if t and not t.startswith("#") and "=" in t:
-        k, v = t.split("=", 1)
-        env[k.strip()] = v.strip().strip('"').strip("'")
-def valid(v):
-    v = (v or "").strip().strip('"').strip("'")
-    return len(v.encode()) >= 32 and not any(x in v for x in ("$(", "${"))
-config_secret, basic = "", False
-dashboard = basic_auth = False
-if config_path.exists():
-    for line in config_path.read_text(encoding="utf-8").splitlines():
-        raw = line.split("#", 1)[0].rstrip()
-        if not raw.strip() or ":" not in raw: continue
-        indent = len(raw) - len(raw.lstrip())
-        key, value = raw.strip().split(":", 1)
-        key, value = key.strip(), value.strip().strip('"').strip("'")
-        if indent == 0:
-            dashboard, basic_auth = key == "dashboard", False
-        elif dashboard and indent == 2:
-            basic_auth = key == "basic_auth"
-        elif dashboard and basic_auth and indent >= 4:
-            if key in ("username", "password", "password_hash") and value: basic = True
-            if key == "secret" and value: config_secret = value
-basic = basic or (bool(env.get("HERMES_DASHBOARD_BASIC_AUTH_USERNAME")) and
-                  bool(env.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD") or env.get("HERMES_DASHBOARD_BASIC_AUTH_PASSWORD_HASH")))
-if not basic:
-    print("Hermes Dashboard Basic Auth tidak dikonfigurasi; auth existing tidak diubah.")
-    raise SystemExit(0)
-current = env.get("HERMES_DASHBOARD_BASIC_AUTH_SECRET", "")
-if valid(current) or valid(config_secret):
-    if env_path.exists():
-        env_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
-    print("Signing secret Hermes Dashboard sudah stabil; dipertahankan.")
-    raise SystemExit(0)
-secret = secrets.token_urlsafe(48)
-prefix = "HERMES_DASHBOARD_BASIC_AUTH_SECRET="
-out = [line for line in lines if not line.lstrip().startswith(prefix)]
-if out and out[-1].strip(): out.append("")
-out.extend(["# Stable signing key for Hermes Dashboard Basic Auth sessions (managed by SIFO).", prefix + secret])
-home.mkdir(parents=True, exist_ok=True)
-env_path.write_text("\n".join(out) + "\n", encoding="utf-8")
-env_path.chmod(stat.S_IRUSR | stat.S_IWUSR)
-print("Signing secret Hermes Dashboard dibuat; password dan metode autentikasi tetap.")
-PY
-  then
-    warning "Signing secret Hermes Dashboard gagal diverifikasi; file autentikasi tidak dihapus." "Hermes Dashboard signing secret could not be checked; auth files were not deleted."
-  fi
-}
-
-# Hermes settings are only touched when a profile includes Hermes components.
-if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-  ensure_hermes_native_webapp_local
-  ensure_hermes_dashboard_session_secret
-elif [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
-  # Existing Hermes settings are not touched in skip mode. If the Agent was
-  # absent before this run and has just been installed, configure its local UI.
-  if [ "$HERMES_CLI_PRESENT_BEFORE" -eq 0 ] && run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-    ensure_hermes_native_webapp_local
-    ensure_hermes_dashboard_session_secret
-  else
-    info "Hermes existing dilewati; konfigurasi Webapp dan autentikasinya tidak diubah." "Existing Hermes is skipped; its Webapp and authentication settings are unchanged."
-  fi
-else
-  info "Profil SIFO-only: konfigurasi dan data pribadi Hermes tidak disentuh." "SIFO-only profile: personal Hermes configuration and data are left untouched."
-fi
-
 # LiteLLM is a required core dependency and was enabled above in every mode.
 # Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
 # In manual mode, only optional components explicitly selected by the user may start.
@@ -1545,7 +1326,7 @@ if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
     info "socat LAN Bridge tidak ditemukan; tidak membuat unit baru." "socat LAN Bridge not found; no new unit will be created."
   fi
   if [ -S "$USER_RUNTIME/bus" ]; then
-    for optional_user_unit in litellm.service hermes-gateway.service; do
+    for optional_user_unit in litellm.service; do
       if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
         run_user_systemctl enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
       else
@@ -1586,7 +1367,7 @@ if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem
   echo ""
   if [ "$INSTALL_SELECTION_MODE" = "all" ] || [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
     info "Tahap otomatis: memproses semua komponen pendamping sesuai profil (reinstall atau skip existing)." "Automatic phase: process all companion components according to the selected profile (reinstall or skip existing)."
-    if $SUDO env SIFO_ROOT="$DIR" SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_REINSTALL_EXISTING="$REINSTALL_ALL" SIFO_AUTO_SKIP_EXISTING="$([[ "$INSTALL_SELECTION_MODE" = "skip" ]] && printf 1 || printf 0)" SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
+    if $SUDO env SIFO_ROOT="$DIR" SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_REINSTALL_EXISTING="$REINSTALL_ALL" SIFO_AUTO_SKIP_EXISTING="$([[ "$INSTALL_SELECTION_MODE" = "skip" ]] && printf 1 || printf 0)" SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
       success "Tahap INSTALL ALL selesai." "INSTALL ALL phase completed."
     else
       warning "Sebagian aplikasi pendamping gagal diproses. SIFO utama tetap terpasang." "Some companion apps could not be processed. SIFO core remains installed."
@@ -1608,54 +1389,8 @@ elif [ "$INSTALL_SELECTION_MODE" = "skip" ] && [ "$HERMES_CLI_PRESENT_BEFORE" -e
   ensure_hermes_dashboard_session_secret
 fi
 
-# Ensure the modified Hermes WebUI is live after installation, even when it
-# was previously stopped. This is a one-time start only: no enable/autostart
-# operation is performed on hermes-webui.service.
-if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 0 ] && [ -x /usr/local/bin/sifo-ecosystem ]; then
-  /usr/local/bin/sifo-ecosystem webui-restart || warning "SIFO WebUI modifan belum siap sepenuhnya; lihat diagnosis sifo-ecosystem webui-diagnose." "Modified SIFO WebUI is not fully ready; run sifo-ecosystem webui-diagnose."
-fi
-
-# Restore Hermes WebUI only when a systemd-managed instance was active before
-# installation. Start (do not enable) that exact unit directly: never fall back
-# to ctl.sh while a systemd instance or another listener owns port 8787.
-if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM" -eq 1 ]; then
-  if $SUDO systemctl cat hermes-webui.service >/dev/null 2>&1; then
-    info "Memulihkan SIFO WebUI modifan melalui systemd system (tanpa mengaktifkan autostart)." "Restoring the modified SIFO WebUI through systemd system (without enabling boot autostart)."
-    if ! $SUDO systemctl start hermes-webui.service; then
-      warning "Service SIFO WebUI modifan (system) gagal dipulihkan." "Modified SIFO WebUI system service could not be restored."
-    fi
-  fi
-elif [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER" -eq 1 ]; then
-  if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat hermes-webui.service >/dev/null 2>&1; then
-    info "Memulihkan SIFO WebUI modifan melalui user systemd (tanpa mengaktifkan autostart)." "Restoring the modified SIFO WebUI through user systemd (without enabling boot autostart)."
-    if ! run_user_systemctl start hermes-webui.service; then
-      warning "Service SIFO WebUI modifan (user) gagal dipulihkan." "Modified SIFO WebUI user service could not be restored."
-    fi
-  fi
-elif [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY" -eq 1 ]; then
-  if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
-    info "SIFO WebUI modifan pada port 8787 masih berjalan; proses yang ada dipertahankan tanpa membuat instance kedua." "Modified SIFO WebUI is still listening on port 8787; preserving the existing process without creating a second instance."
-  else
-    warning "Port SIFO WebUI modifan 8787 sebelumnya aktif tetapi unit tidak teridentifikasi; proses tidak diluncurkan ulang secara membabi buta." "Modified SIFO WebUI port 8787 was previously active but no unit was identified; refusing to relaunch it blindly."
-  fi
-fi
-
-# Give the SIFO-modified WebUI time to finish binding after its exact
-# previously-active systemd unit has been restored. The socat Bridge depends
-# only on this local WebUI listener (127.0.0.1:8787), not Hermes Gateway or the
-# native Hermes Webapp.
-if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
-  if wait_for_sifo_modified_webui_port; then
-    info "SIFO WebUI modifan siap di 127.0.0.1:8787; LAN Bridge dapat diteruskan." "Modified SIFO WebUI is ready at 127.0.0.1:8787; the LAN Bridge can be started."
-  else
-    warning "SIFO WebUI modifan belum membuka port 8787 setelah pemulihan; Bridge tidak akan dijalankan sebelum target tersedia." "Modified SIFO WebUI has not opened port 8787 after restoration; the Bridge will remain stopped until its target is available."
-  fi
-fi
-
-# Restore previously active companion services other than the Bridge.
-# The Bridge has its own target-based startup below and is not tied to whether
-# the socat unit happened to be active before the installer ran.
-if [ "$INSTALL_SELECTION_MODE" = "all" ]; then restore_previously_active_optional_units; fi
+# INSTALL ALL and SKIP never restore or start companion WebUIs/Gateway.
+# Manual mode remains explicit: only components the user selects may be started.
 
 # Install the dedicated socat unit from install.sh as well. Preserve any
 # existing non-SIFO unit; only create this known unit when it is absent.
@@ -1725,9 +1460,18 @@ else
   warning "sifo-desktop.sh tidak ditemukan; shortcut menu dilewati." "sifo-desktop.sh was not found; desktop launchers were skipped."
 fi
 
-# Open Hermes Webapp through its one-use CLI handoff when Hermes Gateway is available.
-# The modified Hermes WebUI and OpenCode Web remain manual; the native URL is never opened raw.
-open_native_hermes_webapp
+# Ensure automatic profiles leave any recognized companion runtimes stopped and disabled.
+# No Hermes configuration, credentials, session token, checkout or user data is removed.
+if [ "$INSTALL_SELECTION_MODE" = "all" ] || [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
+  APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+  APP_HOME="${APP_HOME:-$HOME}"
+  if [ -x /usr/local/bin/sifo-ecosystem ]; then
+    $SUDO env SUDO_USER="$RUN_USER" HOME="$APP_HOME" HERMES_HOME="${HERMES_HOME:-$APP_HOME/.hermes}" /usr/local/bin/sifo-ecosystem companion-ui-stop \
+      || warning "Sebagian layanan pendamping tidak berhasil dihentikan otomatis; periksa sifo-ecosystem status." "Some companion services could not be stopped automatically; inspect sifo-ecosystem status."
+  fi
+fi
+
+# Only the primary SIFO Super Chat Web UI is opened automatically.
 open_primary_sifo_web_ui
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"

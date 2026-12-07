@@ -36,7 +36,7 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 - Unit tests for installer/uninstaller safety: profile/cleanup boundaries, no arbitrary port killing, preserve existing .env/virtualenv, optional single voice download, data-preserving uninstall defaults, backup-before-purge and compatibility entry point.
 - Unit tests for the Stop All helper: system/user allowlists, missing/inactive units, graceful stop, bounded SIGKILL escalation, and explicit incomplete status when the known desktop-user systemd bus is unavailable.
 - Frontend contract checks for the 100-family font catalog, independent workspace/heading/monospace typography controls, font-face static URLs, selector precedence, and Indonesian/English shell/legacy labels, placeholders, tooltips and accessibility attributes.
-- Installer contract checks that the main SIFO Web UI opens on a graphical desktop and native Hermes opens only through the official `hermes webapp` one-use handoff when its Gateway is available; headless sessions skip browser launch and modified Hermes WebUI/OpenCode remain manual.
+- Installer contract checks that only the main SIFO Web UI is opened automatically; INSTALL ALL/SKIP leave Hermes Gateway, native/modified Hermes WebUIs, LAN Bridge and OpenCode Web stopped/disabled, while native Hermes one-use handoff remains a manual command.
 - Unit tests for the Mesa Vulkan driver preflight, including RADV, ANV, NVK,
   missing `vulkaninfo`, failed Vulkan queries, and fallback when a non-Mesa
   or mixed driver set is reported.

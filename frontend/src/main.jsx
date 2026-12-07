@@ -362,6 +362,40 @@ function buildI18nMaps(){
  return {idToEn,enToId};
 }
 const {idToEn:I18N_ID_TO_EN,enToId:I18N_EN_TO_ID}=buildI18nMaps();
+
+const I18N_DYNAMIC_PREFIXES = [
+  ["Riwayat gagal dimuat: ","Failed to load history: "],
+  ["Gagal membuka chat: ","Failed to open chat: "],
+  ["Gagal menghapus chat: ","Failed to delete chat: "],
+  ["Gagal memuat daftar debat: ","Failed to load debate list: "],
+  ["Gagal menyembunyikan riwayat: ","Failed to hide history: "],
+  ["Gagal menghentikan sesi: ","Failed to stop session: "],
+  ["Kontrol jeda gagal: ","Pause control failed: "],
+  ["Gagal memuat profil: ","Failed to load profile: "],
+  ["Gagal menyimpan profil: ","Failed to save profile: "],
+  ["Operasi manager gagal: ","Manager operation failed: "],
+  ["Pencarian gagal: ","Search failed: "],
+  ["Deteksi gagal: ","Detection failed: "],
+  ["Deteksi model gagal: ","Model detection failed: "],
+  ["Tes gagal: ","Test failed: "],
+  ["Gagal menyimpan: ","Failed to save: "],
+  ["Unduhan gagal: ","Download failed: "],
+  ["Katalog gagal dimuat: ","Failed to load catalog: "],
+  ["Status suara gagal dimuat: ","Failed to load voice status: "],
+  ["Shutdown gagal: ","Shutdown failed: "],
+  ["Stop gagal: ","Stop failed: "],
+  ["TTS gagal: ","TTS failed: "],
+  ["Mikrofon: ","Microphone: "],
+  ["Gagal: ","Error: "]
+];
+function translateDynamicText(value,language){
+ for(const [idPrefix,enPrefix] of I18N_DYNAMIC_PREFIXES){
+  const source=language==="en"?idPrefix:enPrefix;
+  const target=language==="en"?enPrefix:idPrefix;
+  if(value.startsWith(source))return target+value.slice(source.length);
+ }
+ return undefined;
+}
 function translateDocument(doc,language){
  if(!doc?.documentElement)return;
  doc.documentElement.lang=language==="en"?"en":"id";
@@ -375,7 +409,7 @@ function translateDocument(doc,language){
    if(node.__sifoOriginal===undefined||(node.__sifoLastSeen!==undefined&&current!==node.__sifoLastSeen)){node.__sifoOriginal=current;node.__sifoLastTranslated=undefined;}
    const original=node.__sifoOriginal,key=original.trim();
    if(!key){node.__sifoLastSeen=current;continue;}
-   let translated=map.get(key);
+   let translated=map.get(key)??translateDynamicText(key,language);
    if(translated===undefined&&language==="en"){let dynamic=key.replace(/(\d+\/\d+)\s+dipilih/g,"$1 selected");dynamic=dynamic.replace(/^(\d+)\s+pesan$/i,"$1 messages");if(dynamic!==key)translated=dynamic;}
    if(translated===undefined&&language!=="en"){let dynamic=key.replace(/(\d+\/\d+)\s+selected/g,"$1 dipilih");dynamic=dynamic.replace(/^(\d+)\s+messages?$/i,"$1 pesan");if(dynamic!==key)translated=dynamic;}
    if(translated!==undefined){const lead=original.match(/^\s*/)?.[0]||"",tail=original.match(/\s*$/)?.[0]||"",next=lead+translated+tail;if(node.nodeValue!==next)node.nodeValue=next;node.__sifoLastTranslated=next;}
@@ -389,7 +423,7 @@ function translateDocument(doc,language){
    if(!el.hasAttribute(attr))return;
    const key="__sifoOriginal_"+attr,lastKey=key+"_translated",current=el.getAttribute(attr);
    if(el[key]===undefined||(el[lastKey]!==undefined&&current!==el[lastKey])){el[key]=current;el[lastKey]=undefined;}
-   const original=el[key],translated=map.get(original);
+   const original=el[key],translated=map.get(original)??translateDynamicText(original,language);
    if(translated!==undefined){if(current!==translated)el.setAttribute(attr,translated);el[lastKey]=translated;}
    else if(el[lastKey]!==undefined){if(current!==original)el.setAttribute(attr,original);el[lastKey]=undefined;}
   };
