@@ -192,40 +192,55 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         annotated = providers._annotate_catalog_for_account("google", paid_allowed, "paid")
         self.assertTrue(all(x["account_cost_class"] == "paid" for x in annotated))
         tier, reason = providers._resolve_profile_account_tier("google", "auto", "AIza-test-key")
-        self.assertEqual(tier, "unresolved")
-        self.assertIn("manual_confirmation_required", reason)
-        self.assertEqual(providers._models_allowed_for_tier("google", catalog, tier), [])
-
-    def test_gemini_auto_does_not_guess_project_billing_tier(self):
-        tier, reason = providers._resolve_profile_account_tier("google", "auto", "AIza-example")
-        self.assertEqual(tier, "unresolved")
-        self.assertIn("manual_confirmation_required", reason)
+        self.assertEqual(tier, "free_unconfirmed")
+        self.assertIn("billing tier cannot be read", reason)
         self.assertEqual(
-            providers._models_allowed_for_tier(
-                "google", [catalog_item("gemini-3.8-flash", "free")], tier
-            ),
-            [],
+            [item["id"] for item in providers._models_allowed_for_tier("google", catalog, tier)],
+            ["gemini-3.8-flash"],
+        )
+        self.assertEqual(
+            [item["id"] for item in providers._models_allowed_for_tier("google", catalog, "free_unconfirmed")],
+            ["gemini-3.8-flash"],
         )
 
-    def test_google_free_profile_is_saved_disabled_until_billing_tier_is_selected(self):
+    def test_gemini_auto_filters_to_official_free_models_without_claiming_project_billing(self):
+        tier, reason = providers._resolve_profile_account_tier("google", "auto", "AIza-example")
+        self.assertEqual(tier, "free_unconfirmed")
+        self.assertIn("billing tier cannot be read", reason)
+        catalog = [
+            catalog_item("gemini-3.8-flash", "free"),
+            catalog_item("gemini-4-neon", "paid"),
+            catalog_item("gemini-future-preview", "unknown"),
+        ]
+        allowed = providers._models_allowed_for_tier("google", catalog, tier)
+        self.assertEqual([item["id"] for item in allowed], ["gemini-3.8-flash"])
+
+    def test_google_auto_profile_enables_only_free_models_and_saves_billing_caveat(self):
         model = "gemini-3.8-flash"
-        catalog = [catalog_item(model, "free")]
-        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+        catalog = [
+            catalog_item(model, "free"),
+            catalog_item("gemini-4-neon", "paid"),
+            catalog_item("gemini-future-preview", "unknown"),
+        ]
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(providers, "_probe_gemini_model_access", return_value=True) as metadata_check:
             created = providers.tambah_custom_profile(
                 "Gemini Project", "https://generativelanguage.googleapis.com/v1beta/openai",
                 "AIza-test-project-key", model, account_tier="auto",
             )
         profile = providers._read_custom_profiles()["profiles"][0]
-        self.assertEqual(created["verification_status"], "tier_unresolved")
-        self.assertEqual(profile["resolved_tier"], "unresolved")
-        self.assertEqual(profile["models"], [])
-        self.assertEqual(profile["allowed_model_catalog"], [])
-        self.assertEqual(profile["model"], model)
+        self.assertEqual(created["verification_status"], "valid")
+        self.assertEqual(profile["resolved_tier"], "free_unconfirmed")
+        self.assertEqual(profile["models"], [model])
+        self.assertEqual([item["id"] for item in profile["full_model_catalog"]], [
+            model, "gemini-4-neon", "gemini-future-preview"
+        ])
+        self.assertIn("billing project", profile["verification_message"])
+        metadata_check.assert_called_once_with("AIza-test-project-key", model)
 
         with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
-             patch.object(providers, "_probe_gemini_model_access", return_value=True) as probe:
+             patch.object(providers, "_probe_gemini_model_access", return_value=True):
             checked = providers.set_custom_profile_tier(created["id"], "free")
-        probe.assert_called_once_with("AIza-test-project-key", model)
         self.assertTrue(checked["valid"])
         self.assertEqual(checked["resolved_tier"], "free")
         self.assertEqual(checked["models"], [model])
@@ -251,36 +266,109 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         listed = providers.daftar_custom_profiles()[0]
         self.assertEqual(listed["verification_status"], "access_denied")
 
-    def test_gemini_probe_treats_rate_limit_as_uncertain_not_invalid_key(self):
+    def test_gemini_metadata_check_treats_rate_limit_as_uncertain_without_generation(self):
         response = Mock(status_code=429)
         response.json.return_value = {"error": {"message": "quota exceeded"}}
-        with patch.object(providers.requests, "post", return_value=response):
+        with patch.object(providers.requests, "get", return_value=response) as get, \
+             patch.object(providers.requests, "post") as post:
             with self.assertRaises(providers.ModelAccessUncertain):
-                providers._probe_gemini_model_access("AIza-example", "gemini-3.8-flash")
+                providers._probe_gemini_model_access("AQ.example-key", "gemini-3.8-flash")
+        self.assertEqual(
+            get.call_args.kwargs["headers"]["x-goog-api-key"],
+            "AQ.example-key",
+        )
+        post.assert_not_called()
 
-    def test_gemini_native_listmodels_classifies_only_officially_known_tier_models(self):
+    def test_gemini_native_listmodels_uses_aq_header_base_model_id_and_official_tiers(self):
         response = Mock(status_code=200)
         response.json.return_value = {
             "models": [
-                {"name": "models/gemini-3.8-flash", "displayName": "Gemini 3.8 Flash",
+                {"name": "models/gemini-3.8-flash-001", "baseModelId": "gemini-3.8-flash",
+                 "displayName": "Gemini 3.8 Flash",
                  "supportedGenerationMethods": ["generateContent"]},
-                {"name": "models/gemini-3.1-pro-preview", "displayName": "Gemini 3.1 Pro Preview",
+                {"name": "models/gemini-3.6-flash-001", "baseModelId": "gemini-3.6-flash",
+                 "displayName": "Gemini 3.6 Flash",
                  "supportedGenerationMethods": ["generateContent"]},
-                {"name": "models/gemini-future-preview", "displayName": "Future Preview",
+                {"name": "models/gemini-3.5-flash-lite", "baseModelId": "gemini-3.5-flash-lite",
+                 "displayName": "Gemini 3.5 Flash Lite",
+                 "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-3.1-flash-lite", "baseModelId": "gemini-3.1-flash-lite",
+                 "displayName": "Gemini 3.1 Flash Lite",
+                 "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-4-neon", "baseModelId": "gemini-4-neon",
+                 "displayName": "Gemini 4 Neon",
+                 "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-2.5-flash", "baseModelId": "gemini-2.5-flash",
+                 "displayName": "Gemini 2.5 Flash",
+                 "supportedGenerationMethods": ["generateContent"]},
+                {"name": "models/gemini-future-preview", "baseModelId": "gemini-future-preview",
+                 "displayName": "Future Preview",
                  "supportedGenerationMethods": ["generateContent"]},
                 {"name": "models/gemini-embedding", "supportedGenerationMethods": ["embedContent"]},
             ]
         }
         with patch.object(providers.requests, "get", return_value=response) as get:
-            catalog = providers._gemini_model_catalog("AIza-test-key")
-        get.assert_called_once()
+            catalog = providers._gemini_model_catalog("AQ.test-key")
+        get.assert_called_once_with(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            headers={"x-goog-api-key": "AQ.test-key", "Accept": "application/json"},
+            params={"pageSize": 100},
+            timeout=(5, 20),
+        )
         self.assertEqual(
             [(x["id"], x["tier_class"]) for x in catalog],
             [
                 ("gemini-3.8-flash", "free"),
-                ("gemini-3.1-pro-preview", "paid"),
+                ("gemini-3.6-flash", "free"),
+                ("gemini-3.5-flash-lite", "free"),
+                ("gemini-3.1-flash-lite", "free"),
+                ("gemini-4-neon", "paid"),
+                ("gemini-2.5-flash", "unknown"),
                 ("gemini-future-preview", "unknown"),
             ],
+        )
+
+    def test_gemini_listmodels_paginates_and_does_not_drop_second_page(self):
+        first = Mock(status_code=200)
+        first.json.return_value = {
+            "models": [{"name": "models/gemini-3.8-flash", "baseModelId": "gemini-3.8-flash",
+                        "supportedGenerationMethods": ["generateContent"]}],
+            "nextPageToken": "next-page",
+        }
+        second = Mock(status_code=200)
+        second.json.return_value = {
+            "models": [{"name": "models/gemini-3.6-flash", "baseModelId": "gemini-3.6-flash",
+                        "supportedGenerationMethods": ["generateContent"]}],
+        }
+        with patch.object(providers.requests, "get", side_effect=[first, second]) as get:
+            catalog = providers._gemini_model_catalog("AIza-test-key")
+        self.assertEqual([item["id"] for item in catalog], ["gemini-3.8-flash", "gemini-3.6-flash"])
+        self.assertEqual(get.call_count, 2)
+        self.assertEqual(get.call_args_list[1].kwargs["params"], {"pageSize": 100, "pageToken": "next-page"})
+
+    def test_gemini_model_metadata_verification_is_read_only(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "name": "models/gemini-3.8-flash-001",
+            "baseModelId": "gemini-3.8-flash",
+            "supportedGenerationMethods": ["generateContent"],
+        }
+        with patch.object(providers.requests, "get", return_value=response) as get, \
+             patch.object(providers.requests, "post") as post:
+            self.assertTrue(providers._probe_gemini_model_access("AQ.test-key", "gemini-3.8-flash"))
+        self.assertEqual(
+            get.call_args.kwargs["headers"]["x-goog-api-key"],
+            "AQ.test-key",
+        )
+        post.assert_not_called()
+
+    def test_aq_authorization_key_is_detected_as_google_ai_studio(self):
+        provider, label, base_url = providers.detect_custom_provider("AQ.test-ai-studio-key")
+        self.assertEqual(provider, "google")
+        self.assertEqual(label, "Google AI Studio / Gemini")
+        self.assertEqual(
+            base_url,
+            "https://generativelanguage.googleapis.com/v1beta/openai",
         )
 
     def test_requesty_current_rqsty_key_prefix_is_detected_automatically(self):
