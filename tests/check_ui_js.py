@@ -141,6 +141,8 @@ font_contract = [
     'headingWeight:700',
     'lineHeight:1.45',
     'letterSpacing:0',
+    'document.documentElement.style.setProperty("--sifo-paragraph-spacing",String(prefs.paragraphSpacing??0.65))',
+    'body :is(p,li,td,th,.bubble,.article-body,.chat-stream,.message,.field,.hint,.description,.muted){font-size:${prefs.font}px!important;',
     'GLOBAL TYPOGRAPHY / TIPOGRAFI GLOBAL',
     '["Font utama workspace","Main workspace font"]',
     '["Font judul / heading","Heading font"]',
@@ -208,10 +210,21 @@ if missing_legacy_ui:
 missing_fonts = [item for item in font_contract if item not in main_js]
 if missing_fonts:
     raise SystemExit("Global font UI contract missing: " + ", ".join(missing_fonts))
+translation_contract = [
+    '["Language / Bahasa","Bahasa","Language"]',
+    '["SIFO full feature workspace","Ruang kerja SIFO dengan fitur lengkap","SIFO full-featured workspace"]',
+]
+missing_translation = [item for item in translation_contract if item not in main_js]
+if missing_translation:
+    raise SystemExit("UI translation coverage missing: " + ", ".join(missing_translation))
+
 if len(font_catalog) < 100:
     raise SystemExit(f"Expected at least 100 font choices, found {len(font_catalog)}")
 for item in (
     "--sifo-font-family",
+    "--sifo-paragraph-spacing",
+    "font-size:var(--font-size,14px)!important",
+    ".app-shell p{margin-bottom:calc(var(--sifo-paragraph-spacing,.65)*1em)!important",
     "--sifo-heading-font",
     "--sifo-mono-font",
     "--sifo-font-weight",
