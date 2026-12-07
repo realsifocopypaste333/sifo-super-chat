@@ -890,6 +890,69 @@ if [ -x /usr/local/bin/sifo-ecosystem ]; then
   fi
 fi
 
+# Configure the upstream Hermes Webapp on loopback only; keep its browser session token intact.
+ensure_hermes_native_webapp_local() {
+  local app_home="$APP_HOME"
+  [[ -n "$app_home" ]] || app_home="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+  [[ -n "$app_home" ]] || app_home="$HOME"
+  local hermes_home="$HERMES_HOME"
+  [[ -n "$hermes_home" ]] || hermes_home="$app_home/.hermes"
+
+  if ! run_as_app_user env HOME="$app_home" HERMES_HOME="$hermes_home" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+    info "Hermes CLI belum terpasang; konfigurasi Webapp asli dilewati." "Hermes CLI is not installed; native Webapp configuration is skipped."
+    return 0
+  fi
+
+  if $SUDO test -d "$hermes_home"; then
+    $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home"
+    $SUDO chmod 700 "$hermes_home"
+    for hermes_file in "$hermes_home/config.yaml" "$hermes_home/.env"; do
+      if $SUDO test -f "$hermes_file" && ! $SUDO test -L "$hermes_file"; then
+        $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_file"
+      fi
+    done
+    if $SUDO test -f "$hermes_home/.env"; then $SUDO chmod 600 "$hermes_home/.env"; fi
+  fi
+
+  local configure_result
+  if ! configure_result="$(run_as_app_user env HOME="$app_home" HERMES_HOME="$hermes_home" bash -lc '
+    set -Eeuo pipefail
+    changed=0
+    current="$(hermes config get webapp.enabled --raw 2>/dev/null || true)"
+    if [[ "$current" != "true" ]]; then hermes config set webapp.enabled true; changed=1; fi
+    current="$(hermes config get webapp.host --raw 2>/dev/null || true)"
+    if [[ "$current" != "127.0.0.1" ]]; then hermes config set webapp.host 127.0.0.1; changed=1; fi
+    current="$(hermes config get webapp.port --raw 2>/dev/null || true)"
+    if [[ "$current" != "8000" ]]; then hermes config set webapp.port 8000; changed=1; fi
+    public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
+    if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
+      hermes config unset webapp.public_url
+      changed=1
+    fi
+    mkdir -p "$HERMES_HOME/webapp"
+    printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=%s\\n" "$changed"
+  ')"; then
+    warning "Konfigurasi Hermes Webapp lokal gagal diterapkan; file sesi existing tetap dipertahankan." "Native Hermes Webapp settings failed; the existing session file was preserved."
+    return 1
+  fi
+
+  $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home/webapp"
+  $SUDO chmod 700 "$hermes_home/webapp"
+  if $SUDO test -f "$hermes_home/webapp/session-token" && ! $SUDO test -L "$hermes_home/webapp/session-token"; then
+    $SUDO chown "$RUN_USER:$RUN_GROUP" "$hermes_home/webapp/session-token"
+    $SUDO chmod 600 "$hermes_home/webapp/session-token"
+  fi
+  if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]]; then
+    if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+      run_user_systemctl restart hermes-gateway.service || warning "Hermes Gateway user gagal direstart setelah Webapp diubah." "Hermes Gateway user service could not restart after Webapp settings changed."
+    elif $SUDO systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
+      $SUDO systemctl restart hermes-gateway.service || warning "Hermes Gateway system gagal direstart setelah Webapp diubah." "Hermes Gateway system service could not restart after Webapp settings changed."
+    fi
+  fi
+  success "Hermes Webapp asli diarahkan lokal ke 127.0.0.1:8000; public_url dilepas agar tidak memicu login jaringan." "Native Hermes Webapp is pinned to 127.0.0.1:8000; public_url is cleared so remote sign-in is not forced."
+}
+ensure_hermes_native_webapp_local || warning "Konfigurasi Webapp asli Hermes belum berhasil; periksa sifo-ecosystem native-webui-diagnose." "Native Hermes Webapp setup did not complete; run sifo-ecosystem native-webui-diagnose."
+
 # Remove the obsolete system-wide launcher created by older SIFO installers.
 LEGACY_DESKTOP="/usr/share/applications/sifo-super-chat.desktop"
 if $SUDO test -f "$LEGACY_DESKTOP"; then
