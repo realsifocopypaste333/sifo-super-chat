@@ -450,6 +450,10 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
     )
     aktifkan_custom_profile(profile["id"], model=model)
     simpan_konfig("custom_openai", model)
+    selected_pricing = (
+        next((item for item in openrouter_catalogue if item["id"] == model), None)
+        if provider == "openrouter" else None
+    )
     return {
         "profile_id": profile["id"],
         "provider": provider,
@@ -464,10 +468,9 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
         "verification_status": "valid",
         "account_tier": "unknown" if provider == "google" else None,
         "model_pricing": (
-            {key: item.get(key) for key in ("price_class", "prompt_price", "completion_price")}
-            if provider == "openrouter"
-            for item in openrouter_catalogue if item["id"] == model
-        ).__next__() if provider == "openrouter" and any(item["id"] == model for item in openrouter_catalogue) else None,
+            {key: selected_pricing.get(key) for key in ("price_class", "prompt_price", "completion_price")}
+            if selected_pricing else None
+        ),
     }
 
 
