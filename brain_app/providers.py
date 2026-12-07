@@ -334,10 +334,20 @@ def discover_openrouter_models(api_key=""):
 
 # Provider-published model entitlement catalogues, checked 2026-12-08.
 _REQUESTY_FREE_MODEL_IDS = {
-    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    # Requesty's live Free Models documentation (13 models; 2026-12-08).
     "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3-super-120b-a12b",
+    "nvidia/nemotron-3-nano-30b-a3b",
     "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "poolside/laguna-xs.2",
+    "poolside/laguna-m.1",
     "google/gemma-4-31b-it",
+    "mistral/leanstral-1-5",
+    "nvidia/nemotron-3.5-content-safety",
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/muse-glimmer-30b",
+    "novita/ling-3.1-flash",
+    "novita/inclusionai/ling-3.0-tiny",
 }
 _GEMINI_FREE_TIER_MODEL_IDS = {
     "gemini-3.8-flash",
@@ -528,20 +538,47 @@ def _requesty_has_complete_prices(item):
     )
 
 
-def discover_requesty_model_catalog(api_key):
-    """Requesty-only model discovery and price classification."""
+def discover_requesty_model_catalog(api_key, base_url="https://router.requesty.ai/v1"):
+    """Read the authenticated, key-scoped Requesty chat catalogue and its live model prices.
+
+    Requesty's /v1/models response is already filtered to the models approved for
+    the organization and the calling API key. A successful response validates
+    the key; it is safer and more accurate than sending a test completion.
+    """
     if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
         raise ValueError("API key Requesty tidak valid.")
     if any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
         raise ValueError("Format API key Requesty tidak valid.")
+    base_url = _valid_custom_base_url(base_url)
+    parsed = urlsplit(base_url)
+    if (parsed.hostname or "").lower() not in {"router.requesty.ai", "router.eu.requesty.ai"}:
+        raise ValueError("Base URL Requesty harus memakai router.requesty.ai atau router.eu.requesty.ai.")
     try:
         response = requests.get(
-            "https://router.requesty.ai/v1/models",
-            headers={"Authorization": f"Bearer {api_key.strip()}"},
+            f"{base_url.rstrip('/')}/models",
+            headers={
+                "Authorization": f"Bearer {api_key.strip()}",
+                "Accept": "application/json",
+            },
             timeout=(5, 20),
         )
+        if response.status_code in (401, 403):
+            raise ValueError(
+                f"Requesty menolak API key (HTTP {response.status_code}). "
+                "Dokumentasi Requesty menyatakan key invalid, expired, atau revoked ditolak oleh /v1/models. "
+                "Periksa key dan statusnya di API Keys."
+            )
+        if response.status_code == 402:
+            raise RuntimeError(
+                "Requesty melaporkan saldo organisasi tidak mencukupi (HTTP 402). "
+                "Key terhubung ke gateway, tetapi model berbayar memerlukan saldo."
+            )
+        if response.status_code == 429 or response.status_code >= 500:
+            raise ModelAccessUncertain(
+                f"Requesty /v1/models sementara tidak tersedia (HTTP {response.status_code}); coba ulang."
+            )
         if response.status_code >= 400:
-            raise RuntimeError(f"Requesty /v1/models mengembalikan HTTP {response.status_code}. Periksa API key dan jaringan.")
+            raise RuntimeError(f"Requesty /v1/models gagal (HTTP {response.status_code}).")
         payload = response.json()
         entries = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(entries, list):
@@ -561,13 +598,13 @@ def discover_requesty_model_catalog(api_key):
             zero_priced = bool(prices) and all(value == 0 for value in prices) and complete_prices
             positive_priced = any(value > 0 for value in prices)
             if positive_priced:
-                # Live per-model pricing wins over a stale Free-list label.
+                # Live pricing takes precedence if a published Free list is stale.
                 tier_class = "paid"
             elif model_id in _REQUESTY_FREE_MODEL_IDS and (zero_priced or not prices):
                 tier_class = "free"
             elif zero_priced:
-                # A zero price not listed in Requesty's published Free list is
-                # not enough evidence that the account can use it on Free plan.
+                # A zero price alone does not prove the model is on Requesty's
+                # documented no-cost Free Models list.
                 tier_class = "unknown"
             else:
                 tier_class = "unknown"
@@ -581,7 +618,7 @@ def discover_requesty_model_catalog(api_key):
                         output_price = rows[0].get("output_price")
             record = _catalog_record(
                 model_id, tier_class, item.get("name") or item.get("model_canonical_name") or model_id,
-                "Requesty /v1/models live pricing + official Free Models catalogue",
+                "Authenticated Requesty /v1/models pricing + official Free Models catalogue",
                 input_price, output_price,
             )
             record.update({
@@ -593,13 +630,20 @@ def discover_requesty_model_catalog(api_key):
             })
             catalog.append(record)
         if not catalog:
-            raise RuntimeError("Requesty tidak mengembalikan model chat yang dapat dipilih.")
+            raise RuntimeError(
+                "API key Requesty diterima, tetapi /v1/models tidak mengembalikan model chat yang disetujui. "
+                "Periksa Organization Approved Models dan Access List pada API key."
+            )
         catalog.sort(key=lambda item: ({"free": 0, "paid": 1, "unknown": 2}[item["tier_class"]], item["name"].casefold()))
         return catalog
+    except (ValueError, RuntimeError, ModelAccessUncertain):
+        raise
     except requests.RequestException as exc:
-        raise RuntimeError(f"Tidak dapat menghubungi Requesty: {exc.__class__.__name__}.") from exc
-    except (ValueError, TypeError) as exc:
-        raise RuntimeError("Respons katalog Requesty bukan JSON yang valid.") from exc
+        raise ModelAccessUncertain(
+            f"Tidak dapat menghubungi Requesty: {exc.__class__.__name__}."
+        ) from exc
+    except (TypeError, AttributeError) as exc:
+        raise RuntimeError("Respons katalog Requesty bukan JSON model yang valid.") from exc
 
 class RequestyVerificationUncertain(RuntimeError):
     """Catalogue is visible but key validity could not be proven safely."""
@@ -617,75 +661,36 @@ class ModelUnavailable(RuntimeError):
     """Provider catalogue listed a model but inference returned model not found."""
 
 def verify_requesty_api_key(api_key, catalog, model=None):
-    """Test the exact selected Requesty model with a one-token request."""
+    """Verify selection against the authenticated Requesty /v1/models catalogue.
+
+    Do not send a billable test completion here. discover_requesty_model_catalog()
+    has already authenticated this exact key and returned only models that are
+    approved for its organization and key access list.
+    """
     if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
         raise ValueError("API key Requesty tidak valid.")
-    if not isinstance(catalog, list):
-        raise RequestyVerificationUncertain("Katalog Requesty tidak valid untuk verifikasi key.")
-    selected = next((
-        item for item in catalog
-        if isinstance(item, dict) and item.get("id") == model
-    ), None) if model else None
-    if selected is not None:
-        if selected.get("tier_class") not in {"free", "paid"}:
-            raise RequestyVerificationUncertain(
-                "Harga Model Requesty belum terbukti. SIFO tidak akan mengirim tes berbayar untuk model dengan harga tidak diketahui."
+    if not isinstance(catalog, list) or not catalog:
+        raise RequestyVerificationUncertain("Katalog Requesty kosong; key belum dapat diverifikasi.")
+    model_ids = {
+        item.get("id") for item in catalog
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    }
+    if model:
+        if model not in model_ids:
+            raise ModelUnavailable(
+                f"Model Requesty '{model}' tidak ada pada katalog yang diizinkan untuk API key ini."
             )
-        test_model = selected["id"]
-    else:
-        test_model = next((
-            item["id"] for item in catalog
-            if isinstance(item, dict) and item.get("tier_class") == "free"
-        ), None)
-        if not test_model:
-            raise RequestyVerificationUncertain(
-                "Tidak ada model Free Requesty untuk menguji API key tanpa biaya."
-            )
-    try:
-        response = requests.post(
-            "https://router.requesty.ai/v1/chat/completions",
-            headers={"Authorization": f"Bearer {api_key.strip()}", "Content-Type": "application/json"},
-            json={
-                "model": test_model,
-                "messages": [{"role": "user", "content": "Reply OK."}],
-                "max_tokens": 1,
-                "stream": False,
-            },
-            timeout=(5, 20),
-        )
-        if response.status_code == 401:
-            raise RuntimeError("Requesty menolak API key saat tes inference (HTTP 401). Periksa key.")
-        if response.status_code in (402, 403):
-            raise AccountTierMismatch(
-                f"Requesty menolak model '{test_model}' pada plan/key ini (HTTP {response.status_code}). "
-                "Periksa apakah akun memakai Free atau PAYG dan apakah billing aktif."
-            )
-        if response.status_code == 404:
-            raise ModelUnavailable(f"Model Requesty '{test_model}' tidak tersedia (HTTP 404).")
-        if response.status_code == 429:
-            raise RequestyVerificationUncertain(
-                "Tes Requesty terkena rate limit/quota (HTTP 429); akses belum dapat dipastikan."
-            )
-        if response.status_code >= 500:
-            raise RequestyVerificationUncertain(
-                f"Requesty sementara tidak tersedia (HTTP {response.status_code}); coba ulang."
-            )
-        if response.status_code >= 400:
-            raise RuntimeError(
-                f"Tes inference Requesty gagal (HTTP {response.status_code}); periksa akses model dan status akun."
-            )
-        payload = response.json()
-        if not isinstance(payload, dict) or not isinstance(payload.get("choices"), list) or not payload["choices"]:
-            raise RuntimeError("Respons tes inference Requesty tidak valid.")
-        return test_model
-    except (ValueError, RuntimeError, AccountTierMismatch, ModelUnavailable, RequestyVerificationUncertain):
-        raise
-    except requests.RequestException as exc:
-        raise RequestyVerificationUncertain(
-            f"Tidak dapat menguji key Requesty: {exc.__class__.__name__}."
-        ) from exc
-    except (TypeError, ValueError) as exc:
-        raise RuntimeError("Respons tes inference Requesty bukan JSON yang valid.") from exc
+        return model
+    free_model = next((
+        item["id"] for item in catalog
+        if isinstance(item, dict) and item.get("tier_class") == "free"
+    ), None)
+    if free_model:
+        return free_model
+    raise RequestyVerificationUncertain(
+        "Key Requesty valid, tetapi tidak ada model Free yang diizinkan untuk pemilihan otomatis. "
+        "Pilih model berbayar secara manual setelah memeriksa harganya."
+    )
 
 
 def discover_profile_model_catalog(provider_id, base_url, api_key):
@@ -702,7 +707,7 @@ def discover_profile_model_catalog(provider_id, base_url, api_key):
             for item in discover_openrouter_models(api_key)
         ]
     if provider_id == "requesty":
-        return discover_requesty_model_catalog(api_key)
+        return discover_requesty_model_catalog(api_key, base_url=base_url)
     if provider_id == "google":
         return _gemini_model_catalog(api_key)
 
@@ -795,6 +800,15 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
     requested = str(requested_tier or "auto").strip().lower()
     if requested not in {"auto", "free", "paid"}:
         raise ValueError("Account tier harus Auto, Free, atau Paid.")
+    if provider_id == "requesty":
+        # Requesty billing is model-based, not a single Free/Paid key tier.
+        # /v1/models is authenticated and already scopes the catalogue to the
+        # organization and this API key's approved-model access list.
+        if requested == "free":
+            return "free", "user_filter: only models in Requesty's official Free Models catalogue."
+        if requested == "paid":
+            return "paid", "user_filter: paid/approved models; pricing is evaluated per model."
+        return "all", "provider_detected: authenticated Requesty /v1/models key-scoped catalogue; Free/Paid is model-based."
     if provider_id == "openrouter":
         # /key reports is_free_tier for this exact authenticated inference key.
         detected, message = _detect_openrouter_funding_tier(api_key)
@@ -824,6 +838,15 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
 
 
 def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
+    if provider_id == "requesty":
+        if resolved_tier == "free":
+            return [item for item in catalog if item.get("tier_class") == "free"]
+        if resolved_tier in {"all", "paid"}:
+            # Requesty's authenticated /v1/models endpoint is already filtered
+            # by organization approvals and this API key's access list.
+            # Unknown pricing remains explicitly labeled, never called Free.
+            return list(catalog)
+        return []
     if resolved_tier == "free":
         return [item for item in catalog if item.get("tier_class") == "free"]
     if resolved_tier != "paid":
@@ -1018,11 +1041,16 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
                 "Groq Developer tier dipilih, tetapi tidak ada model di luar Free Plan yang dapat dipilih otomatis."
             )
     if provider == "requesty":
-        if resolved_tier == "free":
+        if resolved_tier in {"all", "free"}:
+            # Auto may expose every key-approved model, but activation must not
+            # start a paid route unexpectedly. Prefer a documented Free model.
             free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
             model = next((candidate for candidate in preferred if candidate in free_ids), None) or (free_ids[0] if free_ids else None)
             if not model:
-                raise RuntimeError("Tidak ada model Free Requesty yang terverifikasi; SIFO tidak akan memilih model berbayar otomatis.")
+                raise RuntimeError(
+                    "API key Requesty berhasil dibaca, tetapi tidak ada model Free yang disetujui untuk key ini. "
+                    "Model berbayar tetap tersedia di katalog; pilih Paid hanya setelah memeriksa harga model."
+                )
         else:
             paid_models = [item for item in allowed_catalog if item.get("tier_class") == "paid"]
             def requesty_price_sum(item):
@@ -1032,7 +1060,7 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
             paid_models.sort(key=requesty_price_sum)
             model = next((item["id"] for item in paid_models if requesty_price_sum(item) < float("inf")), None)
             if not model:
-                raise RuntimeError("Tidak ada model Requesty dengan harga terverifikasi untuk mode Paid.")
+                raise RuntimeError("Tidak ada model Requesty berbayar dengan harga input dan output yang terverifikasi.")
     if provider == "openrouter":
         if resolved_tier == "free":
             model = next((item["id"] for item in allowed_catalog if item.get("tier_class") == "free"), None)
@@ -1424,7 +1452,12 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
             if provider_id == "requesty":
                 verify_requesty_api_key(api_key, full_catalog, model=selected_model)
             status = "valid"
-            if provider_id in {"google", "groq"}:
+            if provider_id == "requesty":
+                message = (
+                    "API key Requesty valid melalui GET /v1/models; model ini termasuk katalog yang disetujui "
+                    "untuk organisasi dan access list key tersebut. Biaya ditentukan per model."
+                )
+            elif provider_id in {"google", "groq"}:
                 message = (
                     f"API key dan model terjangkau. Account tier {resolved_tier.upper()} dipilih pengguna; "
                     "provider tidak mengungkap tier billing project/organization lewat API key."
