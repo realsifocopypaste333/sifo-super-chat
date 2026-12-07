@@ -557,12 +557,18 @@ def discover_requesty_model_catalog(api_key):
                 continue
             seen.add(model_id)
             prices = _requesty_price_values(item)
-            if prices and any(value > 0 for value in prices):
+            complete_prices = _requesty_has_complete_prices(item)
+            zero_priced = bool(prices) and all(value == 0 for value in prices) and complete_prices
+            positive_priced = any(value > 0 for value in prices)
+            if positive_priced:
+                # Live per-model pricing wins over a stale Free-list label.
                 tier_class = "paid"
-            elif prices and all(value == 0 for value in prices) and _requesty_has_complete_prices(item):
+            elif model_id in _REQUESTY_FREE_MODEL_IDS and (zero_priced or not prices):
                 tier_class = "free"
-            elif model_id in _REQUESTY_FREE_MODEL_IDS:
-                tier_class = "free"
+            elif zero_priced:
+                # A zero price not listed in Requesty's published Free list is
+                # not enough evidence that the account can use it on Free plan.
+                tier_class = "unknown"
             else:
                 tier_class = "unknown"
             input_price, output_price = item.get("input_price"), item.get("output_price")
@@ -959,7 +965,8 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
                     "Pilih model Paid secara manual setelah memeriksa harga resmi."
                 )
     if provider == "groq" and resolved_tier == "paid":
-        premium = [item["id"] for item in allowed_catalog if item.get("tier_class") != "free"]
+        # Auto-select only when the live catalogue contains an explicit positive price.
+        premium = [item["id"] for item in allowed_catalog if item.get("tier_class") == "paid"]
         model = next((candidate for candidate in premium if candidate not in _GROQ_FREE_PLAN_CHAT_MODEL_IDS), None)
         if not model:
             raise RuntimeError(
