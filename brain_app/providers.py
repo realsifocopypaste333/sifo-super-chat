@@ -1300,7 +1300,11 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
     except RequestyVerificationUncertain as exc:
         status, message = "unverified", str(exc)[:400]
     except AccountTierMismatch as exc:
-        status, message = "tier_mismatch", str(exc)[:400]
+        # A 403 from Gemini ListModels/generateContent means the project has
+        # no proven entitlement. Hide the entire catalogue until the account
+        # owner confirms/corrects billing, instead of offering models that fail.
+        status, message = "access_denied", str(exc)[:400]
+        allowed_catalog = []
     except ModelAccessUncertain as exc:
         status, message = "unverified", str(exc)[:400]
     except (ValueError, RuntimeError) as exc:
