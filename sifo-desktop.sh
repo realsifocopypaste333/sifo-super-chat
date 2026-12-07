@@ -81,8 +81,8 @@ install_launchers() {
     stop_comment_en="Stop SIFO Super Chat, Ollama and LiteLLM"
     stop_comment_id="Hentikan SIFO Super Chat, Ollama, dan LiteLLM"
   else
-    main_comment_en="Start Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge and OpenCode Web"
-    main_comment_id="Mulai Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge, dan OpenCode Web"
+    main_comment_en="Start Ollama, LiteLLM, SIFO React + PlayCanvas and the built-in Hermes Webapp"
+    main_comment_id="Mulai Ollama, LiteLLM, SIFO React + PlayCanvas, dan Hermes Webapp bawaan"
     stop_comment_en="Stop SIFO, Ollama, LiteLLM, Hermes, OpenCode Web and managed companion services"
     stop_comment_id="Matikan SIFO, Ollama, LiteLLM, Hermes, OpenCode Web, dan seluruh layanan pendamping terkelola"
   fi

@@ -1474,8 +1474,32 @@ if [ "$INSTALL_SELECTION_MODE" != "core" ]; then
   fi
 fi
 
-# Only the primary SIFO Super Chat Web UI is opened automatically.
+# Open both requested workspaces. Hermes is opened only through its official
+# CLI handoff, which creates a private one-use browser sign-in link; never open
+# the raw :8000 URL or disable authentication for network clients.
 open_primary_sifo_web_ui
+if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem ]; then
+  APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+  APP_HOME="${APP_HOME:-$HOME}"
+  if run_as_app_user env HOME="$APP_HOME" HERMES_HOME="${HERMES_HOME:-$APP_HOME/.hermes}" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+    if [[ -n "$INSTALL_DESKTOP_DISPLAY$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]]; then
+      if $SUDO env SUDO_USER="$RUN_USER" HOME="$APP_HOME" HERMES_HOME="${HERMES_HOME:-$APP_HOME/.hermes}" \
+        DISPLAY="$INSTALL_DESKTOP_DISPLAY" WAYLAND_DISPLAY="$INSTALL_DESKTOP_WAYLAND_DISPLAY" \
+        XAUTHORITY="$INSTALL_DESKTOP_XAUTHORITY" XDG_RUNTIME_DIR="$USER_RUNTIME" \
+        /usr/local/bin/sifo-ecosystem native-webui-open; then
+        success "Hermes Webapp bawaan dibuka melalui secure one-time sign-in." "The built-in Hermes Webapp was opened through its secure one-time sign-in."
+      else
+        warning "Hermes Webapp tidak berhasil dibuka otomatis. Jalankan: sifo-ecosystem native-webui-open" "The Hermes Webapp could not be opened automatically. Run: sifo-ecosystem native-webui-open"
+      fi
+    else
+      info "Sesi desktop tidak tersedia; buka Hermes dengan: sifo-ecosystem native-webui-open" "No desktop session is available; open Hermes with: sifo-ecosystem native-webui-open"
+    fi
+  else
+    info "Hermes Agent tidak terpasang; hanya SIFO Super Chat Web UI yang dibuka." "Hermes Agent is not installed; only the SIFO Super Chat Web UI will be opened."
+  fi
+elif [ "$INSTALL_SELECTION_MODE" = "core" ]; then
+  info "Profil SIFO-only dipilih; Hermes tidak dipasang atau dibuka." "The SIFO-only profile was selected; Hermes is not installed or opened."
+fi
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
 success "$M_DONE" "$M_DONE"

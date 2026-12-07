@@ -469,6 +469,15 @@ cmd_open() {
     gal "$(m id "Browser tidak dibuka karena UI Node terbaru belum siap." && m en "The browser was not opened because the latest Node UI is not ready.")"
     return 1
   fi
+
+  # Open the stock Hermes Webapp only through the official CLI. This starts or
+  # restarts its local Gateway as needed and hands the browser a one-use link.
+  # The ecosystem manager safely skips this when the SIFO-only profile is active.
+  if run_ecosystem native-webui-open; then
+    info "$(m id "Hermes Webapp bawaan dibuka melalui secure one-time sign-in." && m en "The built-in Hermes Webapp was opened through secure one-time sign-in.")"
+  else
+    gal "$(m id "Hermes Webapp dilewati atau gagal dibuka; SIFO Super Chat tetap berjalan." && m en "Hermes Webapp was skipped or could not be opened; SIFO Super Chat remains running.")"
+  fi
 }
 
 case "${1:-status}" in

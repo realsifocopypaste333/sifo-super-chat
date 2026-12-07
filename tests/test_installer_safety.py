@@ -132,7 +132,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("session-token", ecosystem)
         self.assertIn("Never\n  # regenerate", ecosystem)
 
-    def test_installer_opens_only_the_primary_sifo_web_ui_on_a_desktop(self):
+    def test_installer_opens_sifo_and_builtin_hermes_webapp_on_a_desktop(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("open_primary_sifo_web_ui()", source)
         self.assertIn('local url="http://127.0.0.1:7779/"', source)
@@ -143,14 +143,24 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('if ! curl -fsS --max-time 5 -o /dev/null "$url"', source)
         self.assertIn("open_primary_sifo_web_ui\n", source)
         self.assertEqual(source.count('xdg-open "$url"'), 1)
-        self.assertNotIn('xdg-open "http://127.0.0.1:8000', source)
-        self.assertNotIn('xdg-open "http://127.0.0.1:8787', source)
-        self.assertNotIn('xdg-open "http://127.0.0.1:49374', source)
-        self.assertNotIn("open_native_hermes_webapp", source)
-        self.assertNotIn("/usr/local/bin/sifo-ecosystem native-webui-open", source)
+        self.assertIn("/usr/local/bin/sifo-ecosystem native-webui-open", source)
+        self.assertIn('Hermes Agent tidak terpasang', source)
+        self.assertIn('INSTALL_SELECTION_MODE" != "core"', source)
         self.assertIn("companion-ui-stop", source)
         self.assertIn("SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1", source)
-        self.assertIn("open_primary_sifo_web_ui", source)
+        self.assertIn("native-webui-open", source)
+        self.assertNotIn('xdg-open "http://127.0.0.1:8000', source)
+        self.assertNotIn('open_native_hermes_webapp', source)
+
+    def test_sifo_desktop_open_launches_both_web_interfaces(self):
+        controller = (ROOT / "sifo-ctl.sh").read_text(encoding="utf-8")
+        start = controller.index("cmd_open() {")
+        end = controller.index("\n}\n", start) + 3
+        body = controller[start:end]
+        self.assertIn('xdg-open "http://127.0.0.1:$PORT_WEB"', body)
+        self.assertIn('run_ecosystem native-webui-open', body)
+        self.assertIn("one-use link", body)
+        self.assertNotIn('xdg-open "http://127.0.0.1:8000', body)
 
     def test_automatic_profiles_leave_hermes_and_companion_webuis_stopped(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")

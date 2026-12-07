@@ -1127,10 +1127,11 @@ cmd_native_webui_diagnose() {
 
 cmd_native_webui_open() {
   if core_profile_active; then say "BLOCKED: profil SIFO-only aktif; Hermes Webapp tidak tersedia."; return 1; fi
-  say "=== BUKA HERMES WEBAPP ASLI :8000 MELALUI HANDOFF BROWSER RESMI ==="
+  say "=== OPEN BUILT-IN HERMES WEBAPP :8000 WITH OFFICIAL ONE-TIME SIGN-IN ==="
   native_webui_prepare_local || return 1
-  # The official CLI mints a private one-use link for this OS user, opens it
-  # in that user's graphical desktop and preserves the browser tab session.
+  # The official CLI mints a private one-use link for this OS user (valid for
+  # 60 seconds), opens it in that user's graphical desktop and preserves the
+  # browser tab session. Do not replace this with xdg-open of the raw URL.
   # Forward only desktop variables needed by the browser; never open a raw URL.
   local -a browser_env=()
   if [[ -n "${DISPLAY:-}" ]]; then browser_env+=("DISPLAY=$DISPLAY"); fi
