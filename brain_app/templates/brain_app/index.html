@@ -717,7 +717,7 @@ body{position:relative}
  <h3 class="section-title">Hubungkan Custom AI otomatis</h3>
  <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
  <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
- <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option></select></div>
+ <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty AI Gateway · app.requesty.ai</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option></select></div>
  <div class="actions"><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan & aktifkan otomatis</button></div>
  <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
  <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
@@ -1448,6 +1448,7 @@ $('ollama-catalog-search')?.addEventListener('input',renderOllamaCatalog);
 $('ollama-catalog-category')?.addEventListener('change',renderOllamaCatalog);
 const OLLAMA_PRESETS={
  openrouter:{label:'OpenRouter',url:'https://openrouter.ai/api/v1',model:'openai/gpt-4o-mini',models:['openai/gpt-4o-mini','anthropic/claude-3.5-sonnet','google/gemini-2.5-flash','deepseek/deepseek-chat','meta-llama/llama-3.3-70b-instruct']},
+ requesty:{label:'Requesty AI Gateway',url:'https://router.requesty.ai/v1',model:'openai/gpt-4o-mini',models:[]},
  google:{label:'Google AI Studio / Gemini',url:'https://generativelanguage.googleapis.com/v1beta/openai',model:'gemini-2.5-flash',models:['gemini-2.5-flash','gemini-2.5-pro','gemini-2.0-flash']},
  openai:{label:'OpenAI API',url:'https://api.openai.com/v1',model:'gpt-4o-mini',models:['gpt-4o-mini','gpt-4o','gpt-4.1','gpt-4.1-mini','o4-mini']},
  deepseek:{label:'DeepSeek',url:'https://api.deepseek.com/v1',model:'deepseek-chat',models:['deepseek-chat','deepseek-reasoner']},
@@ -1703,8 +1704,8 @@ $('chat-custom-ai-select')?.addEventListener('change',async()=>{
   if(provider.startsWith('custom_profile_')){
    const profileId=provider.slice('custom_profile_'.length);
    await json('/api/provider/profiles/',{action:'activate',profile_id:profileId});
-   await json('/api/model/',{provider:'custom_openai',model});
-  }else await json('/api/model/',{provider,model});
+   await json('/api/set-model/',{provider:'custom_openai',model});
+  }else await json('/api/set-model/',{provider,model});
   await loadModels();status('Model aktif: '+model);
  }catch(e){status('Gagal memilih model: '+e.message);await loadModels()}
 });
