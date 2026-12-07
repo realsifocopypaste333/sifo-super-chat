@@ -857,8 +857,8 @@ body{position:relative}
  <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
  <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
  <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty AI Gateway · app.requesty.ai</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option></select></div>
- <div class="field"><label for="custom-provider-auto-tier">Account tier / tingkat billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · Gemini/Groq meminta konfirmasi tier</option><option value="free">Free · hanya jika project/organization benar-benar Free</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
- <div class="muted">OpenRouter memeriksa is_free_tier pada endpoint resmi /key. Requesty tidak memberi bukti plan Free/PAYG dari format key: Auto hanya memakai empat model $0 resmi; pilih Paid hanya jika akun PAYG, lalu hanya model dengan harga positif lengkap yang ditampilkan. Gemini dan Groq tidak mengungkap billing tier lewat API key biasa; Free/Paid harus dikonfirmasi sesuai billing project/organization. Gemini menguji akses model dengan satu token setelah tier dipilih.</div>
+ <div class="field"><label for="custom-provider-auto-tier">Account tier / tingkat billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · Gemini hanya model yang eligible Free Tier</option><option value="free">Free · project benar-benar pada Free Tier</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
+ <div class="muted">OpenRouter memeriksa is_free_tier pada endpoint resmi /key. Requesty memakai katalog yang disetujui per API key dan harga per model. Google AI Studio mengenali key AQ. terbaru maupun AIza lama; Auto hanya mengaktifkan model dengan harga Free Tier resmi dan tidak mengirim generateContent untuk tes key. Namun API key Google tidak mengungkap billing project: pastikan status Free di AI Studio, karena project dengan billing aktif tetap dapat ditagih meskipun model tersedia pada Free Tier. Groq meminta konfirmasi tier organisasi.</div>
  <div class="actions"><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan & aktifkan otomatis</button></div>
  <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
  <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
@@ -1629,7 +1629,10 @@ $('custom-provider-auto-connect').onclick=async()=>{
    :'Format API key sk- lama dipakai oleh Requesty dan OpenAI. Apakah key ini dari Requesty? Pilih OK untuk Requesty atau Cancel untuk mengujinya sebagai OpenAI.');
   if(requestyKey)effectiveProviderHint='requesty';
  }
- const probableProvider=effectiveProviderHint||(key.startsWith('rqsty-')?'requesty':key.startsWith('AIza')?'google':key.startsWith('gsk_')?'groq':'');
+ const probableProvider=effectiveProviderHint||(key.startsWith('rqsty-')?'requesty':(key.startsWith('AQ.')||key.startsWith('AIza'))?'google':key.startsWith('gsk_')?'groq':'');
+ if(probableProvider==='google'&&tier==='auto'&&!window.confirm(uiLanguage()==='en'
+  ?'Auto will activate only Gemini models listed with Free Tier pricing. Google API keys cannot reveal this project billing tier. Confirm you checked that this AI Studio project is on Free Tier; if billing is enabled, model calls can still be charged.'
+  :'Auto hanya akan mengaktifkan model Gemini yang tercantum memiliki harga Free Tier. API key Google tidak dapat membaca billing project. Pastikan kamu sudah memeriksa project AI Studio ini benar-benar Free Tier; jika billing aktif, penggunaan model tetap dapat ditagih.'))return;
  if(['google','groq'].includes(probableProvider)&&tier!=='auto'){
   const confirmText=tier==='free'
    ?(uiLanguage()==='en'?'Confirm the Google project/Groq organization is truly on its Free billing plan.':'Pastikan project Google/organisasi Groq benar-benar memakai billing Free.')
@@ -1647,13 +1650,16 @@ $('custom-provider-auto-connect').onclick=async()=>{
   const tierNote=d.account_tier==='unknown'
    ?(english?' · Gemini billing tier is not exposed by the API key; confirm Free/Paid in Google AI Studio.':' · Tier tagihan Gemini tidak dapat dibaca dari API key; pastikan Free/Paid di Google AI Studio.')
    :'';
+  const geminiNote=d.provider==='google'
+   ?(english?' · Gemini key/model metadata verified read-only. Auto limited this profile to official Free Tier models; project billing tier is not exposed by the API key, so check AI Studio.':' · Key dan metadata model Gemini diverifikasi secara read-only. Auto membatasi profil ke model yang memenuhi Free Tier resmi; billing project tidak dapat dibaca dari API key, jadi periksa AI Studio.')
+   :'';
   const requestyNote=d.provider==='requesty'
    ?(english?' · Requesty key verified through its approved-model catalogue. All key-approved models are listed; Auto activates a Free model when available, with prices shown per model.':' · Key Requesty diverifikasi melalui katalog model yang disetujui. Semua model yang diizinkan untuk key ditampilkan; mode Auto mengaktifkan model Free bila tersedia, dengan harga per model.')
    :'';
   const priceNote=d.model_pricing?.tier_class
    ?(english?' · selected model pricing: '+d.model_pricing.tier_class:' · kategori harga model: '+d.model_pricing.tier_class)
    :'';
-  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
+  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+geminiNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
   await loadModels();await loadCustomProvider();
   const profileChoice='custom_profile_'+d.profile_id+'::'+d.model;
   const modelChoice=$('model-select');if(modelChoice&&[...modelChoice.options].some(option=>option.value===profileChoice))modelChoice.value=profileChoice;
@@ -1940,9 +1946,10 @@ async function loadModels(){
     }
    }
    if(provider==='google'){
+    if(tier==='free_unconfirmed')return english?'Free Tier eligible · project billing not exposed by key':'Memenuhi Free Tier · billing project tidak terbaca dari key';
     if(tier==='unresolved')return english?'Billing tier unconfirmed · choose Free or Paid':'Tier billing belum dikonfirmasi · pilih Free atau Paid';
     return tier==='free'
-     ?(english?'Free-tier model':'Model Free tier')
+     ?(english?'Free Tier · project marked Free by user':'Free Tier · project dikonfirmasi Free oleh pengguna')
      :(english?'Paid Google project · usage is billed':'Project Google Paid · pemakaian ditagih');
    }
    if(provider==='requesty'){
@@ -1987,7 +1994,9 @@ async function loadModels(){
    if(state==='invalid')return english?'API key or endpoint verification failed':'Verifikasi API key atau endpoint gagal';
    if(state==='unverified'||state==='unchecked')return english?'Model is listed but key access is not verified':'Model terdaftar tetapi akses key belum diverifikasi';
    if(state==='model_missing')return english?'This saved model is no longer in the provider catalogue':'Model tersimpan tidak ada di katalog provider';
-   if(full&&tier==='free'&&full.tier_class==='paid')return english?'Paid model · not available on the selected Free tier':'Model berbayar · tidak tersedia pada tier Free terpilih';
+   if(full&&['free','free_unconfirmed'].includes(tier)&&full.tier_class!=='free')return full.tier_class==='paid'
+    ?(english?'Paid model · Auto/Free cannot select it':'Model berbayar · tidak dapat dipilih pada Auto/Free')
+    :(english?'Unknown Free Tier eligibility · not selectable in Auto/Free':'Kelayakan Free Tier tidak diketahui · tidak bisa dipilih pada Auto/Free');
    return english?'Not eligible for the verified account tier':'Tidak sesuai dengan account tier yang diverifikasi';
   };
   local.replaceChildren();custom.replaceChildren();modelGrid.replaceChildren();
@@ -2005,10 +2014,14 @@ async function loadModels(){
    const profileLabel=p.label||'Saved API profile';
    const tierLabel=p.provider_id==='requesty'
     ?(english?'MODEL-BASED BILLING':'BIAYA PER MODEL')
-    :(p.resolved_tier||'unresolved').toUpperCase();
+    :p.provider_id==='google'&&p.resolved_tier==='free_unconfirmed'
+     ?(english?'FREE MODELS · BILLING UNKNOWN':'MODEL FREE · BILLING BELUM DIKETAHUI')
+     :(p.resolved_tier||'unresolved').toUpperCase();
    const tierMode=p.provider_id==='requesty'
     ?(english?'Key-scoped catalogue': 'Katalog sesuai key')
-    :(p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'unknown').toUpperCase());
+    :p.provider_id==='google'&&p.resolved_tier==='free_unconfirmed'
+     ?(english?'Project tier not exposed by key':'Tier project tidak dibaca dari key')
+     :(p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'unknown').toUpperCase());
    const groupLabel=providerLabel+' · '+profileLabel+' · '+tierLabel+' ('+tierMode+') · '+verificationText(p);
    const heading=document.createElement('div');heading.className='custom-ai-model-group';heading.textContent=groupLabel;modelGrid.append(heading);
    const primaryGroup=document.createElement('optgroup');primaryGroup.label='CUSTOM AI · '+groupLabel;
@@ -2076,7 +2089,9 @@ async function loadModels(){
    }else if(activeProfile){
     const tier=activeProfile.provider_id==='requesty'
      ?(english?'model-based pricing':'biaya per model')
-     :(activeProfile.resolved_tier||'free').toUpperCase()+' tier';
+     :activeProfile.provider_id==='google'&&activeProfile.resolved_tier==='free_unconfirmed'
+      ?(english?'Free Tier model filter · billing unknown':'filter model Free Tier · billing belum diketahui')
+      :(activeProfile.resolved_tier||'free').toUpperCase()+' tier';
     info.textContent='Aktif: '+(activeProfile.provider_label||'Custom Endpoint')+' · '+activeProfile.label+' / '+d.active.model+' · '+tier;
    }else{
     info.textContent='Belum ada profil Custom AI aktif.';
