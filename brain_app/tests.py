@@ -694,6 +694,69 @@ class GitSqliteOrchestratorTests(SimpleTestCase):
 
 
 
+class RequestyProviderIsolationTests(SimpleTestCase):
+    @patch("brain_app.providers.requests.get")
+    def test_requesty_catalog_uses_requesty_price_fields_and_official_free_list(self, mock_get):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {"object": "list", "data": [
+            {"id": "nvidia/nemotron-3-super-120b-a12b", "api": "chat",
+             "input_price": 0, "output_price": 0, "context_window": 131072},
+            {"id": "openai/gpt-6-luna", "api": "chat",
+             "input_price": 0.000002, "output_price": 0.00001},
+            {"id": "vendor/unknown", "api": "chat"},
+            {"id": "vendor/image-model", "api": "image",
+             "input_price": 0, "output_price": 0},
+        ]}
+        mock_get.return_value = response
+
+        catalog = provider_engine.discover_requesty_model_catalog("sk-requesty-test")
+        by_id = {item["id"]: item for item in catalog}
+        self.assertEqual(by_id["nvidia/nemotron-3-super-120b-a12b"]["tier_class"], "free")
+        self.assertEqual(by_id["openai/gpt-6-luna"]["tier_class"], "paid")
+        self.assertEqual(by_id["vendor/unknown"]["tier_class"], "unknown")
+        self.assertNotIn("vendor/image-model", by_id)
+        self.assertEqual(mock_get.call_args.args[0], "https://router.requesty.ai/v1/models")
+
+    def test_requesty_auto_tier_only_allows_verified_free_models(self):
+        catalog = [
+            {"id": "model-free", "tier_class": "free"},
+            {"id": "model-paid", "tier_class": "paid"},
+            {"id": "model-unknown", "tier_class": "unknown"},
+        ]
+        self.assertEqual(
+            [item["id"] for item in provider_engine._models_allowed_for_tier("requesty", catalog, "free")],
+            ["model-free"],
+        )
+        self.assertEqual(
+            [item["id"] for item in provider_engine._models_allowed_for_tier("requesty", catalog, "paid")],
+            ["model-free", "model-paid"],
+        )
+
+    def test_ambiguous_sk_key_is_not_guessed_as_requesty_or_openai(self):
+        with self.assertRaisesRegex(ValueError, "Format key sk- ambigu"):
+            provider_engine.detect_custom_provider("sk-generic-test")
+
+    @patch("brain_app.providers.requests.post")
+    def test_requesty_key_probe_uses_free_model_and_rejects_invalid_key(self, mock_post):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {"choices": [{"message": {"content": "OK"}}]}
+        mock_post.return_value = response
+        result = provider_engine.verify_requesty_api_key(
+            "sk-requesty-test", [{"id": "model-free", "tier_class": "free"}]
+        )
+        self.assertEqual(result, "model-free")
+        self.assertEqual(mock_post.call_args.kwargs["json"]["max_tokens"], 1)
+        self.assertEqual(mock_post.call_args.kwargs["json"]["model"], "model-free")
+
+        response.status_code = 401
+        with self.assertRaisesRegex(RuntimeError, "menolak API key"):
+            provider_engine.verify_requesty_api_key(
+                "sk-invalid-test", [{"id": "model-free", "tier_class": "free"}]
+            )
+
+
 class OpenRouterPricingClassificationTests(SimpleTestCase):
     @patch("brain_app.providers.requests.get")
     def test_only_free_variant_is_guaranteed_free(self, mock_get):
