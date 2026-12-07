@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""Tests for the multi-profile Custom AI credential manager."""
+"""Tests for isolated, verifiable Custom AI API-key profiles."""
 import tempfile
 from pathlib import Path
 from unittest.mock import patch
@@ -23,18 +23,27 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.tempdir.cleanup()
 
     def test_profiles_can_be_added_listed_and_deleted_without_exposing_keys(self):
-        created = providers.tambah_custom_profile(
-            "OpenRouter Personal", "https://openrouter.ai/api/v1",
-            "sk-test-secret-not-for-output", "meta-llama/llama-3.3-70b-instruct:free",
-            ["meta-llama/llama-3.3-70b-instruct:free", "qwen/qwen3-4b:free"],
-        )
+        models = [
+            "meta-llama/llama-3.3-70b-instruct:free",
+            "qwen/qwen3-4b:free",
+        ]
+        key = "sk-test-secret-not-for-output"
+        with patch.object(providers, "discover_custom_provider_models", return_value=models) as discover:
+            created = providers.tambah_custom_profile(
+                "OpenRouter Personal", "https://openrouter.ai/api/v1",
+                key, models[0], models,
+            )
+        discover.assert_called_once_with("https://openrouter.ai/api/v1", key)
         profiles = providers.daftar_custom_profiles()
         self.assertEqual(len(profiles), 1)
         self.assertEqual(profiles[0]["id"], created["id"])
         self.assertEqual(profiles[0]["model_total"], 2)
+        self.assertEqual(profiles[0]["provider_id"], "openrouter")
+        self.assertEqual(profiles[0]["provider_label"], "OpenRouter")
+        self.assertEqual(profiles[0]["verification_status"], "valid")
         self.assertTrue(profiles[0]["key_ada"])
         self.assertNotIn("api_key", profiles[0])
-        self.assertNotIn("sk-test-secret-not-for-output", repr(profiles))
+        self.assertNotIn(key, repr(profiles))
         deleted = providers.hapus_custom_profile(created["id"])
         self.assertTrue(deleted["deleted"])
         self.assertEqual(providers.daftar_custom_profiles(), [])
@@ -56,13 +65,67 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertEqual(profiles[0]["label"], "Existing OpenRouter")
         self.assertTrue(profiles[0]["active"])
         self.assertEqual(profiles[0]["source"], "legacy_custom_provider")
+        self.assertEqual(profiles[0]["provider_id"], "openrouter")
+        self.assertEqual(profiles[0]["verification_status"], "unchecked")
         self.assertTrue(profiles[0]["key_ada"])
         self.assertNotIn("api_key", profiles[0])
         self.assertNotIn("sk-existing-secret", repr(profiles))
 
-    def test_invalid_profile_credentials_are_rejected(self):
-        with self.assertRaises(ValueError):
-            providers.tambah_custom_profile(
-                "No key", "https://openrouter.ai/api/v1", "",
-                "model-id", ["model-id"],
+    def test_invalid_profile_credentials_are_rejected_before_network_access(self):
+        with patch.object(providers, "discover_custom_provider_models") as discover:
+            with self.assertRaises(ValueError):
+                providers.tambah_custom_profile(
+                    "No key", "https://openrouter.ai/api/v1", "",
+                    "model-id", ["model-id"],
+                )
+        discover.assert_not_called()
+
+    def test_two_keys_for_same_endpoint_are_kept_as_separate_profiles(self):
+        model = "meta-llama/llama-3.3-70b-instruct:free"
+        with patch.object(providers, "discover_custom_provider_models", return_value=[model]):
+            first = providers.tambah_custom_profile(
+                "Personal", "https://openrouter.ai/api/v1", "sk-first-key", model
             )
+            second = providers.tambah_custom_profile(
+                "Work", "https://openrouter.ai/api/v1", "sk-second-key", model
+            )
+        profiles = providers.daftar_custom_profiles()
+        self.assertEqual(len(profiles), 2)
+        self.assertNotEqual(first["id"], second["id"])
+        self.assertEqual({item["label"] for item in profiles}, {"Personal", "Work"})
+        self.assertNotIn("sk-first-key", repr(profiles))
+        self.assertNotIn("sk-second-key", repr(profiles))
+
+    def test_saved_profile_verification_uses_its_own_key_and_base_url(self):
+        model = "meta-llama/llama-3.3-70b-instruct:free"
+        url = "https://openrouter.ai/api/v1"
+        with patch.object(providers, "discover_custom_provider_models", return_value=[model]):
+            profile = providers.tambah_custom_profile("My key", url, "sk-correct-key", model)
+
+        def check_exact_pair(base_url, api_key):
+            self.assertEqual(base_url, url)
+            self.assertEqual(api_key, "sk-correct-key")
+            return [model]
+
+        with patch.object(providers, "discover_custom_provider_models", side_effect=check_exact_pair) as check:
+            result = providers.verifikasi_custom_profile(profile["id"])
+        check.assert_called_once_with(url, "sk-correct-key")
+        self.assertTrue(result["valid"])
+        self.assertEqual(result["verification_status"], "valid")
+        self.assertNotIn("api_key", result)
+        self.assertNotIn("sk-correct-key", repr(result))
+
+    def test_activation_rejects_a_model_missing_from_the_live_catalog(self):
+        model_saved = "old-model"
+        model_live = "new-model"
+        with patch.object(providers, "discover_custom_provider_models", return_value=[model_saved]):
+            profile = providers.tambah_custom_profile(
+                "Changing catalog", "https://openrouter.ai/api/v1", "sk-profile-key", model_saved
+            )
+        with patch.object(providers, "discover_custom_provider_models", return_value=[model_live]):
+            with self.assertRaisesRegex(RuntimeError, "tidak ada pada katalog"):
+                providers.aktifkan_custom_profile(profile["id"], model=model_saved)
+        stored = providers._read_custom_profiles()
+        self.assertNotEqual(stored.get("active_id"), profile["id"])
+        self.assertEqual(stored["profiles"][0]["verification_status"], "model_missing")
+
