@@ -629,7 +629,9 @@ offer_install() {
     if ! read -r answer; then answer="2"; fi
     case "$answer" in
       1)
-        if ! manage_existing "$component"; then
+        if manage_existing "$component"; then
+          if [[ "$component" == "webui" ]]; then SIFO_MANUAL_WEBUI_SELECTED=1; fi
+        else
           say "ERROR: instalasi ulang $component gagal; komponen berikutnya tetap bisa dipilih."
         fi
         ;;
@@ -644,7 +646,9 @@ offer_install() {
   printf 'Pilihan [1/2] (default 2): '
   if ! read -r answer; then answer="2"; fi
   if [[ "$answer" == "1" ]]; then
-    if ! install_one "$component"; then
+    if install_one "$component"; then
+      if [[ "$component" == "webui" ]]; then SIFO_MANUAL_WEBUI_SELECTED=1; fi
+    else
       say "ERROR: instalasi $component gagal atau dependensinya belum tersedia; komponen berikutnya tetap bisa dipilih."
     fi
   else
@@ -691,16 +695,33 @@ cmd_auto() {
   else
     # Manual mode was explicitly selected in install.sh. Do not ask a second
     # redundant YES/NO question; offer each optional component individually.
+    SIFO_MANUAL_WEBUI_SELECTED=0
     for component in agent webui gateway opencode; do
       offer_install "$component"
     done
+    # Starting the modified WebUI is an explicit consequence of choosing its
+    # INSTALL/REPAIR action, never a side effect of skipping it.
+    if [[ "$SIFO_MANUAL_WEBUI_SELECTED" == "1" ]]; then
+      if webui_healthy; then
+        say "KEEP: SIFO WebUI modifan sudah sehat; tidak perlu restart."
+      else
+        cmd_webui_restart || say "WARN: WebUI dipilih untuk dipasang/diperbaiki tetapi belum berhasil aktif."
+      fi
+    fi
   fi
   if [[ "${SIFO_AUTO_SKIP_EXISTING:-0}" == "1" ]]; then
-    # Skip profile is deliberately observational for existing companion services:
-    # do not start/restart Gateway, WebUI, Bridge, or OpenCode just because the
-    # main SIFO core was refreshed. A newly installed Gateway is started by
-    # install_one; other new companions retain their normal manual-start policy.
-    say "MODE SKIP: service pendamping existing dibiarkan persis seperti sebelum installer; tidak ada startup massal."
+    # The skip profile does not reinstall existing components, but it must leave
+    # every installed companion runtime available. Repair/start the modified
+    # WebUI only if its health endpoint is down; then bring up Gateway, LiteLLM,
+    # LAN Bridge (when its target is healthy), and OpenCode through the manager.
+    if component_exists webui && ! webui_healthy; then
+      cmd_webui_restart || say "WARN: WebUI terpasang tetapi belum sehat setelah pemeriksaan skip."
+    elif webui_healthy; then
+      say "KEEP: SIFO WebUI modifan sudah sehat; tidak direstart."
+    else
+      say "SKIP: WebUI modifan belum terpasang; tidak membuat service WebUI palsu."
+    fi
+    cmd_start
   elif [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if has_sys_unit hermes-lan-bridge.service; then
       if webui_healthy; then
