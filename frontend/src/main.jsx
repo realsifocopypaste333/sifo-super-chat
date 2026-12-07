@@ -502,12 +502,18 @@ const I18N_DYNAMIC_PREFIXES = [
   ["Kolaborasi selesai setelah ","Collaboration completed after "],
   ["Kurang dari dua agen sehat tersisa; kesepakatan lintas-AI tidak dapat diverifikasi. Jawaban valid terakhir dipertahankan.","Fewer than two healthy agents remain; cross-AI agreement cannot be verified. The last valid answer is preserved."],
   ["Sesi terputus. Transkrip yang sudah tersimpan tetap dapat dibuka.","Session disconnected. The saved transcript remains available."],
-  ["Worker debat sebelumnya berhenti atau server dimulai ulang.","The previous debate worker stopped or the server restarted."]
+  ["Worker debat sebelumnya berhenti atau server dimulai ulang.","The previous debate worker stopped or the server restarted."],
+  ["Terjadi kesalahan orkestrasi. Hasil terakhir yang valid dipertahankan.","An orchestration error occurred. The last valid result is preserved."],
+  ["Menyiapkan teks TTS…","Preparing TTS text…"],
+  ["Menyiapkan audio…","Preparing audio…"],
+  ["Tidak ada jawaban AI yang berhasil. Tidak dibuat kesimpulan fiktif.","No AI answer succeeded. No conclusion was fabricated."]
+
 ];
 const I18N_PASSTHROUGH_PREFIXES = [
   ["KESIMPULAN SEMENTARA — sesi dihentikan oleh pengguna.\n\nBerikut jawaban terakhir yang berhasil; belum dinyatakan sebagai konsensus.\n\n","INTERIM CONCLUSION — the session was stopped by the user.\n\nThe latest successful answer follows; it has not been declared a consensus.\n\n"],
   ["MODERATOR TIDAK TERSEDIA — kesimpulan diambil dari jawaban AI terakhir yang berhasil. Ini bukan verifikasi independen.\n\n","MODERATOR UNAVAILABLE — the conclusion is based on the latest successful AI answer. This is not independent verification.\n\n"],
-  ["TIDAK ADA KONSENSUS BULAT. Ini adalah solusi terbaik berdasarkan argumen yang berhasil, bukan klaim bahwa semua AI setuju.\n\n","NO UNANIMOUS CONSENSUS. This is the best solution based on the successful arguments, not a claim that all AIs agree.\n\n"]
+  ["TIDAK ADA KONSENSUS BULAT. Ini adalah solusi terbaik berdasarkan argumen yang berhasil, bukan klaim bahwa semua AI setuju.\n\n","NO UNANIMOUS CONSENSUS. This is the best solution based on the successful arguments, not a claim that all AIs agree.\n\n"],
+  ["Kesimpulan pemulihan dari jawaban AI terakhir yang berhasil:\\n\\n","Recovery conclusion from the latest successful AI answer:\\n\\n"]
 ];
 function translateDynamicText(value,language){
  for(const [idPrefix,enPrefix] of I18N_PASSTHROUGH_PREFIXES){

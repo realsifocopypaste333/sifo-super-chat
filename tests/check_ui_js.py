@@ -245,6 +245,11 @@ for item in (
         raise SystemExit("Remaining English UI translation contract missing: " + item)
 for item in (
     "Preparing AI Collaborator...",
+    "An orchestration error occurred. The last valid result is preserved.",
+    "Preparing TTS text…",
+    "Preparing audio…",
+    "No AI answer succeeded. No conclusion was fabricated.",
+    "Recovery conclusion from the latest successful AI answer:",
     "Collaboration round",
     "saving findings and evaluating consensus...",
 ):
