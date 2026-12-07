@@ -168,8 +168,6 @@ font_contract = [
     'translateAttribute',
     'Model compressor',
     'Tulis pesan untuk SIFO…',
-    'SIFO AGENT FABRIC · MULTI-MODEL REASONING',
-    'LOCAL MODEL LIBRARY · OLLAMA',
     'PRIVATE SESSION',
     'Chat baru',
     'AI CONTEXT ENGINE · HERMES',
@@ -200,6 +198,13 @@ if main_js.count("const {idToEn:I18N_ID_TO_EN,enToId:I18N_EN_TO_ID}=buildI18nMap
     raise SystemExit("Expected exactly one normalized English/Indonesian map declaration")
 if "const I18N_EN_TO_ID=new Map" in main_js:
     raise SystemExit("A stale English-to-Indonesian map would override the normalized map")
+legacy_ui_contract = [
+    "SIFO AGENT FABRIC · MULTI-MODEL REASONING",
+    "LOCAL MODEL LIBRARY · OLLAMA",
+]
+missing_legacy_ui = [item for item in legacy_ui_contract if item not in html]
+if missing_legacy_ui:
+    raise SystemExit("Legacy interface localization contract missing: " + ", ".join(missing_legacy_ui))
 missing_fonts = [item for item in font_contract if item not in main_js]
 if missing_fonts:
     raise SystemExit("Global font UI contract missing: " + ", ".join(missing_fonts))
