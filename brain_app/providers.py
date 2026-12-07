@@ -1166,11 +1166,7 @@ def _active_custom_profile_for_model(model):
         raise RuntimeError("Profil Custom AI aktif tidak memiliki Base URL atau API key.")
     _valid_custom_base_url(profile["base_url"])
     available = profile.get("models") if isinstance(profile.get("models"), list) else []
-    if model not in available and model != profile.get("model"):
-        raise RuntimeError(
-            "Model tidak terdaftar pada profil Custom AI aktif. Pilih model dari kelompok profil yang benar."
-        )
-    if profile.get("verification_status") != "valid" or profile.get("model") != model:
+    if profile.get("verification_status") != "valid" or profile.get("model") != model or model not in available:
         verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
         refreshed = _read_custom_profiles()
         profile = next((
@@ -1180,7 +1176,7 @@ def _active_custom_profile_for_model(model):
         if profile is None:
             raise RuntimeError("Profil Custom AI tidak ditemukan setelah verifikasi.")
     available = profile.get("models") if isinstance(profile.get("models"), list) else []
-    if model not in available and model != profile.get("model"):
+    if model not in available:
         raise RuntimeError("Model tidak tersedia pada katalog API key profil yang aktif.")
     return profile
 
