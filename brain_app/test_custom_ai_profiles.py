@@ -283,12 +283,21 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             ],
         )
 
-    def test_requesty_free_allowlist_matches_current_official_four_model_list(self):
+    def test_requesty_free_allowlist_matches_current_official_free_models_catalogue(self):
         expected = {
-            "nvidia/nemotron-3.5-lightning-30b-a3b",
             "nvidia/nemotron-3-ultra-550b-a55b",
+            "nvidia/nemotron-3-super-120b-a12b",
+            "nvidia/nemotron-3-nano-30b-a3b",
             "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+            "poolside/laguna-xs.2",
+            "poolside/laguna-m.1",
             "google/gemma-4-31b-it",
+            "mistral/leanstral-1-5",
+            "nvidia/nemotron-3.5-content-safety",
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "nvidia/muse-glimmer-30b",
+            "novita/ling-3.1-flash",
+            "novita/inclusionai/ling-3.0-tiny",
         }
         self.assertEqual(providers._REQUESTY_FREE_MODEL_IDS, expected)
         catalog = [
@@ -297,6 +306,94 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         ]
         free_ids = {x["id"] for x in providers._models_allowed_for_tier("requesty", catalog, "free")}
         self.assertEqual(free_ids, expected)
+        self.assertEqual(
+            {x["id"] for x in providers._models_allowed_for_tier("requesty", catalog, "all")},
+            {x["id"] for x in catalog},
+        )
+        self.assertEqual(
+            {x["id"] for x in providers._models_allowed_for_tier("requesty", catalog, "paid")},
+            {x["id"] for x in catalog},
+        )
+
+    def test_requesty_auto_is_model_pricing_not_an_account_billing_tier(self):
+        tier, detail = providers._resolve_profile_account_tier("requesty", "auto", "sk-requesty-key")
+        self.assertEqual(tier, "all")
+        self.assertIn("model-based", detail)
+        catalog = [
+            catalog_item(REQUESTY_FREE_MODEL, "free", "0", "0"),
+            catalog_item("anthropic/claude-opus-4.7", "paid", "0.00001", "0.00005"),
+            catalog_item("provider/model-without-pricing", "unknown"),
+        ]
+        allowed = providers._models_allowed_for_tier("requesty", catalog, tier)
+        self.assertEqual([item["id"] for item in allowed], [item["id"] for item in catalog])
+
+    def test_requesty_catalog_uses_authenticated_key_scoped_models_and_live_prices(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {"object": "list", "data": [
+            {"api": "chat", "id": REQUESTY_FREE_MODEL, "name": "Nemotron Lightning",
+             "input_price": 0, "output_price": 0, "pricing": [{"input_price": 0, "output_price": 0}]},
+            {"api": "chat", "id": "anthropic/claude-opus-4.7", "input_price": 0.00001,
+             "output_price": 0.00005, "pricing": [{"input_price": 0.00001, "output_price": 0.00005}]},
+            {"api": "chat", "id": "provider/approved-model-no-pricing"},
+            {"api": "embedding", "id": "openai/text-embedding-3-small",
+             "input_price": 0.0000001, "output_price": 0},
+        ]}
+        with patch.object(providers.requests, "get", return_value=response) as get:
+            catalog = providers.discover_requesty_model_catalog("sk-requesty-key")
+        get.assert_called_once_with(
+            "https://router.requesty.ai/v1/models",
+            headers={
+                "Authorization": "Bearer sk-requesty-key",
+                "Accept": "application/json",
+            },
+            timeout=(5, 20),
+        )
+        self.assertEqual(
+            [(item["id"], item["tier_class"]) for item in catalog],
+            [
+                (REQUESTY_FREE_MODEL, "free"),
+                ("anthropic/claude-opus-4.7", "paid"),
+                ("provider/approved-model-no-pricing", "unknown"),
+            ],
+        )
+
+    def test_requesty_invalid_key_is_rejected_by_authenticated_model_list(self):
+        response = Mock(status_code=403)
+        with patch.object(providers.requests, "get", return_value=response):
+            with self.assertRaisesRegex(ValueError, "Requesty menolak API key"):
+                providers.discover_requesty_model_catalog("sk-requesty-invalid")
+
+    def test_requesty_key_verification_does_not_send_a_billable_chat_completion(self):
+        catalog = [
+            catalog_item(REQUESTY_FREE_MODEL, "free", "0", "0"),
+            catalog_item("anthropic/claude-opus-4.7", "paid", "0.00001", "0.00005"),
+        ]
+        with patch.object(providers.requests, "post") as post:
+            self.assertEqual(
+                providers.verify_requesty_api_key("sk-requesty-key", catalog, "anthropic/claude-opus-4.7"),
+                "anthropic/claude-opus-4.7",
+            )
+        post.assert_not_called()
+
+    def test_requesty_auto_connect_activates_free_model_and_keeps_full_key_scoped_catalog(self):
+        catalog = [
+            catalog_item("anthropic/claude-opus-4.7", "paid", "0.00001", "0.00005"),
+            catalog_item(REQUESTY_FREE_MODEL, "free", "0", "0"),
+            catalog_item("provider/approved-model-no-pricing", "unknown"),
+        ]
+        with patch.object(providers, "detect_custom_provider", return_value=(
+            "requesty", "Requesty", "https://router.requesty.ai/v1"
+        )), patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(providers, "verify_requesty_api_key", return_value=REQUESTY_FREE_MODEL) as verify, \
+             patch.object(providers, "simpan_konfig"):
+            result = providers.auto_configure_custom_provider(
+                "sk-requesty-key", provider_hint="requesty", account_tier="auto"
+            )
+        self.assertEqual(result["provider"], "requesty")
+        self.assertEqual(result["resolved_tier"], "all")
+        self.assertEqual(result["model"], REQUESTY_FREE_MODEL)
+        self.assertEqual(set(result["models"]), {item["id"] for item in catalog})
+        verify.assert_called_once_with("sk-requesty-key", catalog, model=REQUESTY_FREE_MODEL)
 
     def test_groq_free_plan_catalogue_is_separate_from_developer_billing_tier(self):
         free_models = [
@@ -532,7 +629,7 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             "https://router.requesty.ai/v1", "sk-requesty-key", REQUESTY_FREE_MODEL, messages, []
         )
         self.assertEqual(profile["verification_status"], "valid")
-        self.assertEqual(profile["resolved_tier"], "free")
+        self.assertEqual(profile["resolved_tier"], "all")
 
     def test_direct_profile_chat_verifies_saved_key_before_sending(self):
         catalog = [catalog_item(REQUESTY_FREE_MODEL, "free")]
