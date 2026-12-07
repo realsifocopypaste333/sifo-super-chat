@@ -30,12 +30,15 @@ SIFO is a Python/Django application with a React/Vite/PlayCanvas frontend and a 
 - Installer and system lifecycle: install.sh, uninstaller.sh and sifo-*.sh scripts.
 - Existing tests: brain_app/test_*.py and tests/.
 
-The Node launcher resolves the repository root from its own file path and spawns Gunicorn with that root as the current working directory. The OpenCode skill reader searches project ancestors from its process working directory, so project-local skills belong under .opencode/skills/<skill-id>/SKILL.md at the repository root. Do not relocate them into frontend/, brain_app/, vaults/, or the runtime user-data directories.
+The Node launcher resolves the repository root from its own file path and spawns Gunicorn with that root as the current working directory. The SIFO skill reader searches project ancestors from its process working directory. Put cross-agent repository skills under .agents/skills/<skill-id>/SKILL.md (Codex-compatible) and SIFO/OpenCode-specific project skills under .opencode/skills/<skill-id>/SKILL.md. Both roots are discovered by brain_app/opencode_skills.py. Do not relocate project skills into frontend/, brain_app/, vaults/, or runtime user-data directories.
 
 ## 2. Shared OpenCode skill contract
 
 The current shared skill flow is already implemented:
 
+- Cross-agent skills in .agents/skills use the portable Agent Skills SKILL.md format.
+- SIFO/OpenCode-specific skills in .opencode/skills remain supported.
+- Both roots are loaded by the same read-only discovery, permission and resource reader.
 - Standard chat: brain_app/services.py::proses_chat_ai adds the skill catalogue and resolves skill tool calls.
 - AI Collaborator: brain_app/debat.py adds the same catalogue and resolves per-agent skill tool calls.
 - Discovery, frontmatter parsing, permission handling, safe resource paths and read-only loading are in brain_app/opencode_skills.py.

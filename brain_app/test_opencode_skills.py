@@ -18,7 +18,9 @@ class OpenCodeSkillDiscoveryTests(SimpleTestCase):
         self.base = Path(self.temp.name)
         self.global_root = self.base / "home" / ".config" / "opencode" / "skills"
         self.project_root = self.base / "project" / ".opencode" / "skills"
+        self.agents_root = self.base / "project" / ".agents" / "skills"
         self.global_root.mkdir(parents=True)
+        self.agents_root.mkdir(parents=True)
         self.project_root.mkdir(parents=True)
         self.roots_patch = patch.object(
             opencode_skills,
@@ -26,6 +28,7 @@ class OpenCodeSkillDiscoveryTests(SimpleTestCase):
             return_value=(
                 [
                     (self.global_root, "Global OpenCode skills"),
+                    (self.agents_root, "Project .agents/skills"),
                     (self.project_root, "Project .opencode/skills"),
                 ],
                 [],
@@ -49,6 +52,30 @@ class OpenCodeSkillDiscoveryTests(SimpleTestCase):
             encoding="utf-8",
         )
         return folder
+
+    def test_source_roots_include_project_agents_skills(self):
+        project = self.base / "project-root"
+        home = self.base / "separate-home"
+        project.mkdir()
+        home.mkdir()
+        self.roots_patch.stop()
+        try:
+            with patch.object(opencode_skills, "_home_dir", return_value=home), patch.object(
+                opencode_skills, "_project_ancestors", return_value=[project]
+            ):
+                roots, catalogs, configs = opencode_skills._source_roots([])
+        finally:
+            self.roots_patch.start()
+        self.assertIn(
+            (project / ".agents" / "skills").resolve(),
+            [root for root, _source in roots],
+        )
+        self.assertEqual(catalogs, [])
+
+    def test_loads_cross_agent_skill_from_agents_root(self):
+        self.add_skill(self.agents_root, "codex-hermes-compatible", name="Cross Agent Skill")
+        skills = opencode_skills.daftar_opencode_skills(include_hidden=False)
+        self.assertIn("codex-hermes-compatible", {item["id"] for item in skills})
 
     def test_discovers_native_opencode_and_flat_markdown_skill_files(self):
         self.add_skill(self.global_root, "global-review", name="Global Review")
