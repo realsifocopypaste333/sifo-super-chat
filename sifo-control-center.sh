@@ -46,9 +46,17 @@ stop_all_services() {
   fi
 
   if [ -x "$manager" ]; then
-    "$manager" stop || result=1
+    if [ "$result" -eq 0 ]; then
+      SIFO_SYSTEMD_ALREADY_STOPPED=1 "$manager" stop || result=1
+    else
+      "$manager" stop || result=1
+    fi
   elif [ -x "$SCRIPT_DIR/sifo-ecosystem.sh" ]; then
-    bash "$SCRIPT_DIR/sifo-ecosystem.sh" stop || result=1
+    if [ "$result" -eq 0 ]; then
+      SIFO_SYSTEMD_ALREADY_STOPPED=1 bash "$SCRIPT_DIR/sifo-ecosystem.sh" stop || result=1
+    else
+      bash "$SCRIPT_DIR/sifo-ecosystem.sh" stop || result=1
+    fi
   else
     printf '[ERROR] Manager ekosistem tidak ditemukan; proses WebUI/OpenCode tidak dapat diverifikasi.\\n' >&2
     result=1
