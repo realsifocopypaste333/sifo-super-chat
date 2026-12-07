@@ -145,11 +145,6 @@ if $SUDO test -f "$SUDOERS_FILE"; then
   fi
 fi
 
-HERMES_CLI_PRESENT_BEFORE=0
-if run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-  HERMES_CLI_PRESENT_BEFORE=1
-fi
-
 # Stop every known SIFO/companion systemd unit after profile selection.
 # Ollama is stopped here too, then restarted by the normal runtime setup below.
 RUN_UID="$(id -u "$RUN_USER")"
@@ -165,6 +160,10 @@ run_user_systemctl() {
 # Keep any existing archives untouched; only remove SIFO-owned timer units.
 APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
 APP_HOME="${APP_HOME:-$HOME}"
+HERMES_CLI_PRESENT_BEFORE=0
+if run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+  HERMES_CLI_PRESENT_BEFORE=1
+fi
 SIFO_PROFILE_FILE="$APP_HOME/.config/sifo/install-profile"
 run_as_app_user mkdir -p "$(dirname "$SIFO_PROFILE_FILE")"
 if [ "$INSTALL_SELECTION_MODE" = "core" ]; then
