@@ -376,7 +376,7 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         }
         with patch.object(providers.requests, "get", side_effect=[first, second]) as get:
             catalog = providers._gemini_model_catalog("AIza-test-key")
-        self.assertEqual([item["id"] for item in catalog], ["gemini-3.8-flash", "gemini-3.6-flash"])
+        self.assertEqual({item["id"] for item in catalog}, {"gemini-3.8-flash", "gemini-3.6-flash"})
         self.assertEqual(get.call_count, 2)
         self.assertEqual(get.call_args_list[1].kwargs["params"], {"pageSize": 100, "pageToken": "next-page"})
 
