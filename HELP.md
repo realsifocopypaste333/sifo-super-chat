@@ -166,7 +166,13 @@ bash sifo-ctl.sh open
 
 - `stop` stops SIFO-launched processes and does not stop a system-managed Ollama service.
 - `stop-all` stops the explicit SIFO/Ollama/Hermes system-unit allowlist and detected user LiteLLM/Hermes units. It does not uninstall external software or delete models/configuration.
-- During installation, after language selection and before installation steps, SIFO stops the related systemd units it knows about. Required units are started again by the installer as appropriate.
+- During installation, after language selection, choose one of five profiles before the installer changes services or system configuration:
+  1. **Install ulang semua:** update/reinstall SIFO and all supported companion integrations, including Hermes Agent/Gateway, native and modified Hermes WebUI, OpenCode and LAN Bridge; user data is retained.
+  2. **Hanya SIFO Super Chat:** install/update SIFO core and its required dependencies. Recognized Hermes services and WebUI/Bridge integrations are removed; the official Hermes uninstaller is used without deleting `~/.hermes` data. Only a verified SIFO-managed OpenCode Web process/user-local CLI is removed; OpenCode data and package-managed/global binaries are preserved.
+  3. **Manual satu per satu:** ask before each optional component; only approved components are installed/updated.
+  4. **Sudah ada semua (skip):** keep installed companions without reinstalling them and install missing companions; update SIFO core.
+  5. **Batal:** exit before stopping services or changing the system.
+- During a non-cancelled install, related SIFO/companion systemd units are checked and stopped as required by the selected profile; services required by the selected profile are started again by the installer. User-scope checks require the installing desktop user's systemd bus.
 
 ### Safe uninstall
 
@@ -213,8 +219,9 @@ Open **Preferences** from the gear icon, then open **ADVANCED UI / Customizer**.
 - Navigation module visibility and ordering controls.
 - 3D scene, particle density, glow and perspective grid settings.
 - Glass transparency, scanline intensity and animation/reduced-motion preferences.
-- Workspace font size.
-- Karaoke/TTS font family, font size, weight, panel height, text color and alignment.
+- **Global workspace typography:** choose the body/workspace font from the 100-family font catalog or system fonts; choose separate heading and code/terminal monospace fonts; adjust body and heading weight, normal/italic style, workspace and code size, line height, letter spacing and paragraph spacing; preview changes live.
+- **Karaoke/TTS typography:** configure its font family, size, weight, line height, letter spacing, panel height, text color and alignment independently from the workspace.
+- Fonts not already cached by the frontend build fall back to available system fonts when the machine is offline. The font catalog lists families; it does not mean every WOFF2 file is guaranteed to be present on a fresh offline build.
 
 Use **Apply Changes** to apply the selected appearance. **Reset Defaults** returns appearance controls to their default values. Preferences are stored in the current browser profile; they are not shared across browsers or synchronized to the Django account.
 
@@ -320,7 +327,7 @@ TTS mengubah teks menjadi suara; STT mengubah ucapan menjadi teks. Piper merupak
 
 Buka Preferences melalui ikon gear, lalu ADVANCED UI / Customizer. Pengaturan dapat mencakup tema gelap/terang, palet warna, kepadatan layout, lebar sidebar, visibilitas modul, efek 3D/partikel, glow, transparansi, scanline, gerakan, dan tipografi.
 
-Pengaturan tipografi mencakup ukuran font workspace serta keluarga font, ukuran, ketebalan, tinggi panel, warna, dan perataan teks karaoke/TTS sesuai kontrol yang tersedia. Gunakan Apply Changes untuk menerapkan dan Reset Defaults untuk mengembalikan nilai awal. Preferensi disimpan pada profil browser saat ini, bukan disinkronkan ke semua perangkat.
+Pengaturan tipografi global mencakup pemilihan keluarga font workspace/body dari katalog 100 keluarga atau font sistem, font judul terpisah, dan font monospace untuk kode/terminal. Ukuran teks, ukuran kode, ketebalan teks dan judul, gaya normal/miring, tinggi baris, jarak huruf, serta jarak paragraf dapat diatur dengan pratinjau langsung. Karaoke/TTS memiliki pengaturan tipografi tersendiri: keluarga font, ukuran, ketebalan, tinggi baris, jarak huruf, tinggi panel, warna, dan perataan. Font WOFF2 yang belum tersimpan dari proses build akan memakai fallback font sistem saat offline. Gunakan Apply Changes untuk menerapkan dan Reset Defaults untuk mengembalikan nilai awal. Preferensi disimpan pada profil browser saat ini, bukan disinkronkan ke semua perangkat.
 
 Aktifkan reduced motion atau kurangi efek visual jika animasi mengganggu atau perangkat memiliki keterbatasan performa. Ketersediaan kontrol dapat berbeda menurut versi workspace.
 
@@ -362,6 +369,10 @@ bash sifo-ctl.sh open
 ```
 
 Menu desktop Linux menyediakan super-sifo-chat untuk membuka dashboard dan super-sifo-chat-stop untuk menghentikan unit yang masuk daftar izin. Keduanya dapat dihapus tanpa menghapus data menggunakan bash sifo-desktop.sh --remove.
+
+Setelah memilih bahasa, installer menampilkan lima profil: (1) Install ulang semua komponen SIFO dan pendamping; (2) hanya SIFO Super Chat, dengan integrasi Hermes/OpenCode yang dikenali dibersihkan secara terbatas; (3) instalasi manual satu per satu sesuai persetujuan; (4) pertahankan komponen existing dan pasang yang belum ada sambil memperbarui SIFO; atau (5) batal tanpa perubahan sistem. Profil SIFO-only mempertahankan data `~/.hermes`, data OpenCode, dan binary global/package-managed yang tidak terbukti dikelola SIFO. Profil Batal keluar sebelum service dihentikan.
+
+Perintah `stop-all` memeriksa daftar unit systemd yang diizinkan pada system scope dan user scope. Jalankan dari sesi desktop pengguna agar user manager dapat diperiksa. Jika user systemd bus tidak tersedia, perintah melaporkan pemeriksaan tidak lengkap, bukan mengklaim semua unit sudah dihentikan.
 
 Uninstall default mempertahankan folder proyek dan data. Mode --purge membuat serta memverifikasi arsip backup di luar folder proyek sebelum menghapus folder proyek. Periksa isi dan kemampuan pemulihan arsip sebelum menggunakan opsi purge. Layanan atau perangkat lunak pihak ketiga yang tidak terbukti dimiliki SIFO tidak dihapus.
 
