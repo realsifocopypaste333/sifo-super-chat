@@ -93,6 +93,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('SIFO-only profile aktif', ecosystem)
         self.assertIn('cmd_webui_restart()', ecosystem)
         self.assertIn('bridge_fix()', ecosystem)
+        self.assertIn('SIFO_AUTO_SKIP_EXISTING', ecosystem)
+        self.assertIn('service pendamping existing dibiarkan persis seperti sebelum installer', ecosystem)
         self.assertIn('INSTALL_LAN_BRIDGE=0', source)
         self.assertIn('Pasang/aktifkan LAN Bridge?', source)
         self.assertIn('INSTALL_LAN_BRIDGE=1', source)
