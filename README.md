@@ -223,6 +223,15 @@ sudo bash install.sh
 
 This branch is under active development; complete the release checklist before production use. The installer targets Debian/Ubuntu with APT, checks prerequisites, optionally installs Ollama and voice assets, preserves an existing .env and virtualenv, configures the LAN allowlist, creates SIFO systemd units, runs migrations and checks the web endpoint. It does not kill unknown processes bound to port 7779. Run sudo bash install.sh --help for options.
 
+After language selection, `install.sh` offers four profiles:
+
+1. **Install ulang semua** — runs the complete SIFO + companion-app flow (Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode and LAN Bridge) using the installer's existing per-component rules.
+2. **Hanya SIFO Super Chat** — installs SIFO core plus Ollama/LiteLLM, skips all Hermes/OpenCode/WebUI/Bridge installation and startup, and disables/removes only companion service integrations that can be positively identified. Personal Hermes configuration, credentials, model data and unrelated global binaries are preserved.
+3. **Install manual satu per satu** — keeps the existing opt-in prompts for each optional companion component.
+4. **Batal** — exits before stopping services or changing system configuration.
+
+The SIFO-only profile deliberately does not claim to uninstall globally installed Hermes/OpenCode CLI binaries when their ownership cannot be proven. It removes recognized SIFO service integrations and stops only the OpenCode Web process recorded by SIFO.
+
 Then open: **http://127.0.0.1:7779**
 
 Useful service commands:
