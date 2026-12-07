@@ -672,9 +672,9 @@
 
 /* User-selectable workspace typography (settings are applied through CSS variables). */
 .app-shell{font-family:var(--sifo-font-family,'Space Grotesk',Inter,system-ui,sans-serif);font-size:var(--font-size,14px);font-weight:var(--sifo-font-weight,500);font-style:var(--sifo-font-style,normal);line-height:var(--sifo-line-height,1.45);letter-spacing:var(--sifo-letter-spacing,0)}
-.app-shell :is(button,input,textarea,select,label,p,li,td,th,small,strong,b,em){font-family:var(--sifo-font-family,'Space Grotesk',Inter,system-ui,sans-serif)}
-.app-shell :is(h1,h2,h3,h4,h5,h6,.workspace-heading h1){font-family:var(--sifo-heading-font,'Rajdhani','Arial Narrow',sans-serif);font-weight:var(--sifo-heading-weight,700)}
-.app-shell :is(code,pre,kbd,samp,.mono){font-family:var(--sifo-mono-font,'JetBrains Mono','Fira Code',monospace);font-size:calc(var(--sifo-code-font-size,13)*1px)}
+.app-shell :not(svg):not(path){font-family:var(--sifo-font-family,'Space Grotesk',Inter,system-ui,sans-serif)!important}
+.app-shell :is(h1,h2,h3,h4,h5,h6,.workspace-heading h1){font-family:var(--sifo-heading-font,'Rajdhani','Arial Narrow',sans-serif)!important;font-weight:var(--sifo-heading-weight,700)!important}
+.app-shell :is(code,pre,kbd,samp,.mono){font-family:var(--sifo-mono-font,'JetBrains Mono','Fira Code',monospace)!important;font-size:calc(var(--sifo-code-font-size,13)*1px)!important}
 .font-preview{margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px;background:rgba(4,12,25,.72);color:var(--text);overflow-wrap:anywhere}
 .font-preview b{display:block;margin-bottom:8px;font-size:1.2em}
 .font-preview p{margin:0 0 10px;white-space:normal}
