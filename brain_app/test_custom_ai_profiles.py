@@ -156,7 +156,8 @@ class CustomAIProfileManagerTests(SimpleTestCase):
     def test_google_403_blocks_profile_catalog_even_when_listmodels_shows_the_model(self):
         model = "gemini-3.8-flash"
         catalog = [catalog_item(model, "free")]
-        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(providers, "_probe_gemini_model_access", return_value=True):
             created = providers.tambah_custom_profile(
                 "Gemini Free Project", "https://generativelanguage.googleapis.com/v1beta/openai",
                 "AIza-free-project-key", model, account_tier="free",
