@@ -29,7 +29,8 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 - [ ] No tests are skipped unexpectedly.
 - [ ] Provider tests cover valid/invalid URLs, secret persistence, key non-disclosure, missing keys, error status and OpenAI-compatible request format.
 - [ ] Django tests cover login, anonymous access, staff-only routes, CSRF, malformed JSON and size limits.
-- [ ] UI JavaScript syntax check passes after Django template substitution.
+- [ ] UI JavaScript syntax check passes after Django template substitution (`python tests/check_ui_js.py`).
+- [ ] Shell syntax checks cover `install.sh`, `uninstaller.sh`, `uninstall.sh`, `sifo-ctl.sh`, `sifo-desktop.sh`, `sifo-control-center.sh`, `sifo-ecosystem.sh`, and `sifo-system-stop.sh`.
 - [ ] UI API route references resolve to registered views.
 
 ## 3. Browser UI/UX
@@ -39,6 +40,8 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 - [ ] Desktop expanded/collapsed sidebar and mobile drawer.
 - [ ] Dark/light, all accent colors, density, reduced motion and reset preferences.
 - [ ] Customizer keyboard focus, Escape close, focus return and screen-reader labels.
+- [ ] Workspace typography: body, heading and monospace font selectors; 100-family catalog; size/weight/style/line-height/letter-spacing/paragraph-spacing; live preview and reset behavior.
+- [ ] Karaoke/TTS typography remains independently configurable from workspace typography; verify system-font fallback when cached WOFF2 assets are unavailable offline.
 - [ ] Chat send, Shift+Enter, file attachment, errors and model switching.
 - [ ] Debate participant validation, live progress, transcript and history.
 - [ ] File upload, preview, download and rejected oversized file.
@@ -67,6 +70,9 @@ Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Py
 
 - [ ] Fresh install and upgrade path.
 - [ ] Installer --help without TTY; --skip-voice and --skip-ollama-install behavior.
+- [ ] Exercise all five installer profiles: reinstall all, SIFO-only cleanup, manual optional selection, skip existing/install missing, and cancel before any service/system changes.
+- [ ] Verify manual mode leaves unselected companion services untouched and SIFO-only mode preserves `~/.hermes`, OpenCode data, and unverified/global installations.
+- [ ] Verify Stop All and desktop shortcut across system/user systemd scopes; absent units are reported as missing and an unavailable known user bus is reported as incomplete rather than success.
 - [ ] Existing .env backup and virtualenv preservation; existing service-unit backup.
 - [ ] Port 7779 occupied by an unrelated process: installer must not kill it.
 - [ ] Uninstaller default and --yes preserve project data; --purge creates a complete protected backup first.
