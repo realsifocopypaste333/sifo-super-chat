@@ -474,7 +474,7 @@ function translateDynamicText(value,language){
  if(language==="en"){
   if(value.startsWith("TTS: ")){
    translated=translated
-    .replace(/(\\d+\\/\\d+) model siap/g,"$1 models ready")
+    .replace(/(\d+\/\d+) model siap/g,"$1 models ready")
     .replace(/model belum tersedia/gi,"model unavailable")
     .replace(/model belum terpasang/gi,"model not installed")
     .replace(/Model tersedia/g,"Model available")
@@ -482,15 +482,15 @@ function translateDynamicText(value,language){
     .replace(/Bawaan/g,"Built-in")
     .replace(/\\bsiap\\b/gi,"ready");
   }
-  if(/^\\d+ respons · \\d+ gugur$/.test(translated)){
-   translated=translated.replace(/(\\d+) respons · (\\d+) gugur/,"$1 responses · $2 eliminated");
+  if(/^\d+ respons · \d+ gugur$/.test(translated)){
+   translated=translated.replace(/(\d+) respons · (\d+) gugur/,"$1 responses · $2 eliminated");
   }
   if(translated.includes(" · Putaran ")&&translated.includes(" ronde · Buka")){
-   translated=translated.replace(/ · Putaran (\\d+) ronde · Buka$/," · Round $1 rounds · Open");
+   translated=translated.replace(/ · Putaran (\d+) ronde · Buka$/," · Round $1 rounds · Open");
   }
   if(translated.includes(" · Putaran ")&&translated.includes(" temuan tersimpan")){
-   translated=translated.replace(/ · Putaran (\\d+) · /," · Round $1 · ")
-    .replace(/(\\d+) temuan tersimpan/,"$1 findings saved");
+   translated=translated.replace(/ · Putaran (\d+) · /," · Round $1 · ")
+    .replace(/(\d+) temuan tersimpan/,"$1 findings saved");
   }
   const suffixes=[
    [" · BERJALAN"," · RUNNING"],[" · DIJEDA"," · PAUSED"],
@@ -502,22 +502,22 @@ function translateDynamicText(value,language){
  }else{
   if(value.startsWith("TTS: ")){
    translated=translated
-    .replace(/(\\d+\\/\\d+) models ready/g,"$1 model siap")
+    .replace(/(\d+\/\d+) models ready/g,"$1 model siap")
     .replace(/model unavailable/gi,"model belum tersedia")
     .replace(/model not installed/gi,"model belum terpasang")
     .replace(/Model available/g,"Model tersedia")
     .replace(/Built-in/g,"Bawaan")
     .replace(/\\bready\\b/gi,"siap");
   }
-  if(/^\\d+ responses · \\d+ eliminated$/.test(translated)){
-   translated=translated.replace(/(\\d+) responses · (\\d+) eliminated/,"$1 respons · $2 gugur");
+  if(/^\d+ responses · \d+ eliminated$/.test(translated)){
+   translated=translated.replace(/(\d+) responses · (\d+) eliminated/,"$1 respons · $2 gugur");
   }
   if(translated.includes(" · Round ")&&translated.includes(" rounds · Open")){
-   translated=translated.replace(/ · Round (\\d+) rounds · Open$/," · Putaran $1 ronde · Buka");
+   translated=translated.replace(/ · Round (\d+) rounds · Open$/," · Putaran $1 ronde · Buka");
   }
   if(translated.includes(" · Round ")&&translated.includes(" findings saved")){
-   translated=translated.replace(/ · Round (\\d+) · /," · Putaran $1 · ")
-    .replace(/(\\d+) findings saved/,"$1 temuan tersimpan");
+   translated=translated.replace(/ · Round (\d+) · /," · Putaran $1 · ")
+    .replace(/(\d+) findings saved/,"$1 temuan tersimpan");
   }
   const suffixes=[
    [" · RUNNING"," · BERJALAN"],[" · PAUSED"," · DIJEDA"],

@@ -221,6 +221,10 @@ for item in ("Kompresi berhasil", "Compression completed", "Transkripsi selesai.
         raise SystemExit("English dynamic status localization missing: " + item)
 if "toLocaleString(locale)" not in js:
     raise SystemExit("Token usage numbers must follow the active UI language locale")
+if r"(\d+\/\d+) model siap" not in main_js:
+    raise SystemExit("Voice status ratio translation regex must match numeric ratios")
+if r"(\\d+\\/\\d+)" in main_js:
+    raise SystemExit("Voice status ratio translation regex contains doubled escapes")
     if item not in main_js and item not in js:
         raise SystemExit("English runtime UI localization missing: " + item)
 
