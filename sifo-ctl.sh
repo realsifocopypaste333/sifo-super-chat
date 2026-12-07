@@ -299,19 +299,66 @@ hentikan_unit() {
   fi
 }
 
+stop_tracked_process() {
+  local key="$1" label="$2" pid_file="$RUN/$1.pid" flag_file="$RUN/$1.kita" pid command_line=""
+  if [[ ! -f "$pid_file" || ! -f "$flag_file" ]]; then
+    ok "$(m id "$label: tidak ada PID manual terkelola" && m en "$label: no tracked manual PID")"
+    return 0
+  fi
+  pid="$(cat "$pid_file" 2>/dev/null || true)"
+  if [[ ! "$pid" =~ ^[0-9]+$ ]] || ! kill -0 "$pid" 2>/dev/null; then
+    ok "$(m id "$label: PID sudah tidak berjalan" && m en "$label: PID is no longer running")"
+    rm -f "$pid_file" "$flag_file"
+    return 0
+  fi
+  command_line="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+  case "$key" in
+    web) [[ "$command_line" == *"$DIR/frontend/server.mjs"* ]] ;;
+    litellm) [[ "$command_line" == *"$DIR/venv/bin/litellm"* || "$command_line" == *"$DIR/deploy/litellm_config.yaml"* ]] ;;
+    ollama) [[ "$command_line" == *"ollama serve"* ]] ;;
+    *) return 64 ;;
+  esac || {
+    gal "$(m id "$label: PID tidak cocok dengan command SIFO; proses tidak disentuh." && m en "$label: PID does not match the SIFO command; process left untouched.")"
+    rm -f "$pid_file" "$flag_file"
+    return 1
+  }
+  kill "$pid" 2>/dev/null || true
+  local n=0
+  while kill -0 "$pid" 2>/dev/null && [[ "$n" -lt 30 ]]; do sleep 0.2; n=$((n+1)); done
+  if kill -0 "$pid" 2>/dev/null; then
+    command_line="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+    case "$key" in
+      web) [[ "$command_line" == *"$DIR/frontend/server.mjs"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
+      litellm) [[ "$command_line" == *"$DIR/venv/bin/litellm"* || "$command_line" == *"$DIR/deploy/litellm_config.yaml"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
+      ollama) [[ "$command_line" == *"ollama serve"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
+    esac
+  fi
+  rm -f "$pid_file" "$flag_file"
+  ok "$(m id "$label: proses manual terkelola dihentikan (PID $pid)." && m en "$label: tracked manual process stopped (PID $pid).")"
+}
+
 cmd_stop() {
   banner
-  info "$(m id "Menghentikan layanan SIFO (yang diluncurkan SIFO saja)..." && m en "Stopping SIFO services (only ones launched by SIFO)...")"
-  hentikan_unit sifo-super-chat.service "web" "web"
-  hentikan_unit sifo-litellm.service "litellm" "litellm"
-  if [ -f "$RUN/ollama.kita" ] && [ -f "$RUN/ollama.pid" ]; then
-    hentikan_unit ollama.service "ollama (diluncurkan SIFO / SIFO-launched)" "ollama"
+  if [[ "${SIFO_SYSTEMD_ALREADY_STOPPED:-0}" == "1" ]]; then
+    info "$(m id "Unit systemd sudah dihentikan helper; membersihkan PID manual SIFO yang terdaftar..." && m en "Systemd units were already stopped by the helper; cleaning tracked manual SIFO PIDs...")"
+    # Do not call systemctl again: the root helper has already checked system
+    # and user scopes. Only stop processes launched manually by this checkout.
+    stop_tracked_process web "SIFO Web"
+    stop_tracked_process litellm "LiteLLM"
+    stop_tracked_process ollama "Ollama"
   else
-    ok "$(m id "ollama: dibiarkan berjalan (bukan milik SIFO / systemd)" && m en "ollama: left running (not SIFO-owned / systemd)")"
+    info "$(m id "Menghentikan layanan SIFO (yang dikelola SIFO saja)..." && m en "Stopping SIFO-managed services only...")"
+    hentikan_unit sifo-super-chat.service "web" "web"
+    hentikan_unit sifo-litellm.service "litellm" "litellm"
+    if [ -f "$RUN/ollama.kita" ] && [ -f "$RUN/ollama.pid" ]; then
+      hentikan_unit ollama.service "ollama (diluncurkan SIFO / SIFO-launched)" "ollama"
+    else
+      ok "$(m id "ollama: dibiarkan berjalan (bukan milik SIFO / systemd)" && m en "ollama: left running (not SIFO-owned / systemd)")"
+    fi
+    rm -f "$RUN"/*.kita "$RUN"/*.pid 2>/dev/null || true
   fi
-  rm -f "$RUN"/*.kita "$RUN"/*.pid 2>/dev/null || true
   echo
-  ok "$(m id "Semua layanan SIFO sudah mati." && m en "All SIFO services stopped.")"
+  ok "$(m id "Semua proses manual SIFO yang tercatat sudah diproses." && m en "All tracked manual SIFO processes have been handled.")"
 }
 
 cmd_stop_deps() {
@@ -359,7 +406,11 @@ cmd_stop_all() {
   # including missing and already-inactive units. The ecosystem manager below
   # then stops non-systemd WebUI/OpenCode processes by their verified PID/state.
   # Also clean up any manually launched SIFO processes tracked by this checkout.
-  cmd_stop
+  if [ "$systemd_stopped" -eq 1 ]; then
+    SIFO_SYSTEMD_ALREADY_STOPPED=1 cmd_stop
+  else
+    cmd_stop
+  fi
   if [ "$result" -eq 0 ]; then
     ok "$(m id "Semua layanan systemd SIFO dan pendamping berhasil dihentikan." && m en "All SIFO and companion systemd services have been stopped.")"
   else
