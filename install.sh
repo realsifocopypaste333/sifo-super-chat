@@ -409,7 +409,7 @@ if command -v systemctl >/dev/null 2>&1; then
 
   printf '\n=== MENGHENTIKAN LAYANAN TERKAIT SIFO ===\n'
   # Stop every discovered unit in both scopes; unknown OS services are untouched.
-  fix_existing_hermes_bridge_unit
+  if [ "$INSTALL_SELECTION_MODE" != "core" ]; then fix_existing_hermes_bridge_unit; fi
   for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do stop_system_unit "$unit" || exit 1; done
   if [ -S "$USER_RUNTIME/bus" ]; then
     for unit in "${SYSTEMD_USER_UNITS[@]}"; do stop_user_unit "$unit" || exit 1; done
