@@ -1668,7 +1668,7 @@ else
 fi
 
 # Only the main SIFO workspace is opened after a successful install. Native
-# Hermes Webapp, modified Hermes WebUI and OpenCode Web are never auto-opened.
+# Native Hermes Webapp, modified Hermes WebUI and OpenCode Web are never auto-opened.
 open_primary_sifo_web_ui
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
