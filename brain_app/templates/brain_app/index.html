@@ -455,7 +455,10 @@ body{position:relative}
 @media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
 /* KARAOKE LIVE WINDOW — single elegant active text row */
 #page-chat .subtitle-panel{
- flex:0 0 auto!important;width:100%!important;
+ flex:0 0 auto!important;
+ width:min(150%, calc(100vw - 20px))!important;
+ max-width:calc(100vw - 20px)!important;
+ position:relative!important;left:50%!important;transform:translateX(-50%)!important;
  height:clamp(154px,20vh,208px)!important;
  min-height:150px!important;max-height:30vh!important;
  overflow:auto!important;overscroll-behavior:contain;
