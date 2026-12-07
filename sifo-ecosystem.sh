@@ -1025,9 +1025,9 @@ native_webui_prepare_local() {
   fi
 
   local gateway_status_before=""
-  gateway_status_before="$(run_as_user env HOME=\"$USER_HOME\" HERMES_HOME=\"$HERMES_HOME\" bash -lc 'hermes webapp --status' 2>&1 || true)"
+  gateway_status_before="$(run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --status' 2>&1 || true)"
   if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]] ||
-    ! printf "%s\\n" "$gateway_status_before" | grep -Fq "Serving at http://127.0.0.1:8000"; then
+    ! grep -Fq "Serving at http://127.0.0.1:8000" <<<"$gateway_status_before"; then
     if has_user_unit hermes-gateway.service; then
       user_systemctl restart hermes-gateway.service || {
         say "GAGAL: Hermes Gateway user service tidak bisa direstart untuk menerapkan mode lokal."
