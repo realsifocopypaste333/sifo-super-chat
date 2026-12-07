@@ -1250,6 +1250,8 @@ def _custom_provider_identity(base_url):
         return "custom", "Custom Endpoint"
     host = (parsed.hostname or "").lower().rstrip(".")
     path = (parsed.path or "").rstrip("/")
+    if host in {"router.requesty.ai", "router.eu.requesty.ai"} and path == "/v1":
+        return "requesty", "Requesty"
     for provider_id, (label, expected_host, expected_path) in _CUSTOM_PROVIDER_ENDPOINTS.items():
         if host == expected_host and path == expected_path:
             return provider_id, label
