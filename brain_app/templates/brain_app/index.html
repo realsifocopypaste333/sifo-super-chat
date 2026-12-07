@@ -1479,7 +1479,14 @@ $('custom-provider-auto-connect').onclick=async()=>{
  try{
   const d=await json('/api/provider/auto-configure/',{api_key:key,provider:$('custom-provider-auto-hint').value});
   $('custom-provider-auto-key').value='';
-  $('custom-provider-status').textContent='Berhasil terhubung: '+d.label+' · '+d.model+' · '+d.total+' model ditemukan. Model sudah langsung diaktifkan.';
+  const english=uiLanguage()==='en';
+  const tierNote=d.account_tier==='unknown'
+   ?(english?' · Gemini billing tier is not exposed by the API key; confirm Free/Paid in Google AI Studio.':' · Tier tagihan Gemini tidak dapat dibaca dari API key; pastikan Free/Paid di Google AI Studio.')
+   :'';
+  const priceNote=d.model_pricing?.price_class
+   ?(english?' · selected model pricing: '+d.model_pricing.price_class:' · kategori harga model: '+d.model_pricing.price_class)
+   :'';
+  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+(english?' Model activated.':' Model sudah diaktifkan.');
   await loadModels();await loadCustomProvider();
   const profileChoice='custom_profile_'+d.profile_id+'::'+d.model;
   const chatChoice=$('chat-custom-ai-select');if(chatChoice)chatChoice.value=profileChoice;
