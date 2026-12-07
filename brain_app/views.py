@@ -25,7 +25,7 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
-from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
+from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, set_custom_profile_tier, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
 from . import skills as skill_engine
 from . import media as media_engine
@@ -391,6 +391,7 @@ def api_provider_profiles(request):
             result = tambah_custom_profile(
                 data.get("label", ""), data.get("base_url", ""), data.get("api_key", ""),
                 data.get("model", ""), data.get("models") if isinstance(data.get("models"), list) else [],
+                account_tier=data.get("account_tier", "auto"),
             )
         elif action == "activate":
             result = aktifkan_custom_profile(
@@ -401,6 +402,10 @@ def api_provider_profiles(request):
             result = verifikasi_custom_profile(str(data.get("profile_id", "")))
         elif action == "verify_all":
             result = verifikasi_semua_custom_profiles()
+        elif action == "set_tier":
+            result = set_custom_profile_tier(
+                str(data.get("profile_id", "")), data.get("account_tier", "auto")
+            )
         elif action == "delete":
             result = hapus_custom_profile(str(data.get("profile_id", "")))
         else:
@@ -421,7 +426,10 @@ def api_provider_auto_configure(request):
     if data is None:
         return _bad("Body JSON tidak valid.")
     try:
-        result = auto_configure_custom_provider(data.get("api_key", ""), data.get("provider", ""))
+        result = auto_configure_custom_provider(
+            data.get("api_key", ""), data.get("provider", ""),
+            account_tier=data.get("account_tier", "auto"),
+        )
     except ValueError as exc:
         return _bad(str(exc))
     except RuntimeError as exc:
