@@ -849,6 +849,40 @@ native_webui_prepare_local() {
     return 1
   fi
 
+  # Repair only ~/.hermes and its two config files if an old root-run
+  # Hermes command left them root-owned. Never recursively chown all Hermes data.
+  if [[ -d "$HERMES_HOME" ]]; then
+    local owner
+    owner="$(stat -c '%U' "$HERMES_HOME" 2>/dev/null || true)"
+    if [[ "$owner" != "$USER_NAME" ]]; then
+      if (( EUID == 0 )); then
+        chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME" || return 1
+      elif command -v sudo >/dev/null 2>&1; then
+        sudo chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME" || return 1
+      else
+        say "GAGAL: $HERMES_HOME dimiliki $owner; jalankan sudo sifo-ecosystem native-webui-open."
+        return 1
+      fi
+    fi
+    for config_file in "$HERMES_HOME/config.yaml" "$HERMES_HOME/.env"; do
+      if [[ -f "$config_file" && ! -L "$config_file" ]]; then
+        owner="$(stat -c '%U' "$config_file" 2>/dev/null || true)"
+        if [[ "$owner" != "$USER_NAME" ]]; then
+          if (( EUID == 0 )); then
+            chown "$USER_NAME:$(id -gn "$USER_NAME")" "$config_file" || return 1
+          elif command -v sudo >/dev/null 2>&1; then
+            sudo chown "$USER_NAME:$(id -gn "$USER_NAME")" "$config_file" || return 1
+          else
+            say "GAGAL: $config_file bukan milik $USER_NAME; jalankan sudo sifo-ecosystem native-webui-open."
+            return 1
+          fi
+        fi
+      fi
+    done
+    run_as_user chmod 700 "$HERMES_HOME"
+    if run_as_user test -f "$HERMES_HOME/.env"; then run_as_user chmod 600 "$HERMES_HOME/.env"; fi
+  fi
+
   # 8000 is the private native Webapp, not the modified WebUI or the LAN Bridge.
   # Hermes requires a one-use local handoff; a fresh tab must be opened through
   # 'hermes webapp'. Binding loopback disables the remote sign-in gate.
@@ -906,7 +940,7 @@ cmd_native_webui_diagnose() {
 
   say "[HERMES CLI]"
   if user_has_command hermes; then
-    run_as_user bash -lc '
+    run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
       echo -n "Gateway: "
       timeout 6 hermes gateway status 2>&1 | tail -n 2
       echo -n "Legacy dashboard: "
