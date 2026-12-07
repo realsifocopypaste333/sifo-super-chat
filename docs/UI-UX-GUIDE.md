@@ -23,7 +23,7 @@ The UI Customizer stores preferences in browser `localStorage`. These settings a
 
 | Destination | Current behavior |
 |---|---|
-| Chat AI | Text/file request, current-page in-memory context, model selector, microphone dictation and karaoke playback |
+| Chat AI | Text/file requests, model selector, microphone dictation and karaoke playback; conversation sessions/messages persist per authenticated user in SQLite and appear in the history drawer |
 | Overview | Knowledge counters, selected provider and recent Git activity |
 | Mind Map | Concept list and relation count; not yet a spatial graph canvas |
 | Debat Multi-AI | Participant selection, round count, progress polling, transcript and history |
