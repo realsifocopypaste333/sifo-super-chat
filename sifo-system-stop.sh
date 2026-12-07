@@ -34,6 +34,8 @@ USER_UNITS=(
   litellm.service
   hermes-gateway.service
   hermes-webui.service
+  sifo-backup.timer
+  sifo-backup.service
 )
 
 TARGET_USER="${SUDO_USER:-}"
@@ -54,7 +56,7 @@ if [[ "$CORE_PROFILE" -eq 1 ]]; then
   # SIFO-only no longer owns Hermes/OpenCode/WebUI/Bridge. Keep same-named
   # services from unrelated installations out of this profile's Stop All.
   SYSTEM_UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service ollama.service)
-  USER_UNITS=(litellm.service)
+  USER_UNITS=(litellm.service sifo-backup.timer sifo-backup.service)
 fi
 
 userctl() {
