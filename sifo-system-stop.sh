@@ -14,6 +14,16 @@ command -v systemctl >/dev/null 2>&1 || { echo "systemctl not found" >&2; exit 6
 # Let the HTTP response leave Gunicorn before stopping its own unit.
 sleep 2
 UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service hermes-gateway.service hermes-webui.service hermes-lan-bridge.service ollama.service)
+# The helper may be invoked through sudo by the desktop user. In the SIFO-only
+# profile, do not stop same-named Hermes units belonging to another installation.
+PROFILE_USER="${SUDO_USER:-}"
+if [[ -n "$PROFILE_USER" && "$PROFILE_USER" != "root" ]]; then
+  PROFILE_HOME="$(getent passwd "$PROFILE_USER" | cut -d: -f6)"
+  if [[ -n "$PROFILE_HOME" && -r "$PROFILE_HOME/.config/sifo/install-profile" ]] \
+    && grep -qx 'core' "$PROFILE_HOME/.config/sifo/install-profile"; then
+    UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service ollama.service)
+  fi
+fi
 log() { if command -v logger >/dev/null 2>&1; then logger -t sifo-system-stop -- "$*"; fi; printf '%s\n' "$*"; }
 
 # Request all stops without serially waiting on a possibly wedged LiteLLM.
