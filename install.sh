@@ -1383,7 +1383,7 @@ PY
 }
 
 # Hermes settings are only touched when a profile includes Hermes components.
-if [ "$INSTALL_SELECTION_MODE" != "core" ]; then
+if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
   ensure_hermes_native_webapp_local
   ensure_hermes_dashboard_session_secret
 else
@@ -1456,33 +1456,33 @@ if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem
   fi
 fi
 # Reconfigure native Webapp only when Hermes was selected.
-if [ "$INSTALL_SELECTION_MODE" != "core" ]; then ensure_hermes_native_webapp_local; fi
+if [ "$INSTALL_SELECTION_MODE" = "all" ]; then ensure_hermes_native_webapp_local; fi
 
 # Ensure the modified Hermes WebUI is live after installation, even when it
 # was previously stopped. This is a one-time start only: no enable/autostart
 # operation is performed on hermes-webui.service.
-if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 0 ] && [ -x /usr/local/bin/sifo-ecosystem ]; then
+if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 0 ] && [ -x /usr/local/bin/sifo-ecosystem ]; then
   /usr/local/bin/sifo-ecosystem webui-restart || warning "SIFO WebUI modifan belum siap sepenuhnya; lihat diagnosis sifo-ecosystem webui-diagnose." "Modified SIFO WebUI is not fully ready; run sifo-ecosystem webui-diagnose."
 fi
 
 # Restore Hermes WebUI only when a systemd-managed instance was active before
 # installation. Start (do not enable) that exact unit directly: never fall back
 # to ctl.sh while a systemd instance or another listener owns port 8787.
-if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM" -eq 1 ]; then
+if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM" -eq 1 ]; then
   if $SUDO systemctl cat hermes-webui.service >/dev/null 2>&1; then
     info "Memulihkan SIFO WebUI modifan melalui systemd system (tanpa mengaktifkan autostart)." "Restoring the modified SIFO WebUI through systemd system (without enabling boot autostart)."
     if ! $SUDO systemctl start hermes-webui.service; then
       warning "Service SIFO WebUI modifan (system) gagal dipulihkan." "Modified SIFO WebUI system service could not be restored."
     fi
   fi
-elif [ "$INSTALL_SELECTION_MODE" != "core" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER" -eq 1 ]; then
+elif [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER" -eq 1 ]; then
   if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat hermes-webui.service >/dev/null 2>&1; then
     info "Memulihkan SIFO WebUI modifan melalui user systemd (tanpa mengaktifkan autostart)." "Restoring the modified SIFO WebUI through user systemd (without enabling boot autostart)."
     if ! run_user_systemctl start hermes-webui.service; then
       warning "Service SIFO WebUI modifan (user) gagal dipulihkan." "Modified SIFO WebUI user service could not be restored."
     fi
   fi
-elif [ "$INSTALL_SELECTION_MODE" != "core" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY" -eq 1 ]; then
+elif [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY" -eq 1 ]; then
   if $SUDO ss -H -ltn 2>/dev/null | grep -Eq '[:.]8787[[:space:]]'; then
     info "SIFO WebUI modifan pada port 8787 masih berjalan; proses yang ada dipertahankan tanpa membuat instance kedua." "Modified SIFO WebUI is still listening on port 8787; preserving the existing process without creating a second instance."
   else
@@ -1494,7 +1494,7 @@ fi
 # previously-active systemd unit has been restored. The socat Bridge depends
 # only on this local WebUI listener (127.0.0.1:8787), not Hermes Gateway or the
 # native Hermes Webapp.
-if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
+if [ "$INSTALL_SELECTION_MODE" = "all" ] && [ "$PREVIOUSLY_ACTIVE_MODIFIED_WEBUI" -eq 1 ]; then
   if wait_for_sifo_modified_webui_port; then
     info "SIFO WebUI modifan siap di 127.0.0.1:8787; LAN Bridge dapat diteruskan." "Modified SIFO WebUI is ready at 127.0.0.1:8787; the LAN Bridge can be started."
   else
@@ -1505,7 +1505,7 @@ fi
 # Restore previously active companion services other than the Bridge.
 # The Bridge has its own target-based startup below and is not tied to whether
 # the socat unit happened to be active before the installer ran.
-if [ "$INSTALL_SELECTION_MODE" != "core" ]; then restore_previously_active_optional_units; fi
+if [ "$INSTALL_SELECTION_MODE" = "all" ]; then restore_previously_active_optional_units; fi
 
 # Install the dedicated socat unit from install.sh as well. Preserve any
 # existing non-SIFO unit; only create this known unit when it is absent.
