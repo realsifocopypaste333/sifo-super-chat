@@ -1381,6 +1381,7 @@ if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem
     fi
   fi
 fi
+# Existing personal Hermes credentials, configuration, session token and ~/.hermes data are preserved.
 # Native Hermes configuration is not changed during automatic installation.
 # Manual access is handled by sifo-ecosystem native-webui-open.
 
