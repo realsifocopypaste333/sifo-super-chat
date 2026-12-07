@@ -933,10 +933,10 @@ function App(){
       #page-chat .msg-row.ai .article-body{width:100%!important;max-width:none!important}
       #page-chat .msg-row.ai .article-body p{width:100%!important;max-width:none!important}
       #page-chat .msg-row.ai .article-body table{width:100%!important;max-width:100%!important}
-      #page-chat .msg-row.user{width:auto!important;max-width:min(45%,900px)!important}
-      @media(max-width:720px){#page-chat .msg-row.user{max-width:88%!important}}
+      #page-chat .msg-row.user{width:auto!important;max-width:min(31.5%,630px)!important}
+      @media(max-width:720px){#page-chat .msg-row.user{max-width:61.6%!important}}
       #page-chat .msg-row.ai .bubble{width:100%!important;max-width:100%!important;box-sizing:border-box!important}
-      #page-chat .msg-row.user{width:100%!important;max-width:100%!important}
+      #page-chat .msg-row.user{width:auto!important;max-width:min(31.5%,630px)!important}
       #page-chat .msg-row.user .bubble{max-width:100%!important;box-sizing:border-box!important}
       .global-appearance-section .palette-section{margin:0 0 12px!important;padding:10px!important;background:rgba(5,14,28,.42)!important}
       .global-appearance-section .palette-section h3{margin-bottom:9px!important}
