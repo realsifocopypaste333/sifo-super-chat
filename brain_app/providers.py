@@ -706,7 +706,10 @@ def _detect_openrouter_funding_tier(api_key):
             )
         if response.status_code >= 400:
             raise RuntimeError(f"OpenRouter /key gagal (HTTP {response.status_code}).")
-        payload = response.json()
+        try:
+            payload = response.json()
+        except ValueError as exc:
+            raise ModelAccessUncertain("OpenRouter /key mengembalikan JSON yang tidak valid.") from exc
         data = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(data, dict) or not isinstance(data.get("is_free_tier"), bool):
             raise ModelAccessUncertain(
@@ -949,7 +952,6 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
             ]
             paid_preferred = (
                 "gemini-3.1-pro-preview", "gemini-3.1-pro-preview-customtools",
-                "gemini-4-argon",
             )
             model = next((candidate for candidate in paid_preferred if candidate in paid_only_ids), None)
             if not model:
@@ -996,6 +998,10 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
             model = next((item["id"] for item in paid if price_sum(item) < float("inf")), model)
     if not model:
         model = models[0]
+    if provider == "requesty":
+        verify_requesty_api_key(api_key, full_catalog)
+    if provider == "google":
+        _probe_gemini_model_access(api_key, model)
     annotated = _annotate_catalog_for_account(provider, allowed_catalog, resolved_tier)
     _persist_verified_custom_profile(
         label, base_url, api_key, model, [item["id"] for item in annotated],
@@ -1332,7 +1338,13 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
             if provider_id == "google":
                 _probe_gemini_model_access(api_key, selected_model)
             status = "valid"
-            message = f"API key, endpoint, dan model terverifikasi untuk Account tier {resolved_tier.upper()}."
+            if provider_id in {"google", "groq"}:
+                message = (
+                    f"API key dan model terjangkau. Account tier {resolved_tier.upper()} dipilih pengguna; "
+                    "provider tidak mengungkap tier billing project/organization lewat API key."
+                )
+            else:
+                message = f"API key, endpoint, dan model terverifikasi untuk Account tier {resolved_tier.upper()}."
     except RequestyVerificationUncertain as exc:
         status, message = "unverified", str(exc)[:400]
     except AccountTierMismatch as exc:
