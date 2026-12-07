@@ -475,6 +475,7 @@ install_one() {
       say "Memasang Hermes Gateway melalui CLI resmi Hermes sebagai pengguna $USER_NAME."
       run_as_user bash -lc "hermes gateway install"
       run_as_user bash -lc "hermes gateway start"
+      native_webui_prepare_local || say "WARN: Gateway aktif tetapi persiapan Webapp lokal gagal."
       ;;
     litellm)
       if has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000; then
@@ -573,6 +574,7 @@ manage_existing() {
       user_has_command hermes || { say "Hermes Agent CLI belum tersedia; pasang Agent dahulu."; return 1; }
       run_as_user bash -lc 'hermes gateway install'
       run_as_user bash -lc 'hermes gateway start'
+      native_webui_prepare_local || say "WARN: Gateway aktif tetapi persiapan Webapp lokal gagal."
       say "OK: Hermes Gateway dipasang ulang/diaktifkan atas pilihan pengguna."
       ;;
     opencode)
