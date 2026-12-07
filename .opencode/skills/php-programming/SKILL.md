@@ -51,3 +51,14 @@ Run Composer validate, the project's test suite, static analysis, coding standar
 - PHP-FIG PSR standards: https://www.php-fig.org/psr/
 - PHPUnit: https://docs.phpunit.de/
 - PHPStan: https://phpstan.org/user-guide/getting-started
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO does not use PHP as part of its application stack. The production backend is Django/Python, the primary frontend is React/Vite, and the Node server proxies requests to Django. Do not suggest a PHP/Laravel/Symfony migration for ordinary SIFO changes.
+
+- Use this skill for PHP tutoring, maintenance of a separately requested PHP integration, or interoperability work only when the user asks for it.
+- Do not add PHP, Composer, Apache or PHP-FPM to the mandatory SIFO installer. A PHP utility must remain optional and have a documented runtime/extension requirement.
+- If Django must call a PHP helper, define a narrow JSON stdin/stdout contract and call a fixed trusted executable with shell disabled, bounded payloads, timeouts and explicit error handling. Do not start a second web server/port without an explicit requirement.
+- Keep SIFO authentication, API routes, provider logic and persistence in the existing Python services. Never give PHP direct access to the user's vault files, secrets or database unless the integration contract specifically requires a controlled interface.
+- Avoid committing vendor/, Composer credentials, generated caches, secrets or binaries. Do not claim PHP tests ran if the PHP runtime/tooling is absent.

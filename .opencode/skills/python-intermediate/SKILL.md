@@ -68,3 +68,15 @@ Are functions cohesive? Are mutable defaults avoided? Are exceptions caught at t
 - Python Packaging User Guide: https://packaging.python.org/
 - Real Python: https://realpython.com/
 - Exercism Python: https://exercism.org/tracks/python
+
+
+## SIFO Super Chat compatibility profile
+
+When applying intermediate Python to SIFO, follow the real repository boundaries: Django project core_project/, application modules brain_app/, React/Vite frontend frontend/src/, and shared OpenCode skills under .opencode/skills/.
+
+- Prefer the project's established Python standard-library and Django patterns. Check requirements.txt and the installed venv before suggesting third-party packages; do not introduce FastAPI, Flask, Poetry, or a second package manager into the existing Django app.
+- Existing application data is accessed through brain_app/services.py::get_db(), which opens brain.db with SQLite WAL, busy timeout, foreign keys and sqlite-vec. Use the established helper and parameterized SQL for existing application tables; do not silently switch those tables to Django ORM or create a second database.
+- Django auth/session models and app data in brain.db are different storage concerns. Inspect settings and services before writing a query or migration.
+- Reuse brain_app/providers.py for model calls; brain_app/services.py for standard chat; brain_app/debat.py for AI Collaborator; brain_app/opencode_skills.py for OpenCode skill discovery/permissions.
+- Keep reusable behavior in a focused module and test it with temporary data/mocks. Never place secrets, runtime database files, generated model data, or user vault contents in source control.
+- The separate user-authored JSON skill engine in brain_app/skills.py is not the OpenCode SKILL.md loader. Do not mix its shell/python/pipeline execution semantics with read-only OpenCode skills.

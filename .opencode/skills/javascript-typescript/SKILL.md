@@ -62,3 +62,17 @@ Build a browser interaction, typed reusable library, accessible frontend compone
 - TypeScript docs: https://www.typescriptlang.org/docs/
 - Node.js documentation: https://nodejs.org/docs/latest/api/
 - ECMAScript specification: https://tc39.es/ecma262/
+
+
+## SIFO Super Chat compatibility profile
+
+JavaScript is part of SIFO's actual runtime. The current frontend uses React 19, Vite 6, and PlayCanvas 2.24.x in frontend/src/; frontend/server.mjs runs Express 5 and proxies same-origin requests to Django/Gunicorn. frontend/package.json currently declares JavaScript/JSX and does not declare TypeScript or a TypeScript compiler.
+
+- Keep the primary interface in the existing React/Vite app. Do not revive a second legacy frontend or add another server/port. The legacy Django UI is intentionally proxied under /legacy.
+- Inspect frontend/src/main.jsx, scene3d.js, style.css, package scripts and lockfile before editing. Preserve React state conventions, PlayCanvas lifecycle/cleanup, accessible controls, and existing visual language.
+- Use same-origin API paths and preserve the existing Django endpoint contracts. Chat uses /api/chat/; Collaborator operations are under /api/debat/. Do not hard-code backend port 7780 or public port 7779; frontend/server.mjs supports environment overrides.
+- Do not introduce TypeScript, a new UI framework, router, state library, or dependency just for preference. A TS migration requires an explicit scope, compatible Vite config, typecheck/build scripts, tests, and lockfile changes.
+- Do not put provider API keys, server secrets, or privileged actions in browser code. Authorization must be enforced by Django, not by hiding frontend controls.
+- Validate async requests, cancellation, stale responses, cleanup of listeners/observers, and error states. Verify with npm run build --prefix frontend; do not claim this was run unless it was.
+
+SIFO's Node server is a transport/proxy layer, not a second source of business logic. Keep orchestration, skill permissions and persistence in Django unless the architecture is explicitly changed.

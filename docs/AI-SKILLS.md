@@ -2,7 +2,7 @@
 
 SIFO discovers project skills from .opencode/skills/<skill-id>/SKILL.md. The directory name is the exact, case-sensitive skill ID. Each file uses OpenCode-compatible YAML frontmatter with a name and description.
 
-## Shared availability
+## SIFO project-specific compatibility\n\nEvery language skill now contains a SIFO integration profile. The shared project skill documents the actual Django/React/Node stack, the two separate SQLite stores, provider abstraction, vault persistence, installer constraints, and the distinction between read-only OpenCode SKILL.md files and the separate JSON custom-skill executor. Load @sifo-super-chat-project alongside the relevant language skill when changing this repository.\n\nThe project skill catalogue is discovered from the repository-root .opencode/skills directory. frontend/server.mjs resolves the repository root and launches Gunicorn with that root as its working directory.\n\n## Shared availability
 
 The existing OpenCode skill engine is used by both:
 - Standard chat: brain_app/services.py / chat processing.
@@ -14,7 +14,7 @@ Both modes use the same skill catalogue, permission checks, on-demand loading, a
 
 | Skill ID | Scope |
 |---|---|
-| lsp-code-intelligence | LSP workflow, diagnostics, symbols, references, safe refactors and actual capability checks |
+| sifo-super-chat-project | Mandatory architecture, compatibility, security, storage, provider and verification contract for this repository |\n| lsp-code-intelligence | LSP workflow, diagnostics, symbols, references, safe refactors and actual capability checks |
 | python-foundations | Beginner Python setup, syntax, variables, functions, files and exceptions |
 | python-intermediate | Idiomatic Python, OOP, generators, typing and standard library |
 | python-advanced | AsyncIO, concurrency, advanced typing, memory and profiling |
@@ -50,7 +50,7 @@ The model can select a skill when relevant. A user can explicitly request one wi
 - @sql-databases
 - @python-foundations
 - @python-learning-coach
-- @lsp-code-intelligence
+- @sifo-super-chat-project\n- @lsp-code-intelligence
 
 Do not load unrelated skills. If permission is ask, the user must explicitly request the skill. If permission is deny, the skill cannot be loaded.
 
@@ -81,3 +81,4 @@ The skill content is original instructional material informed by official langua
 - OpenCode LSP: https://opencode.ai/docs/lsp/
 
 Third-party material retains its original license. These skill files contain original summaries, workflows, safety rules and links.
+\n\n## Runtime compatibility boundaries\n\nPython/Django and JavaScript/JSX are the current application runtimes. C, C++, Rust, Go, Java, C#, and PHP are language/learning skills and optional integration guidance only; they do not install or enable those runtimes. The LSP skill is an honest workflow guide; SIFO does not yet provide its own live LSP client/JSON-RPC bridge.\n

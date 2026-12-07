@@ -73,3 +73,16 @@ The learner can independently explain and write variables, conditions, loops, fu
 - Harvard CS50P: https://cs50.harvard.edu/python/
 - Automate the Boring Stuff: https://automatetheboringstuff.com/
 - Python Tutor: https://pythontutor.com/
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO is an existing Python project, not a blank tutorial workspace. Its backend lives in core_project/ and brain_app/; its primary UI is React/Vite in frontend/src/. The app is started through frontend/server.mjs, which launches Gunicorn with the repository root as the working directory. The project skill catalogue lives at .opencode/skills/<id>/SKILL.md.
+
+- For learning examples, first use harmless standalone snippets or a temporary directory. Do not experiment against a live SIFO database, user vault, or installer.
+- The project uses a Python virtual environment at venv/ and declares runtime dependencies in requirements.txt. Check the actual interpreter with venv/bin/python --version; do not assume system Python matches it.
+- Explain that brain_app/services.py contains core chat logic, brain_app/views.py contains Django HTTP endpoints, and brain_app/providers.py owns inference/provider routing. Do not tell a beginner to create a second backend.
+- The application data database is brain.db through get_db(); Django authentication/session data uses the configured Django SQLite database db.sqlite3. These are distinct stores.
+- Project tests use Django/unittest conventions. The normal checks are venv/bin/python manage.py check and venv/bin/python manage.py test brain_app; use scratch tests for beginner exercises.
+- The editable OpenCode skills in .opencode/skills are read-only prompt/reference material. They are separate from the executable custom skill system in brain_app/skills.py and vaults/skills/*.json. Never suggest executing a SKILL.md file.
+- Do not run pip install or edit requirements.txt during a lesson unless the user explicitly asks to change the application environment.

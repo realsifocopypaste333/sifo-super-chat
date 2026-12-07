@@ -56,3 +56,16 @@ Use the project's migration framework and database version. Run schema tests, co
 - MySQL reference manual: https://dev.mysql.com/doc/refman/8.4/en/
 - SQLBolt interactive practice: https://sqlbolt.com/
 - PostgreSQL exercises: https://pgexercises.com/
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO has two distinct SQLite stores; identify which one a task concerns before writing SQL.
+
+- Application/knowledge data is in BASE_DIR/brain.db and is opened by brain_app/services.py::get_db(). That helper enables WAL, busy timeout, foreign keys and sqlite-vec; the code also maintains FTS/vector indexes and application schema migrations.
+- Django framework/authentication/session data uses the Django database configured in core_project/settings.py (currently a separate SQLite db.sqlite3). Do not assume application tables live in Django's ORM database.
+- Use get_db() and the established service/orchestrator functions for existing application tables. Use Django ORM/migrations for Django-managed auth/session/application models only where the project already uses them. Do not create a third database or migrate to PostgreSQL/MySQL as a routine change.
+- Preserve the note identity and vault contracts described in ORCHESTRATOR.md. Markdown/files under vaults/ are durable sources; SQLite is a runtime index/snapshot. Do not edit live DB files directly or commit DB/WAL/SHM files or private vault data.
+- Parameterize every value, keep transactions short, close connections, and never hold DB locks during network/provider/LLM calls. Schema changes must be additive or have an explicit backup/rollback/rebuild plan, especially for FTS5/sqlite-vec dimensions.
+- Test migrations and queries with isolated temporary DBs and the repository's tests. Never run destructive DDL/DML against a user's live brain.db or db.sqlite3 without explicit scope and a verified backup.
+- PostgreSQL/MySQL guidance in the general curriculum is comparative knowledge only; SIFO's current checked-in app data store is SQLite.

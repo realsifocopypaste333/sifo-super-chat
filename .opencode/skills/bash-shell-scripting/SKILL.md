@@ -53,3 +53,15 @@ Run bash -n, ShellCheck, shfmt check and Bats tests when available. Test with un
 - ShellCheck wiki: https://github.com/koalaman/shellcheck/wiki
 - Bats-core: https://bats-core.readthedocs.io/
 - Greg's Wiki Bash Guide: https://mywiki.wooledge.org/BashGuide
+
+
+## SIFO Super Chat compatibility profile
+
+Bash is used by SIFO's Debian/Ubuntu installer and system-management scripts. Treat those scripts as production-critical and preserve existing installation behavior.
+
+- The main installer is install.sh; removal and lifecycle scripts include uninstaller.sh and other sifo-*.sh helpers. Read the whole affected function and its callers before editing. Do not replace the installer with a simplified example.
+- SIFO installation uses APT, a project-local Python virtual environment, Node frontend build, systemd service management, existing user data and configuration. Do not assume Arch/Fedora or system-wide pip. Do not change ownership, secrets, service units, ports or persistent directories casually.
+- Preserve existing bilingual installer messaging, interactive/noninteractive guards, root/SUDO_USER handling, cleanup traps, idempotency and documented options. Never delete or overwrite .env, .secret_key, venv, vaults, brain.db, db.sqlite3 or existing model data without explicit user scope.
+- Keep normal install flow independent of optional C/C++/Rust/Go/Java/.NET/PHP compilers. Optional language tools must never become mandatory SIFO dependencies.
+- Use tests/test_installer_safety.py and related regression tests. Run bash -n on changed scripts and ShellCheck if installed. For installer changes, check both language branches/options and safe preservation of existing data; do not claim an installation succeeded unless actually run on a test environment.
+- Never use eval or shell concatenation for model/user input. Use arrays, quoted paths, allowlists, safe temporary files and explicit error checks.

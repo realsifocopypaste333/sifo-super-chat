@@ -75,3 +75,16 @@ Prefer primary and openly accessible resources:
 - Real Python: https://realpython.com/
 
 Assign one main resource and one practice resource per stage. Avoid overwhelming the learner with links. Respect the requested language.
+
+
+## SIFO Super Chat compatibility profile
+
+When teaching Python through SIFO examples, use the actual codebase as a safe learning map without asking the learner to modify live data.
+
+- Start with small standalone exercises, then show how the concept appears in SIFO: Django URLs in core_project/, endpoints in brain_app/views.py, service logic in brain_app/services.py, provider adapters in brain_app/providers.py, collaborator logic in brain_app/debat.py, and the React/Vite frontend in frontend/src/.
+- Explain that the app has a Python virtual environment and requirements.txt. Teach version checking first; do not tell the learner to install into system Python or change the live environment casually.
+- Use temporary directories and mocks for examples. Never experiment directly on brain.db, db.sqlite3, the user's vaults/, .env, .secret_key, uploaded files, or running services.
+- Explain the difference between OpenCode SKILL.md guidance in .opencode/skills/ and user-authored executable skills in vaults/skills/*.json. The OpenCode loader reads instructions/resources only; it does not execute skill scripts.
+- Use the project's real test style (Django SimpleTestCase/unittest) and show safe commands such as manage.py check and targeted manage.py test.
+- Distinguish an illustrative snippet from a tested change. Do not say a lesson has modified, repaired, or run SIFO unless the relevant tool actually did so.
+- Teach in the learner's requested language and use SIFO-flavored mini-projects such as a harmless parser, read-only API client mock, or temporary SQLite exercise; never expose credentials or private records.

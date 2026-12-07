@@ -73,3 +73,16 @@ Create tests for a CLI parser, JSON file store, async retry helper, REST endpoin
 - Hypothesis: https://hypothesis.readthedocs.io/
 - Ruff: https://docs.astral.sh/ruff/
 - Coverage.py: https://coverage.readthedocs.io/
+
+
+## SIFO Super Chat compatibility profile
+
+Follow the tests already present in this repository rather than imposing a new test framework.
+
+- Django/backend tests are in brain_app/test_*.py and tests/. Existing skill tests use Django SimpleTestCase and unittest.mock.
+- Use the repository virtual environment: venv/bin/python manage.py check and venv/bin/python manage.py test brain_app. Run venv/bin/python -m unittest discover -s tests when testing standalone tests/ modules and the dependencies are available.
+- Frontend package scripts currently provide npm run build --prefix frontend; package.json does not declare a Jest/Vitest/Playwright test script. Do not invent a passing frontend test command or add a test runner without a scoped reason.
+- For OpenCode skills, test discovery, permission allow/deny/ask, explicit @skill-id, on-demand loading, resource path rejection, and both chat and collaborator dispatch. The shared code is brain_app/opencode_skills.py; integration points are brain_app/services.py and brain_app/debat.py.
+- Use temporary skill roots and test databases. Never read/write the developer's actual brain.db, db.sqlite3, .env, .secret_key or vault user data during tests.
+- When testing chat, mock the provider at the lookup point in brain_app.providers/services and assert tool-call loops remain bounded. For collaborators, cover per-agent tool result handling and cancellation.
+- Do not claim coverage, live LSP, network provider success, Ollama GPU use or installer success unless the matching check actually ran.

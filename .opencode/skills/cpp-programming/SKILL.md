@@ -61,3 +61,17 @@ Create a tested RAII file wrapper, generic container adapter, asynchronous work 
 - C++ Core Guidelines: https://isocpp.github.io/CppCoreGuidelines/CppCoreGuidelines
 - CMake tutorial: https://cmake.org/cmake/help/latest/guide/tutorial/
 - clang-tidy: https://clang.llvm.org/extra/clang-tidy/
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO currently runs a Python/Django backend with a React/Vite frontend behind frontend/server.mjs. C++ is an optional implementation language, not an existing app subsystem. Apply this skill to C++ learning or to a native component only when the task explicitly requires it.
+
+- Do not migrate SIFO's core backend or frontend to C++ and do not add a mandatory compiler/SDK to install.sh.
+- For a justified native helper, isolate C++ behind a stable CLI contract (prefer JSON stdin/stdout) or a narrowly specified C ABI if a library boundary is genuinely needed. Keep network/API behavior in the existing Django app unless a separate service is expressly requested.
+- Use RAII and explicit ownership; avoid unsafe raw ownership at Python boundaries. A Python caller must use a fixed executable/library path, shell-free argument arrays, bounded payloads, timeouts, and explicit exit/error handling.
+- Respect the installed Debian/Ubuntu compiler and target ABI. Do not assume a particular C++ standard or compiler version; check it.
+- Avoid committing binaries, build caches, vendored toolchains, or generated CMake output. Make optional native build instructions and tests explicit.
+- Test both the native component and its integration boundary, including missing binary, malformed JSON, timeout, crash, and version mismatch.
+
+Do not bypass SIFO's existing auth, API, provider, skill-permission, or persistence layers to expose native functionality.

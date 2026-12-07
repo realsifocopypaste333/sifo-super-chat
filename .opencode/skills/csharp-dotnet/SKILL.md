@@ -50,3 +50,14 @@ Use dotnet format --verify-no-changes, dotnet build, dotnet test, analyzers and 
 - ASP.NET Core: https://learn.microsoft.com/en-us/aspnet/core/
 - .NET API browser: https://learn.microsoft.com/en-us/dotnet/api/
 - .NET testing: https://learn.microsoft.com/en-us/dotnet/core/testing/
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO's current production stack is Python/Django + React/Vite + a Node proxy. C#/.NET is not part of the checked-in runtime or installer dependency set. Use this skill for C# learning or a native/standalone integration only when the user explicitly requests it.
+
+- Do not migrate SIFO's Django backend, React frontend or provider orchestration to .NET. Do not add the .NET SDK/runtime to the mandatory Debian/Ubuntu install.sh flow.
+- If a .NET helper is required, use an optional, separately built executable with a stable JSON stdin/stdout contract. Keep the public HTTP/API boundary in Django and avoid adding a new service port without explicit approval.
+- A Python caller must use a fixed executable path, shell-free subprocess argument arrays, bounded input/output, timeout and cancellation, and clear nonzero-exit handling. Do not run model-generated C# or arbitrary commands through SIFO's skill executor.
+- Avoid committing binaries, bin/obj output, local NuGet caches, secrets, or platform-specific artifacts. Declare supported .NET target frameworks and optional installation/build steps.
+- Test the standalone application and its integration boundary, including missing runtime, malformed JSON, timeout and crash. Do not claim dotnet build/test ran unless the SDK was available and the commands succeeded.

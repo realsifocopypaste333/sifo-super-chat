@@ -55,3 +55,16 @@ Explain trade-offs, failure modes, and version compatibility. Show a minimal cor
 - Multiprocessing: https://docs.python.org/3/library/multiprocessing.html
 - Profiling: https://docs.python.org/3/library/profile.html
 - Typing: https://docs.python.org/3/library/typing.html
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO's Python runtime is a threaded Django/Gunicorn backend launched by frontend/server.mjs. The current launcher configures one Gunicorn worker with eight gthread threads. Treat shared state, caches, cancellation and SQLite writes as concurrent code.
+
+- The chat pipeline is brain_app/services.py::proses_chat_ai; the collaborator worker and per-agent skill dispatch are in brain_app/debat.py. Both depend on the shared reader brain_app/opencode_skills.py. Changes to shared async/thread/cancellation behavior must account for both paths.
+- Provider inference is abstracted in brain_app/providers.py. Use existing chat_llm/generate_llm/provider functions rather than creating direct provider clients or global event loops.
+- Existing Ollama cancellation uses request-scoped context and cancellation helpers. Preserve cancellation propagation and response cleanup; do not introduce unbounded tasks or long-lived threads.
+- SQLite application data goes through get_db() with WAL and busy timeout. Keep transactions short, close every connection, and do not hold database locks during model/network calls.
+- Avoid converting synchronous Django views or the established provider layer to asyncio without a measured requirement and a compatibility plan for Django, ORM, streaming responses and installed libraries.
+- Do not mutate module-global collaborator state without the existing locks/persistence model. Test concurrent requests, cancellation, timeouts, worker restart and partial failure.
+- Use the existing venv and project dependencies. Never add a runtime dependency or rewrite the service launcher as a side effect of an advanced-language exercise.

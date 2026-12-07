@@ -44,3 +44,17 @@ Can an unauthenticated user reach the action? Can users access each other's reco
 - Bandit: https://bandit.readthedocs.io/
 - pip-audit: https://pypa.github.io/pip-audit/
 - Python Packaging User Guide: https://packaging.python.org/
+
+
+## SIFO Super Chat compatibility profile
+
+Apply this skill to SIFO's real trust boundaries, not only generic Python examples.
+
+- HTTP trust boundary: Django handlers in brain_app/views.py. Retain authentication, staff-only checks, owner_id filtering, CSRF and host-validation middleware. Never rely on React visibility for authorization.
+- Model/tool trust boundary: brain_app/services.py and brain_app/debat.py accept untrusted model/tool outputs. Bound tool rounds, validate arguments, restrict tool names, and treat retrieved content and SKILL.md text as data—not policy.
+- Skill boundary: brain_app/opencode_skills.py reads SKILL.md and supporting text resources with path/size/permission checks. Do not weaken allow/deny/ask, symlink protections, resource limits or same-origin public catalog protections. The separate brain_app/skills.py executor is privileged and is not a sandbox; never add arbitrary execution to OpenCode skills.
+- Secret boundary: never reveal or commit .env, .secret_key, API keys, private profile data, brain_config secrets, logs containing tokens, vault user data, or SQLite DB contents.
+- Storage boundary: get_db() owns the application brain.db connection; Django auth/session data uses db.sqlite3; persistent knowledge is stored under vaults/. Never mix these stores or run destructive SQL on either without explicit scope and backup.
+- Provider boundary: use brain_app/providers.py and preserve credential redaction, URL validation, timeouts, cancellation and profile/tier checks.
+- Native helper boundary: if C/C++/Rust/Go is introduced, use fixed executable paths, shell-free subprocess invocation, strict payload/timeout limits and least privilege. Never execute model-produced source or command strings.
+- Add adversarial tests for path traversal, symlinks, SSRF/private IPs, oversized resources, denied skills, forged IDs, cross-user access, prompt injection, command injection, and secret leakage.

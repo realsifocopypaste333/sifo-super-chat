@@ -67,3 +67,16 @@ Treat C as a separate language from C++. Start with the exact compiler, target p
 - GCC manuals: https://gcc.gnu.org/onlinedocs/
 - Clang documentation: https://clang.llvm.org/docs/
 - Beej's Guide to C: https://beej.us/guide/bgc/
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO's production stack is Python/Django plus a React/Vite frontend served by the Node same-origin proxy. C is not a current first-class runtime in this repository. Use this skill for C learning, code review, or a native helper only when the user explicitly requests that component.
+
+- Do not introduce a compiler dependency into the normal SIFO installation. The installer targets Debian/Ubuntu with APT; any GCC/Clang toolchain must be optional and documented.
+- If a C helper is genuinely required, isolate it in a clearly named native component and expose a narrow, versioned CLI contract (prefer JSON lines on stdin/stdout). Do not add a new listening port just to connect it to SIFO.
+- A Django caller must use a fixed executable path, argument arrays with shell disabled, bounded input/output, a strict timeout, nonzero-exit handling, and no secrets in arguments or logs. Never route arbitrary model-generated C or shell through the existing skill runner.
+- Preserve Python API routes and provider/tool abstractions. Add tests for malformed input, oversized payloads, missing executable, timeout, crash, and platform mismatch.
+- Keep compiler flags, target architecture, C standard, and build output explicit. Do not commit platform-specific binaries or generated build trees.
+
+For normal SIFO changes, prefer the existing Python backend (brain_app/) and React frontend (frontend/src/) rather than adding C without a measured need.

@@ -79,3 +79,28 @@ Correctness and edge cases; auth and input validation; secret handling; timeouts
 - Python Developer Guide: https://devguide.python.org/
 - Architecture Patterns with Python: https://www.cosmicpython.com/book/preface.html
 - OWASP Cheat Sheet Series: https://cheatsheetseries.owasp.org/
+
+
+## SIFO Super Chat compatibility profile
+
+Use this skill as the production-engineering guide for changes to SIFO's actual Python backend.
+
+### Current architecture contract
+- Django project/configuration: core_project/settings.py, core_project/urls.py, core_project/wsgi.py.
+- HTTP/application boundary: brain_app/views.py and the authenticated/staff-only decorators defined there.
+- Chat orchestration: brain_app/services.py; model/provider adapters: brain_app/providers.py.
+- AI Collaborator: brain_app/debat.py; OpenCode skill discovery and permissions: brain_app/opencode_skills.py.
+- Persistent application data: brain_app/services.py::get_db() opens brain.db; Django auth/session data is configured separately in db.sqlite3.
+- Long-lived knowledge and files are stored under vaults/ and managed by brain_app/orchestrator.py. Git remote synchronization is not automatic.
+- Primary frontend: React/Vite/PlayCanvas under frontend/src/; frontend/server.mjs is the same-origin Express proxy and Gunicorn launcher.
+
+### Non-breaking change rules
+- Preserve existing public API routes in core_project/urls.py and request/response contracts consumed by frontend/src/main.jsx.
+- Enforce the existing authentication, staff permission and owner-isolation checks at the backend boundary. A hidden button is never authorization.
+- Keep all model traffic behind brain_app/providers.py. Do not hard-code OpenAI/Ollama/LiteLLM endpoints or bypass saved profile/tier behavior.
+- Keep OpenCode skills as read-only SKILL.md guidance. Do not conflate them with brain_app/skills.py and its user-authored vaults/skills/*.json execution engine.
+- Use orchestrator atomic-write/Git functions for durable text/vault changes. Do not edit live SQLite files or commit .env, .secret_key, private vault data, credentials, model weights or build outputs.
+- Do not change install.sh, uninstaller.sh, ports, systemd startup, dependencies or deployment layout unless the requested change requires it and the impact is explicitly tested.
+
+### Verification
+Use the repository venv. Run manage.py check and focused Django tests, then the relevant full suite. For frontend-facing changes run npm run build --prefix frontend. For installer changes run the existing installer-safety tests and shell syntax/static checks. Report exactly what ran, skipped, and why; never infer runtime success from a clean diff.

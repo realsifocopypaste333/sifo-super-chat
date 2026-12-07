@@ -59,3 +59,16 @@ Test permission boundaries, malformed requests, duplicate submissions, rollback,
 - Flask: https://flask.palletsprojects.com/
 - OWASP API Security Top 10: https://owasp.org/www-project-api-security/
 - HTTP semantics: https://www.rfc-editor.org/rfc/rfc9110
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO already uses Django for its production HTTP backend. Treat Django as the default and do not propose a framework migration as a routine improvement.
+
+- Route definitions are in core_project/urls.py; endpoint implementations and security decorators are in brain_app/views.py. Preserve the established endpoint names and JSON request/response shapes, especially /api/chat/, /api/debat/*, /api/skill/, provider APIs, and conversation history.
+- API views must retain the existing auth model: _authenticated_api_required for normal protected actions and _staff_api_required for administrator-only operations. Preserve owner_id scoping for per-user chat/collaborator history. Do not add anonymous bypasses or rely on frontend controls for access control.
+- Same-origin browser traffic is served by frontend/server.mjs and proxied to Gunicorn/Django. Preserve CSRF behavior, host-validation middleware and proxy headers. Do not expose Gunicorn directly or invent a new port.
+- Provider/model requests belong in brain_app/providers.py and service orchestration in brain_app/services.py. Do not create direct SDK calls inside views or return API keys to the frontend.
+- Application data is in brain.db through get_db(); Django auth/session database is db.sqlite3. Do not assume both are the same database or perform ORM migration on application tables.
+- Persistent knowledge and files use vaults/ and brain_app/orchestrator.py. Use existing atomic-write and Git helpers; never commit private vault data or live DB files.
+- Add Django tests for authentication, staff permission, ownership isolation, malformed JSON, size limits, CSRF-relevant behavior, provider failures and transaction rollback. Run checks through venv/bin/python manage.py.

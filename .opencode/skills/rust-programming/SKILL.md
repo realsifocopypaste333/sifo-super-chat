@@ -54,3 +54,17 @@ Build a CLI parser, typed configuration loader, safe concurrent work queue, HTTP
 - Rust standard library: https://doc.rust-lang.org/std/
 - Rustlings exercises: https://github.com/rust-lang/rustlings
 - Cargo book: https://doc.rust-lang.org/cargo/
+
+
+## SIFO Super Chat compatibility profile
+
+The current SIFO application is Python/Django + React/Vite + a Node same-origin proxy; Rust is not a current runtime dependency. Use Rust for tutoring, review, or a specifically requested native helper—not as an assumed replacement for the existing stack.
+
+- Do not add rustup, Cargo, or a Rust toolchain to the mandatory Debian/Ubuntu installer. Treat Rust tooling as optional and detect its version/MSRV.
+- If a Rust helper is requested, isolate it as an optional component and define a stable CLI contract (prefer JSON lines on stdin/stdout). Keep the existing Django API as the user-facing boundary; do not add a new port or service without an explicit requirement.
+- Invoke from Python only through a fixed executable and shell-free subprocess arguments, with strict request/response limits, timeouts, cancellation behavior, and nonzero-exit handling. Never execute user/model-supplied Rust source through SIFO's skill engine.
+- Keep unsafe Rust small and documented; validate every FFI boundary. Avoid coupling native code to SIFO's SQLite files or secrets.
+- Preserve provider routing, brain_app/opencode_skills.py permissions, and vaults/ persistence. Do not write generated Cargo targets or binaries into tracked source.
+- Verify cargo fmt, Clippy, tests, and the integration contract only when Cargo is available; report skipped toolchain checks honestly.
+
+Do not rewrite Python chat, AI Collaborator, or the Node/React frontend in Rust unless that is the explicit task.

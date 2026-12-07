@@ -57,3 +57,17 @@ Create a tested CLI, streaming JSON processor, cancellation-safe worker pool, RE
 - Effective Go: https://go.dev/doc/effective_go
 - Go tutorials: https://go.dev/doc/tutorial/
 - Go by Example: https://gobyexample.com/
+
+
+## SIFO Super Chat compatibility profile
+
+SIFO's current runtime is Python/Django with a React/Vite UI and a Node proxy. Go is an optional language for requested standalone utilities or services; it is not an installed core runtime.
+
+- Do not make Go installation mandatory in install.sh. The supported installer is Debian/Ubuntu APT-based and must keep the current SIFO installation lightweight.
+- Prefer a small Go CLI with JSON-lines stdin/stdout when a native helper is justified. Do not add an HTTP listener or port unless the user specifically needs a separate service.
+- If called from Django, use a pinned executable path, subprocess argument arrays with shell disabled, bounded payloads, strict timeout/cancellation, and explicit exit/error handling. Never expose arbitrary command execution through AI skills.
+- Use contexts and bounded goroutines; propagate request cancellation and avoid goroutine leaks. Do not let Go access or mutate SIFO database/vault files independently.
+- Keep user-facing APIs, authentication, provider routing and collaboration orchestration in existing SIFO modules. Avoid duplicating chat/provider logic in Go.
+- Do not commit binaries, build caches, or platform-specific artifacts. Add optional build notes and integration tests for missing executable, malformed output, timeouts, crashes, and incompatible versions.
+
+Run Go-specific checks only if the Go toolchain is installed; do not claim the repository's current build includes Go.
