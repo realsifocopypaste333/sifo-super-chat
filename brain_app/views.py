@@ -478,8 +478,13 @@ def api_provider_test(request):
 def api_models(request):
     """Daftar provider/model untuk dropdown UI."""
     provider, model = konfig_aktif()
+    active = {"provider": provider, "model": model}
+    if provider == "custom_openai":
+        active_profile = next((item for item in daftar_custom_profiles() if item.get("active")), None)
+        if active_profile:
+            active["profile_id"] = active_profile["id"]
     return JsonResponse({
-        "active": {"provider": provider, "model": model},
+        "active": active,
         "providers": daftar_provider(),
     })
 
@@ -1105,9 +1110,12 @@ def api_chat_upload(request):
     pesan = (request.POST.get("message") or "").strip()
     original_message = pesan
     conversation_id = (request.POST.get("conversation_id") or "").strip()
+    is_retry = request.POST.get("retry") == "1"
     is_new_conversation = not bool(conversation_id)
     berkas = request.FILES.get("file")
-    if not pesan and not berkas:
+    if is_retry and (is_new_conversation or berkas):
+        return _bad("Retry membutuhkan percakapan tersimpan dan tidak dapat mengulang lampiran.")
+    if not is_retry and not pesan and not berkas:
         return _bad("Pesan atau berkas wajib diisi.")
     if len(pesan) > 20000:
         return _bad("Pesan terlalu panjang (maksimum 20.000 karakter).", status=413)
@@ -1145,7 +1153,7 @@ def api_chat_upload(request):
         db = get_db()
         try:
             rows = db.execute(
-                """SELECT id, role, content FROM chat_messages
+                """SELECT id, role, content, attachment_name FROM chat_messages
                    WHERE conversation_id=? ORDER BY id""",
                 (conversation_id,),
             ).fetchall()
@@ -1156,9 +1164,21 @@ def api_chat_upload(request):
             ).fetchone()
         finally:
             db.close()
+        retry_assistant_id = None
+        if is_retry:
+            if len(rows) < 2 or rows[-2][1] != "user" or rows[-1][1] != "assistant":
+                return _bad("Tidak ada jawaban terakhir yang dapat diulang.", status=409)
+            if rows[-2][3]:
+                return _bad("Retry otomatis untuk pesan dengan lampiran belum didukung. Kirim ulang pesan beserta lampirannya.")
+            pesan = rows[-2][2]
+            original_message = pesan
+            retry_assistant_id = rows[-1][0]
+            history_rows = rows[:-2]
+        else:
+            history_rows = rows
         riwayat = [
             {"id": row[0], "role": row[1], "content": row[2]}
-            for row in rows
+            for row in history_rows
         ]
         if state:
             summary_context = state[0] or ""
@@ -1193,15 +1213,24 @@ def api_chat_upload(request):
                 "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
                 (conversation_id, request.user.id, "Percakapan baru"),
             )
-        db.execute(
-            """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
-               VALUES(?, 'user', ?, ?)""",
-            (conversation_id, stored_user_message, berkas.name if berkas else None),
-        )
-        db.execute(
-            "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
-            (conversation_id, answer),
-        )
+        if is_retry:
+            updated = db.execute(
+                """UPDATE chat_messages SET content=?
+                   WHERE id=? AND conversation_id=? AND role='assistant'""",
+                (answer, retry_assistant_id, conversation_id),
+            )
+            if updated.rowcount != 1:
+                return _bad("Jawaban terakhir berubah sebelum retry selesai. Muat ulang percakapan.", status=409)
+        else:
+            db.execute(
+                """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
+                   VALUES(?, 'user', ?, ?)""",
+                (conversation_id, stored_user_message, berkas.name if berkas else None),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
+                (conversation_id, answer),
+            )
         compression_stats = dict(hasil.get("compression") or {})
         compression_stats["chat_model"] = hasil.get("otak")
         compression_stats["chat_gpu"] = hasil.get("gpu")
