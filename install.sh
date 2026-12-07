@@ -999,49 +999,71 @@ if ! $SUDO systemctl is-active --quiet ollama.service; then
   $SUDO systemctl start ollama.service
 fi
 sleep 3
-# Required local Ollama model set mirrors deploy/litellm_config.yaml exactly.
-# Check the live Ollama server inventory (not the install user's HOME) so
-# models already stored by the Ollama service are recognized and never pulled again.
-OLLAMA_REQUIRED_MODELS=(
+# Required runtime models for deploy/litellm_config.yaml and SIFO embeddings.
+# Download unique model payloads only. The two LFM3 variants are local Ollama tags
+# created with "ollama cp" from lfm3:latest, so clean installs download LFM3 once.
+OLLAMA_REQUIRED_PULL_MODELS=(
   "lfm3:latest"
   "hf.co/ReStranger/LFM3-1.7B-Claude-Code-Abliterated-GGUF:Q4_K_M"
-  "lfm3-fast:latest"
-  "lfm3-nothink:latest"
   "hf.co/unsloth/granite-4.0-micro-GGUF:Q3_K_S"
   "hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q3_K_S"
   "hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS"
   "nomic-embed-text:latest"
 )
-MISSING_OLLAMA_MODELS=()
-if OLLAMA_INVENTORY="$(run_as_app_user ollama list 2>/dev/null)"; then
-  for required_model in "${OLLAMA_REQUIRED_MODELS[@]}"; do
-    if ! printf '%s\n' "$OLLAMA_INVENTORY" | awk 'NR > 1 {print $1}' | grep -Fqx -- "$required_model"; then
-      MISSING_OLLAMA_MODELS+=("$required_model")
+OLLAMA_REQUIRED_ALIASES=(
+  "lfm3-fast:latest"
+  "lfm3-nothink:latest"
+)
+OLLAMA_MODEL_FAILURES=()
+
+ollama_model_exists() {
+  run_as_app_user ollama show "$1" >/dev/null 2>&1
+}
+
+for required_model in "${OLLAMA_REQUIRED_PULL_MODELS[@]}"; do
+  if ollama_model_exists "$required_model"; then
+    success "Model sudah tersedia; dilewati: %s" "Model already exists; skipping: %s" "$required_model"
+    continue
+  fi
+
+  info "Mengunduh model wajib melalui Ollama: %s" "Pulling required model through Ollama: %s" "$required_model"
+  if run_as_app_user ollama pull "$required_model"; then
+    success "Model berhasil dipasang: %s" "Model installed: %s" "$required_model"
+  else
+    warning "Model wajib gagal diunduh: %s" "Required model pull failed: %s" "$required_model"
+    OLLAMA_MODEL_FAILURES+=("$required_model")
+  fi
+done
+
+# Create inexpensive local tags from the one LFM3 payload. Existing tags are
+# preserved exactly as requested; missing tags are created without a second pull.
+if ollama_model_exists "lfm3:latest"; then
+  for alias_model in "${OLLAMA_REQUIRED_ALIASES[@]}"; do
+    if ollama_model_exists "$alias_model"; then
+      success "Alias LFM3 sudah tersedia; dilewati: %s" "LFM3 alias already exists; skipping: %s" "$alias_model"
+    else
+      info "Membuat alias lokal %s dari lfm3:latest." "Creating local alias %s from lfm3:latest." "$alias_model"
+      if run_as_app_user ollama cp "lfm3:latest" "$alias_model"; then
+        success "Alias LFM3 berhasil dibuat: %s" "LFM3 alias created: %s" "$alias_model"
+      else
+        warning "Alias LFM3 gagal dibuat: %s" "Could not create LFM3 alias: %s" "$alias_model"
+        OLLAMA_MODEL_FAILURES+=("$alias_model (ollama cp)")
+      fi
     fi
   done
-  if [ "${#MISSING_OLLAMA_MODELS[@]}" -eq 0 ]; then
-    success "Semua 8 model Ollama yang diwajibkan sudah tersedia. Tidak ada model yang diunduh ulang." "All 8 required Ollama models are present. No models will be downloaded again."
-  else
-    warning "Model Ollama berikut belum terpasang:" "The following required Ollama models are missing:"
-    printf '  - %s\n' "${MISSING_OLLAMA_MODELS[@]}"
-    prompt "Unduh hanya model yang belum ada sekarang? [y/N]: " "Download only the missing models now? [y/N]: "
-    read -r DOWNLOAD_MISSING_MODELS || DOWNLOAD_MISSING_MODELS="n"
-    if [[ "$DOWNLOAD_MISSING_MODELS" =~ ^[Yy]([Ee][Ss])?$ ]]; then
-      for required_model in "${MISSING_OLLAMA_MODELS[@]}"; do
-        info "Mengunduh model yang belum ada: %s" "Downloading missing model: %s" "$required_model"
-        if run_as_app_user ollama pull "$required_model"; then
-          success "Model %s berhasil tersedia." "Model %s is now available." "$required_model"
-        else
-          warning "Model %s gagal diunduh; instalasi SIFO tetap dilanjutkan." "Model %s could not be downloaded; SIFO installation will continue." "$required_model"
-        fi
-      done
-    else
-      warning "Unduhan model dilewati sesuai pilihan. Instalasi SIFO tetap dilanjutkan; alias LiteLLM tetap dikonfigurasi." "Model downloads were skipped as requested. SIFO installation will continue; LiteLLM aliases remain configured."
-    fi
-  fi
 else
-  warning "Daftar model Ollama tidak dapat dibaca. Tidak ada model yang dihapus atau diunduh otomatis; instalasi SIFO tetap dilanjutkan." "Could not read the Ollama model inventory. No models will be deleted or downloaded automatically; SIFO installation will continue."
+  OLLAMA_MODEL_FAILURES+=("lfm3-fast:latest (source lfm3:latest missing)")
+  OLLAMA_MODEL_FAILURES+=("lfm3-nothink:latest (source lfm3:latest missing)")
 fi
+
+if [ "${#OLLAMA_MODEL_FAILURES[@]}" -gt 0 ]; then
+  error "Model wajib LiteLLM/Ollama belum lengkap. Installer dihentikan; model yang sudah ada tetap dipertahankan." "Required LiteLLM/Ollama models are incomplete. Installer is stopping; existing models are preserved."
+  printf '  - %s\\n' "${OLLAMA_MODEL_FAILURES[@]}" >&2
+  error "Perbaiki koneksi Ollama/Registry lalu jalankan installer lagi; model yang sudah berhasil terpasang akan otomatis dilewati." "Fix Ollama/registry connectivity and rerun the installer; successfully installed models will be skipped."
+  exit 1
+fi
+success "Semua 8 entri model wajib siap: 6 payload unik + 2 alias LFM3." "All 8 required model entries are ready: 6 unique payloads + 2 LFM3 aliases."
+
 # Pull the currently selected local model if configured; failure does not block web startup.
 ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
 SELECTED_MODEL="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("model", ""))' 2>/dev/null || true)"
