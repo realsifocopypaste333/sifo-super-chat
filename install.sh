@@ -432,14 +432,14 @@ if command -v systemctl >/dev/null 2>&1; then
   if [ "$INSTALL_SELECTION_MODE" = "all" ]; then fix_existing_hermes_bridge_unit; fi
   for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do
     case "$INSTALL_SELECTION_MODE:$unit" in
-      manual:hermes-webui.service|manual:hermes-lan-bridge.service|skip:hermes-webui.service|skip:hermes-lan-bridge.service) continue ;;
+      manual:hermes-webui.service|manual:hermes-lan-bridge.service|manual:litellm.service|skip:hermes-webui.service|skip:hermes-lan-bridge.service|skip:litellm.service) continue ;;
     esac
     stop_system_unit "$unit" || exit 1
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
     for unit in "${SYSTEMD_USER_UNITS[@]}"; do
       case "$INSTALL_SELECTION_MODE:$unit" in
-        manual:hermes-webui.service|manual:hermes-gateway.service|skip:hermes-webui.service|skip:hermes-gateway.service) continue ;;
+        manual:hermes-webui.service|manual:hermes-gateway.service|manual:litellm.service|skip:hermes-webui.service|skip:hermes-gateway.service|skip:litellm.service) continue ;;
       esac
       stop_user_unit "$unit" || exit 1
     done
