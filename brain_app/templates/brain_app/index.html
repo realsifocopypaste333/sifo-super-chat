@@ -1617,7 +1617,11 @@ $('custom-provider-auto-connect').onclick=async()=>{
  const button=$('custom-provider-auto-connect'),key=$('custom-provider-auto-key').value.trim();
  if(!key){$('custom-provider-status').textContent='Tempel API key terlebih dahulu.';return}
  const tier=$('custom-provider-auto-tier').value,providerHint=$('custom-provider-auto-hint').value;
- const probableProvider=providerHint||(key.startsWith('AIza')?'google':key.startsWith('gsk_')?'groq':'');
+ const manualBaseUrl=($('custom-provider-url')?.value||'').trim();
+ const requestyContext=$('custom-provider-preset')?.value==='requesty'||
+  /https?:\/\/router(?:\.eu)?\.requesty\.ai\/v1\/?$/i.test(manualBaseUrl);
+ const effectiveProviderHint=providerHint||(requestyContext?'requesty':'');
+ const probableProvider=effectiveProviderHint||(key.startsWith('AIza')?'google':key.startsWith('gsk_')?'groq':'');
  if(['google','groq'].includes(probableProvider)&&tier!=='auto'){
   const confirmText=tier==='free'
    ?(uiLanguage()==='en'?'Confirm the Google project/Groq organization is truly on its Free billing plan.':'Pastikan project Google/organisasi Groq benar-benar memakai billing Free.')
@@ -1625,18 +1629,18 @@ $('custom-provider-auto-connect').onclick=async()=>{
   if(!window.confirm(confirmText))return;
  }
  if(probableProvider==='requesty'&&tier==='paid'&&!window.confirm(uiLanguage()==='en'
-  ?'Confirm this Requesty account is PAYG. Paid-model usage is billed with the 5% Requesty markup.'
-  :'Pastikan akun Requesty ini PAYG. Pemakaian model berbayar ditagih beserta markup Requesty 5%.'))return;
+  ?'Show Requesty paid models as selectable? Requests to paid models may incur charges at the model prices shown in the catalogue.'
+  :'Tampilkan model Requesty berbayar sebagai pilihan? Permintaan ke model berbayar dapat dikenai biaya sesuai harga yang ditampilkan di katalog.'))return;
  button.disabled=true;$('custom-provider-status').textContent='Mengenali provider, menguji API, dan mengambil daftar model…';
  try{
-  const d=await json('/api/provider/auto-configure/',{api_key:key,provider:$('custom-provider-auto-hint').value,account_tier:$('custom-provider-auto-tier').value});
+  const d=await json('/api/provider/auto-configure/',{api_key:key,provider:effectiveProviderHint,account_tier:tier});
   $('custom-provider-auto-key').value='';
   const english=uiLanguage()==='en';
   const tierNote=d.account_tier==='unknown'
    ?(english?' · Gemini billing tier is not exposed by the API key; confirm Free/Paid in Google AI Studio.':' · Tier tagihan Gemini tidak dapat dibaca dari API key; pastikan Free/Paid di Google AI Studio.')
    :'';
   const requestyNote=d.provider==='requesty'
-   ?(english?' · Requesty plan is not encoded in the key. Auto uses the verified $0 catalogue; Paid mode requires your PAYG confirmation.':' · Plan Requesty tidak ditandai oleh format key. Auto memakai katalog $0 terverifikasi; mode Paid memerlukan konfirmasi akun PAYG.')
+   ?(english?' · Requesty key verified through its approved-model catalogue. All key-approved models are listed; Auto activates a Free model when available, with prices shown per model.':' · Key Requesty diverifikasi melalui katalog model yang disetujui. Semua model yang diizinkan untuk key ditampilkan; mode Auto mengaktifkan model Free bila tersedia, dengan harga per model.')
    :'';
   const priceNote=d.model_pricing?.tier_class
    ?(english?' · selected model pricing: '+d.model_pricing.tier_class:' · kategori harga model: '+d.model_pricing.tier_class)
@@ -1939,7 +1943,7 @@ async function loadModels(){
      const input=pricePerMillion(item.prompt_price),output=pricePerMillion(item.completion_price);
      return english?'Paid model · '+(input||'input ?')+' in / '+(output||'output ?')+' out per 1M tokens':'Model berbayar · '+(input||'input ?')+' masuk / '+(output||'output ?')+' keluar per 1 juta token';
     }
-    return english?'Unknown price · unavailable until verified':'Harga belum diketahui · tidak tersedia sebelum diverifikasi';
+    return english?'Price not supplied by Requesty · check Model Library':'Requesty tidak memberi harga · periksa Model Library';
    }
    if(provider==='groq'){
     if(tier==='unresolved')return english?'Plan unconfirmed · choose Free or Paid':'Paket belum dikonfirmasi · pilih Free atau Paid';
@@ -1991,8 +1995,12 @@ async function loadModels(){
   customProviders.forEach(p=>{
    const providerLabel=p.provider_label||'Custom Endpoint';
    const profileLabel=p.label||'Saved API profile';
-   const tierLabel=(p.resolved_tier||'unresolved').toUpperCase();
-   const tierMode=p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'unknown').toUpperCase();
+   const tierLabel=p.provider_id==='requesty'
+    ?(english?'MODEL-BASED BILLING':'BIAYA PER MODEL')
+    :(p.resolved_tier||'unresolved').toUpperCase();
+   const tierMode=p.provider_id==='requesty'
+    ?(english?'Key-scoped catalogue': 'Katalog sesuai key')
+    :(p.account_tier==='auto'?(english?'Auto':'Otomatis'):(p.account_tier||'unknown').toUpperCase());
    const groupLabel=providerLabel+' · '+profileLabel+' · '+tierLabel+' ('+tierMode+') · '+verificationText(p);
    const heading=document.createElement('div');heading.className='custom-ai-model-group';heading.textContent=groupLabel;modelGrid.append(heading);
    const primaryGroup=document.createElement('optgroup');primaryGroup.label='CUSTOM AI · '+groupLabel;
@@ -2058,8 +2066,10 @@ async function loadModels(){
    if(['ollama','litellm'].includes(d.active?.provider)){
     info.textContent='Aktif: '+(d.active.provider==='ollama'?'Ollama lokal':'LiteLLM lokal')+' / '+d.active.model;
    }else if(activeProfile){
-    const tier=(activeProfile.resolved_tier||'free').toUpperCase();
-    info.textContent='Aktif: '+(activeProfile.provider_label||'Custom Endpoint')+' · '+activeProfile.label+' / '+d.active.model+' · '+tier+' tier';
+    const tier=activeProfile.provider_id==='requesty'
+     ?(english?'model-based pricing':'biaya per model')
+     :(activeProfile.resolved_tier||'free').toUpperCase()+' tier';
+    info.textContent='Aktif: '+(activeProfile.provider_label||'Custom Endpoint')+' · '+activeProfile.label+' / '+d.active.model+' · '+tier;
    }else{
     info.textContent='Belum ada profil Custom AI aktif.';
    }
