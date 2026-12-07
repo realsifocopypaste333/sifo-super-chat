@@ -1321,9 +1321,9 @@ async function retryLastAnswer(){
  if(!conversationId||activeChatRequestId){status('Tidak ada jawaban yang bisa diulang.');return}
  const rows=[...$('chat-container').querySelectorAll('.msg-row')];const lastAi=[...rows].reverse().find(x=>x.classList.contains('ai'));
  if(lastAi)lastAi.remove();
- const lastUser=[...rows].reverse().find(x=>x.classList.contains('user'));
+ const lastUser=[...history].reverse().find(x=>x.role==='user');
  if(!lastUser){status('Pesan pengguna tidak ditemukan.');return}
- await send({retry:true,message:lastUser.querySelector('.bubble')?.innerText||''});
+ await send({retry:true,message:lastUser.content});
 }
 function resendMessage(message){$('msg-input').value=message;$('msg-input').focus();send()}
 $('paste-btn')?.addEventListener('click',async()=>{try{$('msg-input').value=await navigator.clipboard.readText();$('msg-input').focus();$('msg-input').dispatchEvent(new Event('input',{bubbles:true}))}catch(e){$('msg-input').focus();status('Izin clipboard tidak tersedia. Gunakan Ctrl+V.')}});
@@ -1689,17 +1689,7 @@ async function loadModels(){
  }
 }
 async function activateModel(value,target){
- if(!value)return;const [provider,...rest]=value.split('::');
- try{await json('/api/set-model/',{provider,model:rest.join('::')});await loadModels();status('Model aktif diperbarui.')}
- catch(e){status(e.message);await loadModels()}
-}
-$('model-select').onchange=e=>activateModel(e.target.value,'local');
-$('custom-ai-model-select').onchange=e=>activateModel(e.target.value,'custom');
-$('chat-custom-ai-select').onchange=e=>{if(e.target.value)activateModel(e.target.value,'custom');};
-if($('model-refresh'))$('model-refresh').onclick=loadModels;
-$('chat-custom-ai-select')?.addEventListener('change',async()=>{
- const value=$('chat-custom-ai-select').value;if(!value)return;
- const [provider,model]=value.split('::');if(!provider||!model)return;
+ if(!value)return;const [provider,...rest]=value.split('::'),model=rest.join('::');
  try{
   if(provider.startsWith('custom_profile_')){
    const profileId=provider.slice('custom_profile_'.length);
@@ -1707,8 +1697,12 @@ $('chat-custom-ai-select')?.addEventListener('change',async()=>{
    await json('/api/set-model/',{provider:'custom_openai',model});
   }else await json('/api/set-model/',{provider,model});
   await loadModels();status('Model aktif: '+model);
- }catch(e){status('Gagal memilih model: '+e.message);await loadModels()}
-});
+ }catch(e){status(e.message);await loadModels()}
+}
+$('model-select').onchange=e=>activateModel(e.target.value,'local');
+$('custom-ai-model-select').onchange=e=>activateModel(e.target.value,'custom');
+$('chat-custom-ai-select').onchange=e=>activateModel(e.target.value,'custom');
+if($('model-refresh'))$('model-refresh').onclick=loadModels;
 const size=n=>{if(!Number.isFinite(Number(n)))return 'ukuran tidak diketahui';let v=Number(n),u=['B','KB','MB','GB','TB'],i=0;while(v>=1024&&i<4){v/=1024;i++}return v.toFixed(i?1:0)+' '+u[i]};
 renderOllamaCatalog();
 async function loadModelsCenter(){try{const d=await(await api('/api/ollama/manager/')).json();const list=$('ollama-model-list');list.replaceChildren();const gpu=d.gpu?.selected;$('model-pull-progress').textContent=d.ollama?.online?'Ollama '+(d.ollama.version||'aktif')+' · '+(d.models||[]).length+' model · '+(gpu?(gpu.gpu_percent+'% GPU '+(gpu.full_gpu?'Vulkan penuh':'GPU parsial/CPU')):'belum ada model aktif'):'Ollama offline: '+(d.ollama?.error||'layanan tidak tersedia');(d.models||[]).forEach(m=>{const c=document.createElement('article');c.className='model-card';const title=document.createElement('strong');title.textContent=m.name;const meta=document.createElement('small');meta.textContent=size(m.size)+' · '+(m.details?.parameter_size||'parameter ?')+' · '+(m.details?.quantization_level||'quantisasi ?');const actions=document.createElement('div');actions.className='actions';const choose=document.createElement('button');choose.className='btn';choose.textContent='Pilih';choose.disabled=!IS_STAFF;choose.title=IS_STAFF?'Pilih model aktif':'Hanya admin yang dapat mengganti model global';choose.onclick=async()=>{try{await json('/api/set-model/',{provider:'ollama',model:m.name});await loadModels();status('Model aktif: '+m.name)}catch(e){status(e.message)}};const details=document.createElement('button');details.className='btn';details.textContent='Detail';details.onclick=async()=>{try{const x=await json('/api/ollama/show/',{model:m.name});alert('Model: '+m.name+'\nFamily: '+(x.details?.family||'-')+'\nParameter: '+(x.details?.parameter_size||'-')+'\nQuantization: '+(x.details?.quantization_level||'-'))}catch(e){status(e.message)}};const del=document.createElement('button');del.className='btn danger';del.textContent='Hapus';del.disabled=!IS_STAFF;del.onclick=async()=>{if(!confirm('Hapus model '+m.name+'?'))return;try{await json('/api/ollama/delete/',{model:m.name});loadModelsCenter();loadModels()}catch(e){status(e.message)}};actions.append(choose,details,del);c.append(title,meta,actions);list.append(c)});const p=d.pull||{};if(p.running){const pct=p.total?Math.floor(100*p.completed/p.total):0;$('model-pull-progress').textContent='Mengunduh '+p.model+' · '+pct+'%';$('pull-bar').style.width=pct+'%'}else if(p.status==='error')$('model-pull-progress').textContent='Gagal: '+(p.error||'error');else if(p.status==='success')$('model-pull-progress').textContent='Unduhan selesai: '+p.model}catch(e){$('model-pull-progress').textContent='Model Center: '+e.message}}
