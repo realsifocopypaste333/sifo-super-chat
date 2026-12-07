@@ -913,8 +913,7 @@ function App(){
       #page-chat .chat-toolbar{padding:2px 0 2px!important}
       #page-chat .chat-heading{min-height:28px!important;gap:4px!important}
       #page-chat .chat-toolbar-actions{display:flex!important;flex:0 0 auto!important;flex-wrap:nowrap!important;gap:4px!important;width:auto!important}
-      #page-chat .chat-toolbar-actions #model-select{width:120px!important;min-width:0!important;max-width:120px!important;padding:6px 7.2px!important;font-size:12px!important}
-      #page-chat .chat-toolbar-actions #chat-custom-ai-select{max-width:min(288px,38.4vw)!important;padding:5.6px 8px!important;font-size:80%!important}
+      #page-chat .chat-toolbar-actions #model-select{width:190px!important;min-width:0!important;max-width:190px!important;padding:6px 7.2px!important;font-size:12px!important}
       #page-chat .chat-toolbar-actions #model-refresh{width:26px!important;height:26px!important;flex:0 0 26px!important;font-size:12px!important}
       #page-chat .chat-toolbar-actions #new-chat-btn{width:28px!important;min-width:28px!important;max-width:28px!important;padding:5px 0!important;font-size:12px!important;line-height:1!important;white-space:nowrap!important}
       #page-chat .chat-toolbar-actions #chat-fullscreen{width:26px!important;height:26px!important;flex:0 0 26px!important}
@@ -965,8 +964,7 @@ function App(){
       .global-appearance-section .palette-section h3{margin-bottom:9px!important}
       @media(max-width:680px){
         #page-chat .chat-toolbar-actions{gap:3px!important}
-        #page-chat .chat-toolbar-actions #model-select{width:98.4px!important;max-width:98.4px!important;padding:6px 7.2px!important;font-size:10.8px!important}
-        #page-chat .chat-toolbar-actions #chat-custom-ai-select{max-width:min(288px,38.4vw)!important;padding:5.6px 6.4px!important;font-size:80%!important}
+        #page-chat .chat-toolbar-actions #model-select{width:min(145px,38vw)!important;max-width:min(145px,38vw)!important;min-width:0!important;padding:6px 6.4px!important;font-size:10.8px!important}
         #page-chat .chat-toolbar-actions #new-chat-btn{width:26px!important;max-width:26px!important;min-width:26px!important;padding:4px 0!important;font-size:11px!important}
       }
       @media(max-width:900px){
