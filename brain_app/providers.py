@@ -222,8 +222,8 @@ def _valid_custom_base_url(value):
     return value.strip().rstrip("/")
 
 
-def discover_custom_provider_models(base_url, api_key=""):
-    """Discover model IDs from an OpenAI-compatible endpoint without saving credentials."""
+def discover_custom_provider_model_records(base_url, api_key=""):
+    """Fetch OpenAI-compatible model records and preserve vendor pricing metadata."""
     base_url = _valid_custom_base_url(base_url)
     if not isinstance(api_key, str) or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
         raise ValueError("API key tidak valid.")
@@ -231,21 +231,38 @@ def discover_custom_provider_models(base_url, api_key=""):
     try:
         response = requests.get(f"{base_url}/models", headers=headers, timeout=(5, 15))
         if response.status_code >= 400:
-            raise RuntimeError(f"Endpoint /models menolak permintaan (HTTP {response.status_code}). Pastikan Base URL dan API key benar.")
+            raise RuntimeError(
+                f"Endpoint /models menolak permintaan (HTTP {response.status_code}). "
+                "Pastikan Base URL dan API key benar."
+            )
         payload = response.json()
         entries = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(entries, list):
             raise RuntimeError("Respons /models bukan format OpenAI-compatible (data harus berupa array).")
-        models = sorted({item.get("id", "").strip() for item in entries
-                         if isinstance(item, dict) and isinstance(item.get("id"), str)
-                         and item.get("id", "").strip() and len(item["id"].strip()) <= 200})
-        if not models:
+        records, seen = [], set()
+        for item in entries:
+            if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+                continue
+            model_id = item["id"].strip()
+            if not model_id or len(model_id) > 200 or model_id in seen:
+                continue
+            seen.add(model_id)
+            records.append(item)
+        if not records:
             raise RuntimeError("Endpoint terhubung, tetapi tidak mengembalikan model yang dapat dipilih.")
-        return models[:500]
+        return records[:1000]
     except requests.RequestException as exc:
-        raise RuntimeError(f"Tidak dapat menghubungi endpoint: {exc.__class__.__name__}. Periksa Base URL dan jaringan.") from exc
+        raise RuntimeError(
+            f"Tidak dapat menghubungi endpoint: {exc.__class__.__name__}. Periksa Base URL dan jaringan."
+        ) from exc
     except (ValueError, TypeError) as exc:
         raise RuntimeError("Respons endpoint tidak valid atau bukan JSON model OpenAI-compatible.") from exc
+
+
+def discover_custom_provider_models(base_url, api_key=""):
+    """Compatibility helper returning model IDs only."""
+    return [item["id"].strip() for item in discover_custom_provider_model_records(base_url, api_key)]
+
 
 
 def discover_openrouter_models(api_key=""):
@@ -313,6 +330,241 @@ def discover_openrouter_models(api_key=""):
         raise RuntimeError(f"Tidak dapat menghubungi OpenRouter: {exc.__class__.__name__}.") from exc
     except (ValueError, TypeError) as exc:
         raise RuntimeError("Respons katalog OpenRouter bukan JSON yang valid.") from exc
+
+
+# Provider-published model entitlement catalogues, checked 2026-12-08.
+_REQUESTY_FREE_MODEL_IDS = {
+    "nvidia/nemotron-3.5-lightning-30b-a3b",
+    "nvidia/nemotron-3-ultra-550b-a55b",
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+    "google/gemma-4-31b-it",
+}
+_GEMINI_FREE_TIER_MODEL_IDS = {
+    "gemini-3.8-flash",
+    "gemini-3.7-flash",
+    "gemini-3.5-flash-lite",
+    "gemini-2.5-flash",
+    "gemini-2.5-flash-lite",
+}
+_GEMINI_PAID_ONLY_MODEL_IDS = {
+    "gemini-3.1-pro-preview",
+    "gemini-3.1-pro-preview-customtools",
+    "gemini-4-argon",
+    "gemini-3-pro-image",
+    "gemini-3.1-flash-image",
+    "gemini-3.1-flash-lite-image",
+}
+_GROQ_FREE_PLAN_MODEL_IDS = {
+    "canopylabs/orpheus-arabic-saudi",
+    "canopylabs/orpheus-v1-english",
+    "meta-llama/llama-prompt-guard-2-22m",
+    "meta-llama/llama-prompt-guard-2-86m",
+    "openai/gpt-oss-120b",
+    "openai/gpt-oss-20b",
+    "openai/gpt-oss-safeguard-20b",
+    "qwen/qwen3.8-27b",
+}
+
+
+def _number_or_none(value):
+    try:
+        number = float(value)
+        return number if number >= 0 else None
+    except (TypeError, ValueError, OverflowError):
+        return None
+
+
+def _catalog_record(model_id, tier_class, name=None, source="", prompt_price=None, completion_price=None):
+    return {
+        "id": model_id,
+        "name": str(name or model_id)[:240],
+        "tier_class": tier_class,
+        "source": source,
+        "prompt_price": str(prompt_price) if prompt_price is not None else None,
+        "completion_price": str(completion_price) if completion_price is not None else None,
+    }
+
+
+def _gemini_model_catalog(api_key):
+    """Use native Google ListModels; the OpenAI-compatible shim omits model metadata."""
+    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
+        raise ValueError("API key Gemini tidak valid.")
+    try:
+        response = requests.get(
+            "https://generativelanguage.googleapis.com/v1beta/models",
+            params={"key": api_key.strip()},
+            timeout=(5, 15),
+        )
+        if response.status_code >= 400:
+            raise RuntimeError(
+                f"Google Gemini ListModels menolak API key (HTTP {response.status_code}). "
+                "Periksa key dan project Google AI Studio."
+            )
+        payload = response.json()
+        entries = payload.get("models") if isinstance(payload, dict) else None
+        if not isinstance(entries, list):
+            raise RuntimeError("Google Gemini ListModels mengembalikan format yang tidak valid.")
+        catalog = []
+        for item in entries:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                continue
+            methods = item.get("supportedGenerationMethods")
+            if not isinstance(methods, list) or "generateContent" not in methods:
+                continue
+            model_id = item["name"].removeprefix("models/").strip()
+            if not model_id or len(model_id) > 200:
+                continue
+            if model_id in _GEMINI_FREE_TIER_MODEL_IDS:
+                tier_class, source = "free", "Google official pricing: Free Tier available"
+            elif model_id in _GEMINI_PAID_ONLY_MODEL_IDS:
+                tier_class, source = "paid", "Google official pricing: Free Tier not available"
+            else:
+                tier_class, source = "unknown", "Google pricing tier not explicitly classified by SIFO"
+            catalog.append(_catalog_record(
+                model_id, tier_class, item.get("displayName") or model_id, source
+            ))
+        if not catalog:
+            raise RuntimeError("Google Gemini tidak mengembalikan model generateContent yang dapat dipilih.")
+        return sorted(catalog, key=lambda item: (
+            {"free": 0, "paid": 1, "unknown": 2}[item["tier_class"]],
+            item["name"].casefold(),
+        ))
+    except requests.RequestException as exc:
+        raise RuntimeError(f"Tidak dapat menghubungi Google Gemini: {exc.__class__.__name__}.") from exc
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Respons Google Gemini ListModels bukan JSON yang valid.") from exc
+
+
+def discover_profile_model_catalog(provider_id, base_url, api_key):
+    """Classify models only from current provider catalogues or explicit price evidence."""
+    provider_id = str(provider_id or "custom").strip().lower()
+    if provider_id == "openrouter":
+        return [
+            _catalog_record(
+                item["id"], item.get("price_class", "unknown"),
+                item.get("name") or item["id"],
+                "OpenRouter authenticated /models pricing",
+                item.get("prompt_price"), item.get("completion_price"),
+            )
+            for item in discover_openrouter_models(api_key)
+        ]
+    if provider_id == "google":
+        return _gemini_model_catalog(api_key)
+
+    records = discover_custom_provider_model_records(base_url, api_key)
+    catalog = []
+    for item in records:
+        model_id = item["id"].strip()
+        pricing = item.get("pricing") if isinstance(item.get("pricing"), dict) else {}
+        prompt, completion = _number_or_none(pricing.get("prompt")), _number_or_none(pricing.get("completion"))
+        both = prompt is not None and completion is not None
+        zero = both and prompt == 0 and completion == 0
+        paid_price = (prompt is not None and prompt > 0) or (completion is not None and completion > 0)
+        if provider_id == "requesty":
+            tier_class = "free" if model_id in _REQUESTY_FREE_MODEL_IDS else "paid"
+            source = "Requesty official Free Models page (current 4-model list)"
+        elif provider_id == "groq":
+            tier_class = "free" if model_id in _GROQ_FREE_PLAN_MODEL_IDS else ("paid" if paid_price else "unknown")
+            source = "Groq official Free Plan Limits / model pricing"
+        elif zero:
+            tier_class, source = "free", "Provider /models: prompt and completion prices both zero"
+        elif paid_price:
+            tier_class, source = "paid", "Provider /models: positive token price"
+        elif provider_id in {"openai", "deepseek"}:
+            tier_class, source = "paid", "Provider direct API is token-billed"
+        else:
+            tier_class, source = "unknown", "Provider /models did not publish verifiable pricing"
+        catalog.append(_catalog_record(
+            model_id, tier_class, item.get("name") or model_id, source,
+            pricing.get("prompt"), pricing.get("completion"),
+        ))
+    return sorted(catalog, key=lambda item: (
+        {"free": 0, "paid": 1, "zero_price_credit_may_be_required": 2, "unknown": 3}.get(item["tier_class"], 4),
+        item["name"].casefold(),
+    ))
+
+
+def _detect_openrouter_funding_tier(api_key):
+    """OpenRouter /credits requires a Management key; ordinary inference keys cannot reveal balance."""
+    try:
+        response = requests.get(
+            "https://openrouter.ai/api/v1/credits",
+            headers={"Authorization": f"Bearer {api_key.strip()}"},
+            timeout=(3, 8),
+        )
+        if response.status_code in (401, 403):
+            return None, "OpenRouter funding is not exposed to this inference key (Management key required)."
+        if response.status_code >= 400:
+            return None, f"OpenRouter /credits returned HTTP {response.status_code}."
+        data = response.json().get("data", {})
+        total = _number_or_none(data.get("total_credits"))
+        usage = _number_or_none(data.get("total_usage"))
+        if total is None or usage is None:
+            return None, "OpenRouter /credits did not return valid credit totals."
+        return ("paid" if total > usage else "free"), "Detected from OpenRouter Management /credits."
+    except (requests.RequestException, ValueError, TypeError):
+        return None, "OpenRouter funding could not be read; applying Free-safe filtering."
+
+
+def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
+    requested = str(requested_tier or "auto").strip().lower()
+    if requested not in {"auto", "free", "paid"}:
+        raise ValueError("Account tier harus Auto, Free, atau Paid.")
+    if requested in {"free", "paid"}:
+        return requested, "user_selected"
+    if provider_id == "openrouter":
+        detected, message = _detect_openrouter_funding_tier(api_key)
+        if detected:
+            return detected, "provider_detected: " + message
+        return "free", "safe_default: " + message
+    if provider_id in {"openai", "deepseek"}:
+        return "paid", "provider_pricing: direct API usage is billed per token."
+    # Google tier is project-level; Requesty and Groq tier is account/org-level.
+    # Their ordinary inference keys do not expose billing tier, so Auto is Free-safe.
+    return "free", "safe_default: billing tier is not exposed by this provider's inference key."
+
+
+def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
+    if resolved_tier == "free":
+        return [item for item in catalog if item.get("tier_class") == "free"]
+    if resolved_tier != "paid":
+        return []
+    if provider_id == "openrouter":
+        # :free variants are guaranteed without a credit purchase. Other $0
+        # models may require a funded account; Paid mode is the explicit choice.
+        return [
+            item for item in catalog
+            if item.get("tier_class") in {"free", "zero_price_credit_may_be_required", "paid"}
+        ]
+    if provider_id == "google":
+        # Paid Gemini projects are billed at Paid-tier rates even for Free-eligible IDs.
+        return [item for item in catalog if item.get("tier_class") in {"free", "paid"}]
+    if provider_id in {"requesty", "groq"}:
+        return [item for item in catalog if item.get("tier_class") in {"free", "paid", "unknown"}]
+    if provider_id in {"openai", "deepseek"}:
+        return [item for item in catalog if item.get("tier_class") == "paid"]
+    # An explicitly confirmed Paid tier may use unknown-priced endpoints, but SIFO
+    # labels them "price not supplied" rather than falsely calling them Free.
+    return [
+        item for item in catalog
+        if item.get("tier_class") in {"free", "paid", "zero_price_credit_may_be_required", "unknown"}
+    ]
+
+
+def _annotate_catalog_for_account(provider_id, catalog, resolved_tier):
+    output = []
+    for item in catalog:
+        copy = dict(item)
+        if (provider_id in {"google", "groq"} and resolved_tier == "paid"):
+            copy["account_cost_class"] = "paid"
+        elif copy.get("tier_class") == "unknown":
+            copy["account_cost_class"] = "unknown"
+        elif copy.get("tier_class") == "zero_price_credit_may_be_required":
+            copy["account_cost_class"] = "zero_price_credit_may_be_required"
+        else:
+            copy["account_cost_class"] = copy.get("tier_class")
+        output.append(copy)
+    return output
 
 
 def detect_custom_provider(api_key, provider_hint=""):
@@ -396,81 +648,74 @@ def detect_custom_provider(api_key, provider_hint=""):
     return provider, label, base_url
 
 
-def auto_configure_custom_provider(api_key, provider_hint=""):
-    """Detect provider, verify the exact API key/endpoint pair, then save a profile."""
+def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto"):
+    """Detect provider and activate only a model verified for its selected account tier."""
     provider, label, base_url = detect_custom_provider(api_key, provider_hint)
-    openrouter_catalogue = discover_openrouter_models(api_key) if provider == "openrouter" else None
-    models = (
-        [item["id"] for item in openrouter_catalogue]
-        if openrouter_catalogue is not None
-        else discover_custom_provider_models(base_url, api_key)
-    )
-    preferred = {
-        # OpenRouter uses one key for free and paid models. Default to a guaranteed
-        # :free variant to avoid silently selecting a billable model on first connect.
-        "openrouter": (),
-        "requesty": (),
-        "google": ("gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.1-flash-lite", "gemini-2.5-flash"),
-        "openai": ("gpt-4o-mini", "gpt-4.1-mini"),
-        "deepseek": ("deepseek-chat", "deepseek-reasoner"),
-        "groq": ("llama-3.3-70b-versatile", "llama-3.1-8b-instant"),
-        "mistral": ("mistral-small-latest",),
-        "together": ("meta-llama/Llama-3.3-70B-Instruct-Turbo",),
-        "fireworks": ("accounts/fireworks/models/llama-v3p3-70b-instruct",),
-        "cerebras": ("llama3.3-70b",),
-        "xai": ("grok-3-mini", "grok-3"),
-        "perplexity": ("sonar", "sonar-pro"),
-        "nvidia": ("meta/llama-3.1-70b-instruct",),
-    }.get(provider, ())
-    if provider == "openrouter":
-        model = next(
-            (item["id"] for item in openrouter_catalogue if item.get("price_class") == "free"),
-            None,
+    full_catalog = discover_profile_model_catalog(provider, base_url, api_key)
+    resolved_tier, detection = _resolve_profile_account_tier(provider, account_tier, api_key)
+    allowed_catalog = _models_allowed_for_tier(provider, full_catalog, resolved_tier)
+    models = [item["id"] for item in allowed_catalog]
+    if not models:
+        raise RuntimeError(
+            f"Tidak ada model yang terbukti cocok untuk Account tier {resolved_tier.upper()} pada {label}. "
+            "Auto hanya memilih model Free yang terverifikasi. Pilih Paid hanya jika billing provider aktif."
         )
-        if not model:
-            raise RuntimeError(
-                "OpenRouter berhasil terhubung, tetapi tidak ada varian :free pada katalog saat ini. "
-                "Pilih model secara manual; SIFO tidak akan otomatis memilih model yang mungkin berbayar."
-            )
-    elif provider == "google":
-        # Gemini API keys do not reveal a project's billing tier. Auto-connect
-        # therefore chooses only a model documented as available on Free Tier;
-        # paid-only models remain a deliberate manual selection.
-        model = next((candidate for candidate in preferred if candidate in models), None)
-        if not model:
-            raise RuntimeError(
-                "Google Gemini key and model endpoint are reachable, but no currently documented "
-                "Free Tier model was found in this project's model list. SIFO will not guess a "
-                "paid model. Confirm the project's billing tier in Google AI Studio before selecting one manually."
-            )
-    else:
-        model = next((candidate for candidate in preferred if candidate in models), models[0])
-    profile = _persist_verified_custom_profile(
-        label, base_url, api_key, model, models, provider_id=provider
+    preferred = {
+        "requesty": (
+            "nvidia/nemotron-3.5-lightning-30b-a3b",
+            "google/gemma-4-31b-it",
+            "nvidia/nemotron-3-ultra-550b-a55b",
+        ),
+        "google": (
+            "gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.5-flash-lite",
+            "gemini-3.1-pro-preview", "gemini-2.5-flash-lite", "gemini-2.5-flash",
+        ),
+        "groq": ("openai/gpt-oss-120b", "openai/gpt-oss-20b", "qwen/qwen3.8-27b"),
+        "openai": ("gpt-4.1-mini", "gpt-4o-mini"),
+        "deepseek": ("deepseek-flash", "deepseek-v4-pro", "deepseek-chat"),
+    }.get(provider, ())
+    model = next((candidate for candidate in preferred if candidate in models), None)
+    if provider == "openrouter":
+        if resolved_tier == "free":
+            model = next((item["id"] for item in allowed_catalog if item.get("tier_class") == "free"), None)
+        else:
+            paid = [
+                item for item in allowed_catalog
+                if item.get("tier_class") == "paid"
+            ]
+            def price_sum(item):
+                prompt = _number_or_none(item.get("prompt_price"))
+                completion = _number_or_none(item.get("completion_price"))
+                return prompt + completion if prompt is not None and completion is not None else float("inf")
+            paid.sort(key=price_sum)
+            model = next((item["id"] for item in paid if price_sum(item) < float("inf")), model)
+    if not model:
+        model = models[0]
+    annotated = _annotate_catalog_for_account(provider, allowed_catalog, resolved_tier)
+    _persist_verified_custom_profile(
+        label, base_url, api_key, model, [item["id"] for item in annotated],
+        provider_id=provider, account_tier=account_tier, resolved_tier=resolved_tier,
+        tier_detection=detection, full_model_catalog=full_catalog,
+        allowed_model_catalog=annotated,
     )
+    stored = _read_custom_profiles()
+    profile = next((
+        item for item in stored.get("profiles", [])
+        if isinstance(item, dict)
+        and item.get("base_url", "").rstrip("/") == base_url.rstrip("/")
+        and item.get("api_key") == str(api_key).strip()
+    ), None)
+    if not profile:
+        raise RuntimeError("Profil API tidak dapat disimpan.")
     aktifkan_custom_profile(profile["id"], model=model)
     simpan_konfig("custom_openai", model)
-    selected_pricing = (
-        next((item for item in openrouter_catalogue if item["id"] == model), None)
-        if provider == "openrouter" else None
-    )
     return {
-        "profile_id": profile["id"],
-        "provider": provider,
-        "detected_provider": provider,
-        "provider_label": label,
-        "label": label,
-        "base_url": base_url,
-        "model": model,
-        "models": models,
-        "total": len(models),
-        "active": True,
-        "verification_status": "valid",
-        "account_tier": "unknown" if provider == "google" else None,
-        "model_pricing": (
-            {key: selected_pricing.get(key) for key in ("price_class", "prompt_price", "completion_price")}
-            if selected_pricing else None
-        ),
+        "profile_id": profile["id"], "provider": provider, "detected_provider": provider,
+        "provider_label": label, "label": label, "base_url": base_url, "model": model,
+        "models": [item["id"] for item in annotated], "total": len(annotated),
+        "active": True, "verification_status": "valid",
+        "account_tier": account_tier, "resolved_tier": resolved_tier,
+        "tier_detection": detection,
     }
 
 
@@ -645,13 +890,21 @@ def _safe_profile_summary(profile):
         "verification_status": profile.get("verification_status", "unchecked"),
         "verification_message": profile.get("verification_message", ""),
         "verified_at": profile.get("verified_at", ""),
+        "account_tier": profile.get("account_tier", "auto"),
+        "resolved_tier": profile.get("resolved_tier", "free"),
+        "tier_detection": profile.get("tier_detection", "safe_default"),
+        "model_catalog": profile.get("allowed_model_catalog", []),
         "active": False,
         "source": profile.get("source", "manual"),
     }
 
 
-def _persist_verified_custom_profile(label, base_url, api_key, model, models, provider_id=None):
-    """Persist a profile only after its exact endpoint/key pair returned the model list."""
+def _persist_verified_custom_profile(
+    label, base_url, api_key, model, models, provider_id=None,
+    account_tier="auto", resolved_tier="free", tier_detection="safe_default",
+    full_model_catalog=None, allowed_model_catalog=None,
+):
+    """Persist only after provider, URL, key, model and billing-tier checks pass."""
     label = label.strip() if isinstance(label, str) else ""
     model = model.strip() if isinstance(model, str) else ""
     api_key = api_key.strip() if isinstance(api_key, str) else ""
@@ -667,19 +920,14 @@ def _persist_verified_custom_profile(label, base_url, api_key, model, models, pr
         if isinstance(item, str) and item.strip() and len(item.strip()) <= 200
     })
     if model not in clean_models:
-        raise ValueError(
-            "Model ID yang dipilih tidak ditemukan pada katalog dari pasangan Base URL dan API key ini."
-        )
+        raise ValueError("Model tidak cocok dengan katalog dan Account tier profil ini.")
     detected_id, detected_label = _custom_provider_identity(base_url)
     if provider_id:
         provider_id = str(provider_id).strip().lower()
         if provider_id not in _CUSTOM_PROVIDER_ENDPOINTS or detected_id != provider_id:
-            raise ValueError(
-                "Provider tidak cocok dengan hostname/path Base URL. Periksa provider atau gunakan Custom Endpoint."
-            )
+            raise ValueError("Provider tidak cocok dengan hostname/path Base URL.")
     else:
         provider_id = detected_id
-    provider_label = _CUSTOM_PROVIDER_ENDPOINTS.get(provider_id, (detected_label, "", ""))[0]
     data = _read_custom_profiles()
     profiles = data.setdefault("profiles", [])
     profile = next((
@@ -693,12 +941,6 @@ def _persist_verified_custom_profile(label, base_url, api_key, model, models, pr
             raise ValueError("Maksimal 100 profil API key.")
         profile = {"id": uuid.uuid4().hex[:16]}
         profiles.append(profile)
-    verification_message = "API key, Base URL, dan Model ID cocok dengan katalog endpoint."
-    if provider_id == "google":
-        verification_message = (
-            "API key, Base URL, and model endpoint verified. Google Gemini does not expose "
-            "the project billing tier through the API key or model-list response; account tier remains unknown."
-        )
     profile.update({
         "label": label,
         "base_url": base_url,
@@ -706,8 +948,21 @@ def _persist_verified_custom_profile(label, base_url, api_key, model, models, pr
         "model": model,
         "models": clean_models[:1000],
         "provider_id": provider_id,
+        "account_tier": account_tier,
+        "resolved_tier": resolved_tier,
+        "tier_detection": str(tier_detection or "")[:400],
+        "full_model_catalog": [
+            item for item in (full_model_catalog or [])
+            if isinstance(item, dict) and isinstance(item.get("id"), str)
+        ][:1000],
+        "allowed_model_catalog": [
+            item for item in (allowed_model_catalog or [])
+            if isinstance(item, dict) and isinstance(item.get("id"), str)
+        ][:1000],
         "verification_status": "valid",
-        "verification_message": verification_message,
+        "verification_message": (
+            f"API key, endpoint and model verified for {resolved_tier.upper()} tier."
+        ),
         "verified_at": _utc_now_iso(),
     })
     _write_custom_profiles(data)
@@ -715,7 +970,7 @@ def _persist_verified_custom_profile(label, base_url, api_key, model, models, pr
 
 
 def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
-    """Verify one saved API key against its own endpoint and the selected model."""
+    """Re-check a saved API key, endpoint, selected model and account-tier eligibility."""
     data = _read_custom_profiles()
     profile = next((
         item for item in data.get("profiles", [])
@@ -726,70 +981,66 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
     base_url = profile.get("base_url", "")
     api_key = profile.get("api_key", "")
     selected_model = str(model if model is not None else profile.get("model", "")).strip()
-    message = ""
-    models = []
+    provider_id, _ = _custom_provider_identity(base_url)
     status = "invalid"
-    model_pricing = None
+    message = ""
+    full_catalog, allowed_catalog = [], []
+    resolved_tier = profile.get("resolved_tier", "free")
+    detection = profile.get("tier_detection", "unchecked")
     try:
         if not api_key:
             raise RuntimeError("API key pada profil ini kosong.")
-        provider_id, _ = _custom_provider_identity(base_url)
-        if provider_id == "openrouter":
-            catalogue = discover_openrouter_models(api_key)
-            models = [item["id"] for item in catalogue]
-            model_pricing = next((item for item in catalogue if item["id"] == selected_model), None)
-        else:
-            models = discover_custom_provider_models(base_url, api_key)
+        full_catalog = discover_profile_model_catalog(provider_id, base_url, api_key)
+        resolved_tier, detection = _resolve_profile_account_tier(
+            provider_id, profile.get("account_tier", "auto"), api_key
+        )
+        allowed_catalog = _models_allowed_for_tier(provider_id, full_catalog, resolved_tier)
+        full_ids = {item["id"] for item in full_catalog}
+        allowed_ids = {item["id"] for item in allowed_catalog}
         if not selected_model:
-            raise RuntimeError("Profil belum memiliki Model ID.")
-        if selected_model not in models:
-            status = "model_missing"
+            status, message = "model_missing", "Pilih Model ID untuk profil ini terlebih dahulu."
+        elif selected_model not in full_ids:
+            status, message = "model_missing", "Model ID tidak ditemukan pada katalog terbaru dari API key dan Base URL ini."
+        elif selected_model not in allowed_ids:
+            status = "tier_mismatch"
             message = (
-                "API key cocok dengan endpoint, tetapi Model ID tersimpan tidak ada pada katalog endpoint ini."
+                f"Model '{selected_model}' tidak cocok dengan Account tier {resolved_tier.upper()}. "
+                "Pilih model dari daftar tier ini atau ubah tier hanya jika billing akun memang aktif."
             )
         else:
             status = "valid"
-            if provider_id == "openrouter":
-                category = (model_pricing or {}).get("price_class", "unknown")
-                message = (
-                    "API key and model verified. OpenRouter account keys can use both free and paid models; "
-                    f"selected model pricing class: {category}."
-                )
-            elif provider_id == "google":
-                message = (
-                    "API key, Base URL, and model endpoint verified. Google Gemini does not expose the "
-                    "project billing tier through the API key or model-list response; account tier remains unknown."
-                )
-            else:
-                message = "API key, Base URL, dan Model ID terverifikasi."
+            message = f"API key, endpoint, dan model terverifikasi untuk Account tier {resolved_tier.upper()}."
     except (ValueError, RuntimeError) as exc:
-        message = str(exc)[:300]
+        message = str(exc)[:400]
     except Exception as exc:
-        message = "Validasi endpoint gagal (" + exc.__class__.__name__ + ")."
+        message = "Pemeriksaan API gagal (" + exc.__class__.__name__ + ")."
+
+    profile["provider_id"] = provider_id
+    profile["resolved_tier"] = resolved_tier
+    profile["tier_detection"] = str(detection or "")[:400]
     profile["verification_status"] = status
     profile["verification_message"] = message
     profile["verified_at"] = _utc_now_iso()
-    if models:
-        profile["models"] = models[:1000]
-        provider_id, _ = _custom_provider_identity(base_url)
-        if provider_id != "custom":
-            profile["provider_id"] = provider_id
+    if full_catalog:
+        annotated = _annotate_catalog_for_account(provider_id, allowed_catalog, resolved_tier)
+        profile["full_model_catalog"] = full_catalog[:1000]
+        profile["allowed_model_catalog"] = annotated[:1000]
+        profile["models"] = [item["id"] for item in annotated][:1000]
     if status == "valid":
         profile["model"] = selected_model
     _write_custom_profiles(data)
     result = _safe_profile_summary(profile)
     result.update({
         "valid": status == "valid",
-        "models": models,
+        "models": profile.get("models", []),
+        "model_catalog": profile.get("allowed_model_catalog", []),
+        "account_tier": profile.get("account_tier", "auto"),
+        "resolved_tier": resolved_tier,
+        "tier_detection": detection,
         "message": message,
-        "model_pricing": (
-            {key: model_pricing.get(key) for key in ("price_class", "free", "zero_price", "prompt_price", "completion_price")}
-            if isinstance(model_pricing, dict) else None
-        ),
-        "account_tier": "unknown" if _custom_provider_identity(base_url)[0] == "google" else None,
     })
     if raise_on_error and status != "valid":
-        raise RuntimeError(message or "Profil Custom AI tidak lolos pemeriksaan.")
+        raise RuntimeError(message or "Profil Custom AI tidak cocok dengan katalog/tier.")
     return result
 
 
@@ -926,8 +1177,29 @@ def daftar_custom_profiles():
     return output
 
 
-def tambah_custom_profile(label, base_url, api_key, model, models=None, provider_id=None):
-    """Validate the exact endpoint/key pair before storing a credential profile."""
+def set_custom_profile_tier(profile_id, account_tier):
+    """Change a saved profile's billing tier selection and re-check its selected model."""
+    tier = str(account_tier or "").strip().lower()
+    if tier not in {"auto", "free", "paid"}:
+        raise ValueError("Account tier harus Auto, Free, atau Paid.")
+    data = _read_custom_profiles()
+    profile = next((
+        item for item in data.get("profiles", [])
+        if isinstance(item, dict) and item.get("id") == str(profile_id)
+    ), None)
+    if profile is None:
+        raise ValueError("Profil Custom AI tidak ditemukan.")
+    profile["account_tier"] = tier
+    profile["verification_status"] = "unchecked"
+    profile["verification_message"] = "Account tier berubah; pemeriksaan ulang diperlukan."
+    _write_custom_profiles(data)
+    return verifikasi_custom_profile(profile_id)
+
+
+def tambah_custom_profile(
+    label, base_url, api_key, model, models=None, provider_id=None, account_tier="auto"
+):
+    """Verify the exact endpoint/key pair and model eligibility before saving."""
     label = label.strip() if isinstance(label, str) else ""
     model = model.strip() if isinstance(model, str) else ""
     api_key = api_key.strip() if isinstance(api_key, str) else ""
@@ -938,14 +1210,30 @@ def tambah_custom_profile(label, base_url, api_key, model, models=None, provider
     if not model or len(model) > 200 or any(ch.isspace() for ch in model):
         raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 200 karakter).")
     base_url = _valid_custom_base_url(base_url)
-    discovered = discover_custom_provider_models(base_url, api_key)
-    if model not in discovered:
+    detected_id, _ = _custom_provider_identity(base_url)
+    if provider_id and str(provider_id).strip().lower() != detected_id:
+        raise ValueError("Provider tidak cocok dengan hostname dan path Base URL.")
+    provider_id = detected_id
+    full_catalog = discover_profile_model_catalog(provider_id, base_url, api_key)
+    resolved_tier, detection = _resolve_profile_account_tier(provider_id, account_tier, api_key)
+    allowed_catalog = _models_allowed_for_tier(provider_id, full_catalog, resolved_tier)
+    full_ids = {item["id"] for item in full_catalog}
+    allowed_ids = {item["id"] for item in allowed_catalog}
+    if model not in full_ids:
+        raise ValueError("Model ID tidak ditemukan pada katalog endpoint dan API key ini.")
+    if model not in allowed_ids:
         raise ValueError(
-            "Model ID yang dimasukkan tidak tersedia pada katalog dari endpoint dan API key ini."
+            f"Model '{model}' tidak cocok dengan Account tier {resolved_tier.upper()}. "
+            "Pilih model yang sesuai atau ubah tier hanya jika billing provider memang aktif."
         )
+    annotated = _annotate_catalog_for_account(provider_id, allowed_catalog, resolved_tier)
     return _persist_verified_custom_profile(
-        label, base_url, api_key, model, discovered, provider_id=provider_id
+        label, base_url, api_key, model, [item["id"] for item in annotated],
+        provider_id=provider_id, account_tier=account_tier,
+        resolved_tier=resolved_tier, tier_detection=detection,
+        full_model_catalog=full_catalog, allowed_model_catalog=annotated,
     )
+
 
 def aktifkan_custom_profile(profile_id, model=None):
     """Re-check a saved key against its own Base URL before switching the active provider."""
@@ -1192,7 +1480,7 @@ def discover_provider_models(provider):
 
 
 def daftar_provider():
-    """Return independent model groups for local services and each verified API profile."""
+    """Return local models and independently tier-filtered saved API profiles."""
     providers = [
         {
             "id": "ollama", "label": PROVIDERS["ollama"]["label"],
@@ -1209,15 +1497,14 @@ def daftar_provider():
     profiles = daftar_custom_profiles()
     for profile in profiles:
         profile_id = str(profile.get("id") or "")
-        models = profile.get("models") or ([profile.get("model")] if profile.get("model") else [])
+        models = profile.get("models") or []
         if not profile_id or not models:
             continue
         provider_label = profile.get("provider_label") or "Custom Endpoint"
         profile_label = str(profile.get("label") or "API Profile")[:80]
         providers.append({
             "id": f"custom_profile_{profile_id}",
-            "profile_id": profile_id,
-            "label": profile_label,
+            "profile_id": profile_id, "label": profile_label,
             "provider_label": provider_label,
             "provider_id": profile.get("provider_id") or "custom",
             "group": f"{provider_label} · {profile_label}",
@@ -1225,22 +1512,21 @@ def daftar_provider():
             "key_ada": bool(profile.get("key_ada")),
             "verification_status": profile.get("verification_status", "unchecked"),
             "models": models,
+            "model_catalog": profile.get("model_catalog", []),
+            "account_tier": profile.get("account_tier", "auto"),
+            "resolved_tier": profile.get("resolved_tier", "free"),
+            "tier_detection": profile.get("tier_detection", ""),
             "base_url": profile.get("base_url", ""),
         })
-
-    # Read-only compatibility fallback for an older one-profile installation.
     if not profiles:
         custom = status_custom_provider()
         if custom.get("base_url"):
             provider_id, provider_label = _custom_provider_identity(custom["base_url"])
             providers.append({
-                "id": "custom_openai",
-                "label": custom["label"],
-                "provider_label": provider_label,
-                "provider_id": provider_id,
+                "id": "custom_openai", "label": custom["label"],
+                "provider_label": provider_label, "provider_id": provider_id,
                 "group": f"{provider_label} · {custom['label']}",
-                "type": "openai-compatible",
-                "key_ada": custom["key_ada"],
+                "type": "openai-compatible", "key_ada": custom["key_ada"],
                 "verification_status": "unchecked",
                 "models": custom.get("models") or ([custom["model"]] if custom.get("model") else []),
             })
