@@ -25,6 +25,12 @@ fi
 stop_all_services() {
   local result=0 helper="/usr/local/sbin/sifo-system-stop" manager="/usr/local/bin/sifo-ecosystem"
   printf '\\n=== STOP ALL: SYSTEM + USER SYSTEMD ===\\n'
+  # When launched from the checkout (including the desktop shortcut), reuse the
+  # full SIFO controller so PID-tracked core processes are stopped as well.
+  if [ -x "$SCRIPT_DIR/sifo-ctl.sh" ]; then
+    bash "$SCRIPT_DIR/sifo-ctl.sh" stop-all
+    return $?
+  fi
   if [ -x "$helper" ]; then
     if [ "$(id -u)" -eq 0 ]; then
       "$helper" || result=1
