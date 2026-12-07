@@ -819,7 +819,7 @@ Open Preferences (gear icon), then ADVANCED UI / Customizer, to configure:
 - Theme and colors: dark/light appearance, preset themes and available accent palettes.
 - Layout: compact density, sidebar width, and navigation module visibility/order where supported.
 - Visual effects: 3D scene/particles, glow, perspective grid, glass transparency, scanlines and motion preferences.
-- Typography: workspace font size and karaoke/TTS font family, size, weight, panel height, color and alignment.
+- Typography: workspace/body font family from the 100-font local catalog, separate heading and monospace families, font size, body/heading weight, normal/italic style, line height, letter spacing, paragraph spacing, and a live preview; Karaoke/TTS has independent font family, size, weight, line height, letter spacing, panel height, color and alignment.
 - Language: use the top-bar ID / EN selector.
 
 Use Apply Changes to apply settings. Reset Defaults restores default appearance values. UI preferences are stored in the current browser profile and are not synchronized between browsers or accounts.
@@ -844,7 +844,7 @@ Buka Preferences (ikon roda gigi), lalu ADVANCED UI / Customizer, untuk mengatur
 - Tema dan warna: tampilan gelap/terang, tema preset, dan palet aksen yang tersedia.
 - Layout: kepadatan ringkas, lebar sidebar, serta visibilitas/urutan modul navigasi jika didukung.
 - Efek visual: adegan/partikel 3D, glow, grid perspektif, transparansi kaca, scanline, dan preferensi gerakan.
-- Tipografi: ukuran huruf workspace serta keluarga font, ukuran, ketebalan, tinggi panel, warna, dan perataan teks karaoke/TTS.
+- Tipografi: keluarga font workspace dari katalog lokal 100 font, font judul dan monospace terpisah, ukuran, ketebalan teks/judul, gaya normal/miring, tinggi baris, jarak huruf, jarak paragraf, serta pratinjau langsung; Karaoke/TTS memiliki pengaturan terpisah untuk keluarga, ukuran, ketebalan, tinggi baris, jarak huruf, tinggi panel, warna, dan perataan.
 - Bahasa: gunakan pemilih ID / EN pada top bar.
 
 Gunakan Apply Changes untuk menerapkan pengaturan. Reset Defaults mengembalikan nilai tampilan awal. Preferensi UI disimpan pada profil browser saat ini dan tidak disinkronkan antar-browser atau akun.
