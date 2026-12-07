@@ -1580,7 +1580,13 @@ def daftar_provider():
     profiles = daftar_custom_profiles()
     for profile in profiles:
         profile_id = str(profile.get("id") or "")
-        models = profile.get("models") or []
+        verified_tier_catalog = profile.get("model_catalog") or []
+        tier_verified = (
+            profile.get("verification_status") in {"valid", "tier_mismatch"}
+            and isinstance(verified_tier_catalog, list)
+            and bool(verified_tier_catalog)
+        )
+        models = profile.get("models") or [] if tier_verified else []
         if not profile_id or not models:
             continue
         provider_label = profile.get("provider_label") or "Custom Endpoint"
@@ -1603,7 +1609,7 @@ def daftar_provider():
         })
     if not profiles:
         custom = status_custom_provider()
-        if custom.get("base_url"):
+        if custom.get("base_url") and custom.get("key_ada"):
             provider_id, provider_label = _custom_provider_identity(custom["base_url"])
             providers.append({
                 "id": "custom_openai", "label": custom["label"],
@@ -1633,7 +1639,12 @@ def _active_custom_profile_for_model(model):
         raise RuntimeError("Profil Custom AI aktif tidak memiliki Base URL atau API key.")
     _valid_custom_base_url(profile["base_url"])
     available = profile.get("models") if isinstance(profile.get("models"), list) else []
-    if profile.get("verification_status") != "valid" or profile.get("model") != model or model not in available:
+    if (
+        profile.get("verification_status") != "valid"
+        or not profile.get("allowed_model_catalog")
+        or profile.get("model") != model
+        or model not in available
+    ):
         verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
         refreshed = _read_custom_profiles()
         profile = next((
@@ -1946,7 +1957,12 @@ def _chat_custom_profile(profile_id, model, messages, tools):
     if not profile or not profile.get("base_url") or not profile.get("api_key"):
         raise RuntimeError("Profil Custom AI tidak ditemukan atau kredensialnya belum lengkap.")
     available = profile.get("models") if isinstance(profile.get("models"), list) else []
-    if profile.get("verification_status") != "valid" or profile.get("model") != model or model not in available:
+    if (
+        profile.get("verification_status") != "valid"
+        or not profile.get("allowed_model_catalog")
+        or profile.get("model") != model
+        or model not in available
+    ):
         verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
         refreshed = _read_custom_profiles()
         profile = next((
