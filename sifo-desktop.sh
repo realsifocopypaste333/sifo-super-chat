@@ -72,23 +72,35 @@ SVGSTOP
 }
 
 install_launchers() {
+  local main_comment_en main_comment_id stop_comment_en stop_comment_id
   mkdir -p "$APP_DIR"
   install_icons
+  if [ -r "$HOME/.config/sifo/install-profile" ] && grep -qx 'core' "$HOME/.config/sifo/install-profile"; then
+    main_comment_en="Start SIFO Super Chat, Ollama and LiteLLM"
+    main_comment_id="Mulai SIFO Super Chat, Ollama, dan LiteLLM"
+    stop_comment_en="Stop SIFO Super Chat, Ollama and LiteLLM"
+    stop_comment_id="Hentikan SIFO Super Chat, Ollama, dan LiteLLM"
+  else
+    main_comment_en="Start Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge and OpenCode Web"
+    main_comment_id="Mulai Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge, dan OpenCode Web"
+    stop_comment_en="Stop SIFO, Ollama, LiteLLM, Hermes, OpenCode Web and managed companion services"
+    stop_comment_id="Matikan SIFO, Ollama, LiteLLM, Hermes, OpenCode Web, dan seluruh layanan pendamping terkelola"
+  fi
   cat > "$APP_DIR/$MAIN_ID.desktop" <<DESKTOPMAIN
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=super-sifo-chat
-Name[id]=super-sifo-chat
-Name[en]=super-sifo-chat
-GenericName=Local AI Workspace
-GenericName[id]=Ruang Kerja AI Lokal
-Comment=Launch SIFO Super Chat and its required services
-Comment[id]=Jalankan SIFO Super Chat beserta layanan yang diperlukan
+Name=Start All SIFO
+Name[id]=Mulai Semua SIFO
+Name[en]=Start All SIFO
+GenericName=Local AI Applications and Servers
+GenericName[id]=Semua Aplikasi dan Server AI Lokal
+Comment=$main_comment_en
+Comment[id]=$main_comment_id
 Exec="/bin/bash" "$DIR/sifo-ctl.sh" open
 TryExec=/bin/bash
 Icon=$MAIN_ID
-Terminal=false
+Terminal=true
 StartupNotify=true
 StartupWMClass=sifo-super-chat
 Categories=Network;Chat;Development;Science;Utility;
@@ -99,14 +111,14 @@ DESKTOPMAIN
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=super-sifo-chat-stop
-Name[id]=super-sifo-chat-stop
-Name[en]=super-sifo-chat-stop
-GenericName=Stop SIFO Services
-GenericName[id]=Matikan Layanan SIFO
-Comment=Stop SIFO, Ollama and related companion systemd services
-Comment[id]=Matikan SIFO, Ollama, dan layanan systemd pendamping terkait
-Exec="/bin/bash" "$DIR/sifo-ctl.sh" stop-all
+Name=Stop All SIFO
+Name[id]=Matikan Semua SIFO
+Name[en]=Stop All SIFO
+GenericName=Stop All AI Applications and Servers
+GenericName[id]=Matikan Semua Aplikasi dan Server AI
+Comment=$stop_comment_en
+Comment[id]=$stop_comment_id
+Exec="/bin/bash" "$DIR/sifo-control-center.sh" stop-all
 TryExec=/bin/bash
 Icon=$STOP_ID
 Terminal=true

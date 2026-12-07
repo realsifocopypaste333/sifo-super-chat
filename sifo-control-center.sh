@@ -10,9 +10,82 @@ fc(){ printf '%s' "${E}[1;38;5;$1m"; }
 line(){ local s="" i; for ((i=0;i<${1:-66};i++)); do s+="━"; done; echo " $(rb "$s" "${2:-0}")"; }
 HM=hermes
 SP=(🌑 🌒 🌓 🌔 🌕 🌖 🌗 🌘)
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 RUN_UID="$(id -u "$RUN_USER" 2>/dev/null || id -u)"
+RUN_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+RUN_HOME="${RUN_HOME:-$HOME}"
 USER_RUNTIME="/run/user/$RUN_UID"
+CORE_PROFILE_FILE="$RUN_HOME/.config/sifo/install-profile"
+CORE_PROFILE=0
+if [[ -r "$CORE_PROFILE_FILE" ]] && grep -qx 'core' "$CORE_PROFILE_FILE"; then
+  CORE_PROFILE=1
+fi
+
+stop_all_services() {
+  local result=0 helper="/usr/local/sbin/sifo-system-stop" manager="/usr/local/bin/sifo-ecosystem"
+  printf '\\n=== STOP ALL: SYSTEM + USER SYSTEMD ===\\n'
+  # When launched from the checkout (including the desktop shortcut), reuse the
+  # full SIFO controller so PID-tracked core processes are stopped as well.
+  if [ -x "$SCRIPT_DIR/sifo-ctl.sh" ]; then
+    bash "$SCRIPT_DIR/sifo-ctl.sh" stop-all
+    return $?
+  fi
+  if [ -x "$helper" ]; then
+    if [ "$(id -u)" -eq 0 ]; then
+      "$helper" || result=1
+    elif command -v sudo >/dev/null 2>&1; then
+      sudo -n "$helper" || result=1
+    else
+      printf '[ERROR] sudo/helper shutdown tidak tersedia.\\n' >&2
+      result=1
+    fi
+  else
+    printf '[ERROR] Helper systemd SIFO tidak ditemukan: %s\\n' "$helper" >&2
+    result=1
+  fi
+
+  if [ -x "$manager" ]; then
+    if [ "$result" -eq 0 ]; then
+      SIFO_SYSTEMD_ALREADY_STOPPED=1 "$manager" stop || result=1
+    else
+      "$manager" stop || result=1
+    fi
+  elif [ -x "$SCRIPT_DIR/sifo-ecosystem.sh" ]; then
+    if [ "$result" -eq 0 ]; then
+      SIFO_SYSTEMD_ALREADY_STOPPED=1 bash "$SCRIPT_DIR/sifo-ecosystem.sh" stop || result=1
+    else
+      bash "$SCRIPT_DIR/sifo-ecosystem.sh" stop || result=1
+    fi
+  else
+    printf '[ERROR] Manager ekosistem tidak ditemukan; proses WebUI/OpenCode tidak dapat diverifikasi.\\n' >&2
+    result=1
+  fi
+
+  if [ "$result" -eq 0 ]; then
+    printf '[OK] Seluruh unit systemd SIFO/pendamping yang dikenali dan proses terkelola sudah dihentikan.\\n'
+  else
+    printf '[WARN] Ada layanan yang belum dapat diverifikasi berhenti; periksa status dan pesan di atas.\\n' >&2
+  fi
+  return "$result"
+}
+
+case "${1:-}" in
+  stop-all|--stop-all)
+    stop_all_services
+    exit $?
+    ;;
+  ""|start|--start)
+    ;;
+  help|--help|-h)
+    printf 'Usage: sifo-control-center [start|stop-all]\\n'
+    exit 0
+    ;;
+  *)
+    printf 'Unknown action: %s\\nUsage: sifo-control-center [start|stop-all]\\n' "$1" >&2
+    exit 64
+    ;;
+esac
 
 userctl(){
   if [ -S "$USER_RUNTIME/bus" ]; then
@@ -71,7 +144,11 @@ if [ "$H" -lt 11 ]; then GR="🌅 Selamat pagi"; elif [ "$H" -lt 15 ]; then GR="
 clear 2>/dev/null || true
 echo
 line 66 0
-echo "   🌈🚀✨💎  $(rb "DASHBOARD EKOSISTEM AI LOKAL & LAN BRIDGE" 0)  💎✨🚀🌈"
+if [ "$CORE_PROFILE" -eq 1 ]; then
+  echo "   🌈🚀✨💎  $(rb "DASHBOARD SIFO SUPER CHAT" 0)  💎✨🚀🌈"
+else
+  echo "   🌈🚀✨💎  $(rb "DASHBOARD EKOSISTEM AI LOKAL & LAN BRIDGE" 0)  💎✨🚀🌈"
+fi
 echo "   🔥🤖🧠⚡  $(rb "ULTIMATE CONTROL CENTER  •  PRO EDITION" 6)  ⚡🧠🤖🔥"
 line 66 9
 echo "   $GR, ${B}$(whoami)${N} 👋😎  ${D}$(hostname)${N} 🖥️"
@@ -93,79 +170,63 @@ else
   printf " ❌ ollama.service tidak ditemukan
 "
 fi
-start_sys_optional "$HM-lan-bridge.service" "Start Hermes LAN Bridge"
 if usr_exists "litellm.service"; then
   start_usr_optional "litellm.service" "Start LiteLLM Proxy"
 else
   start_sys_optional "sifo-litellm.service" "Start SIFO LiteLLM Proxy"
 fi
-start_usr_optional "$HM-gateway.service" "Start Hermes Agent Gateway"
-start_usr_optional "$HM-webui.service" "Start Hermes WebUI (nesquena)"
-
-echo
-echo " 🧩 $(rb "Tidak ada proses pengguna yang dihentikan secara paksa" 6)"
-echo " 🧩 $(rb "OpenCode dikelola terpisah oleh sifo-ecosystem.sh" 6)"
-echo
-echo " ⏳ $(rb "Memeriksa layanan..." 3) 🧘"
-sleep 1
-
-OK=0; TOTAL=0; HEARTS=""; BAR=""
-row(){
-  local ic="$1" nm="$2" lv="$3" st="$4" pt="$5" pn="$6" col="$7"
-  local po si pi sc pc le lc
-  po="$(chk_port "$pn")"; TOTAL=$((TOTAL+1))
-  if [ "$st" = AKTIF ]; then si="🟢"; sc=46; else si="🔴"; sc=196; fi
-  if [ "$po" = OPEN ]; then pi="✅"; pc=51; else pi="❌"; pc=203; fi
-  if [ "$st" = AKTIF ] && [ "$po" = OPEN ]; then OK=$((OK+1)); HEARTS+="💚"; BAR+="🟩"; else HEARTS+="💔"; BAR+="🟥"; fi
-  if [ "$lv" = system ]; then le="👑"; lc=208; else le="👤"; lc=39; fi
-  printf " %s %s %s%-22s${N} %s %s%-6s${N} 🔌 %s%-11s${N} %s %s%-5s${N} %s %s%-6s${N}
-" "$si" "$ic" "$(fc "$col")" "$nm" "$le" "$(fc "$lc")" "$lv" "$(fc "$col")" "$pt" "$si" "$(fc "$sc")" "$st" "$pi" "$(fc "$pc")" "$po"
-}
-optional_row_sys(){
-  local unit="$1"; shift
-  if sys_exists "$unit"; then row "$@"
-  else printf " 💤 %-22s  system unit tidak ditemukan — dilewati
-" "$2"; fi
-}
-optional_row_usr(){
-  local unit="$1"; shift
-  if usr_exists "$unit"; then row "$@"
-  else printf " 💤 %-22s  user unit tidak ditemukan — dilewati
-" "$2"; fi
-}
-
-LAN_IP="$(hostname -I 2>/dev/null | awk '{print $1}')"; LAN_IP=${LAN_IP:-"(tidak terhubung)"}
-UP="$(uptime -p 2>/dev/null | sed 's/up //')"
-LOAD="$(cut -d' ' -f1-3 /proc/loadavg 2>/dev/null)"
-MEM="$(free -m 2>/dev/null | awk '/Mem:/{printf "%d/%d MB", $3, $2}')"
-DSK="$(df -h / 2>/dev/null | awk 'NR==2{print $3"/"$2" ("$5")"}')"
-MODELS="$(curl -fsS -m 2 http://127.0.0.1:11434/api/tags 2>/dev/null | python3 -c 'import json,sys; print(len(json.load(sys.stdin).get("models",[])))' 2>/dev/null || echo 0)"
-
-echo
-line 66 4
-echo "   📊🔮 $(rb "STATUS LAYANAN REAL-TIME" 5) 🔮📊"
-line 66 10
-if sys_exists ollama.service; then row "🧠" "Ollama Engine (Vulkan)" system "$(chk_sys ollama.service)" ":11434" 11434 213
-else printf " ❌ Ollama Engine (Vulkan)  system unit tidak ditemukan
-"; fi
-if usr_exists "litellm.service"; then
-  optional_row_usr "litellm.service" "⚡" "LiteLLM Proxy Router" user "$(chk_usr litellm.service)" ":4000" 4000 226
+if [ "$CORE_PROFILE" -eq 1 ]; then
+  printf " 🛡️ Profil SIFO-only aktif — Hermes, kedua WebUI, OpenCode, dan LAN Bridge bukan layanan dalam profil ini.\\n"
 else
-  optional_row_sys "sifo-litellm.service" "⚡" "LiteLLM Proxy Router" system "$(chk_sys sifo-litellm.service)" ":4000" 4000 226
-fi
-if usr_exists "$HM-gateway.service"; then
-  optional_row_usr "$HM-gateway.service" "🤖" "Hermes Webapp asli" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
-elif sys_exists "$HM-gateway.service"; then
-  optional_row_sys "$HM-gateway.service" "🤖" "Hermes Webapp asli" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
-else
-  if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8000/ 2>/dev/null; then
-    row "🤖" "Hermes Webapp asli" process "AKTIF" ":8000" 8000 120
+  # Start only companion units that are actually installed. The modified
+  # WebUI and Bridge stay coupled to their known systemd units and health check.
+  if usr_exists "$HM-gateway.service"; then
+    start_usr_optional "$HM-gateway.service" "Start Hermes Gateway"
+  elif sys_exists "$HM-gateway.service"; then
+    start_sys_optional "$HM-gateway.service" "Start Hermes Gateway"
   else
-    printf " 💤 Hermes Gateway tidak aktif (port 8000)\\n"
+    printf " 💤 Hermes Gateway tidak ditemukan — dilewati\\n"
   fi
+  if usr_exists "$HM-webui.service"; then
+    start_usr_optional "$HM-webui.service" "Start SIFO WebUI modifan"
+  elif sys_exists "$HM-webui.service"; then
+    start_sys_optional "$HM-webui.service" "Start SIFO WebUI modifan"
+  else
+    printf " 💤 Unit SIFO WebUI modifan tidak ditemukan — dilewati\\n"
+  fi
+  if sys_exists "$HM-lan-bridge.service"; then
+    if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8787/health 2>/dev/null; then
+      start_sys_optional "$HM-lan-bridge.service" "Start LAN Bridge"
+    else
+      printf " 💤 LAN Bridge menunggu WebUI modifan sehat di port 8787\\n"
+    fi
+  else
+    printf " 💤 LAN Bridge tidak ditemukan — dilewati\\n"
+  fi
+  if usr_exists "$HM-gateway.service"; then
+    optional_row_usr "$HM-gateway.service" "🤖" "Hermes Webapp asli" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
+  elif sys_exists "$HM-gateway.service"; then
+    optional_row_sys "$HM-gateway.service" "🤖" "Hermes Webapp asli" system "$(chk_sys "$HM-gateway.service")" ":8000" 8000 120
+  else
+    if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8000/ 2>/dev/null; then
+      row "🤖" "Hermes Webapp asli" process "AKTIF" ":8000" 8000 120
+    else
+      printf " 💤 Hermes Gateway tidak ditemukan/aktif (port 8000)\\n"
+    fi
+  fi
+  if usr_exists "$HM-webui.service"; then
+    optional_row_usr "$HM-webui.service" "🌐" "SIFO WebUI modifan" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
+  elif sys_exists "$HM-webui.service"; then
+    optional_row_sys "$HM-webui.service" "🌐" "SIFO WebUI modifan" system "$(chk_sys "$HM-webui.service")" ":8787" 8787 51
+  else
+    if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8787/health 2>/dev/null; then
+      row "🌐" "SIFO WebUI modifan" process "AKTIF" ":8787" 8787 51
+    else
+      printf " 💤 SIFO WebUI modifan tidak ditemukan/aktif (port 8787)\\n"
+    fi
+  fi
+  optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8787" 8888 207
 fi
-optional_row_usr "$HM-webui.service" "🌐" "Hermes WebUI (nesquena)" user "$(chk_usr "$HM-webui.service")" ":8787" 8787 51
-optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8787" 8888 207
 line 66 14
 
 echo
@@ -188,10 +249,14 @@ echo "   $BAR  $(fc "$SC")${PCT}%${N}"
 echo "   $(rb "$MSG" 0)"
 line 66 12
 echo
-echo " 🏠 $(rb "Lokal :" 4) ${E}[1;4;38;5;226mhttp://127.0.0.1:8787${N} 🔗"
-echo " 📱 $(rb "LAN   :" 8) ${E}[1;4;38;5;51mhttp://${LAN_IP}:8888${N} 📶"
-echo " 🤖 $(rb "Asli  :" 12) ${E}[1;4;38;5;213mhttp://127.0.0.1:8000${N} 🔗"
-echo " 🔐 ${D}Sesi Webapp asli: sifo-ecosystem native-webui-open | Diagnosis: native-webui-diagnose${N}"
+if [ "$CORE_PROFILE" -eq 1 ]; then
+  echo " 🧠 ${D}Profil SIFO-only: hanya SIFO Super Chat di http://127.0.0.1:7779 (LAN memakai IP server dan port 7779). ${N}"
+else
+  echo " 🏠 $(rb "Modif :" 4) ${E}[1;4;38;5;226mhttp://127.0.0.1:8787${N} 🔗"
+  echo " 📱 $(rb "LAN   :" 8) ${E}[1;4;38;5;51mhttp://${LAN_IP}:8888${N} 📶"
+  echo " 🤖 $(rb "Asli  :" 12) ${E}[1;4;38;5;213mhttp://127.0.0.1:8000${N} 🔗"
+  echo " 🔐 ${D}Sesi Webapp asli: sifo-ecosystem native-webui-open | Diagnosis: native-webui-diagnose${N}"
+fi
 echo " 💡 ${D}Unit opsional yang tidak terpasang otomatis dilewati; tidak dibuat palsu.${N}"
 echo " 💡 ${D}Manager lengkap: bash sifo-ecosystem.sh status|start|stop|install-menu${N}"
 echo

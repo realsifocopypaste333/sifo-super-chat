@@ -10,7 +10,7 @@ USER_HOME="${USER_HOME:-$HOME}"
 HERMES_HOME="${HERMES_HOME:-$USER_HOME/.hermes}"
 WEBUI_DIR="${SIFO_HERMES_WEBUI_DIR:-$USER_HOME/hermes-webui}"
 OPENCODE_PORT="${SIFO_OPENCODE_PORT:-49374}"
-WEBUI_PORT="${HERMES_WEBUI_PORT:-8787}"
+WEBUI_PORT="${SIFO_MODIFIED_WEBUI_PORT:-8787}"
 RUNTIME="/run/user/$(id -u "$USER_NAME" 2>/dev/null || id -u)"
 
 user_systemctl() {
@@ -39,7 +39,45 @@ systemctl_root() { if (( EUID == 0 )); then systemctl "$@"; else sudo systemctl 
 has_sys_unit() { systemctl_root cat "$1" >/dev/null 2>&1; }
 has_user_unit() { user_systemctl cat "$1" >/dev/null 2>&1; }
 port_open() { ss -H -ltn 2>/dev/null | grep -Eq ":${1}([[:space:]]|$)"; }
+webui_healthy() {
+  command -v curl >/dev/null 2>&1 || return 1
+  curl -fsS --max-time 3 -o /dev/null "http://127.0.0.1:${WEBUI_PORT}/health"
+}
+webui_report_readiness() {
+  local payload
+  payload="$(curl -fsS --max-time 5 "http://127.0.0.1:${WEBUI_PORT}/api/onboarding/status" 2>/dev/null)" || {
+    say "WEBUI API: /api/onboarding/status tidak tersedia; periksa log WebUI."
+    return 1
+  }
+  printf '%s' "$payload" | python3 -c '
+import json, sys
+try:
+    d = json.load(sys.stdin)
+    system = d.get("system", {}) or {}
+    fields = ("hermes_found", "imports_ok", "provider_configured", "provider_ready", "chat_ready")
+    for key in fields:
+        value = system.get(key, "unknown")
+        print(f"  {key}: {value}")
+    ready = system.get("chat_ready") is True
+    raise SystemExit(0 if ready else 1)
+except (ValueError, TypeError, AttributeError):
+    print("  onboarding payload tidak valid")
+    raise SystemExit(2)
+'
+}
+wait_for_webui_health() {
+  local attempt
+  for ((attempt=0; attempt<40; attempt++)); do
+    webui_healthy && return 0
+    sleep 0.5
+  done
+  return 1
+}
 say() { printf '%s\n' "$*"; }
+core_profile_active() {
+  [[ -f "$USER_HOME/.config/sifo/install-profile" ]] &&
+    grep -qx 'core' "$USER_HOME/.config/sifo/install-profile"
+}
 
 animate_component() {
   local label="$1"
@@ -56,9 +94,121 @@ webui_dir() {
   return 1
 }
 opencode_pid() {
-  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
+  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p="" command_line=""
   [[ -r "$pfile" ]] && p="$(cat "$pfile" 2>/dev/null || true)"
-  [[ -n "$p" ]] && kill -0 "$p" 2>/dev/null
+  [[ "$p" =~ ^[0-9]+$ ]] || return 1
+  kill -0 "$p" 2>/dev/null || return 1
+  command_line="$(ps -p "$p" -o args= 2>/dev/null || true)"
+  [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]
+}
+
+remove_sifo_webui_lan_override() {
+  local scope="$1" target=""
+  if [[ "$scope" == user ]]; then
+    target="$USER_HOME/.config/systemd/user/hermes-webui.service.d/90-sifo-lan.conf"
+    if run_as_user test -f "$target" && run_as_user grep -qF 'Environment=HERMES_WEBUI_HOST=0.0.0.0' "$target"; then
+      run_as_user rm -f "$target"
+      run_as_user rmdir --ignore-fail-on-non-empty "$(dirname "$target")" 2>/dev/null || true
+    fi
+    user_systemctl daemon-reload
+  else
+    target="/etc/systemd/system/hermes-webui.service.d/90-sifo-lan.conf"
+    if [[ -f "$target" ]] && grep -qF 'Environment=HERMES_WEBUI_HOST=0.0.0.0' "$target"; then
+      if (( EUID == 0 )); then rm -f "$target"; else sudo rm -f "$target"; fi
+      if (( EUID == 0 )); then rmdir --ignore-fail-on-non-empty "$(dirname "$target")" 2>/dev/null || true; else sudo rmdir --ignore-fail-on-non-empty "$(dirname "$target")" 2>/dev/null || true; fi
+    fi
+    systemctl_root daemon-reload
+  fi
+}
+
+start_existing_webui_unit() {
+  local scope="$1" unit_state=""
+  # Preserve the WebUI unit/.env bind configuration and upstream loopback default.
+  # Remote binds are only safe when the user has explicitly configured auth.
+  remove_sifo_webui_lan_override "$scope" || return 1
+  if [[ "$scope" == user ]]; then
+    unit_state="$(user_systemctl is-active hermes-webui.service 2>/dev/null || true)"
+    if [[ "$unit_state" == active ]]; then user_systemctl restart hermes-webui.service; else user_systemctl start hermes-webui.service; fi
+  else
+    unit_state="$(systemctl_root is-active hermes-webui.service 2>/dev/null || true)"
+    if [[ "$unit_state" == active ]]; then systemctl_root restart hermes-webui.service; else systemctl_root start hermes-webui.service; fi
+  fi
+}
+
+start_opencode_web() {
+  local binary state_dir pid_file log_file pid="" attempt=0
+  if ! user_has_command opencode; then
+    say "SKIP: OpenCode CLI belum terpasang; OpenCode Web tidak dapat dimulai."
+    return 0
+  fi
+  if opencode_pid; then
+    local old_pid old_command
+    old_pid="$(cat "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true)"
+    old_command="$(ps -p "$old_pid" -o args= 2>/dev/null || true)"
+    if [[ "$old_command" == *opencode* && "$old_command" == *serve* && "$old_command" == *"--hostname 0.0.0.0"* ]]; then
+      say "KEEP: OpenCode Web sudah bind 0.0.0.0 (PID terkelola SIFO)."
+      return 0
+    fi
+    if [[ "$old_pid" =~ ^[0-9]+$ && "$old_command" == *opencode* && ( "$old_command" == *serve* || "$old_command" == *web* ) ]]; then
+      say "RESTART: memindahkan OpenCode Web lama dari localhost ke 0.0.0.0."
+      run_as_user kill "$old_pid" 2>/dev/null || true
+      local wait_count=0
+      while run_as_user kill -0 "$old_pid" 2>/dev/null && [ "$wait_count" -lt 30 ]; do
+        sleep 0.2
+        wait_count=$((wait_count+1))
+      done
+      if run_as_user kill -0 "$old_pid" 2>/dev/null; then
+        old_command="$(run_as_user ps -p "$old_pid" -o args= 2>/dev/null || true)"
+        [[ "$old_command" == *opencode* && ( "$old_command" == *serve* || "$old_command" == *web* ) ]] && run_as_user kill -9 "$old_pid" 2>/dev/null || true
+      fi
+      run_as_user rm -f "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true
+    else
+      say "SKIP: PID OpenCode lama tidak dapat diverifikasi; proses tidak disentuh."
+      return 1
+    fi
+  fi
+  if port_open "$OPENCODE_PORT"; then
+    say "KEEP: port OpenCode $OPENCODE_PORT sudah dipakai proses lain; tidak disentuh."
+    return 0
+  fi
+
+  binary="$(user_command_path opencode)"
+  state_dir="$USER_HOME/.local/state/sifo"
+  pid_file="$state_dir/opencode-web.pid"
+  log_file="$state_dir/opencode-web.log"
+  run_as_user mkdir -p "$state_dir"
+  say "START: OpenCode Web pada semua antarmuka (0.0.0.0), port $OPENCODE_PORT."
+  if ! run_as_user bash -c '
+    umask 077
+    nohup "$1" serve --hostname 0.0.0.0 --port "$2" >"$3" 2>&1 </dev/null &
+    printf "%s\n" "$!" > "$4"
+    chmod 600 "$3" "$4"
+  ' _ "$binary" "$OPENCODE_PORT" "$log_file" "$pid_file"; then
+    say "ERROR: OpenCode Web gagal diluncurkan."
+    return 1
+  fi
+
+  pid="$(run_as_user cat "$pid_file" 2>/dev/null || true)"
+  for ((attempt=0; attempt<40; attempt++)); do
+    if port_open "$OPENCODE_PORT" && opencode_pid; then
+      say "OK: OpenCode Web aktif di semua antarmuka, port $OPENCODE_PORT (PID $pid)."
+      say "LAN: buka http://IP-LAN-SERVER:$OPENCODE_PORT; autentikasi password OpenCode tetap aktif."
+      say "INFO: log OpenCode Web: $log_file"
+      return 0
+    fi
+    sleep 0.5
+  done
+
+  if [[ "$pid" =~ ^[0-9]+$ ]] && run_as_user kill -0 "$pid" 2>/dev/null; then
+    local command_line
+    command_line="$(run_as_user ps -p "$pid" -o args= 2>/dev/null || true)"
+    if [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]; then
+      run_as_user kill "$pid" 2>/dev/null || true
+    fi
+  fi
+  run_as_user rm -f "$pid_file" 2>/dev/null || true
+  say "ERROR: OpenCode Web tidak merespons pada port $OPENCODE_PORT. Periksa log: $log_file"
+  return 1
 }
 
 sifo_root() {
@@ -84,6 +234,46 @@ status_one() {
   printf '  %-22s %s\n' "$label" "$state"
 }
 
+bridge_diagnose() {
+  local unit="hermes-lan-bridge.service" state fragment execstart userstate target_port="8787"
+  say "=== DIAGNOSTIK SOCAT LAN BRIDGE SIFO (SYSTEM) ==="
+  if ! has_sys_unit "$unit"; then
+    say "UNIT: TIDAK DITEMUKAN di system scope."
+    return 1
+  fi
+  state="$(systemctl_root show "$unit" --no-pager -p LoadState -p ActiveState -p SubState -p Result -p ExecMainCode -p ExecMainStatus --value 2>&1 | paste -sd '/' -)"
+  fragment="$(systemctl_root show "$unit" -p FragmentPath --value 2>/dev/null)"
+  execstart="$(systemctl_root show "$unit" -p ExecStart --value 2>/dev/null)"
+  printf 'STATUS AKTUAL : %s\nUNIT FILE     : %s\nEXECSTART     : %s\n' "$state" "${fragment:-unknown}" "${execstart:-unknown}"
+  if command -v socat >/dev/null 2>&1; then
+    printf 'SOCAT         : %s\n' "$(command -v socat)"
+  else
+    printf 'SOCAT         : TIDAK TERPASANG\n'
+  fi
+  if command -v ss >/dev/null 2>&1; then
+    printf 'PORT 8888     : '
+    ss -ltnp 2>/dev/null | awk '$4 ~ /:8888$/ {print; found=1} END {if (!found) print "CLOSED"}'
+    printf 'PORT 8787     : '
+    ss -ltnp 2>/dev/null | awk '$4 ~ /:8787$/ {print; found=1} END {if (!found) print "CLOSED"}'
+  fi
+  printf 'WEBUI HEALTH  : '
+  if webui_healthy; then printf 'OK (/health HTTP 200)\n'; else printf 'FAILED / not responding\n'; fi
+  printf '\n--- UNIT CONTENT ---\n'
+  systemctl_root cat "$unit" --no-pager 2>&1 || true
+  printf '\n--- JOURNAL TERAKHIR (60 BARIS) ---\n'
+  if (( EUID == 0 )); then journalctl -u "$unit" -n 60 --no-pager 2>&1 || true
+  else sudo journalctl -u "$unit" -n 60 --no-pager 2>&1 || true
+  fi
+  printf '\n--- TARGET WEBUI LOOPBACK ---\n'
+  if command -v curl >/dev/null 2>&1; then
+    curl -sS --max-time 3 -o /dev/null -w '127.0.0.1:8787 HTTP %{http_code}\n' http://127.0.0.1:8787/ 2>&1 || true
+  fi
+  case "$state" in
+    *failed*) say "HASIL: systemd mencatat unit FAILED. Penyebab pastinya ada pada journal di atas; tidak menebak atau mengubah unit." ;;
+    *) say "HASIL: Bridge hanya meneruskan LAN TCP/8888 ke SIFO WebUI modifan TCP/8787; periksa status target dan journal di atas." ;;
+  esac
+}
+
 cmd_status() {
   say "=== SIFO ECOSYSTEM STATUS ==="
   status_one "Ollama (Vulkan existing)" system ollama.service 11434
@@ -98,11 +288,11 @@ cmd_status() {
     status_one "Hermes Gateway existing" system hermes-gateway.service 8000
   fi
   if has_user_unit hermes-webui.service; then
-    status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
+    status_one "SIFO WebUI modifan" user hermes-webui.service "$WEBUI_PORT"
   elif d="$(webui_dir 2>/dev/null)"; then
     "$d/ctl.sh" status 2>/dev/null || true
   else
-    status_one "Hermes WebUI" user hermes-webui.service "$WEBUI_PORT"
+    status_one "SIFO WebUI modifan" user hermes-webui.service "$WEBUI_PORT"
   fi
   if user_has_command hermes; then
     say "  Hermes Agent CLI        TERPASANG ($(user_command_path hermes))"
@@ -110,6 +300,7 @@ cmd_status() {
     say "  Hermes Agent CLI        TIDAK ADA"
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
+  bridge_diagnose
   if (user_has_command opencode); then
     if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
   else
@@ -152,6 +343,10 @@ cmd_start() {
   else
     say "SKIP: LiteLLM belum ditemukan. Tidak membuat konfigurasi proxy baru."
   fi
+  if core_profile_active; then
+    say "SIFO-only profile aktif: startup Hermes, WebUI, LAN Bridge, dan OpenCode diblokir. Jalankan install.sh dan pilih profil lain untuk mengaktifkannya kembali."
+    return 0
+  fi
   if has_user_unit hermes-gateway.service; then
     user_systemctl start hermes-gateway.service
     say "OK: Hermes Gateway (user systemd)."
@@ -162,42 +357,75 @@ cmd_start() {
     say "SKIP: Hermes Gateway belum terpasang. Gunakan: $0 install gateway"
   fi
 
-  if has_user_unit hermes-webui.service; then
-    user_systemctl start hermes-webui.service
-  elif d="$(webui_dir 2>/dev/null)"; then
-    if user_has_command hermes; then
-      run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
-    else
-      say "SKIP: Hermes WebUI checkout ada, tetapi Hermes Agent CLI belum terpasang. Pilih install agent dahulu."
-    fi
-  elif port_open "$WEBUI_PORT"; then
-    say "OK: port Hermes WebUI $WEBUI_PORT sudah aktif; tidak menjalankan instance kedua."
-  else
-    say "SKIP: Hermes WebUI belum terpasang. Gunakan: $0 install webui"
-  fi
+  # Neither the upstream Hermes WebUI service nor a checkout launched by ctl.sh
+  # is started by the ecosystem-wide start command. Start it explicitly only
+  # when the user asks for it.
+  say "INFO: SIFO WebUI modifan dikelola terpisah; socat LAN Bridge hanya meneruskan port 8888 ke 127.0.0.1:8787 saat WebUI tersebut aktif."
 
-  start_unit_if_present system hermes-lan-bridge.service
-  # OpenCode is optional; general ecosystem startup must not launch it.
-  say "SKIP: OpenCode Web tidak dijalankan otomatis. Gunakan perintah khusus jika ingin menjalankannya."
+  # The socat Bridge is only useful while the modified SIFO WebUI target is listening.
+  # Keep WebUI manual-only; never start it from this ecosystem-wide command.
+  if webui_healthy; then
+    start_unit_if_present system hermes-lan-bridge.service
+  else
+    if has_sys_unit hermes-lan-bridge.service && systemctl_root is-active --quiet hermes-lan-bridge.service; then
+      systemctl_root stop hermes-lan-bridge.service || true
+    fi
+    say "SKIP: socat LAN Bridge menunggu SIFO WebUI modifan pada 127.0.0.1:$WEBUI_PORT; Bridge tidak terkait Hermes Gateway atau native Webapp."
+  fi
+  # OpenCode uses the upstream foreground server command so SIFO can track the
+  # exact PID, stop it safely, and keep its listener restricted to localhost.
+  start_opencode_web
 }
 
 cmd_stop() {
-  # Stop only named systemd units and the exact OpenCode PID recorded by this manager.
-  for unit in hermes-lan-bridge.service; do
-    has_sys_unit "$unit" && systemctl_root stop "$unit" || true
-  done
-  for unit in litellm.service hermes-webui.service; do
-    has_user_unit "$unit" && user_systemctl stop "$unit" || true
-  done
-  if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
-  elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
+  local systemd_done="${SIFO_SYSTEMD_ALREADY_STOPPED:-0}"
+  if core_profile_active; then
+    # In SIFO-only mode, only the core LiteLLM service belongs to this profile.
+    # Do not stop unrelated same-named Hermes/WebUI/Bridge services.
+    if [[ "$systemd_done" != "1" ]]; then
+      if has_user_unit litellm.service; then
+        user_systemctl stop litellm.service || true
+      elif has_sys_unit sifo-litellm.service; then
+        systemctl_root stop sifo-litellm.service || true
+      fi
+    fi
+    say "SIFO-only profile aktif: hanya layanan inti SIFO yang dikelola; Hermes/OpenCode/Bridge eksternal tidak disentuh."
+    return 0
   fi
-  has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
+  # The root allowlist helper may already have stopped all system/user units.
+  # In that case this manager handles only non-systemd checkout processes and
+  # the exact OpenCode PID recorded by this manager, avoiding duplicate sudo.
+  if [[ "$systemd_done" != "1" ]]; then
+    for unit in hermes-lan-bridge.service; do
+      has_sys_unit "$unit" && systemctl_root stop "$unit" || true
+    done
+    for unit in litellm.service hermes-webui.service; do
+      has_user_unit "$unit" && user_systemctl stop "$unit" || true
+    done
+    if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
+    elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
+    fi
+    has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
+  fi
   if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true; fi
-  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p=""
+  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p="" command_line=""
   if [[ -r "$pfile" ]]; then
     p="$(cat "$pfile" 2>/dev/null || true)"
-    if [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2>/dev/null; then kill "$p"; fi
+    if [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2>/dev/null; then
+      command_line="$(ps -p "$p" -o args= 2>/dev/null || true)"
+      if [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]; then
+        kill "$p" 2>/dev/null || true
+        local n=0
+        while kill -0 "$p" 2>/dev/null && [ "$n" -lt 30 ]; do sleep 0.2; n=$((n+1)); done
+        if kill -0 "$p" 2>/dev/null; then
+          command_line="$(ps -p "$p" -o args= 2>/dev/null || true)"
+          [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]] && kill -9 "$p" 2>/dev/null || true
+        fi
+        say "STOP: OpenCode Web (PID $p)."
+      else
+        say "SKIP: PID OpenCode stale/tidak cocok; proses tidak disentuh."
+      fi
+    fi
     rm -f "$pfile"
   fi
   say "Selesai. Ollama sengaja dibiarkan berjalan; proses lain di luar unit/PID terkelola tidak disentuh."
@@ -205,6 +433,10 @@ cmd_stop() {
 
 install_one() {
   local component="$1"
+  if core_profile_active && [[ "$component" != "litellm" ]]; then
+    say "BLOCKED: profil HANYA SIFO SUPER CHAT aktif; komponen pendamping tidak dapat dipasang. Jalankan install.sh dan pilih INSTALL ULANG SEMUA atau INSTALL MANUAL untuk mengaktifkannya kembali."
+    return 1
+  fi
   case "$component" in
     agent|hermes-agent)
       if user_has_command hermes; then
@@ -222,7 +454,7 @@ install_one() {
       fi
       ;;
     webui)
-      if has_user_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
+      if has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT"; then
         say "Hermes WebUI/service atau port $WEBUI_PORT sudah ditemukan; tidak clone atau install ulang."
         return 0
       fi
@@ -234,8 +466,7 @@ install_one() {
       command -v git >/dev/null && command -v python3 >/dev/null || { say "Butuh git dan python3."; return 1; }
       [[ ! -e "$WEBUI_DIR" ]] || { say "Path sudah ada tetapi bukan checkout WebUI: $WEBUI_DIR"; return 1; }
       run_as_user git clone https://github.com/nesquena/hermes-webui.git "$WEBUI_DIR"
-      say "Menjalankan lifecycle resmi Hermes WebUI (ctl.sh start). Bootstrap dapat memasang Hermes Agent jika memang belum ada."
-      run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$WEBUI_DIR"
+      say "Hermes WebUI berhasil di-clone. Tidak menjalankan ctl.sh start; WebUI tetap berhenti sampai pengguna memilih start secara manual."
       ;;
     opencode)
       if user_has_command opencode; then say "OpenCode sudah terpasang: $(user_command_path opencode)"; return 0; fi
@@ -262,6 +493,7 @@ install_one() {
       say "Memasang Hermes Gateway melalui CLI resmi Hermes sebagai pengguna $USER_NAME."
       run_as_user bash -lc "hermes gateway install"
       run_as_user bash -lc "hermes gateway start"
+      native_webui_prepare_local || say "WARN: Gateway aktif tetapi persiapan Webapp lokal gagal."
       ;;
     litellm)
       if has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000; then
@@ -291,7 +523,7 @@ Wants=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=$project_dir
-ExecStart=$project_dir/venv/bin/litellm --config $project_dir/deploy/litellm_config.yaml --host 127.0.0.1 --port 4000
+ExecStart=$project_dir/venv/bin/litellm --config $project_dir/deploy/litellm_config.yaml --host 0.0.0.0 --port 4000
 Restart=on-failure
 RestartSec=3
 
@@ -316,8 +548,8 @@ EOF
 component_exists() {
   case "$1" in
     agent|hermes-agent) user_has_command hermes ;;
-    webui) has_user_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
-    gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service ;;
+    webui) has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
+    gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service || port_open 8000 ;;
     opencode) user_has_command opencode ;;
     litellm) has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000 ;;
 
@@ -327,7 +559,7 @@ component_exists() {
 component_label() {
   case "$1" in
     agent|hermes-agent) printf 'Hermes Agent CLI' ;;
-    webui) printf 'Hermes WebUI (nesquena)' ;;
+    webui) printf 'SIFO WebUI modifan' ;;
     gateway) printf 'Hermes Gateway' ;;
     opencode) printf 'OpenCode CLI (Web manual)' ;;
     litellm) printf 'LiteLLM Proxy' ;;
@@ -344,14 +576,31 @@ manage_existing() {
       say "OK: Hermes Agent siap: $(user_command_path hermes)"
       ;;
     webui)
+      local webui_user_active=0 webui_system_active=0 webui_process_active=0
+      if has_user_unit hermes-webui.service && user_systemctl is-active --quiet hermes-webui.service 2>/dev/null; then
+        webui_user_active=1
+      elif has_sys_unit hermes-webui.service && systemctl_root is-active --quiet hermes-webui.service 2>/dev/null; then
+        webui_system_active=1
+      elif port_open "$WEBUI_PORT"; then
+        webui_process_active=1
+      fi
       if d="$(webui_dir 2>/dev/null)"; then
         user_has_command hermes || { say "Hermes Agent CLI belum tersedia; WebUI tidak dapat diperbarui."; return 1; }
         say "Memperbarui checkout Hermes WebUI dari repository upstream (tanpa menghapus data pengguna)."
         run_as_user git -C "$d" pull --ff-only
-        run_as_user bash -c 'cd "$1" && ./ctl.sh start' _ "$d"
-      elif has_user_unit hermes-webui.service; then
-        say "Checkout WebUI tidak ditemukan; hanya mengaktifkan unit existing tanpa menghapus konfigurasi."
-        user_systemctl start hermes-webui.service
+        if [[ "$webui_user_active" == "1" ]]; then
+          user_systemctl restart hermes-webui.service || { say "GAGAL: user Hermes WebUI gagal direstart setelah update."; return 1; }
+          say "Checkout diperbarui dan user Hermes WebUI yang sebelumnya aktif direstart."
+        elif [[ "$webui_system_active" == "1" ]]; then
+          systemctl_root restart hermes-webui.service || { say "GAGAL: system Hermes WebUI gagal direstart setelah update."; return 1; }
+          say "Checkout diperbarui dan system Hermes WebUI yang sebelumnya aktif direstart."
+        elif [[ "$webui_process_active" == "1" ]]; then
+          say "Checkout diperbarui; proses WebUI non-systemd dibiarkan berjalan karena PID-nya tidak dikelola manager."
+        else
+          say "Checkout diperbarui; WebUI tetap berhenti seperti kondisi sebelumnya."
+        fi
+      elif has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service; then
+        say "Unit Hermes WebUI ditemukan tanpa checkout lokal; konfigurasi dan status service dipertahankan."
       else
         say "Checkout Hermes WebUI tidak ditemukan; tidak ada yang dapat diperbarui."
         return 1
@@ -361,6 +610,7 @@ manage_existing() {
       user_has_command hermes || { say "Hermes Agent CLI belum tersedia; pasang Agent dahulu."; return 1; }
       run_as_user bash -lc 'hermes gateway install'
       run_as_user bash -lc 'hermes gateway start'
+      native_webui_prepare_local || say "WARN: Gateway aktif tetapi persiapan Webapp lokal gagal."
       say "OK: Hermes Gateway dipasang ulang/diaktifkan atas pilihan pengguna."
       ;;
     opencode)
@@ -397,7 +647,9 @@ offer_install() {
     if ! read -r answer; then answer="2"; fi
     case "$answer" in
       1)
-        if ! manage_existing "$component"; then
+        if manage_existing "$component"; then
+          if [[ "$component" == "webui" ]]; then SIFO_MANUAL_WEBUI_SELECTED=1; fi
+        else
           say "ERROR: instalasi ulang $component gagal; komponen berikutnya tetap bisa dipilih."
         fi
         ;;
@@ -412,7 +664,9 @@ offer_install() {
   printf 'Pilihan [1/2] (default 2): '
   if ! read -r answer; then answer="2"; fi
   if [[ "$answer" == "1" ]]; then
-    if ! install_one "$component"; then
+    if install_one "$component"; then
+      if [[ "$component" == "webui" ]]; then SIFO_MANUAL_WEBUI_SELECTED=1; fi
+    else
       say "ERROR: instalasi $component gagal atau dependensinya belum tersedia; komponen berikutnya tetap bisa dipilih."
     fi
   else
@@ -421,6 +675,11 @@ offer_install() {
   return 0
 }
 cmd_auto() {
+  if core_profile_active; then
+    say "SIFO-only profile aktif: tidak ada komponen Hermes/OpenCode/WebUI/Bridge yang akan dipasang atau dijalankan."
+    cmd_start
+    return 0
+  fi
   say "=== DETEKSI SIFO ECOSYSTEM ==="
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if [[ "${SIFO_AUTO_REINSTALL_EXISTING:-0}" == "1" ]]; then say "MODE INSTALL ULANG SEMUA: komponen existing diperbarui/dipasang ulang; konfigurasi dan data pengguna dipertahankan."; else say "MODE INSTALL ALL: komponen existing dipertahankan; semua komponen yang belum ada dipasang."; fi
@@ -454,14 +713,41 @@ cmd_auto() {
   else
     # Manual mode was explicitly selected in install.sh. Do not ask a second
     # redundant YES/NO question; offer each optional component individually.
+    SIFO_MANUAL_WEBUI_SELECTED=0
     for component in agent webui gateway opencode; do
       offer_install "$component"
     done
+    # Starting the modified WebUI is an explicit consequence of choosing its
+    # INSTALL/REPAIR action, never a side effect of skipping it.
+    if [[ "$SIFO_MANUAL_WEBUI_SELECTED" == "1" ]]; then
+      if webui_healthy; then
+        say "KEEP: SIFO WebUI modifan sudah sehat; tidak perlu restart."
+      else
+        cmd_webui_restart || say "WARN: WebUI dipilih untuk dipasang/diperbaiki tetapi belum berhasil aktif."
+      fi
+    fi
   fi
-  if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
+  if [[ "${SIFO_AUTO_SKIP_EXISTING:-0}" == "1" ]]; then
+    # The skip profile does not reinstall existing components, but it must leave
+    # every installed companion runtime available. Repair/start the modified
+    # WebUI only if its health endpoint is down; then bring up Gateway, LiteLLM,
+    # LAN Bridge (when its target is healthy), and OpenCode through the manager.
+    if component_exists webui && ! webui_healthy; then
+      cmd_webui_restart || say "WARN: WebUI terpasang tetapi belum sehat setelah pemeriksaan skip."
+    elif webui_healthy; then
+      say "KEEP: SIFO WebUI modifan sudah sehat; tidak direstart."
+    else
+      say "SKIP: WebUI modifan belum terpasang; tidak membuat service WebUI palsu."
+    fi
+    cmd_start
+  elif [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     if has_sys_unit hermes-lan-bridge.service; then
-      systemctl_root enable --now hermes-lan-bridge.service
-      say "START: Hermes LAN Bridge existing (mode install semua)."
+      if webui_healthy; then
+        systemctl_root start hermes-lan-bridge.service
+        say "START: Hermes LAN Bridge existing; target WebUI tersedia."
+      else
+        say "SKIP: Hermes LAN Bridge tidak dinyalakan karena SIFO WebUI modifan port $WEBUI_PORT belum aktif."
+      fi
     else
       say "SKIP: LAN Bridge tidak dibuat otomatis; perlu konfigurasi autentikasi dan jaringan terlebih dahulu."
     fi
@@ -474,18 +760,183 @@ cmd_auto() {
   fi
   cmd_status
 }
-# Native Hermes Webapp (the built-in Gateway web client on 127.0.0.1:8000).
-# It is separate from the modified SIFO WebUI (8787) and socat LAN Bridge (8888).
+cmd_webui_restart() {
+  if core_profile_active; then say "BLOCKED: profil SIFO-only aktif; WebUI modifan tidak dapat dijalankan."; return 1; fi
+  local webui_chat_ready=0
+  say "=== START / REPAIR SIFO MODIFIED HERMES WEBUI ==="
+  # The modified WebUI executes the Hermes agent on this host. Bring up the
+  # existing gateway unit too when one is installed; do not create a duplicate.
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl start hermes-gateway.service || say "WARN: Hermes Gateway user service gagal start."
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root start hermes-gateway.service || say "WARN: Hermes Gateway system service gagal start."
+  fi
+  if has_user_unit hermes-webui.service; then
+    start_existing_webui_unit user || say "WARN: user hermes-webui.service gagal start/restart."
+    user_systemctl status hermes-webui.service --no-pager || true
+  elif has_sys_unit hermes-webui.service; then
+    start_existing_webui_unit system || say "WARN: system hermes-webui.service gagal start/restart."
+    systemctl_root status hermes-webui.service --no-pager || true
+  elif d="$(webui_dir 2>/dev/null)"; then
+    user_has_command hermes || { say "Hermes Agent CLI tidak ditemukan; WebUI tidak diubah."; return 1; }
+    run_as_user env HERMES_HOME="$HERMES_HOME" HERMES_WEBUI_PORT="$WEBUI_PORT" HERMES_WEBUI_HOST=127.0.0.1 HERMES_WEBUI_STATE_DIR="$HERMES_HOME/webui" bash -c 'cd "$1" && ./ctl.sh restart && ./ctl.sh status' _ "$d" || say "WARN: ctl.sh gagal; proses tetap diperiksa melalui health endpoint dan log."
+  else
+    say "SIFO WebUI modifan unit/checkout tidak ditemukan. Tidak ada layanan lain yang disentuh."
+    return 1
+  fi
+  if wait_for_webui_health; then
+    say "OK: Hermes WebUI modifan menjawab /health di http://127.0.0.1:$WEBUI_PORT/."
+    say "STATUS AGENT / PROVIDER:"
+    if webui_report_readiness; then
+      webui_chat_ready=1
+      say "OK: chat_ready=true; agent/provider siap."
+    else
+      say "WARN: WebUI hidup tetapi agent/provider belum siap. Koneksi chat dapat menampilkan 'Connection lost'."
+    fi
+
+    # Repair a recognized legacy 8888->8987 Bridge, or start the exact
+    # current 8888->8787 unit. Unrelated unit files remain untouched.
+    if has_sys_unit hermes-lan-bridge.service; then
+      local bridge_exec
+      bridge_exec="$(systemctl_root show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
+      if [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8787"* ]]; then
+        systemctl_root start hermes-lan-bridge.service || say "WARN: socat Bridge gagal start; jalankan sudo sifo-ecosystem bridge-fix."
+      elif [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8987"* ]]; then
+        say "Bridge lama 8888->8987 terdeteksi; migrasi ke 8787."
+        if (( EUID == 0 )); then
+          bridge_fix || say "WARN: migrasi Bridge gagal."
+        elif command -v sudo >/dev/null 2>&1; then
+          sudo "$0" bridge-fix || say "WARN: migrasi Bridge gagal."
+        else
+          say "WARN: jalankan sudo sifo-ecosystem bridge-fix."
+        fi
+      else
+        say "WARN: Bridge unit bukan konfigurasi socat SIFO yang dikenali; tidak diubah."
+      fi
+    fi
+    if [ "$webui_chat_ready" -eq 1 ]; then return 0; fi
+    say "ERROR: WebUI hidup, tetapi agent/provider belum siap (chat_ready=false). Lihat status dan log di bawah."
+  else
+    say "ERROR: port $WEBUI_PORT belum memberi health HTTP 200. Diagnosis service:"
+  fi
+  if has_user_unit hermes-webui.service; then
+    run_as_user journalctl --user -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true
+  elif has_sys_unit hermes-webui.service; then
+    if (( EUID == 0 )); then journalctl -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true
+    else sudo journalctl -u hermes-webui.service -n 35 --no-pager 2>/dev/null || true; fi
+  elif d="$(webui_dir 2>/dev/null)"; then
+    run_as_user env HERMES_HOME="$HERMES_HOME" HERMES_WEBUI_PORT="$WEBUI_PORT" bash -c 'cd "$1" && ./ctl.sh logs --lines 35' _ "$d" 2>/dev/null || true
+  fi
+  return 1
+}
+
+
+webui_diagnose() {
+  say "=== DIAGNOSTIK SIFO MODIFIED WEBUI :$WEBUI_PORT ==="
+  printf '[HEALTH] '
+  if webui_healthy; then say "OK"; else say "FAILED"; fi
+  say "[ONBOARDING / AGENT READINESS]"
+  webui_report_readiness || true
+  say "[LISTENER]"
+  ss -ltnp 2>/dev/null | grep -E '[:.]8787[[:space:]]' || say "PORT 8787 CLOSED"
+  say "[LOG WEBUI]"
+  if has_user_unit hermes-webui.service; then
+    run_as_user journalctl --user -u hermes-webui.service -n 60 --no-pager 2>/dev/null || true
+  elif has_sys_unit hermes-webui.service; then
+    if (( EUID == 0 )); then journalctl -u hermes-webui.service -n 60 --no-pager 2>/dev/null || true
+    else sudo journalctl -u hermes-webui.service -n 60 --no-pager 2>/dev/null || true; fi
+  elif d="$(webui_dir 2>/dev/null)"; then
+    run_as_user tail -n 60 "$HERMES_HOME/webui.log" 2>/dev/null || true
+    run_as_user tail -n 60 "$HERMES_HOME/webui/bootstrap-8787.log" 2>/dev/null || true
+    say "Checkout: $d"
+  else
+    say "Checkout Hermes WebUI tidak ditemukan."
+  fi
+}
+
+
+bridge_fix() {
+  if core_profile_active; then say "BLOCKED: profil SIFO-only aktif; LAN Bridge tidak dapat diperbaiki/dijalankan."; return 1; fi
+  local unit="hermes-lan-bridge.service" unit_file execstart backup
+  if (( EUID != 0 )); then
+    say "Jalankan perintah ini dengan sudo agar hanya unit Bridge yang diperbaiki."
+    return 1
+  fi
+  if ! systemctl cat "$unit" >/dev/null 2>&1; then
+    say "GAGAL: $unit tidak ditemukan."
+    return 1
+  fi
+  unit_file="$(systemctl show "$unit" -p FragmentPath --value)"
+  execstart="$(systemctl show "$unit" -p ExecStart --value)"
+  if [[ -z "$unit_file" || ! -f "$unit_file" || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8787"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
+    say "GAGAL: ExecStart bukan konfigurasi socat SIFO 8888->8787/legacy 8987 yang dikenali. Unit tidak diubah."
+    return 1
+  fi
+
+  backup="${unit_file}.sifo-backup"
+  if [[ ! -e "$backup" ]]; then cp -a -- "$unit_file" "$backup"; fi
+
+  python3 - "$unit_file" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+lines = p.read_text().splitlines()
+out = []
+in_service = False
+service_found = False
+success_line = None
+for line in lines:
+    stripped = line.strip()
+    if stripped.startswith("[") and stripped.endswith("]"):
+        in_service = stripped == "[Service]"
+        service_found = service_found or in_service
+    if in_service and stripped.startswith("ExecStart="):
+        line = line.replace("TCP:127.0.0.1:8987", "TCP:127.0.0.1:8787")
+        stripped = line.strip()
+    if in_service and stripped.startswith("SuccessExitStatus="):
+        success_line = len(out)
+        values = stripped.split("=", 1)[1].split()
+        if "143" not in values:
+            values.append("143")
+        line = "SuccessExitStatus=" + " ".join(values)
+    out.append(line)
+if not service_found:
+    raise SystemExit("Unit tidak memiliki section [Service]; tidak diubah.")
+if success_line is None:
+    service_index = next(i for i, line in enumerate(out) if line.strip() == "[Service]")
+    insert_at = service_index + 1
+    while insert_at < len(out) and not (out[insert_at].strip().startswith("[") and out[insert_at].strip().endswith("]")):
+        insert_at += 1
+    out.insert(insert_at, "SuccessExitStatus=143")
+p.write_text("\n".join(out) + "\n")
+PY
+  systemctl daemon-reload
+  systemctl reset-failed "$unit" || true
+  if ! webui_healthy; then
+    say "GAGAL: SIFO WebUI modifan pada 127.0.0.1:$WEBUI_PORT belum sehat (/health). socat Bridge tidak dijalankan sebelum target tersedia."
+    return 1
+  fi
+  if ! systemctl restart "$unit"; then
+    say "GAGAL: Bridge tidak berhasil direstart. Periksa: journalctl -u $unit -n 40 --no-pager"
+    return 1
+  fi
+  say "OK: unit Bridge diperbaiki; exit status 143 saat SIGTERM kini dianggap penghentian normal."
+  systemctl status "$unit" --no-pager
+  say "PORT 8888:"
+  ss -lntp | grep -E '[:.]8888[[:space:]]' || say "BELUM LISTEN"
+  say "TES HTTP:"
+  curl -I --max-time 5 http://127.0.0.1:8888/ || true
+}
+
 native_webui_prepare_local() {
   if ! user_has_command hermes; then
     say "GAGAL: Hermes CLI tidak ditemukan untuk pengguna $USER_NAME."
     return 1
   fi
 
-  # Repair only the Hermes home/config ownership left by older root-run commands.
-  # Never recursively chown unrelated Hermes data and never replace the session token.
+  # Repair only ~/.hermes and its two config files if an old root-run
+  # Hermes command left them root-owned. Never recursively chown all Hermes data.
   if [[ -d "$HERMES_HOME" ]]; then
-    local owner config_file
+    local owner
     owner="$(stat -c '%U' "$HERMES_HOME" 2>/dev/null || true)"
     if [[ "$owner" != "$USER_NAME" ]]; then
       if (( EUID == 0 )); then
@@ -512,38 +963,43 @@ native_webui_prepare_local() {
         fi
       fi
     done
-    run_as_user chmod 700 "$HERMES_HOME" || return 1
-    if run_as_user test -f "$HERMES_HOME/.env"; then run_as_user chmod 600 "$HERMES_HOME/.env" || return 1; fi
+    run_as_user chmod 700 "$HERMES_HOME"
+    if run_as_user test -f "$HERMES_HOME/.env"; then run_as_user chmod 600 "$HERMES_HOME/.env"; fi
   fi
 
-  local configure_result
-  if ! configure_result="$(run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
+  # 8000 is the private native Webapp, not the modified WebUI or the LAN Bridge.
+  # Hermes requires a one-use local handoff; a fresh tab must be opened through
+  # 'hermes webapp'. Binding loopback disables the remote sign-in gate.
+  if ! run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
     set -Eeuo pipefail
-    changed=0
     current="$(hermes config get webapp.enabled --raw 2>/dev/null || true)"
-    if [[ "$current" != "true" ]]; then hermes config set webapp.enabled true; changed=1; fi
+    [[ "$current" == "true" ]] || hermes config set webapp.enabled true
+
     current="$(hermes config get webapp.host --raw 2>/dev/null || true)"
-    if [[ "$current" != "127.0.0.1" ]]; then hermes config set webapp.host 127.0.0.1; changed=1; fi
+    [[ "$current" == "127.0.0.1" ]] || hermes config set webapp.host 127.0.0.1
+
     current="$(hermes config get webapp.port --raw 2>/dev/null || true)"
-    if [[ "$current" != "8000" ]]; then hermes config set webapp.port 8000; changed=1; fi
+    [[ "$current" == "8000" ]] || hermes config set webapp.port 8000
+
     public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
     if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
       hermes config unset webapp.public_url
-      changed=1
     fi
+
     mkdir -p "$HERMES_HOME/webapp"
-    printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=%s\\n" "$changed"
-  ')"; then
-    say "GAGAL: pengaturan Hermes Webapp lokal tidak dapat ditulis; sesi lama tetap dipertahankan."
+  '; then
+    say "GAGAL: pengaturan Webapp loopback gagal ditulis ke $HERMES_HOME/config.yaml."
     return 1
   fi
 
+  # Repair only the Webapp session directory and token permissions. Never
+  # regenerate, delete, print, or rotate the existing session-token.
   if (( EUID == 0 )); then
-    chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp" || return 1
-    chmod 700 "$HERMES_HOME/webapp" || return 1
+    chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp" 2>/dev/null || true
+    chmod 700 "$HERMES_HOME/webapp" 2>/dev/null || true
     if [[ -f "$HERMES_HOME/webapp/session-token" && ! -L "$HERMES_HOME/webapp/session-token" ]]; then
-      chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp/session-token" || return 1
-      chmod 600 "$HERMES_HOME/webapp/session-token" || return 1
+      chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp/session-token" 2>/dev/null || true
+      chmod 600 "$HERMES_HOME/webapp/session-token" 2>/dev/null || true
     fi
   else
     run_as_user chmod 700 "$HERMES_HOME/webapp" || return 1
@@ -551,64 +1007,98 @@ native_webui_prepare_local() {
       run_as_user chmod 600 "$HERMES_HOME/webapp/session-token" || return 1
     fi
   fi
-
-  if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]]; then
-    if has_user_unit hermes-gateway.service && user_systemctl is-active --quiet hermes-gateway.service 2>/dev/null; then
-      user_systemctl restart hermes-gateway.service || say "PERINGATAN: Hermes Gateway user gagal direstart setelah konfigurasi Webapp berubah."
-    elif has_sys_unit hermes-gateway.service && systemctl_root is-active --quiet hermes-gateway.service 2>/dev/null; then
-      systemctl_root restart hermes-gateway.service || say "PERINGATAN: Hermes Gateway system gagal direstart setelah konfigurasi Webapp berubah."
-    fi
-  fi
-  say "OK: Hermes Webapp asli diarahkan ke 127.0.0.1:8000; public_url dilepas, sesi browser lama dipertahankan."
+  say "OK: Webapp lokal 127.0.0.1:8000 siap; sesi tersimpan tidak dihapus."
 }
 
 cmd_native_webui_diagnose() {
-  say "=== DIAGNOSIS HERMES WEBAPP ASLI :8000 ==="
+  say "=== HERMES BAWAAN :8000 (RINGKAS) ==="
+
   say "[PORT]"
-  ss -ltnp 'sport = :8000' 2>/dev/null | tail -n 2 || true
+  ss -ltnp 'sport = :8000' 2>/dev/null | tail -n 1 || true
+  if command -v sudo >/dev/null 2>&1; then
+    sudo -n ss -ltnp 'sport = :8000' 2>/dev/null | tail -n 1 || true
+  fi
+
   say "[HTTP]"
-  curl -sS --max-time 3 -o /dev/null -w '127.0.0.1:8000 -> HTTP %{http_code}\\n' http://127.0.0.1:8000/ 2>&1 || true
-  say "[HERMES]"
+  curl -sS --max-time 3 -o /dev/null -w '127.0.0.1:8000 -> HTTP %{http_code}\n' http://127.0.0.1:8000/ 2>&1 || true
+
+  say "[HERMES CLI]"
   if user_has_command hermes; then
     run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
-      hermes webapp --status 2>&1 || true
-      printf "webapp.enabled: "; hermes config get webapp.enabled --raw 2>/dev/null || true
-      printf "webapp.host: "; hermes config get webapp.host --raw 2>/dev/null || true
-      printf "webapp.port: "; hermes config get webapp.port --raw 2>/dev/null || true
-      public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
-      if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
-        echo "webapp.public_url: CONFIGURED (value hidden; remote sign-in gate is enabled)"
+      echo -n "Gateway: "
+      timeout 6 hermes gateway status 2>&1 | tail -n 2
+      echo -n "Legacy dashboard: "
+      timeout 6 hermes dashboard --help 2>&1 | head -n 1
+      echo "Webapp status:"
+      timeout 10 hermes webapp --status 2>&1
+      echo -n "webapp.enabled: "
+      timeout 5 hermes config get webapp.enabled --raw 2>&1 | tail -n 1
+      echo -n "webapp.host: "
+      timeout 5 hermes config get webapp.host --raw 2>&1 | tail -n 1
+      echo -n "webapp.port: "
+      timeout 5 hermes config get webapp.port --raw 2>&1 | tail -n 1
+      public_url="$(timeout 5 hermes config get webapp.public_url --raw 2>/dev/null || true)"
+      if [ -n "$public_url" ] && [ "$public_url" != "null" ] && [ "$public_url" != "None" ]; then
+        echo "webapp.public_url: CONFIGURED (value hidden; this turns on sign-in)"
       else
         echo "webapp.public_url: unset"
       fi
-      token_file="$HERMES_HOME/webapp/session-token"
-      if [[ -f "$token_file" && ! -L "$token_file" ]]; then
-        printf "webapp/session-token: "
+      token_file="${HERMES_HOME:-$HOME}/webapp/session-token"
+      if [ -f "$token_file" ] && [ ! -L "$token_file" ]; then
+        echo -n "webapp/session-token: "
         stat -c "%U:%G mode=%a size=%s bytes" "$token_file" 2>/dev/null || true
       else
-        echo "webapp/session-token: not created yet"
+        echo "webapp/session-token: MISSING (Hermes creates it when Gateway serves the Webapp)"
       fi
     '
   else
-    say "Perintah hermes tidak ditemukan untuk pengguna ini."
+    say "Perintah hermes tidak ditemukan."
   fi
-  say "[GATEWAY SERVICE]"
+
+  say "[SERVICE]"
   if has_user_unit hermes-gateway.service; then
-    user_systemctl show hermes-gateway.service -p ActiveState -p SubState -p Result --value 2>&1 | paste -sd '/' - || true
+    user_systemctl show hermes-gateway.service -p ActiveState -p SubState -p Result -p ExecMainStatus --value 2>&1 | paste -sd '/' -
   elif has_sys_unit hermes-gateway.service; then
-    systemctl_root show hermes-gateway.service -p ActiveState -p SubState -p Result --value 2>&1 | paste -sd '/' - || true
+    systemctl_root show hermes-gateway.service -p ActiveState -p SubState -p Result -p ExecMainStatus --value 2>&1 | paste -sd '/' -
   else
     say "hermes-gateway.service tidak ditemukan."
   fi
-  say "Mode loopback tidak meminta username/password jaringan."
-  say "Tab baru/URL mentah tetap memerlukan handoff satu-kali; gunakan native-webui-open."
+
+  say "[ERROR LOG - MAKSIMAL 8 BARIS]"
+  if has_user_unit hermes-gateway.service; then
+    run_as_user journalctl --user -u hermes-gateway.service -n 60 --no-pager 2>/dev/null
+  elif has_sys_unit hermes-gateway.service; then
+    if (( EUID == 0 )); then
+      journalctl -u hermes-gateway.service -n 60 --no-pager 2>/dev/null
+    else
+      sudo journalctl -u hermes-gateway.service -n 60 --no-pager 2>/dev/null
+    fi
+  else
+    say "Log service tidak tersedia."
+    return 0
+  fi | grep -Ei 'error|fail|traceback|exception|address already|permission|refused|not found|invalid|denied|bind|session|token|auth' | tail -n 8 |
+      sed -E 's/((token|api[_-]?key|password|secret)[=: ]+)[^ ,;]+/\1[REDACTED]/Ig; s/Bearer [A-Za-z0-9._~+\/-]+/Bearer [REDACTED]/g; s/sk-[A-Za-z0-9_-]{10,}/[REDACTED]/g' || say "Tidak ada pesan error yang cocok di 60 baris terakhir."
+
+  local auth_env="$HERMES_HOME/.env"
+  printf '[SEPARATE DASHBOARD BASIC AUTH SECRET; NOT USED BY LOCAL WEBAPP] '
+  if run_as_user grep -Eq '^HERMES_DASHBOARD_BASIC_AUTH_SECRET=[^[:space:]]{32,}$' "$auth_env" 2>/dev/null; then
+    say "STABIL (nilai dirahasiakan)"
+  else
+    say "belum terdeteksi di ~/.hermes/.env"
+  fi
+  say "[WEBAPP BROWSER SESSION]"
+  say "Mode loopback: tidak meminta username/password jaringan."
+  say "URL mentah/tab baru memang menampilkan petunjuk handoff satu-kali. Gunakan sifo-ecosystem native-webui-open untuk membuka tab yang sudah disahkan."
+  say "Selesai. Tidak ada service atau konfigurasi yang diubah."
 }
 
 cmd_native_webui_open() {
-  say "=== BUKA HERMES WEBAPP ASLI :8000 ==="
+  if core_profile_active; then say "BLOCKED: profil SIFO-only aktif; Hermes Webapp tidak tersedia."; return 1; fi
+  say "=== BUKA HERMES WEBAPP ASLI :8000 TANPA LOGIN PASSWORD JARINGAN ==="
   native_webui_prepare_local || return 1
-  # The official CLI opens a private one-use sign-in link for this desktop user.
-  # Use the same tab afterward; a fresh tab must repeat this handoff.
+  # The official CLI mints a private one-use link for this OS user, opens it
+  # in the browser and preserves the browser tab session across Gateway restarts.
+  # A bare URL in a fresh tab deliberately asks for this handoff again.
   run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp'
 }
 
@@ -618,22 +1108,28 @@ SIFO Ecosystem Manager
   ./sifo-ecosystem.sh status
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
-  ./sifo-ecosystem.sh native-webui-open
+  ./sifo-ecosystem.sh webui-restart
+  ./sifo-ecosystem.sh webui-diagnose
   ./sifo-ecosystem.sh native-webui-diagnose
+  ./sifo-ecosystem.sh native-webui-open
+  sudo ./sifo-ecosystem.sh bridge-fix
   ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
   ./sifo-ecosystem.sh auto
 
 Perintah auto mendeteksi komponen existing dan menawarkan instalasi komponen yang hilang satu per satu.
-Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind localhost.
+Ollama Vulkan dikelola installer utama SIFO. OpenCode Web bind 0.0.0.0 dan menggunakan autentikasi password bawaan OpenCode.
 EOF
 }
 case "${1:-status}" in
   status) cmd_status ;;
   start) cmd_start ;;
   stop) cmd_stop ;;
-  native-webui-open) cmd_native_webui_open ;;
+  webui-restart) cmd_webui_restart ;;
+  webui-diagnose) webui_diagnose ;;
   native-webui-diagnose) cmd_native_webui_diagnose ;;
+  native-webui-open) cmd_native_webui_open ;;
+  bridge-fix) bridge_fix ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
   install-menu)
     say "=== PILIH INSTALASI KOMPONEN ==="

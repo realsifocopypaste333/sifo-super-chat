@@ -36,7 +36,7 @@ User and staff roles are different. Staff-only controls are hidden or disabled f
 - Use the attachment button to select one file to send with a prompt.
 - Use the microphone button to start/stop recording; browser microphone permission and a secure context (localhost or HTTPS) are required.
 - Use **Dengarkan** on an AI response to generate karaoke-style TTS.
-- The chat history is held in browser memory for the active page session. Reloading the page clears this visible conversation; there is no persistent per-user conversation archive yet.
+- Chat conversations are saved in the project SQLite database and listed in the chat-history drawer. The history API scopes conversations to the signed-in account; one user cannot open or delete another user's conversation. Knowledge & Files and provider/model settings remain shared workspace resources, not private per-user storage.
 - Message content is displayed as text. A full Markdown renderer/code highlighter is not shipped in this UI yet.
 
 ## 4. Model Center and AI providers
@@ -93,7 +93,7 @@ Files and knowledge are shared across authenticated accounts in this release; th
 - The top-bar voice-language selector is populated from available Piper profiles and chooses speech language for dictation and karaoke.
 - **Voice Studio** reports the voice service status and can generate/play TTS.
 - Offline STT/TTS requires the relevant model assets and dependencies to be installed locally.
-- Administrators can add custom Piper voices: copy the .onnx model and matching .onnx.json file into models/, then register the relative path, label and language code (such as id, en, ja or en-US) in Voice Studio. Saving an existing label updates its profile. Deleting a profile never deletes the model files.
+- Staff users can search the official Piper voice catalog in Voice Studio by name or language and select **Unduh** to download and register the matching ONNX model and `.onnx.json` metadata. This first catalog search/download needs server internet access; installed voices work offline. Trusted local voices can also be registered manually with their matching `.onnx` and `.onnx.json` files. Saving an existing label updates its profile; deleting a profile never deletes model files.
 - Built-in Indonesian and English voices cannot be deleted. STT currently has one faster-whisper model; its path, CPU/CUDA device, precision and beam size can be tuned in the server .env using SIFO_WHISPER_MODEL_DIR, SIFO_WHISPER_DEVICE, SIFO_WHISPER_COMPUTE_TYPE and SIFO_WHISPER_BEAM_SIZE. Multiple STT model profiles are not supported yet. Microphone access requires localhost or HTTPS.
 - If a voice model is missing, download the optional assets using the installer or follow the setup steps in [README.md](README.md).
 
@@ -165,8 +165,15 @@ bash sifo-ctl.sh open
 ```
 
 - `stop` stops SIFO-launched processes and does not stop a system-managed Ollama service.
-- `stop-all` stops the explicit SIFO/Ollama/Hermes system-unit allowlist and detected user LiteLLM/Hermes units. It does not uninstall external software or delete models/configuration.
-- During installation, after language selection and before installation steps, SIFO stops the related systemd units it knows about. Required units are started again by the installer as appropriate.
+- `stop-all` stops the fixed allowlist of SIFO, Ollama, LiteLLM, Hermes Gateway/WebUI and LAN Bridge system units, plus user LiteLLM/Hermes and legacy SIFO backup units when the target user's systemd bus is reachable. The manager also stops the SIFO-tracked OpenCode Web process. In the SIFO-only profile it deliberately excludes unrelated Hermes/OpenCode integrations. It does not uninstall external software or delete models/configuration.
+- **OpenCode Web:** SIFO starts the installed CLI on `0.0.0.0:49374` and stores server output in `~/.local/state/sifo/opencode-web.log` with permission `0600`. Authentication details depend on the installed OpenCode version; inspect the log and verify authentication before allowing LAN access. Use a firewall/VPN and never expose the port directly to the public internet.
+- During installation, after language selection, choose one of five profiles before the installer changes services or system configuration:
+  1. **Install ulang semua:** update/reinstall SIFO and all supported companion integrations, including Hermes Agent/Gateway, native and modified Hermes WebUI, OpenCode and LAN Bridge; user data is retained.
+  2. **Hanya SIFO Super Chat:** install/update SIFO core and its required dependencies. Recognized Hermes services and WebUI/Bridge integrations are removed; the official Hermes uninstaller is used without deleting `~/.hermes` data. Only a verified SIFO-managed OpenCode Web process/user-local CLI is removed; OpenCode data and package-managed/global binaries are preserved.
+  3. **Manual satu per satu:** ask before each optional component; only approved components are installed/updated.
+  4. **Sudah ada semua (skip):** keep installed companions without reinstalling them and install missing companions; update SIFO core.
+  5. **Batal:** exit before stopping services or changing the system.
+- During a non-cancelled install, related SIFO/companion systemd units are checked and stopped as required by the selected profile; services required by the selected profile are started again by the installer. User-scope checks require the installing desktop user's systemd bus.
 
 ### Safe uninstall
 
@@ -186,7 +193,7 @@ The default uninstall removes SIFO-owned system services, the SIFO-created LiteL
 
 Known companion services may be stopped during removal, but third-party unit files and external software are not deleted merely because their names resemble SIFO dependencies. This avoids destroying a user's independently installed Hermes or Ollama setup.
 
-`--purge` creates a protected archive outside the project folder (default `~/sifo-backups`, override with `SIFO_BACKUP_DIR`), verifies it, and only then removes the project directory. The archive excludes `.git`, caches, and Python virtual environments. Keep a separate copy of anything that must be preserved before using purge.
+`--purge` creates a protected archive outside the project folder (default `~/sifo-backups`, override with `SIFO_BACKUP_DIR`), verifies it, and only then removes the project directory. The archive **includes the main `.git` repository and nested vault Git history**. It excludes rebuildable dependency environments, caches, generated frontend/build output and runtime artifacts. Keep a separate copy of anything that must be preserved before using purge.
 
 
 ## 14. React workspace language and header
@@ -213,8 +220,9 @@ Open **Preferences** from the gear icon, then open **ADVANCED UI / Customizer**.
 - Navigation module visibility and ordering controls.
 - 3D scene, particle density, glow and perspective grid settings.
 - Glass transparency, scanline intensity and animation/reduced-motion preferences.
-- Workspace font size.
-- Karaoke/TTS font family, font size, weight, panel height, text color and alignment.
+- **Global workspace typography:** choose the body/workspace font from the 100-family font catalog or system fonts; choose separate heading and code/terminal monospace fonts; adjust body and heading weight, normal/italic style, workspace and code size, line height, letter spacing and paragraph spacing; preview changes live.
+- **Karaoke/TTS typography:** configure its font family, size, weight, line height, letter spacing, panel height, text color and alignment independently from the workspace.
+- Fonts not already cached by the frontend build fall back to available system fonts when the machine is offline. The font catalog lists families; it does not mean every WOFF2 file is guaranteed to be present on a fresh offline build.
 
 Use **Apply Changes** to apply the selected appearance. **Reset Defaults** returns appearance controls to their default values. Preferences are stored in the current browser profile; they are not shared across browsers or synchronized to the Django account.
 
@@ -320,7 +328,7 @@ TTS mengubah teks menjadi suara; STT mengubah ucapan menjadi teks. Piper merupak
 
 Buka Preferences melalui ikon gear, lalu ADVANCED UI / Customizer. Pengaturan dapat mencakup tema gelap/terang, palet warna, kepadatan layout, lebar sidebar, visibilitas modul, efek 3D/partikel, glow, transparansi, scanline, gerakan, dan tipografi.
 
-Pengaturan tipografi mencakup ukuran font workspace serta keluarga font, ukuran, ketebalan, tinggi panel, warna, dan perataan teks karaoke/TTS sesuai kontrol yang tersedia. Gunakan Apply Changes untuk menerapkan dan Reset Defaults untuk mengembalikan nilai awal. Preferensi disimpan pada profil browser saat ini, bukan disinkronkan ke semua perangkat.
+Pengaturan tipografi global mencakup pemilihan keluarga font workspace/body dari katalog 100 keluarga atau font sistem, font judul terpisah, dan font monospace untuk kode/terminal. Ukuran teks, ukuran kode, ketebalan teks dan judul, gaya normal/miring, tinggi baris, jarak huruf, serta jarak paragraf dapat diatur dengan pratinjau langsung. Karaoke/TTS memiliki pengaturan tipografi tersendiri: keluarga font, ukuran, ketebalan, tinggi baris, jarak huruf, tinggi panel, warna, dan perataan. Font WOFF2 yang belum tersimpan dari proses build akan memakai fallback font sistem saat offline. Gunakan Apply Changes untuk menerapkan dan Reset Defaults untuk mengembalikan nilai awal. Preferensi disimpan pada profil browser saat ini, bukan disinkronkan ke semua perangkat.
 
 Aktifkan reduced motion atau kurangi efek visual jika animasi mengganggu atau perangkat memiliki keterbatasan performa. Ketersediaan kontrol dapat berbeda menurut versi workspace.
 
@@ -362,6 +370,11 @@ bash sifo-ctl.sh open
 ```
 
 Menu desktop Linux menyediakan super-sifo-chat untuk membuka dashboard dan super-sifo-chat-stop untuk menghentikan unit yang masuk daftar izin. Keduanya dapat dihapus tanpa menghapus data menggunakan bash sifo-desktop.sh --remove.
+
+Setelah memilih bahasa, installer menampilkan lima profil: (1) Install ulang semua komponen SIFO dan pendamping; (2) hanya SIFO Super Chat, dengan integrasi Hermes/OpenCode yang dikenali dibersihkan secara terbatas; (3) instalasi manual satu per satu sesuai persetujuan; (4) pertahankan komponen existing dan pasang yang belum ada sambil memperbarui SIFO; atau (5) batal tanpa perubahan sistem. Profil SIFO-only mempertahankan data `~/.hermes`, data OpenCode, dan binary global/package-managed yang tidak terbukti dikelola SIFO. Profil Batal keluar sebelum service dihentikan.
+
+Perintah `stop-all` memeriksa daftar unit systemd yang diizinkan pada system scope dan user scope. Jalankan dari sesi desktop pengguna agar user manager dapat diperiksa. Jika user systemd bus tidak tersedia, perintah melaporkan pemeriksaan tidak lengkap, bukan mengklaim semua unit sudah dihentikan.
+OpenCode Web berjalan pada `0.0.0.0:49374`. Output proses disimpan di `~/.local/state/sifo/opencode-web.log` dengan permission `0600`; autentikasi bergantung pada versi OpenCode yang terpasang, jadi periksa log sebelum mengizinkan akses LAN. Batasi port dengan firewall/VPN dan jangan ekspos ke internet publik.
 
 Uninstall default mempertahankan folder proyek dan data. Mode --purge membuat serta memverifikasi arsip backup di luar folder proyek sebelum menghapus folder proyek. Periksa isi dan kemampuan pemulihan arsip sebelum menggunakan opsi purge. Layanan atau perangkat lunak pihak ketiga yang tidak terbukti dimiliki SIFO tidak dihapus.
 

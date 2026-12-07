@@ -9,7 +9,7 @@ SIFO is a local-first AI workspace for GNU/Linux. The interface uses a desktop w
 ## Visual system
 
 - **Surfaces:** layered background, surface, elevated surface and card surfaces.
-- **Typography:** system sans-serif stack with clear page titles, eyebrow labels, body text and subdued metadata.
+- **Typography:** configurable workspace/body font from the 100-family catalog or system fonts, separate heading and monospace/code families, adjustable size/weight/style/line height/letter spacing/paragraph spacing, and live preview. Karaoke/TTS typography is configured independently.
 - **Shape:** consistent 10–16 px rounded controls/cards.
 - **Accent:** Violet by default; Blue, Emerald, Rose and Amber are available.
 - **Themes:** Dark and Light.
@@ -23,7 +23,7 @@ The UI Customizer stores preferences in browser `localStorage`. These settings a
 
 | Destination | Current behavior |
 |---|---|
-| Chat AI | Text/file request, current-page in-memory context, model selector, microphone dictation and karaoke playback |
+| Chat AI | Text/file requests, model selector, microphone dictation and karaoke playback; conversation sessions/messages persist per authenticated user in SQLite and appear in the history drawer |
 | Overview | Knowledge counters, selected provider and recent Git activity |
 | Mind Map | Concept list and relation count; not yet a spatial graph canvas |
 | Debat Multi-AI | Participant selection, round count, progress polling, transcript and history |

@@ -127,4 +127,50 @@ result = subprocess.run(["node", "--check", "-"], input=js, text=True, capture_o
 if result.returncode:
     sys.stderr.write(result.stderr)
     raise SystemExit(result.returncode)
+main_js = (ROOT / "frontend/src/main.jsx").read_text(encoding="utf-8")
+font_catalog = __import__("json").loads((ROOT / "frontend/src/tts-fonts.json").read_text(encoding="utf-8"))
+font_css = (ROOT / "frontend/src/style.css").read_text(encoding="utf-8")
+font_contract = [
+    'fontFamily:"\'Space Grotesk\', Inter, system-ui, sans-serif"',
+    'headingFont:"\'Rajdhani\', \'Arial Narrow\', sans-serif"',
+    'monoFont:"\'JetBrains Mono\', \'Fira Code\', monospace"',
+    'fontWeight:500',
+    'font-weight:${prefs.fontWeight||500}!important',
+    'font-style:${prefs.fontStyle||"normal"}!important',
+    'headingWeight:700',
+    'lineHeight:1.45',
+    'letterSpacing:0',
+    'GLOBAL TYPOGRAPHY / TIPOGRAFI GLOBAL',
+    '["Font utama workspace","Main workspace font"]',
+    '["Font judul / heading","Heading font"]',
+    '["Font kode / terminal","Code / terminal font"]',
+    '["Tinggi baris TTS","TTS line height"]',
+    '100 katalog font lokal',
+    'Font judul / heading',
+    'Font kode / terminal',
+    'Tinggi baris / line height',
+    'Jarak antar huruf',
+    'Jarak antar paragraf',
+    'sifo-offline-font-faces',
+    'ttsLetterSpacing',
+    'ttsLineHeight',
+]
+missing_fonts = [item for item in font_contract if item not in main_js]
+if missing_fonts:
+    raise SystemExit("Global font UI contract missing: " + ", ".join(missing_fonts))
+if len(font_catalog) < 100:
+    raise SystemExit(f"Expected at least 100 font choices, found {len(font_catalog)}")
+for item in (
+    "--sifo-font-family",
+    "--sifo-heading-font",
+    "--sifo-mono-font",
+    "--sifo-font-weight",
+    "--sifo-heading-weight",
+    "--sifo-line-height",
+    "--sifo-letter-spacing",
+    ".font-preview",
+):
+    if item not in font_css:
+        raise SystemExit("Font CSS contract missing: " + item)
+
 print(f"UI static checks passed: {len(ids)} unique IDs, {len(refs)} DOM references, {len(routes)} URL routes, {len(api_paths)} UI API paths; JavaScript syntax OK.")

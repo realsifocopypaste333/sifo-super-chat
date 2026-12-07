@@ -10,6 +10,7 @@ const root = path.resolve(here, "..");
 const built = path.join(root, "brain_app", "static", "brain_app", "frontend");
 const python = path.join(root, "venv", "bin", "gunicorn");
 const backendPort = Number(process.env.SIFO_DJANGO_PORT || 7780);
+const backendBindHost = process.env.SIFO_DJANGO_BIND_HOST || "0.0.0.0";
 const publicPort = Number(process.env.WEB_PORT || 7779);
 const bindHost = process.env.WEB_BIND_HOST || "0.0.0.0";
 
@@ -24,7 +25,7 @@ if (!fs.existsSync(python)) {
 
 const backend = spawn(python, [
   "--workers", "1", "--worker-class", "gthread", "--threads", "8",
-  "--timeout", "180", "--bind", `127.0.0.1:${backendPort}`,
+  "--timeout", "180", "--bind", `${backendBindHost}:${backendPort}`,
   "--access-logfile", "-", "--error-logfile", "-", "core_project.wsgi:application"
 ], { cwd: root, env: process.env, stdio: ["ignore", "inherit", "inherit"] });
 
@@ -68,7 +69,7 @@ app.use("/legacy", proxy);
 app.use(proxy);
 const server = app.listen(publicPort, bindHost, () => {
   console.log(`[SIFO] Cyberpunk Node frontend: http://${bindHost}:${publicPort}`);
-  console.log(`[SIFO] Django backend: 127.0.0.1:${backendPort}`);
+  console.log(`[SIFO] Django backend: ${backendBindHost}:${backendPort}`);
 });
 server.on("upgrade", proxy.upgrade);
 
