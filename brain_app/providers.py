@@ -789,10 +789,21 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
     }.get(provider, ())
     model = next((candidate for candidate in preferred if candidate in models), None)
     if provider == "requesty":
-        free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
-        model = next((candidate for candidate in preferred if candidate in free_ids), None) or (free_ids[0] if free_ids else None)
-        if not model:
-            raise RuntimeError("Tidak ada model Free Requesty yang terverifikasi; SIFO tidak akan memilih model berbayar otomatis.")
+        if resolved_tier == "free":
+            free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
+            model = next((candidate for candidate in preferred if candidate in free_ids), None) or (free_ids[0] if free_ids else None)
+            if not model:
+                raise RuntimeError("Tidak ada model Free Requesty yang terverifikasi; SIFO tidak akan memilih model berbayar otomatis.")
+        else:
+            paid_models = [item for item in allowed_catalog if item.get("tier_class") == "paid"]
+            def requesty_price_sum(item):
+                input_price = _number_or_none(item.get("prompt_price"))
+                output_price = _number_or_none(item.get("completion_price"))
+                return input_price + output_price if input_price is not None and output_price is not None else float("inf")
+            paid_models.sort(key=requesty_price_sum)
+            model = next((item["id"] for item in paid_models if requesty_price_sum(item) < float("inf")), None)
+            if not model:
+                raise RuntimeError("Tidak ada model Requesty dengan harga terverifikasi untuk mode Paid.")
     if provider == "openrouter":
         if resolved_tier == "free":
             model = next((item["id"] for item in allowed_catalog if item.get("tier_class") == "free"), None)
