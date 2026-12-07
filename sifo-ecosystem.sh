@@ -696,6 +696,7 @@ cmd_auto() {
   cmd_status
 }
 cmd_webui_restart() {
+  if core_profile_active; then say "BLOCKED: profil SIFO-only aktif; WebUI modifan tidak dapat dijalankan."; return 1; fi
   local webui_chat_ready=0
   say "=== START / REPAIR SIFO MODIFIED HERMES WEBUI ==="
   # The modified WebUI executes the Hermes agent on this host. Bring up the
@@ -790,6 +791,7 @@ webui_diagnose() {
 
 
 bridge_fix() {
+  if core_profile_active; then say "BLOCKED: profil SIFO-only aktif; LAN Bridge tidak dapat diperbaiki/dijalankan."; return 1; fi
   local unit="hermes-lan-bridge.service" unit_file execstart backup
   if (( EUID != 0 )); then
     say "Jalankan perintah ini dengan sudo agar hanya unit Bridge yang diperbaiki."
@@ -1026,6 +1028,7 @@ cmd_native_webui_diagnose() {
 }
 
 cmd_native_webui_open() {
+  if core_profile_active; then say "BLOCKED: profil SIFO-only aktif; Hermes Webapp tidak tersedia."; return 1; fi
   say "=== BUKA HERMES WEBAPP ASLI :8000 TANPA LOGIN PASSWORD JARINGAN ==="
   native_webui_prepare_local || return 1
   # The official CLI mints a private one-use link for this OS user, opens it
