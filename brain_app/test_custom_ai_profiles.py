@@ -269,7 +269,7 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertEqual([item["id"] for item in profile["full_model_catalog"]], [
             model, "gemini-4-neon", "gemini-future-preview"
         ])
-        self.assertIn("billing project", profile["verification_message"])
+        self.assertIn("billing tier is not exposed", profile["verification_message"])
         metadata_check.assert_called_once_with("AIza-test-project-key", model)
 
         with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
