@@ -1651,7 +1651,11 @@ $('custom-provider-auto-connect').onclick=async()=>{
    ?(english?' · Gemini billing tier is not exposed by the API key; confirm Free/Paid in Google AI Studio.':' · Tier tagihan Gemini tidak dapat dibaca dari API key; pastikan Free/Paid di Google AI Studio.')
    :'';
   const geminiNote=d.provider==='google'
-   ?(english?' · Gemini key/model metadata verified read-only. Auto limited this profile to official Free Tier models; project billing tier is not exposed by the API key, so check AI Studio.':' · Key dan metadata model Gemini diverifikasi secara read-only. Auto membatasi profil ke model yang memenuhi Free Tier resmi; billing project tidak dapat dibaca dari API key, jadi periksa AI Studio.')
+   ?(d.resolved_tier==='free_unconfirmed'
+    ?(english?' · Gemini key/model metadata verified read-only. Auto enabled only official Free Tier models; the API key cannot reveal project billing, so verify the project is Free in AI Studio.':' · Key dan metadata model Gemini diverifikasi read-only. Auto hanya mengaktifkan model Free Tier resmi; API key tidak mengungkap billing project, jadi pastikan project berstatus Free di AI Studio.')
+    :d.resolved_tier==='free'
+     ?(english?' · Gemini Free models only; project tier was confirmed as Free in SIFO.':' · Hanya model Gemini Free; tier project dikonfirmasi Free di SIFO.')
+     :(english?' · Gemini Paid project selection confirmed; model usage may be billed.':' · Pilihan project Gemini Paid dikonfirmasi; penggunaan model dapat ditagih.'))
    :'';
   const requestyNote=d.provider==='requesty'
    ?(english?' · Requesty key verified through its approved-model catalogue. All key-approved models are listed; Auto activates a Free model when available, with prices shown per model.':' · Key Requesty diverifikasi melalui katalog model yang disetujui. Semua model yang diizinkan untuk key ditampilkan; mode Auto mengaktifkan model Free bila tersedia, dengan harga per model.')
