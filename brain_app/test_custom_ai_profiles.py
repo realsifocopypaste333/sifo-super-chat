@@ -48,6 +48,28 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertTrue(deleted["deleted"])
         self.assertEqual(providers.daftar_custom_profiles(), [])
 
+    def test_saved_custom_profile_is_not_marked_active_when_local_ai_is_selected(self):
+        profile = {
+            "id": "saved-profile",
+            "label": "Saved OpenRouter",
+            "base_url": "https://openrouter.ai/api/v1",
+            "api_key": "sk-saved-profile",
+            "model": "openrouter/model",
+            "models": ["openrouter/model"],
+            "provider_id": "openrouter",
+            "verification_status": "valid",
+        }
+        providers._write_custom_profiles({
+            "active_id": "saved-profile",
+            "profiles": [profile],
+        })
+        with patch.dict("os.environ", {}, clear=True), patch.object(
+            providers, "konfig_aktif", return_value=("ollama", "local-model")
+        ):
+            profiles = providers.daftar_custom_profiles()
+        self.assertEqual(len(profiles), 1)
+        self.assertFalse(profiles[0]["active"])
+
     def test_existing_custom_provider_key_is_imported_automatically(self):
         env = {
             "SIFO_CUSTOM_API_LABEL": "Existing OpenRouter",
