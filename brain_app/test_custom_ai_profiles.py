@@ -283,6 +283,22 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             ],
         )
 
+    def test_requesty_current_rqsty_key_prefix_is_detected_automatically(self):
+        provider, label, base_url = providers.detect_custom_provider("rqsty-test-key")
+        self.assertEqual(provider, "requesty")
+        self.assertEqual(label, "Requesty")
+        self.assertEqual(base_url, "https://router.requesty.ai/v1")
+
+    def test_legacy_requesty_sk_key_uses_explicit_hint_without_openai_probe(self):
+        with patch.object(providers.requests, "get") as get:
+            provider, label, base_url = providers.detect_custom_provider(
+                "sk-legacy-requesty-key", provider_hint="requesty"
+            )
+        self.assertEqual(provider, "requesty")
+        self.assertEqual(label, "Requesty")
+        self.assertEqual(base_url, "https://router.requesty.ai/v1")
+        get.assert_not_called()
+
     def test_requesty_free_allowlist_matches_current_official_free_models_catalogue(self):
         expected = {
             "nvidia/nemotron-3-ultra-550b-a55b",
