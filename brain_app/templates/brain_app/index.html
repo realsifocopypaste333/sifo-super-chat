@@ -1751,6 +1751,16 @@ $('manager-profile-add')?.addEventListener('click',async()=>{
  const button=$('manager-profile-add'),label=$('manager-profile-label').value.trim(),baseUrl=$('manager-profile-url').value.trim(),model=$('manager-profile-model').value.trim(),apiKey=$('manager-profile-key').value;
  if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Akses administrator diperlukan untuk menyimpan kredensial.';return}
  if(!label||!baseUrl||!model||!apiKey){$('custom-ai-profiles-status').textContent='Lengkapi nama profil, Base URL, Model ID, dan API key.';return}
+ const managerTier=$('manager-profile-tier').value,lowerUrl=baseUrl.toLowerCase();
+ if(managerTier==='paid'&&!window.confirm(uiLanguage()==='en'
+  ?'Confirm that this provider account/project has paid billing enabled. A one-token verification may be billable, and future model usage can be charged.'
+  :'Pastikan akun/project provider ini memiliki billing Paid yang aktif. Tes satu token dapat ditagih, dan pemakaian model berikutnya juga dapat dikenai biaya.'))return;
+ if(['generativelanguage.googleapis.com','api.groq.com','router.groq.com'].some(host=>lowerUrl.includes(host))&&managerTier==='free'&&!window.confirm(uiLanguage()==='en'
+  ?'Confirm the Google project/Groq organization is truly on its Free plan. The API key itself cannot verify this billing tier.'
+  :'Pastikan project Google/organisasi Groq benar-benar memakai paket Free. API key tidak dapat memverifikasi tier billing tersebut.'))return;
+ if(lowerUrl.includes('router.requesty.ai')&&managerTier==='paid'&&!window.confirm(uiLanguage()==='en'
+  ?'Confirm this Requesty account uses PAYG. The selected paid model can be billed, including Requesty markup.'
+  :'Pastikan akun Requesty ini memakai PAYG. Model Paid yang dipilih dapat ditagih, termasuk markup Requesty.'))return;
  button.disabled=true;$('custom-ai-profiles-status').textContent='Memvalidasi dan menyimpan profil…';
  try{
   const d=await json('/api/provider/profiles/',{action:'add',label,base_url:baseUrl,model,api_key:apiKey,models:[],account_tier:$('manager-profile-tier').value});
@@ -1762,6 +1772,10 @@ $('manager-profile-add')?.addEventListener('click',async()=>{
 });
 $('custom-provider-profile-add')?.addEventListener('click',async()=>{
  if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Hanya administrator yang dapat menyimpan API key.';return}
+ const selectedTier=$('custom-provider-auto-tier').value;
+ if(selectedTier==='paid'&&!window.confirm(uiLanguage()==='en'
+  ?'Confirm paid billing is active. The selected model and the one-token validation request may incur charges.'
+  :'Pastikan billing Paid sudah aktif. Model yang dipilih dan tes validasi satu token dapat menimbulkan tagihan.'))return;
  const button=$('custom-provider-profile-add');button.disabled=true;
  $('custom-ai-profiles-status').textContent='Menyimpan profil secara aman di server…';
  try{
