@@ -1058,7 +1058,7 @@ fi
 
 if [ "${#OLLAMA_MODEL_FAILURES[@]}" -gt 0 ]; then
   error "Model wajib LiteLLM/Ollama belum lengkap. Installer dihentikan; model yang sudah ada tetap dipertahankan." "Required LiteLLM/Ollama models are incomplete. Installer is stopping; existing models are preserved."
-  printf '  - %s\\n' "${OLLAMA_MODEL_FAILURES[@]}" >&2
+  printf '  - %s\n' "${OLLAMA_MODEL_FAILURES[@]}" >&2
   error "Perbaiki koneksi Ollama/Registry lalu jalankan installer lagi; model yang sudah berhasil terpasang akan otomatis dilewati." "Fix Ollama/registry connectivity and rerun the installer; successfully installed models will be skipped."
   exit 1
 fi
