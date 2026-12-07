@@ -925,9 +925,9 @@ def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
             if item.get("tier_class") in {"free", "zero_price_credit_may_be_required", "paid"}
         ]
     if provider_id == "google":
-        # Paid projects can use any current generateContent model returned by
-        # ListModels; unknown IDs remain visibly "price not supplied" and get
-        # a one-token inference probe before being considered usable.
+        # Paid projects may select current generateContent models returned by
+        # ListModels. Unknown pricing is never labelled Free; metadata checks
+        # are read-only and do not verify project billing or generation quota.
         return [item for item in catalog if item.get("tier_class") in {"free", "paid", "unknown"}]
     if provider_id == "requesty":
         return [item for item in catalog if item.get("tier_class") in {"free", "paid"}]
