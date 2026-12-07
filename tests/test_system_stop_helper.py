@@ -26,6 +26,17 @@ class SystemStopHelperTests(unittest.TestCase):
                 "if [ \"$1\" = \"-u\" ] && [ \"$2\" = \"sifo-test-user\" ]; then echo 987654; else echo 0; fi\n",
                 encoding="utf-8",
             )
+            fake_home = root / "home"
+            fake_home.mkdir()
+            (fakebin / "getent").write_text(
+                "#!/bin/sh\n"
+                "if [ \"$1\" = \"passwd\" ] && [ \"$2\" = \"sifo-test-user\" ]; then\n"
+                "  printf 'sifo-test-user:x:987654:987654:Test User:%s:/bin/bash\\n' \"$FAKE_HOME\"\n"
+                "  exit 0\n"
+                "fi\n"
+                "exit 2\n",
+                encoding="utf-8",
+            )
             (fakebin / "sleep").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             (fakebin / "logger").write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
             systemctl = """#!/bin/sh
@@ -68,6 +79,7 @@ esac
                 "PATH": str(fakebin) + os.pathsep + env.get("PATH", ""),
                 "FAKE_STATE": str(state),
                 "FAKE_LOG": str(log),
+                "FAKE_HOME": str(fake_home),
                 "FAKE_STUCK": "1" if stuck_litellm else "0",
                 "SUDO_USER": "sifo-test-user" if user_scope else "",
             })
@@ -97,7 +109,10 @@ esac
         result, remaining, log = self._run_helper(user_scope=True)
         self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
         self.assertIn("[USER MANAGER UNAVAILABLE]", result.stdout)
-        self.assertIn("system sifo-super-chat.service", log)
+        # System-scope units must still be inspected even when the invoking
+        # desktop user's bus is absent. The fake getent entry models a real
+        # SUDO_USER account; no user bus socket is created for that account.
+        self.assertIn("show sifo-super-chat.service", log)
 
 
 if __name__ == "__main__":
