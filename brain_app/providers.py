@@ -763,12 +763,25 @@ def detect_custom_provider(api_key, provider_hint=""):
         elif key.startswith("sk-proj-") or key.startswith("sk-svcacct-"):
             provider = "openai"
         elif key.startswith("sk-"):
-            # Requesty and several providers use sk-. Its public /models catalogue
-            # can be returned without auth, so it cannot identify a key reliably.
-            raise ValueError(
-                "Format key sk- ambigu. Pilih provider secara eksplisit (Requesty, OpenAI, atau provider asal key); "
-                "deteksi tidak akan menebak dari katalog publik."
-            )
+            # Preserve legacy OpenAI sk- keys only when OpenAI authenticates them.
+            # Never infer Requesty from its public /models response.
+            try:
+                probe = requests.get(
+                    "https://api.openai.com/v1/models",
+                    headers={"Authorization": f"Bearer {key}"},
+                    timeout=(3, 6),
+                )
+                payload = probe.json() if probe.status_code == 200 else {}
+                if probe.status_code == 200 and isinstance(payload, dict) and isinstance(payload.get("data"), list):
+                    provider = "openai"
+                else:
+                    raise ValueError(
+                        "Format key sk- ambigu atau tidak dapat diverifikasi. Pilih Requesty, OpenAI, atau provider asal key secara eksplisit."
+                    )
+            except requests.RequestException as exc:
+                raise ValueError(
+                    "Key sk- tidak dapat dikenali otomatis karena pemeriksaan OpenAI gagal. Pilih provider secara eksplisit."
+                ) from exc
         else:
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
     if provider not in presets:
