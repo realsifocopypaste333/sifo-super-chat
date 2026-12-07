@@ -1488,6 +1488,7 @@ $('custom-provider-auto-connect').onclick=async()=>{
  finally{button.disabled=false}
 };
 $('custom-provider-refresh').onclick=loadCustomProvider;
+let customProfilesAutoVerifyDone=false;
 async function loadCustomProfiles(){
  const list=$('custom-ai-profiles-list');if(!list)return;
  const english=uiLanguage()==='en';
@@ -1499,8 +1500,26 @@ async function loadCustomProfiles(){
  if(managerSubtitle)managerSubtitle.textContent=english?'Each key is checked against its own Base URL before activation':'Setiap API key diperiksa terhadap Base URL profilnya sebelum digunakan';
  list.replaceChildren();
  try{
-  const d=await(await api('/api/provider/profiles/')).json();
-  const profiles=Array.isArray(d.profiles)?d.profiles:[];
+  let d=await(await api('/api/provider/profiles/')).json();
+  let profiles=Array.isArray(d.profiles)?d.profiles:[];
+  if(!customProfilesAutoVerifyDone){
+   customProfilesAutoVerifyDone=true;
+   const now=Date.now();
+   const needsCheck=profiles.some(profile=>{
+    if(!profile.key_ada)return false;
+    const verifiedAt=Date.parse(profile.verified_at||'');
+    return profile.verification_status!=='valid'||!Number.isFinite(verifiedAt)||now-verifiedAt>24*60*60*1000;
+   });
+   if(needsCheck){
+    try{
+     await json('/api/provider/profiles/',{action:'verify_all'});
+     d=await(await api('/api/provider/profiles/')).json();
+     profiles=Array.isArray(d.profiles)?d.profiles:[];
+    }catch(_error){
+     // Keep the last saved status visible; the user can retry with Verify all.
+    }
+   }
+  }
   const count=$('custom-ai-profile-count'),activeCount=$('custom-ai-active-count'),modelCount=$('custom-ai-model-count');
   if(count)count.textContent=profiles.length;
   if(activeCount)activeCount.textContent=profiles.filter(p=>p.active).length;
