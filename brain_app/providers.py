@@ -353,7 +353,21 @@ def detect_custom_provider(api_key, provider_hint=""):
         elif key.startswith("sk-proj-") or key.startswith("sk-svcacct-"):
             provider = "openai"
         elif key.startswith("sk-"):
-            raise ValueError("API key berawalan sk- dipakai beberapa layanan. Pilih provider pada opsi deteksi.")
+            # Requesty keys also commonly use the sk- prefix. Probe only the
+            # explicitly documented Requesty model-list endpoint before asking
+            # the user to choose among ambiguous sk- providers.
+            try:
+                probe = requests.get(
+                    "https://router.requesty.ai/v1/models",
+                    headers={"Authorization": f"Bearer {key}"},
+                    timeout=(3, 6),
+                )
+                if probe.ok and isinstance(probe.json().get("data"), list):
+                    provider = "requesty"
+                else:
+                    raise ValueError("API key berawalan sk- dipakai beberapa layanan. Pilih Requesty atau provider asal key pada opsi deteksi.")
+            except requests.RequestException as exc:
+                raise ValueError("Key sk- tidak dapat diidentifikasi otomatis karena Requesty tidak dapat diuji. Pilih provider pada opsi deteksi.") from exc
         else:
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
     if provider not in presets:
@@ -394,7 +408,7 @@ def auto_configure_custom_provider(api_key, provider_hint=""):
         "01ai": (),
     }.get(provider, ())
     model = next((candidate for candidate in preferred if candidate in models), models[0])
-    saved = simpan_custom_provider(label, base_url, model, api_key)
+    saved = simpan_custom_provider(label, base_url, model, api_key, models=models)
     simpan_konfig("custom_openai", model)
     return {**saved, "models": models, "total": len(models), "active": True, "detected_provider": provider}
 
