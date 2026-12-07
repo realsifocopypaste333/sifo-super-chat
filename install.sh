@@ -157,6 +157,14 @@ run_user_systemctl() {
 # Retire the obsolete standalone backup timer from the previous release.
 # Keep any existing archives untouched; only remove SIFO-owned timer units.
 APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+APP_HOME="${APP_HOME:-$HOME}"
+SIFO_PROFILE_FILE="$APP_HOME/.config/sifo/install-profile"
+run_as_app_user mkdir -p "$(dirname "$SIFO_PROFILE_FILE")"
+if [ "$INSTALL_SELECTION_MODE" = "core" ]; then
+  printf '%s\\n' core | run_as_app_user tee "$SIFO_PROFILE_FILE" >/dev/null
+else
+  run_as_app_user rm -f "$SIFO_PROFILE_FILE"
+fi
 if [ -S "$USER_RUNTIME/bus" ]; then
   run_user_systemctl disable --now sifo-backup.timer >/dev/null 2>&1 || true
 fi
