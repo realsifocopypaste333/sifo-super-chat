@@ -526,6 +526,24 @@ cleanup_companion_integrations_for_core() {
       fi
     done
     run_user_systemctl daemon-reload >/dev/null 2>&1 || true
+  else
+    # No user bus is available (for example, a headless install). Still remove
+    # only positively identified SIFO-created unit files in this user's own
+    # systemd directory, so they cannot reappear at the next login.
+    local offline_unit offline_fragment offline_exec offline_wants
+    for offline_unit in hermes-webui.service hermes-gateway.service; do
+      offline_fragment="$APP_HOME/.config/systemd/user/$offline_unit"
+      [ -f "$offline_fragment" ] && [ ! -L "$offline_fragment" ] || continue
+      offline_exec="$(grep -E '^ExecStart=' "$offline_fragment" 2>/dev/null | head -n 1 || true)"
+      case "$offline_unit" in
+        hermes-webui.service) [[ "$offline_exec" == *"hermes-webui"* || "$offline_exec" == *"/ctl.sh"* ]] || continue ;;
+        hermes-gateway.service) [[ "$offline_exec" == *"hermes"* && "$offline_exec" == *"gateway"* ]] || continue ;;
+      esac
+      offline_wants="$APP_HOME/.config/systemd/user/default.target.wants/$offline_unit"
+      run_as_app_user rm -f -- "$offline_wants" "$offline_fragment"
+      success "File unit user SIFO yang terverifikasi dihapus saat user bus tidak tersedia: %s" "Verified SIFO user unit file removed while the user bus was unavailable: %s" "$offline_unit"
+    done
+    info "User systemd bus tidak tersedia; file unit SIFO yang dikenali dibersihkan, tetapi status runtime user tidak dapat diperiksa." "User systemd bus is unavailable; recognized SIFO unit files were cleaned, but the user's runtime state could not be checked."
   fi
   # Remove a user-local OpenCode CLI installed in the standard SIFO-supported
   # locations. Preserve package-managed/global binaries and all OpenCode data.
