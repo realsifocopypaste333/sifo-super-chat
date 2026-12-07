@@ -779,7 +779,9 @@ done
 # points to the same model and must be skipped. Replace only mismatched alias tags.
 ollama_model_id() {
   local requested_model="$1"
-  run_as_app_user ollama list 2>/dev/null |
+  local inventory
+  inventory="$(run_as_app_user ollama list 2>/dev/null)" || return 0
+  printf '%s\\n' "$inventory" |
     awk -v requested_model="$requested_model" 'NR > 1 && $1 == requested_model { print $2; exit }'
 }
 
@@ -814,7 +816,13 @@ else
     fi
 
     if run_as_app_user ollama cp "lfm3:latest" "$alias_model"; then
-      success "Alias LFM3 siap dan memakai bobot yang sama: %s" "LFM3 alias is ready and uses the same weights: %s" "$alias_model"
+      VERIFIED_ALIAS_ID="$(ollama_model_id "$alias_model")"
+      if [ "$VERIFIED_ALIAS_ID" = "$OLLAMA_BASE_MODEL_ID" ]; then
+        success "Alias LFM3 siap dan memakai bobot yang sama: %s" "LFM3 alias is ready and uses the same weights: %s" "$alias_model"
+      else
+        warning "Alias %s dibuat tetapi ID modelnya tidak sama dengan lfm3:latest." "Alias %s was created but its model ID does not match lfm3:latest." "$alias_model"
+        OLLAMA_MODEL_FAILURES+=("$alias_model (alias ID verification failed)")
+      fi
     else
       warning "Alias LFM3 gagal dibuat: %s" "Could not create LFM3 alias: %s" "$alias_model"
       OLLAMA_MODEL_FAILURES+=("$alias_model (ollama cp)")
@@ -823,7 +831,7 @@ else
 fi
 
 if [ "${#OLLAMA_MODEL_FAILURES[@]}" -gt 0 ]; then
-  error "Model wajib LiteLLM/Ollama belum lengkap. Installer dihentikan; model yang sudah ada tetap dipertahankan." "Required LiteLLM/Ollama models are incomplete. Installer is stopping; existing models are preserved."
+  error "Model wajib LiteLLM/Ollama belum lengkap. Installer dihentikan; payload sumber yang berhasil diunduh tetap tersedia." "Required LiteLLM/Ollama models are incomplete. Installer is stopping; successfully downloaded source payloads remain available."
   printf '  - %s\n' "${OLLAMA_MODEL_FAILURES[@]}" >&2
   error "Perbaiki koneksi Ollama/Registry lalu jalankan installer lagi; model yang sudah berhasil terpasang akan otomatis dilewati." "Fix Ollama/registry connectivity and rerun the installer; successfully installed models will be skipped."
   exit 1
