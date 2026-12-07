@@ -48,10 +48,38 @@ trap 'code=$?; error "Installer berhenti pada baris %s (kode keluar %s). Periksa
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 RUN_GROUP="$(id -gn "$RUN_USER" 2>/dev/null || id -gn)"
+INSTALL_DESKTOP_DISPLAY="${DISPLAY:-}"
+INSTALL_DESKTOP_WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}"
+INSTALL_DESKTOP_XAUTHORITY="${XAUTHORITY:-}"
 SUDO=""
 [ "$(id -u)" -eq 0 ] || SUDO="sudo"
 run_as_app_user() {
   if [ "$(id -un)" = "$RUN_USER" ]; then "$@"; else sudo -u "$RUN_USER" -- "$@"; fi
+}
+# Open only the primary SIFO React workspace. Companion WebUIs remain manual.
+open_primary_sifo_web_ui() {
+  local url="http://127.0.0.1:7779/"
+  local -a desktop_env=()
+  if [[ -z "$INSTALL_DESKTOP_DISPLAY$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]]; then
+    info "Sesi desktop grafis tidak ditemukan; buka SIFO Web UI secara manual: %s" "No graphical desktop session was found; open the SIFO Web UI manually: %s" "$url"
+    return 0
+  fi
+  if ! command -v xdg-open >/dev/null 2>&1; then
+    info "xdg-open tidak tersedia; buka SIFO Web UI secara manual: %s" "xdg-open is unavailable; open the SIFO Web UI manually: %s" "$url"
+    return 0
+  fi
+  if ! curl -sS --max-time 5 -o /dev/null "$url"; then
+    warning "SIFO Web UI belum merespons; browser tidak dibuka otomatis." "SIFO Web UI is not responding; the browser was not launched automatically."
+    return 0
+  fi
+  desktop_env+=("HOME=$APP_HOME")
+  if [ -n "$INSTALL_DESKTOP_DISPLAY" ]; then desktop_env+=("DISPLAY=$INSTALL_DESKTOP_DISPLAY"); fi
+  if [ -n "$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]; then desktop_env+=("WAYLAND_DISPLAY=$INSTALL_DESKTOP_WAYLAND_DISPLAY"); fi
+  if [ -n "$INSTALL_DESKTOP_XAUTHORITY" ]; then desktop_env+=("XAUTHORITY=$INSTALL_DESKTOP_XAUTHORITY"); fi
+  if [ -d "$USER_RUNTIME" ]; then desktop_env+=("XDG_RUNTIME_DIR=$USER_RUNTIME"); fi
+  if [ -S "$USER_RUNTIME/bus" ]; then desktop_env+=("DBUS_SESSION_BUS_ADDRESS=unix:path=$USER_RUNTIME/bus"); fi
+  run_as_app_user env "${desktop_env[@]}" xdg-open "$url" >/dev/null 2>&1 </dev/null &
+  info "Browser diarahkan hanya ke SIFO Super Chat Web UI: %s" "The browser is directed only to the SIFO Super Chat Web UI: %s" "$url"
 }
 cd "$DIR"
 # Honor an explicit language flag even for early validation errors.
@@ -1638,6 +1666,10 @@ if [ -f "$DIR/sifo-desktop.sh" ]; then
 else
   warning "sifo-desktop.sh tidak ditemukan; shortcut menu dilewati." "sifo-desktop.sh was not found; desktop launchers were skipped."
 fi
+
+# Only the main SIFO workspace is opened after a successful install. Native
+# Hermes Webapp, modified Hermes WebUI and OpenCode Web are never auto-opened.
+open_primary_sifo_web_ui
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
 success "$M_DONE" "$M_DONE"

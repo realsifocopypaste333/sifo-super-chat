@@ -130,6 +130,7 @@ if result.returncode:
 main_js = (ROOT / "frontend/src/main.jsx").read_text(encoding="utf-8")
 font_catalog = __import__("json").loads((ROOT / "frontend/src/tts-fonts.json").read_text(encoding="utf-8"))
 font_css = (ROOT / "frontend/src/style.css").read_text(encoding="utf-8")
+font_generator = (ROOT / "frontend/scripts/prepare-offline-fonts.mjs").read_text(encoding="utf-8")
 font_contract = [
     'fontFamily:"\'Space Grotesk\', Inter, system-ui, sans-serif"',
     'headingFont:"\'Rajdhani\', \'Arial Narrow\', sans-serif"',
@@ -152,6 +153,17 @@ font_contract = [
     'Jarak antar huruf',
     'Jarak antar paragraf',
     'sifo-offline-font-faces',
+    'body *{font-family:',
+    'body :is(code,pre,kbd,samp,.mono)',
+    'I18N_MIXED_PAIRS',
+    'aria-description',
+    'aria-valuetext',
+    'data-tooltip',
+    'doc.documentElement.lang=language==="en"?"en":"id"',
+    'Tampilkan panel TTS',
+    'Sembunyikan status token dan compressor',
+    'Tarik batas bawah untuk mengubah tinggi header',
+    'Keluar',
     'ttsLetterSpacing',
     'ttsLineHeight',
 ]
@@ -173,4 +185,14 @@ for item in (
     if item not in font_css:
         raise SystemExit("Font CSS contract missing: " + item)
 
+if 'url("/static/brain_app/frontend/fonts/tts/${file}")' not in font_generator:
+    raise SystemExit("Offline font generator does not use the Vite static asset base path")
+if 'url("/fonts/tts/' in font_generator:
+    raise SystemExit("Offline font generator still points to the incorrect root font path")
+if '.app-shell *{font-family:var(--sifo-font-family' not in font_css:
+    raise SystemExit("Global shell font rule is missing or does not allow heading/code overrides")
+if 'body *{font-family:${prefs.fontFamily' not in main_js:
+    raise SystemExit("Legacy workspace font-family base rule is missing")
+if 'body :not(svg):not(path){font-family:' in main_js:
+    raise SystemExit("Over-specific base font selector would override heading and monospace settings")
 print(f"UI static checks passed: {len(ids)} unique IDs, {len(refs)} DOM references, {len(routes)} URL routes, {len(api_paths)} UI API paths; JavaScript syntax OK.")

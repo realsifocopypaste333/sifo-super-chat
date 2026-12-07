@@ -116,6 +116,22 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('stop_all_services()', control_center)
         self.assertIn('stop-all|--stop-all)', control_center)
 
+    def test_installer_opens_only_the_primary_sifo_web_ui_on_a_desktop(self):
+        source = (ROOT / "install.sh").read_text(encoding="utf-8")
+        self.assertIn("open_primary_sifo_web_ui()", source)
+        self.assertIn('local url="http://127.0.0.1:7779/"', source)
+        self.assertIn('xdg-open "$url"', source)
+        self.assertIn('INSTALL_DESKTOP_DISPLAY="${DISPLAY:-}"', source)
+        self.assertIn('INSTALL_DESKTOP_WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}"', source)
+        self.assertIn('if ! command -v xdg-open', source)
+        self.assertIn('if ! curl -sS --max-time 5 -o /dev/null "$url"', source)
+        self.assertIn("open_primary_sifo_web_ui\n", source)
+        self.assertEqual(source.count('xdg-open "$url"'), 1)
+        self.assertNotIn('xdg-open "http://127.0.0.1:8000', source)
+        self.assertNotIn('xdg-open "http://127.0.0.1:8787', source)
+        self.assertNotIn('xdg-open "http://127.0.0.1:49374', source)
+        self.assertIn("Native Hermes Webapp, modified Hermes WebUI and OpenCode Web are never auto-opened.", source)
+
     def test_installer_preserves_existing_env_and_virtualenv(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn(".env.backup.", source)

@@ -43,16 +43,91 @@ I18N_PAIRS.push(
   ["Jarak huruf TTS","TTS letter spacing"],
   ["Tinggi baris TTS","TTS line height"]
 );
-const I18N_ID_TO_EN=new Map(I18N_PAIRS);
+I18N_PAIRS.push(
+  ["Buka navigasi","Open navigation"],["Tutup navigasi","Close navigation"],
+  ["Sembunyikan panel riwayat chat","Hide chat history panel"],["Tema terang/gelap","Light/dark theme"],
+  ["Buka kustomisasi","Open appearance customizer"],["Riwayat percakapan","Conversation history"],
+  ["Segarkan riwayat","Refresh history"],["Tutup riwayat","Close history"],["Pilih model lokal","Select a local model"],
+  ["Pilih Ollama lokal atau alias LiteLLM","Select local Ollama or a LiteLLM alias"],["Pilih Custom AI","Select Custom AI"],
+  ["Pilih model Custom AI","Select a Custom AI model"],["Bahasa dikte dan suara","Dictation and voice language"],
+  ["Bahasa untuk dikte dan pembacaan suara","Language for dictation and speech playback"],["Muat ulang daftar model","Reload model list"],
+  ["Dikte suara","Voice dictation"],["Jelaskan masalah, kondisi saat ini, batasan, hasil yang diharapkan, dan bukti yang sudah tersedia.","Describe the problem, current state, constraints, expected outcome, and available evidence."],
+  ["Cari model AI","Search AI models"],["Cari tombol, kolom, panel…","Search buttons, fields, and panels…"],
+  ["Tutup panel kiri","Close left panel"],["Buka panel kiri","Open left panel"],["Ganti bahasa antarmuka","Change interface language"],
+  ["Keluar","Sign out"],["Tarik batas bawah untuk mengubah tinggi header","Drag the lower edge to resize the header"],
+  ["Tarik area bawah header ke atas atau ke bawah","Drag the bottom edge of the header up or down"],
+  ["Ubah lebar sidebar","Resize the sidebar"],["Seret untuk mengubah lebar menu kiri","Drag to resize the left navigation"],
+  ["Tampilkan panel TTS","Show the TTS panel"],["Sembunyikan panel TTS","Hide the TTS panel"],
+  ["Tampilkan TTS","Show TTS"],["Sembunyikan TTS","Hide TTS"],
+  ["Sembunyikan status token dan compressor","Hide token and compressor status"],
+  ["Tampilkan status token dan compressor","Show token and compressor status"],["Sembunyikan status token","Hide token status"],
+  ["Tampilkan status token","Show token status"],["Kustomisasi bebas","Customize appearance"],
+  ["Atur hampir seluruh tampilan workspace.","Customize almost every part of the workspace."],
+  ["Pilihan ini mengubah bahasa Web UI. Bahasa suara TTS diatur terpisah.","This changes the Web UI language. TTS voice language is configured separately."],
+  ["160 kombinasi neon cyberpunk unik: Tokyo night, synthwave, plasma, toxic circuit, holographic violet, dan lainnya. Pilih satu untuk menerapkan dua warna aksen sekaligus.","160 distinctive cyberpunk neon combinations, including Tokyo night, synthwave, plasma, toxic circuit, and holographic violet. Choose one to apply both accent colors."],
+  ["15 gaya visual berbeda. Garis CRT dan scanline hanya aktif pada Cyberpunk.","15 visual styles are available. CRT and scanline effects are enabled only for Cyberpunk."],
+  ["SIFO — Preview tipografi global","SIFO — Global typography preview"],
+  ["Contoh teks workspace untuk menguji keluarga huruf, ukuran, ketebalan, tinggi baris, dan jarak antar huruf. ABC 123 — العربية — 日本語.","Workspace sample for testing font family, size, weight, line height, and letter spacing. ABC 123 — العربية — 日本語."],
+  ["SIFO full feature workspace","SIFO full-feature workspace"]
+);
+
+const I18N_MIXED_PAIRS = [
+  ["Contoh / Example: qwen3:4b","Contoh: qwen3:4b","Example: qwen3:4b"],
+  ["Nama, keluarga, kegunaan / Name, family, use case","Nama, keluarga, dan kegunaan","Name, family, and use case"],
+  ["Pilih model dari katalog, cari berdasarkan nama, lalu unduh langsung ke Ollama. / Browse, search, and pull models directly into Ollama.","Pilih model dari katalog, cari berdasarkan nama, lalu unduh langsung ke Ollama.","Browse, search, and pull models directly into Ollama."],
+  ["↻ Segarkan / Refresh","↻ Segarkan","↻ Refresh"],["Unduh model dari Ollama / Pull from Ollama","Unduh model dari Ollama","Pull from Ollama"],
+  ["Pilih model katalog di bawah atau masukkan tag apa pun dari Ollama Library. Contoh:","Pilih model dari katalog di bawah atau masukkan tag apa pun dari Ollama Library. Contoh:","Choose a catalog model below or enter any tag from the Ollama Library. For example:"],
+  ["Nama / tag model / Model name or tag","Nama atau tag model","Model name or tag"],["⬇ Unduh / Pull model","⬇ Unduh model","⬇ Pull model"],
+  ["Memeriksa layanan Ollama… / Checking Ollama…","Memeriksa layanan Ollama…","Checking Ollama…"],
+  ["Cari katalog resmi / Search official model catalogs","Cari katalog model resmi","Search official model catalogs"],
+  ["Sumber / Source","Sumber","Source"],["Nama model / Search query","Nama model atau kueri pencarian","Model name or search query"],
+  ["Cari model / Search","Cari model","Search"],["Pilih sumber dan cari model. / Choose a source and search.","Pilih sumber lalu cari model.","Choose a source and search."],
+  ["Katalog model populer / Popular model catalog","Katalog model populer","Popular model catalog"],["Cari model / Search models","Cari model","Search models"],
+  ["Kategori / Category","Kategori","Category"],["Semua kategori / All categories","Semua kategori","All categories"],
+  ["Umum / General","Umum","General"],["Penalaran / Reasoning","Penalaran","Reasoning"],["Pemrograman / Coding","Pemrograman","Coding"],
+  ["Katalog rekomendasi awal, bukan daftar lengkap seluruh Ollama Library. Tag dan varian dapat berubah; gunakan kolom unduh untuk tag lain. / Curated starter catalog, not the complete Ollama Library.","Katalog rekomendasi awal, bukan daftar lengkap seluruh Ollama Library. Tag dan varian dapat berubah; gunakan kolom unduh untuk tag lain.","Curated starter catalog, not the complete Ollama Library. Tags and variants may change; use the pull field for other tags."],
+  ["Model terpasang / Installed models","Model terpasang","Installed models"],
+  ["Pusat kendali API key, akun provider, endpoint, dan model eksternal. / Manage API credentials, provider accounts, endpoints, and external models.","Pusat kendali API key, akun provider, endpoint, dan model eksternal.","Manage API credentials, provider accounts, endpoints, and external models."],
+  ["Kelola beberapa akun provider, endpoint, model, dan API key dari satu panel. Key disimpan server-side dan tidak pernah ditampilkan kembali.","Kelola beberapa akun provider, endpoint, model, dan API key dari satu panel. Kunci disimpan di server dan tidak pernah ditampilkan kembali.","Manage multiple provider accounts, endpoints, models, and API keys from one panel. Keys are stored server-side and are never shown again."],
+  ["Masukkan model custom sendiri / Manual custom model","Masukkan model kustom secara manual","Enter a custom model manually"],
+  ["Isi Model ID secara langsung jika model tidak muncul pada deteksi otomatis. Bisa digunakan untuk endpoint OpenAI-compatible seperti OpenRouter, LM Studio, vLLM, llama.cpp, LocalAI, dan server API sejenis.","Isi Model ID secara langsung jika model tidak muncul pada deteksi otomatis. Dapat digunakan dengan endpoint yang kompatibel dengan OpenAI, seperti OpenRouter, LM Studio, vLLM, llama.cpp, LocalAI, dan server API sejenis.","Enter the Model ID directly if automatic discovery does not list it. This also works with OpenAI-compatible endpoints such as OpenRouter, LM Studio, vLLM, llama.cpp, LocalAI, and similar API servers."],
+  ["Pilih layanan / Provider preset","Pilih preset layanan provider","Choose a provider preset"],["Pilih provider / Choose provider…","Pilih provider…","Choose a provider…"],
+  ["OpenRouter · banyak model dalam satu API","OpenRouter · banyak model dalam satu API","OpenRouter · many models in one API"],
+  ["LM Studio / vLLM / llama.cpp / LocalAI","LM Studio / vLLM / llama.cpp / LocalAI","LM Studio / vLLM / llama.cpp / LocalAI"],
+  ["Endpoint lain / Other OpenAI-compatible endpoint","Endpoint kompatibel OpenAI lainnya","Other OpenAI-compatible endpoint"],
+  ["Preset hanya mengisi alamat dan contoh. Kamu tetap bisa mengubah semua kolom secara manual.","Preset hanya mengisi alamat dan contoh. Semua kolom tetap dapat diubah secara manual.","Presets only fill in an address and example values. All fields remain editable."],
+  ["Nama layanan / Display name","Nama layanan","Display name"],["Model ID / Nama model (WAJIB)","Model ID / nama model (wajib)","Model ID / model name (required)"],
+  ["Ketik Model ID persis seperti yang diberikan provider. Tidak harus menunggu deteksi model.","Masukkan Model ID persis seperti yang diberikan provider. Deteksi model tidak wajib.","Enter the exact Model ID supplied by the provider. Model discovery is optional."],
+  ["Base URL API / API base URL","Base URL API","API base URL"],
+  ["Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.","Jangan tambahkan /chat/completions. HTTPS wajib untuk endpoint publik; HTTP diizinkan untuk localhost atau alamat IP privat.","Do not append /chat/completions. HTTPS is required for public endpoints; HTTP is allowed for localhost or private IP addresses."],
+  ["Panduan koneksi / Connection guide","Panduan koneksi","Connection guide"],
+  ["Catatan: langganan ChatGPT konsumen tidak otomatis memberi akses OpenAI API. / A consumer ChatGPT subscription does not automatically include OpenAI API access.","Catatan: langganan ChatGPT konsumen tidak otomatis memberikan akses ke OpenAI API.","Note: a consumer ChatGPT subscription does not automatically include OpenAI API access."],
+  ["Tidak mengunggah model melalui browser. Salin file model ke folder models/ di server terlebih dahulu. Hanya administrator yang dapat mengubah katalog.","Model tidak diunggah melalui browser. Salin berkas model ke folder models/ di server terlebih dahulu. Hanya administrator yang dapat mengubah katalog.","Models are not uploaded through the browser. Copy model files to the server's models/ folder first. Only administrators can change the catalog."],
+  ["Filter katalog OpenRouter","Filter katalog OpenRouter","Filter the OpenRouter catalog"],["Pilih model hasil deteksi","Pilih model hasil deteksi","Select a discovered model"],
+  ["UI Customizer","Kustomisasi UI","UI Customizer"],["Custom AI · pilih model","Custom AI · pilih model","Custom AI · select a model"],
+  ["Compressor siap memantau","Kompresor siap memantau","Compressor ready to monitor"],
+  ["Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia penuh di VRAM Vulkan.","Menunggu percakapan. Kompresi berjalan saat ambang konteks tercapai dan model lokal tersedia di VRAM Vulkan.","Waiting for a conversation. Compression starts when the context threshold is reached and the local model is fully available in Vulkan VRAM."],
+  ["Riwayat asli dipertahankan","Riwayat asli tetap dipertahankan","Original history is preserved"],
+  ["Semua angka penghematan dan ukuran konteks di panel ini adalah estimasi lintas-model, bukan hitungan tokenizer vendor. Kompresor tidak memakai CPU fallback.","Semua angka penghematan dan ukuran konteks pada panel ini merupakan estimasi lintas-model, bukan hitungan tokenizer vendor. Kompresor tidak menggunakan fallback CPU.","All savings and context-size figures in this panel are cross-model estimates, not vendor tokenizer counts. The compressor does not use a CPU fallback."],
+  ["Contoh: Indonesian, Amy, Japanese","Contoh: Indonesian, Amy, Japanese","For example: Indonesian, Amy, Japanese"],
+  ["Contoh: Indonesian Female Warm","Contoh: Indonesian Female Warm","For example: Indonesian Female Warm"]
+];
+const I18N_ID_TO_EN = new Map([...I18N_PAIRS, ...I18N_MIXED_PAIRS.map(([mixed, _id, en]) => [mixed, en])]);
+const I18N_EN_TO_ID = new Map([...I18N_PAIRS.map(([id, en]) => [en, id]), ...I18N_MIXED_PAIRS.map(([mixed, id]) => [mixed, id])]);
 const I18N_EN_TO_ID=new Map(I18N_PAIRS.map(([id,en])=>[en,id]));
 function translateDocument(doc,language){
  if(!doc?.documentElement)return;
+ doc.documentElement.lang=language==="en"?"en":"id";
  const map=language==="en"?I18N_ID_TO_EN:I18N_EN_TO_ID;
  const skip=".bubble,.chat-history-item,.karaoke-line,.karaoke-display,textarea,input,[contenteditable=true],script,style,code,pre";
  const walk=()=>{
   const walker=doc.createTreeWalker(doc.body||doc.documentElement,doc.defaultView.NodeFilter.SHOW_TEXT);const nodes=[];while(walker.nextNode())nodes.push(walker.currentNode);
   for(const node of nodes){if(node.parentElement?.closest(skip)||!node.parentElement)continue;if(node.__sifoOriginal===undefined||(node.__sifoLastTranslated!==undefined&&node.nodeValue!==node.__sifoLastTranslated)){node.__sifoOriginal=node.nodeValue;node.__sifoLastTranslated=undefined;}const original=node.__sifoOriginal;const key=original.trim();if(!key)continue;const translated=map.get(key);if(translated!==undefined){const lead=original.match(/^\s*/)?.[0]||"",tail=original.match(/\s*$/)?.[0]||"",next=lead+translated+tail;if(node.nodeValue!==next)node.nodeValue=next;node.__sifoLastTranslated=next;}else if(node.__sifoLastTranslated!==undefined){if(node.nodeValue!==original)node.nodeValue=original;node.__sifoLastTranslated=undefined;}}
-  for(const el of doc.querySelectorAll("[placeholder],[title],[aria-label],[data-i18n],[value]"))for(const attr of ["placeholder","title","aria-label","data-i18n",...(el.matches("button,input[type=button],input[type=submit],input[type=reset]")?["value"]:[])]){if(!el.hasAttribute(attr))continue;const key="__sifoOriginal_"+attr;const original=el[key]??el.getAttribute(attr);if(el[key]===undefined)el[key]=original;el.setAttribute(attr,map.get(original)||original);}
+  const title=doc.querySelector("title");if(title){const original=title.__sifoOriginalText??title.textContent;if(title.__sifoOriginalText===undefined)title.__sifoOriginalText=original;title.textContent=map.get(original)||original;}
+  const attributes=["placeholder","title","aria-label","aria-description","aria-valuetext","alt","data-tooltip","data-i18n"];
+  const selector=attributes.map(attr=>"["+attr+"]").join(",");
+  for(const el of doc.querySelectorAll(selector))for(const attr of attributes){if(!el.hasAttribute(attr))continue;const key="__sifoOriginal_"+attr;const original=el[key]??el.getAttribute(attr);if(el[key]===undefined)el[key]=original;el.setAttribute(attr,map.get(original)||original);}
+  for(const el of doc.querySelectorAll("button,input[type=button],input[type=submit],input[type=reset]")){if(!el.hasAttribute("value"))continue;const key="__sifoOriginal_value";const original=el[key]??el.getAttribute("value");if(el[key]===undefined)el[key]=original;el.setAttribute("value",map.get(original)||original);}
  };
  walk();doc.__sifoLanguageObserver?.disconnect();const Observer=doc.defaultView.MutationObserver;doc.__sifoLanguageObserver=new Observer(records=>{if(doc.__sifoTranslating)return;const relevant=records.some(record=>{const target=record.target.nodeType===1?record.target:record.target.parentElement;return !target?.closest(skip);});if(relevant){doc.__sifoTranslating=true;walk();doc.__sifoTranslating=false;}});doc.__sifoLanguageObserver.observe(doc.body||doc.documentElement,{subtree:true,childList:true,characterData:true});
 }
@@ -267,7 +342,7 @@ function App(){
     const css=doc.createElement("style");css.id="sifo-neural-skin";
     css.textContent=offlineTtsFontCss+`
       :root{--bg:${prefs.themeBg||"#080b16"}!important;--surface:${prefs.themeSurface||"#0c1323"}!important;--surface-2:${prefs.themeSurface2||"#101b2f"}!important;--surface-3:${prefs.themeSurface3||"#1b3150"}!important;--text:${prefs.themeText||"#eafaff"}!important;--muted:${prefs.themeMuted||"#8ba5bd"}!important;--line:${prefs.themeLine||"#00e5ff"}!important;--accent:${prefs.accent}!important;--accent-2:${prefs.secondary}!important;--radius:16px!important;--shadow:0 15px 48px #0009,0 0 24px color-mix(in srgb,${prefs.accent} 9%,transparent)!important;color-scheme:${prefs.themeMode||"dark"}!important}
-      html,body{background:transparent!important;color:${prefs.themeText||"#eafaff"}!important;font-size:${prefs.font}px!important;font-weight:${prefs.fontWeight||500}!important;font-style:${prefs.fontStyle||"normal"}!important;line-height:${prefs.lineHeight||1.45}!important;letter-spacing:${prefs.letterSpacing||0}em!important}body{overflow:auto!important;font-family:${prefs.fontFamily||"'Space Grotesk', Inter, system-ui, sans-serif"}!important}body :not(svg):not(path){font-family:${prefs.fontFamily||"'Space Grotesk', Inter, system-ui, sans-serif"}!important}body :is(p,li,td,th,button,input,textarea,select,label,.bubble,.article-body,.chat-stream,.message,.field,.hint,.description,.muted){font-weight:${prefs.fontWeight||500}!important;font-style:${prefs.fontStyle||"normal"}!important}body :is(h1,h2,h3,h4,h5,h6,.page-title){font-family:${prefs.headingFont||"'Rajdhani', 'Arial Narrow', sans-serif"}!important;font-weight:${prefs.headingWeight||700}!important}body :is(code,pre,kbd,samp){font-family:${prefs.monoFont||"'JetBrains Mono', 'Fira Code', monospace"}!important;font-size:${prefs.codeFontSize||13}px!important}body .page :is(p,li,td,th,.bubble,.article-body){font-size:${prefs.font}px!important;font-weight:${prefs.fontWeight||500}!important;font-style:${prefs.fontStyle||"normal"}!important;line-height:${prefs.lineHeight||1.45}!important;letter-spacing:${prefs.letterSpacing||0}em!important}body .page p{margin-bottom:${prefs.paragraphSpacing??0.65}em!important}
+      html,body{background:transparent!important;color:${prefs.themeText||"#eafaff"}!important;font-size:${prefs.font}px!important;font-weight:${prefs.fontWeight||500}!important;font-style:${prefs.fontStyle||"normal"}!important;line-height:${prefs.lineHeight||1.45}!important;letter-spacing:${prefs.letterSpacing||0}em!important}body{overflow:auto!important;font-family:${prefs.fontFamily||"'Space Grotesk', Inter, system-ui, sans-serif"}!important}body *{font-family:${prefs.fontFamily||"'Space Grotesk', Inter, system-ui, sans-serif"}!important}body :is(p,li,td,th,button,input,textarea,select,label,.bubble,.article-body,.chat-stream,.message,.field,.hint,.description,.muted){font-weight:${prefs.fontWeight||500}!important;font-style:${prefs.fontStyle||"normal"}!important}body :is(h1,h2,h3,h4,h5,h6,.page-title){font-family:${prefs.headingFont||"'Rajdhani', 'Arial Narrow', sans-serif"}!important;font-weight:${prefs.headingWeight||700}!important}body :is(code,pre,kbd,samp,.mono){font-family:${prefs.monoFont||"'JetBrains Mono', 'Fira Code', monospace"}!important;font-size:${prefs.codeFontSize||13}px!important}body .page :is(p,li,td,th,.bubble,.article-body){font-size:${prefs.font}px!important;font-weight:${prefs.fontWeight||500}!important;font-style:${prefs.fontStyle||"normal"}!important;line-height:${prefs.lineHeight||1.45}!important;letter-spacing:${prefs.letterSpacing||0}em!important}body .page p{margin-bottom:${prefs.paragraphSpacing??0.65}em!important}
       .topbar,.sidebar,#sidebar-resizer{display:none!important;pointer-events:none!important}.app{display:block!important;height:100dvh!important;min-height:0!important;background:transparent!important}
       .workspace{display:block!important;width:100%!important;height:100dvh!important;overflow:auto!important;background:transparent!important}
       .page{padding:clamp(12px,2vw,26px)!important;scrollbar-color:${prefs.accent} #0a1425!important}
@@ -284,7 +359,7 @@ function App(){
       /* User typography choices override theme-specific display fonts. */
       body,body :is(button,input,textarea,select,label,p,li,td,th,.bubble,.article-body,.chat-stream,.message,.field,.hint,.description,.muted){font-family:${prefs.fontFamily||"'Space Grotesk', Inter, system-ui, sans-serif"}!important}
       body :is(h1,h2,h3,h4,h5,h6,.page-title){font-family:${prefs.headingFont||"'Rajdhani', 'Arial Narrow', sans-serif"}!important;font-weight:${prefs.headingWeight||700}!important}
-      body :is(code,pre,kbd,samp){font-family:${prefs.monoFont||"'JetBrains Mono', 'Fira Code', monospace"}!important;font-size:${prefs.codeFontSize||13}px!important}
+      body :is(code,pre,kbd,samp,.mono){font-family:${prefs.monoFont||"'JetBrains Mono', 'Fira Code', monospace"}!important;font-size:${prefs.codeFontSize||13}px!important}
       /* Slim the actual left navigation and dock a narrow history rail beside chat. */
       @media(min-width:901px){
         /* History is an overlay, never a grid column that steals chat width. */
