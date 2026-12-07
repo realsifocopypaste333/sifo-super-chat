@@ -453,6 +453,9 @@ body{position:relative}
 .app{position:relative;z-index:1}
 .workspace{background:color-mix(in srgb,var(--bg) 82%,transparent)}
 @media(prefers-reduced-motion:reduce){#sifo-babylon-bg{opacity:.2}}
+/* Let the doubled Karaoke panel extend beyond the chat column without changing other pages. */
+.workspace:has(> #page-chat.active){overflow:visible!important}
+#page-chat.active{overflow:visible!important}
 /* KARAOKE LIVE WINDOW — single elegant active text row */
 #page-chat .subtitle-panel{
  flex:0 0 auto!important;
