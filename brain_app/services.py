@@ -1036,14 +1036,14 @@ def _normalize_chat_response_language(value):
 def _resolve_chat_response_language(preference, latest_request):
     """A clear language request in the latest message overrides the UI preference."""
     language = _normalize_chat_response_language(preference)
-    message = re.sub(r"\\s+", " ", str(latest_request or "")).strip().lower()
+    message = re.sub(r"\s+", " ", str(latest_request or "")).strip().lower()
     directives = (
-        (r"\\b(?:answer|respond|reply|write|generate|keep|use)\\b.{0,80}\\benglish\\b", "en"),
-        (r"\\b(?:full|fully|entirely|strictly|exclusively|only)\\s+english\\b", "en"),
-        (r"\\b(?:jawab|balas|tulis|gunakan|pakai)\\b.{0,80}\\b(?:bahasa\\s+)?inggris\\b", "en"),
-        (r"\\b(?:answer|respond|reply|write|generate|keep|use)\\b.{0,80}\\bindonesian\\b", "id"),
-        (r"\\b(?:full|fully|entirely|strictly|exclusively|only)\\s+indonesian\\b", "id"),
-        (r"\\b(?:jawab|balas|tulis|gunakan|pakai)\\b.{0,80}\\b(?:bahasa\\s+)?indonesia\\b", "id"),
+        (r"\b(?:answer|respond|reply|write|generate|keep|use)\b.{0,80}\benglish\b", "en"),
+        (r"\b(?:full|fully|entirely|strictly|exclusively|only)\s+english\b", "en"),
+        (r"\b(?:jawab|balas|tulis|gunakan|pakai)\b.{0,80}\b(?:bahasa\s+)?inggris\b", "en"),
+        (r"\b(?:answer|respond|reply|write|generate|keep|use)\b.{0,80}\bindonesian\b", "id"),
+        (r"\b(?:full|fully|entirely|strictly|exclusively|only)\s+indonesian\b", "id"),
+        (r"\b(?:jawab|balas|tulis|gunakan|pakai)\b.{0,80}\b(?:bahasa\s+)?indonesia\b", "id"),
     )
     matches = [
         (match.start(), language_code)
