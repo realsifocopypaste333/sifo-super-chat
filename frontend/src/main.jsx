@@ -492,9 +492,29 @@ const I18N_DYNAMIC_PREFIXES = [
   ["Semua agen yang tersisa gagal pada putaran ini. Kesimpulan memakai jawaban terakhir yang berhasil.","All remaining agents failed in this round. The conclusion uses the most recent successful answer."],
   ["Semua model gagal sebelum menghasilkan jawaban.","All models failed before producing an answer."],
   ["Konsensus otomatis","Automatic consensus"],
-  ["Tanpa batas","Unlimited"]
+  ["Tanpa batas","Unlimited"],
+  ["Moderator menyusun kesimpulan dan memeriksa bukti...","The moderator is preparing the conclusion and reviewing the evidence..."],
+  ["Sesi dihentikan. Kesimpulan sementara tersimpan.","Session stopped. An interim conclusion was saved."],
+  ["Kesimpulan parsial disimpan; konsensus bulat belum tercapai.","A partial conclusion was saved; unanimous consensus was not reached."],
+  ["Semua model gagal dan tidak ada jawaban valid untuk disimpulkan.","All models failed, and no valid answer is available to summarize."],
+  ["Tidak ada model yang berhasil memberikan jawaban. Tidak ada kesimpulan yang dibuat-buat. Periksa konfigurasi provider, koneksi, API key, dan ketersediaan model, lalu mulai sesi baru.","No model successfully provided an answer. No conclusion was fabricated. Check provider configuration, connectivity, API key, and model availability, then start a new session."],
+  ["Konsensus tercapai setelah ","Consensus reached after "],
+  ["Kolaborasi selesai setelah ","Collaboration completed after "],
+  ["Kurang dari dua agen sehat tersisa; kesepakatan lintas-AI tidak dapat diverifikasi. Jawaban valid terakhir dipertahankan.","Fewer than two healthy agents remain; cross-AI agreement cannot be verified. The last valid answer is preserved."],
+  ["Sesi terputus. Transkrip yang sudah tersimpan tetap dapat dibuka.","Session disconnected. The saved transcript remains available."],
+  ["Worker debat sebelumnya berhenti atau server dimulai ulang.","The previous debate worker stopped or the server restarted."]
+];
+const I18N_PASSTHROUGH_PREFIXES = [
+  ["KESIMPULAN SEMENTARA — sesi dihentikan oleh pengguna.\n\nBerikut jawaban terakhir yang berhasil; belum dinyatakan sebagai konsensus.\n\n","INTERIM CONCLUSION — the session was stopped by the user.\n\nThe latest successful answer follows; it has not been declared a consensus.\n\n"],
+  ["MODERATOR TIDAK TERSEDIA — kesimpulan diambil dari jawaban AI terakhir yang berhasil. Ini bukan verifikasi independen.\n\n","MODERATOR UNAVAILABLE — the conclusion is based on the latest successful AI answer. This is not independent verification.\n\n"],
+  ["TIDAK ADA KONSENSUS BULAT. Ini adalah solusi terbaik berdasarkan argumen yang berhasil, bukan klaim bahwa semua AI setuju.\n\n","NO UNANIMOUS CONSENSUS. This is the best solution based on the successful arguments, not a claim that all AIs agree.\n\n"]
 ];
 function translateDynamicText(value,language){
+ for(const [idPrefix,enPrefix] of I18N_PASSTHROUGH_PREFIXES){
+  const source=language==="en"?idPrefix:enPrefix;
+  const target=language==="en"?enPrefix:idPrefix;
+  if(value.startsWith(source))return target+value.slice(source.length);
+ }
  let translated=value;
  for(const [idPrefix,enPrefix] of I18N_DYNAMIC_PREFIXES){
   const source=language==="en"?idPrefix:enPrefix;
@@ -505,6 +525,13 @@ function translateDynamicText(value,language){
   }
  }
  if(language==="en"){
+  if(language==="en"){
+   translated=translated.replace(/(Consensus reached after \d+) putaran\./,"$1 rounds.")
+    .replace(/(Collaboration completed after \d+) putaran\./,"$1 rounds.");
+  }else{
+   translated=translated.replace(/(Consensus reached after \d+) rounds\./,"$1 putaran.")
+    .replace(/(Collaboration completed after \d+) rounds\./,"$1 putaran.");
+  }
   if(value.startsWith("TTS: ")){
    translated=translated
     .replace(/(\d+\/\d+) model siap/g,"$1 models ready")

@@ -221,6 +221,19 @@ for item in ("Model available", "Model unavailable", "Built-in", "Debate ", "Ind
 for item in ("Preparing AI Collaborator...", "Collaboration round", "saving findings and evaluating consensus..."):
     if item not in main_js:
         raise SystemExit("AI Collaborator English status coverage missing: " + item)
+for item in (
+    "The moderator is preparing the conclusion and reviewing the evidence...",
+    "Consensus reached after ",
+    "Collaboration completed after ",
+    "Session stopped. An interim conclusion was saved.",
+    "A partial conclusion was saved; unanimous consensus was not reached.",
+    "I18N_PASSTHROUGH_PREFIXES",
+    "NO UNANIMOUS CONSENSUS.",
+):
+    if item not in main_js:
+        raise SystemExit("AI Collaborator final status or synthesis translation missing: " + item)
+if "return target+value.slice(source.length)" not in main_js:
+    raise SystemExit("Model-generated synthesis body must remain untranslated after its English wrapper")
 if "translated=target+value.slice(source.length)" not in main_js or "return target+value.slice(source.length)" in main_js:
     raise SystemExit("Dynamic English prefixes must keep translating the rest of combined status text")
     if item not in main_js and item not in js:
