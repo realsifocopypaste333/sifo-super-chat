@@ -72,8 +72,16 @@ SVGSTOP
 }
 
 install_launchers() {
+  local main_comment stop_comment
   mkdir -p "$APP_DIR"
   install_icons
+  if [ -r "$HOME/.config/sifo/install-profile" ] && grep -qx 'core' "$HOME/.config/sifo/install-profile"; then
+    main_comment="Start SIFO Super Chat, Ollama and LiteLLM"
+    stop_comment="Stop SIFO Super Chat, Ollama and LiteLLM"
+  else
+    main_comment="Start Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge and OpenCode Web"
+    stop_comment="Stop SIFO, Ollama, LiteLLM, Hermes, OpenCode Web and managed companion services"
+  fi
   cat > "$APP_DIR/$MAIN_ID.desktop" <<DESKTOPMAIN
 [Desktop Entry]
 Type=Application
@@ -83,8 +91,8 @@ Name[id]=Mulai Semua SIFO
 Name[en]=Start All SIFO
 GenericName=Local AI Applications and Servers
 GenericName[id]=Semua Aplikasi dan Server AI Lokal
-Comment=Start Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge and OpenCode Web
-Comment[id]=Mulai Ollama, LiteLLM, SIFO React + PlayCanvas, Hermes, LAN Bridge, dan OpenCode Web
+Comment=$main_comment
+Comment[id]=$main_comment
 Exec="/bin/bash" "$DIR/sifo-ctl.sh" open
 TryExec=/bin/bash
 Icon=$MAIN_ID
@@ -104,8 +112,8 @@ Name[id]=Matikan Semua SIFO
 Name[en]=Stop All SIFO
 GenericName=Stop All AI Applications and Servers
 GenericName[id]=Matikan Semua Aplikasi dan Server AI
-Comment=Stop SIFO, Ollama, LiteLLM, Hermes, OpenCode Web and managed companion services
-Comment[id]=Matikan SIFO, Ollama, LiteLLM, Hermes, OpenCode Web, dan seluruh layanan pendamping terkelola
+Comment=$stop_comment
+Comment[id]=$stop_comment
 Exec="/bin/bash" "$DIR/sifo-ctl.sh" stop-all
 TryExec=/bin/bash
 Icon=$STOP_ID
