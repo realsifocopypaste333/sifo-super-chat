@@ -843,6 +843,55 @@ PY
   curl -I --max-time 5 http://127.0.0.1:8888/ || true
 }
 
+native_webui_prepare_local() {
+  if ! user_has_command hermes; then
+    say "GAGAL: Hermes CLI tidak ditemukan untuk pengguna $USER_NAME."
+    return 1
+  fi
+
+  # 8000 is the private native Webapp, not the modified WebUI or the LAN Bridge.
+  # Hermes requires a one-use local handoff; a fresh tab must be opened through
+  # 'hermes webapp'. Binding loopback disables the remote sign-in gate.
+  if ! run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
+    set -Eeuo pipefail
+    current="$(hermes config get webapp.enabled --raw 2>/dev/null || true)"
+    [[ "$current" == "true" ]] || hermes config set webapp.enabled true
+
+    current="$(hermes config get webapp.host --raw 2>/dev/null || true)"
+    [[ "$current" == "127.0.0.1" ]] || hermes config set webapp.host 127.0.0.1
+
+    current="$(hermes config get webapp.port --raw 2>/dev/null || true)"
+    [[ "$current" == "8000" ]] || hermes config set webapp.port 8000
+
+    public_url="$(hermes config get webapp.public_url --raw 2>/dev/null || true)"
+    if [[ -n "$public_url" && "$public_url" != "null" && "$public_url" != "None" ]]; then
+      hermes config unset webapp.public_url
+    fi
+
+    mkdir -p "$HERMES_HOME/webapp"
+  '; then
+    say "GAGAL: pengaturan Webapp loopback gagal ditulis ke $HERMES_HOME/config.yaml."
+    return 1
+  fi
+
+  # Repair only the Webapp session directory and token permissions. Never
+  # regenerate, delete, print, or rotate the existing session-token.
+  if (( EUID == 0 )); then
+    chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp" 2>/dev/null || true
+    chmod 700 "$HERMES_HOME/webapp" 2>/dev/null || true
+    if [[ -f "$HERMES_HOME/webapp/session-token" && ! -L "$HERMES_HOME/webapp/session-token" ]]; then
+      chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp/session-token" 2>/dev/null || true
+      chmod 600 "$HERMES_HOME/webapp/session-token" 2>/dev/null || true
+    fi
+  else
+    run_as_user chmod 700 "$HERMES_HOME/webapp" || return 1
+    if run_as_user test -f "$HERMES_HOME/webapp/session-token" && ! run_as_user test -L "$HERMES_HOME/webapp/session-token"; then
+      run_as_user chmod 600 "$HERMES_HOME/webapp/session-token" || return 1
+    fi
+  fi
+  say "OK: Webapp lokal 127.0.0.1:8000 siap; sesi tersimpan tidak dihapus."
+}
+
 cmd_native_webui_diagnose() {
   say "=== HERMES BAWAAN :8000 (RINGKAS) ==="
 
@@ -862,12 +911,27 @@ cmd_native_webui_diagnose() {
       timeout 6 hermes gateway status 2>&1 | tail -n 2
       echo -n "Legacy dashboard: "
       timeout 6 hermes dashboard --help 2>&1 | head -n 1
-      echo -n "Webapp: "
-      timeout 6 hermes webapp --status 2>&1 | tail -n 4
+      echo "Webapp status:"
+      timeout 10 hermes webapp --status 2>&1
       echo -n "webapp.enabled: "
-      timeout 5 hermes config get webapp.enabled 2>&1 | tail -n 1
+      timeout 5 hermes config get webapp.enabled --raw 2>&1 | tail -n 1
+      echo -n "webapp.host: "
+      timeout 5 hermes config get webapp.host --raw 2>&1 | tail -n 1
       echo -n "webapp.port: "
-      timeout 5 hermes config get webapp.port 2>&1 | tail -n 1
+      timeout 5 hermes config get webapp.port --raw 2>&1 | tail -n 1
+      public_url="$(timeout 5 hermes config get webapp.public_url --raw 2>/dev/null || true)"
+      if [ -n "$public_url" ] && [ "$public_url" != "null" ] && [ "$public_url" != "None" ]; then
+        echo "webapp.public_url: CONFIGURED (value hidden; this turns on sign-in)"
+      else
+        echo "webapp.public_url: unset"
+      fi
+      token_file="${HERMES_HOME:-$HOME}/webapp/session-token"
+      if [ -f "$token_file" ] && [ ! -L "$token_file" ]; then
+        echo -n "webapp/session-token: "
+        stat -c "%U:%G mode=%a size=%s bytes" "$token_file" 2>/dev/null || true
+      else
+        echo "webapp/session-token: MISSING (Hermes creates it when Gateway serves the Webapp)"
+      fi
     '
   else
     say "Perintah hermes tidak ditemukan."
@@ -905,20 +969,18 @@ cmd_native_webui_diagnose() {
     say "belum terdeteksi di ~/.hermes/.env"
   fi
   say "[WEBAPP BROWSER SESSION]"
-  say "Webapp baru memakai link satu-kali dari perintah 'hermes webapp'; URL mentah dapat menampilkan instruksi sign-in."
-  say "Untuk buka sesi lokal resmi: sifo-ecosystem native-webui-open"
+  say "Loopback memakai handoff satu-kali resmi; URL mentah pada tab baru bukan URL login permanen."
+  say "URL mentah/tab baru meminta handoff satu-kali. Buka sesi lokal tanpa login password dengan: sifo-ecosystem native-webui-open"
   say "Selesai. Tidak ada service atau konfigurasi yang diubah."
 }
 
 cmd_native_webui_open() {
-  say "=== BUKA HERMES BAWAAN DENGAN SESI RESMI ==="
-  if ! user_has_command hermes; then
-    say "Perintah hermes tidak ditemukan untuk pengguna $USER_NAME."
-    return 1
-  fi
-  # Hermes CLI issues the one-use local browser credential. Do not print,
-  # persist, or invalidate the user's session token from this manager.
-  run_as_user bash -lc 'hermes webapp'
+  say "=== BUKA HERMES WEBAPP ASLI :8000 TANPA LOGIN PASSWORD JARINGAN ==="
+  native_webui_prepare_local || return 1
+  # The official CLI mints a private one-use link for this OS user, opens it
+  # in the browser and preserves the browser tab session across Gateway restarts.
+  # A bare URL in a fresh tab deliberately asks for this handoff again.
+  run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp'
 }
 
 usage() {
