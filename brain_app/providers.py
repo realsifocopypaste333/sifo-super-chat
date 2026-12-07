@@ -494,10 +494,12 @@ def discover_requesty_model_catalog(api_key):
                 continue
             seen.add(model_id)
             prices = _requesty_price_values(item)
-            if model_id in _REQUESTY_FREE_MODEL_IDS or (prices and all(value == 0 for value in prices)):
-                tier_class = "free"
-            elif prices and any(value > 0 for value in prices):
+            if prices and any(value > 0 for value in prices):
                 tier_class = "paid"
+            elif prices and all(value == 0 for value in prices):
+                tier_class = "free"
+            elif model_id in _REQUESTY_FREE_MODEL_IDS:
+                tier_class = "free"
             else:
                 tier_class = "unknown"
             input_price, output_price = item.get("input_price"), item.get("output_price")
