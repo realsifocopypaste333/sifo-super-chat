@@ -22,6 +22,57 @@ if [[ -r "$CORE_PROFILE_FILE" ]] && grep -qx 'core' "$CORE_PROFILE_FILE"; then
   CORE_PROFILE=1
 fi
 
+stop_all_services() {
+  local result=0 helper="/usr/local/sbin/sifo-system-stop" manager="/usr/local/bin/sifo-ecosystem"
+  printf '\\n=== STOP ALL: SYSTEM + USER SYSTEMD ===\\n'
+  if [ -x "$helper" ]; then
+    if [ "$(id -u)" -eq 0 ]; then
+      "$helper" || result=1
+    elif command -v sudo >/dev/null 2>&1; then
+      sudo -n "$helper" || result=1
+    else
+      printf '[ERROR] sudo/helper shutdown tidak tersedia.\\n' >&2
+      result=1
+    fi
+  else
+    printf '[ERROR] Helper systemd SIFO tidak ditemukan: %s\\n' "$helper" >&2
+    result=1
+  fi
+
+  if [ -x "$manager" ]; then
+    "$manager" stop || result=1
+  elif [ -x "$SCRIPT_DIR/sifo-ecosystem.sh" ]; then
+    bash "$SCRIPT_DIR/sifo-ecosystem.sh" stop || result=1
+  else
+    printf '[ERROR] Manager ekosistem tidak ditemukan; proses WebUI/OpenCode tidak dapat diverifikasi.\\n' >&2
+    result=1
+  fi
+
+  if [ "$result" -eq 0 ]; then
+    printf '[OK] Seluruh unit systemd SIFO/pendamping yang dikenali dan proses terkelola sudah dihentikan.\\n'
+  else
+    printf '[WARN] Ada layanan yang belum dapat diverifikasi berhenti; periksa status dan pesan di atas.\\n' >&2
+  fi
+  return "$result"
+}
+
+case "${1:-}" in
+  stop-all|--stop-all)
+    stop_all_services
+    exit $?
+    ;;
+  ""|start|--start)
+    ;;
+  help|--help|-h)
+    printf 'Usage: sifo-control-center [start|stop-all]\\n'
+    exit 0
+    ;;
+  *)
+    printf 'Unknown action: %s\\nUsage: sifo-control-center [start|stop-all]\\n' "$1" >&2
+    exit 64
+    ;;
+esac
+
 userctl(){
   if [ -S "$USER_RUNTIME/bus" ]; then
     if [ "$(id -un)" = "$RUN_USER" ]; then
@@ -111,9 +162,7 @@ else
   start_sys_optional "sifo-litellm.service" "Start SIFO LiteLLM Proxy"
 fi
 if [ "$CORE_PROFILE" -eq 1 ]; then
-  printf " 🛡️ Profil SIFO-only aktif — Hermes Gateway tidak dinyalakan\n"
-elif [ "$CORE_PROFILE" -eq 1 ]; then
-  printf " 🛡️ Profil SIFO-only aktif — Hermes, kedua WebUI, OpenCode, dan LAN Bridge tidak termasuk layanan SIFO.\\n"
+  printf " 🛡️ Profil SIFO-only aktif — Hermes, kedua WebUI, OpenCode, dan LAN Bridge bukan layanan dalam profil ini.\\n"
 else
   if usr_exists "$HM-gateway.service"; then
     optional_row_usr "$HM-gateway.service" "🤖" "Hermes Webapp asli" user "$(chk_usr "$HM-gateway.service")" ":8000" 8000 120
@@ -123,7 +172,7 @@ else
     if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8000/ 2>/dev/null; then
       row "🤖" "Hermes Webapp asli" process "AKTIF" ":8000" 8000 120
     else
-      printf " 💤 Hermes Gateway tidak aktif (port 8000)\\n"
+      printf " 💤 Hermes Gateway tidak ditemukan/aktif (port 8000)\\n"
     fi
   fi
   if usr_exists "$HM-webui.service"; then
@@ -134,7 +183,7 @@ else
     if curl -fsS --max-time 2 -o /dev/null http://127.0.0.1:8787/health 2>/dev/null; then
       row "🌐" "SIFO WebUI modifan" process "AKTIF" ":8787" 8787 51
     else
-      printf " 💤 SIFO WebUI modifan tidak aktif (port 8787)\\n"
+      printf " 💤 SIFO WebUI modifan tidak ditemukan/aktif (port 8787)\\n"
     fi
   fi
   optional_row_sys "$HM-lan-bridge.service" "📡" "LAN Bridge (socat)" system "$(chk_sys "$HM-lan-bridge.service")" ":8888>8787" 8888 207
