@@ -1080,7 +1080,10 @@ $SUDO systemctl restart sifo-super-chat
 # not a username/password gate. Do not delete webapp/session-token: that stable
 # gateway credential is what lets existing browser tabs survive gateway restarts.
 ensure_hermes_native_webapp_local() {
-  local hermes_home="${HERMES_HOME:-$APP_HOME/.hermes}"
+  local app_home hermes_home
+  app_home="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+  app_home="${app_home:-$HOME}"
+  hermes_home="${HERMES_HOME:-$app_home/.hermes}"
   if ! run_as_app_user env HOME="$APP_HOME" HERMES_HOME="$hermes_home" bash -lc 'command -v hermes >/dev/null 2>&1'; then
     info "Hermes CLI belum terpasang; konfigurasi Webapp asli dilewati." "Hermes CLI is not installed; native Webapp configuration is skipped."
     return 0
