@@ -1,14 +1,17 @@
 """Neutral JSON application schema and language type mappings."""
-import copy,re
+import copy,re,keyword
 SCHEMA_VERSION=1
 LANGUAGE_TYPES={"python":{"text":"str","integer":"int","decimal":"float","boolean":"bool","date":"str"},"c":{"text":"char","integer":"int64_t","decimal":"double","boolean":"bool","date":"char"},"cpp":{"text":"std::string","integer":"std::int64_t","decimal":"double","boolean":"bool","date":"std::string"},"rust":{"text":"String","integer":"i64","decimal":"f64","boolean":"bool","date":"String"}}
 ABSTRACT_TYPES=set(next(iter(LANGUAGE_TYPES.values())))
 IDENT=re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,47}$")
+SAFE_TEXT=re.compile(r"^[A-Za-z0-9 _.,:!?()/-]{0,100}$")
+RESERVED={"class","struct","enum","union","typedef","int","float","double","char","bool","void","return","if","else","for","while","switch","case","default","break","continue","const","static","extern","auto","new","delete","namespace","using","template","typename","public","private","protected","fn","let","mut","pub","mod","use","crate","self","Self","match","loop","move","async","await","where","type","impl","trait","true","false","None","True","False"}
 class SpecificationError(ValueError): pass
 def default_spec(name,language):
  return {"schema_version":1,"project":{"name":name,"language":language},"entities":[],"pages":[{"name":"home","title":"Home"}],"cli_commands":[{"name":"run","description":"Run the application"}],"validation_rules":[],"generation":{"safe_auto_fix":True,"max_retries":1}}
 def _ident(v,label):
- if not isinstance(v,str) or not IDENT.fullmatch(v): raise SpecificationError(f"{label} harus identifier valid.")
+ if not isinstance(v,str) or not IDENT.fullmatch(v) or keyword.iskeyword(v) or v in RESERVED:
+  raise SpecificationError(f"{label} harus identifier valid dan bukan keyword bahasa.")
  return v
 def validate_spec(spec):
  if not isinstance(spec,dict) or spec.get("schema_version")!=1: raise SpecificationError("schema_version tidak didukung.")
@@ -31,16 +34,18 @@ def validate_spec(spec):
    if fname in names: raise SpecificationError(f"Field duplikat: {fname}.")
    names.add(fname)
    if field.get("type") not in ABSTRACT_TYPES: raise SpecificationError(f"Tipe abstrak tidak dikenal: {field.get('type')}.")
-   field["required"]=bool(field.get("required",False))
+   required=field.get("required",False)
+   if not isinstance(required,bool): raise SpecificationError("Field required harus boolean.")
+   field["required"]=required
   index[name]=names
  for page in clean.get("pages",[]):
   if not isinstance(page,dict): raise SpecificationError("Page harus object.")
   _ident(page.get("name"),"Page")
-  if not isinstance(page.get("title"),str) or len(page["title"])>100: raise SpecificationError("Judul page tidak valid.")
+  if not isinstance(page.get("title"),str) or not SAFE_TEXT.fullmatch(page["title"]): raise SpecificationError("Judul page hanya boleh teks sederhana tanpa kutip/baris baru.")
  for cmd in clean.get("cli_commands",[]):
   if not isinstance(cmd,dict): raise SpecificationError("CLI command harus object.")
   _ident(cmd.get("name"),"CLI command")
-  if not isinstance(cmd.get("description",""),str) or len(cmd.get("description",""))>200: raise SpecificationError("Deskripsi CLI tidak valid.")
+  if not isinstance(cmd.get("description",""),str) or not SAFE_TEXT.fullmatch(cmd.get("description","")): raise SpecificationError("Deskripsi CLI hanya boleh teks sederhana tanpa kutip/baris baru.")
  for rule in clean.get("validation_rules",[]):
   if not isinstance(rule,dict) or rule.get("rule") not in {"required","min","max","unique"}: raise SpecificationError("Aturan validasi tidak dikenal.")
   en=_ident(rule.get("entity"),"Entity aturan"); fn=_ident(rule.get("field"),"Field aturan")
@@ -49,5 +54,7 @@ def validate_spec(spec):
  if not isinstance(gen,dict): raise SpecificationError("generation harus object.")
  retries=gen.get("max_retries",1)
  if not isinstance(retries,int) or isinstance(retries,bool) or not 0<=retries<=2: raise SpecificationError("max_retries harus 0..2.")
- gen["safe_auto_fix"]=bool(gen.get("safe_auto_fix",False))
+ auto_fix=gen.get("safe_auto_fix",False)
+ if not isinstance(auto_fix,bool): raise SpecificationError("safe_auto_fix harus boolean.")
+ gen["safe_auto_fix"]=auto_fix
  return clean
