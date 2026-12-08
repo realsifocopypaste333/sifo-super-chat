@@ -23,7 +23,9 @@ class NeutralSpecificationTests(TestCase):
    if not any(shutil.which(name) for name in compilers): continue
    with TemporaryDirectory() as tmp:
     root=Path(tmp)
-    for relative,content in render_specification(default_spec("sample",lang)).items():
+    spec=default_spec("sample",lang)
+    spec["entities"]=[{"name":"Product","fields":[{"name":"title","type":"text","required":True},{"name":"price","type":"decimal"}]}]
+    for relative,content in render_specification(spec).items():
      target=root/relative; target.parent.mkdir(parents=True,exist_ok=True); target.write_text(content,encoding="utf-8")
     result=validate_project(root,lang)
     self.assertEqual(result["status"],"passed",result["diagnostics"])
