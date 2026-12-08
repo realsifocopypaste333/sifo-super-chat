@@ -8,6 +8,10 @@ SIFO includes a Node.js-powered cyberpunk workspace. React drives the interface,
 
 The interface includes draggable/reorderable navigation, module visibility controls, theme presets, custom neon colors, glass/scanline intensity, 3D particle density, perspective grid, motion preferences, compact layout, sidebar width and typography controls. Preferences are stored locally in the browser. The complete existing feature workspace is retained at `/legacy/` and embedded in the new shell, so existing API workflows are not discarded during the frontend transition.
 
+## Collaborative Code Studio
+
+Open **Code Studio** from the SIFO navigation for a VSCodium-inspired local source workspace with Explorer, multi-file tabs, lightweight offline syntax coloring, LSP diagnostics, Git status, and a sequential 2–8 model AI coding team. It reuses the existing AI Collaborator, OpenCode Skills, LSP bridge, and all three Git/SQLite orchestration stores. File saves are explicit and SHA-256 conflict-checked; AI agents propose changes rather than silently editing files. See [Code Studio documentation](docs/CODE-STUDIO.md) for its safety model and current scope.
+
 For a manual frontend build:
 
 ```bash
