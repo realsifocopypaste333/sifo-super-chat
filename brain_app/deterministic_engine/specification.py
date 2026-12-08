@@ -19,8 +19,8 @@ def validate_spec(spec):
  if not isinstance(project,dict) or not isinstance(project.get("name"),str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,47}",project["name"]): raise SpecificationError("project.name tidak valid.")
  if project.get("language") not in LANGUAGE_TYPES: raise SpecificationError("Bahasa harus python, c, cpp, atau rust.")
  clean=copy.deepcopy(spec); index={}
- for k in ("entities","pages","cli_commands","validation_rules"):
-  if not isinstance(clean.get(k,[]),list) or len(clean.get(k,[]))>100: raise SpecificationError(f"{k} harus array maksimal 100 item.")
+ for key in ("entities","pages","cli_commands","validation_rules"):
+  if not isinstance(clean.get(key,[]),list) or len(clean.get(key,[]))>100: raise SpecificationError(f"{key} harus array maksimal 100 item.")
  for entity in clean.get("entities",[]):
   if not isinstance(entity,dict): raise SpecificationError("Entity harus object.")
   name=_ident(entity.get("name"),"Entity")
@@ -38,30 +38,42 @@ def validate_spec(spec):
    if not isinstance(required,bool): raise SpecificationError("Field required harus boolean.")
    field["required"]=required
   index[name]=names
+ page_names=set()
  for page in clean.get("pages",[]):
   if not isinstance(page,dict): raise SpecificationError("Page harus object.")
-  _ident(page.get("name"),"Page")
+  name=_ident(page.get("name"),"Page")
+  if name in page_names: raise SpecificationError(f"Page duplikat: {name}.")
+  page_names.add(name)
   if not isinstance(page.get("title"),str) or not SAFE_TEXT.fullmatch(page["title"]): raise SpecificationError("Judul page hanya boleh teks sederhana tanpa kutip/baris baru.")
+ command_names=set()
  for cmd in clean.get("cli_commands",[]):
   if not isinstance(cmd,dict): raise SpecificationError("CLI command harus object.")
-  _ident(cmd.get("name"),"CLI command")
+  name=_ident(cmd.get("name"),"CLI command")
+  if name in command_names: raise SpecificationError(f"CLI command duplikat: {name}.")
+  command_names.add(name)
   if not isinstance(cmd.get("description",""),str) or not SAFE_TEXT.fullmatch(cmd.get("description","")): raise SpecificationError("Deskripsi CLI hanya boleh teks sederhana tanpa kutip/baris baru.")
+ seen_rules=set(); numeric_bounds={}
  for rule in clean.get("validation_rules",[]):
   if not isinstance(rule,dict) or rule.get("rule") not in {"required","min","max","unique"}: raise SpecificationError("Aturan validasi tidak dikenal.")
   en=_ident(rule.get("entity"),"Entity aturan"); fn=_ident(rule.get("field"),"Field aturan")
   if en not in index or fn not in index[en]: raise SpecificationError(f"Field aturan tidak ditemukan: {en}.{fn}.")
+  identity=(en,fn,rule["rule"])
+  if identity in seen_rules: raise SpecificationError(f"Aturan duplikat: {en}.{fn}:{rule['rule']}.")
+  seen_rules.add(identity)
+  field_type=next(field["type"] for entity in clean.get("entities",[]) if entity["name"]==en for field in entity["fields"] if field["name"]==fn)
   if rule["rule"] in {"min","max"}:
    value=rule.get("value")
-   if not isinstance(value,(int,float)) or isinstance(value,bool): raise SpecificationError("Aturan min/max membutuhkan value numerik.")
-   field_type=next(field["type"] for entity in clean.get("entities",[]) if entity["name"]==en for field in entity["fields"] if field["name"]==fn)
+   if not isinstance(value,(int,float)) or isinstance(value,bool) or not __import__("math").isfinite(value): raise SpecificationError("Aturan min/max membutuhkan angka finite.")
    if field_type not in {"integer","decimal"}: raise SpecificationError("Aturan min/max hanya untuk field angka.")
+   numeric_bounds.setdefault((en,fn),{})[rule["rule"]]=value
+ for key,bounds in numeric_bounds.items():
+  if "min" in bounds and "max" in bounds and bounds["min"]>bounds["max"]:
+   raise SpecificationError(f"Batas minimum melebihi maksimum: {key[0]}.{key[1]}.")
  gen=clean.setdefault("generation",{})
  if not isinstance(gen,dict): raise SpecificationError("generation harus object.")
  retries=gen.get("max_retries",1)
  if not isinstance(retries,int) or isinstance(retries,bool) or not 0<=retries<=2: raise SpecificationError("max_retries harus 0..2.")
- auto_fix=gen.get("safe_auto_fix",False)
- auto_run=gen.get("auto_run",True)
+ auto_fix=gen.get("safe_auto_fix",False); auto_run=gen.get("auto_run",True)
  if not isinstance(auto_fix,bool) or not isinstance(auto_run,bool): raise SpecificationError("safe_auto_fix dan auto_run harus boolean.")
- gen["safe_auto_fix"]=auto_fix
- gen["auto_run"]=auto_run
+ gen["safe_auto_fix"]=auto_fix; gen["auto_run"]=auto_run
  return clean

@@ -17,6 +17,13 @@ class NeutralSpecificationTests(TestCase):
   for lang in ("python","c","cpp","rust"):
    spec=default_spec("demo",lang); spec["entities"]=[{"name":"Product","fields":[{"name":"title","type":"text","required":True},{"name":"price","type":"decimal"}]}]
    output=render_specification(spec); self.assertIn("sifo-spec.json",output); self.assertIn("Product","\n".join(output.values())); self.assertIn("web/index.html",output); self.assertIn("web/app.js",output); self.assertIn("localStorage",output["web/app.js"]); self.assertIn("unique",output["web/app.js"])
+ def test_duplicate_pages_commands_and_invalid_numeric_bounds_are_rejected(self):
+  spec=default_spec("demo","python"); spec["pages"]=[{"name":"home","title":"Home"},{"name":"home","title":"Again"}]
+  with self.assertRaises(SpecificationError): validate_spec(spec)
+  spec=default_spec("demo","python"); spec["cli_commands"]=[{"name":"run"},{"name":"run"}]
+  with self.assertRaises(SpecificationError): validate_spec(spec)
+  spec=default_spec("demo","python"); spec["entities"]=[{"name":"Item","fields":[{"name":"price","type":"decimal"}]}]; spec["validation_rules"]=[{"entity":"Item","field":"price","rule":"min","value":10},{"entity":"Item","field":"price","rule":"max","value":2}]
+  with self.assertRaises(SpecificationError): validate_spec(spec)
  def test_c_and_cpp_templates_compile_when_toolchains_exist(self):
   import shutil
   for lang,compilers in (("c",("cc","gcc","clang")),("cpp",("c++","g++","clang++"))):

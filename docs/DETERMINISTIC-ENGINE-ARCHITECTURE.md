@@ -1,41 +1,24 @@
 # SIFO Deterministic Coding Engine — one core, multiple languages
 
-One language-neutral JSON specification, one shared Jinja renderer, one
-bounded execution pipeline, and separate language template packs/adapters.
+One language-neutral JSON specification, one Jinja renderer, language-specific source templates, shared browser assets and bounded language adapters. No model/API token is needed for the guided build.
 
-    staged no-AI Q&A wizard / answers
-      -> deterministic parser
-      -> neutral sifo-spec.json
-      -> language selection
-      -> templates/{python,c,cpp,rust}
-      -> shared Jinja renderer
-      -> pytest/ruff, C/C++ compiler, cargo JSON diagnostics
-      -> shared retry loop and safe repair rules
-      -> verification report
+    deterministic command parser / staged Q&A
+      -> validated neutral sifo-spec.json
+      -> shared renderer + Python/C/C++/Rust source templates
+      -> generated browser CRUD workspace (forms, lists, search, edit/delete)
+      -> required/min/max/unique validation
+      -> Python AST + pytest + Ruff, C/C++ compiler, Rust cargo check/test
+      -> JavaScript syntax check when Node.js is installed
+      -> bounded safe-repair/retry loop and verification report
 
-The schema stores project name/language, entities, abstract field types
-(text, integer, decimal, boolean, date), pages, CLI commands, validation
-rules, and generation policy. It never stores language-specific source code.
-Native type mappings live in specification.LANGUAGE_TYPES.
+The generated browser CRUD UI is local-first: records persist in that browser's localStorage and can be exported/imported as JSON. It is a working form/list interface, but it is not a multi-user server database or API-backed web application. Generated native-language sources remain independently buildable CLI starters; a network backend and database migrations are a separate future adapter, not implied by the browser UI.
 
-Python uses compileall, pytest and optional Ruff. C/C++ use fixed-argument
-compiler invocations with timeouts. Rust uses cargo check --offline with
---message-format=json and cargo test. Commands never run through a shell.
-Retries are capped at two. Safe repairs are opt-in and limited to Ruff safe
-fixes and Cargo compiler suggestions. C/C++ diagnostics are reported without
-attempting arbitrary source rewrites.
+The neutral schema supports Python, C, C++ and Rust mappings for text, integer, decimal, boolean and date fields. The parser accepts explicit Indonesian and English project-creation patterns; use the guided wizard for structured entities, pages, commands, validation rules and generation policy. Unknown natural-language requests are rejected instead of guessed.
 
-This milestone generates typed CLI starter projects and stores the full
-neutral spec. It does not claim arbitrary web pages, migrations, or complete
-applications from unrestricted natural-language descriptions.
+Commands use fixed argv, no shell, bounded timeouts and capped retries. Python uses AST/pytest and optional Ruff. C/C++ use available native compilers. Rust uses offline Cargo checks/tests. Node syntax validation runs when Node.js is installed. Missing optional tools are reported as skipped, never as passed.
 
 ## Debian Testing toolchains
 
-The Python dependencies install Jinja2, pytest and Ruff through requirements.txt.
-For native checks and the optional C/C++ LSP, install the system toolchains:
+    sudo apt install build-essential clang clangd cmake rustc cargo nodejs npm
 
-    sudo apt install build-essential clang clangd cmake rustc cargo
-
-Missing native tools are reported as skipped, not silently marked as compiler
-success. Rust checks run offline so they do not fetch dependencies during a
-workspace validation.
+Python dependencies install Jinja2, pytest and Ruff through requirements.txt. Rust checks remain offline so they do not fetch dependencies during validation.

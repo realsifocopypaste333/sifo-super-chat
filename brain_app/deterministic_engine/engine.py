@@ -47,12 +47,15 @@ def interpret(command):
     if not isinstance(command, str) or not command.strip() or len(command) > MAX_COMMAND:
         raise EngineError(f"Perintah wajib diisi dan maksimal {MAX_COMMAND} karakter.")
     command = command.strip()
-    match = re.fullmatch(
-        r"(?:buat|bikin|create)\s+(?:proyek|project)\s+(python|c\+\+|cpp|c|rust)\s+(?:bernama|nama|name)?\s*([A-Za-z0-9_-]{1,64})",
-        command, re.I,
+    project_patterns = (
+        r"(?:buat|bikin|create|generate|build)\s+(?:proyek|project|aplikasi|app)\s+"
+        r"(?:(python|c\+\+|cpp|c|rust)\s+)?"
+        r"(?:bernama|nama|name)?\s*([A-Za-z][A-Za-z0-9_-]{0,47})"
+        r"(?:\s+(?:dengan\s+(?:bahasa\s+)?|using\s+)(python|c\+\+|cpp|c|rust))?"
     )
+    match = re.fullmatch(project_patterns, command, re.I)
     if match:
-        language = match.group(1).lower()
+        language = (match.group(1) or match.group(3) or "python").lower()
         if language == "c++":
             language = "cpp"
         return {"intent": "create_project", "language": language, "name": _name(match.group(2))}

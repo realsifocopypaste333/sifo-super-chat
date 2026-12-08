@@ -108,11 +108,11 @@
       const existing = rows(entity.name);
       for (const field of entity.fields) {
         const v = value[field.name];
-        if (field.required && (v === "" || v === null || v === undefined)) { error.textContent = fieldLabel(field.name) + " is required."; return; }
+        if (field.required && (v === "" || v === null || v === undefined || (field.type === "boolean" && v !== true))) { error.textContent = fieldLabel(field.name) + " is required."; return; }
         if (field.type === "integer" && v !== null && !Number.isSafeInteger(v)) { error.textContent = fieldLabel(field.name) + " must be a safe integer."; return; }
         if (field.type === "decimal" && v !== null && !Number.isFinite(v)) { error.textContent = fieldLabel(field.name) + " must be a finite number."; return; }
         for (const rule of rulesFor(entity, field)) {
-          if (rule.rule === "required" && (v === "" || v === null || v === undefined)) { error.textContent = fieldLabel(field.name) + " is required."; return; }
+          if (rule.rule === "required" && (v === "" || v === null || v === undefined || (field.type === "boolean" && v !== true))) { error.textContent = fieldLabel(field.name) + " is required."; return; }
           if ((rule.rule === "min" || rule.rule === "max") && v !== "" && v !== null && (rule.rule === "min" ? v < rule.value : v > rule.value)) { error.textContent = fieldLabel(field.name) + " must be " + rule.rule + " " + rule.value + "."; return; }
           if (rule.rule === "unique" && existing.some(function (item) { return item.id !== editingId && String(item[field.name]).toLocaleLowerCase() === String(v).toLocaleLowerCase(); })) { error.textContent = fieldLabel(field.name) + " must be unique."; return; }
         }
