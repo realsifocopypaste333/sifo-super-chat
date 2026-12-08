@@ -1,0 +1,74 @@
+{% load static %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SIFO Code Studio</title>
+  <link rel="stylesheet" href="{% static 'brain_app/code_studio.css' %}">
+</head>
+<body>
+  <div id="code-studio" class="studio">
+    <header class="studio-topbar">
+      <div class="studio-brand"><span class="brand-mark">S</span><strong>SIFO <b>CODE STUDIO</b></strong></div>
+      <div class="project-label"><span class="live-dot"></span><span id="project-root">Loading local workspace…</span></div>
+      <div class="top-actions">
+        <span id="session-state" class="state-pill">NO SESSION</span>
+        <button id="start-session" class="tool-button primary">▶ Start coding</button>
+        <button id="finish-session" class="tool-button" disabled>Finish & capture</button>
+        <button id="refresh-workspace" class="tool-button" title="Refresh files">↻</button>
+      </div>
+    </header>
+    <div class="studio-body">
+      <aside class="activity-bar" aria-label="Activity">
+        <button class="activity active" title="Explorer" data-panel="explorer">▤</button>
+        <button class="activity" title="Search" data-panel="search">⌕</button>
+        <button class="activity" title="Source control" data-panel="source">⑂</button>
+        <button class="activity" title="AI team" data-panel="agents">✧</button>
+      </aside>
+      <aside class="explorer-panel">
+        <div class="panel-heading"><span>EXPLORER</span><button id="collapse-explorer" class="icon-button" title="Collapse">−</button></div>
+        <div class="workspace-name"><span>⌄</span> SIFO-SUPER-CHAT</div>
+        <label class="file-filter"><span>⌕</span><input id="file-filter" type="search" placeholder="Filter files…"></label>
+        <div id="file-tree" class="file-tree"><div class="muted">Loading source files…</div></div>
+        <div class="explorer-foot">Protected data, secrets, dependencies and vaults are hidden.</div>
+      </aside>
+      <main class="editor-column">
+        <div id="editor-tabs" class="editor-tabs"><div class="empty-tab">No file open</div></div>
+        <div class="editor-toolbar">
+          <div class="breadcrumbs" id="breadcrumbs">Select a source file</div>
+          <div class="editor-actions"><span id="dirty-state" class="dirty-state">● Saved</span><button id="save-file" class="tool-button primary" disabled>Save <kbd>Ctrl S</kbd></button></div>
+        </div>
+        <section class="editor-surface">
+          <div id="line-numbers" class="line-numbers" aria-hidden="true">1</div>
+          <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code editor" placeholder="Open a source file from Explorer to begin…" disabled></textarea>
+          <div id="editor-empty" class="editor-empty"><div class="empty-logo">⌘</div><h2>Code Studio</h2><p>Open a file, start a coding session, then invite your AI team to inspect and improve the code.</p><div class="shortcut-list"><span><kbd>Ctrl</kbd> + <kbd>S</kbd> Save file</span><span><kbd>Ctrl</kbd> + <kbd>P</kbd> Focus file search</span></div></div>
+        </section>
+        <section class="bottom-panel">
+          <div class="bottom-tabs"><button class="bottom-tab active" data-bottom="problems">PROBLEMS</button><button class="bottom-tab" data-bottom="output">OUTPUT</button><button class="bottom-tab" data-bottom="git">GIT</button><span class="bottom-spacer"></span><button id="toggle-bottom" class="icon-button">⌄</button></div>
+          <div id="bottom-content" class="bottom-content"><div class="muted">LSP diagnostics are available to AI agents through the shared SIFO language-server tools. Ask the team to inspect the active file.</div></div>
+        </section>
+      </main>
+      <aside class="ai-panel">
+        <div class="ai-heading"><div><span class="eyebrow">MULTI-AGENT WORKBENCH</span><h2>AI Coding Team</h2></div><span class="ai-orb">✧</span></div>
+        <p class="ai-intro">Pilih beberapa model. Mereka bekerja bergiliran melalui AI Collaborator yang sama, dengan OpenCode Skills, LSP, dan coding memory SIFO.</p>
+        <label class="field-label" for="agent-search">AVAILABLE AI MODELS</label>
+        <input id="agent-search" class="dark-input" type="search" placeholder="Search provider / model…">
+        <div id="agent-list" class="agent-list"><div class="muted">Loading AI models…</div></div>
+        <div class="agent-count"><span id="agent-count">0 selected</span><span>2–8 agents</span></div>
+        <label class="field-label" for="coding-goal">CODING MISSION</label>
+        <textarea id="coding-goal" class="mission-input" placeholder="Contoh: audit file ini, cari akar masalah, usulkan patch, verifikasi dengan LSP dan tes. Jangan mengubah file tanpa persetujuan saya."></textarea>
+        <div class="mission-options"><label>Rounds<select id="coding-rounds"><option value="1">1 round</option><option value="2" selected>2 rounds</option><option value="3">3 rounds</option><option value="consensus">Auto consensus</option><option value="unlimited">Unlimited</option></select></label></div>
+        <div class="ai-actions"><button id="run-team" class="tool-button primary wide">✧ Run AI team</button><button id="stop-team" class="tool-button danger" disabled>■ Stop</button></div>
+        <div class="feed-heading"><span>LIVE AGENT FEED</span><span id="agent-status">READY</span></div>
+        <div id="agent-feed" class="agent-feed"><div class="feed-empty">AI agent responses, LSP findings and review notes will appear here.</div></div>
+        <div class="decision-box"><div class="decision-heading">DECISION RECORD <button id="save-decision" class="text-button" disabled>Save as coding note</button></div><div id="decision-content" class="decision-content">The team conclusion will appear here after the session.</div></div>
+      </aside>
+    </div>
+    <footer class="statusbar"><span>⌘ SIFO LOCAL CODE WORKSPACE</span><span id="status-file">No file selected</span><span id="status-git">Git status loading…</span><span id="status-language">UTF-8</span></footer>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script src="{% static 'brain_app/code_studio.js' %}" defer></script>
+</body>
+</html>
