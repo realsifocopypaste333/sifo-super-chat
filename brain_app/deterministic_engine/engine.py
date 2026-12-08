@@ -204,7 +204,7 @@ def _validate(plan):
         if len(function.body) != 2 or not (isinstance(function.body[0], ast.Expr) and isinstance(function.body[0].value, ast.Constant) and isinstance(function.body[0].value.value, str) and isinstance(function.body[1], ast.Return):
             raise EngineError('Isi fungsi di luar docstring dan return tidak diizinkan.')
         returned = function.body[1].value
-        if returned is not None:
+        if returned is not None and not (isinstance(returned, ast.Constant) and returned.value is None):
             names = []
             def collect_names(node):
                 if isinstance(node, ast.Name):
