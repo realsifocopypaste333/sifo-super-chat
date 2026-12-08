@@ -9,5 +9,6 @@ typedef struct {{ entity.name }} {
 int main(void) {
     puts("{{ spec.project.name }}");
 {% for page in spec.pages %}    puts("Page: {{ page.title }}");
+{% endfor %}{% for command in spec.cli_commands %}    puts("Command: {{ command.name }} - {{ command.description }}");
 {% endfor %}    return 0;
 }
