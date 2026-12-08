@@ -409,7 +409,7 @@ cmd_stop_all() {
   if [ "$systemd_stopped" -eq 1 ]; then
     SIFO_SYSTEMD_ALREADY_STOPPED=1 cmd_stop_core
   else
-    cmd_stop
+    cmd_stop_core
   fi
   if [ "$result" -eq 0 ]; then
     ok "$(m id "Semua layanan systemd SIFO dan pendamping berhasil dihentikan." && m en "All SIFO and companion systemd services have been stopped.")"
