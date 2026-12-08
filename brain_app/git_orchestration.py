@@ -293,6 +293,58 @@ def add_coding_note(project: str, title: str, body: str) -> dict:
             "sha256": digest, "created_at": stamp}
 
 
+
+def search_context(query: str, limit: int = 8) -> dict:
+    """Retrieve relevant coding notes and prior orchestration events locally."""
+    initialize()
+    if not 1 <= int(limit) <= 50:
+        raise OrchestrationError("limit harus 1..50.")
+    terms = list(dict.fromkeys(
+        token.lower() for token in re.findall(r"[A-Za-z0-9_./+-]{3,}", str(query or ""))
+    ))[:12]
+    if not terms:
+        return {"query": str(query or ""), "results": []}
+    candidates = []
+    with _database(CODING_DB) as db:
+        notes = db.execute(
+            "SELECT note_id,project,title,body,source_path,updated_at FROM notes "
+            "ORDER BY updated_at DESC LIMIT 500"
+        ).fetchall()
+    for row in notes:
+        haystack = f"{row['project']} {row['title']} {row['body']}".lower()
+        score = sum(1 for term in terms if term in haystack)
+        if score:
+            candidates.append({
+                "kind": "coding_note", "id": row["note_id"], "project": row["project"],
+                "title": row["title"], "content": row["body"],
+                "source_path": row["source_path"], "updated_at": row["updated_at"],
+                "score": score,
+            })
+    with _database(MAIN_DB) as db:
+        events = db.execute(
+            "SELECT event_id,source_store,event_type,entity_id,payload_json,created_at "
+            "FROM events ORDER BY created_at DESC LIMIT 1000"
+        ).fetchall()
+    for row in events:
+        haystack = f"{row['event_type']} {row['entity_id']} {row['payload_json']}".lower()
+        score = sum(1 for term in terms if term in haystack)
+        if score:
+            try:
+                payload = json.loads(row["payload_json"])
+            except (TypeError, json.JSONDecodeError):
+                payload = {}
+            candidates.append({
+                "kind": "work_event" if row["source_store"] == "working" else "coding_event",
+                "id": row["event_id"], "event_type": row["event_type"],
+                "content": payload, "created_at": row["created_at"], "score": score,
+            })
+    candidates.sort(key=lambda item: (item["score"], item.get("updated_at", item.get("created_at", ""))),
+                    reverse=True)
+    return {"query": str(query or ""), "terms": terms,
+            "results": candidates[:int(limit)]}
+
+
+
 def start_work(project_root: str, goal: str) -> dict:
     root = Path(project_root).expanduser().resolve()
     if not root.is_dir():
@@ -316,7 +368,9 @@ def start_work(project_root: str, goal: str) -> dict:
             db.rollback()
             raise
     sync_outboxes()
-    return {"session_id": session_id, "project_root": str(root), "started_at": stamp}
+    related_context = search_context(goal, limit=8)
+    return {"session_id": session_id, "project_root": str(root), "started_at": stamp,
+            "related_context": related_context}
 
 
 def record_file_change(session_id: str, relative_path: str,
