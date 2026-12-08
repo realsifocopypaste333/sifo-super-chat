@@ -345,7 +345,7 @@
   const runAutoVerification = async () => {
     const results = [];
     const patchPaths = (state.lastAutoPatchPaths || []);
-    const tasks = ["django-check", "python-compile", "code-studio-tests", "django-tests", "git-diff-check"];
+    const tasks = ["local-static-analysis", "django-check", "python-compile", "code-studio-tests", "django-tests", "git-diff-check"];
     if (patchPaths.some(path => path.startsWith("frontend/"))) tasks.splice(3, 0, "frontend-build");
     for (const task of tasks) {
       try {
