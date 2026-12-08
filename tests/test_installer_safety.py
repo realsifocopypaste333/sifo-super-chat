@@ -187,16 +187,22 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("ctl.sh stop", ecosystem)
         self.assertIn("native-webui-open) cmd_native_webui_open", ecosystem)
 
-    def test_ecosystem_start_never_autostarts_hermes_or_companion_webuis(self):
+    def test_start_all_starts_every_installed_companion_in_dependency_order(self):
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
         start_at = ecosystem.index("cmd_start() {")
-        stop_at = ecosystem.index("\ncmd_stop() {", start_at)
+        stop_at = ecosystem.index("\\ncmd_stop() {", start_at)
         start_body = ecosystem[start_at:stop_at]
-        self.assertIn("POLICY: SIFO startup manages only Ollama, LiteLLM, and the SIFO Super Chat Web UI.", start_body)
-        self.assertNotIn("systemctl_root start hermes-gateway.service", start_body)
-        self.assertNotIn("user_systemctl start hermes-gateway.service", start_body)
-        self.assertNotIn("start_unit_if_present system hermes-lan-bridge.service", start_body)
-        self.assertNotIn("start_opencode_web", start_body)
+        self.assertIn("user_systemctl start hermes-gateway.service", start_body)
+        self.assertIn("systemctl_root start hermes-gateway.service", start_body)
+        self.assertIn("cmd_webui_restart", start_body)
+        self.assertIn("start_opencode_web", start_body)
+        self.assertLess(start_body.index("ollama.service"), start_body.index("hermes-gateway.service"))
+        self.assertLess(start_body.index("hermes-gateway.service"), start_body.index("cmd_webui_restart"))
+        self.assertLess(start_body.index("cmd_webui_restart"), start_body.index("start_opencode_web"))
+        self.assertIn("opencode-web.service", ecosystem)
+        self.assertIn("Description=OpenCode Web (SIFO managed)", ecosystem)
+        self.assertIn('status_one "OpenCode Web" user opencode-web.service', ecosystem)
+
 
     def test_installer_suppresses_manual_companion_webui_autostart(self):
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
@@ -237,8 +243,12 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("is-active", source)
         self.assertIn("SYSTEM_UNITS=(", source)
         self.assertIn("USER_UNITS=(", source)
+        self.assertIn("hermes-gateway.service", source)
+        self.assertIn("hermes-webui.service", source)
+        self.assertIn("opencode-web.service", source)
         self.assertIn("sifo-backup.timer", source)
         self.assertIn("sifo-backup.service", source)
+        self.assertIn("opencode-web.service", source)
         self.assertIn("userctl stop --no-block", source)
         self.assertIn("[NOT INSTALLED]", source)
         self.assertIn("[VERIFIED STOPPED]", source)
