@@ -551,3 +551,6 @@ kbd{border-color:#3b4c64;background:#1b293a;color:#d0dff0}
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
+
+#deterministic-command, #deterministic-spec { width:100%; box-sizing:border-box; padding:9px 10px; color:var(--text); background:#111827; border:1px solid var(--line); border-radius:7px; font:11px/1.5 ui-monospace,monospace; resize:vertical; }
+#deterministic-spec { min-height:110px; }
