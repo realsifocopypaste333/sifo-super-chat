@@ -429,6 +429,12 @@ TASKS = {
         "command": [sys.executable, "-m", "compileall", "-q", "brain_app"],
         "timeout": 90,
     },
+    "javascript-compile": {
+        "label": "Check Code Studio JavaScript syntax",
+        "command": ["node", "--check", "brain_app/static/brain_app/code_studio.js"],
+        "timeout": 45,
+        "requires": "node",
+    },
     "frontend-build": {
         "label": "Frontend production build",
         "command": ["npm", "run", "build", "--prefix", "frontend"],
@@ -607,6 +613,56 @@ def run_task(task_id: str, session_id: str = ""):
     }
     result["orchestration_sync_pending"] = _record_verification(session_id, task["label"], result)
     return result
+
+
+
+def run_local_workflow(session_id: str) -> dict:
+    """Run the deterministic local coding pipeline; never call an AI provider."""
+    if not isinstance(session_id, str) or not session_id.strip():
+        raise CodeStudioError("Coding session tidak valid.")
+    if not work_session_status(session_id).get("active"):
+        raise CodeStudioError("Coding session tidak aktif.")
+
+    sequence = [
+        "local-static-analysis",
+        "local-safe-autofix",
+        "local-static-analysis",
+        "django-check",
+        "python-compile",
+        "javascript-compile",
+        "code-studio-tests",
+        "django-tests",
+        "git-diff-check",
+    ]
+    results = []
+    for task_id in sequence:
+        task = TASKS[task_id]
+        if task.get("requires") and not shutil.which(task["requires"]):
+            results.append({
+                "task": task_id, "label": task["label"], "status": "skipped",
+                "returncode": None, "output": f"Required program not installed: {task['requires']}",
+            })
+            continue
+        result = run_task(task_id, session_id)
+        results.append(result)
+        if result.get("status") != "passed":
+            break
+
+    passed = sum(item.get("status") == "passed" for item in results)
+    failed = next((item for item in results if item.get("status") == "failed"
+                   or item.get("status") == "timeout"), None)
+    skipped = sum(item.get("status") == "skipped" for item in results)
+    return {
+        "workflow": "local-first",
+        "status": "failed" if failed else "passed",
+        "session_id": session_id,
+        "ai_calls": 0,
+        "passed": passed,
+        "failed": failed,
+        "skipped": skipped,
+        "results": results,
+        "note": "AI tidak dipanggil. Auto-fix hanya menghapus trailing whitespace dan menambahkan final newline; tidak mengubah logika program.",
+    }
 
 
 def search_source(query: str, file_glob: str = ""):
