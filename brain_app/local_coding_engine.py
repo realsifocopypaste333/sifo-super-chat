@@ -10,7 +10,13 @@ import ast
 import json
 import os
 import sys
-import tomllib
+try:
+    import tomllib
+except ImportError:  # Python 3.10 and older
+    try:
+        import tomli as tomllib
+    except ImportError:
+        tomllib = None
 from pathlib import Path
 
 from django.conf import settings
@@ -102,7 +108,13 @@ def analyze_workspace(root: Path | None = None) -> dict:
             elif suffix == ".json":
                 json.loads(source)
             elif suffix == ".toml":
-                tomllib.loads(source)
+                if tomllib is None:
+                    add(
+                        path, 1, "warning", "toml-parser-unavailable",
+                        "Validasi TOML dilewati: gunakan Python 3.11+ atau pasang paket tomli.",
+                    )
+                else:
+                    tomllib.loads(source)
             elif suffix == ".xml":
                 import xml.etree.ElementTree as ET
                 ET.fromstring(source)
