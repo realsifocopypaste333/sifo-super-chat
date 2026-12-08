@@ -93,12 +93,12 @@ class CodeStudioToolsTests(SimpleTestCase):
         self.assertEqual(run_task.call_args_list[0].args, ("local-static-analysis", "session-id"))
 
     @patch.object(code_studio, "work_session_status", return_value={"active": True})
-    @patch.object(code_studio.shutil, "which", return_value="/usr/bin/node")
+    @patch.object(code_studio.shutil, "which", side_effect=lambda name: "/usr/bin/node" if name == "node" else None)
     @patch.object(code_studio, "run_task")
     def test_local_workflow_stops_after_first_failed_check(self, run_task, which, session_status):
         run_task.side_effect = [
             {"task": "local-static-analysis", "label": "analysis", "status": "passed", "returncode": 0},
-            {"task": "local-safe-autofix", "label": "autofix", "status": "failed", "returncode": 1},
+            {"task": "django-check", "label": "Django check", "status": "failed", "returncode": 1},
         ]
         result = code_studio.run_local_workflow("session-id")
         self.assertEqual(result["status"], "failed")
