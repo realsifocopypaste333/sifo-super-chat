@@ -50,6 +50,11 @@ def validate_spec(spec):
   if not isinstance(rule,dict) or rule.get("rule") not in {"required","min","max","unique"}: raise SpecificationError("Aturan validasi tidak dikenal.")
   en=_ident(rule.get("entity"),"Entity aturan"); fn=_ident(rule.get("field"),"Field aturan")
   if en not in index or fn not in index[en]: raise SpecificationError(f"Field aturan tidak ditemukan: {en}.{fn}.")
+  if rule["rule"] in {"min","max"}:
+   value=rule.get("value")
+   if not isinstance(value,(int,float)) or isinstance(value,bool): raise SpecificationError("Aturan min/max membutuhkan value numerik.")
+   field_type=next(field["type"] for entity in clean.get("entities",[]) if entity["name"]==en for field in entity["fields"] if field["name"]==fn)
+   if field_type not in {"integer","decimal"}: raise SpecificationError("Aturan min/max hanya untuk field angka.")
  gen=clean.setdefault("generation",{})
  if not isinstance(gen,dict): raise SpecificationError("generation harus object.")
  retries=gen.get("max_retries",1)
