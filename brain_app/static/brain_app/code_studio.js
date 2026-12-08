@@ -332,6 +332,19 @@
     } catch (error) { log(error.message, "error"); toast(error.message, true); }
     finally { button.disabled = false; button.textContent = "Run task"; }
   };
+  const createFile = async () => {
+    const path = prompt("New source file path relative to the repository root (existing folders only):", "brain_app/new_module.py");
+    if (path === null) return;
+    if (!path.trim()) { toast("File path is required.", true); return; }
+    try {
+      await startSession();
+      const result = await post("/api/code/file/create/", { path: path.trim(), content: "", session_id: state.sessionId });
+      await refreshWorkspace();
+      await openFile(result.path);
+      toast("Created " + result.path + " · tracked in Working SQLite");
+      log("Created source file " + result.path);
+    } catch (error) { toast(error.message, true); log("Create file failed: " + error.message, "error"); }
+  };
   const runSourceSearch = async () => {
     const query = $("source-search").value.trim();
     if (!query) { toast("Enter a source search query.", true); return; }
@@ -554,6 +567,7 @@
   $("start-session").addEventListener("click", () => startSession().catch(e => toast(e.message, true)));
   $("finish-session").addEventListener("click", () => finishSession().catch(e => toast(e.message, true)));
   $("refresh-workspace").addEventListener("click", () => refreshWorkspace().catch(e => toast(e.message, true)));
+  $("new-file").addEventListener("click", createFile);
   $("run-team").addEventListener("click", runTeam);
   $("stop-team").addEventListener("click", stopTeam);
   $("pause-team").addEventListener("click", pauseTeam);
