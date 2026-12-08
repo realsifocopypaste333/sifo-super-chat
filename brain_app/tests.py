@@ -78,6 +78,12 @@ class TtsKaraokeEngineTests(SimpleTestCase):
         ])
         for segment, start, end in chunks:
             self.assertEqual(text[start:end], segment)
+        long_sentence = " ".join(f"kata{index}" for index in range(30))
+        self.assertEqual(len(media_engine._pecah_segment_dengan_offset(long_sentence)), 1)
+        paragraphs = media_engine._pecah_segment_dengan_offset("Baris pertama tanpa titik\nBaris kedua tanpa titik")
+        self.assertEqual([item[0] for item in paragraphs], [
+            "Baris pertama tanpa titik", "Baris kedua tanpa titik"
+        ])
 
     def test_karaoke_inserts_exact_half_second_silence_between_sentences(self):
         audio = self._wav_bytes()
