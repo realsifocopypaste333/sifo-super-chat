@@ -75,14 +75,21 @@ case "${1:-}" in
     stop_all_services
     exit $?
     ;;
+  restart-all|--restart-all)
+    if [ -x "$SCRIPT_DIR/sifo-ctl.sh" ]; then
+      exec bash "$SCRIPT_DIR/sifo-ctl.sh" restart-all
+    fi
+    printf '[ERROR] sifo-ctl.sh tidak ditemukan; restart-all tidak dapat dijalankan dengan aman.\\n' >&2
+    exit 69
+    ;;
   ""|start|--start)
     ;;
   help|--help|-h)
-    printf 'Usage: sifo-control-center [start|stop-all]\\n'
+    printf 'Usage: sifo-control-center [start|stop-all|restart-all]\\n'
     exit 0
     ;;
   *)
-    printf 'Unknown action: %s\\nUsage: sifo-control-center [start|stop-all]\\n' "$1" >&2
+    printf 'Unknown action: %s\\nUsage: sifo-control-center [start|stop-all|restart-all]\\n' "$1" >&2
     exit 64
     ;;
 esac
