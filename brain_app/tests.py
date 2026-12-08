@@ -81,7 +81,7 @@ class TtsKaraokeEngineTests(SimpleTestCase):
 
     def test_karaoke_inserts_exact_half_second_silence_between_sentences(self):
         audio = self._wav_bytes()
-        with patch("brain_app.media._muat_voice", return_value=object()), \\
+        with patch("brain_app.media._muat_voice", return_value=object()), \
              patch("brain_app.media._sintesis_piper", return_value=audio):
             wav, timeline = media_engine.karaoke_wav(
                 "Halo dunia. Apa kabar?", bahasa="id"
@@ -97,7 +97,7 @@ class TtsKaraokeEngineTests(SimpleTestCase):
             frames = result.readframes(result.getnframes())
         silence_start = 220 * 2
         silence_end = silence_start + 11025 * 2
-        self.assertEqual(frames[silence_start:silence_end], b"\\x00" * (11025 * 2))
+        self.assertEqual(frames[silence_start:silence_end], b"\x00" * (11025 * 2))
 
     def test_karaoke_keeps_piper_as_default_engine(self):
         audio = self._wav_bytes()
