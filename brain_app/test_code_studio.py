@@ -170,13 +170,13 @@ class CodeStudioPatchTests(SimpleTestCase):
 
     def test_new_file_patch_allows_only_non_executable_source_file(self):
         new_patch = (
-            "diff --git a/new_module.py b/new_module.py\\n"
-            "new file mode 100644\\n"
-            "index 0000000..1234567\\n"
-            "--- /dev/null\\n"
-            "+++ b/new_module.py\\n"
-            "@@ -0,0 +1 @@\\n"
-            "+print('created')\\n"
+            "diff --git a/new_module.py b/new_module.py\n"
+            "new file mode 100644\n"
+            "index 0000000..1234567\n"
+            "--- /dev/null\n"
+            "+++ b/new_module.py\n"
+            "@@ -0,0 +1 @@\n"
+            "+print('created')\n"
         )
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
