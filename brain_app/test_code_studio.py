@@ -73,23 +73,24 @@ class CodeStudioToolsTests(SimpleTestCase):
         self.assertTrue(all(item["timeout"] <= 180 for item in catalog))
 
     @patch.object(code_studio, "work_session_status", return_value={"active": True})
-    @patch.object(code_studio.shutil, "which", return_value="/usr/bin/node")
+    @patch.object(code_studio.shutil, "which", side_effect=lambda name: "/usr/bin/node" if name == "node" else None)
     @patch.object(code_studio, "run_task")
     def test_local_workflow_runs_fixed_tasks_without_ai(self, run_task, which, session_status):
         run_task.side_effect = [
             {"task": task_id, "label": task_id, "status": "passed", "returncode": 0}
             for task_id in (
-                "local-safe-autofix", "local-static-analysis", "django-check",
-                "python-compile", "javascript-compile", "code-studio-tests",
-                "django-tests", "git-diff-check",
+                "local-static-analysis", "django-check", "python-compile",
+                "javascript-compile", "code-studio-tests", "django-tests",
+                "git-diff-check",
             )
         ]
         result = code_studio.run_local_workflow("session-id")
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["ai_calls"], 0)
-        self.assertEqual(result["passed"], 8)
-        self.assertEqual(run_task.call_count, 8)
-        self.assertEqual(run_task.call_args_list[0].args, ("local-safe-autofix", "session-id"))
+        self.assertEqual(result["passed"], 7)
+        self.assertEqual(result["skipped"], 5)
+        self.assertEqual(run_task.call_count, 7)
+        self.assertEqual(run_task.call_args_list[0].args, ("local-static-analysis", "session-id"))
 
     @patch.object(code_studio, "work_session_status", return_value={"active": True})
     @patch.object(code_studio.shutil, "which", return_value="/usr/bin/node")
