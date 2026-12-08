@@ -380,3 +380,45 @@ class OpenCodeSkillIntegrationTests(SimpleTestCase):
             for item in second_messages
         ))
 
+    def test_regular_chat_registers_native_workspace_and_lsp_tools(self):
+        schema_names = {
+            item["function"]["name"]
+            for item in services.TOOLS
+            if item.get("type") == "function"
+        }
+        self.assertTrue({
+            "workspace_list_files",
+            "workspace_search",
+            "workspace_read",
+            "lsp_status",
+            "lsp_diagnostics",
+            "lsp_query",
+        }.issubset(schema_names))
+
+    def test_collaborator_coding_tools_include_lsp_workspace_and_skills(self):
+        schema_names = {
+            item["function"]["name"]
+            for item in debat._collaborator_tools("Fix a Python traceback and add regression tests")
+        }
+        self.assertTrue({
+            "workspace_list_files",
+            "workspace_search",
+            "workspace_read",
+            "lsp_status",
+            "lsp_diagnostics",
+            "lsp_query",
+            "list_opencode_skills",
+            "load_opencode_skill",
+            "list_opencode_skill_resources",
+            "read_opencode_skill_resource",
+        }.issubset(schema_names))
+        self.assertNotIn("cari_di_internet", schema_names)
+        self.assertNotIn("baca_halaman_web", schema_names)
+
+    def test_collaborator_research_tools_are_enabled_only_for_research_topics(self):
+        schema_names = {
+            item["function"]["name"]
+            for item in debat._collaborator_tools("Research the latest official documentation")
+        }
+        self.assertIn("cari_di_internet", schema_names)
+        self.assertIn("baca_halaman_web", schema_names)
