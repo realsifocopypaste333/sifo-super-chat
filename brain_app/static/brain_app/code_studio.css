@@ -558,3 +558,47 @@ kbd{border-color:#3b4c64;background:#1b293a;color:#d0dff0}
 .deterministic-wizard { display:grid; gap:7px; padding:8px; border:1px solid var(--line); border-radius:7px; background:#131a27; }
 .wizard-question { color:var(--text); font-size:11px; line-height:1.5; }
 #deterministic-wizard-answer { width:100%; box-sizing:border-box; margin:0; }
+
+/* Keep every Code Studio panel reachable on short viewports.
+   The workspace owns page-level scrolling; tall side panels get their own
+   scroll area instead of clipping their lower controls. */
+.studio{
+  height:100dvh;
+  min-height:0;
+  overflow:hidden;
+}
+.studio-body{
+  min-height:0;
+  overflow-x:auto;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+.studio-body>.ai-panel{
+  min-height:0;
+  max-height:none;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-width:thin;
+  scrollbar-color:#7187a5 #101722;
+}
+.studio-body>.ai-panel::-webkit-scrollbar{width:12px}
+.studio-body>.ai-panel::-webkit-scrollbar-track{background:#101722}
+.studio-body>.ai-panel::-webkit-scrollbar-thumb{
+  background:#7187a5;border:3px solid #101722;border-radius:10px
+}
+.studio-body>.editor-column{
+  min-height:0;
+}
+.studio-body>.editor-column>.bottom-panel{
+  flex:0 0 286px;
+  min-height:180px;
+}
+@media(max-width:900px){
+  .studio-body>.ai-panel{
+    min-height:220px;
+    max-height:none;
+    overflow-y:auto;
+  }
+}
