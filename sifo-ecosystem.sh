@@ -331,71 +331,64 @@ start_unit_if_present() {
   fi
 }
 
+# Start scope is persisted by install.sh / manual component choices.
+# "all" means INSTALL ALL and INSTALL SKIP; manual contains explicit selections.
+start_component_selected() {
+  local wanted="$1" profile="$USER_HOME/.config/sifo/start-components"
+  [[ -r "$profile" ]] || return 1
+  grep -qx 'all' "$profile" && return 0
+  grep -qxF "$wanted" "$profile"
+}
+record_start_component() {
+  local component="$1" profile="$USER_HOME/.config/sifo/start-components"
+  mkdir -p "$(dirname "$profile")"
+  [[ -f "$profile" ]] || : > "$profile"
+  [[ "$(cat "$profile")" == all ]] && return 0
+  grep -qxF "$component" "$profile" || printf '%s\\n' "$component" >> "$profile"
+}
+
 cmd_start() {
   local failures=0
-  # Dependency order: Ollama -> LiteLLM -> Hermes Gateway/native Webapp ->
-  # modified Hermes WebUI -> LAN bridge (only after its target is healthy) ->
-  # OpenCode Web. Every installed companion is part of the same Start All path.
+  # SIFO core dependencies are always started in every installation profile.
   if has_sys_unit ollama.service; then
     systemctl_root start ollama.service || { say "ERROR: Ollama gagal start."; failures=1; }
-  elif port_open 11434; then
-    say "OK: Ollama sudah berjalan pada port 11434."
-  else
-    say "SKIP: Ollama belum terpasang."
-  fi
-
-  if has_user_unit litellm.service && user_systemctl is-active --quiet litellm.service 2>/dev/null; then
-    say "KEEP: LiteLLM user service sudah aktif."
-  elif has_sys_unit litellm.service && systemctl_root is-active --quiet litellm.service 2>/dev/null; then
-    say "KEEP: LiteLLM system service sudah aktif."
-  elif has_user_unit litellm.service; then
+  elif port_open 11434; then say "OK: Ollama sudah berjalan pada port 11434."
+  else say "SKIP: Ollama belum terpasang."; fi
+  if has_user_unit litellm.service; then
     user_systemctl start litellm.service || { say "ERROR: LiteLLM user service gagal start."; failures=1; }
   elif has_sys_unit litellm.service; then
     systemctl_root start litellm.service || { say "ERROR: LiteLLM system service gagal start."; failures=1; }
   elif has_sys_unit sifo-litellm.service; then
-    systemctl_root start sifo-litellm.service || { say "ERROR: SIFO LiteLLM system service gagal start."; failures=1; }
-  elif port_open 4000; then
-    say "OK: LiteLLM sudah merespons pada port 4000."
-  else
-    say "SKIP: LiteLLM belum terpasang."
-  fi
+    systemctl_root start sifo-litellm.service || { say "ERROR: SIFO LiteLLM gagal start."; failures=1; }
+  elif port_open 4000; then say "OK: LiteLLM sudah berjalan."
+  else say "SKIP: LiteLLM belum terpasang."; fi
 
   if core_profile_active; then
-    say "Profil SIFO-only aktif: hanya Ollama, LiteLLM, dan SIFO Super Chat yang dikelola."
+    say "Profil SIFO-only: tidak ada Hermes/OpenCode/Bridge yang dijalankan."
     return "$failures"
   fi
 
-  # Hermes Gateway also hosts the built-in Hermes Webapp on 127.0.0.1:8000.
-  if has_user_unit hermes-gateway.service; then
-    user_systemctl start hermes-gateway.service || { say "ERROR: Hermes Gateway user service gagal start."; failures=1; }
-  elif has_sys_unit hermes-gateway.service; then
-    systemctl_root start hermes-gateway.service || { say "ERROR: Hermes Gateway system service gagal start."; failures=1; }
-  elif user_has_command hermes; then
-    run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway start' || {
-      say "ERROR: Hermes Gateway gagal start melalui CLI."; failures=1;
-    }
-  else
-    say "SKIP: Hermes Agent/Gateway belum terpasang."
-  fi
-  # Ensure the native Hermes Webapp is enabled on loopback and served by the
-  # Gateway. This does not open a browser or expose the private session token.
-  if user_has_command hermes; then
-    native_webui_prepare_local || { say "ERROR: Hermes native Webapp belum siap."; failures=1; }
-  fi
+  # Gateway is a dependency of either selected Hermes WebUI.
+  if start_component_selected gateway || start_component_selected webui; then
+    if has_user_unit hermes-gateway.service; then
+      user_systemctl start hermes-gateway.service || { say "ERROR: Hermes Gateway user service gagal start."; failures=1; }
+    elif has_sys_unit hermes-gateway.service; then
+      systemctl_root start hermes-gateway.service || { say "ERROR: Hermes Gateway system service gagal start."; failures=1; }
+    elif user_has_command hermes; then
+      run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway start' || { say "ERROR: Hermes Gateway gagal start."; failures=1; }
+    else say "SKIP: Hermes Gateway belum terpasang."; fi
+    if user_has_command hermes; then native_webui_prepare_local || { say "ERROR: Hermes native Webapp belum siap."; failures=1; }; fi
+  else say "SKIP: Hermes Gateway/native Webapp tidak dipilih pada profil manual."; fi
 
-  # Start the modified WebUI using its existing unit or its own ctl.sh.
-  # cmd_webui_restart starts the recognized LAN bridge only after /health is OK.
-  if has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || webui_dir >/dev/null 2>&1; then
-    cmd_webui_restart || { say "ERROR: modified Hermes WebUI belum sehat; LAN Bridge tetap tidak dinyalakan."; failures=1; }
-  else
-    say "SKIP: modified Hermes WebUI belum terpasang."
-  fi
+  if start_component_selected webui; then
+    if has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || webui_dir >/dev/null 2>&1; then
+      cmd_webui_restart || { say "ERROR: modified Hermes WebUI belum sehat; LAN Bridge tidak dinyalakan."; failures=1; }
+    else say "SKIP: modified Hermes WebUI belum terpasang."; fi
+  else say "SKIP: modified Hermes WebUI tidak dipilih pada profil manual."; fi
 
-  # OpenCode Web is represented by a dedicated user systemd unit, not a loose
-  # background PID. Its CLI/data and built-in password authentication remain intact.
-  start_opencode_web || failures=1
-
-  say "START ALL selesai: seluruh komponen terpasang sudah diproses dalam satu urutan."
+  if start_component_selected opencode; then start_opencode_web || failures=1
+  else say "SKIP: OpenCode Web tidak dipilih pada profil manual."; fi
+  say "START selesai: hanya komponen terpilih dan dependensinya yang diproses."
   return "$failures"
 }
 cmd_stop() {
@@ -683,6 +676,7 @@ offer_install() {
     case "$answer" in
       1)
         if manage_existing "$component"; then
+          record_start_component "$component"
           if [[ "$component" == "webui" ]]; then SIFO_MANUAL_WEBUI_SELECTED=1; fi
         else
           say "ERROR: instalasi ulang $component gagal; komponen berikutnya tetap bisa dipilih."
@@ -700,6 +694,7 @@ offer_install() {
   if ! read -r answer; then answer="2"; fi
   if [[ "$answer" == "1" ]]; then
     if install_one "$component"; then
+      record_start_component "$component"
       if [[ "$component" == "webui" ]]; then SIFO_MANUAL_WEBUI_SELECTED=1; fi
     else
       say "ERROR: instalasi $component gagal atau dependensinya belum tersedia; komponen berikutnya tetap bisa dipilih."
@@ -717,6 +712,8 @@ cmd_auto() {
   fi
   say "=== DETEKSI SIFO ECOSYSTEM ==="
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
+    mkdir -p "$USER_HOME/.config/sifo"
+    printf '%s\\n' all > "$USER_HOME/.config/sifo/start-components"
     if [[ "${SIFO_AUTO_REINSTALL_EXISTING:-0}" == "1" ]]; then say "MODE INSTALL ULANG SEMUA: komponen existing diperbarui/dipasang ulang; konfigurasi dan data pengguna dipertahankan."; else say "MODE INSTALL ALL: komponen existing dipertahankan; semua komponen yang belum ada dipasang."; fi
   else
     say "MODE MANUAL: setiap komponen ditampilkan satu per satu. Untuk yang sudah ada, kamu bisa mempertahankan, memperbaiki/memperbarui/menjalankannya, atau melewati."
@@ -746,8 +743,9 @@ cmd_auto() {
       fi
     done
   else
-    # Manual mode was explicitly selected in install.sh. Do not ask a second
-    # redundant YES/NO question; offer each optional component individually.
+    # Manual mode starts only components explicitly selected below.
+    mkdir -p "$USER_HOME/.config/sifo"
+    : > "$USER_HOME/.config/sifo/start-components"
     SIFO_MANUAL_WEBUI_SELECTED=0
     for component in agent webui gateway opencode; do
       offer_install "$component"
