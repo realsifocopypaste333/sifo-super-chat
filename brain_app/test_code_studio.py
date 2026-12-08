@@ -230,10 +230,11 @@ class CodeStudioPatchTests(SimpleTestCase):
     @patch.object(code_studio, "work_session_status", return_value={"active": True})
     @patch.object(code_studio, "record_file_change", side_effect=[None, RuntimeError("snapshot quota")])
     @patch.object(code_studio, "sync_outboxes")
+    @patch.object(code_studio, "read_file", return_value={"path": "sample.py"})
     @patch.object(code_studio, "_run_git_apply")
     @patch.object(code_studio.workspace_native, "_resolve_file")
     def test_apply_patch_rolls_back_when_post_snapshot_fails(
-        self, resolve, run_apply, sync, record, session_status
+        self, resolve, run_apply, read_file, sync, record, session_status
     ):
         from types import SimpleNamespace
         resolve.return_value = (code_studio.ROOT / "sample.py", "sample.py")
