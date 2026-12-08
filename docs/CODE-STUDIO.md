@@ -11,14 +11,14 @@ Code Studio is a dedicated, VSCodium-inspired local coding workspace available f
 - A live LSP availability indicator and per-file diagnostics. Diagnostics are recorded as verification events when a coding session is active.
 - A Run LSP diagnostics action backed by the existing native LSP bridge. SIFO detects installed language-server executables; it does not install them automatically.
 - A selectable team of 2–8 configured AI models. The team runs sequentially through the existing AI Collaborator engine, so role assignment, OpenCode Skills, LSP tools, provider configuration, transcript storage and collaborator memory remain shared.
-- A reviewed AI patch workflow: agents are prompted to provide single-file unified diffs. Code Studio validates path safety and `git apply --check`, then applies only after an explicit confirmation. Deletions, multiple files, binary patches, renames, mode changes, secrets, protected folders and symlinks are rejected. Pre/post snapshots are recorded; if post-snapshot recording fails, the patch is reversed when possible.
+- A reviewed AI patch workflow: agents are prompted to provide single-file unified diffs, and the latest diff can be imported directly from the agent feed. Code Studio validates path safety and `git apply --check`, then applies only after an explicit confirmation. Safe source-file creation is supported by both Explorer and new-file patches. Deletions, multiple files, binary patches, renames, mode changes, secrets, protected folders and symlinks are rejected. Pre/post snapshots are recorded; if post-snapshot recording fails, the patch is reversed when possible.
 - A coding session linked to the existing three-store Git/SQLite orchestrator. Starting a session retrieves related coding history; explicit file saves record pre-edit and post-edit snapshots in the Working store; finishing a session performs the existing bounded Git workspace capture.
 - An explicit “Save as coding note” action that writes to the Coding Notes SQLite store and its Git repository. Outbox synchronization updates the primary orchestration ledger.
 
 ## File safety
 
-- Only existing UTF-8 source/text files are editable in the browser editor.
-- Files are limited to 512 KiB. Secret files, databases, vaults, dependencies, build output and symlink paths remain excluded by the existing workspace policy.
+- Only UTF-8 source/text files are editable in the browser editor. New files can be created only inside existing safe repository directories; file deletion and directory creation are not exposed.
+- Files are limited to 512,000 bytes. Secret files, databases, vaults, dependencies, build output and symlink paths remain excluded by the existing workspace policy.
 - Save uses the SHA-256 observed when the file was opened. If the on-disk file changes meanwhile, save is rejected rather than overwriting concurrent work.
 - Saving and patch application are user actions. AI agents do not silently write files. An approved unified diff is applied by a fixed `git apply` invocation after validation; arbitrary shell commands are never accepted.
 - Changes are recorded in the Working SQLite store before and after the explicit save. The existing finish-session capture scans the repository Git working tree, so pre-existing dirty Git files may also be included in the session capture.
