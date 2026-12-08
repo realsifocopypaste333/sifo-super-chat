@@ -5,7 +5,7 @@ Code Studio is a dedicated, VSCodium-inspired local coding workspace available f
 ## Included
 
 - Hierarchical, collapsible Source Explorer, create-file action, filename filtering, and bounded full-source text search with clickable results.
-- Multiple open editor tabs with close protection, line numbers, offline lightweight syntax coloring, dirty-state tracking, Ctrl+S, Tab/Shift+Tab indentation, Enter auto-indent, find/replace, go-to-line, and word-wrap controls.
+- Multiple open editor tabs with close protection and a Monaco Editor-powered editing surface: language-aware syntax, minimap, folding, bracket-pair colorization, sticky scroll, inline suggestions, parameter hints, smooth cursor, word wrapping, dirty-state tracking, Ctrl+S, find/replace, go-to-line, and fallback to the built-in editor if the Monaco CDN is unavailable.
 - Git status and active-file diff, plus Output/Problems panels. Diff capture is bounded to 24,000 characters, uses no shell, and disables external textconv helpers.
 - A bounded project task runner for Django system checks and full Django tests, focused Code Studio tests, Python compilation, frontend production build, and Git whitespace checks. Commands are fixed by SIFO, run without a shell, require an active coding session, have per-task timeouts, bounded output capture, and terminate remaining child processes on timeout. Results are written to the active Working SQLite session as verification events.
 - A live LSP availability indicator and per-file diagnostics. Diagnostics are recorded as verification events when a coding session is active.
@@ -25,6 +25,6 @@ Code Studio is a dedicated, VSCodium-inspired local coding workspace available f
 
 ## Scope
 
-This is a lightweight browser IDE inspired by VSCodium, not a full VSCodium distribution. It does not currently provide the VS Code extension marketplace, debugger, arbitrary integrated shell, or full Monaco/CodeMirror editing engine. The editor remains a lightweight native text editor with syntax-color overlay rather than a complete VS Code language client. The existing SIFO System Terminal remains a separate navigation module. The editor's syntax coloring is local and intentionally lightweight.
+This is a VSCodium-inspired browser IDE, not a full VSCodium distribution. Monaco is loaded from the pinned Monaco Editor 0.52.2 CDN build, with the native editor retained as a fallback when the CDN is unavailable. Monaco provides the editing surface and built-in language features; the existing SIFO LSP bridge remains responsible for project-specific diagnostics. The VS Code extension marketplace and full VS Code extension-host compatibility are not provided. The existing SIFO System Terminal remains a separate navigation module; arbitrary shell execution is not exposed through the AI patch workflow.
 
 Open **Code Studio** from the main SIFO navigation. Start a coding session before saving source changes.
