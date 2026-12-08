@@ -1028,6 +1028,7 @@ python manage.py sifo_git_orchestrator init
 python manage.py sifo_git_orchestrator check
 python manage.py sifo_git_orchestrator status
 python manage.py sifo_git_orchestrator sync
+python manage.py sifo_git_orchestrator snapshot-primary
 ```
 
 - `main.sqlite3`: primary idempotent event ledger and latest entity pointers.
