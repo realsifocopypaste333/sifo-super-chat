@@ -280,8 +280,14 @@ cmd_status() {
   say "=== SIFO ECOSYSTEM STATUS ==="
   status_one "SIFO Super Chat Web UI" system sifo-super-chat.service 7779
   status_one "Ollama (Vulkan existing)" system ollama.service 11434
-  if has_user_unit litellm.service; then
+  if has_user_unit litellm.service && user_systemctl is-active --quiet litellm.service 2>/dev/null; then
     status_one "LiteLLM existing" user litellm.service 4000
+  elif has_sys_unit litellm.service && systemctl_root is-active --quiet litellm.service 2>/dev/null; then
+    status_one "LiteLLM existing" system litellm.service 4000
+  elif has_user_unit litellm.service; then
+    status_one "LiteLLM existing" user litellm.service 4000
+  elif has_sys_unit litellm.service; then
+    status_one "LiteLLM existing" system litellm.service 4000
   else
     status_one "LiteLLM SIFO unit" system sifo-litellm.service 4000
   fi
@@ -338,10 +344,16 @@ cmd_start() {
     say "SKIP: Ollama belum terpasang."
   fi
 
-  if has_user_unit litellm.service; then
+  if has_user_unit litellm.service && user_systemctl is-active --quiet litellm.service 2>/dev/null; then
+    say "KEEP: LiteLLM user service sudah aktif."
+  elif has_sys_unit litellm.service && systemctl_root is-active --quiet litellm.service 2>/dev/null; then
+    say "KEEP: LiteLLM system service sudah aktif."
+  elif has_user_unit litellm.service; then
     user_systemctl start litellm.service || { say "ERROR: LiteLLM user service gagal start."; failures=1; }
+  elif has_sys_unit litellm.service; then
+    systemctl_root start litellm.service || { say "ERROR: LiteLLM system service gagal start."; failures=1; }
   elif has_sys_unit sifo-litellm.service; then
-    systemctl_root start sifo-litellm.service || { say "ERROR: LiteLLM system service gagal start."; failures=1; }
+    systemctl_root start sifo-litellm.service || { say "ERROR: SIFO LiteLLM system service gagal start."; failures=1; }
   elif port_open 4000; then
     say "OK: LiteLLM sudah merespons pada port 4000."
   else
