@@ -29,8 +29,8 @@ class InterpreterTests(TestCase):
 class PlanTests(TestCase):
     def test_python_c_rust_scaffolds(self):
         self.assertEqual(len(engine.make_plan("buat proyek python demo")["operations"]), 4)
-        self.assertIn("CMakeLists.txt", [x["path"] for x in engine.make_plan("buat proyek c demo")["operations"]])
-        self.assertIn("Cargo.toml", [x["path"] for x in engine.make_plan("buat proyek rust demo")["operations"]])
+        self.assertIn("demo/CMakeLists.txt", [x["path"] for x in engine.make_plan("buat proyek c demo")["operations"]])
+        self.assertIn("demo/Cargo.toml", [x["path"] for x in engine.make_plan("buat proyek rust demo")["operations"]])
 
     def test_confirmation_required(self):
         plan = engine.make_plan("buat proyek python demo")
@@ -55,19 +55,19 @@ class ExecutionTests(TestCase):
                  patch.object(engine, "sync_outboxes"):
                 result = engine.execute_plan(engine.make_plan("buat proyek python demo"), "s", True)
             self.assertEqual(len(result["written"]), 4)
-            self.assertTrue((Path(temp) / "tests/test_main.py").exists())
+            self.assertTrue((Path(temp) / "demo/tests/test_main.py").exists())
             self.assertEqual(record.call_count, 4)
 
     def test_never_overwrites_existing_files(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "main.py").write_text("safe = True\n", encoding="utf-8")
+            (root / "demo").mkdir()\n            (root / "demo/main.py").write_text("safe = True\n", encoding="utf-8")
             with patch.object(engine, "_root", return_value=root), \
                  patch.object(engine, "work_session_status", return_value={"active": True}), \
                  patch.object(engine, "record_file_change"):
                 with self.assertRaises(engine.EngineError):
                     engine.execute_plan(engine.make_plan("buat proyek python demo"), "s", True)
-            self.assertEqual((root / "main.py").read_text(), "safe = True\n")
+            self.assertEqual((root / "demo/main.py").read_text(), "safe = True\n")
 
     def test_python_function_is_ast_validated_and_snapshotted(self):
         with TemporaryDirectory() as temp:
