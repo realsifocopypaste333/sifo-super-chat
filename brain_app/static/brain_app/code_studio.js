@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [], tasks: [], collapsedFolders: new Set() };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -297,7 +297,7 @@
         "Active file: " + (state.current?.path || "not selected"),
         "User mission: " + goal,
         "Work sequentially as independent specialists. Inspect current source using the shared workspace tools and OpenCode Skills. Use LSP status/diagnostics and relevant tests where available.",
-        "Do not claim to have edited files. The workspace tools are read-only; return concrete, reviewable patches or exact replacement snippets. Explain risks and verification steps. The user applies and saves changes explicitly in the editor.",
+        "Do not claim to have edited files. The workspace tools are read-only. When proposing concrete edits, prefer one complete single-file unified diff (diff --git / --- / +++) that can be reviewed in Code Studio; never combine multiple files into one patch. Explain risks and verification steps. The user must validate and explicitly approve the patch before application.",
         "Use relevant SIFO coding memory as reference, but verify it against current files."
       ].join("\n\n");
       const result = await post("/api/debat/mulai/", { topik: prompt, peserta: state.selected, ronde: $("coding-rounds").value });
@@ -409,6 +409,53 @@
       $("status-lsp").textContent = "LSP " + count;
       $("status-lsp").title = count ? data.servers_available.map(item => item.id).join(", ") : "No language server executable detected";
     } catch (error) { $("status-lsp").textContent = "LSP ?"; $("status-lsp").title = error.message; }
+  };
+  const validatePatch = async () => {
+    const patch = $("patch-input").value;
+    if (!patch.trim()) { toast("Paste a unified diff first.", true); return; }
+    if (state.openFiles.some(file => file.dirty)) { toast("Save or discard unsaved editor tabs before validating a disk patch.", true); return; }
+    const button = $("validate-patch"); button.disabled = true; button.textContent = "Validating…";
+    $("patch-status").textContent = "Checking path safety and git apply compatibility…";
+    try {
+      const result = await post("/api/code/patch/validate/", { patch });
+      state.validatedPatch = patch; state.patchInfo = result;
+      $("apply-patch").disabled = false;
+      $("patch-status").textContent = "VALID · " + result.operation.toUpperCase() + " · " + result.path + " · Ready for explicit approval.";
+      log("Patch validated for " + result.path);
+    } catch (error) {
+      state.validatedPatch = ""; state.patchInfo = null; $("apply-patch").disabled = true;
+      $("patch-status").textContent = "INVALID · " + error.message;
+      toast(error.message, true);
+    } finally { button.disabled = false; button.textContent = "Validate patch"; }
+  };
+  const applyPatch = async () => {
+    const patch = $("patch-input").value;
+    if (!state.validatedPatch || patch !== state.validatedPatch || !state.patchInfo) {
+      toast("Validate the exact patch again before applying.", true); $("apply-patch").disabled = true; return;
+    }
+    if (state.openFiles.some(file => file.dirty)) { toast("Save or discard unsaved editor tabs before applying a patch.", true); return; }
+    if (!confirm("Apply the validated " + state.patchInfo.operation + " patch to " + state.patchInfo.path + "? A Working SQLite snapshot will be recorded.")) return;
+    const button = $("apply-patch"); button.disabled = true; button.textContent = "Applying…";
+    try {
+      await startSession();
+      const result = await post("/api/code/patch/apply/", { patch, session_id: state.sessionId });
+      state.validatedPatch = ""; state.patchInfo = null;
+      $("patch-input").value = ""; $("patch-status").textContent = "APPLIED · " + result.path + (result.orchestration_sync_pending ? " · primary ledger sync pending" : " · snapshots recorded");
+      await refreshWorkspace();
+      const existing = state.openFiles.find(file => file.path === result.path);
+      if (existing) {
+        Object.assign(existing, result, { dirty: false });
+        if (state.current?.path === result.path) activateTab(result.path);
+        else renderTabs();
+      } else {
+        await openFile(result.path);
+      }
+      log("Reviewed patch applied to " + result.path + " and recorded in Working SQLite.");
+      toast("Patch applied · " + result.path);
+    } catch (error) {
+      $("patch-status").textContent = "APPLY FAILED · " + error.message;
+      toast(error.message, true); log("Patch apply failed: " + error.message, "error");
+    } finally { button.disabled = true; button.textContent = "Apply reviewed patch"; }
   };
   const saveDecision = async () => {
     const body = $("decision-content").textContent.trim();
@@ -597,6 +644,9 @@
   $("run-task").addEventListener("click", runTask);
   $("show-diff").addEventListener("click", showGitDiff);
   $("save-decision").addEventListener("click", saveDecision);
+  $("validate-patch").addEventListener("click", validatePatch);
+  $("apply-patch").addEventListener("click", applyPatch);
+  $("patch-input").addEventListener("input", () => { state.validatedPatch = ""; state.patchInfo = null; $("apply-patch").disabled = true; $("patch-status").textContent = "Patch changed. Validate it again before applying."; });
   $("run-diagnostics").addEventListener("click", runDiagnostics);
   $("toggle-bottom").addEventListener("click", () => $("bottom-content").classList.toggle("hidden"));
   $("collapse-explorer").addEventListener("click", () => $("code-studio").classList.toggle("explorer-collapsed"));
