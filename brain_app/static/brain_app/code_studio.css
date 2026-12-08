@@ -447,10 +447,10 @@ kbd{border-color:#3b4c64;background:#1b293a;color:#d0dff0}
 @media(max-width:1200px) and (min-width:901px){
   .studio-body{grid-template-columns:42px minmax(155px,19vw) minmax(0,1fr) minmax(230px,25vw)}
 }
-@media(max-width:900px){
+@media(max-width:900px) and (min-width:621px){
   .studio-body{
-    overflow-x:hidden;
-    grid-template-columns:34px minmax(145px,22vw) minmax(0,1fr);
+    overflow-x:auto;
+    grid-template-columns:34px 170px minmax(620px,1fr);
     grid-template-rows:minmax(0,1fr) auto;
   }
   .ai-panel{grid-column:1/-1;min-width:0}
