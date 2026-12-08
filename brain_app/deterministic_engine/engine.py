@@ -12,11 +12,14 @@ from pathlib import Path
 
 from django.conf import settings
 from brain_app.git_orchestration import record_file_change, sync_outboxes, work_session_status
+from .specification import LANGUAGE_TYPES, default_spec, validate_spec
+from .rendering import render_specification
+from .adapters import validate_with_retries
 
 PLAN_VERSION = 1
 MAX_COMMAND = 500
 MAX_FILE = 256 * 1024
-LANGUAGES = {"python", "c", "rust"}
+LANGUAGES = set(LANGUAGE_TYPES)
 IDENT = re.compile(r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")
 
 
@@ -45,7 +48,7 @@ def interpret(command):
         raise EngineError(f"Perintah wajib diisi dan maksimal {MAX_COMMAND} karakter.")
     command = command.strip()
     match = re.fullmatch(
-        r"(?:buat|bikin|create)\s+(?:proyek|project)\s+(python|c|rust)\s+(?:bernama|nama|name)?\s*([A-Za-z0-9_-]{1,64})",
+        r"(?:buat|bikin|create)\s+(?:proyek|project)\s+(python|c\\+\\+|c|rust)\s+(?:bernama|nama|name)?\s*([A-Za-z0-9_-]{1,64})",
         command, re.I,
     )
     if match:
@@ -87,13 +90,26 @@ def _files(name, language):
     }
 
 
+def make_spec_plan(spec):
+    clean = validate_spec(spec)
+    rendered = render_specification(clean)
+    name = clean["project"]["name"]
+    language = clean["project"]["language"]
+    operations = [{"type": "create_file", "path": f"{name}/{path}", "content": content}
+                  for path, content in rendered.items()]
+    return {
+        "version": PLAN_VERSION, "intent": "create_project",
+        "name": name, "project": name, "language": language,
+        "spec": clean, "generation": clean.get("generation", {}),
+        "operations": operations, "requires_confirmation": True,
+        "ai_required": False,
+    }
+
+
 def make_plan(command):
     intent = interpret(command)
     if intent["intent"] == "create_project":
-        operations = [{"type": "create_file", "path": f"{intent['name']}/{path}", "content": content}
-                      for path, content in _files(intent["name"], intent["language"]).items()]
-        return {"version": PLAN_VERSION, **intent, "operations": operations,
-                "requires_confirmation": True, "ai_required": False}
+        return make_spec_plan(default_spec(intent["name"], intent["language"]))
     path = _relative(intent["path"])
     if path.suffix.lower() != ".py":
         raise EngineError("Pembuatan fungsi otomatis saat ini hanya mendukung Python (.py).")
@@ -157,46 +173,13 @@ def _validate(plan):
             raise EngineError("Konten file tidak valid atau terlalu besar.")
 
 
-def _validate_generated_project(project_root, language):
-    """Run bounded, fixed-argument syntax/build checks; never invoke a shell."""
-    results = []
-    if language == "python":
-        for source in sorted(project_root.rglob("*.py")):
-            compile(source.read_text(encoding="utf-8"), str(source), "exec")
-            results.append({"tool": "python-compile", "path": source.relative_to(project_root).as_posix(),
-                            "status": "passed"})
-    elif language == "c":
-        compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
-        if not compiler:
-            results.append({"tool": "c-compiler", "status": "skipped", "reason": "cc/gcc/clang not installed"})
-        else:
-            source = project_root / "src" / "main.c"
-            try:
-                run = subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
-                                      "-fsyntax-only", str(source)],
-                                     cwd=str(project_root), capture_output=True, text=True,
-                                     timeout=20, check=False)
-            except subprocess.TimeoutExpired as exc:
-                raise EngineError("Pemeriksaan C melewati batas 20 detik.") from exc
-            if run.returncode:
-                raise EngineError("Pemeriksaan C gagal: " + (run.stderr or run.stdout)[-3000:])
-            results.append({"tool": Path(compiler).name, "status": "passed"})
-    elif language == "rust":
-        cargo = shutil.which("cargo")
-        if not cargo:
-            results.append({"tool": "cargo-check", "status": "skipped", "reason": "cargo not installed"})
-        else:
-            try:
-                run = subprocess.run([cargo, "check", "--offline", "--manifest-path",
-                                      str(project_root / "Cargo.toml")],
-                                     cwd=str(project_root), capture_output=True, text=True,
-                                     timeout=35, check=False)
-            except subprocess.TimeoutExpired as exc:
-                raise EngineError("cargo check melewati batas 35 detik.") from exc
-            if run.returncode:
-                raise EngineError("cargo check gagal: " + (run.stderr or run.stdout)[-3000:])
-            results.append({"tool": "cargo-check", "status": "passed"})
-    return results
+def _validate_generated_project(project_root, language, generation=None):
+    generation = generation or {}
+    return validate_with_retries(
+        project_root, language,
+        max_retries=generation.get("max_retries", 1),
+        safe_auto_fix=generation.get("safe_auto_fix", False),
+    )
 
 
 def execute_plan(plan, session_id, confirmed=False):
@@ -279,7 +262,7 @@ def execute_plan(plan, session_id, confirmed=False):
         raise
 
     try:
-        validation = _validate_generated_project(root / plan["project"], plan["language"]) if plan["intent"] == "create_project" else []
+        validation = _validate_generated_project(root / plan["project"], plan["language"], plan.get("generation")) if plan["intent"] == "create_project" else {"status": "not-run", "attempts": [], "repairs": [], "diagnostics": []}
     except Exception:
         for _, target in reversed(created):
             try:
@@ -293,7 +276,7 @@ def execute_plan(plan, session_id, confirmed=False):
         sync_outboxes()
     except Exception:
         sync_pending = True
-    return {"status": "completed",
+    return {"status": "completed" if validation.get("status") in {"passed", "not-run"} else "validation_failed",
             "written": [op["path"] for op in plan["operations"]],
             "validation": validation,
             "ai_calls": 0, "orchestration_sync_pending": sync_pending,
