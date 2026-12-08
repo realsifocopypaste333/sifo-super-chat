@@ -225,9 +225,10 @@ def sync_outboxes(batch_size: int = 200) -> dict:
                         "INSERT INTO entities(entity_key,entity_type,last_event_id,updated_at) "
                         "VALUES(?,?,?,?) ON CONFLICT(entity_key) DO UPDATE SET "
                         "entity_type=excluded.entity_type,last_event_id=excluded.last_event_id,"
-                        "updated_at=excluded.updated_at",
+                        "updated_at=excluded.updated_at "
+                        "WHERE excluded.updated_at >= entities.updated_at",
                         (f"{source}:{row['entity_id']}", row["event_type"],
-                         row["event_id"], _now()),
+                         row["event_id"], row["created_at"]),
                     )
                     main_db.commit()
                 except Exception:
