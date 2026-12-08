@@ -1192,6 +1192,11 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
     skill_plan = agent_skills.plan_opencode_skill_workflow(pertanyaan, explicit_skill_ids)
     automatic_skill_ids = list(skill_plan["selected"])
+    try:
+        from .git_orchestration import context_prompt
+        orchestration_context = context_prompt(pertanyaan)
+    except Exception:
+        orchestration_context = ""
     messages = [
         {
             "role": "system",
