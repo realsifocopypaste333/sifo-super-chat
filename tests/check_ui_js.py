@@ -156,7 +156,7 @@ monaco_contract = [
     "minimap: { enabled: true",
     "bracketPairColorization: { enabled: true }",
     "editor.onDidChangeModelContent",
-    "textarea.dispatchEvent(new Event(\\"input\\"",
+    "textarea.dispatchEvent(new Event(",
     "window.sifoMonacoReady = ready",
     "loader.onerror = () => resolve(false)",
 ]
