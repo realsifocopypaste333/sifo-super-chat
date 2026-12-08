@@ -357,8 +357,17 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             str(Path(self.tempdir.name) / "custom_ai_profiles.json"),
         )
         self.path_patch.start()
+        self.env_patch = patch.dict(os.environ, {
+            "SIFO_CUSTOM_API_KEY": "",
+            "SIFO_CUSTOM_API_BASE_URL": "",
+            "SIFO_CUSTOM_API_MODEL": "",
+            "SIFO_CUSTOM_API_LABEL": "",
+            "SIFO_CUSTOM_API_MODELS": "",
+        })
+        self.env_patch.start()
 
     def tearDown(self):
+        self.env_patch.stop()
         self.path_patch.stop()
         self.tempdir.cleanup()
 
