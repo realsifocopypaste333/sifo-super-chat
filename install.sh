@@ -1410,10 +1410,31 @@ fi
 # Persist the startup scope after companion installation has completed.
 # INSTALL ALL and SKIP both mean every installed companion is included in Start All.
 # Manual mode keeps the explicit component selections written by the ecosystem manager.
+write_start_all_profile() {
+  local profile_dir="$APP_HOME/.config/sifo"
+  local profile_file="$profile_dir/start-components"
+  local profile_tmp
+
+  # A previous sudo run may leave this profile or its directory root-owned.
+  # Install the file with the intended desktop user's ownership; do not
+  # recursively chown or otherwise rewrite the existing SIFO configuration.
+  if [[ -L "$profile_dir" || -L "$profile_file" ]]; then
+    error "Path profil Start All adalah symlink; menolak mengubah target yang tidak diverifikasi." "Start All profile path is a symlink; refusing to modify an unverified target."
+    return 1
+  fi
+
+  profile_tmp="$(mktemp)"
+  printf '%s\n' all > "$profile_tmp"
+  if ! run_as_app_user mkdir -p "$profile_dir" 2>/dev/null; then
+    $SUDO install -d "$profile_dir"
+  fi
+  $SUDO install -o "$RUN_USER" -g "$RUN_GROUP" -m 0644 "$profile_tmp" "$profile_file"
+  rm -f -- "$profile_tmp"
+}
+
 case "$INSTALL_SELECTION_MODE" in
   all|skip)
-    run_as_app_user mkdir -p "$APP_HOME/.config/sifo"
-    printf '%s\n' all | run_as_app_user tee "$APP_HOME/.config/sifo/start-components" >/dev/null
+    write_start_all_profile
     success "Profil Start All disimpan: semua komponen SIFO dan pendamping yang terpasang." "Start All profile saved: every installed SIFO and companion component."
     ;;
   core)
