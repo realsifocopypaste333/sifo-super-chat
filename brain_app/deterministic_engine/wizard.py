@@ -6,7 +6,7 @@ QUESTIONS={
  "project_name":"Nama aplikasi apa? (contoh: inventory)",
  "language":"Bahasa target? Pilih python, c, cpp, atau rust.",
  "entities":"Definisikan entitas opsional: Product(title:text!,price:decimal); Customer(name:text!). Ketik skip jika belum perlu.",
- "pages":"Daftar halaman opsional: home:Home,products:Products. Ketik skip jika hanya CLI.",
+ "pages":"Daftar halaman: home:Home,products:Products:Product. Entity untuk halaman dipisahkan tanda +. Ketik skip jika hanya CLI.",
  "cli_commands":"Daftar perintah CLI: run:Run the app,list:List items. Ketik skip jika tidak perlu.",
  "validation_rules":"Aturan opsional: Product.price:min=0;Product.title:required. Ketik skip jika belum perlu.",
  "generation":"Kebijakan: auto_run=true;safe_auto_fix=true;max_retries=1.",
@@ -25,9 +25,14 @@ def _parse_named_list(answer,label):
  result=[]
  if not answer.strip() or answer.strip().lower()=="skip": return result
  for item in answer.split(","):
-  name,sep,title=item.strip().partition(":")
-  if not sep or not title.strip(): raise SpecificationError(f"Format {label}: nama:judul.")
-  result.append({"name":name.strip(),"title":title.strip()})
+  name,sep,details=item.strip().partition(":")
+  if not sep or not details.strip(): raise SpecificationError(f"Format {label}: nama:judul.")
+  title,entity_sep,entity_names=details.partition(":")
+  if not title.strip(): raise SpecificationError(f"Format {label}: judul wajib diisi.")
+  entry={"name":name.strip(),"title":title.strip()}
+  if entity_sep:
+   entry["entities"]=[value.strip() for value in entity_names.split("+") if value.strip()]
+  result.append(entry)
  return result
 
 

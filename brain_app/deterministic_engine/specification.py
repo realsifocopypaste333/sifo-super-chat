@@ -45,6 +45,9 @@ def validate_spec(spec):
   if name in page_names: raise SpecificationError(f"Page duplikat: {name}.")
   page_names.add(name)
   if not isinstance(page.get("title"),str) or not SAFE_TEXT.fullmatch(page["title"]): raise SpecificationError("Judul page hanya boleh teks sederhana tanpa kutip/baris baru.")
+  page_entities=page.get("entities",[])
+  if not isinstance(page_entities,list) or len(page_entities)>100 or any(not isinstance(item,str) for item in page_entities) or len(set(page_entities))!=len(page_entities): raise SpecificationError("Page entities harus array unik.")
+  if any(entity_name not in index for entity_name in page_entities): raise SpecificationError("Page merujuk entity yang tidak dikenal.")
  command_names=set()
  for cmd in clean.get("cli_commands",[]):
   if not isinstance(cmd,dict): raise SpecificationError("CLI command harus object.")

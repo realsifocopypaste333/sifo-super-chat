@@ -7,6 +7,8 @@
   const summary = document.getElementById("record-summary");
   const storageKey = "sifo.generated." + SPEC.project.name + ".v1";
   const entities = Array.isArray(SPEC.entities) ? SPEC.entities : [];
+  const pages = Array.isArray(SPEC.pages) ? SPEC.pages : [];
+  let activePage = pages[0] ? pages[0].name : "";
   let activeEntity = entities[0] ? entities[0].name : "";
   let editingId = null;
   let searchTerm = "";
@@ -28,9 +30,31 @@
     return node;
   }
   function fieldLabel(name) { return name.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, function (c) { return c.toUpperCase(); }); }
+  function visibleEntities() {
+    const page = pages.find(function (item) { return item.name === activePage; });
+    if (!page) return entities;
+    if (Array.isArray(page.entities)) return entities.filter(function (item) { return page.entities.includes(item.name); });
+    return pages.indexOf(page) === 0 ? entities : [];
+  }
+  function renderPageNav() {
+    const pageNav = document.getElementById("page-nav");
+    pageNav.replaceChildren();
+    pages.forEach(function (page) {
+      const button = el("button", "", page.title);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(page.name === activePage));
+      button.addEventListener("click", function () {
+        activePage = page.name;
+        const available = visibleEntities();
+        activeEntity = available[0] ? available[0].name : "";
+        editingId = null; searchTerm = ""; render();
+      });
+      pageNav.appendChild(button);
+    });
+  }
   function renderNav() {
     nav.replaceChildren();
-    entities.forEach(function (entity) {
+    visibleEntities().forEach(function (entity) {
       const button = el("button", "", entity.name);
       button.type = "button";
       button.setAttribute("aria-pressed", String(entity.name === activeEntity));
@@ -42,13 +66,16 @@
     return (SPEC.validation_rules || []).filter(function (rule) { return rule.entity === entity.name && rule.field === field.name; });
   }
   function render() {
+    renderPageNav();
+    const available = visibleEntities();
+    if (!available.some(function (item) { return item.name === activeEntity; })) activeEntity = available[0] ? available[0].name : "";
     renderNav();
     workspace.replaceChildren();
-    const entity = entities.find(function (item) { return item.name === activeEntity; });
+    const entity = available.find(function (item) { return item.name === activeEntity; });
     if (!entity) {
       const panel = el("section", "panel");
       panel.appendChild(el("h2", "", "Your application is ready"));
-      panel.appendChild(el("p", "muted", "Add one or more entities in the SIFO guided specification wizard to generate data-entry forms and lists."));
+      panel.appendChild(el("p", "muted", "This page has no assigned collections. Add entities to the page in the guided specification wizard; the first page shows all collections by default."));
       workspace.appendChild(panel);
       summary.textContent = "No collections defined";
       return;

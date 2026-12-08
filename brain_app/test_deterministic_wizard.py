@@ -10,7 +10,7 @@ class GuidedWizardTests(TestCase):
             ("inventory", "language"),
             ("cpp", "entities"),
             ("Product(title:text!,price:decimal)", "pages"),
-            ("home:Home,products:Products", "cli_commands"),
+            ("home:Home,products:Products:Product", "cli_commands"),
             ("run:Run the app", "validation_rules"),
             ("Product.price:min=0", "generation"),
             ("auto_run=true;safe_auto_fix=true;max_retries=1", None),
@@ -22,6 +22,7 @@ class GuidedWizardTests(TestCase):
                 self.assertEqual(result["spec"]["project"]["language"],"cpp")
                 self.assertTrue(result["spec"]["entities"][0]["fields"][0]["required"])
                 self.assertEqual(result["spec"]["validation_rules"][0]["value"],0)
+                self.assertEqual(result["spec"]["pages"][1]["entities"], ["Product"])
             else:
                 self.assertEqual(result["step"],next_step)
                 state=result
