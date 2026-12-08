@@ -501,3 +501,53 @@ kbd{border-color:#3b4c64;background:#1b293a;color:#d0dff0}
 .auto-code-option span{display:grid;gap:3px;min-width:0}
 .auto-code-option strong{font-size:12px;font-weight:700}
 .auto-code-option small{color:var(--muted);font-size:11px;line-height:1.45}
+
+
+.deterministic-panel {
+  margin: 10px 14px 12px;
+  padding: 12px;
+  border: 1px solid var(--border, #343b49);
+  border-radius: 10px;
+  background: rgba(17, 24, 39, .72);
+  display: grid;
+  gap: 8px;
+}
+.deterministic-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  color: var(--text, #e5e7eb);
+  font-size: 11px;
+  letter-spacing: .06em;
+}
+.deterministic-heading span, #deterministic-status {
+  color: var(--muted, #9ca3af);
+  font-size: 11px;
+  letter-spacing: 0;
+}
+#deterministic-command {
+  width: 100%;
+  min-height: 48px;
+  resize: vertical;
+  box-sizing: border-box;
+  padding: 9px 10px;
+  color: var(--text, #e5e7eb);
+  background: var(--input, #111827);
+  border: 1px solid var(--border, #343b49);
+  border-radius: 7px;
+  font: inherit;
+}
+.deterministic-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#deterministic-plan-preview {
+  max-height: 180px;
+  overflow: auto;
+  margin: 0;
+  padding: 10px;
+  border-radius: 7px;
+  background: #090e18;
+  color: #c7d2fe;
+  font: 11px/1.5 ui-monospace, SFMono-Regular, Consolas, monospace;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
