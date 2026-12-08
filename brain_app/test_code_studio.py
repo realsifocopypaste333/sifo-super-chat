@@ -168,6 +168,25 @@ class CodeStudioPatchTests(SimpleTestCase):
         "+print('updated')\n"
     )
 
+    def test_new_file_patch_allows_only_non_executable_source_file(self):
+        new_patch = (
+            "diff --git a/new_module.py b/new_module.py\\n"
+            "new file mode 100644\\n"
+            "index 0000000..1234567\\n"
+            "--- /dev/null\\n"
+            "+++ b/new_module.py\\n"
+            "@@ -0,0 +1 @@\\n"
+            "+print('created')\\n"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch.object(code_studio, "ROOT", root):
+                result = code_studio._patch_target(new_patch)
+                self.assertEqual(result, ("new_module.py", "created"))
+                executable_patch = new_patch.replace("100644", "100755")
+                with self.assertRaises(code_studio.CodeStudioError):
+                    code_studio._patch_target(executable_patch)
+
     @patch.object(code_studio, "_run_git_apply")
     @patch.object(code_studio.workspace_native, "_resolve_file")
     def test_validate_patch_checks_one_existing_source_file(self, resolve, run_apply):
