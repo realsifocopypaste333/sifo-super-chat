@@ -89,7 +89,17 @@ unit_active() {
 }
 
 stop_unit() {
-  local scope="$1" unit="$2" state=""
+  local scope="$1" unit="$2" state="" description="" execstart=""
+  # This unit name is generic; stop it only when it is the exact unit created
+  # by SIFO. Never stop an unrelated user-owned OpenCode service by name.
+  if [[ "$scope" == user && "$unit" == opencode-web.service ]]; then
+    description="$(userctl show "$unit" -p Description --value 2>/dev/null || true)"
+    execstart="$(userctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
+    if [[ "$description" != "OpenCode Web (SIFO managed)" || "$execstart" != *opencode* || "$execstart" != *serve* ]]; then
+      log "[PRESERVED] user $unit is not the SIFO-managed OpenCode Web unit."
+      return 0
+    fi
+  fi
   state="$(unit_load_state "$scope" "$unit")"
   if [[ "$state" == not-found || -z "$state" ]]; then
     log "[NOT INSTALLED] $scope $unit"
