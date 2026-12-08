@@ -680,8 +680,8 @@ def _pecah_segment_dengan_offset(teks, maks_kata=None):
         if terminal:
             punctuation = terminal.group()
             normalized = re.sub(r"""[.!?…]+["'”’)\]]*$""", "", value).lower()
-            sentence_end = not (
-                punctuation == "." and normalized in abbreviations
+            single_full_stop = punctuation.count(".") == 1 and not any(char in punctuation for char in "!?…")
+            sentence_end = not (single_full_stop and normalized in abbreviations)
             )
         paragraph_end = (
             index + 1 < len(tokens)
