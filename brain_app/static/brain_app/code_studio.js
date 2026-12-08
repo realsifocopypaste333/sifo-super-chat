@@ -304,6 +304,7 @@
       ].join("\n\n");
       const result = await post("/api/debat/mulai/", { topik: prompt, peserta: state.selected, ronde: $("coding-rounds").value });
       state.debateId = result.id;
+      state.latestAgentText = ""; $("use-agent-patch").disabled = true;
       try { localStorage.setItem("sifo-code-debate", state.debateId); } catch {}
       $("run-team").disabled = true; $("pause-team").disabled = false; $("resume-team").disabled = true; $("stop-team").disabled = false;
       $("agent-status").textContent = "RUNNING";
