@@ -364,6 +364,18 @@ const I18N_MIXED_PAIRS = [
   ["Monospace · System","Monospace · Sistem","Monospace · System"]
 ];
 const I18N_INDONESIAN_MARKERS = /\b(?:dan|dari|di|ke|untuk|dengan|pilih|cari|muat|semua|kategori|umum|penalaran|pemrograman|terpasang|layanan|menunggu|menghubungkan|siap|nama|simpan|suara|contoh|riwayat|kelola|tampilan|buka|tutup|unduh|terlebih|dahulu|hanya|tidak|bisa|gunakan|akan|sudah|belum|pilihan|masukkan|pengaturan|bahasa|ketebalan|jarak|huruf|tinggi|baris|ukuran|dapat|setelah|memerlukan|perlu|harap|aktifkan|termasuk|berkas|folder|kunci|disimpan|dipasang|mengubah|membuka|menutup|bukan|terpisah|jangan|wajib|diizinkan|pribadi|teks|ringkasan|arsip|percakapan|dibacakan|berjalan|menjadi|ditampilkan|berfungsi|memilih|masuk|keluar|aktif|berhasil|gagal|anda|adalah|setiap|bagi|oleh|pada|saat|tanpa|lebih|kecil|besar|berikut|terkait|sebuah|suatu|hasil|perintah|batas|waktu|mulai|hentikan|lanjutkan|jeda|atur|ganti|ubah|perbarui|hapus|lihat|baca|tulis|kustom|khusus|layar|lebar|warna|gelap|terang|nyaman|ringkas|otomatis|manual|judul|mode|gaya|tombol|panel|kolom|menu|halaman|aplikasi|ruang|kerja|mesin|inti|status|selesai|misi|peserta|bekerja|terbaik|sementara|setuju|revisi|ditolak|agar|supaya|jika|ketika|sebelum|hingga|sampai|masing|harus|boleh|mungkin|atau|yang|ini|itu|tersebut|kamu|kami|milik|paling|banyak|beberapa|disediakan|tersedia|dijalankan|dipilih|dipakai|diatur|menggunakan|berisi|dibuat|terbuka|tertutup|berbeda|berikutnya|pertama|utama|lokal|global|seluruh|tertentu|sendiri|bersama|pengguna|data|sistem|akun|profil|satu|dua|delapan|putaran|layak|masih|tetap|muncul|menampilkan|menyembunyikan|mengganti|menambahkan|menyimpan|menghapus|mengaktifkan|menonaktifkan|kecerdasan|kolaboratif|kendali|pusat|perangkat|agen|analis|akar|masalah|perencana|implementasi|insinyur|bukti|verifikasi|spesialis|kinerja|optimasi|arsitek|pengkritik|independen|peninjau|jaminan|kualitas|tersimpan|penerapan|pemasangan)\b/i;
+I18N_PAIRS.push(...[
+  ["Mulai coding","Start coding"],["Selesaikan & rekam","Finish & capture"],["Tidak ada sesi","NO SESSION"],
+  ["Sesi aktif","SESSION ACTIVE"],["Saring berkas…","Filter files…"],["Tidak ada file terbuka","No file open"],
+  ["Pilih file sumber","Select a source file"],["Simpan","Save"],["Tersimpan","Saved"],
+  ["Perubahan belum disimpan","Unsaved changes"],["Masalah","PROBLEMS"],["Keluaran","OUTPUT"],
+  ["Tim AI Coding","AI Coding Team"],["Model AI tersedia","AVAILABLE AI MODELS"],["Misi coding","CODING MISSION"],
+  ["Jalankan tim AI","Run AI team"],["Hentikan","Stop"],["Alur agen langsung","LIVE AGENT FEED"],
+  ["Catatan keputusan","DECISION RECORD"],["Simpan sebagai catatan coding","Save as coding note"],
+  ["Tidak ada file yang cocok.","No matching source files."],["Tidak ada keluaran.","No output yet."],
+  ["Memuat file sumber…","Loading source files…"],["Memuat model AI…","Loading AI models…"],
+  ["Buka file dari Explorer untuk mulai…","Open a source file from Explorer to begin…"]
+]);
 function buildI18nMaps(){
  const idToEn=new Map(),enToId=new Map();
  for(const [first,second] of I18N_PAIRS){
@@ -1006,7 +1018,7 @@ function App(){
   },[prefs,active]);
   const onFrameLoad=()=>{setLegacyReady(true);try{const d=frame.current.contentDocument;if(d?.location.pathname.includes("/accounts/login")){setLogin(true);return}setLogin(false);injectLegacy();translateDocument(d,prefs.language||"id")}catch{setLogin(false)}};
   useEffect(()=>{if(legacyReady)injectLegacy()},[legacyReady,injectLegacy]);
-  useEffect(()=>{document.documentElement.lang=prefs.language==="en"?"en":"id";translateDocument(document,prefs.language||"id");if(frame.current?.contentDocument)translateDocument(frame.current.contentDocument,prefs.language||"id")},[prefs.language,legacyReady]);
+  useEffect(()=>{document.documentElement.lang=prefs.language==="en"?"en":"id";translateDocument(document,prefs.language||"id");if(frame.current?.contentDocument)translateDocument(frame.current.contentDocument,prefs.language||"id");if(codeFrame.current?.contentDocument)translateDocument(codeFrame.current.contentDocument,prefs.language||"id")},[prefs.language,legacyReady,active]);
   useEffect(()=>{let cancelled=false;(async()=>{try{const r=await fetch("/api/stats/",{credentials:"same-origin"});if(r.status===401||r.redirected&&r.url.includes("/accounts/login")){if(!cancelled){setLogin(true);window.location.assign("/accounts/login/?next=/")}}}catch{}})();return()=>{cancelled=true}},[]);
   const go=id=>{setActive(id);if(id==="code-studio")return;const d=frame.current?.contentDocument;const target=d?.querySelector('[data-page="'+id+'"]');if(target)target.click();else if(id==="settings")d?.querySelector('[data-page="settings"]')?.click();};
   const reorder=(target)=>{if(!dragId||dragId===target)return;setPrefs(p=>{const a=[...p.order],from=a.indexOf(dragId),to=a.indexOf(target);if(from<0||to<0)return p;a.splice(from,1);a.splice(to,0,dragId);return {...p,order:a}});setDragId(null)};
@@ -1049,7 +1061,7 @@ function App(){
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
         <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / <span>SESSION</span></div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" type="button" onClick={()=>{const d=frame.current?.contentDocument;const panel=d?.getElementById("customizer");if(panel?.classList.contains("open"))d?.getElementById("customizer-close")?.click();else d?.getElementById("customize-btn")?.click();}}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>
         <div className="legacy-frame-wrap" style={{display:active==="code-studio"?"none":"block"}}><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
-        <div className="legacy-frame-wrap code-frame-wrap" style={{display:active==="code-studio"?"block":"none"}}><iframe ref={codeFrame} title="SIFO Code Studio" src="/coding-studio/" allow="clipboard-read; clipboard-write" /></div>
+        <div className="legacy-frame-wrap code-frame-wrap" style={{display:active==="code-studio"?"block":"none"}}><iframe ref={codeFrame} title="SIFO Code Studio" src="/coding-studio/" loading="lazy" onLoad={()=>{const d=codeFrame.current?.contentDocument;if(d)translateDocument(d,prefs.language||"id")}} allow="clipboard-read; clipboard-write" /></div>
         {!legacyReady&&active!=="code-studio"&&<div className="loading-cover"><div className="loader-orb"/><b>BOOTING NEURAL CORE</b><small>CONNECTING TO LOCAL AI SERVICES</small></div>}
       </main>
     </div>
