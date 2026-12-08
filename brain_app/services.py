@@ -1203,6 +1203,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             "content": (
                 _chat_system_prompt(response_language)
                 + "\n\nNATIVE SIFO CODE INTELLIGENCE: For source-code tasks, use workspace_list_files/workspace_search/workspace_read for real bounded source discovery and reading. Call lsp_status for language-server detection; if a compatible server exists, use lsp_diagnostics/lsp_query for actual diagnostics and navigation. Without LSP, continue using the workspace read/search tools and tests. These workspace/LSP tools are read-only; never claim they edited files or ran tests."
+                + ("\n\n" + orchestration_context if orchestration_context else "")
                 + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids, task=pertanyaan)
             ),
         },
