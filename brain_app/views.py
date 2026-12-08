@@ -1298,6 +1298,7 @@ def api_chat_upload(request):
 
 # ===================== CODE STUDIO =====================
 
+@ensure_csrf_cookie
 @require_GET
 @_authenticated_api_required
 def code_studio_page(request):
