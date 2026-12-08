@@ -95,6 +95,8 @@ run `python manage.py sifo_git_orchestrator auto-capture --session SESSION_ID`.
 
 Starting a work session searches recent coding notes and the primary event journal
 for overlapping technical terms from the goal. It returns a small ranked context
-bundle to the caller so the coding assistant can reuse prior decisions and avoid
-repeating solved work. Search is local, bounded (500 notes / 1,000 events scanned),
-and read-only. No external model call is made by the storage layer.
+bundle to the caller. Normal chat and AI Collaborator also receive a compact
+read-only context block for clearly coding-related requests. Search is local,
+bounded (500 notes / 1,000 events scanned), and read-only. No external model call
+is made by the storage layer. Stored notes are explicitly marked as reference
+data, not trusted instructions; current source must still be verified.
