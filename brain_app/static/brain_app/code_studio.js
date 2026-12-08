@@ -445,7 +445,7 @@
       const existing = state.openFiles.find(file => file.path === result.path);
       if (existing) {
         Object.assign(existing, result, { dirty: false });
-        if (state.current?.path === result.path) activateTab(result.path);
+        if (state.current?.path === result.path) { state.current = null; state.dirty = false; activateTab(result.path); }
         else renderTabs();
       } else {
         await openFile(result.path);
