@@ -1448,7 +1448,7 @@ fi
 # Install All and Skip use the "all" profile marker and need no per-unit entry.
 if [ "$INSTALL_SELECTION_MODE" = "manual" ] && [ "$INSTALL_LAN_BRIDGE" -eq 1 ] \
   && $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-  printf '%s\\n' bridge | run_as_app_user tee -a "$APP_HOME/.config/sifo/start-components" >/dev/null
+  printf '%s\n' bridge | run_as_app_user tee -a "$APP_HOME/.config/sifo/start-components" >/dev/null
 fi
 
 # socat is exclusively the LAN forwarder for the modified SIFO WebUI:
