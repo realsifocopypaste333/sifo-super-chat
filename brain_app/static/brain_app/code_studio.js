@@ -507,20 +507,21 @@
   const runDiagnostics = async () => {
     if (!state.current) { toast("Open a source file first.", true); return; }
     if (state.dirty) { toast("Save the active file before running LSP diagnostics.", true); return; }
+    const targetPath = state.current.path;
     const button = $("run-diagnostics"); button.disabled = true; button.textContent = "Checking…";
     state.bottom = "problems";
     document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "problems"));
     try {
       await startSession();
-      const result = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(state.current.path) + "&session_id=" + encodeURIComponent(state.sessionId));
-      state.diagnostics = { ...result, path: state.current.path };
-      window.sifoMonaco?.setDiagnostics(state.diagnostics.diagnostics || []);
+      const result = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(targetPath) + "&session_id=" + encodeURIComponent(state.sessionId));
+      state.diagnostics = { ...result, path: targetPath };
+      if (state.current?.path === targetPath) window.sifoMonaco?.setDiagnostics(state.diagnostics.diagnostics || []);
       renderBottom();
       const count = state.diagnostics.count ?? state.diagnostics.diagnostics?.length ?? 0;
       log("LSP diagnostics completed for " + state.current.path + " · " + count + " findings." + (state.diagnostics.orchestration_sync_pending ? " · ledger sync pending" : ""));
     } catch (error) {
-      state.diagnostics = { error: error.message, path: state.current.path };
-      window.sifoMonaco?.clearDiagnostics();
+      state.diagnostics = { error: error.message, path: targetPath };
+      if (state.current?.path === targetPath) window.sifoMonaco?.clearDiagnostics();
       renderBottom(); log("LSP diagnostics failed: " + error.message, "error");
     } finally { button.disabled = false; button.textContent = "Run LSP diagnostics"; }
   };
