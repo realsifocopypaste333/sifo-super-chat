@@ -127,7 +127,8 @@ def save_file(relative_path: str, content: str, expected_sha256: str, session_id
         except OSError:
             pass
     # Record the new version as a second recovery point in the same work session.
-    record_file_change(session_id, relative, operation="modified")
+    record_file_change(session_id, relative, operation="modified", sync=False)
+    sync_outboxes()
     return read_file(relative)
 
 
