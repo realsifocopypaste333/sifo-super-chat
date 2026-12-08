@@ -374,6 +374,28 @@ def start_work(project_root: str, goal: str) -> dict:
             "related_context": related_context}
 
 
+def work_session_status(session_id: str) -> dict:
+    initialize()
+    value = str(session_id or "").strip()
+    if not value or len(value) > 80:
+        return {"active": False, "status": "invalid"}
+    with _database(WORKING_DB) as db:
+        row = db.execute(
+            "SELECT status,project_root,goal,started_at,finished_at FROM work_sessions WHERE session_id=?",
+            (value,),
+        ).fetchone()
+    if not row:
+        return {"active": False, "status": "not_found"}
+    return {
+        "active": row["status"] == "active",
+        "status": row["status"],
+        "project_root": row["project_root"],
+        "goal": row["goal"],
+        "started_at": row["started_at"],
+        "finished_at": row["finished_at"],
+    }
+
+
 def record_file_change(session_id: str, relative_path: str,
                        operation: str = "modified", test_result: str = "",
                        sync: bool = True) -> dict:
