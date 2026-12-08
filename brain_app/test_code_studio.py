@@ -79,17 +79,17 @@ class CodeStudioToolsTests(SimpleTestCase):
         run_task.side_effect = [
             {"task": task_id, "label": task_id, "status": "passed", "returncode": 0}
             for task_id in (
-                "local-static-analysis", "local-safe-autofix", "local-static-analysis",
-                "django-check", "python-compile", "javascript-compile",
-                "code-studio-tests", "django-tests", "git-diff-check",
+                "local-safe-autofix", "local-static-analysis", "django-check",
+                "python-compile", "javascript-compile", "code-studio-tests",
+                "django-tests", "git-diff-check",
             )
         ]
         result = code_studio.run_local_workflow("session-id")
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["ai_calls"], 0)
-        self.assertEqual(result["passed"], 9)
-        self.assertEqual(run_task.call_count, 9)
-        self.assertEqual(run_task.call_args_list[0].args, ("local-static-analysis", "session-id"))
+        self.assertEqual(result["passed"], 8)
+        self.assertEqual(run_task.call_count, 8)
+        self.assertEqual(run_task.call_args_list[0].args, ("local-safe-autofix", "session-id"))
 
     @patch.object(code_studio, "work_session_status", return_value={"active": True})
     @patch.object(code_studio.shutil, "which", return_value="/usr/bin/node")
