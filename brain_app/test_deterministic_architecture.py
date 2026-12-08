@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from brain_app.deterministic_engine.specification import LANGUAGE_TYPES,SpecificationError,default_spec,validate_spec
 from brain_app.deterministic_engine.rendering import render_specification
-from brain_app.deterministic_engine.adapters import validate_with_retries
+from brain_app.deterministic_engine.adapters import validate_with_retries,validate_project
 class NeutralSpecificationTests(TestCase):
  def test_four_language_maps(self):
   self.assertEqual(set(LANGUAGE_TYPES),{"python","c","cpp","rust"}); self.assertEqual(LANGUAGE_TYPES["c"]["integer"],"int64_t")
@@ -17,6 +17,16 @@ class NeutralSpecificationTests(TestCase):
   for lang in ("python","c","cpp","rust"):
    spec=default_spec("demo",lang); spec["entities"]=[{"name":"Product","fields":[{"name":"title","type":"text","required":True},{"name":"price","type":"decimal"}]}]
    output=render_specification(spec); self.assertIn("sifo-spec.json",output); self.assertIn("Product","\n".join(output.values()))
+ def test_c_and_cpp_templates_compile_when_toolchains_exist(self):
+  import shutil
+  for lang,compilers in (("c",("cc","gcc","clang")),("cpp",("c++","g++","clang++"))):
+   if not any(shutil.which(name) for name in compilers): continue
+   with TemporaryDirectory() as tmp:
+    root=Path(tmp)
+    for relative,content in render_specification(default_spec("sample",lang)).items():
+     target=root/relative; target.parent.mkdir(parents=True,exist_ok=True); target.write_text(content,encoding="utf-8")
+    result=validate_project(root,lang)
+    self.assertEqual(result["status"],"passed",result["diagnostics"])
  def test_retry_is_bounded_and_opt_in(self):
   with TemporaryDirectory() as tmp, patch("brain_app.deterministic_engine.adapters.validate_project",return_value={"status":"failed","diagnostics":[{"tool":"clang","level":"error"}]}) as run:
    result=validate_with_retries(Path(tmp),"c",2,False); self.assertEqual(result["retry_count"],0); self.assertEqual(run.call_count,1)
