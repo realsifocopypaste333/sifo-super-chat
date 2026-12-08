@@ -2738,7 +2738,7 @@ function karaokeWordWeights(words){
   measure.remove();
   const tokenToLine=new Array(tokens.length).fill(0);
   lines.forEach((line,lineIndex)=>line.forEach(tokenIndex=>{tokenToLine[tokenIndex]=lineIndex}));
-  return {source,tokens,lines,tokenToLine,toUtf16,available,fontSize:parseFloat(computed.fontSize)||18};
+  return {source,tokens,lines,tokenToLine,toUtf16,available,fontSize:parseFloat(computed.fontSize)||18,sentenceTimeline};
  }
  function appendKaraokeLine(element,indices,layout){
   element.replaceChildren();
@@ -2796,13 +2796,14 @@ function karaokeWordWeights(words){
   display.replaceChildren(wrapper);
   display.__karaokeLayout=layout;
   display.__karaokeFullTranscript=layout.source;
+   display.__karaokeTimeline=layout.sentenceTimeline||[];
   display.__karaokeBaseFontSize=layout.fontSize;
   display.dataset.karaokeText=layout.source;
   display.dataset.karaokeHighlight='1';
   display.dataset.karaokeCurrentLine=String(currentLine);
   display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
   display.dataset.karaokeWordProgress=String(wordProgress);
-  display.setAttribute('aria-label','Satu baris Karaoke TTS aktif');
+  display.setAttribute('aria-label','Kalimat aktif Karaoke TTS');
   setKaraokeActiveWord(display,activeIndex,wordProgress);
   fitKaraokeLine(activeLine,layout.fontSize);
  }
@@ -2824,7 +2825,7 @@ function karaokeWordWeights(words){
   if(display.dataset.karaokeHighlight==='1'&&display.__karaokeFullTranscript){
    const activeIndex=Math.max(0,Number(display.dataset.karaokeActiveGlobalIndex)||0);
    const progress=Math.max(0,Number(display.dataset.karaokeWordProgress)||0);
-   const layout=buildKaraokeLayout(display,display.__karaokeFullTranscript);
+   const layout=buildKaraokeLayout(display,display.__karaokeFullTranscript,display.__karaokeTimeline||[]);
    updateKaraokeWindow(display,layout,activeIndex,progress);
   }else if(display.dataset.karaokeText){
    renderKaraokeLine(display,display.dataset.karaokeText,false);
