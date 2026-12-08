@@ -329,7 +329,7 @@
     (Array.isArray(transcript) ? transcript : []).forEach(item => {
       const source = String(item.teks || item.content || "");
       const countBeforeItem = diffs.length;
-      const pattern = new RegExp(fence + "[^\\n]*\\n([\\s\\S]*?)" + fence, "g");
+      const pattern = new RegExp(fence + "[^\n]*\n([\\s\\S]*?)" + fence, "g");
       let match;
       while ((match = pattern.exec(source)) !== null) {
         const candidate = match[1].trim();
@@ -854,14 +854,14 @@
   const executeDeterministicPlan = async () => {
     if (!state.deterministicPlan) { toast("Build a plan first.", true); return; }
     if (!state.sessionId) { toast("Start a coding session first.", true); return; }
-    const paths = (state.deterministicPlan.operations || []).map(item => item.path).join("\\n");
-    if (!confirm("Execute this reviewed no-AI plan?\\n\\n" + paths + "\\n\\nExisting files will not be overwritten.")) return;
+    const paths = (state.deterministicPlan.operations || []).map(item => item.path).join("\n");
+    if (!confirm("Execute this reviewed no-AI plan?\n\n" + paths + "\n\nExisting files will not be overwritten.")) return;
     $("deterministic-execute-button").disabled = true;
     $("deterministic-status").textContent = "Executing deterministic file operations…";
     try {
       const result = await post("/api/code/deterministic/", {
-        action: "execute", plan: state.deterministicPlan,
-        session_id: state.sessionId, confirmed: true
+        action: "execute", command: $("deterministic-command").value.trim(),
+        plan: state.deterministicPlan, session_id: state.sessionId, confirmed: true
       });
       state.deterministicPlan = null;
       $("deterministic-plan-preview").textContent = JSON.stringify(result, null, 2);
