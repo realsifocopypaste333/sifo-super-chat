@@ -16,7 +16,7 @@ def _ident(v,label):
 def validate_spec(spec):
  if not isinstance(spec,dict) or spec.get("schema_version")!=1: raise SpecificationError("schema_version tidak didukung.")
  project=spec.get("project")
- if not isinstance(project,dict) or not isinstance(project.get("name"),str) or not re.fullmatch(r"[A-Za-z0-9_-]{1,48}",project["name"]): raise SpecificationError("project.name tidak valid.")
+ if not isinstance(project,dict) or not isinstance(project.get("name"),str) or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,47}",project["name"]): raise SpecificationError("project.name tidak valid.")
  if project.get("language") not in LANGUAGE_TYPES: raise SpecificationError("Bahasa harus python, c, cpp, atau rust.")
  clean=copy.deepcopy(spec); index={}
  for k in ("entities","pages","cli_commands","validation_rules"):
