@@ -165,8 +165,8 @@ if missing_monaco:
     raise SystemExit("Monaco editor contract missing: " + ", ".join(missing_monaco))
 studio_lsp_marker_contract = [
     "setDiagnostics: diagnostics =>",
-    "monaco.editor.setModelMarkers(model(), \\"sifo-lsp\\", markers)",
-    "clearDiagnostics: () => monaco.editor.setModelMarkers(model(), \\"sifo-lsp\\", [])",
+    'monaco.editor.setModelMarkers(model(), "sifo-lsp", markers)',
+    'clearDiagnostics: () => monaco.editor.setModelMarkers(model(), "sifo-lsp", [])',
 ]
 missing_lsp_markers = [item for item in studio_lsp_marker_contract if item not in studio_monaco_js]
 if missing_lsp_markers or "window.sifoMonaco?.setDiagnostics(state.diagnostics.diagnostics || [])" not in studio_js:
