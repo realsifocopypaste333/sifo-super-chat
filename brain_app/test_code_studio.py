@@ -155,3 +155,75 @@ class CodeStudioToolsTests(SimpleTestCase):
     def test_create_file_rejects_parent_traversal(self, session_status):
         with self.assertRaises(code_studio.CodeStudioError):
             code_studio.create_file("../outside.py", "", "session-id")
+
+
+
+class CodeStudioPatchTests(SimpleTestCase):
+    PATCH = (
+        "diff --git a/sample.py b/sample.py\n"
+        "--- a/sample.py\n"
+        "+++ b/sample.py\n"
+        "@@ -1 +1 @@\n"
+        "-print('hello')\n"
+        "+print('updated')\n"
+    )
+
+    @patch.object(code_studio, "_run_git_apply")
+    @patch.object(code_studio.workspace_native, "_resolve_file")
+    def test_validate_patch_checks_one_existing_source_file(self, resolve, run_apply):
+        from types import SimpleNamespace
+        resolve.return_value = (code_studio.ROOT / "sample.py", "sample.py")
+        run_apply.return_value = SimpleNamespace(returncode=0, stdout="", stderr="")
+        result = code_studio.validate_patch(self.PATCH)
+        self.assertEqual(result, {"path": "sample.py", "operation": "modified", "valid": True})
+        run_apply.assert_called_once_with(self.PATCH, check_only=True)
+
+    def test_patch_rejects_multiple_files_and_path_traversal(self):
+        multi = self.PATCH + self.PATCH.replace("sample.py", "other.py")
+        with self.assertRaises(code_studio.CodeStudioError):
+            code_studio._patch_target(multi)
+        traversal = self.PATCH.replace("sample.py", "../outside.py")
+        with self.assertRaises(code_studio.CodeStudioError):
+            code_studio._patch_target(traversal)
+
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    @patch.object(code_studio, "record_file_change")
+    @patch.object(code_studio, "sync_outboxes")
+    @patch.object(code_studio, "read_file", return_value={"path": "sample.py", "content": "print('updated')\n"})
+    @patch.object(code_studio, "_run_git_apply")
+    @patch.object(code_studio.workspace_native, "_resolve_file")
+    def test_apply_patch_requires_validation_and_records_two_snapshots(
+        self, resolve, run_apply, read_file, sync, record, session_status
+    ):
+        from types import SimpleNamespace
+        resolve.return_value = (code_studio.ROOT / "sample.py", "sample.py")
+        run_apply.side_effect = [
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+        ]
+        result = code_studio.apply_patch(self.PATCH, "active-session")
+        self.assertEqual(result["status"], "applied")
+        self.assertEqual(result["operation"], "modified")
+        self.assertEqual(record.call_count, 2)
+        self.assertEqual(run_apply.call_count, 2)
+        sync.assert_called_once()
+
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    @patch.object(code_studio, "record_file_change", side_effect=[None, RuntimeError("snapshot quota")])
+    @patch.object(code_studio, "sync_outboxes")
+    @patch.object(code_studio, "_run_git_apply")
+    @patch.object(code_studio.workspace_native, "_resolve_file")
+    def test_apply_patch_rolls_back_when_post_snapshot_fails(
+        self, resolve, run_apply, sync, record, session_status
+    ):
+        from types import SimpleNamespace
+        resolve.return_value = (code_studio.ROOT / "sample.py", "sample.py")
+        run_apply.side_effect = [
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+            SimpleNamespace(returncode=0, stdout="", stderr=""),
+        ]
+        with self.assertRaisesRegex(code_studio.CodeStudioError, "file dipulihkan"):
+            code_studio.apply_patch(self.PATCH, "active-session")
+        self.assertEqual(run_apply.call_count, 3)
+        sync.assert_called_once()
