@@ -219,8 +219,6 @@ def create_file(relative_path: str, content: str, session_id: str):
             stream.write(encoded)
             stream.flush()
             os.fsync(stream.fileno())
-        record_file_change(session_id, relative.as_posix(), operation="created", sync=False)
-        sync_outboxes()
     except Exception:
         if descriptor is not None:
             os.close(descriptor)
@@ -229,7 +227,22 @@ def create_file(relative_path: str, content: str, session_id: str):
         except OSError:
             pass
         raise
-    return read_file(relative.as_posix())
+    try:
+        record_file_change(session_id, relative.as_posix(), operation="created", sync=False)
+    except Exception:
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    sync_pending = False
+    try:
+        sync_outboxes()
+    except Exception:
+        sync_pending = True
+    result = read_file(relative.as_posix())
+    result["orchestration_sync_pending"] = sync_pending
+    return result
 
 
 def start_session(goal: str):
