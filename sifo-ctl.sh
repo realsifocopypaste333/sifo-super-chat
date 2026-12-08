@@ -47,9 +47,11 @@ RUN="$DIR/run"
 mkdir -p "$RUN"
 
 if [ -t 1 ]; then
-  CYAN=$'\033[1;36m'; HIJAU=$'\033[1;32m'; MERAH=$'\033[1;31m'; KUNING=$'\033[1;33m'; MUDA=$'\033[2m'; TEBAL=$'\033[1m'; NOL=$'\033[0m'
+  CYAN=$'\033[1;36m'; BLUE=$'\033[1;34m'; VIOLET=$'\033[1;35m'
+  HIJAU=$'\033[1;32m'; MERAH=$'\033[1;31m'; KUNING=$'\033[1;33m'
+  MUDA=$'\033[2m'; TEBAL=$'\033[1m'; NOL=$'\033[0m'
 else
-  CYAN=""; HIJAU=""; MERAH=""; KUNING=""; MUDA=""; TEBAL=""; NOL=""
+  CYAN=""; BLUE=""; VIOLET=""; HIJAU=""; MERAH=""; KUNING=""; MUDA=""; TEBAL=""; NOL=""
 fi
 
 m() { [ "$B" = "$1" ] && { shift; printf '%s\n' "$*"; }; return 0; }
@@ -129,14 +131,11 @@ companion_selected() {
 
 banner() {
   printf '%s' "$CYAN"
-  cat <<'BANNER'
-   ____  ___ ___________   ____  ____  __    ___  ____
-  / ___|/ _ \__  / ____| |  _ \|  _ \/  \  / _ \/ ___|
-  \___ \ (_) |/ /|  _|   | |_) | |_) / _ \ | | | \___ \
-   ___) \__, / / | |___  |  _ <|  __/ ___ \| |_| |___) |
-  |____/  /_//_/ |_____| |_| \_\_| /_/   \_\___/|____/
-BANNER
-  printf '%s        Service Control  •  ollama:%s  litellm:%s  web:%s%s\n\n' "$MUDA" "$PORT_OLLAMA" "$PORT_LITELLM" "$PORT_WEB" "$NOL"
+  printf '  ╭──────────────────────────────────────────────────────────────╮\n'
+  printf '  │  %s✦%s  %sSIFO%s %sSUPER CHAT%s                                      │\n' "$VIOLET" "$NOL" "$CYAN" "$NOL" "$BLUE" "$NOL"
+  printf '  │      %sLOCAL AI WORKSPACE  •  UNIFIED SERVICE CONTROL%s         │\n' "$MUDA" "$NOL"
+  printf '  ╰──────────────────────────────────────────────────────────────╯\n'
+  printf '%s     Ollama :%s   LiteLLM :%s   Web :%s%s\n\n' "$MUDA" "$PORT_OLLAMA" "$PORT_LITELLM" "$PORT_WEB" "$NOL"
 }
 
 # ------------------------------------------------------------
