@@ -63,47 +63,53 @@ class TtsKaraokeEngineTests(SimpleTestCase):
             )
 
         self.assertTrue(wav.startswith(b"RIFF"))
-        self.assertEqual(len(timeline), 1)
-        self.assertEqual(timeline[0]["teks"], "Halo dunia.")
+        self.assertEqual([item["teks"] for item in timeline], ["Halo", "dunia."])
         self.assertEqual(timeline[0]["indeks_mulai"], 0)
-        self.assertEqual(timeline[0]["indeks_selesai"], len("Halo dunia."))
+        self.assertEqual(timeline[1]["indeks_mulai"], 5)
+        self.assertEqual(timeline[1]["indeks_selesai"], len("Halo dunia."))
+        self.assertEqual(timeline[1]["jeda_sebelum"], 0.5)
         resolve.assert_called_once_with("id", None)
-        synth.assert_called_once_with("/usr/bin/espeak-ng", "id", "Halo dunia.")
+        self.assertEqual(synth.call_count, 2)
+        self.assertEqual(
+            [call.args[2] for call in synth.call_args_list],
+            ["Halo", "dunia."],
+        )
 
-    def test_sentence_splitter_uses_sentence_boundaries_not_fixed_word_chunks(self):
-        text = "Dr. Smith datang. Ini contoh kedua! Ini kalimat terakhir"
+    def test_karaoke_splitter_uses_one_word_per_segment_and_preserves_offsets(self):
+        text = "Dr. Smith datang. Ini contoh kedua!"
         chunks = media_engine._pecah_segment_dengan_offset(text)
         self.assertEqual([item[0] for item in chunks], [
-            "Dr. Smith datang.", "Ini contoh kedua!", "Ini kalimat terakhir"
+            "Dr.", "Smith", "datang.", "Ini", "contoh", "kedua!"
         ])
         for segment, start, end in chunks:
             self.assertEqual(text[start:end], segment)
         long_sentence = " ".join(f"kata{index}" for index in range(30))
-        self.assertEqual(len(media_engine._pecah_segment_dengan_offset(long_sentence)), 1)
-        paragraphs = media_engine._pecah_segment_dengan_offset("Baris pertama tanpa titik\nBaris kedua tanpa titik")
-        self.assertEqual([item[0] for item in paragraphs], [
-            "Baris pertama tanpa titik", "Baris kedua tanpa titik"
-        ])
+        self.assertEqual(len(media_engine._pecah_segment_dengan_offset(long_sentence)), 30)
+        paragraphs = media_engine._pecah_segment_dengan_offset("Baris pertama\nBaris kedua")
+        self.assertEqual([item[0] for item in paragraphs], ["Baris", "pertama", "Baris", "kedua"])
         numbered = media_engine._pecah_segment_dengan_offset("1. Langkah pertama. 2. Langkah kedua.")
         self.assertEqual([item[0] for item in numbered], [
-            "1. Langkah pertama.", "2. Langkah kedua."
+            "1.", "Langkah", "pertama.", "2.", "Langkah", "kedua."
         ])
 
-    def test_karaoke_inserts_exact_half_second_silence_between_sentences(self):
+    def test_karaoke_inserts_exact_half_second_silence_between_each_word(self):
         audio = self._wav_bytes()
         with patch("brain_app.media._muat_voice", return_value=object()), \
-             patch("brain_app.media._sintesis_piper", return_value=audio):
+             patch("brain_app.media._sintesis_piper", return_value=audio) as synth:
             wav, timeline = media_engine.karaoke_wav(
                 "Halo dunia. Apa kabar?", bahasa="id"
             )
 
-        self.assertEqual(len(timeline), 2)
+        self.assertEqual([item["teks"] for item in timeline], ["Halo", "dunia.", "Apa", "kabar?"])
         self.assertEqual(timeline[0]["jeda_sebelum"], 0.0)
-        self.assertEqual(timeline[1]["jeda_sebelum"], 0.5)
-        self.assertAlmostEqual(timeline[1]["mulai"] - timeline[0]["selesai"], 0.5, places=3)
+        self.assertTrue(all(item["jeda_sebelum"] == 0.5 for item in timeline[1:]))
+        for previous, current in zip(timeline, timeline[1:]):
+            self.assertAlmostEqual(current["mulai"] - previous["selesai"], 0.5, places=3)
+        synth.assert_called_once()
+        self.assertEqual(synth.call_count, 4)
         with wave.open(io.BytesIO(wav), "rb") as result:
             self.assertEqual(result.getframerate(), 22050)
-            self.assertEqual(result.getnframes(), 2 * 220 + 11025)
+            self.assertEqual(result.getnframes(), 4 * 220 + 3 * 11025)
             frames = result.readframes(result.getnframes())
         silence_start = 220 * 2
         silence_end = silence_start + 11025 * 2
@@ -117,9 +123,10 @@ class TtsKaraokeEngineTests(SimpleTestCase):
             wav, timeline = media_engine.karaoke_wav("Halo dunia.", bahasa="id")
 
         self.assertTrue(wav.startswith(b"RIFF"))
-        self.assertEqual(timeline[0]["teks"], "Halo dunia.")
+        self.assertEqual([item["teks"] for item in timeline], ["Halo", "dunia."])
         load_voice.assert_called_once_with(None, "id")
-        synth.assert_called_once_with(voice, "Halo dunia.")
+        self.assertEqual([call.args[1] for call in synth.call_args_list], ["Halo", "dunia."])
+        self.assertEqual(synth.call_count, 2)
 
     def test_karaoke_rejects_unknown_engine(self):
         with self.assertRaisesRegex(ValueError, "Engine TTS tidak dikenal"):
