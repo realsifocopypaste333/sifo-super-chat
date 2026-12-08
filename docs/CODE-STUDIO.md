@@ -15,18 +15,6 @@ Code Studio is a dedicated, VSCodium-inspired local coding workspace available f
 - A coding session linked to the existing three-store Git/SQLite orchestrator. Starting a session retrieves related coding history; explicit file saves record pre-edit and post-edit snapshots in the Working store; finishing a session performs the existing bounded Git workspace capture.
 - An explicit “Save as coding note” action that writes to the Coding Notes SQLite store and its Git repository. Outbox synchronization updates the primary orchestration ledger.
 
-## Local-first coding without AI
-
-The **LOCAL · 0 AI** task group is available from the bottom task selector. It runs entirely on the local machine and makes no provider/API calls:
-
-- **Offline local static analysis** scans a bounded source set and reports Python AST syntax errors plus JSON, TOML and XML parse errors, trailing whitespace and missing final newlines.
-- **Safe local auto-fix** repairs only trailing spaces/tabs and missing final newlines. It does not attempt speculative semantic or syntax repairs.
-- Each changed file is saved through the normal SHA-256 conflict check and pre/post Working SQLite snapshots. Changes are limited to 200 files per run; failures are reported rather than silently overwritten.
-- Run Django checks, Python compilation, Code Studio tests, project tests and Git whitespace checks from the same fixed-command task runner. No arbitrary shell command is accepted.
-- LSP diagnostics are local when a compatible language server is installed. The local engine itself does not install tools or execute project source.
-
-The AI team is optional and remains a separate, explicitly started workflow. **No API token mode** is not the same as zero-AI mode: it restricts the AI team to local Ollama inference, which still uses a model. To use no AI at all, run the LOCAL · 0 AI tasks and the local verification tasks; do not start the AI team. The deterministic engine cannot invent new features or reliably repair unknown semantic bugs. Those tasks may need manual coding or an optional AI proposal followed by the existing reviewed-patch workflow.
-
 ## File safety
 
 - Only UTF-8 source/text files are editable in the browser editor. New files can be created only inside existing safe repository directories; file deletion and directory creation are not exposed.
