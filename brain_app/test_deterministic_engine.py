@@ -17,6 +17,11 @@ class InterpreterTests(TestCase):
         self.assertEqual(engine.interpret("buat proyek cpp demo")["language"], "cpp")
         self.assertEqual(engine.interpret("buat proyek c++ demo")["language"], "cpp")
 
+    def test_natural_project_phrases_support_indonesian_and_english(self):
+        self.assertEqual(engine.interpret("buat aplikasi inventori dengan bahasa rust")["language"], "rust")
+        self.assertEqual(engine.interpret("create app inventory using cpp")["language"], "cpp")
+        self.assertEqual(engine.interpret("generate project demo")["language"], "python")
+
     def test_function_command(self):
         parsed = engine.interpret("tambah fungsi jumlah di app.py dengan param a, b")
         self.assertEqual(parsed["parameters"], ["a", "b"])
