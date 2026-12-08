@@ -49,3 +49,20 @@ class NeutralSpecificationTests(TestCase):
  def test_retry_is_bounded_and_opt_in(self):
   with TemporaryDirectory() as tmp, patch("brain_app.deterministic_engine.adapters.validate_project",return_value={"status":"failed","diagnostics":[{"tool":"clang","level":"error"}]}) as run:
    result=validate_with_retries(Path(tmp),"c",2,False); self.assertEqual(result["retry_count"],0); self.assertEqual(run.call_count,1)
+
+ def test_specification_rejects_wrong_json_types_without_type_errors(self):
+  spec=default_spec("demo","python"); spec["project"]["language"]=[]
+  with self.assertRaises(SpecificationError): validate_spec(spec)
+  spec=default_spec("demo","python"); spec["entities"]=[{"name":"Product","fields":[{"name":"title","type":[]}]}]
+  with self.assertRaises(SpecificationError): validate_spec(spec)
+  spec=default_spec("demo","python"); spec["entities"]=[{"name":"Product","fields":[{"name":"count","type":"integer"}]}]; spec["validation_rules"]=[{"entity":"Product","field":"count","rule":"min","value":1.5}]
+  with self.assertRaises(SpecificationError): validate_spec(spec)
+ def test_optional_fields_have_native_optional_representations(self):
+  for lang in ("python","c","cpp","rust"):
+   spec=default_spec("demo",lang); spec["entities"]=[{"name":"Product","fields":[{"name":"title","type":"text","required":False},{"name":"count","type":"integer","required":True}]}]
+   output=render_specification(spec)
+   source=next(value for path,value in output.items() if path.endswith((".py",".c",".cpp",".rs")))
+   if lang=="python": self.assertIn("title: str | None = None",source)
+   if lang=="c": self.assertIn("bool has_title;",source)
+   if lang=="cpp": self.assertIn("std::optional<std::string> title",source)
+   if lang=="rust": self.assertIn("Option<String>",source)
