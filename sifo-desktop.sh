@@ -76,13 +76,13 @@ install_launchers() {
   mkdir -p "$APP_DIR"
   install_icons
   if [ -r "$HOME/.config/sifo/install-profile" ] && grep -qx 'core' "$HOME/.config/sifo/install-profile"; then
-    main_comment_en="Start SIFO Super Chat, Ollama and LiteLLM"
-    main_comment_id="Mulai SIFO Super Chat, Ollama, dan LiteLLM"
-    stop_comment_en="Stop SIFO Super Chat, Ollama and LiteLLM"
-    stop_comment_id="Hentikan SIFO Super Chat, Ollama, dan LiteLLM"
+    main_comment_en="Start only services selected by the installation profile"
+    main_comment_id="Mulai hanya layanan yang dipilih sesuai profil instalasi"
+    stop_comment_en="Stop and verify every recognized SIFO and companion systemd service"
+    stop_comment_id="Hentikan dan verifikasi semua systemd SIFO dan layanan pendamping yang dikenali"
   else
-    main_comment_en="Start Ollama, LiteLLM, SIFO React + PlayCanvas and the built-in Hermes Webapp"
-    main_comment_id="Mulai Ollama, LiteLLM, SIFO React + PlayCanvas, dan Hermes Webapp bawaan"
+    main_comment_en="Start services selected by the installation profile (all installed services for Install All/Skip)"
+    main_comment_id="Mulai layanan sesuai profil instalasi (semua layanan terpasang untuk Install All/Skip)"
     stop_comment_en="Stop SIFO, Ollama, LiteLLM, Hermes, OpenCode Web and managed companion services"
     stop_comment_id="Matikan SIFO, Ollama, LiteLLM, Hermes, OpenCode Web, dan seluruh layanan pendamping terkelola"
   fi
@@ -90,9 +90,9 @@ install_launchers() {
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Start All SIFO
-Name[id]=Mulai Semua SIFO
-Name[en]=Start All SIFO
+Name=Start SIFO Profile
+Name[id]=Mulai Profil SIFO
+Name[en]=Start SIFO Profile
 GenericName=Local AI Applications and Servers
 GenericName[id]=Semua Aplikasi dan Server AI Lokal
 Comment=$main_comment_en
