@@ -62,9 +62,10 @@ class CodeStudioToolsTests(SimpleTestCase):
         with self.assertRaises(code_studio.CodeStudioError):
             code_studio.run_task("python -c 'import os; os.remove(\"important\")'")
 
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
     @patch.object(code_studio.subprocess, "Popen")
     @patch.object(code_studio, "_record_verification")
-    def test_task_runner_uses_fixed_argument_array_without_shell(self, record, popen):
+    def test_task_runner_uses_fixed_argument_array_without_shell(self, record, popen, session_status):
         from unittest.mock import Mock
         process = Mock()
         process.pid = 12345
