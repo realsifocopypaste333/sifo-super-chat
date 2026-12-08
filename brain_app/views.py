@@ -1410,7 +1410,7 @@ def api_code_lsp_diagnostics(request):
         result = json.loads(lsp_native.tool_lsp_diagnostics(file_path))
         session_id = request.GET.get("session_id", "")
         if session_id:
-            code_studio._record_verification(session_id, "LSP " + file_path, {
+            result["orchestration_sync_pending"] = code_studio._record_verification(session_id, "LSP " + file_path, {
                 "status": "completed" if not result.get("error") else "failed",
                 "returncode": 0 if not result.get("error") else 1,
                 "duration_seconds": None,
