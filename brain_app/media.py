@@ -843,7 +843,7 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
         if segment_index < len(segments) - 1:
             if silence_frames is None:
                 frame_width = params[0] * params[1]
-                silence_sample = b"\\x80" if params[1] == 1 else b"\\x00"
+                silence_sample = b"\x80" if params[1] == 1 else b"\x00"
                 silence_frames = silence_sample * frame_width * int(round(params[2] * KARAOKE_SENTENCE_PAUSE_SECONDS))
             frames.append(silence_frames)
             offset += KARAOKE_SENTENCE_PAUSE_SECONDS
