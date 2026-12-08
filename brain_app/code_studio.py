@@ -81,6 +81,34 @@ def read_file(relative_path: str):
     }
 
 
+def _atomic_replace(path: Path, payload: bytes, mode: int):
+    descriptor, temporary = tempfile.mkstemp(prefix=".sifo-code-", dir=str(path.parent))
+    try:
+        os.fchmod(descriptor, mode)
+        with os.fdopen(descriptor, "wb") as stream:
+            descriptor = None
+            stream.write(payload)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, path)
+        try:
+            directory_fd = os.open(str(path.parent), os.O_RDONLY)
+            try:
+                os.fsync(directory_fd)
+            finally:
+                os.close(directory_fd)
+        except OSError:
+            pass
+    finally:
+        if descriptor is not None:
+            os.close(descriptor)
+        try:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+        except OSError:
+            pass
+
+
 def save_file(relative_path: str, content: str, expected_sha256: str, session_id: str):
     if not isinstance(content, str):
         raise CodeStudioError("Konten editor harus berupa teks.")
@@ -102,38 +130,50 @@ def save_file(relative_path: str, content: str, expected_sha256: str, session_id
     # Preserve the pre-edit bytes in the working store before replacing anything.
     record_file_change(session_id, relative, operation="modified", sync=False)
     mode = path.stat().st_mode & 0o777
-    fd, temporary = tempfile.mkstemp(prefix=".sifo-code-", dir=str(path.parent))
+    # Re-resolve immediately before replace to reject changed symlink/path state.
+    current_path, _ = workspace_native._resolve_file(relative)
+    with path.open("rb") as stream:
+        latest = stream.read(MAX_EDITOR_BYTES + 1)
+    if current_path != path or len(latest) > MAX_EDITOR_BYTES or hashlib.sha256(latest).hexdigest() != expected_sha256:
+        try:
+            sync_outboxes()
+        except Exception:
+            pass
+        raise CodeStudioError("File berubah selama proses simpan. Tidak ada perubahan yang diterapkan.")
     try:
-        os.fchmod(fd, mode)
-        with os.fdopen(fd, "wb") as stream:
-            stream.write(encoded)
-            stream.flush()
-            os.fsync(stream.fileno())
-        # Re-resolve immediately before replace to reject changed symlink/path state.
-        current_path, _ = workspace_native._resolve_file(relative)
-        with path.open("rb") as stream:
-            latest = stream.read(MAX_EDITOR_BYTES + 1)
-        if current_path != path or len(latest) > MAX_EDITOR_BYTES or hashlib.sha256(latest).hexdigest() != expected_sha256:
-            raise CodeStudioError("File berubah selama proses simpan. Tidak ada perubahan yang diterapkan.")
-        os.replace(temporary, path)
+        _atomic_replace(path, encoded, mode)
+    except Exception:
         try:
-            directory_fd = os.open(str(path.parent), os.O_RDONLY)
-            try:
-                os.fsync(directory_fd)
-            finally:
-                os.close(directory_fd)
-        except OSError:
+            sync_outboxes()
+        except Exception:
             pass
-    finally:
+        raise
+    # If the post-edit snapshot cannot be stored, restore the original bytes.
+    try:
+        record_file_change(session_id, relative, operation="modified", sync=False)
+    except Exception as exc:
         try:
-            if os.path.exists(temporary):
-                os.unlink(temporary)
-        except OSError:
+            _atomic_replace(path, current, mode)
+        except Exception as rollback_exc:
+            raise CodeStudioError(
+                "Snapshot setelah simpan gagal dan pemulihan otomatis juga gagal. "
+                "Snapshot sebelum perubahan tetap tersimpan di Working SQLite."
+            ) from rollback_exc
+        try:
+            sync_outboxes()
+        except Exception:
             pass
-    # Record the new version as a second recovery point in the same work session.
-    record_file_change(session_id, relative, operation="modified", sync=False)
-    sync_outboxes()
-    return read_file(relative)
+        raise CodeStudioError(
+            "Perubahan dibatalkan karena snapshot sesudah simpan gagal; file telah dipulihkan."
+        ) from exc
+    sync_pending = False
+    try:
+        sync_outboxes()
+    except Exception:
+        sync_pending = True
+    result = read_file(relative)
+    result["orchestration_sync_pending"] = sync_pending
+    return result
 
 
 def create_file(relative_path: str, content: str, session_id: str):
