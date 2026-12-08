@@ -21,7 +21,7 @@ from django.conf import settings
 
 from . import workspace_native
 from .git_orchestration import (
-    add_coding_note, finish_work, record_file_change, start_work, sync_outboxes,
+    add_coding_note, finish_work, record_file_change, start_work, sync_outboxes, work_session_status,
 )
 
 ROOT = Path(settings.BASE_DIR).resolve()
@@ -212,8 +212,8 @@ def _record_verification(session_id: str, label: str, result: dict):
 def run_task(task_id: str, session_id: str = ""):
     if not isinstance(task_id, str) or task_id not in TASKS:
         raise CodeStudioError("Task tidak dikenal. Pilih task dari daftar yang disediakan SIFO.")
-    if not isinstance(session_id, str) or not session_id.strip():
-        raise CodeStudioError("Mulai coding session sebelum menjalankan task agar hasilnya tercatat.")
+    if not isinstance(session_id, str) or not session_id.strip() or not work_session_status(session_id).get("active"):
+        raise CodeStudioError("Coding session tidak aktif. Mulai sesi baru sebelum menjalankan task.")
     task = TASKS[task_id]
     if task.get("requires") and not shutil.which(task["requires"]):
         raise CodeStudioError(f"Program {task['requires']} belum terpasang atau tidak ada di PATH.")
