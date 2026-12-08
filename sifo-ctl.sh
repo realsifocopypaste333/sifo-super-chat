@@ -426,7 +426,7 @@ cmd_stop_all() {
 # ------------------------------------------------------------
 cmd_restart_all() {
   banner
-  info "$(m id "RESTART ALL: menghentikan seluruh layanan SIFO terkelola, lalu menyalakan kembali layanan inti..." && m en "RESTART ALL: stopping all managed SIFO services, then starting the core stack...")"
+  info "$(m id "RESTART ALL: menghentikan seluruh layanan SIFO dan pendamping, lalu menyalakan kembali semuanya..." && m en "RESTART ALL: stopping all SIFO and companion services, then starting the complete stack...")"
 
   # Stop All uses the installer's fixed system/user allowlist and also cleans
   # tracked non-systemd processes. Never start again after an incomplete stop.
@@ -446,8 +446,8 @@ cmd_restart_all() {
     return 1
   fi
 
-  ok "$(m id "RESTART ALL berhasil: layanan inti SIFO sudah aktif dan health check UI lulus." && m en "RESTART ALL succeeded: the SIFO core services are active and the UI health check passed.")"
-  info "$(m id "Komponen pendamping opsional tetap mengikuti kebijakan manual; SIFO Next adalah layanan rebuild terpisah." && m en "Optional companion services remain manual by policy; SIFO Next is a separate rebuild service.")"
+  ok "$(m id "RESTART ALL berhasil: layanan SIFO dan pendamping sudah diproses; health check UI lulus." && m en "RESTART ALL succeeded: SIFO and companion services were processed; the UI health check passed.")"
+  info "$(m id "Semua companion yang terpasang ikut dikelola; SIFO Next tetap merupakan layanan rebuild terpisah." && m en "All installed companions are managed together; SIFO Next remains a separate rebuild service.")"
   return 0
 }
 
