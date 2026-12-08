@@ -1504,3 +1504,36 @@ def api_code_file_create(request):
     except Exception as exc:
         logger.exception("Code Studio file creation failed")
         return _bad(f"Gagal membuat file ({exc.__class__.__name__}).", status=500)
+
+
+
+@require_POST
+@_authenticated_api_required
+def api_code_patch_validate(request):
+    from . import code_studio
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        return JsonResponse(code_studio.validate_patch(data.get("patch", "")))
+    except ValueError as exc:
+        return _bad(str(exc), status=409)
+
+
+@require_POST
+@_authenticated_api_required
+def api_code_patch_apply(request):
+    from . import code_studio
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        result = code_studio.apply_patch(
+            data.get("patch", ""), data.get("session_id", "")
+        )
+        return JsonResponse(result)
+    except ValueError as exc:
+        return _bad(str(exc), status=409)
+    except Exception as exc:
+        logger.exception("Code Studio patch apply failed")
+        return _bad(f"Patch application failed ({exc.__class__.__name__}).", status=500)
