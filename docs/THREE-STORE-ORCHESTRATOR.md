@@ -45,6 +45,7 @@ python manage.py sifo_git_orchestrator init
 python manage.py sifo_git_orchestrator check
 python manage.py sifo_git_orchestrator status
 python manage.py sifo_git_orchestrator sync
+python manage.py sifo_git_orchestrator snapshot-primary
 ```
 
 Add a coding note:
@@ -68,3 +69,12 @@ python manage.py sifo_git_orchestrator finish-work --session SESSION_ID
 
 The working store is an audit/coordination ledger, not a code editor or sandbox.
 Actual edits and test execution must be performed by the local coding workflow.
+
+
+## Primary ledger Git recovery point
+
+Run `snapshot-primary` after a meaningful milestone. It first drains both outboxes,
+then uses SQLite's online backup API, verifies database integrity, creates and
+verifies a 7-Zip archive, writes a SHA-256 manifest, and commits the archive plus
+manifest to the local `vaults/orchestration-ledger` Git repository. This is a
+local recovery point, not an off-device backup; no remote is pushed automatically.
