@@ -840,7 +840,8 @@ cmd_webui_restart() {
       fi
     else
       say "SKIP: LAN Bridge tidak dipilih pada profil manual."
-    fi   if [ "$webui_chat_ready" -eq 1 ]; then return 0; fi
+    fi
+    if [ "$webui_chat_ready" -eq 1 ]; then return 0; fi
     say "ERROR: WebUI hidup, tetapi agent/provider belum siap (chat_ready=false). Lihat status dan log di bawah."
   else
     say "ERROR: port $WEBUI_PORT belum memberi health HTTP 200. Diagnosis service:"
