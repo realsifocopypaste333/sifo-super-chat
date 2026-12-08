@@ -358,6 +358,7 @@ def apply_patch(patch_text: str, session_id: str):
         detail = (applied.stderr or applied.stdout or "Git tidak menerapkan patch.").strip()
         raise CodeStudioError(detail[-3_000:])
     try:
+        result = read_file(relative)
         record_file_change(session_id, relative, operation=operation, sync=False)
     except Exception as exc:
         rollback = _run_git_apply(patch_text, reverse=True)
@@ -367,16 +368,15 @@ def apply_patch(patch_text: str, session_id: str):
             pass
         if rollback.returncode:
             raise CodeStudioError(
-                "Patch sudah diterapkan, snapshot gagal, dan rollback otomatis gagal. "
+                "Patch sudah diterapkan, validasi file atau snapshot gagal, dan rollback otomatis gagal. "
                 "Periksa file serta snapshot Working SQLite sebelum melanjutkan."
             ) from exc
-        raise CodeStudioError("Patch dibatalkan dan file dipulihkan karena snapshot gagal.") from exc
+        raise CodeStudioError("Patch dibatalkan dan file dipulihkan karena validasi atau snapshot gagal.") from exc
     sync_pending = False
     try:
         sync_outboxes()
     except Exception:
         sync_pending = True
-    result = read_file(relative)
     return {
         **result,
         "status": "applied",
