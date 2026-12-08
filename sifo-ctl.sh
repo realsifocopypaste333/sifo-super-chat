@@ -118,6 +118,14 @@ run_ecosystem() {
     return 1
   fi
 }
+ 
+companion_selected() {
+  local wanted="$1" profile="$HOME/.config/sifo/start-components"
+  [[ -r "$profile" ]] || return 1
+  grep -qx 'all' "$profile" && return 0
+  grep -qxF "$wanted" "$profile"
+}
+
 
 banner() {
   printf '%s' "$CYAN"
@@ -507,13 +515,16 @@ cmd_open() {
     return 1
   fi
 
-  # Open the stock Hermes Webapp only through the official CLI. This starts or
-  # restarts its local Gateway as needed and hands the browser a one-use link.
-  # The ecosystem manager safely skips this when the SIFO-only profile is active.
-  if run_ecosystem native-webui-open; then
-    info "$(m id "Hermes Webapp bawaan dibuka melalui secure one-time sign-in." && m en "The built-in Hermes Webapp was opened through secure one-time sign-in.")"
+  # Open native Hermes only when Gateway/WebUI was selected.
+  # Install All and Skip set "all"; manual profiles remain limited to selections.
+  if companion_selected gateway || companion_selected webui; then
+    if run_ecosystem native-webui-open; then
+      info "$(m id "Hermes Webapp bawaan dibuka melalui secure one-time sign-in." && m en "The built-in Hermes Webapp was opened through secure one-time sign-in.")"
+    else
+      gal "$(m id "Hermes Webapp gagal dibuka; SIFO Super Chat tetap berjalan." && m en "The built-in Hermes Webapp could not be opened; SIFO Super Chat remains running.")"
+    fi
   else
-    gal "$(m id "Hermes Webapp dilewati atau gagal dibuka; SIFO Super Chat tetap berjalan." && m en "Hermes Webapp was skipped or could not be opened; SIFO Super Chat remains running.")"
+    info "$(m id "Hermes Webapp tidak dibuka karena tidak dipilih pada profil manual." && m en "The built-in Hermes Webapp was not opened because it was not selected in the manual profile.")"
   fi
 }
 
