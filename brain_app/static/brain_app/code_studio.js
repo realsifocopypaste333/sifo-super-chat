@@ -44,7 +44,7 @@
   };
   const finishSession = async () => {
     if (!state.sessionId) return;
-    if (state.dirty && !confirm("Ada perubahan belum disimpan. Tetap tutup sesi?")) return;
+    if (state.openFiles.some(file => file.dirty) && !confirm("Ada perubahan belum disimpan. Tetap tutup sesi?")) return;
     const result = await post("/api/code/session/finish/", { session_id: state.sessionId });
     const captured = result.auto_capture?.captured ?? 0;
     setSession("");
@@ -117,24 +117,46 @@
   };
   const setDirty = (dirty) => {
     state.dirty = dirty;
+    if (state.current) { state.current.content = $("code-editor").value; state.current.dirty = dirty; }
     $("dirty-state").textContent = dirty ? "● Unsaved changes" : "● Saved";
     $("dirty-state").classList.toggle("dirty", dirty);
     $("save-file").disabled = !state.sessionId || !state.current || !dirty;
     $("status-file").textContent = state.current ? state.current.path + (dirty ? " •" : "") : "No file selected";
+    renderTabs();
+  };
+  const renderTabs = () => {
+    const tabs = $("editor-tabs"); tabs.replaceChildren();
+    state.openFiles.forEach(file => {
+      const tab = document.createElement("button"); tab.type = "button";
+      tab.className = "editor-tab" + (state.current?.path === file.path ? " active" : "");
+      const icon = document.createElement("span"); icon.textContent = fileIcon(file.path);
+      const name = document.createElement("span"); name.textContent = file.path.split("/").at(-1);
+      const dirty = document.createElement("i"); dirty.textContent = file.dirty ? "●" : "×";
+      tab.append(icon, name, dirty); tab.addEventListener("click", () => activateTab(file.path)); tabs.append(tab);
+    });
+    if (!state.openFiles.length) tabs.innerHTML = '<div class="empty-tab">No file open</div>';
+  };
+  const activateTab = (path) => {
+    if (state.current) { state.current.content = $("code-editor").value; state.current.dirty = state.dirty; }
+    const file = state.openFiles.find(item => item.path === path);
+    if (!file) return;
+    state.current = file;
+    $("code-editor").value = file.content;
+    $("code-editor").disabled = false;
+    $("editor-empty").hidden = true;
+    $("breadcrumbs").textContent = file.path;
+    $("status-file").textContent = file.path;
+    $("status-language").textContent = (file.language || "text").toUpperCase() + " · UTF-8";
+    updateLines(); renderHighlight(); setDirty(!!file.dirty); renderTabs(); renderFiles();
   };
   const openFile = async (path) => {
-    if (state.dirty && !confirm("Discard unsaved changes and open another file?")) return;
+    if (state.current) { state.current.content = $("code-editor").value; state.current.dirty = state.dirty; }
+    const existing = state.openFiles.find(item => item.path === path);
+    if (existing) { activateTab(path); return; }
     try {
       const result = await api("/api/code/file/read/?path=" + encodeURIComponent(path));
-      state.current = result;
-      $("code-editor").value = result.content;
-      $("code-editor").disabled = false;
-      $("editor-empty").hidden = true;
-      $("breadcrumbs").textContent = result.path;
-      $("status-file").textContent = result.path;
-      $("status-language").textContent = (result.language || "text").toUpperCase() + " · UTF-8";
-      $("editor-tabs").innerHTML = '<div class="editor-tab active"><span>' + escapeHtml(fileIcon(path)) + '</span><span>' + escapeHtml(path.split("/").at(-1)) + '</span><i>×</i></div>';
-      updateLines(); renderHighlight(); setDirty(false); renderFiles();
+      state.openFiles.push({ ...result, dirty: false });
+      activateTab(result.path);
       log("Opened " + result.path);
     } catch (error) { toast(error.message, true); }
   };
@@ -145,7 +167,9 @@
         path: state.current.path, content: $("code-editor").value,
         expected_sha256: state.current.sha256, session_id: state.sessionId
       });
-      state.current = result; setDirty(false);
+      state.current = { ...result, dirty: false };
+      state.openFiles = state.openFiles.map(file => file.path === result.path ? state.current : file);
+      setDirty(false);
       toast("Saved and recorded in Working SQLite");
       log("Saved " + result.path + " · snapshot recorded before and after edit.");
       await refreshWorkspace();
