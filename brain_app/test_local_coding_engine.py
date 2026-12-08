@@ -13,8 +13,8 @@ class LocalCodingEngineTests(SimpleTestCase):
             root = Path(directory)
             bad_python = root / "broken.py"
             bad_json = root / "broken.json"
-            bad_python.write_text("def broken(:\\n    pass\\n", encoding="utf-8")
-            bad_json.write_text('{"broken": }\\n', encoding="utf-8")
+            bad_python.write_text("def broken(:\n    pass\n", encoding="utf-8")
+            bad_json.write_text('{"broken": }\n', encoding="utf-8")
             before = (bad_python.read_bytes(), bad_json.read_bytes())
 
             result = local_coding_engine.analyze_workspace(root)
@@ -30,7 +30,7 @@ class LocalCodingEngineTests(SimpleTestCase):
             (root / ".env").write_text("SECRET=value", encoding="utf-8")
             (root / "node_modules").mkdir()
             (root / "node_modules" / "bad.py").write_text("def broken(:", encoding="utf-8")
-            (root / "valid.py").write_text("value = 1\\n", encoding="utf-8")
+            (root / "valid.py").write_text("value = 1\n", encoding="utf-8")
 
             result = local_coding_engine.analyze_workspace(root)
 
@@ -40,7 +40,7 @@ class LocalCodingEngineTests(SimpleTestCase):
     def test_toml_without_compatible_parser_is_reported_as_skipped_not_crash(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "pyproject.toml").write_text("[project]\\nname = 'sifo'\\n", encoding="utf-8")
+            (root / "pyproject.toml").write_text("[project]\nname = 'sifo'\n", encoding="utf-8")
             with patch.object(local_coding_engine, "tomllib", None):
                 result = local_coding_engine.analyze_workspace(root)
             self.assertEqual(result["ai_calls"], 0)
