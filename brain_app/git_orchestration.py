@@ -229,6 +229,7 @@ def sync_outboxes(batch_size: int = 200) -> dict:
 
 
 def add_coding_note(project: str, title: str, body: str) -> dict:
+    initialize()
     project = str(project or "").strip()[:160]
     title = str(title or "").strip()[:300]
     body = str(body or "")
@@ -304,6 +305,7 @@ def start_work(project_root: str, goal: str) -> dict:
 
 def record_file_change(session_id: str, relative_path: str,
                        operation: str = "modified", test_result: str = "") -> dict:
+    initialize()
     if operation not in {"created", "modified", "deleted", "tested"}:
         raise OrchestrationError("operation harus created/modified/deleted/tested.")
     relative = str(relative_path or "").strip()
@@ -356,6 +358,7 @@ def record_file_change(session_id: str, relative_path: str,
 
 
 def finish_work(session_id: str, status: str = "completed") -> dict:
+    initialize()
     if status not in {"completed", "abandoned"}:
         raise OrchestrationError("status harus completed atau abandoned.")
     stamp = _now()
