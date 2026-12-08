@@ -62,16 +62,21 @@ class CodeStudioToolsTests(SimpleTestCase):
         with self.assertRaises(code_studio.CodeStudioError):
             code_studio.run_task("python -c 'import os; os.remove(\"important\")'")
 
-    @patch.object(code_studio.subprocess, "run")
-    def test_task_runner_uses_argument_array_without_shell(self, run):
-        from types import SimpleNamespace
-        run.return_value = SimpleNamespace(stdout="System check identified no issues.\n", stderr="", returncode=0)
-        result = code_studio.run_task("django-check")
+    @patch.object(code_studio.subprocess, "Popen")
+    @patch.object(code_studio, "_record_verification")
+    def test_task_runner_uses_fixed_argument_array_without_shell(self, record, popen):
+        from unittest.mock import Mock
+        process = Mock()
+        process.pid = 12345
+        process.wait.return_value = 0
+        popen.return_value = process
+        result = code_studio.run_task("django-check", "session-id")
         self.assertEqual(result["status"], "passed")
-        args, kwargs = run.call_args
+        args, kwargs = popen.call_args
         self.assertEqual(args[0], code_studio.TASKS["django-check"]["command"])
         self.assertFalse(kwargs["shell"])
         self.assertEqual(kwargs["cwd"], str(code_studio.ROOT))
+        record.assert_called_once()
 
     @patch.object(code_studio.workspace_native, "workspace_search")
     def test_source_search_returns_bounded_workspace_results(self, search):
