@@ -143,6 +143,30 @@ studio_result = subprocess.run(["node", "--check", "-"], input=studio_js, text=T
 if studio_result.returncode:
     sys.stderr.write(studio_result.stderr)
     raise SystemExit(studio_result.returncode)
+
+studio_monaco_path = ROOT / "brain_app/static/brain_app/code_studio_monaco.js"
+studio_monaco_js = studio_monaco_path.read_text(encoding="utf-8")
+monaco_result = subprocess.run(["node", "--check", "-"], input=studio_monaco_js, text=True, capture_output=True)
+if monaco_result.returncode:
+    sys.stderr.write(monaco_result.stderr)
+    raise SystemExit(monaco_result.returncode)
+monaco_contract = [
+    "monaco-editor@0.52.2",
+    "automaticLayout: true",
+    "minimap: { enabled: true",
+    "bracketPairColorization: { enabled: true }",
+    "editor.onDidChangeModelContent",
+    "textarea.dispatchEvent(new Event(\\"input\\"",
+    "window.sifoMonacoReady = ready",
+    "loader.onerror = () => resolve(false)",
+]
+missing_monaco = [item for item in monaco_contract if item not in studio_monaco_js]
+if missing_monaco:
+    raise SystemExit("Monaco editor contract missing: " + ", ".join(missing_monaco))
+monaco_script = '<script src="{% static \'brain_app/code_studio_monaco.js\' %}" defer></script>'
+studio_script = '<script src="{% static \'brain_app/code_studio.js\' %}" defer></script>'
+if monaco_script not in studio_html or studio_script not in studio_html or studio_html.index(monaco_script) > studio_html.index(studio_script):
+    raise SystemExit("Monaco adapter must load before the Code Studio controller.")
 studio_api_paths = set(re.findall(r"""(?:api|post)\(['"](/api/[^'"]+)['"]""", studio_js))
 studio_unmatched = sorted(path.split("?", 1)[0] for path in studio_api_paths if path.split("?", 1)[0] not in routes)
 if studio_unmatched:
