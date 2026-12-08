@@ -828,15 +828,38 @@
     }
   };
   const init = async () => {
-    try { await window.sifoMonacoReady; } catch (error) { log("Monaco could not initialize; using the built-in fallback editor: " + error.message, "error"); }
+    try {
+      const monacoReady = await Promise.race([
+        Promise.resolve(window.sifoMonacoReady).catch(error => { throw error; }),
+        new Promise(resolve => setTimeout(() => resolve(false), 5000))
+      ]);
+      if (monacoReady === false) log("Monaco CDN did not respond in time; continuing with the built-in editor. Workspace and AI loading are not blocked.", "error");
+    } catch (error) { log("Monaco could not initialize; using the built-in fallback editor: " + error.message, "error"); }
     try {
       const stored = localStorage.getItem("sifo-code-session");
       if (stored) setSession(stored);
       const debate = localStorage.getItem("sifo-code-debate");
       if (debate) { state.debateId = debate; $("run-team").disabled = true; $("stop-team").disabled = false; }
     } catch {}
-    try { await Promise.all([refreshWorkspace(), loadModels(), loadTasks(), loadLspStatus()]); }
-    catch (error) { toast(error.message, true); log(error.message, "error"); }
+    const startupJobs = [
+      ["workspace/file explorer", refreshWorkspace],
+      ["online and local AI models", loadModels],
+      ["project tasks", loadTasks],
+      ["LSP status", loadLspStatus]
+    ];
+    await Promise.all(startupJobs.map(async ([label, job]) => {
+      try {
+        await job();
+        log("Code Studio " + label + " loaded.");
+      } catch (error) {
+        log("Code Studio " + label + " failed: " + error.message, "error");
+        if (label === "workspace/file explorer") {
+          $("file-tree").innerHTML = '<div class="muted tree-empty">File explorer failed to load: ' + escapeHtml(error.message) + '. Use Refresh to retry.</div>';
+        } else if (label === "online and local AI models") {
+          $("agent-list").innerHTML = '<div class="muted">AI model list failed to load: ' + escapeHtml(error.message) + '. Reload the model list to retry.</div>';
+        }
+      }
+    }));
     if (state.sessionId) {
       try {
         const session = await api("/api/code/session/status/?session_id=" + encodeURIComponent(state.sessionId));
