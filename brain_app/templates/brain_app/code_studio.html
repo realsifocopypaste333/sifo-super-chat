@@ -53,7 +53,7 @@
           <div id="line-numbers" class="line-numbers" aria-hidden="true">1</div>
           <pre id="code-highlight" class="code-highlight" aria-hidden="true"></pre>
           <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code editor" placeholder="Open a source file from Explorer to begin…" disabled></textarea>
-          <div id="editor-empty" class="editor-empty"><div class="empty-logo">⌘</div><h2>Code Studio</h2><p>Open a file, start a coding session, then invite your AI team to inspect and improve the code.</p><div class="shortcut-list"><span><kbd>Ctrl</kbd> + <kbd>S</kbd> Save file</span><span><kbd>Ctrl</kbd> + <kbd>P</kbd> Focus file search</span></div></div>
+          <div id="editor-empty" class="editor-empty"><div class="empty-logo">⌘</div><h2>Code Studio</h2><p>Open a file and start a coding session. Run local checks and safe repairs without AI; the AI team is optional.</p><div class="shortcut-list"><span><kbd>Ctrl</kbd> + <kbd>S</kbd> Save file</span><span><kbd>Ctrl</kbd> + <kbd>P</kbd> Focus file search</span></div></div>
         </section>
         <section class="bottom-panel">
           <div class="bottom-tabs">
@@ -66,8 +66,9 @@
             <span id="chat-agent-summary" class="chat-agent-summary">0 AI selected</span>
             <button id="run-diagnostics" class="tool-button">LSP</button>
             <button id="show-diff" class="tool-button">Diff</button>
-            <select id="task-select" class="task-select" aria-label="Project task"></select>
-            <button id="run-task" class="tool-button">Run task</button>
+            <span class="muted" title="Local checks and safe repairs run on this computer and use zero AI calls.">LOCAL · 0 AI</span>
+            <select id="task-select" class="task-select" aria-label="Local project task"></select>
+            <button id="run-task" class="tool-button">Run local task</button>
             <button id="toggle-bottom" class="icon-button" title="Collapse panel">⌄</button>
           </div>
           <div id="chat-workspace" class="chat-workspace">
@@ -94,8 +95,8 @@
         <div class="agent-count"><span id="agent-count">0 selected</span><span>2–8 agents</span></div>
         <label class="field-label" for="coding-goal">CODING MISSION</label>
         <textarea id="coding-goal" class="mission-input" placeholder="Contoh: audit file ini, cari akar masalah, usulkan patch, verifikasi dengan LSP dan tes. Jangan mengubah file tanpa persetujuan saya."></textarea>
-        <div class="mission-options"><label class="auto-code-option no-token-option"><input id="no-token-mode" type="checkbox"> <span><strong>No API token mode</strong><small>Automatically use installed local Ollama models only; cloud providers are not called</small></span></label><label>Rounds<select id="coding-rounds"><option value="1" selected>1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="consensus">Auto consensus</option><option value="unlimited">Unlimited</option></select></label></div>
-        <label class="auto-code-option"><input id="auto-code-enabled" type="checkbox" checked> <span><strong>Autonomous coding loop</strong><small>Apply validated patches, run checks, and repair failures (up to 2 cycles). Token-saving prompts keep context and output concise.</small></span></label>
+        <div class="mission-options"><label class="auto-code-option no-token-option"><input id="no-token-mode" type="checkbox"> <span><strong>No API token mode</strong><small>Use local Ollama only; this still uses model inference and is not the zero-AI local engine</small></span></label><label>Rounds<select id="coding-rounds"><option value="1" selected>1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="consensus">Auto consensus</option><option value="unlimited">Unlimited</option></select></label></div>
+        <label class="auto-code-option"><input id="auto-code-enabled" type="checkbox" checked> <span><strong>AI-assisted coding loop</strong><small>Optional. Uses AI model calls to propose patches, then applies validated patches and runs local checks.</small></span></label>
         <div class="ai-actions"><button id="run-team" class="tool-button primary wide">✧ Run AI team</button><button id="pause-team" class="tool-button" disabled>Ⅱ Pause</button><button id="resume-team" class="tool-button" disabled>▶ Resume</button><button id="stop-team" class="tool-button danger" disabled>■ Stop</button></div>
         <div class="feed-heading"><span>LIVE AGENT FEED</span><span id="agent-status">READY</span></div>
         <div id="agent-feed" class="agent-feed"><div class="feed-empty">AI agent responses, LSP findings and review notes will appear here.</div></div>
