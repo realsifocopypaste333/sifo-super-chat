@@ -24,7 +24,12 @@ def validate_project(root,language):
  source_files={"python":root/"main.py","c":root/"src/main.c","cpp":root/"src/main.cpp","rust":root/"src/main.rs"}
  source_file=source_files.get(language)
  try:
-  from tree_sitter_language_pack import get_parser
+  try:
+   from tree_sitter_language_pack import get_parser
+  except ImportError:
+   from tree_sitter_language_pack import Pack
+   pack=Pack.new()
+   get_parser=pack.parser
  except ImportError:
   checks.append({"tool":"tree-sitter","status":"failed","reason":"required parser package not installed"})
   diagnostics.append({"tool":"tree-sitter","level":"error","message":"tree-sitter-language-pack wajib dipasang untuk validasi source."})

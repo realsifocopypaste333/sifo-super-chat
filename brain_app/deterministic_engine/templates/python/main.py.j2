@@ -6,12 +6,12 @@ class {{ entity.name }}:
 {% for field in entity.fields %}    {{ field.name }}: {{ types[field.type] }}{% if not field.required %} | None = None{% endif %}
 {% endfor %}
 {% endfor %}
-def main() -> None:
+def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="{{ spec.project.name }}")
 {% if spec.cli_commands %}    commands = parser.add_subparsers(dest="command")
 {% for command in spec.cli_commands %}    commands.add_parser("{{ command.name }}", help="{{ command.description }}")
 {% endfor %}{% else %}    parser.add_subparsers(dest="command")
-{% endif %}    args = parser.parse_args()
+{% endif %}    args = parser.parse_args(argv)
     print("{{ spec.project.name }}")
     if args.command is None:
         parser.print_help()

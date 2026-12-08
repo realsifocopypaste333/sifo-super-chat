@@ -14,7 +14,7 @@ def render_specification(spec):
  elif lang=="cpp": out["src/main.cpp"]=out.pop("main.cpp")
  elif lang=="rust": out["src/main.rs"]=out.pop("main.rs")
  if lang=="python":
-  out["tests/test_main.py"]="from main import main\n\n\ndef test_main_runs(capsys):\n    main()\n    assert "+repr(clean["project"]["name"])+" in capsys.readouterr().out\n"
+  out["tests/test_main.py"]="from main import main\n\n\ndef test_main_runs(capsys):\n    main([])\n    assert "+repr(clean["project"]["name"])+" in capsys.readouterr().out\n"
   out["pyproject.toml"]='[project]\nname = "'+clean["project"]["name"].replace("_","-")+'"\nversion = "0.1.0"\nrequires-python = ">=3.10"\n\n[tool.pytest.ini_options]\npythonpath = ["."]\ntestpaths = ["tests"]\n'
  elif lang in {"c","cpp"}:
   if lang=="c": out["CMakeLists.txt"]=f"cmake_minimum_required(VERSION 3.16)\nproject({clean['project']['name']} C)\nset(CMAKE_C_STANDARD 11)\nadd_executable({clean['project']['name']} src/main.c)\n"
