@@ -17,7 +17,7 @@ from django.conf import settings
 
 from . import workspace_native
 from .git_orchestration import (
-    add_coding_note, finish_work, record_file_change, start_work,
+    add_coding_note, finish_work, record_file_change, start_work, sync_outboxes,
 )
 
 ROOT = Path(settings.BASE_DIR).resolve()
@@ -96,7 +96,7 @@ def save_file(relative_path: str, content: str, expected_sha256: str, session_id
     if current_sha != expected_sha256:
         raise CodeStudioError("File berubah di disk sejak dibuka. Muat ulang atau bandingkan sebelum menyimpan.")
     # Preserve the pre-edit bytes in the working store before replacing anything.
-    record_file_change(session_id, relative, operation="modified")
+    record_file_change(session_id, relative, operation="modified", sync=False)
     mode = path.stat().st_mode & 0o777
     fd, temporary = tempfile.mkstemp(prefix=".sifo-code-", dir=str(path.parent))
     try:
