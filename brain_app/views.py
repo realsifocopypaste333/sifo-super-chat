@@ -1293,3 +1293,94 @@ def api_chat_upload(request):
     hasil["conversation_id"] = conversation_id
     return JsonResponse(hasil)
 
+
+
+
+# ===================== CODE STUDIO =====================
+
+@require_GET
+@_authenticated_api_required
+def code_studio_page(request):
+    return render(request, "brain_app/code_studio.html")
+
+
+@require_GET
+@_authenticated_api_required
+def api_code_workspace(request):
+    from . import code_studio
+    try:
+        return JsonResponse(code_studio.list_files())
+    except Exception as exc:
+        logger.exception("Code Studio workspace listing failed")
+        return _bad(f"Workspace tidak dapat dimuat ({exc.__class__.__name__}).", status=500)
+
+
+@require_GET
+@_authenticated_api_required
+def api_code_file_read(request):
+    from . import code_studio
+    try:
+        result = code_studio.read_file(request.GET.get("path", ""))
+        return JsonResponse(result)
+    except (ValueError, OSError) as exc:
+        return _bad(str(exc), status=400)
+
+
+@require_POST
+@_authenticated_api_required
+def api_code_file_save(request):
+    from . import code_studio
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        result = code_studio.save_file(
+            data.get("path", ""), data.get("content", ""),
+            data.get("expected_sha256", ""), data.get("session_id", ""),
+        )
+        return JsonResponse({"status": "saved", **result})
+    except (ValueError, OSError) as exc:
+        return _bad(str(exc), status=409 if "berubah" in str(exc).lower() else 400)
+    except Exception as exc:
+        logger.exception("Code Studio save failed")
+        return _bad(f"Gagal menyimpan file ({exc.__class__.__name__}).", status=500)
+
+
+@require_POST
+@_authenticated_api_required
+def api_code_session_start(request):
+    from . import code_studio
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        return JsonResponse({"status": "started", **code_studio.start_session(data.get("goal", ""))})
+    except (ValueError, OSError) as exc:
+        return _bad(str(exc))
+
+
+@require_POST
+@_authenticated_api_required
+def api_code_session_finish(request):
+    from . import code_studio
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        return JsonResponse({"status": "completed", **code_studio.close_session(data.get("session_id", ""))})
+    except (ValueError, OSError) as exc:
+        return _bad(str(exc), status=409)
+
+
+@require_POST
+@_authenticated_api_required
+def api_code_note_save(request):
+    from . import code_studio
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        result = code_studio.save_note(data.get("title", ""), data.get("body", ""))
+        return JsonResponse({"status": "saved", **result})
+    except (ValueError, OSError) as exc:
+        return _bad(str(exc))
