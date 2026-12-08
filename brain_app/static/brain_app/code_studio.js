@@ -249,6 +249,19 @@
     const summary = $("chat-agent-summary");
     if (summary) summary.textContent = state.selected.length + " AI selected";
   };
+  const selectNoTokenModels = () => {
+    const localModels = state.models.filter(model => model.value.startsWith("ollama::"));
+    state.selected = localModels.slice(0, 8).map(model => model.value);
+    try { localStorage.setItem("sifo-code-models", JSON.stringify(state.selected)); } catch {}
+    renderModels();
+    if (state.selected.length < 2) {
+      toast("No-token mode needs at least two installed Ollama models. Install more local models or disable this mode to use configured cloud providers.", true);
+      return false;
+    }
+    toast(state.selected.length + " local AI models selected · no cloud API key used");
+    log("No-token mode selected local Ollama models only.");
+    return true;
+  };
   const loadModels = async () => {
     const data = await api("/api/debat/otak/");
     state.models = (data.otak || []).map(value => ({ value, label: data.labels?.[value] || value }));
@@ -460,6 +473,7 @@
     if (!goal) { toast("Describe the coding mission first.", true); return; }
     if (state.debateId) { toast("The AI team is still working. Wait for this round to finish or stop it first.", true); return; }
     if (state.openFiles.some(file => file.dirty)) { toast("Save or close unsaved editor tabs before asking AI to review disk source.", true); return; }
+    if ($("no-token-mode")?.checked && !selectNoTokenModels()) return;
     if (state.selected.length < 2) { toast("Select at least two AI models.", true); return; }
     try {
       state.autoRepairCycle = 0;
