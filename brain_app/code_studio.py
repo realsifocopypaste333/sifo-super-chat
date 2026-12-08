@@ -261,7 +261,7 @@ def _patch_target(patch_text: str):
     if len(diff_headers) != 1:
         raise CodeStudioError("Patch harus berisi tepat satu file (single-file unified diff).")
     old_path, new_path = diff_headers[0]
-    if old_path != new_path or any(ch.isspace() for ch in old_path) or '"' in old_path:
+    if old_path != new_path or any(ch.isspace() for ch in old_path) or '"' in old_path or "\\\\" in old_path:
         raise CodeStudioError("Path patch harus sederhana dan sama pada sisi lama/baru; path dengan spasi atau quote ditolak.")
     old_headers = re.findall(r"^--- (.+)$", patch_text, re.MULTILINE)
     new_headers = re.findall(r"^\+\+\+ (.+)$", patch_text, re.MULTILINE)
