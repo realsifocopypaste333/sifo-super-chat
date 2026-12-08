@@ -50,6 +50,19 @@ class LocalCodingEngineTests(SimpleTestCase):
                 {item["code"] for item in result["findings"]},
             )
 
+    def test_reports_invalid_yaml_syntax_without_executing_or_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            invalid_yaml = root / "broken.yml"
+            invalid_yaml.write_text("services:\\n  app: [unterminated\\n", encoding="utf-8")
+            before = invalid_yaml.read_bytes()
+            result = local_coding_engine.analyze_workspace(root)
+            self.assertEqual(result["ai_calls"], 0)
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual(result["errors"], 1)
+            self.assertEqual(invalid_yaml.read_bytes(), before)
+            self.assertIn("syntax-error", {item["code"] for item in result["findings"]})
+
     def test_reports_whitespace_and_missing_newline(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
