@@ -2689,7 +2689,7 @@ function karaokeWordWeights(words){
   }
   return {index:words.length-1,progress:1};
  }
- function buildKaraokeLayout(display,fullText){
+ function buildKaraokeLayout(display,fullText,sentenceTimeline=[]){
   const source=String(fullText||'');
   const tokens=Array.from(source.matchAll(/\S+/gu),match=>({text:match[0],index:match.index}));
   const codepointOffsets=[0];
@@ -2706,22 +2706,36 @@ function karaokeWordWeights(words){
   document.body.append(measure);
   const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
   const available=Math.max(48,display.clientWidth-54);
-  const lines=[];
-  let current=[],currentText='';
-  for(let i=0;i<tokens.length;i++){
-   const token=tokens[i];
-   const previous=current.length?tokens[current[current.length-1]]:null;
-   const gap=previous?source.slice(previous.index+previous.text.length,token.index):'';
-   const paragraphBreak=Boolean(previous&&/\n\s*\n/u.test(gap));
-   const candidate=currentText?currentText+' '+token.text:token.text;
-   if(current.length&&(paragraphBreak||textWidth(candidate)>available)){
-    lines.push(current);current=[];currentText='';
+  let lines=[];
+  if(Array.isArray(sentenceTimeline)&&sentenceTimeline.length){
+   for(const segment of sentenceTimeline){
+    const start=toUtf16(segment.indeks_mulai);
+    const end=toUtf16(segment.indeks_selesai);
+    const sentenceTokens=[];
+    for(let i=0;i<tokens.length;i++){
+     const token=tokens[i];
+     if(token.index>=start&&token.index<end)sentenceTokens.push(i);
+    }
+    if(sentenceTokens.length)lines.push(sentenceTokens);
    }
-   current.push(i);
-   currentText=currentText?currentText+' '+token.text:token.text;
+  }
+  if(!lines.length){
+   let current=[],currentText='';
+   for(let i=0;i<tokens.length;i++){
+    const token=tokens[i];
+    const previous=current.length?tokens[current[current.length-1]]:null;
+    const gap=previous?source.slice(previous.index+previous.text.length,token.index):'';
+    const paragraphBreak=Boolean(previous&&/\n\s*\n/u.test(gap));
+    const candidate=currentText?currentText+' '+token.text:token.text;
+    if(current.length&&(paragraphBreak||textWidth(candidate)>available)){
+     lines.push(current);current=[];currentText='';
+    }
+    current.push(i);
+    currentText=currentText?currentText+' '+token.text:token.text;
+   }
+   if(current.length)lines.push(current);
   }
   measure.remove();
-  if(current.length)lines.push(current);
   const tokenToLine=new Array(tokens.length).fill(0);
   lines.forEach((line,lineIndex)=>line.forEach(tokenIndex=>{tokenToLine[tokenIndex]=lineIndex}));
   return {source,tokens,lines,tokenToLine,toUtf16,available,fontSize:parseFloat(computed.fontSize)||18};
@@ -2742,10 +2756,12 @@ function karaokeWordWeights(words){
   if(!line||!line.isConnected)return;
   const available=Math.max(0,line.clientWidth);
   let size=Math.max(10,Number(baseSize)||18);
-  const minimum=Math.max(11,Math.min(16,size*.62));
+  const minimum=Math.max(10,Math.min(14,size*.54));
   line.style.setProperty('font-size',size.toFixed(2)+'px','important');
-  // Measure the actual row after the active word receives its highlight padding.
-  for(let attempt=0;attempt<40&&line.scrollWidth>available+0.5&&size>minimum;attempt++){
+  const lineHeight=parseFloat(getComputedStyle(line).lineHeight)||size*1.15;
+  const maxHeight=lineHeight*2.25;
+  for(let attempt=0;attempt<48&&
+      (line.scrollWidth>available+0.5||line.scrollHeight>maxHeight+1)&&size>minimum;attempt++){
    size=Math.max(minimum,size-.5);
    line.style.setProperty('font-size',size.toFixed(2)+'px','important');
   }
@@ -2793,15 +2809,6 @@ function karaokeWordWeights(words){
   if(activeIndex<0||activeIndex>=layout.tokens.length)return;
   const currentLine=layout.tokenToLine[activeIndex]||0;
   const displayedLine=Number(display.dataset.karaokeCurrentLine);
-  // Keep the completed row visible until the next row's first word is audibly underway.
-  if(display.dataset.karaokeHighlight==='1'&&
-     display.__karaokeLayout===layout&&
-     Number.isFinite(displayedLine)&&currentLine>displayedLine&&wordProgress<.12){
-   const previousLine=layout.lines[displayedLine]||[];
-   const lastToken=previousLine[previousLine.length-1];
-   if(Number.isInteger(lastToken))setKaraokeActiveWord(display,lastToken,1);
-   return;
-  }
   const alreadyShowing=display.dataset.karaokeHighlight==='1'&&
    displayedLine===currentLine&&display.__karaokeLayout===layout;
   if(!alreadyShowing){
@@ -2872,7 +2879,7 @@ async function playKaraoke(text,content){
    const a=new Audio(audioObjectUrl);audioNow=a;subtitleTimeline=d.timeline;
    a.preload='auto';a.volume=Number($('audio-volume').value);a.playbackRate=Number($('voice-speed').value);
    const display=$('karaoke-display');
-    const karaokeLayout=buildKaraokeLayout(display,cleanText);
+    const karaokeLayout=buildKaraokeLayout(display,cleanText,subtitleTimeline);
     let activeSegment=-1,segmentGlobalIndices=[],segmentWords=[],lastControlsUpdate=0;
     const paint=()=>{
      if(requestId!==audioRequestId||audioNow!==a)return;
