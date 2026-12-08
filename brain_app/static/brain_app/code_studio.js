@@ -321,7 +321,8 @@
     state.bottom = "output";
     document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "output"));
     try {
-      const result = await post("/api/code/tasks/run/", { task });
+      await startSession();
+      const result = await post("/api/code/tasks/run/", { task, session_id: state.sessionId });
       const line = result.label + ": " + result.status + (result.returncode === null ? "" : " (exit " + result.returncode + ")");
       log(line, result.status === "passed" ? "info" : "error");
       state.output.unshift({ message: result.output || "No output.", type: result.status === "passed" ? "info" : "error", time: new Date().toLocaleTimeString() });
@@ -385,11 +386,12 @@
   const runDiagnostics = async () => {
     if (!state.current) { toast("Open a source file first.", true); return; }
     if (state.dirty) { toast("Save the active file before running LSP diagnostics.", true); return; }
+    await startSession();
     const button = $("run-diagnostics"); button.disabled = true; button.textContent = "Checking…";
     state.bottom = "problems";
     document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "problems"));
     try {
-      state.diagnostics = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(state.current.path));
+      state.diagnostics = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(state.current.path) + "&session_id=" + encodeURIComponent(state.sessionId));
       renderBottom();
       const count = state.diagnostics.count ?? state.diagnostics.diagnostics?.length ?? 0;
       log("LSP diagnostics completed for " + state.current.path + " · " + count + " findings.");
@@ -521,6 +523,12 @@
     } catch {}
     try { await Promise.all([refreshWorkspace(), loadModels(), loadTasks(), loadLspStatus()]); }
     catch (error) { toast(error.message, true); log(error.message, "error"); }
+    if (state.sessionId) {
+      try {
+        const session = await api("/api/code/session/status/?session_id=" + encodeURIComponent(state.sessionId));
+        if (!session.active) { setSession(""); log("A previously stored coding session is no longer active. Start a new session to save changes."); }
+      } catch (error) { log("Could not verify the restored coding session: " + error.message, "error"); }
+    }
     if (state.sessionId) {
       $("session-state").textContent = "SESSION ID RESTORED";
       log("A previous local coding session ID was restored. Finish it when the work is complete.");
