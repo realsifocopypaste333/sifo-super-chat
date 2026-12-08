@@ -1417,6 +1417,8 @@ def api_code_lsp_diagnostics(request):
                 "output": json.dumps(result, ensure_ascii=False),
             })
         return JsonResponse(result)
+    except ValueError as exc:
+        return _bad(str(exc), status=409)
     except Exception as exc:
         logger.exception("Code Studio LSP diagnostics failed")
         return _bad(f"LSP diagnostics unavailable ({exc.__class__.__name__}).", status=500)
