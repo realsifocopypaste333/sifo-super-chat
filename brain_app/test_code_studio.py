@@ -38,7 +38,8 @@ class CodeStudioFileTests(SimpleTestCase):
     def test_save_records_pre_and_post_edit_snapshots(self):
         original_sha = hashlib.sha256(self.path.read_bytes()).hexdigest()
         with patch.object(code_studio.workspace_native, "_resolve_file", side_effect=self._resolve), \
-             patch.object(code_studio, "record_file_change") as record:
+             patch.object(code_studio, "record_file_change") as record, \\
+             patch.object(code_studio, "sync_outboxes"):
             result = code_studio.save_file(
                 self.relative, "print('updated')\n", original_sha, "session"
             )
