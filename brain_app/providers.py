@@ -2378,19 +2378,19 @@ def _to_gemini(messages):
 # ==========================================
 # ANTARMUKA TUNGGAL: chat_llm & generate_llm
 # ==========================================
-def chat_llm(messages, tools=None, otak=None):
+def chat_llm(messages, tools=None, otak=None, max_tokens=None):
     provider, model = otak if otak else konfig_aktif()
     if provider.startswith("custom_profile_"):
-        return _chat_custom_profile(provider.removeprefix("custom_profile_"), model, messages, tools)
+        return _chat_custom_profile(provider.removeprefix("custom_profile_"), model, messages, tools, max_tokens=max_tokens)
     tipe = PROVIDERS[provider]["type"]
     if tipe == "ollama":
-        return _chat_ollama(model, messages, tools)
+        return _chat_ollama(model, messages, tools, max_tokens=max_tokens)
     if tipe == "openai":
-        return _chat_openai(provider, model, messages, tools)
+        return _chat_openai(provider, model, messages, tools, max_tokens=max_tokens)
     if tipe == "anthropic":
-        return _chat_anthropic(model, messages, tools)
+        return _chat_anthropic(model, messages, tools, max_tokens=max_tokens)
     if tipe == "gemini":
-        return _chat_gemini(model, messages, tools)
+        return _chat_gemini(model, messages, tools, max_tokens=max_tokens)
     raise RuntimeError(f"Tipe provider tidak dikenal: {tipe}")
 
 
@@ -2511,12 +2511,14 @@ def _ollama_tool_template_error(exc):
     )) and ("}" in normalized or "object" in normalized or "tool" in normalized)
 
 
-def _chat_ollama(model, messages, tools):
+def _chat_ollama(model, messages, tools, max_tokens=None):
     payload = {"model": model, "messages": _to_openai_messages(messages), "stream": False}
     if force_ollama_vulkan():
         # Request every transformer layer on Vulkan and cap context to a
         # realistic size so a huge KV cache does not push weights into RAM.
         payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
+    if max_tokens is not None:
+        payload.setdefault("options", {})["num_predict"] = max(1, int(max_tokens))
     if tools:
         payload["tools"] = tools
     try:
@@ -2553,10 +2555,12 @@ def _chat_ollama(model, messages, tools):
     return {"content": msg.get("content", ""), "tool_calls": tool_calls}
 
 
-def _chat_openai_endpoint(base_url, key, model, messages, tools):
+def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None):
     payload = {"model": model, "messages": _to_openai_messages(messages)}
     if tools:
         payload["tools"] = tools
+    if max_tokens is not None:
+        payload["max_tokens"] = max(1, int(max_tokens))
     res = requests.post(
         f"{base_url.rstrip('/')}/chat/completions", json=payload,
         headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
@@ -2578,23 +2582,23 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools):
     return {"content": msg.get("content") or "", "tool_calls": tool_calls}
 
 
-def _chat_openai(provider, model, messages, tools):
+def _chat_openai(provider, model, messages, tools, max_tokens=None):
     if provider == "custom_openai":
         profile = _active_custom_profile_for_model(model)
         if profile:
             if _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
                 return _chat_gemini(
-                    model, messages, tools, api_key=profile.get("api_key", "")
+                    model, messages, tools, api_key=profile.get("api_key", ""), max_tokens=max_tokens
                 )
             return _chat_openai_endpoint(
-                profile["base_url"], profile["api_key"], model, messages, tools
+                profile["base_url"], profile["api_key"], model, messages, tools, max_tokens=max_tokens
             )
     return _chat_openai_endpoint(
-        PROVIDERS[provider]["base_url"], _api_key(provider), model, messages, tools
+        PROVIDERS[provider]["base_url"], _api_key(provider), model, messages, tools, max_tokens=max_tokens
     )
 
 
-def _chat_custom_profile(profile_id, model, messages, tools):
+def _chat_custom_profile(profile_id, model, messages, tools, max_tokens=None):
     data = _read_custom_profiles()
     profile = next((
         item for item in data.get("profiles", [])
@@ -2617,17 +2621,17 @@ def _chat_custom_profile(profile_id, model, messages, tools):
         raise RuntimeError("Model tidak terdaftar pada katalog API key profil Custom AI yang dipilih.")
     if _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
         return _chat_gemini(
-            model, messages, tools, api_key=profile.get("api_key", "")
+            model, messages, tools, api_key=profile.get("api_key", ""), max_tokens=max_tokens
         )
     return _chat_openai_endpoint(
-        profile["base_url"], profile["api_key"], model, messages, tools
+        profile["base_url"], profile["api_key"], model, messages, tools, max_tokens=max_tokens
     )
 
 
-def _chat_anthropic(model, messages, tools):
+def _chat_anthropic(model, messages, tools, max_tokens=None):
     key = _api_key("anthropic")
     system, wire = _to_anthropic(messages)
-    payload = {"model": model, "max_tokens": 2048, "messages": wire}
+    payload = {"model": model, "max_tokens": max(1, int(max_tokens)) if max_tokens is not None else 2048, "messages": wire}
     if system:
         payload["system"] = system
     if tools:
@@ -2707,13 +2711,15 @@ def _generate_gemini(model, prompt, api_key=None, json_mode=False):
     return "".join(part.get("text", "") for part in parts if isinstance(part, dict))
 
 
-def _chat_gemini(model, messages, tools, api_key=None):
+def _chat_gemini(model, messages, tools, api_key=None, max_tokens=None):
     """Chat through the native Gemini API, including saved Gemini custom-profile keys."""
     key = str(api_key if api_key is not None else (_api_key("gemini") or "")).strip()
     if not key:
         raise RuntimeError("API key Google Gemini untuk profil aktif tidak ditemukan.")
     system, contents = _to_gemini(messages)
     payload = {"contents": contents}
+    if max_tokens is not None:
+        payload["generationConfig"] = {"maxOutputTokens": max(1, int(max_tokens))}
     if system:
         payload["systemInstruction"] = {"parts": [{"text": system}]}
     if tools:
