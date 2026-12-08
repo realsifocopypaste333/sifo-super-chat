@@ -136,6 +136,62 @@ def save_file(relative_path: str, content: str, expected_sha256: str, session_id
     return read_file(relative)
 
 
+def create_file(relative_path: str, content: str, session_id: str):
+    if not isinstance(content, str):
+        raise CodeStudioError("Konten file harus berupa teks.")
+    encoded = content.encode("utf-8")
+    if len(encoded) > MAX_EDITOR_BYTES:
+        raise CodeStudioError(f"File baru dibatasi {MAX_EDITOR_BYTES} byte.")
+    if not isinstance(session_id, str) or not work_session_status(session_id).get("active"):
+        raise CodeStudioError("Coding session tidak aktif. Mulai sesi sebelum membuat file.")
+    try:
+        relative = workspace_native._relative_path(relative_path)
+    except ValueError as exc:
+        raise CodeStudioError(str(exc)) from exc
+    filename = relative.name
+    if relative.suffix.lower() not in workspace_native._TEXT_EXTENSIONS and filename not in {
+        "Dockerfile", "Makefile", "Containerfile", "Jenkinsfile", ".gitignore",
+        ".gitattributes", ".editorconfig", "Procfile",
+    }:
+        raise CodeStudioError("Tipe file baru tidak termasuk source/text yang didukung.")
+    target = ROOT.joinpath(*relative.parts)
+    parent = target.parent
+    current = ROOT
+    for part in relative.parts[:-1]:
+        current = current / part
+        if current.is_symlink():
+            raise CodeStudioError("Folder yang mengandung symbolic link tidak diizinkan.")
+    try:
+        parent_resolved = parent.resolve(strict=True)
+        parent_resolved.relative_to(ROOT)
+    except (OSError, ValueError, RuntimeError) as exc:
+        raise CodeStudioError("Folder tujuan tidak ada atau berada di luar workspace.") from exc
+    if target.exists() or target.is_symlink():
+        raise CodeStudioError("File sudah ada. Buka file tersebut dari Explorer.")
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+    if hasattr(os, "O_NOFOLLOW"):
+        flags |= os.O_NOFOLLOW
+    descriptor = None
+    try:
+        descriptor = os.open(str(target), flags, 0o644)
+        with os.fdopen(descriptor, "wb") as stream:
+            descriptor = None
+            stream.write(encoded)
+            stream.flush()
+            os.fsync(stream.fileno())
+        record_file_change(session_id, relative.as_posix(), operation="created", sync=False)
+        sync_outboxes()
+    except Exception:
+        if descriptor is not None:
+            os.close(descriptor)
+        try:
+            target.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
+    return read_file(relative.as_posix())
+
+
 def start_session(goal: str):
     return start_work(str(ROOT), goal)
 
