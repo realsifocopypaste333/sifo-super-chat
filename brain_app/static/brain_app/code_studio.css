@@ -42,3 +42,8 @@
 #toggle-wrap[aria-pressed="true"]{border-color:#6ba9d2;color:#aee0ff}
 @media(max-width:900px){.editor-find{flex-wrap:wrap}.editor-find input{flex:1 1 38%}}
 @media(max-width:620px){.editor-find input{flex:1 1 100%}}
+
+.folder-row{width:100%;display:block;border:0;background:transparent;text-align:left;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.folder-row:hover{background:#202938;color:#dcecff}
+.workspace-name{position:relative;padding-right:36px}
+.workspace-name #new-file{position:absolute;right:5px;top:2px;padding:1px 6px;font-size:15px}
