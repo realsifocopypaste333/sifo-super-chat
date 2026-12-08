@@ -274,8 +274,8 @@ cmd_status() {
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
   status_one "OpenCode Web" user opencode-web.service "$OPENCODE_PORT"
   bridge_diagnose
-  if (user_has_command opencode); then
-    if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
+  if user_has_command opencode; then
+    say "  OpenCode CLI             TERPASANG ($(user_command_path opencode))"
   else
     say "  OpenCode CLI             TIDAK ADA"
   fi
@@ -375,8 +375,12 @@ cmd_stop() {
     for unit in litellm.service hermes-webui.service opencode-web.service; do
       has_user_unit "$unit" && user_systemctl stop "$unit" || true
     done
-    if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
-    elif has_sys_unit hermes-gateway.service; then systemctl_root stop hermes-gateway.service || true
+    if has_user_unit hermes-gateway.service; then
+      user_systemctl stop hermes-gateway.service || true
+    elif has_sys_unit hermes-gateway.service; then
+      systemctl_root stop hermes-gateway.service || true
+    elif user_has_command hermes; then
+      run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc "hermes gateway stop" || true
     fi
     has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
   fi
