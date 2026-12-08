@@ -32,8 +32,9 @@ safe replay, not a duplicate event. Remote Git pull/push is never automatic.
 - No persistent connection pool, daemon thread, polling loop or unbounded cache.
 - Outbox sync is bounded (default 200 events per store; maximum 2,000).
 - File tracking rejects paths that resolve outside the selected project root.
-- File content is hashed in 1 MiB chunks; full source files are not copied into
-  the working database.
+- File snapshots are bounded to 2 MiB per file and 50 MiB per work session.
+  Binary/large artifacts should stay in the filesystem; the DB captures source
+  bytes only for explicitly recorded changes.
 - The three runtime databases and their WAL/SHM files are local user data and
   must not be committed to the application source repository.
 
