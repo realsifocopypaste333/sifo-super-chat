@@ -485,3 +485,19 @@ kbd{border-color:#3b4c64;background:#1b293a;color:#d0dff0}
   .studio-body>.editor-column{grid-column:2;min-width:0;min-height:420px}
   .studio-body>.ai-panel{grid-column:1/-1;min-width:0;min-height:220px}
 }
+
+
+
+/* Autonomous coding opt-in */
+.auto-code-option{
+  display:flex;align-items:flex-start;gap:9px;
+  margin:12px 0;padding:11px 12px;
+  border:1px solid var(--line);border-radius:9px;
+  background:color-mix(in srgb,var(--panel) 82%,transparent);
+  color:var(--text);font-size:12px;line-height:1.45;
+  cursor:pointer
+}
+.auto-code-option input{margin:3px 0 0;accent-color:var(--accent);flex:0 0 auto}
+.auto-code-option span{display:grid;gap:3px;min-width:0}
+.auto-code-option strong{font-size:12px;font-weight:700}
+.auto-code-option small{color:var(--muted);font-size:11px;line-height:1.45}
