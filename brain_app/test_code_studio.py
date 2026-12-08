@@ -88,7 +88,7 @@ class CodeStudioToolsTests(SimpleTestCase):
         self.assertEqual(result["status"], "passed")
         self.assertEqual(result["ai_calls"], 0)
         self.assertEqual(result["passed"], 7)
-        self.assertEqual(result["skipped"], 5)
+        self.assertEqual(result["skipped"], 6)
         self.assertEqual(run_task.call_count, 7)
         self.assertEqual(run_task.call_args_list[0].args, ("local-static-analysis", "session-id"))
 
