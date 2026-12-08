@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, lspExtensions: [], output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0 };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0 };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -28,7 +28,7 @@
     $("session-state").classList.toggle("active", !!id);
     $("start-session").disabled = !!id;
     $("finish-session").disabled = !id;
-    $("save-file").disabled = !state.current || !state.dirty;
+    $("save-file").disabled = !id || !state.current || !state.dirty;
   };
   const startSession = async () => {
     if (state.sessionId) return state.sessionId;
@@ -208,14 +208,11 @@
       state.openFiles.push({ ...result, dirty: false });
       activateTab(result.path);
       log("Opened " + result.path);
-      if (hasLspForPath(result.path)) runDiagnostics();
-      else log("No local LSP for this file type; deterministic local checks remain available.");
     } catch (error) { toast(error.message, true); }
   };
   const saveFile = async () => {
-    if (!state.current) { toast("Open a source file before saving.", true); return; }
+    if (!state.current || !state.sessionId) { toast("Start a coding session before saving.", true); return; }
     try {
-      await startSession();
       const result = await post("/api/code/file/save/", {
         path: state.current.path, content: $("code-editor").value,
         expected_sha256: state.current.sha256, session_id: state.sessionId
@@ -226,8 +223,6 @@
       toast(result.orchestration_sync_pending ? "Saved; primary ledger sync is pending" : "Saved and recorded in Working SQLite");
       log("Saved " + result.path + " · snapshot recorded before and after edit.");
       await refreshWorkspace();
-      if ($("auto-local-checks")?.checked) await runAutoLocalChecks(result.path);
-      if (hasLspForPath(result.path)) await runDiagnostics();
     } catch (error) { toast(error.message, true); log("Save failed: " + error.message, "error"); }
   };
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -350,7 +345,7 @@
   const runAutoVerification = async () => {
     const results = [];
     const patchPaths = (state.lastAutoPatchPaths || []);
-    const tasks = ["local-static-analysis", "django-check", "python-compile", "code-studio-tests", "django-tests", "git-diff-check"];
+    const tasks = ["django-check", "python-compile", "code-studio-tests", "django-tests", "git-diff-check"];
     if (patchPaths.some(path => path.startsWith("frontend/"))) tasks.splice(3, 0, "frontend-build");
     for (const task of tasks) {
       try {
@@ -533,44 +528,6 @@
     });
     $("run-task").disabled = !state.tasks.some(task => task.available);
   };
-  const runLocalWorkflow = async () => {
-    if (state.openFiles.some(file => file.dirty)) {
-      toast("Save or discard unsaved editor tabs before running the local workflow.", true);
-      return;
-    }
-    const button = $("run-local-workflow");
-    if (!button || button.disabled) return;
-    button.disabled = true;
-    button.textContent = "Running LOCAL…";
-    state.bottom = "output";
-    document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "output"));
-    try {
-      await startSession();
-      log("LOCAL-FIRST WORKFLOW started · AI calls: 0");
-      const result = await post("/api/code/local-workflow/run/", { session_id: state.sessionId });
-      (result.results || []).forEach(item => {
-        const line = item.label + ": " + item.status;
-        log(line, item.status === "passed" || item.status === "skipped" ? "info" : "error");
-        state.output.unshift({
-          message: item.label + "\n" + (item.output || "No output."),
-          type: item.status === "passed" || item.status === "skipped" ? "info" : "error",
-          time: new Date().toLocaleTimeString()
-        });
-      });
-      state.output = state.output.slice(0, 80);
-      renderBottom();
-      const summary = "LOCAL workflow " + result.status.toUpperCase() + " · " + result.passed + " passed · " + result.skipped + " skipped · 0 AI calls";
-      toast(summary, result.status !== "passed");
-      log(summary, result.status === "passed" ? "info" : "error");
-      await refreshWorkspace();
-    } catch (error) {
-      log("Local workflow failed: " + error.message, "error");
-      toast(error.message, true);
-    } finally {
-      button.disabled = false;
-      button.textContent = "Run LOCAL workflow · 0 AI";
-    }
-  };
   const runTask = async () => {
     const task = $("task-select").value;
     if (!task) { toast("No project task is available.", true); return; }
@@ -588,32 +545,6 @@
       toast(line, result.status !== "passed");
     } catch (error) { log(error.message, "error"); toast(error.message, true); }
     finally { button.disabled = false; button.textContent = "Run task"; }
-  };
-  const runAutoLocalChecks = async (path) => {
-    if (!state.sessionId) return;
-    const tasks = ["local-static-analysis"];
-    if (String(path || "").toLowerCase().endsWith(".py")) tasks.push("django-check");
-    log("Automatic local checks started · 0 AI calls");
-    for (const task of tasks) {
-      try {
-        const result = await post("/api/code/tasks/run/", { task, session_id: state.sessionId });
-        const message = result.label + ": " + result.status + (result.returncode === null ? "" : " (exit " + result.returncode + ")");
-        log(message, result.status === "passed" ? "info" : "error");
-        state.output.unshift({
-          message: message + "\n" + (result.output || "No output."),
-          type: result.status === "passed" ? "info" : "error",
-          time: new Date().toLocaleTimeString()
-        });
-        state.output = state.output.slice(0, 80);
-        if (result.status !== "passed") break;
-      } catch (error) {
-        log("Automatic local check unavailable: " + error.message, "error");
-        break;
-      }
-    }
-    state.bottom = "output";
-    document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "output"));
-    renderBottom();
   };
   const createFile = async () => {
     const path = prompt("New source file path relative to the repository root (existing folders only):", "brain_app/new_module.py");
@@ -663,14 +594,9 @@
     } catch (error) { toast(error.message, true); }
     finally { button.disabled = false; }
   };
-  const hasLspForPath = (path) => {
-    const extension = "." + String(path || "").split(".").pop().toLowerCase();
-    return state.lspExtensions.includes(extension);
-  };
   const loadLspStatus = async () => {
     try {
       const data = await api("/api/code/lsp/status/");
-      state.lspExtensions = Array.isArray(data.extensions_available) ? data.extensions_available : [];
       const count = data.servers_available?.length || 0;
       $("status-lsp").textContent = "LSP " + count;
       $("status-lsp").title = count ? data.servers_available.map(item => item.id).join(", ") : "No language server executable detected";
@@ -768,8 +694,8 @@
     state.bottom = "problems";
     document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "problems"));
     try {
-      const sessionQuery = state.sessionId ? "&session_id=" + encodeURIComponent(state.sessionId) : "";
-      const result = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(targetPath) + sessionQuery);
+      await startSession();
+      const result = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(targetPath) + "&session_id=" + encodeURIComponent(state.sessionId));
       state.diagnostics = { ...result, path: targetPath };
       if (state.current?.path === targetPath) window.sifoMonaco?.setDiagnostics(state.diagnostics.diagnostics || []);
       renderBottom();
@@ -909,17 +835,8 @@
       const debate = localStorage.getItem("sifo-code-debate");
       if (debate) { state.debateId = debate; $("run-team").disabled = true; $("stop-team").disabled = false; }
     } catch {}
-    const startup = await Promise.allSettled([refreshWorkspace(), loadTasks(), loadLspStatus(), loadModels()]);
-    const startupLabels = ["workspace", "local tasks", "LSP status", "optional AI models"];
-    startup.forEach((item, index) => {
-      if (item.status === "rejected") {
-        log("Startup " + startupLabels[index] + " unavailable: " + item.reason.message, "error");
-        if (index === 3) {
-          $("agent-list").textContent = "AI helper unavailable. Local Code Studio tools remain available.";
-          $("agent-status").textContent = "AI OFFLINE";
-        }
-      }
-    });
+    try { await Promise.all([refreshWorkspace(), loadModels(), loadTasks(), loadLspStatus()]); }
+    catch (error) { toast(error.message, true); log(error.message, "error"); }
     if (state.sessionId) {
       try {
         const session = await api("/api/code/session/status/?session_id=" + encodeURIComponent(state.sessionId));
@@ -968,7 +885,6 @@
   $("pause-team").addEventListener("click", pauseTeam);
   $("resume-team").addEventListener("click", resumeTeam);
   $("run-task").addEventListener("click", runTask);
-  $("run-local-workflow").addEventListener("click", runLocalWorkflow);
   $("show-diff").addEventListener("click", showGitDiff);
   $("save-decision").addEventListener("click", saveDecision);
   $("validate-patch").addEventListener("click", validatePatch);
