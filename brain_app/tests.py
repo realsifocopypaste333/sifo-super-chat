@@ -70,6 +70,35 @@ class TtsKaraokeEngineTests(SimpleTestCase):
         resolve.assert_called_once_with("id", None)
         synth.assert_called_once_with("/usr/bin/espeak-ng", "id", "Halo dunia.")
 
+    def test_sentence_splitter_uses_sentence_boundaries_not_fixed_word_chunks(self):
+        text = "Dr. Smith datang. Ini contoh kedua! Ini kalimat terakhir"
+        chunks = media_engine._pecah_segment_dengan_offset(text)
+        self.assertEqual([item[0] for item in chunks], [
+            "Dr. Smith datang.", "Ini contoh kedua!", "Ini kalimat terakhir"
+        ])
+        for segment, start, end in chunks:
+            self.assertEqual(text[start:end], segment)
+
+    def test_karaoke_inserts_exact_half_second_silence_between_sentences(self):
+        audio = self._wav_bytes()
+        with patch("brain_app.media._muat_voice", return_value=object()), \\
+             patch("brain_app.media._sintesis_piper", return_value=audio):
+            wav, timeline = media_engine.karaoke_wav(
+                "Halo dunia. Apa kabar?", bahasa="id"
+            )
+
+        self.assertEqual(len(timeline), 2)
+        self.assertEqual(timeline[0]["jeda_sebelum"], 0.0)
+        self.assertEqual(timeline[1]["jeda_sebelum"], 0.5)
+        self.assertAlmostEqual(timeline[1]["mulai"] - timeline[0]["selesai"], 0.5, places=3)
+        with wave.open(io.BytesIO(wav), "rb") as result:
+            self.assertEqual(result.getframerate(), 22050)
+            self.assertEqual(result.getnframes(), 2 * 220 + 11025)
+            frames = result.readframes(result.getnframes())
+        silence_start = 220 * 2
+        silence_end = silence_start + 11025 * 2
+        self.assertEqual(frames[silence_start:silence_end], b"\\x00" * (11025 * 2))
+
     def test_karaoke_keeps_piper_as_default_engine(self):
         audio = self._wav_bytes()
         voice = object()
