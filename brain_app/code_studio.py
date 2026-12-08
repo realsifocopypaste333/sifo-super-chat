@@ -435,6 +435,41 @@ TASKS = {
         "timeout": 45,
         "requires": "node",
     },
+    "ruff-check": {
+        "label": "Ruff Python lint (optional local tool)",
+        "command": ["ruff", "check", "--output-format", "concise", "."],
+        "timeout": 120,
+        "requires": "ruff",
+        "optional": True,
+    },
+    "ruff-format-check": {
+        "label": "Ruff format check (read-only)",
+        "command": ["ruff", "format", "--check", "."],
+        "timeout": 120,
+        "requires": "ruff",
+        "optional": True,
+    },
+    "basedpyright-check": {
+        "label": "Basedpyright Python type analysis",
+        "command": ["basedpyright", "brain_app"],
+        "timeout": 150,
+        "requires": "basedpyright",
+        "optional": True,
+    },
+    "shellcheck": {
+        "label": "ShellCheck script analysis",
+        "command": ["shellcheck", "-x", "install.sh", "uninstaller.sh", "sifo-ctl.sh", "sifo-ecosystem.sh"],
+        "timeout": 90,
+        "requires": "shellcheck",
+        "optional": True,
+    },
+    "biome-check": {
+        "label": "Biome JavaScript/TypeScript checks",
+        "command": ["biome", "check", "brain_app/static/brain_app/code_studio.js"],
+        "timeout": 90,
+        "requires": "biome",
+        "optional": True,
+    },
     "frontend-build": {
         "label": "Frontend production build",
         "command": ["npm", "run", "build", "--prefix", "frontend"],
@@ -623,12 +658,18 @@ def run_local_workflow(session_id: str) -> dict:
     if not work_session_status(session_id).get("active"):
         raise CodeStudioError("Coding session tidak aktif.")
 
+    # Default workflow is read-only. Safe formatting repair remains a separate,
+    # explicitly selected task so a routine audit never rewrites unrelated files.
     sequence = [
-        "local-safe-autofix",
         "local-static-analysis",
         "django-check",
         "python-compile",
         "javascript-compile",
+        "ruff-check",
+        "ruff-format-check",
+        "basedpyright-check",
+        "shellcheck",
+        "biome-check",
         "code-studio-tests",
         "django-tests",
         "git-diff-check",
@@ -636,10 +677,13 @@ def run_local_workflow(session_id: str) -> dict:
     results = []
     for task_id in sequence:
         task = TASKS[task_id]
-        if task.get("requires") and not shutil.which(task["requires"]):
+        missing = task.get("requires") and not shutil.which(task["requires"])
+        if task_id == "frontend-build" and not (ROOT / "frontend" / "node_modules").is_dir():
+            missing = "frontend/node_modules (offline-safe; npm install is never run automatically)"
+        if missing:
             results.append({
                 "task": task_id, "label": task["label"], "status": "skipped",
-                "returncode": None, "output": f"Required program not installed: {task['requires']}",
+                "returncode": None, "output": f"Optional tool unavailable: {missing}",
             })
             continue
         result = run_task(task_id, session_id)
