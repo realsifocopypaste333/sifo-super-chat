@@ -446,12 +446,7 @@
       const data = await api("/api/code/git-diff/?path=" + encodeURIComponent(path));
       state.bottom = "git";
       document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "git"));
-      const chat = $("chat-workspace");
-    const content = $("bottom-content");
-    if (chat) chat.hidden = state.bottom !== "chat";
-    content.hidden = state.bottom === "chat";
-    if (state.bottom === "chat") { renderChat(); return; }
-    content.replaceChildren();
+      const content = $("bottom-content"); content.replaceChildren();
       const pre = document.createElement("pre"); pre.textContent = data.diff || "No unstaged diff for this file.";
       content.append(pre);
       if (data.truncated) log("Git diff output was truncated at 24,000 characters.");
@@ -572,7 +567,12 @@
     } finally { button.disabled = false; button.textContent = "Run LSP diagnostics"; }
   };
   const renderBottom = () => {
-    const content = $("bottom-content"); content.replaceChildren();
+    const chat = $("chat-workspace");
+    const content = $("bottom-content");
+    if (chat) chat.hidden = state.bottom !== "chat";
+    content.hidden = state.bottom === "chat";
+    if (state.bottom === "chat") { renderChat(); return; }
+    content.replaceChildren();
     if (state.bottom === "git") {
       const pre = document.createElement("pre"); pre.textContent = content.dataset.git || "Git status unavailable"; content.append(pre);
     } else if (state.bottom === "output") {
