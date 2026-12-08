@@ -1,51 +1,61 @@
 # SIFO Deterministic Coding Engine
 
-## Implemented first milestone
+## Shared architecture
 
-The engine is deterministic and does not import or call AI providers. It supports:
-- Indonesian and English commands for Python, C and Rust starter projects.
-- Versioned JSON plans regenerated and checked server-side, with explicit confirmation.
-- Fixed project templates for Python, C (CMake) and Rust (Cargo).
-- Python function insertion after parsing the existing source with ast.
-- Isolated project directories, workspace path/symlink checks, exclusive file creation and bounded writes.
-- Active Code Studio session enforcement and Working SQLite file snapshots.
-- Python syntax validation, bounded C compiler/Rust Cargo checks when toolchains are installed.
-- Outbox synchronization with a visible pending flag.
+The deterministic engine has one parser, one versioned neutral JSON
+specification, one Jinja renderer, one bounded executor and one retry loop.
+Language-specific behavior is isolated in type maps, template packs and
+compiler/test adapters.
 
-## Supported commands
+Supported starter targets: Python, C, C++ and Rust.
 
-- buat proyek python kalkulator
-- buat proyek c hello
-- buat proyek rust hello_world
-- tambah fungsi jumlah di app.py dengan param a, b
+## Neutral JSON specification
 
-English equivalents are supported for the same grammar.
+The schema describes:
+- project name and target language
+- entities and fields using abstract types: text, integer, decimal, boolean, date
+- pages and CLI commands
+- validation rules
+- generation policy: safe_auto_fix, max_retries (0–2), auto_run
 
-## API
+The source specification is saved as sifo-spec.json in every generated
+project. Source code is generated from this neutral data; it is not stored
+inside the specification.
 
-POST /api/code/deterministic/ (authenticated and CSRF protected).
+## Template and adapter matrix
 
-Plan:
-{"action":"plan","command":"buat proyek python kalkulator"}
+| Language | Template pack | Verification |
+|---|---|---|
+| Python | templates/python | compileall, pytest when installed, Ruff when installed |
+| C | templates/c | cc/gcc/clang bounded compile |
+| C++ | templates/cpp | c++/g++/clang++ bounded compile |
+| Rust | templates/rust | cargo check --offline --message-format=json and cargo test |
 
-Execute a reviewed plan:
-{"action":"execute","plan":{...},"session_id":"ACTIVE_SESSION_ID","confirmed":true}
+All compiler commands use fixed argument arrays, no shell, timeouts and
+bounded output. Rust compiler-message JSON is normalized into diagnostics.
+The shared retry loop is capped at two attempts. Safe repair is opt-in and
+uses only Ruff's safe fixes and Cargo's compiler-suggested fixes. C/C++
+diagnostics are reported for review; the engine does not invent source edits.
 
-The server regenerates the plan from the original command and compares it with the reviewed plan. Existing files are never overwritten. Projects are created in a new directory named after the project.
-Execution requires an active Code Studio coding session. Generated files are
-recorded in the existing Working SQLite and synchronized through the existing
-three-store outbox.
+## Code Studio flow
 
-## Explicit limitations
+1. Enter a supported deterministic command or paste a neutral JSON spec.
+2. The server validates the schema and renders a plan without calling AI.
+3. Review every generated file and path.
+4. Start a Code Studio session and explicitly confirm execution.
+5. The server rebuilds the canonical plan and rejects client-edited plans.
+6. Files are written only inside the workspace; existing files are never
+   overwritten and symlink/path traversal targets are rejected.
+7. Working SQLite snapshots are recorded and outboxes are synchronized.
+8. Language adapters validate the project. If enabled, the bounded safe-fix
+   rules may run and validation is repeated.
+9. If validation passes and auto_run is enabled, the generated CLI starter is
+   launched with a fixed command and a strict timeout.
 
-This milestone does not claim arbitrary natural-language coding, arbitrary
-refactoring, compiler-driven repair, or autonomous C/Rust modification.
-C and Rust currently have starter templates and optional bounded compiler checks only. Python function insertion
-is a bounded AST-validated append operation. No generic error auto-fix is
-attempted. These are subsequent milestones and must not be presented as done.
+## Current boundaries
 
-## Verification
-
-Run:
-python manage.py test brain_app.test_deterministic_engine brain_app.test_git_orchestration brain_app.test_code_studio
-python manage.py check
+This stage creates typed CLI starter projects, preserves the JSON model, runs
+bounded compiler/tests and returns diagnostics/output. It does not yet create
+arbitrary production web interfaces, database migrations, or full business
+logic from vague descriptions. Those require explicit schema and templates
+for each supported component.
