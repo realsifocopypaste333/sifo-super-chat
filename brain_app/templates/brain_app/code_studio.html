@@ -77,6 +77,15 @@
             <section class="deterministic-panel" aria-label="Deterministic coding without AI">
               <div class="deterministic-heading"><strong>DETERMINISTIC CODING · NO AI</strong><span>Rule-based commands · zero AI calls</span></div>
               <textarea id="deterministic-command" rows="2" placeholder="Contoh: buat proyek python kalkulator"></textarea>
+              <div class="deterministic-wizard">
+                <div class="deterministic-actions">
+                  <button id="deterministic-wizard-start" class="tool-button">Start guided Q&amp;A</button>
+                  <span id="deterministic-wizard-step" class="muted">Build a specification step by step without AI.</span>
+                </div>
+                <div id="deterministic-wizard-question" class="wizard-question" hidden></div>
+                <input id="deterministic-wizard-answer" class="dark-input" placeholder="Your answer for this step…" hidden>
+                <button id="deterministic-wizard-next" class="tool-button" hidden>Submit answer</button>
+              </div>
               <textarea id="deterministic-spec" rows="5" spellcheck="false" placeholder='{"schema_version":1,"project":{"name":"inventory","language":"python"},"entities":[{"name":"Product","fields":[{"name":"title","type":"text","required":true},{"name":"price","type":"decimal"}]}],"pages":[{"name":"home","title":"Home"}],"cli_commands":[{"name":"run","description":"Run the application"}],"validation_rules":[],"generation":{"safe_auto_fix":true,"max_retries":1}}'></textarea>
               <div class="deterministic-actions">
                 <button id="deterministic-spec-plan-button" class="tool-button">Build from neutral JSON spec</button>
