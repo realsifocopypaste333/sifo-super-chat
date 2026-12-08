@@ -863,7 +863,7 @@
       $("deterministic-wizard-answer").hidden = false;
       $("deterministic-wizard-answer").value = "";
       $("deterministic-wizard-next").hidden = false;
-      $("deterministic-wizard-step").textContent = "Step 1 · project name";
+      $("deterministic-wizard-step").textContent = "Pertanyaan 1 dari " + result.total_steps;
       $("deterministic-wizard-answer").focus();
     } catch (error) { toast(error.message, true); }
     finally { $("deterministic-wizard-start").disabled = false; }
@@ -884,11 +884,11 @@
         $("deterministic-spec").value = JSON.stringify(result.spec, null, 2);
         $("deterministic-wizard-answer").hidden = true;
         $("deterministic-wizard-next").hidden = true;
-        $("deterministic-wizard-step").textContent = "Specification complete · review the JSON below, then build its plan.";
-        log("Guided specification completed using deterministic Q&A; AI calls: 0.");
+        $("deterministic-wizard-step").textContent = "Kebutuhan aplikasi sudah dicatat. SIFO sedang menyiapkan rencana.";
+        log("Ringkasan kebutuhan aplikasi selesai; detail teknis disusun otomatis.");
+        await buildDeterministicSpecPlan();
       } else {
-        const steps = ["project_name", "language", "entities", "pages", "cli_commands", "validation_rules", "generation"];
-        $("deterministic-wizard-step").textContent = "Step " + (steps.indexOf(result.step) + 1) + " of " + steps.length;
+        $("deterministic-wizard-step").textContent = "Pertanyaan " + result.step_number + " dari " + result.total_steps;
         $("deterministic-wizard-answer").focus();
       }
     } catch (error) {
