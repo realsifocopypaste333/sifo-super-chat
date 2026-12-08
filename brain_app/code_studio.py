@@ -266,8 +266,13 @@ def _patch_target(patch_text: str):
     old_path, new_path = diff_headers[0]
     if old_path != new_path or any(ch.isspace() for ch in old_path) or '"' in old_path or "\\" in old_path:
         raise CodeStudioError("Path patch harus sederhana dan sama pada sisi lama/baru; path dengan spasi atau quote ditolak.")
-    old_headers = re.findall(r"^--- (.+)$", patch_text, re.MULTILINE)
-    new_headers = re.findall(r"^\+\+\+ (.+)$", patch_text, re.MULTILINE)
+    first_hunk = next(
+        (index for index, line in enumerate(patch_lines) if line.startswith("@@ ")),
+        len(patch_lines),
+    )
+    header_lines = patch_lines[:first_hunk]
+    old_headers = [line[4:] for line in header_lines if line.startswith("--- ")]
+    new_headers = [line[4:] for line in header_lines if line.startswith("+++ ")]
     if len(old_headers) != 1 or len(new_headers) != 1:
         raise CodeStudioError("Header --- dan +++ harus ada tepat satu pasang.")
     old_header = old_headers[0].split("\t", 1)[0]
