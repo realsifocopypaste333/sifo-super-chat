@@ -48,11 +48,14 @@ def interpret(command):
         raise EngineError(f"Perintah wajib diisi dan maksimal {MAX_COMMAND} karakter.")
     command = command.strip()
     match = re.fullmatch(
-        r"(?:buat|bikin|create)\s+(?:proyek|project)\s+(python|c\+\+|c|rust)\s+(?:bernama|nama|name)?\s*([A-Za-z0-9_-]{1,64})",
+        r"(?:buat|bikin|create)\s+(?:proyek|project)\s+(python|c\+\+|cpp|c|rust)\s+(?:bernama|nama|name)?\s*([A-Za-z0-9_-]{1,64})",
         command, re.I,
     )
     if match:
-        return {"intent": "create_project", "language": match.group(1).lower(), "name": _name(match.group(2))}
+        language = match.group(1).lower()
+        if language == "c++":
+            language = "cpp"
+        return {"intent": "create_project", "language": language, "name": _name(match.group(2))}
     match = re.fullmatch(
         r"(?:tambah|buat|add|create)\s+(?:fungsi|function)\s+([A-Za-z_][A-Za-z0-9_]*)\s+(?:di|pada|in)\s+([A-Za-z0-9_./-]+)(?:\s+(?:dengan|with)\s+param(?:eter)?\s+([A-Za-z0-9_, ]+))?",
         command, re.I,
