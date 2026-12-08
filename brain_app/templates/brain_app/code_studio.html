@@ -56,8 +56,33 @@
           <div id="editor-empty" class="editor-empty"><div class="empty-logo">⌘</div><h2>Code Studio</h2><p>Open a file, start a coding session, then invite your AI team to inspect and improve the code.</p><div class="shortcut-list"><span><kbd>Ctrl</kbd> + <kbd>S</kbd> Save file</span><span><kbd>Ctrl</kbd> + <kbd>P</kbd> Focus file search</span></div></div>
         </section>
         <section class="bottom-panel">
-          <div class="bottom-tabs"><button class="bottom-tab active" data-bottom="problems">PROBLEMS</button><button class="bottom-tab" data-bottom="output">OUTPUT</button><button class="bottom-tab" data-bottom="git">GIT</button><button class="bottom-tab" data-bottom="tasks">TASKS</button><span class="bottom-spacer"></span><button id="run-diagnostics" class="tool-button">LSP</button><button id="show-diff" class="tool-button">Diff</button><select id="task-select" class="task-select" aria-label="Project task"></select><button id="run-task" class="tool-button">Run task</button><button id="toggle-bottom" class="icon-button">⌄</button></div>
-          <div id="bottom-content" class="bottom-content"><div class="muted">LSP diagnostics are available to AI agents through the shared SIFO language-server tools. Ask the team to inspect the active file.</div></div>
+          <div class="bottom-tabs">
+            <button class="bottom-tab active" data-bottom="chat">CHAT</button>
+            <button class="bottom-tab" data-bottom="problems">PROBLEMS</button>
+            <button class="bottom-tab" data-bottom="output">OUTPUT</button>
+            <button class="bottom-tab" data-bottom="git">GIT</button>
+            <button class="bottom-tab" data-bottom="tasks">TASKS</button>
+            <span class="bottom-spacer"></span>
+            <span id="chat-agent-summary" class="chat-agent-summary">0 AI selected</span>
+            <button id="run-diagnostics" class="tool-button">LSP</button>
+            <button id="show-diff" class="tool-button">Diff</button>
+            <select id="task-select" class="task-select" aria-label="Project task"></select>
+            <button id="run-task" class="tool-button">Run task</button>
+            <button id="toggle-bottom" class="icon-button" title="Collapse panel">⌄</button>
+          </div>
+          <div id="chat-workspace" class="chat-workspace">
+            <div id="chat-messages" class="chat-messages" aria-live="polite">
+              <div class="chat-welcome"><span class="chat-welcome-icon">✧</span><div><strong>SIFO AI Coding Chat</strong><p>Pilih beberapa AI di panel kanan, jelaskan tujuan coding, lalu biarkan mereka menganalisis, berkolaborasi, dan menyiapkan patch untuk ditinjau.</p></div></div>
+            </div>
+            <div class="chat-composer">
+              <textarea id="chat-input" rows="2" placeholder="Tanyakan, jelaskan fitur, minta debug, refactor, atau rencanakan perubahan… (Enter untuk kirim, Shift+Enter untuk baris baru)"></textarea>
+              <div class="chat-composer-footer">
+                <span class="chat-safety-note">AI dapat menganalisis dan menyiapkan patch. Perubahan file tetap melalui validasi dan persetujuan.</span>
+                <button id="chat-send" class="tool-button primary">✧ Send to AI team</button>
+              </div>
+            </div>
+          </div>
+          <div id="bottom-content" class="bottom-content" hidden><div class="muted">LSP diagnostics and workspace output.</div></div>
         </section>
       </main>
       <aside class="ai-panel">
