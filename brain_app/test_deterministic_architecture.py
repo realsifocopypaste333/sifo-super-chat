@@ -90,6 +90,12 @@ class NeutralSpecificationTests(TestCase):
 
  def test_empty_cli_command_lists_compile_for_each_language(self):
   import shutil
+  with TemporaryDirectory() as tmp:
+   root=Path(tmp); spec=default_spec("empty_cli","python"); spec["cli_commands"]=[]
+   for relative,content in render_specification(spec).items():
+    target=root/relative; target.parent.mkdir(parents=True,exist_ok=True); target.write_text(content,encoding="utf-8")
+   result=validate_project(root,"python")
+   self.assertEqual(result["status"],"passed",result["diagnostics"])
   for lang,compilers in (("c",("cc","gcc","clang")),("cpp",("c++","g++","clang++"))):
    if not any(shutil.which(name) for name in compilers): self.skipTest("Native C/C++ toolchain unavailable.")
    with TemporaryDirectory() as tmp:
