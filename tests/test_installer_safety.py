@@ -204,6 +204,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertLess(start_body.index("cmd_webui_restart"), start_body.index("start_opencode_web"))
         self.assertIn("opencode-web.service", ecosystem)
         self.assertIn("Description=OpenCode Web (SIFO managed)", ecosystem)
+        self.assertIn("MIGRATE: menghentikan OpenCode Web PID lama", ecosystem)
         self.assertIn('status_one "OpenCode Web" user opencode-web.service', ecosystem)
 
 
