@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0 };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0, deterministicPlan: null };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -29,6 +29,8 @@
     $("start-session").disabled = !!id;
     $("finish-session").disabled = !id;
     $("save-file").disabled = !id || !state.current || !state.dirty;
+    const deterministicExecute = $("deterministic-execute-button");
+    if (deterministicExecute) deterministicExecute.disabled = !id || !state.deterministicPlan;
   };
   const startSession = async () => {
     if (state.sessionId) return state.sessionId;
@@ -827,6 +829,53 @@
       updateLines(); renderHighlight(); setDirty(true);
     }
   };
+  const buildDeterministicPlan = async () => {
+    const command = $("deterministic-command").value.trim();
+    if (!command) { toast("Enter a supported deterministic command.", true); return; }
+    $("deterministic-plan-button").disabled = true;
+    $("deterministic-status").textContent = "Parsing command and building a local JSON plan…";
+    try {
+      const result = await post("/api/code/deterministic/", { action: "plan", command });
+      state.deterministicPlan = result.plan;
+      $("deterministic-plan-preview").textContent = JSON.stringify(result.plan, null, 2);
+      $("deterministic-plan-preview").hidden = false;
+      $("deterministic-execute-button").disabled = !state.sessionId;
+      $("deterministic-status").textContent = "Plan ready. Review every target and operation. No AI provider was called.";
+      log("Deterministic plan created locally; AI calls: 0.");
+    } catch (error) {
+      state.deterministicPlan = null;
+      $("deterministic-plan-preview").textContent = "";
+      $("deterministic-plan-preview").hidden = true;
+      $("deterministic-execute-button").disabled = true;
+      $("deterministic-status").textContent = "Plan failed: " + error.message;
+      toast(error.message, true);
+    } finally { $("deterministic-plan-button").disabled = false; }
+  };
+  const executeDeterministicPlan = async () => {
+    if (!state.deterministicPlan) { toast("Build a plan first.", true); return; }
+    if (!state.sessionId) { toast("Start a coding session first.", true); return; }
+    const paths = (state.deterministicPlan.operations || []).map(item => item.path).join("\\n");
+    if (!confirm("Execute this reviewed no-AI plan?\\n\\n" + paths + "\\n\\nExisting files will not be overwritten.")) return;
+    $("deterministic-execute-button").disabled = true;
+    $("deterministic-status").textContent = "Executing deterministic file operations…";
+    try {
+      const result = await post("/api/code/deterministic/", {
+        action: "execute", plan: state.deterministicPlan,
+        session_id: state.sessionId, confirmed: true
+      });
+      state.deterministicPlan = null;
+      $("deterministic-plan-preview").textContent = JSON.stringify(result, null, 2);
+      $("deterministic-status").textContent = result.message + (result.orchestration_sync_pending ? " SQLite sync is pending; retry sync from orchestration." : "");
+      log("Deterministic engine wrote " + (result.written || []).length + " file(s); AI calls: 0.");
+      await refreshWorkspace();
+      toast("Deterministic coding completed");
+    } catch (error) {
+      $("deterministic-status").textContent = "Execution stopped: " + error.message;
+      toast(error.message, true);
+    } finally {
+      $("deterministic-execute-button").disabled = !state.sessionId || !state.deterministicPlan;
+    }
+  };
   const init = async () => {
     try {
       const monacoReady = await Promise.race([
@@ -872,6 +921,9 @@
     }
     if (state.debateId) pollDebate();
   };
+  $("deterministic-plan-button").addEventListener("click", buildDeterministicPlan);
+  $("deterministic-execute-button").addEventListener("click", executeDeterministicPlan);
+  $("deterministic-command").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); buildDeterministicPlan(); } });
   $("file-filter").addEventListener("input", renderFiles);
   $("run-search").addEventListener("click", runSourceSearch);
   $("source-search").addEventListener("keydown", event => { if (event.key === "Enter") runSourceSearch(); });
