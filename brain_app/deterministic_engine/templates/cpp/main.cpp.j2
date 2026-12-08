@@ -8,7 +8,8 @@ struct {{ entity.name }} {
 {% endfor %}};
 {% endfor %}
 int main(int argc, char **argv) {
-    std::cout << "{{ spec.project.name }}" << std::endl;
+{% if not spec.cli_commands %}    (void)argv;
+{% endif %}    std::cout << "{{ spec.project.name }}" << std::endl;
     if (argc < 2) {
         std::cout << "Usage: app <command>" << std::endl;
         return 0;

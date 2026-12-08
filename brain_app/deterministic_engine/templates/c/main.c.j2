@@ -9,7 +9,8 @@ typedef struct {{ entity.name }} {
 {% endif %}{% endfor %}} {{ entity.name }};
 {% endfor %}
 int main(int argc, char **argv) {
-    puts("{{ spec.project.name }}");
+{% if not spec.cli_commands %}    (void)argv;
+{% endif %}    puts("{{ spec.project.name }}");
     if (argc < 2) {
         puts("Usage: app <command>");
         return 0;
