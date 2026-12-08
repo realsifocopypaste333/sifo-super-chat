@@ -1,8 +1,8 @@
 {% if spec.entities %}from dataclasses import dataclass
 {% endif %}{% for entity in spec.entities %}
-@dataclass
+@dataclass(kw_only=True)
 class {{ entity.name }}:
-{% for field in entity.fields %}    {{ field.name }}: {{ types[field.type] }}{% if not field.required %} | None{% endif %}
+{% for field in entity.fields %}    {{ field.name }}: {{ types[field.type] }}{% if not field.required %} | None = None{% endif %}
 {% endfor %}
 {% endfor %}
 def main() -> None:

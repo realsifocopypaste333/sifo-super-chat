@@ -3,7 +3,8 @@
 #include <stdio.h>
 {% for entity in spec.entities %}
 typedef struct {{ entity.name }} {
-{% for field in entity.fields %}    {{ types[field.type] }} {{ field.name }}{% if field.type == "text" %}[256]{% elif field.type == "date" %}[11]{% endif %};
+{% for field in entity.fields %}{% if not field.required %}    bool has_{{ field.name }};
+{% endif %}    {{ types[field.type] }} {{ field.name }}{% if field.type == "text" %}[256]{% elif field.type == "date" %}[11]{% endif %};
 {% endfor %}} {{ entity.name }};
 {% endfor %}
 int main(void) {

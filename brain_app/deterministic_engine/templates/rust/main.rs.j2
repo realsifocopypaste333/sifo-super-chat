@@ -1,7 +1,7 @@
 {% for entity in spec.entities %}
 #[derive(Debug, Clone)]
 pub struct {{ entity.name }} {
-{% for field in entity.fields %}    pub {{ field.name }}: {{ types[field.type] }},
+{% for field in entity.fields %}    pub {{ field.name }}: {% if not field.required %}Option<{{ types[field.type] }}>{% else %}{{ types[field.type] }}{% endif %},
 {% endfor %}}
 {% endfor %}
 fn main() {

@@ -54,7 +54,9 @@ def validate_project(root,language):
   if importlib.util.find_spec("pytest"):
    r=_run([sys.executable,"-B","-m","pytest","-q","-p","no:cacheprovider"],root,45); checks.append({"tool":"pytest","status":"passed" if r["returncode"]==0 else "failed"})
    if r["returncode"]: diagnostics.append({"tool":"pytest","level":"error","message":r["stdout"]+r["stderr"]})
-  else: checks.append({"tool":"pytest","status":"skipped","reason":"not installed"})
+  else:
+   checks.append({"tool":"pytest","status":"failed","reason":"required test runner not installed"})
+   diagnostics.append({"tool":"pytest","level":"error","message":"pytest is required for a successful Python project validation."})
   ruff=shutil.which("ruff")
   if ruff:
    r=_run([ruff,"check","--no-cache","--output-format","json","."],root,25); checks.append({"tool":"ruff","status":"passed" if r["returncode"]==0 else "failed"})

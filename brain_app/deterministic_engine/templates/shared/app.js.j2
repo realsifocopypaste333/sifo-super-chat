@@ -1,7 +1,6 @@
 "use strict";
 (function () {
-  const specNode = document.getElementById("sifo-spec");
-  const SPEC = JSON.parse(specNode.textContent);
+  const SPEC = JSON.parse(document.getElementById("sifo-spec").textContent);
   const nav = document.getElementById("entity-nav");
   const workspace = document.getElementById("workspace");
   const summary = document.getElementById("record-summary");
@@ -13,65 +12,113 @@
   let editingId = null;
   let searchTerm = "";
   let memoryStore = {};
+
   function readStore() {
-    try { const raw = localStorage.getItem(storageKey); const parsed = raw ? JSON.parse(raw) : {}; return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}; }
-    catch (_) { return memoryStore; }
+    try {
+      const raw = localStorage.getItem(storageKey);
+      const parsed = raw ? JSON.parse(raw) : {};
+      return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
+    } catch (_) { return memoryStore; }
   }
   function writeStore(value) {
-    memoryStore = value;
-    try { localStorage.setItem(storageKey, JSON.stringify(value)); }
-    catch (_) { summary.textContent = "Storage unavailable; data is kept only until this page closes."; }
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(value));
+      memoryStore = value;
+      return true;
+    } catch (_) {
+      summary.textContent = "Storage unavailable; data is kept only until this page closes.";
+      return false;
+    }
   }
-  function rows(name) { const all = readStore(); return Array.isArray(all[name]) ? all[name] : []; }
+  function rows(name) {
+    const all = readStore();
+    return Array.isArray(all[name]) ? all[name] : [];
+  }
   function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;
     if (text !== undefined) node.textContent = String(text);
     return node;
   }
-  function fieldLabel(name) { return name.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, function (c) { return c.toUpperCase(); }); }
+  function fieldLabel(name) {
+    return name.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, c => c.toUpperCase());
+  }
   function visibleEntities() {
-    const page = pages.find(function (item) { return item.name === activePage; });
+    const page = pages.find(item => item.name === activePage);
     if (!page) return entities;
-    if (Array.isArray(page.entities)) return entities.filter(function (item) { return page.entities.includes(item.name); });
+    if (Array.isArray(page.entities)) return entities.filter(item => page.entities.includes(item.name));
     return pages.indexOf(page) === 0 ? entities : [];
   }
   function renderPageNav() {
     const pageNav = document.getElementById("page-nav");
     pageNav.replaceChildren();
-    pages.forEach(function (page) {
+    pages.forEach(page => {
       const button = el("button", "", page.title);
       button.type = "button";
       button.setAttribute("aria-pressed", String(page.name === activePage));
-      button.addEventListener("click", function () {
+      button.addEventListener("click", () => {
         activePage = page.name;
         const available = visibleEntities();
         activeEntity = available[0] ? available[0].name : "";
-        editingId = null; searchTerm = ""; render();
+        editingId = null;
+        searchTerm = "";
+        render();
       });
       pageNav.appendChild(button);
     });
   }
   function renderNav() {
     nav.replaceChildren();
-    visibleEntities().forEach(function (entity) {
+    visibleEntities().forEach(entity => {
       const button = el("button", "", entity.name);
       button.type = "button";
       button.setAttribute("aria-pressed", String(entity.name === activeEntity));
-      button.addEventListener("click", function () { activeEntity = entity.name; editingId = null; searchTerm = ""; render(); });
+      button.addEventListener("click", () => {
+        activeEntity = entity.name;
+        editingId = null;
+        searchTerm = "";
+        render();
+      });
       nav.appendChild(button);
     });
   }
   function rulesFor(entity, field) {
-    return (SPEC.validation_rules || []).filter(function (rule) { return rule.entity === entity.name && rule.field === field.name; });
+    return (SPEC.validation_rules || []).filter(rule => rule.entity === entity.name && rule.field === field.name);
+  }
+  function validateRecord(entity, value, existing, ignoreId) {
+    for (const field of entity.fields) {
+      const v = value[field.name];
+      const empty = v === "" || v === null || v === undefined;
+      if (field.required && empty) return fieldLabel(field.name) + " is required.";
+      if (empty) continue;
+      if (field.type === "text" && typeof v !== "string") return fieldLabel(field.name) + " must be text.";
+      if (field.type === "date") {
+        if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return fieldLabel(field.name) + " must be a valid date.";
+        const date = new Date(v + "T00:00:00Z");
+        if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== v) return fieldLabel(field.name) + " must be a valid date.";
+      }
+      if (field.type === "boolean" && typeof v !== "boolean") return fieldLabel(field.name) + " must be true or false.";
+      if (field.type === "integer" && !Number.isSafeInteger(v)) return fieldLabel(field.name) + " must be a safe integer.";
+      if (field.type === "decimal" && (typeof v !== "number" || !Number.isFinite(v))) return fieldLabel(field.name) + " must be a finite number.";
+      for (const rule of rulesFor(entity, field)) {
+        if (rule.rule === "required" && empty) return fieldLabel(field.name) + " is required.";
+        if ((rule.rule === "min" || rule.rule === "max") &&
+            (rule.rule === "min" ? v < rule.value : v > rule.value))
+          return fieldLabel(field.name) + " must be " + rule.rule + " " + rule.value + ".";
+        if (rule.rule === "unique" && existing.some(item =>
+          item.id !== ignoreId && String(item[field.name]).toLocaleLowerCase() === String(v).toLocaleLowerCase()))
+          return fieldLabel(field.name) + " must be unique.";
+      }
+    }
+    return "";
   }
   function render() {
     renderPageNav();
     const available = visibleEntities();
-    if (!available.some(function (item) { return item.name === activeEntity; })) activeEntity = available[0] ? available[0].name : "";
+    if (!available.some(item => item.name === activeEntity)) activeEntity = available[0] ? available[0].name : "";
     renderNav();
     workspace.replaceChildren();
-    const entity = available.find(function (item) { return item.name === activeEntity; });
+    const entity = available.find(item => item.name === activeEntity);
     if (!entity) {
       const panel = el("section", "panel");
       panel.appendChild(el("h2", "", "Your application is ready"));
@@ -88,19 +135,24 @@
     const form = el("form", "record-form");
     form.noValidate = true;
     const grid = el("div", "field-grid");
-    entity.fields.forEach(function (field) {
+    entity.fields.forEach(field => {
       const wrap = el("div", "field");
       const label = el("label", "", fieldLabel(field.name) + (field.required ? " *" : ""));
       label.htmlFor = "field-" + field.name;
       const input = document.createElement("input");
       input.id = label.htmlFor;
       input.name = field.name;
-      input.type = field.type === "date" ? "date" : field.type === "boolean" ? "checkbox" : field.type === "integer" || field.type === "decimal" ? "number" : "text";
+      input.type = field.type === "date" ? "date" : field.type === "boolean" ? "checkbox" :
+        field.type === "integer" || field.type === "decimal" ? "number" : "text";
       if (field.type === "integer") input.step = "1";
       if (field.type === "decimal") input.step = "any";
-      input.required = Boolean(field.required);
+      input.required = Boolean(field.required && field.type !== "boolean");
+      for (const rule of rulesFor(entity, field)) {
+        if (rule.rule === "min") input.min = String(rule.value);
+        if (rule.rule === "max") input.max = String(rule.value);
+      }
       if (editingId !== null) {
-        const record = rows(entity.name).find(function (item) { return item.id === editingId; });
+        const record = rows(entity.name).find(item => item.id === editingId);
         if (record && record[field.name] !== undefined && record[field.name] !== null) {
           if (field.type === "boolean") input.checked = Boolean(record[field.name]);
           else input.value = String(record[field.name]);
@@ -118,42 +170,41 @@
     if (editingId !== null) {
       const cancel = el("button", "button", "Cancel");
       cancel.type = "button";
-      cancel.addEventListener("click", function () { editingId = null; render(); });
+      cancel.addEventListener("click", () => { editingId = null; render(); });
       actions.appendChild(cancel);
     }
     form.append(grid, error, actions);
-    form.addEventListener("submit", function (event) {
+    form.addEventListener("submit", event => {
       event.preventDefault();
       const value = {};
-      entity.fields.forEach(function (field) {
+      entity.fields.forEach(field => {
         const input = form.elements.namedItem(field.name);
         if (field.type === "boolean") value[field.name] = input.checked;
-        else if (field.type === "integer") value[field.name] = input.value === "" ? null : Number.parseInt(input.value, 10);
-        else if (field.type === "decimal") value[field.name] = input.value === "" ? null : Number(input.value);
+        else if (field.type === "integer" || field.type === "decimal")
+          value[field.name] = input.value === "" ? null : Number(input.value);
         else value[field.name] = input.value.trim();
       });
       const existing = rows(entity.name);
-      for (const field of entity.fields) {
-        const v = value[field.name];
-        if (field.required && (v === "" || v === null || v === undefined || (field.type === "boolean" && v !== true))) { error.textContent = fieldLabel(field.name) + " is required."; return; }
-        if (field.type === "integer" && v !== null && !Number.isSafeInteger(v)) { error.textContent = fieldLabel(field.name) + " must be a safe integer."; return; }
-        if (field.type === "decimal" && v !== null && !Number.isFinite(v)) { error.textContent = fieldLabel(field.name) + " must be a finite number."; return; }
-        for (const rule of rulesFor(entity, field)) {
-          if (rule.rule === "required" && (v === "" || v === null || v === undefined || (field.type === "boolean" && v !== true))) { error.textContent = fieldLabel(field.name) + " is required."; return; }
-          if ((rule.rule === "min" || rule.rule === "max") && v !== "" && v !== null && (rule.rule === "min" ? v < rule.value : v > rule.value)) { error.textContent = fieldLabel(field.name) + " must be " + rule.rule + " " + rule.value + "."; return; }
-          if (rule.rule === "unique" && existing.some(function (item) { return item.id !== editingId && String(item[field.name]).toLocaleLowerCase() === String(v).toLocaleLowerCase(); })) { error.textContent = fieldLabel(field.name) + " must be unique."; return; }
-        }
-      }
-      const next = existing.filter(function (item) { return item.id !== editingId; });
-      next.push(Object.assign({ id: editingId || (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()) }, value));
-      const all = readStore(); all[entity.name] = next; writeStore(all); editingId = null; render();
+      const message = validateRecord(entity, value, existing, editingId);
+      if (message) { error.textContent = message; return; }
+      const next = existing.filter(item => item.id !== editingId);
+      const id = editingId || (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() :
+        String(Date.now()) + "-" + String(Math.random()).slice(2));
+      next.push(Object.assign({ id }, value));
+      const all = readStore();
+      all[entity.name] = next;
+      if (!writeStore(all)) { error.textContent = "Could not save: browser storage is unavailable or full."; return; }
+      editingId = null;
+      render();
     });
     panel.appendChild(form);
     const toolbar = el("div", "toolbar");
     const search = document.createElement("input");
-    search.type = "search"; search.placeholder = "Search records…"; search.value = searchTerm;
+    search.type = "search";
+    search.placeholder = "Search records…";
+    search.value = searchTerm;
     search.setAttribute("aria-label", "Search records");
-    search.addEventListener("input", function () { searchTerm = search.value; renderTable(entity, tableWrap); });
+    search.addEventListener("input", () => { searchTerm = search.value; renderTable(entity, tableWrap); });
     toolbar.appendChild(search);
     const tableWrap = el("div", "table-wrap");
     panel.append(toolbar, tableWrap);
@@ -162,56 +213,104 @@
   }
   function renderTable(entity, target) {
     target.replaceChildren();
-    const visible = rows(entity.name).filter(function (record) {
-      return !searchTerm || entity.fields.some(function (field) { return String(record[field.name] ?? "").toLocaleLowerCase().includes(searchTerm.toLocaleLowerCase()); });
-    });
-    if (!visible.length) { target.appendChild(el("div", "empty", searchTerm ? "No matching records." : "No records yet. Use the form above to add the first one.")); }
-    else {
+    const visible = rows(entity.name).filter(record =>
+      !searchTerm || entity.fields.some(field =>
+        String(record[field.name] ?? "").toLocaleLowerCase().includes(searchTerm.toLocaleLowerCase())));
+    if (!visible.length) {
+      target.appendChild(el("div", "empty", searchTerm ? "No matching records." :
+        "No records yet. Use the form above to add the first one."));
+    } else {
       const table = document.createElement("table");
-      const head = document.createElement("thead"), hr = document.createElement("tr");
-      entity.fields.forEach(function (field) { hr.appendChild(el("th", "", fieldLabel(field.name))); });
-      hr.appendChild(el("th", "", "Actions")); head.appendChild(hr);
+      const head = document.createElement("thead");
+      const hr = document.createElement("tr");
+      entity.fields.forEach(field => hr.appendChild(el("th", "", fieldLabel(field.name))));
+      hr.appendChild(el("th", "", "Actions"));
+      head.appendChild(hr);
       const body = document.createElement("tbody");
-      visible.forEach(function (record) {
+      visible.forEach(record => {
         const tr = document.createElement("tr");
-        entity.fields.forEach(function (field) { tr.appendChild(el("td", "", record[field.name] === true ? "Yes" : record[field.name] === false ? "No" : (record[field.name] ?? "—"))); });
+        entity.fields.forEach(field => tr.appendChild(el("td", "",
+          record[field.name] === true ? "Yes" : record[field.name] === false ? "No" : (record[field.name] ?? "—"))));
         const actions = el("td", "");
-        const edit = el("button", "secondary", "Edit"); edit.type = "button";
-        edit.addEventListener("click", function () { editingId = record.id; render(); });
-        const remove = el("button", "secondary danger", "Delete"); remove.type = "button";
-        remove.addEventListener("click", function () {
+        const edit = el("button", "secondary", "Edit");
+        edit.type = "button";
+        edit.addEventListener("click", () => { editingId = record.id; render(); });
+        const remove = el("button", "secondary danger", "Delete");
+        remove.type = "button";
+        remove.addEventListener("click", () => {
           if (!window.confirm("Delete this record?")) return;
-          const all = readStore(); all[entity.name] = rows(entity.name).filter(function (item) { return item.id !== record.id; }); writeStore(all);
-          if (editingId === record.id) editingId = null; render();
+          const all = readStore();
+          all[entity.name] = rows(entity.name).filter(item => item.id !== record.id);
+          writeStore(all);
+          if (editingId === record.id) editingId = null;
+          render();
         });
-        actions.append(edit, remove); tr.appendChild(actions); body.appendChild(tr);
+        actions.append(edit, remove);
+        tr.appendChild(actions);
+        body.appendChild(tr);
       });
-      table.append(head, body); target.appendChild(table);
+      table.append(head, body);
+      target.appendChild(table);
     }
-    const count = entities.reduce(function (sum, item) { return sum + rows(item.name).length; }, 0);
+    const count = entities.reduce((sum, item) => sum + rows(item.name).length, 0);
     summary.textContent = count + " record" + (count === 1 ? "" : "s") + " · saved in this browser";
   }
-  document.getElementById("export-data").addEventListener("click", function () {
-    const blob = new Blob([JSON.stringify({ schema_version: SPEC.schema_version, project: SPEC.project, data: readStore() }, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob), link = document.createElement("a");
-    link.href = url; link.download = SPEC.project.name + "-data.json"; link.click(); URL.revokeObjectURL(url);
+  document.getElementById("export-data").addEventListener("click", () => {
+    const blob = new Blob([JSON.stringify({
+      schema_version: SPEC.schema_version, project: SPEC.project, data: readStore()
+    }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = SPEC.project.name + "-data.json";
+    link.click();
+    URL.revokeObjectURL(url);
   });
   const importFile = document.getElementById("import-file");
-  document.getElementById("import-data").addEventListener("click", function () { importFile.click(); });
-  importFile.addEventListener("change", async function () {
-    const file = importFile.files && importFile.files[0]; if (!file) return;
+  document.getElementById("import-data").addEventListener("click", () => importFile.click());
+  importFile.addEventListener("change", async () => {
+    const file = importFile.files && importFile.files[0];
+    if (!file) return;
     try {
+      if (file.size > 5 * 1024 * 1024) throw new Error("Data file exceeds 5 MiB.");
       const parsed = JSON.parse(await file.text());
-      if (!parsed || !parsed.data || typeof parsed.data !== "object" || Array.isArray(parsed.data)) throw new Error("Invalid data file.");
+      if (!parsed || parsed.schema_version !== SPEC.schema_version ||
+          !parsed.project || parsed.project.name !== SPEC.project.name ||
+          !parsed.data || typeof parsed.data !== "object" || Array.isArray(parsed.data))
+        throw new Error("This file does not match this application's data schema.");
       const next = {};
-      entities.forEach(function (entity) {
+      entities.forEach(entity => {
         const records = parsed.data[entity.name] || [];
-        if (!Array.isArray(records)) throw new Error("Invalid collection: " + entity.name);
-        next[entity.name] = records.filter(function (record) { return record && typeof record === "object" && typeof record.id === "string"; });
+        if (!Array.isArray(records) || records.length > 10000)
+          throw new Error("Invalid collection: " + entity.name);
+        const ids = new Set();
+        const accepted = [];
+        records.forEach(record => {
+          if (!record || typeof record !== "object" || Array.isArray(record) ||
+              typeof record.id !== "string" || !record.id || ids.has(record.id))
+            throw new Error("Invalid or duplicate record ID in " + entity.name);
+          const allowed = new Set(["id", ...entity.fields.map(field => field.name)]);
+          if (Object.keys(record).some(key => !allowed.has(key)))
+            throw new Error("Unexpected field in " + entity.name);
+          const value = {};
+          entity.fields.forEach(field => {
+            value[field.name] = record[field.name] === undefined ? null : record[field.name];
+          });
+          const message = validateRecord(entity, value, accepted, null);
+          if (message) throw new Error(entity.name + ": " + message);
+          ids.add(record.id);
+          accepted.push(Object.assign({ id: record.id }, value));
+        });
+        next[entity.name] = accepted;
       });
-      writeStore(next); render(); summary.textContent = "Import complete · " + file.name;
-    } catch (error) { window.alert("Import failed: " + error.message); }
-    finally { importFile.value = ""; }
+      if (Object.keys(parsed.data).some(name => !entities.some(entity => entity.name === name)))
+        throw new Error("File contains unknown collections.");
+      if (!writeStore(next)) throw new Error("Browser storage is unavailable or full.");
+      render();
+      summary.textContent = "Import complete · " + file.name;
+    } catch (error) {
+      window.alert("Import failed: " + error.message);
+    } finally { importFile.value = ""; }
   });
   render();
 })();

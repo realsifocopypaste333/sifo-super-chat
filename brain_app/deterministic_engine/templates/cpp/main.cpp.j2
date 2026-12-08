@@ -1,9 +1,10 @@
 #include <cstdint>
 #include <iostream>
+#include <optional>
 #include <string>
 {% for entity in spec.entities %}
 struct {{ entity.name }} {
-{% for field in entity.fields %}    {{ types[field.type] }} {{ field.name }}{};
+{% for field in entity.fields %}    {% if not field.required %}std::optional<{{ types[field.type] }}>{% else %}{{ types[field.type] }}{% endif %} {{ field.name }}{};
 {% endfor %}};
 {% endfor %}
 int main() {
