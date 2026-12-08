@@ -13,6 +13,10 @@ class InterpreterTests(TestCase):
     def test_english_rust_project(self):
         self.assertEqual(engine.interpret("create project rust hello_world")["language"], "rust")
 
+    def test_cpp_aliases_normalize_to_cpp(self):
+        self.assertEqual(engine.interpret("buat proyek cpp demo")["language"], "cpp")
+        self.assertEqual(engine.interpret("buat proyek c++ demo")["language"], "cpp")
+
     def test_function_command(self):
         parsed = engine.interpret("tambah fungsi jumlah di app.py dengan param a, b")
         self.assertEqual(parsed["parameters"], ["a", "b"])
