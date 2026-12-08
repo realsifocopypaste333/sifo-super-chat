@@ -88,6 +88,24 @@ class CodeStudioToolsTests(SimpleTestCase):
         popen.assert_not_called()
         record.assert_called_once()
 
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    @patch.object(code_studio, "read_file", return_value={"content": "x = 1  \n", "sha256": "a" * 64})
+    @patch.object(code_studio, "save_file", return_value={"sha256": "b" * 64})
+    def test_safe_autofix_only_removes_trailing_whitespace_and_uses_audited_save(self, save, read, session_status):
+        from . import local_coding_engine
+        findings = {"findings": [
+            {"path": "sample.py", "code": "trailing-whitespace"},
+            {"path": "sample.py", "code": "missing-final-newline"},
+        ], "errors": 0, "warnings": 2}
+        clean = {"findings": [], "errors": 0, "warnings": 0}
+        with patch.object(local_coding_engine, "analyze_workspace", side_effect=[findings, clean]):
+            result = code_studio.run_safe_autofix("session-id")
+        self.assertEqual(result["ai_calls"], 0)
+        self.assertEqual(result["files_changed"], 1)
+        self.assertEqual(save.call_args.args[1], "x = 1\n")
+        self.assertEqual(save.call_args.args[2], "a" * 64)
+        self.assertEqual(save.call_args.args[3], "session-id")
+
     def test_task_runner_rejects_arbitrary_commands(self):
         with self.assertRaises(code_studio.CodeStudioError):
             code_studio.run_task("python -c 'import os; os.remove(\"important\")'")
