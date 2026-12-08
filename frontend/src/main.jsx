@@ -383,7 +383,12 @@ I18N_PAIRS.push(...[
   ["TUGAS","TASKS"],["MASALAH","PROBLEMS"],["KELUARAN","OUTPUT"],["Jeda","Pause"],["Lanjutkan","Resume"],
   ["Status bahasa","LSP status"],["Sesi coding aktif","Coding session active"],["Tidak ada file terbuka.","No files open."],
   ["Simpan semua tab sebelum menyelesaikan sesi coding.","Save all tabs before finishing the coding session."],
-  ["Jalankan pemeriksaan proyek","Run project checks"],["Pencarian kode sumber","Source code search"]
+  ["Jalankan pemeriksaan proyek","Run project checks"],["Pencarian kode sumber","Source code search"],
+  ["TINJAU PATCH · TERAPKAN DENGAN PERSETUJUAN","PATCH REVIEW · EXPLICIT APPLY"],
+  ["Tempel unified diff satu file dari tim AI di sini…","Paste a single-file unified diff from the AI team here…"],
+  ["Validasi patch","Validate patch"],["Terapkan patch yang ditinjau","Apply reviewed patch"],
+  ["Patch AI tidak pernah diterapkan otomatis. Validasi dan setujui setiap patch.","AI proposals are never applied automatically. Validate and approve each patch."],
+  ["Patch valid","Patch valid"],["Patch diterapkan","Patch applied"],["Periksa kembali patch","Validate patch again"]
 ]);
 function buildI18nMaps(){
  const idToEn=new Map(),enToId=new Map();
