@@ -77,6 +77,10 @@
             <section class="deterministic-panel" aria-label="Deterministic coding without AI">
               <div class="deterministic-heading"><strong>DETERMINISTIC CODING · NO AI</strong><span>Rule-based commands · zero AI calls</span></div>
               <textarea id="deterministic-command" rows="2" placeholder="Contoh: buat proyek python kalkulator"></textarea>
+              <textarea id="deterministic-spec" rows="5" spellcheck="false" placeholder='{"schema_version":1,"project":{"name":"inventory","language":"python"},"entities":[{"name":"Product","fields":[{"name":"title","type":"text","required":true},{"name":"price","type":"decimal"}]}],"pages":[{"name":"home","title":"Home"}],"cli_commands":[{"name":"run","description":"Run the application"}],"validation_rules":[],"generation":{"safe_auto_fix":true,"max_retries":1}}'></textarea>
+              <div class="deterministic-actions">
+                <button id="deterministic-spec-plan-button" class="tool-button">Build from neutral JSON spec</button>
+              </div>
               <div class="deterministic-actions">
                 <button id="deterministic-plan-button" class="tool-button">Build deterministic plan</button>
                 <button id="deterministic-execute-button" class="tool-button primary" disabled>Confirm &amp; execute</button>
