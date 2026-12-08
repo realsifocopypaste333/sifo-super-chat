@@ -316,6 +316,7 @@
       if (!["jalan", "jeda", "menghentikan"].includes(data.status)) {
         clearTimeout(state.pollTimer); state.pollTimer = null;
         try { localStorage.removeItem("sifo-code-debate"); } catch {}
+        state.debateId = "";
         $("run-team").disabled = false; $("pause-team").disabled = true; $("resume-team").disabled = true; $("stop-team").disabled = true;
         toast("AI collaboration " + data.status);
         log("AI collaboration ended: " + data.status);
