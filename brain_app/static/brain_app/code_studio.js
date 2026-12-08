@@ -897,13 +897,17 @@
       state.deterministicPlan = null;
       $("deterministic-plan-preview").textContent = JSON.stringify(result, null, 2);
       const validationFailed = result.status === "validation_failed";
-      $("deterministic-status").textContent = (validationFailed ? "Files were generated, but validation needs attention. " : result.message + " ") +
+      const runFailed = result.status === "run_failed";
+      const executionFailed = validationFailed || runFailed;
+      $("deterministic-status").textContent = (validationFailed ? "Files were generated, but validation needs attention. " :
+        runFailed ? "Validation passed, but the bounded app run failed. " : result.message + " ") +
         (result.orchestration_sync_pending ? "SQLite sync is pending; retry sync from orchestration." : "");
       log("Deterministic engine wrote " + (result.written || []).length + " file(s); validation: " +
-        (result.validation?.status || "not run") + "; AI calls: 0.", validationFailed ? "error" : "info");
-      if (result.validation) $("deterministic-plan-preview").textContent = JSON.stringify(result.validation, null, 2);
+        (result.validation?.status || "not run") + "; run: " + (result.run?.status || "not requested") +
+        "; AI calls: 0.", executionFailed ? "error" : "info");
+      if (result.validation || result.run) $("deterministic-plan-preview").textContent = JSON.stringify({validation: result.validation, run: result.run}, null, 2);
       await refreshWorkspace();
-      toast(validationFailed ? "Generated files need validation fixes" : "Deterministic coding completed", validationFailed);
+      toast(validationFailed ? "Generated files need validation fixes" : runFailed ? "App run failed; inspect output" : "Deterministic coding completed", executionFailed);
     } catch (error) {
       $("deterministic-status").textContent = "Execution stopped: " + error.message;
       toast(error.message, true);
