@@ -690,9 +690,14 @@ def _pecah_segment_dengan_offset(teks, maks_kata=None):
         chunk_end = token.end()
         chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
         start_index = index + 1
-        if start_index < len(tokens):
-            # Paragraph breaks are natural sentence boundaries even without punctuation.
-            continue
+        continue
+
+    # A blank/new line is also a natural subtitle boundary if punctuation is absent.
+    if index + 1 < len(tokens) and "\n" in teks[token.end():tokens[index + 1].start()]:
+        chunk_start = tokens[start_index].start()
+        chunk_end = token.end()
+        chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
+        start_index = index + 1
 
     if start_index < len(tokens):
         chunk_start = tokens[start_index].start()
