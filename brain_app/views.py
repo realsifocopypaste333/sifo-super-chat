@@ -1402,7 +1402,7 @@ def api_code_lsp_status(request):
 @require_GET
 @_authenticated_api_required
 def api_code_lsp_diagnostics(request):
-    from . import lsp_native
+    from . import lsp_native, code_studio
     file_path = request.GET.get("path", "")
     if not file_path:
         return _bad("Pilih file sumber terlebih dahulu.")
@@ -1410,7 +1410,6 @@ def api_code_lsp_diagnostics(request):
         result = json.loads(lsp_native.tool_lsp_diagnostics(file_path))
         session_id = request.GET.get("session_id", "")
         if session_id:
-            code_studio = __import__("brain_app.code_studio", fromlist=["_record_verification"])
             code_studio._record_verification(session_id, "LSP " + file_path, {
                 "status": "completed" if not result.get("error") else "failed",
                 "returncode": 0 if not result.get("error") else 1,
