@@ -1309,7 +1309,7 @@ def code_studio_page(request):
 @_authenticated_api_required
 def api_code_deterministic(request):
     """Plan/execute deterministic commands or an explicitly supplied neutral JSON spec."""
-    from .deterministic_engine import EngineError, make_plan, make_spec_plan, execute_plan
+    from .deterministic_engine import EngineError, SpecificationError, make_plan, make_spec_plan, execute_plan
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
@@ -1334,7 +1334,7 @@ def api_code_deterministic(request):
             )
             return JsonResponse(result)
         return _bad("Aksi deterministic engine tidak dikenal.")
-    except EngineError as exc:
+    except (EngineError, SpecificationError) as exc:
         return _bad(str(exc), status=400)
     except Exception as exc:
         logger.exception("Deterministic coding engine failed")
