@@ -15,6 +15,7 @@ const NAV = [
   { id:"skills", label:"Agent Skills", group:"AI TOOLS", icon:"◇", desc:"Skill dan pipeline" },
   { id:"voice", label:"Voice Studio", group:"AI TOOLS", icon:"♫", desc:"TTS, STT dan karaoke" },
   { id:"files", label:"Data Vault", group:"WORKSPACE", icon:"▤", desc:"File dan knowledge" },
+  { id:"code-studio", label:"Code Studio", group:"WORKSPACE", icon:"⌘", desc:"VSCodium-style collaborative coding" },
   { id:"terminal", label:"System Terminal", group:"WORKSPACE", icon:"⌁", desc:"Terminal administrator" },
   { id:"settings", label:"Preferences", group:"SYSTEM", icon:"⚙", desc:"Pengaturan aplikasi" }
 ];
@@ -858,7 +859,7 @@ function App(){
     setHeaderHeight(next);
     try{localStorage.setItem("sifo-header-height-v3",String(next))}catch{}
   };
-  const frame=useRef(null);
+  const frame=useRef(null),codeFrame=useRef(null);
   useEffect(()=>{
     const panel=frame.current?.contentDocument?.getElementById("compression-monitor");
     if(panel)panel.hidden=!compressionVisible;
@@ -866,7 +867,7 @@ function App(){
   useEffect(()=>{localStorage.setItem("sifo-neural-prefs",JSON.stringify(prefs));document.documentElement.dataset.theme=prefs.themeMode||"dark";document.documentElement.dataset.uiStyle=prefs.uiStyle||"minimal";document.documentElement.lang=prefs.language==="en"?"en":"id";document.documentElement.style.setProperty("--neon",prefs.accent);document.documentElement.style.setProperty("--ui-bg",prefs.themeBg||"#080b16");document.documentElement.style.setProperty("--ui-surface",prefs.themeSurface||"#0c1323");document.documentElement.style.setProperty("--ui-surface-2",prefs.themeSurface2||"#101b2f");document.documentElement.style.setProperty("--ui-text",prefs.themeText||"#eafaff");document.documentElement.style.setProperty("--ui-muted",prefs.themeMuted||"#8ba5bd");document.documentElement.style.setProperty("--pink",prefs.secondary);document.documentElement.style.setProperty("--glow",String(prefs.glow/100));document.documentElement.style.setProperty("--sidebar-size",prefs.sidebar+"px");document.documentElement.style.setProperty("--font-size",prefs.font+"px");document.documentElement.style.setProperty("--sifo-font-family",prefs.fontFamily||"'Space Grotesk', Inter, system-ui, sans-serif");document.documentElement.style.setProperty("--sifo-heading-font",prefs.headingFont||"'Rajdhani', 'Arial Narrow', sans-serif");document.documentElement.style.setProperty("--sifo-mono-font",prefs.monoFont||"'JetBrains Mono', 'Fira Code', monospace");document.documentElement.style.setProperty("--sifo-font-weight",String(prefs.fontWeight||500));document.documentElement.style.setProperty("--sifo-heading-weight",String(prefs.headingWeight||700));document.documentElement.style.setProperty("--sifo-font-style",prefs.fontStyle||"normal");document.documentElement.style.setProperty("--sifo-line-height",String(prefs.lineHeight||1.45));document.documentElement.style.setProperty("--sifo-letter-spacing",String(prefs.letterSpacing||0)+"em");document.documentElement.style.setProperty("--sifo-paragraph-spacing",String(prefs.paragraphSpacing??0.65));document.documentElement.style.setProperty("--sifo-code-font-size",String(prefs.codeFontSize||13));},[prefs]);
   useEffect(()=>{if(!document.getElementById("sifo-offline-font-faces")){const style=document.createElement("style");style.id="sifo-offline-font-faces";style.textContent=offlineTtsFontCss;document.head.appendChild(style)}},[]);
   const update=(key,value)=>setPrefs(p=>({...p,[key]:value}));
-  const available=useMemo(()=>prefs.order.map(id=>NAV.find(n=>n.id===id)).filter(Boolean).filter(n=>!prefs.hidden.includes(n.id)),[prefs.order,prefs.hidden]);
+  const available=useMemo(()=>[...prefs.order.map(id=>NAV.find(n=>n.id===id)).filter(Boolean),...NAV.filter(n=>!prefs.order.includes(n.id))].filter(n=>!prefs.hidden.includes(n.id)),[prefs.order,prefs.hidden]);
   const grouped=useMemo(()=>["CORE","AI TOOLS","WORKSPACE","SYSTEM"].map(group=>({group,items:available.filter(n=>n.group===group)})).filter(g=>g.items.length),[available]);
   const injectLegacy=useCallback(()=>{
     const doc=frame.current?.contentDocument;if(!doc)return;
@@ -1007,7 +1008,7 @@ function App(){
   useEffect(()=>{if(legacyReady)injectLegacy()},[legacyReady,injectLegacy]);
   useEffect(()=>{document.documentElement.lang=prefs.language==="en"?"en":"id";translateDocument(document,prefs.language||"id");if(frame.current?.contentDocument)translateDocument(frame.current.contentDocument,prefs.language||"id")},[prefs.language,legacyReady]);
   useEffect(()=>{let cancelled=false;(async()=>{try{const r=await fetch("/api/stats/",{credentials:"same-origin"});if(r.status===401||r.redirected&&r.url.includes("/accounts/login")){if(!cancelled){setLogin(true);window.location.assign("/accounts/login/?next=/")}}}catch{}})();return()=>{cancelled=true}},[]);
-  const go=id=>{setActive(id);const d=frame.current?.contentDocument;const target=d?.querySelector('[data-page="'+id+'"]');if(target)target.click();else if(id==="settings")d?.querySelector('[data-page="settings"]')?.click();};
+  const go=id=>{setActive(id);if(id==="code-studio")return;const d=frame.current?.contentDocument;const target=d?.querySelector('[data-page="'+id+'"]');if(target)target.click();else if(id==="settings")d?.querySelector('[data-page="settings"]')?.click();};
   const reorder=(target)=>{if(!dragId||dragId===target)return;setPrefs(p=>{const a=[...p.order],from=a.indexOf(dragId),to=a.indexOf(target);if(from<0||to<0)return p;a.splice(from,1);a.splice(to,0,dragId);return {...p,order:a}});setDragId(null)};
   const reset=()=>setPrefs({...DEFAULTS,order:NAV.map(x=>x.id)});
   const applyPreset=id=>{const p=PRESETS[id];if(p)setPrefs(v=>({...v,...p,layout:id}))};
@@ -1047,8 +1048,9 @@ function App(){
       />
       <main className={"main-area "+(active==="chat"?"chat-focused":"")}>
         <div className="workspace-heading"><div><div className="overline">SIFO / {active.toUpperCase()} / <span>SESSION</span></div><h1>{NAV.find(n=>n.id===active)?.label||"Neural Workspace"}</h1><p>{NAV.find(n=>n.id===active)?.desc||"Modular AI workspace"}</p></div><div className="workspace-actions"><span className="secure-pill">⌁ PRIVATE SESSION</span><button className="small-action" type="button" onClick={()=>{const d=frame.current?.contentDocument;const panel=d?.getElementById("customizer");if(panel?.classList.contains("open"))d?.getElementById("customizer-close")?.click();else d?.getElementById("customize-btn")?.click();}}>ADVANCED UI</button><button className="small-action bright" onClick={()=>{go("chat");frame.current?.contentDocument?.getElementById("new-chat-btn")?.click()}}>＋ NEW CHAT</button></div></div>
-        <div className="legacy-frame-wrap"><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
-        {!legacyReady&&<div className="loading-cover"><div className="loader-orb"/><b>BOOTING NEURAL CORE</b><small>CONNECTING TO LOCAL AI SERVICES</small></div>}
+        <div className="legacy-frame-wrap" style={{display:active==="code-studio"?"none":"block"}}><iframe ref={frame} title="SIFO full feature workspace" src="/legacy/" onLoad={onFrameLoad} allow="microphone; clipboard-read; clipboard-write" /></div>
+        <div className="legacy-frame-wrap code-frame-wrap" style={{display:active==="code-studio"?"block":"none"}}><iframe ref={codeFrame} title="SIFO Code Studio" src="/coding-studio/" allow="clipboard-read; clipboard-write" /></div>
+        {!legacyReady&&active!=="code-studio"&&<div className="loading-cover"><div className="loader-orb"/><b>BOOTING NEURAL CORE</b><small>CONNECTING TO LOCAL AI SERVICES</small></div>}
       </main>
     </div>
     {customOpen&&<div className="custom-backdrop" onMouseDown={e=>{if(e.target===e.currentTarget)setCustomOpen(false)}}><section className="custom-panel">
