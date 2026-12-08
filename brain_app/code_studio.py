@@ -251,6 +251,8 @@ def task_catalog():
 def _record_verification(session_id: str, label: str, result: dict):
     if not session_id:
         return
+    if not work_session_status(session_id).get("active"):
+        raise CodeStudioError("Coding session tidak aktif; hasil verifikasi tidak dapat dicatat.")
     summary = json.dumps({
         "label": label,
         "status": result.get("status"),
