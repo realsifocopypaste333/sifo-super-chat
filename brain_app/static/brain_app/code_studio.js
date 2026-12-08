@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "" };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -259,6 +259,8 @@
       card.append(head, body); feed.append(card);
     });
     if (!items.length) feed.innerHTML = '<div class="feed-empty">Waiting for the first agent response…</div>';
+    state.latestAgentText = [...items].reverse().map(item => item.teks || item.content || "").find(value => value.trim()) || "";
+    $("use-agent-patch").disabled = !state.latestAgentText.includes("diff --git");
     if (data.sintesis) $("decision-content").textContent = data.sintesis;
     $("save-decision").disabled = !data.sintesis;
     $("agent-status").textContent = String(data.status || "ready").toUpperCase();
@@ -409,6 +411,26 @@
       $("status-lsp").textContent = "LSP " + count;
       $("status-lsp").title = count ? data.servers_available.map(item => item.id).join(", ") : "No language server executable detected";
     } catch (error) { $("status-lsp").textContent = "LSP ?"; $("status-lsp").title = error.message; }
+  };
+  const useLatestAgentPatch = () => {
+    const source = state.latestAgentText || "";
+    const fence = String.fromCharCode(96).repeat(3);
+    let patch = "";
+    const firstFence = source.indexOf(fence);
+    if (firstFence >= 0) {
+      const contentStart = source.indexOf("\n", firstFence);
+      const endFence = contentStart >= 0 ? source.indexOf(fence, contentStart + 1) : -1;
+      if (contentStart >= 0 && endFence > contentStart) patch = source.slice(contentStart + 1, endFence).trim();
+    }
+    if (!patch.includes("diff --git")) {
+      const start = source.indexOf("diff --git");
+      patch = start >= 0 ? source.slice(start).trim() : "";
+    }
+    if (!patch) { toast("The latest AI response contains no unified diff.", true); return; }
+    $("patch-input").value = patch;
+    state.validatedPatch = ""; state.patchInfo = null; $("apply-patch").disabled = true;
+    $("patch-status").textContent = "AI diff imported. Validate it before applying.";
+    $("patch-input").focus();
   };
   const validatePatch = async () => {
     const patch = $("patch-input").value;
@@ -645,6 +667,7 @@
   $("show-diff").addEventListener("click", showGitDiff);
   $("save-decision").addEventListener("click", saveDecision);
   $("validate-patch").addEventListener("click", validatePatch);
+  $("use-agent-patch").addEventListener("click", useLatestAgentPatch);
   $("apply-patch").addEventListener("click", applyPatch);
   $("patch-input").addEventListener("input", () => { state.validatedPatch = ""; state.patchInfo = null; $("apply-patch").disabled = true; $("patch-status").textContent = "Patch changed. Validate it again before applying."; });
   $("run-diagnostics").addEventListener("click", runDiagnostics);
