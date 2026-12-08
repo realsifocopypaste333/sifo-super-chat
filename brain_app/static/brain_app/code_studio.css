@@ -11,3 +11,7 @@
 .editor-surface textarea::selection{background:#416d8d88;color:transparent}
 .tok-keyword{color:#c792ea}.tok-string{color:#c3e88d}.tok-comment{color:#65758c;font-style:italic}.tok-number{color:#f78c6c}.tok-constant{color:#ffcb6b}
 .code-frame-wrap{min-height:0}
+
+.editor-tab{cursor:pointer;color:#c9d6e8;font:11px Inter,system-ui,sans-serif}
+.editor-tab:hover{background:#1a2230}
+.editor-tab.active{background:#10141d}
