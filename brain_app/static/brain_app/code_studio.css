@@ -61,3 +61,9 @@
 .patch-status{margin-top:6px;color:#8393aa;font-size:9px;line-height:1.4;overflow-wrap:anywhere}
 .patch-status:empty{display:none}
 @media(max-width:900px){.patch-review{max-height:150px}.patch-review textarea{height:65px;min-height:55px}}
+
+/* Monaco-powered editor surface; the textarea remains as a no-network fallback. */
+#monaco-host{position:absolute;inset:0;z-index:3;min-width:0;min-height:0;background:#10141d}
+#monaco-host .monaco-editor,.monaco-editor .margin,.monaco-editor-background{background:#10141d!important}
+.editor-surface:has(#monaco-host) .editor-empty{z-index:4}
+@media(max-width:900px){#monaco-host{inset:0}}
