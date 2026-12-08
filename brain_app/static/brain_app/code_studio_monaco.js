@@ -76,6 +76,28 @@
         });
         window.sifoMonaco = {
           editor,
+          setDiagnostics: diagnostics => {
+            const severity = { 1: monaco.MarkerSeverity.Error, 2: monaco.MarkerSeverity.Warning, 3: monaco.MarkerSeverity.Info, 4: monaco.MarkerSeverity.Hint };
+            const markers = (Array.isArray(diagnostics) ? diagnostics : []).flatMap(item => {
+              const range = item.range || {};
+              const start = range.start || {};
+              const end = range.end || start;
+              const startLineNumber = Math.max(1, Number(start.line || 0) + 1);
+              const startColumn = Math.max(1, Number(start.character || 0) + 1);
+              const endLineNumber = Math.max(startLineNumber, Number(end.line ?? start.line ?? 0) + 1);
+              const endColumn = Math.max(startColumn, Number(end.character ?? start.character ?? 0) + 1);
+              if (!item.message) return [];
+              return [{
+                startLineNumber, startColumn, endLineNumber, endColumn,
+                message: String(item.message),
+                severity: severity[item.severity] || monaco.MarkerSeverity.Info,
+                source: item.source || "SIFO LSP",
+                code: item.code == null ? undefined : String(item.code)
+              }];
+            });
+            monaco.editor.setModelMarkers(model(), "sifo-lsp", markers);
+          },
+          clearDiagnostics: () => monaco.editor.setModelMarkers(model(), "sifo-lsp", []),
           setLanguage: name => monaco.editor.setModelLanguage(model(), ({
             py:"python",js:"javascript",jsx:"javascript",ts:"typescript",tsx:"typescript",html:"html",css:"css",json:"json",md:"markdown",yml:"yaml",yaml:"yaml",sh:"shell",sql:"sql",xml:"xml",go:"go",rs:"rust",java:"java"
           })[String(name || "").toLowerCase()] || "plaintext"),
