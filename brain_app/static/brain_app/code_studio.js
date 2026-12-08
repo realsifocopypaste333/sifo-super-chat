@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0, deterministicPlan: null, deterministicPlanKind: "command", deterministicSpec: null };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0, deterministicPlan: null, deterministicPlanKind: "command", deterministicSpec: null, deterministicWizard: null };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -853,6 +853,49 @@
       toast(error.message, true);
     } finally { $("deterministic-plan-button").disabled = false; }
   };
+  const startDeterministicWizard = async () => {
+    $("deterministic-wizard-start").disabled = true;
+    try {
+      const result = await post("/api/code/deterministic/", { action: "wizard_start" });
+      state.deterministicWizard = result;
+      $("deterministic-wizard-question").textContent = result.question;
+      $("deterministic-wizard-question").hidden = false;
+      $("deterministic-wizard-answer").hidden = false;
+      $("deterministic-wizard-answer").value = "";
+      $("deterministic-wizard-next").hidden = false;
+      $("deterministic-wizard-step").textContent = "Step 1 · project name";
+      $("deterministic-wizard-answer").focus();
+    } catch (error) { toast(error.message, true); }
+    finally { $("deterministic-wizard-start").disabled = false; }
+  };
+  const answerDeterministicWizard = async () => {
+    if (!state.deterministicWizard || !state.deterministicWizard.step) return;
+    $("deterministic-wizard-next").disabled = true;
+    try {
+      const result = await post("/api/code/deterministic/", {
+        action: "wizard_answer", step: state.deterministicWizard.step,
+        spec: state.deterministicWizard.spec,
+        answer: $("deterministic-wizard-answer").value.trim()
+      });
+      state.deterministicWizard = result;
+      $("deterministic-wizard-question").textContent = result.question;
+      $("deterministic-wizard-answer").value = "";
+      if (result.done) {
+        $("deterministic-spec").value = JSON.stringify(result.spec, null, 2);
+        $("deterministic-wizard-answer").hidden = true;
+        $("deterministic-wizard-next").hidden = true;
+        $("deterministic-wizard-step").textContent = "Specification complete · review the JSON below, then build its plan.";
+        log("Guided specification completed using deterministic Q&A; AI calls: 0.");
+      } else {
+        const steps = ["project_name", "language", "entities", "pages", "cli_commands", "validation_rules", "generation"];
+        $("deterministic-wizard-step").textContent = "Step " + (steps.indexOf(result.step) + 1) + " of " + steps.length;
+        $("deterministic-wizard-answer").focus();
+      }
+    } catch (error) {
+      $("deterministic-wizard-question").textContent = error.message;
+      toast(error.message, true);
+    } finally { $("deterministic-wizard-next").disabled = false; }
+  };
   const buildDeterministicSpecPlan = async () => {
     let spec;
     try { spec = JSON.parse($("deterministic-spec").value); }
@@ -962,6 +1005,9 @@
   };
   $("deterministic-plan-button").addEventListener("click", buildDeterministicPlan);
   $("deterministic-spec-plan-button").addEventListener("click", buildDeterministicSpecPlan);
+  $("deterministic-wizard-start").addEventListener("click", startDeterministicWizard);
+  $("deterministic-wizard-next").addEventListener("click", answerDeterministicWizard);
+  $("deterministic-wizard-answer").addEventListener("keydown", event => { if (event.key === "Enter") answerDeterministicWizard(); });
   $("deterministic-execute-button").addEventListener("click", executeDeterministicPlan);
   $("deterministic-command").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); buildDeterministicPlan(); } });
   $("file-filter").addEventListener("input", renderFiles);
