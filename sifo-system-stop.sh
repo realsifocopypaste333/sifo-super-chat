@@ -34,6 +34,7 @@ USER_UNITS=(
   litellm.service
   hermes-gateway.service
   hermes-webui.service
+  opencode-web.service
   sifo-backup.timer
   sifo-backup.service
 )
