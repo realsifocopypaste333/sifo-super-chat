@@ -12,7 +12,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("action", choices=(
-            "init", "check", "status", "sync", "add-note",
+            "init", "check", "status", "sync", "snapshot-primary", "add-note",
             "start-work", "record-file", "finish-work",
         ))
         parser.add_argument("--project", default="")
@@ -39,6 +39,8 @@ class Command(BaseCommand):
                 result = orchestration.status()
             elif action == "sync":
                 result = orchestration.sync_outboxes()
+            elif action == "snapshot-primary":
+                result = orchestration.snapshot_primary()
             elif action == "add-note":
                 result = orchestration.add_coding_note(opts["project"], opts["title"], opts["body"])
             elif action == "start-work":
