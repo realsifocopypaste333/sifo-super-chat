@@ -610,8 +610,9 @@ def _jalankan(debat_id):
             f"MASALAH UTAMA: {topik}\n"
             "KONTEKS KNOWLEDGE BASE SIFO (referensi awal, bukan fakta yang otomatis benar):\n"
             f"{local_knowledge}\n\n"
-            "Mulai dengan analisis masalah, akar penyebab yang mungkin, dan solusi awal "
-            "yang dapat diverifikasi. Sertakan asumsi yang masih perlu dikonfirmasi."
+            + (orchestration_context + "\n\n" if orchestration_context else "")
+            + "Mulai dengan analisis masalah, akar penyebab yang mungkin, dan solusi awal "
+            + "yang dapat diverifikasi. Sertakan asumsi yang masih perlu dikonfirmasi."
         )},
     ]
     pesan[0]["content"] += (
