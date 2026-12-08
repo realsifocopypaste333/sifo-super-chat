@@ -388,7 +388,7 @@ I18N_PAIRS.push(...[
   ["Tempel unified diff satu file dari tim AI di sini…","Paste a single-file unified diff from the AI team here…"],
   ["Validasi patch","Validate patch"],["Terapkan patch yang ditinjau","Apply reviewed patch"],
   ["Patch AI tidak pernah diterapkan otomatis. Validasi dan setujui setiap patch.","AI proposals are never applied automatically. Validate and approve each patch."],
-  ["Patch valid","Patch valid"],["Patch diterapkan","Patch applied"],["Periksa kembali patch","Validate patch again"]
+  ["Patch valid","Patch valid"],["Patch diterapkan","Patch applied"],["Periksa kembali patch","Validate patch again"],["Gunakan diff AI terbaru","Use latest AI diff"]
 ]);
 function buildI18nMaps(){
  const idToEn=new Map(),enToId=new Map();
