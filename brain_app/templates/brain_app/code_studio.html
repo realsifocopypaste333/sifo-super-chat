@@ -95,6 +95,7 @@
         <label class="field-label" for="coding-goal">CODING MISSION</label>
         <textarea id="coding-goal" class="mission-input" placeholder="Contoh: audit file ini, cari akar masalah, usulkan patch, verifikasi dengan LSP dan tes. Jangan mengubah file tanpa persetujuan saya."></textarea>
         <div class="mission-options"><label>Rounds<select id="coding-rounds"><option value="1">1 round</option><option value="2" selected>2 rounds</option><option value="3">3 rounds</option><option value="consensus">Auto consensus</option><option value="unlimited">Unlimited</option></select></label></div>
+        <label class="auto-code-option"><input id="auto-code-enabled" type="checkbox" checked> <span><strong>Autonomous coding loop</strong><small>Apply validated single-file patches, run checks, and ask AI to repair failures (up to 2 cycles)</small></span></label>
         <div class="ai-actions"><button id="run-team" class="tool-button primary wide">✧ Run AI team</button><button id="pause-team" class="tool-button" disabled>Ⅱ Pause</button><button id="resume-team" class="tool-button" disabled>▶ Resume</button><button id="stop-team" class="tool-button danger" disabled>■ Stop</button></div>
         <div class="feed-heading"><span>LIVE AGENT FEED</span><span id="agent-status">READY</span></div>
         <div id="agent-feed" class="agent-feed"><div class="feed-empty">AI agent responses, LSP findings and review notes will appear here.</div></div>
@@ -103,7 +104,7 @@
           <summary>PATCH REVIEW · EXPLICIT APPLY</summary>
           <textarea id="patch-input" spellcheck="false" placeholder="Paste a single-file unified diff from the AI team here…"></textarea>
           <div class="patch-actions"><button id="use-agent-patch" class="tool-button" disabled>Use latest AI diff</button><button id="validate-patch" class="tool-button">Validate patch</button><button id="apply-patch" class="tool-button primary" disabled>Apply reviewed patch</button></div>
-          <div id="patch-status" class="patch-status">AI proposals are never applied automatically. Validate and approve each patch.</div>
+          <div id="patch-status" class="patch-status">Manual patch review remains available. Autonomous mode applies only validated single-file text patches and runs built-in allow-listed checks.</div>
         </details>
       </aside>
     </div>
