@@ -608,7 +608,7 @@ def context_prompt(query: str, limit: int = 6, max_chars: int = 8_000) -> str:
             body = str(item.get("content") or "")
             lines.append(
                 f"- Coding note: {item.get('title','')} | project={item.get('project','')} "
-                f"| score={item.get('score',0)}\\n  {body}"
+                f"| score={item.get('score',0)}\n  {body}"
             )
         else:
             payload = json.dumps(item.get("content", {}), ensure_ascii=False)
@@ -616,7 +616,7 @@ def context_prompt(query: str, limit: int = 6, max_chars: int = 8_000) -> str:
                 f"- Prior event: {item.get('event_type','')} | "
                 f"{item.get('created_at','')} | {payload}"
             )
-    rendered = "\\n".join(lines)
+    rendered = "\n".join(lines)
     return rendered[:max(0, int(max_chars))] if len(lines) > 2 else ""
 
 
