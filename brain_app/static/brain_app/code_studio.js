@@ -213,7 +213,7 @@
       state.current = { ...result, dirty: false };
       state.openFiles = state.openFiles.map(file => file.path === result.path ? state.current : file);
       setDirty(false);
-      toast("Saved and recorded in Working SQLite");
+      toast(result.orchestration_sync_pending ? "Saved; primary ledger sync is pending" : "Saved and recorded in Working SQLite");
       log("Saved " + result.path + " · snapshot recorded before and after edit.");
       await refreshWorkspace();
     } catch (error) { toast(error.message, true); log("Save failed: " + error.message, "error"); }
@@ -345,7 +345,7 @@
     try {
       await startSession();
       const result = await post("/api/code/tasks/run/", { task, session_id: state.sessionId });
-      const line = result.label + ": " + result.status + (result.returncode === null ? "" : " (exit " + result.returncode + ")");
+      const line = result.label + ": " + result.status + (result.returncode === null ? "" : " (exit " + result.returncode + ")") + (result.orchestration_sync_pending ? " · ledger sync pending" : "");
       log(line, result.status === "passed" ? "info" : "error");
       state.output.unshift({ message: result.output || "No output.", type: result.status === "passed" ? "info" : "error", time: new Date().toLocaleTimeString() });
       state.output = state.output.slice(0, 80);
@@ -363,7 +363,7 @@
       const result = await post("/api/code/file/create/", { path: path.trim(), content: "", session_id: state.sessionId });
       await refreshWorkspace();
       await openFile(result.path);
-      toast("Created " + result.path + " · tracked in Working SQLite");
+      toast("Created " + result.path + (result.orchestration_sync_pending ? " · ledger sync pending" : " · tracked in Working SQLite"));
       log("Created source file " + result.path);
     } catch (error) { toast(error.message, true); log("Create file failed: " + error.message, "error"); }
   };
@@ -429,7 +429,7 @@
       state.diagnostics = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(state.current.path) + "&session_id=" + encodeURIComponent(state.sessionId));
       renderBottom();
       const count = state.diagnostics.count ?? state.diagnostics.diagnostics?.length ?? 0;
-      log("LSP diagnostics completed for " + state.current.path + " · " + count + " findings.");
+      log("LSP diagnostics completed for " + state.current.path + " · " + count + " findings." + (state.diagnostics.orchestration_sync_pending ? " · ledger sync pending" : ""));
     } catch (error) {
       state.diagnostics = { error: error.message }; renderBottom(); log("LSP diagnostics failed: " + error.message, "error");
     } finally { button.disabled = false; button.textContent = "Run LSP diagnostics"; }
