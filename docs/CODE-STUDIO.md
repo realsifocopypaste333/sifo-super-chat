@@ -6,7 +6,7 @@ Code Studio is a dedicated, VSCodium-inspired local coding workspace available f
 
 - Hierarchical, collapsible Source Explorer, create-file action, filename filtering, and bounded full-source text search with clickable results.
 - Multiple open editor tabs with close protection, line numbers, offline lightweight syntax coloring, dirty-state tracking, Ctrl+S, Tab/Shift+Tab indentation, Enter auto-indent, find/replace, go-to-line, and word-wrap controls.
-- Git status and active-file diff, plus Output/Problems panels.
+- Git status and active-file diff, plus Output/Problems panels. Diff capture is bounded to 24,000 characters, uses no shell, and disables external textconv helpers.
 - A bounded project task runner for Django system checks and full Django tests, focused Code Studio tests, Python compilation, frontend production build, and Git whitespace checks. Commands are fixed by SIFO, run without a shell, require an active coding session, have per-task timeouts, bounded output capture, and terminate remaining child processes on timeout. Results are written to the active Working SQLite session as verification events.
 - A live LSP availability indicator and per-file diagnostics. Diagnostics are recorded as verification events when a coding session is active.
 - A Run LSP diagnostics action backed by the existing native LSP bridge. SIFO detects installed language-server executables; it does not install them automatically.
