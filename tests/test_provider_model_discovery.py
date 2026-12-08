@@ -43,7 +43,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         ]}
         response.raise_for_status.return_value = None
         get.return_value = response
-        self.assertEqual(providers.discover_provider_models("gemini"), ["gemini-live"])
+        self.assertEqual(providers.discover_provider_models("gemini"), ["gemini-2.5-flash"])
 
     @patch.object(providers, "_api_key", return_value="test-token")
     @patch.object(providers.requests, "get", side_effect=providers.requests.RequestException("offline"))
