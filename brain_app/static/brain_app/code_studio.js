@@ -607,6 +607,7 @@
   }));
   document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => {
     document.querySelectorAll("[data-panel]").forEach(x => x.classList.toggle("active", x === button));
+    $("code-studio").classList.toggle("mobile-explorer-open", button.dataset.panel === "explorer" || button.dataset.panel === "search");
     $("explorer-tools").hidden = button.dataset.panel !== "explorer";
     $("search-tools").hidden = button.dataset.panel !== "search";
     $("file-tree").hidden = button.dataset.panel === "search";
