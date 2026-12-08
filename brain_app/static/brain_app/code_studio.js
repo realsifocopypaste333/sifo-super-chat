@@ -313,13 +313,14 @@
     const fence = String.fromCharCode(96).repeat(3);
     (Array.isArray(transcript) ? transcript : []).forEach(item => {
       const source = String(item.teks || item.content || "");
+      const countBeforeItem = diffs.length;
       const pattern = new RegExp(fence + "[^\\n]*\\n([\\s\\S]*?)" + fence, "g");
       let match;
       while ((match = pattern.exec(source)) !== null) {
         const candidate = match[1].trim();
         if ((candidate.match(/^diff --git /gm) || []).length === 1 && candidate.includes("\n@@")) diffs.push(candidate);
       }
-      if (!diffs.length && source.includes("diff --git")) {
+      if (diffs.length === countBeforeItem && source.includes("diff --git")) {
         const start = source.indexOf("diff --git");
         const candidate = source.slice(start).split(fence)[0].trim();
         if ((candidate.match(/^diff --git /gm) || []).length === 1 && candidate.includes("\n@@")) diffs.push(candidate);
