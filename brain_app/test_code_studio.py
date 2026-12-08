@@ -52,6 +52,10 @@ class CodeStudioFileTests(SimpleTestCase):
 
 
 class CodeStudioToolsTests(SimpleTestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+
     def test_task_catalog_contains_only_fixed_tasks(self):
         catalog = code_studio.task_catalog()
         identifiers = {item["id"] for item in catalog}
@@ -120,6 +124,7 @@ class CodeStudioToolsTests(SimpleTestCase):
         record.assert_called_once_with("session-id", "new_module.py", operation="created", sync=False)
         sync.assert_called_once()
 
-    def test_create_file_rejects_parent_traversal(self):
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    def test_create_file_rejects_parent_traversal(self, session_status):
         with self.assertRaises(code_studio.CodeStudioError):
             code_studio.create_file("../outside.py", "", "session-id")
