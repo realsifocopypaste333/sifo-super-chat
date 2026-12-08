@@ -28,6 +28,8 @@ CODING_GIT = Path(settings.BASE_DIR) / "vaults" / "coding-notes"
 BUSY_TIMEOUT_MS = 15_000
 MAX_NOTE_CHARS = 100_000
 MAX_PATH_CHARS = 4_096
+MAX_WORK_FILE_BYTES = 2 * 1024 * 1024
+MAX_SESSION_SNAPSHOT_BYTES = 50 * 1024 * 1024
 SCHEMA_VERSION = 1
 
 
@@ -154,6 +156,11 @@ CREATE TABLE IF NOT EXISTS file_changes (
     UNIQUE(session_id, relative_path, operation, recorded_at)
 );
 CREATE INDEX IF NOT EXISTS idx_changes_session ON file_changes(session_id, recorded_at);
+CREATE TABLE IF NOT EXISTS file_snapshots (
+    change_id TEXT PRIMARY KEY REFERENCES file_changes(change_id) ON DELETE CASCADE,
+    content BLOB NOT NULL,
+    created_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS outbox (
     event_id TEXT PRIMARY KEY,
     event_type TEXT NOT NULL,
@@ -268,7 +275,7 @@ def add_coding_note(project: str, title: str, body: str) -> dict:
                      digest, stamp, stamp),
                 )
                 _queue_event(db, "coding_note.created", note_id,
-                             {"project": project, "title": title,
+                             {"project": project, "title": title, "body": body,
                               "source_path": str(note_path.relative_to(CODING_GIT)),
                               "content_sha256": digest})
                 db.commit()
@@ -332,30 +339,45 @@ def record_file_change(session_id: str, relative_path: str,
             target.relative_to(root)
         except ValueError:
             raise OrchestrationError("Path file keluar dari project_root.") from None
-        if operation == "deleted":
-            digest = None
-        elif operation == "tested":
+        snapshot = None
+        if operation in {"deleted", "tested"}:
             digest = None
         else:
             if not target.is_file():
                 raise OrchestrationError("File kerja belum ada di workspace lokal.")
-            h = hashlib.sha256()
-            with target.open("rb") as stream:
-                for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-                    h.update(chunk)
-            digest = h.hexdigest()
+            if target.stat().st_size > MAX_WORK_FILE_BYTES:
+                raise OrchestrationError(
+                    f"Snapshot dibatasi {MAX_WORK_FILE_BYTES} byte per file agar database tidak membengkak."
+                )
+            snapshot = target.read_bytes()
+            digest = hashlib.sha256(snapshot).hexdigest()
         stamp, change_id = _now(), str(uuid.uuid4())
         db.execute("BEGIN IMMEDIATE")
         try:
+            if snapshot is not None:
+                used = db.execute(
+                    "SELECT COALESCE(SUM(length(content)),0) FROM file_snapshots "
+                    "JOIN file_changes USING(change_id) WHERE session_id=?",
+                    (session_id,),
+                ).fetchone()[0]
+                if used + len(snapshot) > MAX_SESSION_SNAPSHOT_BYTES:
+                    raise OrchestrationError(
+                        f"Snapshot sesi dibatasi {MAX_SESSION_SNAPSHOT_BYTES} byte."
+                    )
             db.execute(
                 "INSERT INTO file_changes(change_id,session_id,relative_path,operation,"
                 "content_sha256,test_result,recorded_at) VALUES(?,?,?,?,?,?,?)",
                 (change_id, session_id, relative, operation, digest,
                  str(test_result or "")[:4_000], stamp),
             )
+            if snapshot is not None:
+                db.execute(
+                    "INSERT INTO file_snapshots(change_id,content,created_at) VALUES(?,?,?)",
+                    (change_id, sqlite3.Binary(snapshot), stamp),
+                )
             _queue_event(db, f"working_file.{operation}", change_id,
                          {"session_id": session_id, "relative_path": relative,
-                          "content_sha256": digest,
+                          "content_sha256": digest, "snapshot_bytes": len(snapshot) if snapshot is not None else 0,
                           "test_result": str(test_result or "")[:4_000]})
             db.commit()
         except Exception:
