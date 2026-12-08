@@ -541,7 +541,7 @@ def _chat_agent_with_skills(messages, participant, explicit_skill_ids=None, auto
             time.sleep(max(1, min(retry_after, 60)))
             last_response = chat_llm(
                 agent_messages,
-                tools=SHARED_AGENT_TOOLS,
+                tools=selected_tools,
                 otak=_pesan_otak(participant),
                 max_tokens=COLLABORATOR_MAX_OUTPUT_TOKENS,
             ) or {}
