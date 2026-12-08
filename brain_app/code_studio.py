@@ -281,6 +281,7 @@ def run_task(task_id: str, session_id: str = ""):
             process = subprocess.Popen(
                 task["command"],
                 cwd=str(ROOT),
+                stdin=subprocess.DEVNULL,
                 stdout=stdout_file,
                 stderr=stderr_file,
                 shell=False,
