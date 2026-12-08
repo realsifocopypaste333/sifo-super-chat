@@ -4,7 +4,9 @@
     const loader = document.createElement("script");
     loader.src = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs/loader.js";
     loader.onload = () => {
-      window.require.config({ paths: { vs: "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs" } });
+      const vsBase = "https://cdn.jsdelivr.net/npm/monaco-editor@0.52.2/min/vs";
+      window.MonacoEnvironment = { getWorkerUrl: () => "data:text/javascript;charset=utf-8," + encodeURIComponent('self.MonacoEnvironment={baseUrl:"' + vsBase + '/"};importScripts("' + vsBase + '/base/worker/workerMain.js");') };
+      window.require.config({ paths: { vs: vsBase } });
       window.require(["vs/editor/editor.main"], () => {
         const textarea = document.getElementById("code-editor");
         const surface = document.getElementById("editor-surface");
