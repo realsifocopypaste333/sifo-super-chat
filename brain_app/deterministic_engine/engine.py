@@ -162,31 +162,18 @@ def execute_plan(plan, session_id, confirmed=False):
     if not work_session_status(session_id).get("active"):
         raise EngineError("Mulai coding session aktif di Code Studio terlebih dahulu.")
     root = _root()
-    written = []
+    prepared = []
+    # Preflight every target before the first write so conflicts cannot leave a
+    # half-generated project behind.
     for op in plan["operations"]:
         target = _target(root, op["path"])
-        target.parent.mkdir(parents=True, exist_ok=True)
-        _target(root, op["path"])
         if op["type"] == "create_file":
-            if target.exists():
+            if target.exists() or target.is_symlink():
                 raise EngineError(f"File sudah ada dan tidak akan ditimpa: {op['path']}")
             payload = op["content"].encode("utf-8")
             if len(payload) > MAX_FILE:
                 raise EngineError("File melebihi batas ukuran.")
-            flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
-            if hasattr(os, "O_NOFOLLOW"):
-                flags |= os.O_NOFOLLOW
-            fd = os.open(str(target), flags, 0o644)
-            with os.fdopen(fd, "wb") as stream:
-                stream.write(payload)
-                stream.flush()
-                os.fsync(stream.fileno())
-            try:
-                record_file_change(session_id, op["path"], "created", sync=False)
-            except Exception:
-                target.unlink(missing_ok=True)
-                raise
-            written.append(op["path"])
+            prepared.append((op, target, payload, None))
         else:
             if not target.is_file():
                 raise EngineError(f"File tidak ditemukan: {op['path']}")
@@ -200,19 +187,59 @@ def execute_plan(plan, session_id, confirmed=False):
                 raise EngineError(f"Fungsi {op['name']} sudah ada.")
             updated = source.rstrip() + op["content"]
             ast.parse(updated, filename=op["path"])
-            record_file_change(session_id, op["path"], "modified", sync=False)
-            _atomic_write(target, updated.encode("utf-8"))
-            try:
+            prepared.append((op, target, updated.encode("utf-8"), before))
+
+    created, modified = [], []
+    try:
+        for op, target, payload, before in prepared:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            _target(root, op["path"])  # Recheck symlinks immediately before write.
+            if before is None:
+                flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL
+                if hasattr(os, "O_NOFOLLOW"):
+                    flags |= os.O_NOFOLLOW
+                fd = os.open(str(target), flags, 0o644)
+                with os.fdopen(fd, "wb") as stream:
+                    stream.write(payload)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                created.append((op["path"], target))
+                try:
+                    record_file_change(session_id, op["path"], "created", sync=False)
+                except Exception:
+                    target.unlink(missing_ok=True)
+                    created.pop()
+                    raise
+            else:
                 record_file_change(session_id, op["path"], "modified", sync=False)
-            except Exception:
+                _atomic_write(target, payload)
+                modified.append((op["path"], target, before))
+                try:
+                    record_file_change(session_id, op["path"], "modified", sync=False)
+                except Exception:
+                    _atomic_write(target, before)
+                    modified.pop()
+                    raise
+    except Exception:
+        # Roll back all writes from this plan; audit snapshots remain available.
+        for _, target, before in reversed(modified):
+            try:
                 _atomic_write(target, before)
-                raise
-            written.append(op["path"])
+            except OSError:
+                pass
+        for _, target in reversed(created):
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
     sync_pending = False
     try:
         sync_outboxes()
     except Exception:
         sync_pending = True
-    return {"status": "completed", "written": written, "ai_calls": 0,
-            "orchestration_sync_pending": sync_pending,
+    return {"status": "completed",
+            "written": [op["path"] for op in plan["operations"]],
+            "ai_calls": 0, "orchestration_sync_pending": sync_pending,
             "message": "Generator deterministik selesai tanpa panggilan AI."}
