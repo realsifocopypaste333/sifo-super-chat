@@ -74,6 +74,16 @@
             <div id="chat-messages" class="chat-messages" aria-live="polite">
               <div class="chat-welcome"><span class="chat-welcome-icon">✧</span><div><strong>SIFO AI Coding Chat</strong><p>Pilih beberapa AI di panel kanan, jelaskan tujuan coding, lalu biarkan mereka menganalisis, berkolaborasi, dan menyiapkan patch untuk ditinjau.</p></div></div>
             </div>
+            <section class="deterministic-panel" aria-label="Deterministic coding without AI">
+              <div class="deterministic-heading"><strong>DETERMINISTIC CODING · NO AI</strong><span>Rule-based commands · zero AI calls</span></div>
+              <textarea id="deterministic-command" rows="2" placeholder="Contoh: buat proyek python kalkulator"></textarea>
+              <div class="deterministic-actions">
+                <button id="deterministic-plan-button" class="tool-button">Build deterministic plan</button>
+                <button id="deterministic-execute-button" class="tool-button primary" disabled>Confirm &amp; execute</button>
+              </div>
+              <pre id="deterministic-plan-preview" hidden></pre>
+              <div id="deterministic-status" role="status">Build a plan first. Execution requires an active coding session and your confirmation.</div>
+            </section>
             <div class="chat-composer">
               <textarea id="chat-input" rows="2" placeholder="Tanyakan, jelaskan fitur, minta debug, refactor, atau rencanakan perubahan… (Enter untuk kirim, Shift+Enter untuk baris baru)"></textarea>
               <div class="chat-composer-footer">
