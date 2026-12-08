@@ -399,6 +399,11 @@ def save_note(title: str, body: str):
 
 
 TASKS = {
+    "local-static-analysis": {
+        "label": "Offline local static analysis (zero AI tokens)",
+        "command": [sys.executable, "-m", "brain_app.local_coding_engine"],
+        "timeout": 90,
+    },
     "django-check": {
         "label": "Django system check",
         "command": [sys.executable, "manage.py", "check"],
