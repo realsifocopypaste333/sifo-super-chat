@@ -443,7 +443,8 @@ def record_file_change(session_id: str, relative_path: str,
         except Exception:
             db.rollback()
             raise
-    sync_outboxes()
+    if sync:
+        sync_outboxes()
     return {"change_id": change_id, "sha256": digest, "recorded_at": stamp}
 
 
