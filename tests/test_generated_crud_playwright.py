@@ -1,5 +1,6 @@
-"""Optional real-browser regression tests for generated CRUD applications."""
+"""Browser regression tests for generated local-first CRUD applications."""
 import importlib.util
+import json
 import os
 import tempfile
 import unittest
@@ -14,9 +15,9 @@ from brain_app.deterministic_engine.rendering import render_specification
 PLAYWRIGHT_AVAILABLE = importlib.util.find_spec("playwright") is not None
 
 
-@unittest.skipUnless(PLAYWRIGHT_AVAILABLE, "Install optional Playwright and Chromium to run browser E2E tests.")
+@unittest.skipUnless(PLAYWRIGHT_AVAILABLE, "Install Playwright and Chromium to run browser E2E tests.")
 class GeneratedCrudBrowserTests(unittest.TestCase):
-    def test_form_validation_crud_search_and_export(self):
+    def test_form_validation_crud_search_persistence_and_json_transfer(self):
         from playwright.sync_api import Error as PlaywrightError, sync_playwright
 
         spec = {
@@ -48,18 +49,55 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                     browser = playwright.chromium.launch(headless=True)
                     page = browser.new_page()
                     page.goto((root / "web" / "index.html").as_uri())
+
                     page.locator('button[type="submit"]').click()
                     self.assertIn("required", page.locator('[role="alert"]').inner_text().lower())
+
                     page.locator('input[name="name"]').fill("Coffee")
                     page.locator('input[name="price"]').fill("-1")
                     page.locator('button[type="submit"]').click()
                     self.assertIn("min", page.locator('[role="alert"]').inner_text().lower())
+
                     page.locator('input[name="price"]').fill("3.5")
                     page.locator('button[type="submit"]').click()
                     self.assertIn("Coffee", page.locator("tbody").inner_text())
+
+                    page.locator('input[name="name"]').fill("Coffee")
+                    page.locator('input[name="price"]').fill("4")
+                    page.locator('button[type="submit"]').click()
+                    self.assertIn("unique", page.locator('[role="alert"]').inner_text().lower())
+
+                    page.get_by_role("button", name="Edit").click()
+                    page.locator('input[name="price"]').fill("4.25")
+                    page.locator('button[type="submit"]').click()
+                    self.assertIn("4.25", page.locator("tbody").inner_text())
+
                     page.locator('input[aria-label="Search records"]').fill("missing")
                     self.assertIn("No matching records", page.locator(".empty").inner_text())
                     page.locator('input[aria-label="Search records"]').fill("")
+
+                    with page.expect_download() as download_info:
+                        page.get_by_role("button", name="Export JSON").click()
+                    exported = download_info.value
+                    exported_path = exported.path()
+                    self.assertTrue(exported_path)
+                    exported_data = json.loads(Path(exported_path).read_text(encoding="utf-8"))
+                    self.assertEqual(exported_data["data"]["Product"][0]["price"], 4.25)
+
+                    imported = {
+                        "schema_version": 1,
+                        "project": spec["project"],
+                        "data": {"Product": [{"id": "import-1", "name": "Tea", "price": 2.0}]},
+                    }
+                    page.locator("#import-file").set_input_files({
+                        "name": "restore.json",
+                        "mimeType": "application/json",
+                        "buffer": json.dumps(imported).encode("utf-8"),
+                    })
+                    self.assertIn("Tea", page.locator("tbody").inner_text())
+                    page.reload()
+                    self.assertIn("Tea", page.locator("tbody").inner_text())
+
                     page.once("dialog", lambda dialog: dialog.accept())
                     page.get_by_role("button", name="Delete").click()
                     self.assertIn("No records yet", page.locator(".empty").inner_text())
