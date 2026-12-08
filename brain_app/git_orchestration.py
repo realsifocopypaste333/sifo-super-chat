@@ -43,13 +43,17 @@ def _connect(path: Path) -> sqlite3.Connection:
     path.parent.mkdir(parents=True, exist_ok=True)
     db = sqlite3.connect(str(path), timeout=BUSY_TIMEOUT_MS / 1000,
                          isolation_level=None)
-    db.row_factory = sqlite3.Row
-    db.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
-    db.execute("PRAGMA foreign_keys=ON")
-    db.execute("PRAGMA journal_mode=WAL")
-    db.execute("PRAGMA synchronous=NORMAL")
-    db.execute("PRAGMA temp_store=MEMORY")
-    return db
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute(f"PRAGMA busy_timeout={BUSY_TIMEOUT_MS}")
+        db.execute("PRAGMA foreign_keys=ON")
+        db.execute("PRAGMA journal_mode=WAL")
+        db.execute("PRAGMA synchronous=NORMAL")
+        db.execute("PRAGMA temp_store=MEMORY")
+        return db
+    except Exception:
+        db.close()
+        raise
 
 
 @contextmanager
@@ -68,7 +72,11 @@ def _initialize(path: Path, schema: str) -> None:
     with _database(path) as db:
         db.execute("BEGIN IMMEDIATE")
         try:
-            db.executescript(schema)
+            # Execute DDL statements inside the explicit transaction. Using
+            # executescript() here would implicitly commit before the script.
+            for statement in schema.split(";"):
+                if statement.strip():
+                    db.execute(statement)
             version = db.execute("PRAGMA user_version").fetchone()[0]
             if version > SCHEMA_VERSION:
                 raise OrchestrationError(
