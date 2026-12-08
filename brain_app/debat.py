@@ -27,6 +27,23 @@ MAX_DEBATE_TOPIC_LENGTH = 4000
 MAX_CONTEXT_MESSAGES = 8
 COLLABORATOR_MAX_OUTPUT_TOKENS = 850
 MODERATOR_MAX_OUTPUT_TOKENS = 650
+COLLABORATOR_BASE_TOOL_NAMES = {
+    "workspace_list_files", "workspace_search", "workspace_read",
+    "lsp_status", "lsp_diagnostics", "lsp_query",
+    "list_opencode_skills", "load_opencode_skill",
+    "list_opencode_skill_resources", "read_opencode_skill_resource",
+}
+
+
+def _collaborator_tools(topic):
+    """Send only tools relevant to coding; web schemas are opt-in per task."""
+    allowed = set(COLLABORATOR_BASE_TOOL_NAMES)
+    if re.search(r"\b(web|internet|research|documentation|dokumen|terbaru|latest|versi)\b", str(topic), re.I):
+        allowed.update({"cari_di_internet", "baca_halaman_web"})
+    return [
+        tool for tool in SHARED_AGENT_TOOLS
+        if tool.get("function", {}).get("name") in allowed
+    ]
 
 
 def _ensure_schema(db):
@@ -495,19 +512,20 @@ def _arsipkan(debat_id, status):
     commit_sqlite_dan_mindmap_ke_git(f"Arsip debat {debat_id}")
 
 
-def _chat_agent_with_skills(messages, participant, explicit_skill_ids=None, automatic_skill_ids=None):
+def _chat_agent_with_skills(messages, participant, explicit_skill_ids=None, automatic_skill_ids=None, available_tools=None):
     """Run a collaborator turn and resolve OpenCode skill calls on demand."""
     agent_messages = copy.deepcopy(messages)
     skills_used = list(dict.fromkeys(automatic_skill_ids or ()))
     last_response = {}
     skill_tool_names = {item["function"]["name"] for item in agent_skills.TOOL_SCHEMAS}
-    shared_tool_names = {item["function"]["name"] for item in SHARED_AGENT_TOOLS}
+    selected_tools = available_tools if available_tools is not None else SHARED_AGENT_TOOLS
+    shared_tool_names = {item["function"]["name"] for item in selected_tools}
 
     for round_index in range(min(agent_skills.MAX_SKILL_TOOL_ROUNDS, 2)):
         try:
             last_response = chat_llm(
                 agent_messages,
-                tools=SHARED_AGENT_TOOLS,
+                tools=selected_tools,
                 otak=_pesan_otak(participant),
                 max_tokens=COLLABORATOR_MAX_OUTPUT_TOKENS,
             ) or {}
@@ -602,6 +620,7 @@ def _jalankan(debat_id):
     skill_plan = agent_skills.plan_opencode_skill_workflow(topik, explicit_skill_ids)
     automatic_skill_ids = list(skill_plan["selected"])
     skill_assignments = agent_skills.assign_skills_to_roles(agent_roles, automatic_skill_ids)
+    collaborator_tools = _collaborator_tools(topik)
     try:
         from .git_orchestration import context_prompt
         orchestration_context = context_prompt(topik, limit=4, max_chars=3_000)
@@ -703,7 +722,7 @@ def _jalankan(debat_id):
                 )})
                 try:
                     response, skills_used = _chat_agent_with_skills(
-                        prompt_messages, participant, explicit_skill_ids, assigned_skill_ids
+                        prompt_messages, participant, explicit_skill_ids, assigned_skill_ids, collaborator_tools
                     )
                     answer = str((response or {}).get("content") or (response or {}).get("response") or "").strip()
                     if not answer:
