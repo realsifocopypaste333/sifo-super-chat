@@ -301,6 +301,77 @@
     try { await post("/api/debat/lanjutkan/", { id: state.debateId }); $("pause-team").disabled = false; $("resume-team").disabled = true; toast("AI team resumed"); }
     catch (error) { toast(error.message, true); }
   };
+  const loadTasks = async () => {
+    const data = await api("/api/code/tasks/");
+    state.tasks = data.tasks || [];
+    const select = $("task-select"); select.replaceChildren();
+    state.tasks.forEach(task => {
+      const option = document.createElement("option"); option.value = task.id;
+      option.textContent = task.label + (task.available ? "" : " (unavailable)");
+      option.disabled = !task.available; select.append(option);
+    });
+    $("run-task").disabled = !state.tasks.some(task => task.available);
+  };
+  const runTask = async () => {
+    const task = $("task-select").value;
+    if (!task) { toast("No project task is available.", true); return; }
+    const button = $("run-task"); button.disabled = true; button.textContent = "Running…";
+    state.bottom = "output";
+    document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "output"));
+    try {
+      const result = await post("/api/code/tasks/run/", { task });
+      const line = result.label + ": " + result.status + (result.returncode === null ? "" : " (exit " + result.returncode + ")");
+      log(line, result.status === "passed" ? "info" : "error");
+      state.output.unshift({ message: result.output || "No output.", type: result.status === "passed" ? "info" : "error", time: new Date().toLocaleTimeString() });
+      state.output = state.output.slice(0, 80);
+      renderBottom();
+      toast(line, result.status !== "passed");
+    } catch (error) { log(error.message, "error"); toast(error.message, true); }
+    finally { button.disabled = false; button.textContent = "Run task"; }
+  };
+  const runSourceSearch = async () => {
+    const query = $("source-search").value.trim();
+    if (!query) { toast("Enter a source search query.", true); return; }
+    const results = $("search-results"); results.textContent = "Searching source files…";
+    try {
+      const data = await api("/api/code/search/?q=" + encodeURIComponent(query) + "&glob=" + encodeURIComponent($("search-glob").value.trim()));
+      results.replaceChildren();
+      if (!data.matches?.length) { results.textContent = "No matches found."; return; }
+      data.matches.forEach(match => {
+        const lines = match.split("\n"), header = lines.shift() || "";
+        const split = header.lastIndexOf(":");
+        const path = split > 0 ? header.slice(0, split) : header;
+        const row = document.createElement("button"); row.type = "button"; row.className = "search-result";
+        const title = document.createElement("b"); title.textContent = header;
+        const snippet = document.createElement("pre"); snippet.textContent = lines.join("\n");
+        row.append(title, snippet); row.addEventListener("click", () => openFile(path));
+        results.append(row);
+      });
+      log("Source search found " + data.count + " matches.");
+    } catch (error) { results.textContent = error.message; toast(error.message, true); }
+  };
+  const showGitDiff = async () => {
+    const button = $("show-diff"); button.disabled = true;
+    try {
+      const path = state.current?.path || "";
+      const data = await api("/api/code/git-diff/?path=" + encodeURIComponent(path));
+      state.bottom = "git";
+      document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "git"));
+      const content = $("bottom-content"); content.replaceChildren();
+      const pre = document.createElement("pre"); pre.textContent = data.diff || "No unstaged diff for this file.";
+      content.append(pre);
+      if (data.truncated) log("Git diff output was truncated at 24,000 characters.");
+    } catch (error) { toast(error.message, true); }
+    finally { button.disabled = false; }
+  };
+  const loadLspStatus = async () => {
+    try {
+      const data = await api("/api/code/lsp/status/");
+      const count = data.servers_available?.length || 0;
+      $("status-lsp").textContent = "LSP " + count;
+      $("status-lsp").title = count ? data.servers_available.map(item => item.id).join(", ") : "No language server executable detected";
+    } catch (error) { $("status-lsp").textContent = "LSP ?"; $("status-lsp").title = error.message; }
+  };
   const saveDecision = async () => {
     const body = $("decision-content").textContent.trim();
     if (!body || body.startsWith("The team conclusion")) return;
