@@ -48,3 +48,51 @@ class CodeStudioFileTests(SimpleTestCase):
         self.assertEqual(record.call_count, 2)
         self.assertEqual(record.call_args_list[0].args, ("session", self.relative))
         self.assertEqual(record.call_args_list[1].args, ("session", self.relative))
+
+
+
+class CodeStudioToolsTests(SimpleTestCase):
+    def test_task_catalog_contains_only_fixed_tasks(self):
+        catalog = code_studio.task_catalog()
+        identifiers = {item["id"] for item in catalog}
+        self.assertEqual(identifiers, set(code_studio.TASKS))
+        self.assertTrue(all(item["timeout"] <= 180 for item in catalog))
+
+    def test_task_runner_rejects_arbitrary_commands(self):
+        with self.assertRaises(code_studio.CodeStudioError):
+            code_studio.run_task("python -c 'import os; os.remove(\"important\")'")
+
+    @patch.object(code_studio.subprocess, "run")
+    def test_task_runner_uses_argument_array_without_shell(self, run):
+        from types import SimpleNamespace
+        run.return_value = SimpleNamespace(stdout="System check identified no issues.\n", stderr="", returncode=0)
+        result = code_studio.run_task("django-check")
+        self.assertEqual(result["status"], "passed")
+        args, kwargs = run.call_args
+        self.assertEqual(args[0], code_studio.TASKS["django-check"]["command"])
+        self.assertFalse(kwargs["shell"])
+        self.assertEqual(kwargs["cwd"], str(code_studio.ROOT))
+
+    @patch.object(code_studio.workspace_native, "workspace_search")
+    def test_source_search_returns_bounded_workspace_results(self, search):
+        search.return_value = '{"query":"def save","matches":["brain_app/x.py:3"],"count":1}'
+        result = code_studio.search_source("def save", "*.py")
+        self.assertEqual(result["count"], 1)
+        search.assert_called_once_with("def save", file_glob="*.py", max_results=30, context_lines=2)
+
+    def test_source_search_rejects_empty_query(self):
+        with self.assertRaises(code_studio.CodeStudioError):
+            code_studio.search_source(" ")
+
+    @patch.object(code_studio.subprocess, "run")
+    @patch.object(code_studio.workspace_native, "_resolve_file")
+    def test_git_diff_uses_path_separator_and_no_shell(self, resolve, run):
+        from types import SimpleNamespace
+        resolve.return_value = (code_studio.ROOT / "sample.py", "sample.py")
+        run.return_value = SimpleNamespace(stdout="diff --git a/sample.py b/sample.py\n", returncode=0)
+        result = code_studio.git_diff("sample.py")
+        args, kwargs = run.call_args
+        self.assertIn("--", args[0])
+        self.assertEqual(args[0][-1], "sample.py")
+        self.assertFalse(kwargs["shell"])
+        self.assertIn("diff --git", result["diff"])
