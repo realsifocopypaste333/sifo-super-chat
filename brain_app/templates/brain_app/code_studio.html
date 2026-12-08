@@ -75,21 +75,24 @@
               <div class="chat-welcome"><span class="chat-welcome-icon">✧</span><div><strong>SIFO AI Coding Chat</strong><p>Pilih beberapa AI di panel kanan, jelaskan tujuan coding, lalu biarkan mereka menganalisis, berkolaborasi, dan menyiapkan patch untuk ditinjau.</p></div></div>
             </div>
             <section class="deterministic-panel" aria-label="Deterministic coding without AI">
-              <div class="deterministic-heading"><strong>DETERMINISTIC CODING · NO AI</strong><span>Rule-based commands · zero AI calls</span></div>
-              <textarea id="deterministic-command" rows="2" placeholder="Contoh: buat proyek python kalkulator"></textarea>
+              <div class="deterministic-heading"><strong>BUAT APLIKASI DENGAN PANDUAN SIFO</strong><span>Ceritakan kebutuhanmu dengan bahasa sehari-hari. Detail teknis diurus SIFO.</span></div>
               <div class="deterministic-wizard">
                 <div class="deterministic-actions">
-                  <button id="deterministic-wizard-start" class="tool-button">Start guided Q&amp;A</button>
-                  <span id="deterministic-wizard-step" class="muted">Build a specification step by step without AI.</span>
+                  <button id="deterministic-wizard-start" class="tool-button">Mulai buat aplikasi</button>
+                  <span id="deterministic-wizard-step" class="muted">Jawab beberapa pertanyaan sederhana. Tidak perlu menulis kode.</span>
                 </div>
                 <div id="deterministic-wizard-question" class="wizard-question" hidden></div>
-                <input id="deterministic-wizard-answer" class="dark-input" placeholder="Your answer for this step…" hidden>
-                <button id="deterministic-wizard-next" class="tool-button" hidden>Submit answer</button>
+                <textarea id="deterministic-wizard-answer" class="dark-input" rows="3" placeholder="Ceritakan dengan bahasa biasa..." hidden></textarea>
+                <button id="deterministic-wizard-next" class="tool-button" hidden>Lanjut</button>
               </div>
-              <textarea id="deterministic-spec" rows="5" spellcheck="false" placeholder='{"schema_version":1,"project":{"name":"inventory","language":"python"},"entities":[{"name":"Product","fields":[{"name":"title","type":"text","required":true},{"name":"price","type":"decimal"}]}],"pages":[{"name":"home","title":"Home"}],"cli_commands":[{"name":"run","description":"Run the application"}],"validation_rules":[],"generation":{"safe_auto_fix":true,"max_retries":1}}'></textarea>
-              <div class="deterministic-actions">
-                <button id="deterministic-spec-plan-button" class="tool-button">Build from neutral JSON spec</button>
-              </div>
+              <details class="deterministic-advanced">
+                <summary>Pengaturan teknis lanjutan (opsional)</summary>
+                <textarea id="deterministic-command" rows="2" placeholder="Perintah teknis, jika memang diperlukan"></textarea>
+                <textarea id="deterministic-spec" rows="5" spellcheck="false" placeholder="Spesifikasi teknis lanjutan"></textarea>
+                <div class="deterministic-actions">
+                  <button id="deterministic-spec-plan-button" class="tool-button">Buat rencana dari spesifikasi lanjutan</button>
+                </div>
+              </details>
               <div class="deterministic-actions">
                 <button id="deterministic-plan-button" class="tool-button">Build deterministic plan</button>
                 <button id="deterministic-execute-button" class="tool-button primary" disabled>Confirm &amp; execute</button>
