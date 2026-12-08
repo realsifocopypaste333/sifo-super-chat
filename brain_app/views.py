@@ -1408,6 +1408,15 @@ def api_code_lsp_diagnostics(request):
         return _bad("Pilih file sumber terlebih dahulu.")
     try:
         result = json.loads(lsp_native.tool_lsp_diagnostics(file_path))
+        session_id = request.GET.get("session_id", "")
+        if session_id:
+            code_studio = __import__("brain_app.code_studio", fromlist=["_record_verification"])
+            code_studio._record_verification(session_id, "LSP " + file_path, {
+                "status": "completed" if not result.get("error") else "failed",
+                "returncode": 0 if not result.get("error") else 1,
+                "duration_seconds": None,
+                "output": json.dumps(result, ensure_ascii=False),
+            })
         return JsonResponse(result)
     except Exception as exc:
         logger.exception("Code Studio LSP diagnostics failed")
@@ -1458,7 +1467,7 @@ def api_code_task_run(request):
     if data is None:
         return _bad("Body JSON tidak valid.")
     try:
-        result = code_studio.run_task(data.get("task", ""))
+        result = code_studio.run_task(data.get("task", ""), data.get("session_id", ""))
         return JsonResponse(result)
     except ValueError as exc:
         return _bad(str(exc))
