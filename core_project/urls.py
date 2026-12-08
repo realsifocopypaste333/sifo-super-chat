@@ -15,6 +15,7 @@ urlpatterns = [
     path("coding-studio/", views.code_studio_page, name="code_studio_page"),
     path("api/code/workspace/", views.api_code_workspace, name="api_code_workspace"),
     path("api/code/file/read/", views.api_code_file_read, name="api_code_file_read"),
+    path("api/code/file/create/", views.api_code_file_create, name="api_code_file_create"),
     path("api/code/file/save/", views.api_code_file_save, name="api_code_file_save"),
     path("api/code/session/start/", views.api_code_session_start, name="api_code_session_start"),
     path("api/code/session/status/", views.api_code_session_status, name="api_code_session_status"),
