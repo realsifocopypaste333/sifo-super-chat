@@ -7,7 +7,7 @@
 @media(max-width:620px){.studio-body{grid-template-columns:32px minmax(0,1fr)}.explorer-panel{display:none}.editor-column{grid-column:2}.ai-panel{grid-column:1/-1;grid-template-columns:1fr;max-height:42vh}.ai-heading{padding:8px 12px 3px}.ai-intro{display:none}.agent-list{max-height:80px}.mission-input{height:48px}.decision-box{max-height:90px}.statusbar{gap:8px;font-size:8px}.studio-brand{font-size:10px}.tool-button{padding:5px 6px;font-size:9px}}
 
 .code-highlight{grid-column:2;grid-row:1;z-index:1;min-width:0;min-height:0;overflow:hidden;margin:0;padding:12px 16px 40px;background:transparent;color:#d7e2f2;white-space:pre;font:12px/1.7 'JetBrains Mono','Fira Code',monospace;letter-spacing:0;pointer-events:none;tab-size:4}
-.editor-surface textarea{position:relative;z-index:2;background:transparent!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:#f4f8ff!important;::selection{background:#416d8d88!important;color:transparent!important}}
+.editor-surface textarea{position:relative;z-index:2;background:transparent!important;color:transparent!important;-webkit-text-fill-color:transparent!important;text-shadow:none!important;caret-color:#f4f8ff!important}
 .editor-surface textarea::selection{background:#416d8d88;color:transparent}
 .tok-keyword{color:#c792ea}.tok-string{color:#c3e88d}.tok-comment{color:#65758c;font-style:italic}.tok-number{color:#f78c6c}.tok-constant{color:#ffcb6b}
 .code-frame-wrap{min-height:0}
