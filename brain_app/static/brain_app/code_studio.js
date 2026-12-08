@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0, deterministicPlan: null };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0, deterministicPlan: null, deterministicPlanKind: "command", deterministicSpec: null };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -837,6 +837,8 @@
     try {
       const result = await post("/api/code/deterministic/", { action: "plan", command });
       state.deterministicPlan = result.plan;
+      state.deterministicPlanKind = "command";
+      state.deterministicSpec = null;
       $("deterministic-plan-preview").textContent = JSON.stringify(result.plan, null, 2);
       $("deterministic-plan-preview").hidden = false;
       $("deterministic-execute-button").disabled = !state.sessionId;
@@ -851,6 +853,31 @@
       toast(error.message, true);
     } finally { $("deterministic-plan-button").disabled = false; }
   };
+  const buildDeterministicSpecPlan = async () => {
+    let spec;
+    try { spec = JSON.parse($("deterministic-spec").value); }
+    catch (error) { toast("JSON specification invalid: " + error.message, true); return; }
+    $("deterministic-spec-plan-button").disabled = true;
+    $("deterministic-status").textContent = "Validating neutral specification and rendering the selected language pack…";
+    try {
+      const result = await post("/api/code/deterministic/", { action: "plan_spec", spec });
+      state.deterministicPlan = result.plan;
+      state.deterministicPlanKind = "spec";
+      state.deterministicSpec = spec;
+      $("deterministic-plan-preview").textContent = JSON.stringify(result.plan, null, 2);
+      $("deterministic-plan-preview").hidden = false;
+      $("deterministic-execute-button").disabled = !state.sessionId;
+      $("deterministic-status").textContent = "Neutral spec validated. Review every generated path and file before execution. No AI was called.";
+      log("Language-neutral JSON specification rendered by shared Jinja engine; AI calls: 0.");
+    } catch (error) {
+      state.deterministicPlan = null;
+      state.deterministicSpec = null;
+      $("deterministic-plan-preview").hidden = true;
+      $("deterministic-execute-button").disabled = true;
+      $("deterministic-status").textContent = "Specification rejected: " + error.message;
+      toast(error.message, true);
+    } finally { $("deterministic-spec-plan-button").disabled = false; }
+  };
   const executeDeterministicPlan = async () => {
     if (!state.deterministicPlan) { toast("Build a plan first.", true); return; }
     if (!state.sessionId) { toast("Start a coding session first.", true); return; }
@@ -859,16 +886,24 @@
     $("deterministic-execute-button").disabled = true;
     $("deterministic-status").textContent = "Executing deterministic file operations…";
     try {
-      const result = await post("/api/code/deterministic/", {
-        action: "execute", command: $("deterministic-command").value.trim(),
-        plan: state.deterministicPlan, session_id: state.sessionId, confirmed: true
-      });
+      const executePayload = {
+        action: "execute", plan: state.deterministicPlan,
+        session_id: state.sessionId, confirmed: true,
+        plan_kind: state.deterministicPlanKind
+      };
+      if (state.deterministicPlanKind === "spec") executePayload.spec = state.deterministicSpec;
+      else executePayload.command = $("deterministic-command").value.trim();
+      const result = await post("/api/code/deterministic/", executePayload);
       state.deterministicPlan = null;
       $("deterministic-plan-preview").textContent = JSON.stringify(result, null, 2);
-      $("deterministic-status").textContent = result.message + (result.orchestration_sync_pending ? " SQLite sync is pending; retry sync from orchestration." : "");
-      log("Deterministic engine wrote " + (result.written || []).length + " file(s); AI calls: 0.");
+      const validationFailed = result.status === "validation_failed";
+      $("deterministic-status").textContent = (validationFailed ? "Files were generated, but validation needs attention. " : result.message + " ") +
+        (result.orchestration_sync_pending ? "SQLite sync is pending; retry sync from orchestration." : "");
+      log("Deterministic engine wrote " + (result.written || []).length + " file(s); validation: " +
+        (result.validation?.status || "not run") + "; AI calls: 0.", validationFailed ? "error" : "info");
+      if (result.validation) $("deterministic-plan-preview").textContent = JSON.stringify(result.validation, null, 2);
       await refreshWorkspace();
-      toast("Deterministic coding completed");
+      toast(validationFailed ? "Generated files need validation fixes" : "Deterministic coding completed", validationFailed);
     } catch (error) {
       $("deterministic-status").textContent = "Execution stopped: " + error.message;
       toast(error.message, true);
@@ -922,6 +957,7 @@
     if (state.debateId) pollDebate();
   };
   $("deterministic-plan-button").addEventListener("click", buildDeterministicPlan);
+  $("deterministic-spec-plan-button").addEventListener("click", buildDeterministicSpecPlan);
   $("deterministic-execute-button").addEventListener("click", executeDeterministicPlan);
   $("deterministic-command").addEventListener("keydown", event => { if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); buildDeterministicPlan(); } });
   $("file-filter").addEventListener("input", renderFiles);
