@@ -212,8 +212,10 @@ SIFO_PROFILE_FILE="$APP_HOME/.config/sifo/install-profile"
 run_as_app_user mkdir -p "$(dirname "$SIFO_PROFILE_FILE")"
 if [ "$INSTALL_SELECTION_MODE" = "core" ]; then
   printf '%s\n' core | run_as_app_user tee "$SIFO_PROFILE_FILE" >/dev/null
+  run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"
 else
   run_as_app_user rm -f "$SIFO_PROFILE_FILE"
+  run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"
 fi
 if [ -S "$USER_RUNTIME/bus" ]; then
   run_user_systemctl disable --now sifo-backup.timer >/dev/null 2>&1 || true
