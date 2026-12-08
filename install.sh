@@ -1406,6 +1406,24 @@ if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem
     fi
   fi
 fi
+
+# Persist the startup scope after companion installation has completed.
+# INSTALL ALL and SKIP both mean every installed companion is included in Start All.
+# Manual mode keeps the explicit component selections written by the ecosystem manager.
+case "$INSTALL_SELECTION_MODE" in
+  all|skip)
+    run_as_app_user mkdir -p "$APP_HOME/.config/sifo"
+    printf '%s\n' all | run_as_app_user tee "$APP_HOME/.config/sifo/start-components" >/dev/null
+    success "Profil Start All disimpan: semua komponen SIFO dan pendamping yang terpasang." "Start All profile saved: every installed SIFO and companion component."
+    ;;
+  core)
+    run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"
+    ;;
+  manual)
+    info "Profil Start dipertahankan sesuai komponen yang dipilih pada instalasi manual." "Start profile remains limited to components selected during manual installation."
+    ;;
+esac
+
 # Existing personal Hermes credentials, configuration, session token and ~/.hermes data are preserved.
 # Native Hermes configuration is not changed during automatic installation.
 # Manual access is handled by sifo-ecosystem native-webui-open.
@@ -1521,5 +1539,7 @@ success "$M_DONE" "$M_DONE"
 info "Akses lokal: http://127.0.0.1:7779" "Local access: http://127.0.0.1:7779"
 info "Akses LAN: http://<IP-SERVER-LAN>:7779" "LAN access: http://<SERVER-LAN-IP>:7779"
 info "Kelola pengguna: http://<IP-SERVER-LAN>:7779/admin/" "Manage users: http://<SERVER-LAN-IP>:7779/admin/"
-info "Untuk restart seluruh layanan SIFO terkelola dalam satu perintah: %s" "To restart all managed SIFO services with one command: %s" "bash sifo-ctl.sh restart-all"
+info "START ALL (semua komponen terpasang): %s" "START ALL (all installed components): %s" "bash \"$DIR/sifo-ctl.sh\" start"
+info "STOP ALL (semua layanan SIFO dan pendamping): %s" "STOP ALL (all SIFO and companion services): %s" "bash \"$DIR/sifo-ctl.sh\" stop-all"
+info "Untuk restart seluruh layanan SIFO terkelola dalam satu perintah: %s" "To restart all managed SIFO services with one command: %s" "bash \"$DIR/sifo-ctl.sh\" restart-all"
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
