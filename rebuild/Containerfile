@@ -1,0 +1,32 @@
+FROM debian:testing-slim
+
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    python3 python3-django python3-cryptography gunicorn nodejs curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /opt/sifo-next
+COPY backend/ /opt/sifo-next/backend/
+COPY frontend/dist/ /opt/sifo-next/frontend/dist/
+COPY node/ /opt/sifo-next/node/
+COPY container-entrypoint.sh /opt/sifo-next/container-entrypoint.sh
+RUN test -s /opt/sifo-next/frontend/dist/index.html \
+    && test -d /opt/sifo-next/frontend/dist/assets \
+    && useradd --system --uid 10001 --home-dir /var/lib/sifo-next --no-create-home --shell /usr/sbin/nologin sifo-next \
+    && chmod 0550 /opt/sifo-next/container-entrypoint.sh \
+    && chown -R root:root /opt/sifo-next \
+    && chmod -R a=rX /opt/sifo-next
+
+ENV PYTHONPATH=/opt/sifo-next/backend \
+    DJANGO_SETTINGS_MODULE=sifo_next_project.settings \
+    SIFO_NEXT_STATE_DIR=/var/lib/sifo-next \
+    SIFO_NEXT_DB_PATH=/var/lib/sifo-next/sifo-next.sqlite3 \
+    SIFO_NEXT_DATA_DIR=/var/lib/sifo-next/data \
+    SIFO_NEXT_BIND_HOST=127.0.0.1 \
+    SIFO_NEXT_PORT=8777 \
+    SIFO_NEXT_BACKEND_PORT=8778
+
+VOLUME ["/var/lib/sifo-next"]
+EXPOSE 8777
+USER 10001:10001
+ENTRYPOINT ["/opt/sifo-next/container-entrypoint.sh"]

@@ -1,0 +1,90 @@
+import os
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core_project.settings")
+
+import django
+django.setup()
+
+from unittest.mock import Mock, patch
+from django.test import SimpleTestCase
+
+from brain_app import providers
+
+
+class DynamicProviderModelDiscoveryTests(SimpleTestCase):
+    @patch.object(providers, "_api_key", return_value="test-token")
+    @patch.object(providers.requests, "get")
+    def test_openai_compatible_provider_uses_live_models(self, get, _key):
+        response = Mock()
+        response.json.return_value = {"data": [{"id": "model-new"}, {"id": "model-legacy"}]}
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        self.assertEqual(providers.discover_provider_models("openai"), ["model-legacy", "model-new"])
+        self.assertTrue(get.call_args.args[0].endswith("/models"))
+        self.assertEqual(get.call_args.kwargs["headers"]["Authorization"], "Bearer test-token")
+
+    @patch.object(providers, "_api_key", return_value="test-token")
+    @patch.object(providers.requests, "get")
+    def test_anthropic_uses_native_model_catalog(self, get, _key):
+        response = Mock()
+        response.json.return_value = {"data": [{"id": "claude-new"}]}
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        self.assertEqual(providers.discover_provider_models("anthropic"), ["claude-new"])
+        self.assertEqual(get.call_args.args[0], "https://api.anthropic.com/v1/models")
+
+    @patch.object(providers, "_api_key", return_value="test-token")
+    @patch.object(providers.requests, "get")
+    def test_gemini_filters_for_generate_content_models(self, get, _key):
+        response = Mock()
+        response.json.return_value = {"models": [
+            {"name": "models/gemini-live", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/embedding-only", "supportedGenerationMethods": ["embedContent"]},
+        ]}
+        response.raise_for_status.return_value = None
+        get.return_value = response
+        self.assertEqual(providers.discover_provider_models("gemini"), ["gemini-live"])
+
+    @patch.object(providers, "_api_key", return_value="test-token")
+    @patch.object(providers.requests, "get", side_effect=providers.requests.RequestException("offline"))
+    def test_catalog_fallback_when_model_listing_is_unavailable(self, _get, _key):
+        self.assertEqual(providers.discover_provider_models("openai"), providers.PROVIDERS["openai"]["models"])
+
+
+class FastModelMenuTests(SimpleTestCase):
+    @patch.object(providers, "ollama_models", return_value=["llama3:latest"])
+    @patch.object(providers, "discover_provider_models", side_effect=AssertionError("remote provider probe must not run"))
+    def test_model_menu_only_lists_ollama_litellm_and_custom(self, discover, ollama):
+        with patch.object(providers, "status_custom_provider", return_value={
+            "label": "My local endpoint", "base_url": "http://127.0.0.1:1234/v1",
+            "model": "qwen-local", "key_ada": True,
+        }):
+            items = providers.daftar_provider()
+        self.assertEqual([item["id"] for item in items], ["ollama", "litellm", "custom_openai"])
+        self.assertEqual(items[0]["models"], ["llama3:latest"])
+        self.assertIn("lfm3-nothink", items[1]["models"])
+        self.assertEqual(items[2]["models"], ["qwen-local"])
+        discover.assert_not_called()
+        ollama.assert_called_once()
+
+    @patch.object(providers.requests, "get", side_effect=AssertionError("LiteLLM model listing is optional"))
+    def test_litellm_model_catalog_uses_configured_aliases_without_network(self, get):
+        models = providers.discover_provider_models("litellm")
+        self.assertEqual(models, providers.PROVIDERS["litellm"]["models"])
+        get.assert_not_called()
+
+class LiteLLMVulkanRoutingTests(SimpleTestCase):
+    def test_every_local_ollama_alias_requests_full_gpu_offload(self):
+        from pathlib import Path
+        import yaml
+
+        config_path = Path(__file__).resolve().parents[1] / "deploy" / "litellm_config.yaml"
+        config = yaml.safe_load(config_path.read_text(encoding="utf-8"))
+        local_models = [
+            item for item in config["model_list"]
+            if item.get("litellm_params", {}).get("model", "").startswith("ollama_chat/")
+        ]
+        self.assertEqual(len(local_models), 7)
+        for item in local_models:
+            with self.subTest(model=item["model_name"]):
+                self.assertEqual(item["litellm_params"].get("num_gpu"), 999)
+

@@ -1,0 +1,42 @@
+name: SIFO frontend build
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sifo-frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install frontend dependencies
+        run: npm install --prefix frontend --no-audit --no-fund
+      - name: Check Node server syntax
+        run: node --check frontend/server.mjs
+      - name: Build frontend and bundled PlayCanvas 3D scene
+        run: npm run build --prefix frontend
+      - name: Verify generated assets
+        run: |
+          test -s brain_app/static/brain_app/frontend/index.html
+          test -s brain_app/static/brain_app/frontend/app.js
+          test -s brain_app/static/brain_app/frontend/app.css
+          test -s brain_app/static/brain_app/frontend/scene3d.js
+          grep -Fq 'import("./scene3d.js")' frontend/src/main.jsx
+          test -s brain_app/static/brain_app/frontend/fonts/tts/inter.woff2
+          test -s brain_app/static/brain_app/frontend/fonts/tts/space-grotesk.woff2
+          ! grep -Eq 'https?://' frontend/src/scene3d.js
+          ! grep -Eq 'three|@babylonjs/core' frontend/package.json frontend/src
+          test "$(wc -c < brain_app/static/brain_app/frontend/scene3d.js)" -lt 2500000

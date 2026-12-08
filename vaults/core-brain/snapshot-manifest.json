@@ -1,0 +1,18 @@
+{
+  "schema_version": 2,
+  "snapshot": {
+    "created_at": "2026-12-04T22:39:28.178245+00:00",
+    "format": "sqlite-online-backup",
+    "file": "brain.sqlite3",
+    "size_bytes": 3309568,
+    "sha256": "31f336f9894225aeee69d1811028e4c68e16ce67775739475e918eb2a1b4744f"
+  },
+  "row_counts": {
+    "catatan": 14,
+    "mind_map": 35,
+    "skills": 14,
+    "skill_runs": 0,
+    "berkas": 0,
+    "debat": 0
+  }
+}

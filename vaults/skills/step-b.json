@@ -1,0 +1,6 @@
+{
+  "nama": "step-b",
+  "tipe": "python",
+  "deskripsi": "",
+  "definisi": "print('B menerima:', prev)"
+}

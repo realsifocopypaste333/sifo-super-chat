@@ -1,0 +1,56 @@
+{
+  "nama": "sifo-laptop-4gb",
+  "deskripsi": {
+    "id": "Profil Vulkan wajib dengan context 262144, Flash Attention, KV cache q4_0, akses render/video, serta batas memori systemd sesuai konfigurasi SIFO.",
+    "en": "Vulkan-required profile with 262144 context, Flash Attention, q4_0 KV cache, render/video access, and SIFO systemd memory limits."
+  },
+  "systemd_override": [
+    "[Service]",
+    "Environment=\"OLLAMA_HOST=0.0.0.0:11434\"",
+    "Environment=\"OLLAMA_ORIGINS=*\"",
+    "Environment=\"OLLAMA_VULKAN=1\"",
+    "Environment=\"OLLAMA_IGPU_ENABLE=1\"",
+    "Environment=\"OLLAMA_FLASH_ATTENTION=1\"",
+    "Environment=\"OLLAMA_KV_CACHE_TYPE=q4_0\"",
+    "Environment=\"OLLAMA_CONTEXT_LENGTH=262144\"",
+    "Environment=\"OLLAMA_MAX_LOADED_MODELS=1\"",
+    "Environment=\"OLLAMA_NUM_PARALLEL=1\"",
+    "Environment=\"OLLAMA_GPU_OVERHEAD=0\"",
+    "Environment=\"OLLAMA_KEEP_ALIVE=-1\"",
+    "Environment=\"OLLAMA_LOAD_TIMEOUT=5m\"",
+    "",
+    "# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)",
+    "MemoryHigh=3300M",
+    "MemoryMax=6500M",
+    "MemorySwapMax=6144M",
+    "OOMScoreAdjust=500"
+  ],
+  "ollama_models": [
+    "lfm3:latest",
+    "lfm3-fast:latest",
+    "lfm3-nothink:latest",
+    "hf.co/unsloth/granite-4.0-micro-GGUF:Q3_K_S",
+    "hf.co/ReStranger/LFM3-1.7B-Claude-Code-Abliterated-GGUF:Q4_K_M",
+    "hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q3_K_S",
+    "hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS",
+    "nomic-embed-text"
+  ],
+  "litellm_template": "deploy/litellm_config.yaml",
+  "litellm_models": [
+    "lfm3-agent",
+    "lfm3-code",
+    "lfm3-fast",
+    "lfm3-nothink",
+    "granite-agent",
+    "qwen-agent",
+    "ministral-agent"
+  ],
+  "litellm_failover": true,
+  "env": {
+    "OLLAMA_URL": "http://127.0.0.1:11434",
+    "EMBED_MODEL": "nomic-embed-text",
+    "CLI_MODE": "restricted",
+    "LITELLM_URL": "http://127.0.0.1:4000"
+  },
+  "lisensi": "CC BY-SA 4.0 (teks profil) / profile text: see LICENSE.md; komponen yang dirujuk memakai lisensinya masing-masing / referenced components keep their own licenses: see THIRD-PARTY-NOTICES.md"
+}

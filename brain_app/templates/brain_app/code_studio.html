@@ -1,0 +1,117 @@
+{% load static %}
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <title>SIFO Code Studio</title>
+  <link rel="stylesheet" href="{% static 'brain_app/code_studio.css' %}">
+</head>
+<body>
+  <div id="code-studio" class="studio">
+    <header class="studio-topbar">
+      <div class="studio-brand"><span class="brand-mark">S</span><strong>SIFO <b>CODE STUDIO</b></strong></div>
+      <div class="project-label"><span class="live-dot"></span><span id="project-root">Loading local workspace…</span></div>
+      <div class="top-actions">
+        <span id="session-state" class="state-pill">NO SESSION</span>
+        <button id="start-session" class="tool-button primary">▶ Start coding</button>
+        <button id="finish-session" class="tool-button" disabled>Finish & capture</button>
+        <button id="refresh-workspace" class="tool-button" title="Refresh files">↻</button>
+      </div>
+    </header>
+    <div class="studio-body">
+      <aside class="activity-bar" aria-label="Activity">
+        <button class="activity active" title="Explorer" data-panel="explorer">▤</button>
+        <button class="activity" title="Search" data-panel="search">⌕</button>
+        <button class="activity" title="Source control" data-panel="source">⑂</button>
+        <button class="activity" title="AI team" data-panel="agents">✧</button>
+      </aside>
+      <aside class="explorer-panel">
+        <div class="panel-heading"><span>EXPLORER</span><button id="collapse-explorer" class="icon-button" title="Collapse">−</button></div>
+        <div class="workspace-name"><span>⌄</span> SIFO-SUPER-CHAT <button id="new-file" class="icon-button" title="New source file">＋</button></div>
+        <div id="explorer-tools">
+          <label class="file-filter"><span>⌕</span><input id="file-filter" type="search" placeholder="Filter files…"></label>
+        </div>
+        <div id="search-tools" hidden>
+          <label class="file-filter"><span>⌕</span><input id="source-search" type="search" placeholder="Search in source…"></label>
+          <input id="search-glob" class="dark-input search-glob" type="text" placeholder="File pattern (optional), e.g. *.py">
+          <button id="run-search" class="tool-button search-run">Search source</button>
+          <div id="search-results" class="search-results"><div class="muted">Search source code across the repository.</div></div>
+        </div>
+        <div id="file-tree" class="file-tree"><div class="muted">Loading source files…</div></div>
+        <div class="explorer-foot">Protected data, secrets, dependencies and vaults are hidden.</div>
+      </aside>
+      <main class="editor-column">
+        <div id="editor-tabs" class="editor-tabs"><div class="empty-tab">No file open</div></div>
+        <div class="editor-toolbar">
+          <div class="breadcrumbs" id="breadcrumbs">Select a source file</div>
+          <div class="editor-actions"><button id="find-in-file" class="tool-button">Find</button><button id="go-to-line" class="tool-button">Go to line</button><button id="toggle-wrap" class="tool-button" aria-pressed="false">Wrap</button><span id="dirty-state" class="dirty-state">● Saved</span><button id="save-file" class="tool-button primary" disabled>Save <kbd>Ctrl S</kbd></button></div>
+        </div>
+        <div id="editor-find" class="editor-find" hidden><input id="find-query" type="search" placeholder="Find in current file"><input id="replace-query" type="text" placeholder="Replace with"><button id="find-next" class="tool-button">Next</button><button id="replace-current" class="tool-button">Replace</button><button id="replace-all" class="tool-button">All</button><button id="close-find" class="icon-button">×</button></div>
+        <section id="editor-surface" class="editor-surface">
+          <div id="line-numbers" class="line-numbers" aria-hidden="true">1</div>
+          <pre id="code-highlight" class="code-highlight" aria-hidden="true"></pre>
+          <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code editor" placeholder="Open a source file from Explorer to begin…" disabled></textarea>
+          <div id="editor-empty" class="editor-empty"><div class="empty-logo">⌘</div><h2>Code Studio</h2><p>Open a file, start a coding session, then invite your AI team to inspect and improve the code.</p><div class="shortcut-list"><span><kbd>Ctrl</kbd> + <kbd>S</kbd> Save file</span><span><kbd>Ctrl</kbd> + <kbd>P</kbd> Focus file search</span></div></div>
+        </section>
+        <section class="bottom-panel">
+          <div class="bottom-tabs">
+            <button class="bottom-tab active" data-bottom="chat">CHAT</button>
+            <button class="bottom-tab" data-bottom="problems">PROBLEMS</button>
+            <button class="bottom-tab" data-bottom="output">OUTPUT</button>
+            <button class="bottom-tab" data-bottom="git">GIT</button>
+            <button class="bottom-tab" data-bottom="tasks">TASKS</button>
+            <span class="bottom-spacer"></span>
+            <span id="chat-agent-summary" class="chat-agent-summary">0 AI selected</span>
+            <button id="run-diagnostics" class="tool-button">LSP</button>
+            <button id="show-diff" class="tool-button">Diff</button>
+            <select id="task-select" class="task-select" aria-label="Project task"></select>
+            <button id="run-task" class="tool-button">Run task</button>
+            <button id="toggle-bottom" class="icon-button" title="Collapse panel">⌄</button>
+          </div>
+          <div id="chat-workspace" class="chat-workspace">
+            <div id="chat-messages" class="chat-messages" aria-live="polite">
+              <div class="chat-welcome"><span class="chat-welcome-icon">✧</span><div><strong>SIFO AI Coding Chat</strong><p>Pilih beberapa AI di panel kanan, jelaskan tujuan coding, lalu biarkan mereka menganalisis, berkolaborasi, dan menyiapkan patch untuk ditinjau.</p></div></div>
+            </div>
+            <div class="chat-composer">
+              <textarea id="chat-input" rows="2" placeholder="Tanyakan, jelaskan fitur, minta debug, refactor, atau rencanakan perubahan… (Enter untuk kirim, Shift+Enter untuk baris baru)"></textarea>
+              <div class="chat-composer-footer">
+                <span class="chat-safety-note">Mode otonom menerapkan patch teks satu-file yang lolos validasi, lalu menjalankan pemeriksaan yang diizinkan. Matikan opsi otonom jika ingin meninjau setiap patch secara manual.</span>
+                <button id="chat-send" class="tool-button primary">✧ Send to AI team</button>
+              </div>
+            </div>
+          </div>
+          <div id="bottom-content" class="bottom-content" hidden><div class="muted">LSP diagnostics and workspace output.</div></div>
+        </section>
+      </main>
+      <aside class="ai-panel">
+        <div class="ai-heading"><div><span class="eyebrow">MULTI-AGENT WORKBENCH</span><h2>AI Coding Team</h2></div><span class="ai-orb">✧</span></div>
+        <p class="ai-intro">Pilih beberapa model. Mereka bekerja bergiliran melalui AI Collaborator yang sama, dengan OpenCode Skills, LSP, dan coding memory SIFO.</p>
+        <label class="field-label" for="agent-search">AVAILABLE AI MODELS</label>
+        <input id="agent-search" class="dark-input" type="search" placeholder="Search provider / model…">
+        <div id="agent-list" class="agent-list"><div class="muted">Loading AI models…</div></div>
+        <div class="agent-count"><span id="agent-count">0 selected</span><span>2–8 agents</span></div>
+        <label class="field-label" for="coding-goal">CODING MISSION</label>
+        <textarea id="coding-goal" class="mission-input" placeholder="Contoh: audit file ini, cari akar masalah, usulkan patch, verifikasi dengan LSP dan tes. Jangan mengubah file tanpa persetujuan saya."></textarea>
+        <div class="mission-options"><label class="auto-code-option no-token-option"><input id="no-token-mode" type="checkbox"> <span><strong>No API token mode</strong><small>Automatically use installed local Ollama models only; cloud providers are not called</small></span></label><label>Rounds<select id="coding-rounds"><option value="1" selected>1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="consensus">Auto consensus</option><option value="unlimited">Unlimited</option></select></label></div>
+        <label class="auto-code-option"><input id="auto-code-enabled" type="checkbox" checked> <span><strong>Autonomous coding loop</strong><small>Apply validated patches, run checks, and repair failures (up to 2 cycles). Token-saving prompts keep context and output concise.</small></span></label>
+        <div class="ai-actions"><button id="run-team" class="tool-button primary wide">✧ Run AI team</button><button id="pause-team" class="tool-button" disabled>Ⅱ Pause</button><button id="resume-team" class="tool-button" disabled>▶ Resume</button><button id="stop-team" class="tool-button danger" disabled>■ Stop</button></div>
+        <div class="feed-heading"><span>LIVE AGENT FEED</span><span id="agent-status">READY</span></div>
+        <div id="agent-feed" class="agent-feed"><div class="feed-empty">AI agent responses, LSP findings and review notes will appear here.</div></div>
+        <div class="decision-box"><div class="decision-heading">DECISION RECORD <button id="save-decision" class="text-button" disabled>Save as coding note</button></div><div id="decision-content" class="decision-content">The team conclusion will appear here after the session.</div></div>
+        <details class="patch-review">
+          <summary>PATCH REVIEW · EXPLICIT APPLY</summary>
+          <textarea id="patch-input" spellcheck="false" placeholder="Paste a single-file unified diff from the AI team here…"></textarea>
+          <div class="patch-actions"><button id="use-agent-patch" class="tool-button" disabled>Use latest AI diff</button><button id="validate-patch" class="tool-button">Validate patch</button><button id="apply-patch" class="tool-button primary" disabled>Apply reviewed patch</button></div>
+          <div id="patch-status" class="patch-status">Manual patch review remains available. Autonomous mode applies only validated single-file text patches and runs built-in allow-listed checks.</div>
+        </details>
+      </aside>
+    </div>
+    <footer class="statusbar"><span>⌘ SIFO LOCAL CODE WORKSPACE</span><span id="status-file">No file selected</span><span id="status-git">Git status loading…</span><span id="status-lsp">LSP …</span><span id="status-language">UTF-8</span></footer>
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  </div>
+  <script src="{% static 'brain_app/code_studio_monaco.js' %}" defer></script>
+  <script src="{% static 'brain_app/code_studio.js' %}" defer></script>
+</body>
+</html>
