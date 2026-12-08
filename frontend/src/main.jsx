@@ -374,7 +374,16 @@ I18N_PAIRS.push(...[
   ["Catatan keputusan","DECISION RECORD"],["Simpan sebagai catatan coding","Save as coding note"],
   ["Tidak ada file yang cocok.","No matching source files."],["Tidak ada keluaran.","No output yet."],
   ["Memuat file sumber…","Loading source files…"],["Memuat model AI…","Loading AI models…"],
-  ["Buka file dari Explorer untuk mulai…","Open a source file from Explorer to begin…"]
+  ["Buka file dari Explorer untuk mulai…","Open a source file from Explorer to begin…"],
+  ["Studio Kode","Code Studio"],["Buat file baru","New source file"],["Cari di file saat ini","Find in current file"],
+  ["Ganti dengan","Replace with"],["Berikutnya","Next"],["Ganti","Replace"],["Semua","All"],
+  ["Ke baris","Go to line"],["Bungkus baris","Wrap"],["Jalankan diagnostik LSP","Run LSP diagnostics"],
+  ["Perbedaan Git","Diff"],["Jalankan tugas","Run task"],["Cari dalam source…","Search in source…"],
+  ["Pola file (opsional)","File pattern (optional)"],["Cari source","Search source"],
+  ["TUGAS","TASKS"],["MASALAH","PROBLEMS"],["KELUARAN","OUTPUT"],["Jeda","Pause"],["Lanjutkan","Resume"],
+  ["Status bahasa","LSP status"],["Sesi coding aktif","Coding session active"],["Tidak ada file terbuka.","No files open."],
+  ["Simpan semua tab sebelum menyelesaikan sesi coding.","Save all tabs before finishing the coding session."],
+  ["Jalankan pemeriksaan proyek","Run project checks"],["Pencarian kode sumber","Source code search"]
 ]);
 function buildI18nMaps(){
  const idToEn=new Map(),enToId=new Map();
