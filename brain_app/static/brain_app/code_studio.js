@@ -28,7 +28,7 @@
     $("session-state").classList.toggle("active", !!id);
     $("start-session").disabled = !!id;
     $("finish-session").disabled = !id;
-    $("save-file").disabled = !id || !state.current;
+    $("save-file").disabled = !id || !state.current || !state.dirty;
   };
   const startSession = async () => {
     if (state.sessionId) return state.sessionId;
@@ -44,7 +44,7 @@
   };
   const finishSession = async () => {
     if (!state.sessionId) return;
-    if (state.openFiles.some(file => file.dirty) && !confirm("Ada perubahan belum disimpan. Tetap tutup sesi?")) return;
+    if (state.openFiles.some(file => file.dirty)) { toast("Save all dirty tabs before finishing the coding session.", true); return; }
     const result = await post("/api/code/session/finish/", { session_id: state.sessionId });
     const captured = result.auto_capture?.captured ?? 0;
     setSession("");
