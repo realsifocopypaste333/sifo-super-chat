@@ -93,6 +93,23 @@ class CodeStudioToolsTests(SimpleTestCase):
         self.assertEqual(kwargs["cwd"], str(code_studio.ROOT))
         record.assert_called_once()
 
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    @patch.object(code_studio, "_record_verification")
+    @patch.object(code_studio.os, "killpg")
+    @patch.object(code_studio.subprocess, "Popen")
+    def test_task_timeout_stops_process_group(self, popen, killpg, record, session_status):
+        import subprocess
+        from unittest.mock import Mock
+        process = Mock()
+        process.pid = 12345
+        process.wait.side_effect = [subprocess.TimeoutExpired("fixed-task", 1), -15, -9]
+        popen.return_value = process
+        result = code_studio.run_task("django-check", "session-id")
+        self.assertEqual(result["status"], "timeout")
+        self.assertIsNone(result["returncode"])
+        self.assertEqual(killpg.call_count, 2)
+        record.assert_called_once()
+
     @patch.object(code_studio.workspace_native, "workspace_search")
     def test_source_search_returns_bounded_workspace_results(self, search):
         search.return_value = '{"query":"def save","matches":["brain_app/x.py:3"],"count":1}'
