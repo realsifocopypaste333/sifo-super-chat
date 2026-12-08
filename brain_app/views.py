@@ -1476,27 +1476,6 @@ def api_code_task_run(request):
         logger.exception("Code Studio task failed")
         return _bad(f"Task gagal dijalankan ({exc.__class__.__name__}).", status=500)
 
-
-
-
-@require_POST
-@_authenticated_api_required
-def api_code_local_workflow(request):
-    from . import code_studio
-    data = _json_body(request)
-    if data is None:
-        return _bad("Body JSON tidak valid.")
-    try:
-        result = code_studio.run_local_workflow(data.get("session_id", ""))
-        return JsonResponse(result)
-    except ValueError as exc:
-        return _bad(str(exc), status=409)
-    except Exception as exc:
-        logger.exception("Code Studio local workflow failed")
-        return _bad(f"Local workflow gagal ({exc.__class__.__name__}).", status=500)
-
-
-
 @require_GET
 @_authenticated_api_required
 def api_code_session_status(request):
