@@ -1,5 +1,6 @@
 import tempfile
 from pathlib import Path
+from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
@@ -40,7 +41,7 @@ class LocalCodingEngineTests(SimpleTestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             (root / "pyproject.toml").write_text("[project]\\nname = 'sifo'\\n", encoding="utf-8")
-            with __import__("unittest").mock.patch.object(local_coding_engine, "tomllib", None):
+            with patch.object(local_coding_engine, "tomllib", None):
                 result = local_coding_engine.analyze_workspace(root)
             self.assertEqual(result["ai_calls"], 0)
             self.assertEqual(result["status"], "passed")
