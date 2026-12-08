@@ -13,6 +13,7 @@ import subprocess
 import tempfile
 import sys
 import shutil
+import time
 from pathlib import Path
 
 from django.conf import settings
@@ -196,6 +197,7 @@ def run_task(task_id: str):
     task = TASKS[task_id]
     if task.get("requires") and not shutil.which(task["requires"]):
         raise CodeStudioError(f"Program {task['requires']} belum terpasang atau tidak ada di PATH.")
+    started = time.monotonic()
     try:
         result = subprocess.run(
             task["command"],
@@ -217,7 +219,7 @@ def run_task(task_id: str):
             stderr = stderr.decode("utf-8", "replace")
         return {
             "task": task_id, "label": task["label"], "status": "timeout",
-            "returncode": None, "duration_seconds": task["timeout"],
+            "returncode": None, "duration_seconds": round(time.monotonic() - started, 2),
             "output": (stdout + "\n" + stderr + "\n[Task timed out.]")[-20_000:],
         }
     except OSError as exc:
@@ -230,7 +232,7 @@ def run_task(task_id: str):
         "label": task["label"],
         "status": "passed" if result.returncode == 0 else "failed",
         "returncode": result.returncode,
-        "duration_seconds": None,
+        "duration_seconds": round(time.monotonic() - started, 2),
         "output": output[-20_000:] or ("Task selesai tanpa output." if result.returncode == 0 else "Task gagal tanpa output."),
     }
 
