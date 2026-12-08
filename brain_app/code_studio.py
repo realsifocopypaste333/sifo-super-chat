@@ -14,6 +14,7 @@ import tempfile
 import sys
 import shutil
 import time
+import signal
 from pathlib import Path
 
 from django.conf import settings
@@ -191,50 +192,84 @@ def task_catalog():
     return output
 
 
-def run_task(task_id: str):
+def _record_verification(session_id: str, label: str, result: dict):
+    if not session_id:
+        return
+    summary = json.dumps({
+        "label": label,
+        "status": result.get("status"),
+        "returncode": result.get("returncode"),
+        "duration_seconds": result.get("duration_seconds"),
+        "output_tail": str(result.get("output", ""))[-3_000:],
+    }, ensure_ascii=False)
+    record_file_change(
+        session_id, ".sifo-code-studio/" + label.replace(" ", "-"),
+        operation="tested", test_result=summary, sync=False,
+    )
+    sync_outboxes()
+
+
+def run_task(task_id: str, session_id: str = ""):
     if not isinstance(task_id, str) or task_id not in TASKS:
         raise CodeStudioError("Task tidak dikenal. Pilih task dari daftar yang disediakan SIFO.")
+    if not isinstance(session_id, str) or not session_id.strip():
+        raise CodeStudioError("Mulai coding session sebelum menjalankan task agar hasilnya tercatat.")
     task = TASKS[task_id]
     if task.get("requires") and not shutil.which(task["requires"]):
         raise CodeStudioError(f"Program {task['requires']} belum terpasang atau tidak ada di PATH.")
     started = time.monotonic()
-    try:
-        result = subprocess.run(
-            task["command"],
-            cwd=str(ROOT),
-            capture_output=True,
-            text=True,
-            encoding="utf-8",
-            errors="replace",
-            timeout=task["timeout"],
-            check=False,
-            shell=False,
-        )
-    except subprocess.TimeoutExpired as exc:
-        stdout = exc.stdout or ""
-        stderr = exc.stderr or ""
-        if isinstance(stdout, bytes):
-            stdout = stdout.decode("utf-8", "replace")
-        if isinstance(stderr, bytes):
-            stderr = stderr.decode("utf-8", "replace")
-        return {
-            "task": task_id, "label": task["label"], "status": "timeout",
-            "returncode": None, "duration_seconds": round(time.monotonic() - started, 2),
-            "output": (stdout + "\n" + stderr + "\n[Task timed out.]")[-20_000:],
-        }
-    except OSError as exc:
-        raise CodeStudioError(f"Task tidak dapat dijalankan ({exc.__class__.__name__}).") from exc
-    output = (result.stdout or "")
-    if result.stderr:
-        output += ("\n" if output else "") + result.stderr
-    return {
+    with tempfile.TemporaryFile() as stdout_file, tempfile.TemporaryFile() as stderr_file:
+        try:
+            process = subprocess.Popen(
+                task["command"],
+                cwd=str(ROOT),
+                stdout=stdout_file,
+                stderr=stderr_file,
+                shell=False,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            raise CodeStudioError(f"Task tidak dapat dijalankan ({exc.__class__.__name__}).") from exc
+        timed_out = False
+        try:
+            returncode = process.wait(timeout=task["timeout"])
+        except subprocess.TimeoutExpired:
+            timed_out = True
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+                process.wait(timeout=3)
+            except (ProcessLookupError, subprocess.TimeoutExpired):
+                try:
+                    os.killpg(process.pid, signal.SIGKILL)
+                except ProcessLookupError:
+                    pass
+                process.wait()
+            returncode = None
+
+        def read_tail(stream):
+            stream.flush()
+            stream.seek(0, os.SEEK_END)
+            size = stream.tell()
+            stream.seek(max(0, size - 20_000))
+            return stream.read(20_000).decode("utf-8", "replace")
+
+        output = read_tail(stdout_file)
+        errors = read_tail(stderr_file)
+    if errors:
+        output += ("\n" if output else "") + errors
+    if timed_out:
+        output += "\n[Task timed out and its process group was stopped.]"
+    duration = round(time.monotonic() - started, 2)
+    result = {
         "task": task_id,
         "label": task["label"],
-        "status": "passed" if result.returncode == 0 else "failed",
-        "returncode": result.returncode,
-        "duration_seconds": round(time.monotonic() - started, 2),
-        "output": output[-20_000:] or ("Task selesai tanpa output." if result.returncode == 0 else "Task gagal tanpa output."),
+        "status": "timeout" if timed_out else "passed" if returncode == 0 else "failed",
+        "returncode": returncode,
+        "duration_seconds": duration,
+        "output": output[-20_000:] or ("Task selesai tanpa output." if returncode == 0 else "Task gagal tanpa output."),
     }
+    _record_verification(session_id, task["label"], result)
+    return result
 
 
 def search_source(query: str, file_glob: str = ""):
