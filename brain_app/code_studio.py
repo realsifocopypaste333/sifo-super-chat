@@ -11,6 +11,8 @@ import json
 import os
 import subprocess
 import tempfile
+import sys
+import shutil
 from pathlib import Path
 
 from django.conf import settings
@@ -142,3 +144,134 @@ def close_session(session_id: str):
 
 def save_note(title: str, body: str):
     return add_coding_note("sifo-super-chat", title, body)
+
+
+
+TASKS = {
+    "django-check": {
+        "label": "Django system check",
+        "command": [sys.executable, "manage.py", "check"],
+        "timeout": 90,
+    },
+    "code-studio-tests": {
+        "label": "Code Studio unit tests",
+        "command": [sys.executable, "manage.py", "test", "brain_app.test_code_studio", "--verbosity=2"],
+        "timeout": 150,
+    },
+    "python-compile": {
+        "label": "Compile Python source",
+        "command": [sys.executable, "-m", "compileall", "-q", "brain_app"],
+        "timeout": 90,
+    },
+    "frontend-build": {
+        "label": "Frontend production build",
+        "command": ["npm", "run", "build", "--prefix", "frontend"],
+        "timeout": 180,
+        "requires": "npm",
+    },
+    "git-diff-check": {
+        "label": "Git whitespace/conflict check",
+        "command": ["git", "diff", "--check"],
+        "timeout": 45,
+    },
+}
+
+
+def task_catalog():
+    output = []
+    for task_id, task in TASKS.items():
+        available = not task.get("requires") or bool(shutil.which(task["requires"]))
+        output.append({
+            "id": task_id,
+            "label": task["label"],
+            "available": available,
+            "timeout": task["timeout"],
+        })
+    return output
+
+
+def run_task(task_id: str):
+    if not isinstance(task_id, str) or task_id not in TASKS:
+        raise CodeStudioError("Task tidak dikenal. Pilih task dari daftar yang disediakan SIFO.")
+    task = TASKS[task_id]
+    if task.get("requires") and not shutil.which(task["requires"]):
+        raise CodeStudioError(f"Program {task['requires']} belum terpasang atau tidak ada di PATH.")
+    try:
+        result = subprocess.run(
+            task["command"],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=task["timeout"],
+            check=False,
+            shell=False,
+        )
+    except subprocess.TimeoutExpired as exc:
+        stdout = exc.stdout or ""
+        stderr = exc.stderr or ""
+        if isinstance(stdout, bytes):
+            stdout = stdout.decode("utf-8", "replace")
+        if isinstance(stderr, bytes):
+            stderr = stderr.decode("utf-8", "replace")
+        return {
+            "task": task_id, "label": task["label"], "status": "timeout",
+            "returncode": None, "duration_seconds": task["timeout"],
+            "output": (stdout + "\n" + stderr + "\n[Task timed out.]")[-20_000:],
+        }
+    except OSError as exc:
+        raise CodeStudioError(f"Task tidak dapat dijalankan ({exc.__class__.__name__}).") from exc
+    output = (result.stdout or "")
+    if result.stderr:
+        output += ("\n" if output else "") + result.stderr
+    return {
+        "task": task_id,
+        "label": task["label"],
+        "status": "passed" if result.returncode == 0 else "failed",
+        "returncode": result.returncode,
+        "duration_seconds": None,
+        "output": output[-20_000:] or ("Task selesai tanpa output." if result.returncode == 0 else "Task gagal tanpa output."),
+    }
+
+
+def search_source(query: str, file_glob: str = ""):
+    if not isinstance(query, str) or not query.strip() or len(query) > 500:
+        raise CodeStudioError("Masukkan kata atau teks pencarian (maksimal 500 karakter).")
+    if not isinstance(file_glob, str) or len(file_glob) > 200:
+        raise CodeStudioError("Pola file tidak valid.")
+    try:
+        result = json.loads(workspace_native.workspace_search(
+            query, file_glob=file_glob, max_results=30, context_lines=2,
+        ))
+    except (TypeError, json.JSONDecodeError) as exc:
+        raise CodeStudioError("Hasil pencarian source tidak dapat dibaca.") from exc
+    if not isinstance(result, dict):
+        raise CodeStudioError("Pencarian source gagal.")
+    return result
+
+
+def git_diff(relative_path: str = "", staged: bool = False):
+    args = ["git", "-C", str(ROOT), "diff", "--no-ext-diff", "--unified=3"]
+    if staged:
+        args.append("--cached")
+    if relative_path:
+        _path, relative = workspace_native._resolve_file(relative_path)
+        args.extend(["--", relative])
+    else:
+        args.append("--")
+    try:
+        result = subprocess.run(
+            args, capture_output=True, text=True, encoding="utf-8",
+            errors="replace", timeout=12, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise CodeStudioError(f"Git diff tidak tersedia ({exc.__class__.__name__}).") from exc
+    if result.returncode:
+        raise CodeStudioError("Git diff gagal dijalankan.")
+    return {
+        "diff": (result.stdout or "")[-24_000:],
+        "truncated": len(result.stdout or "") > 24_000,
+        "staged": bool(staged),
+        "path": relative_path or None,
+    }
