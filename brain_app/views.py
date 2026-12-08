@@ -1481,3 +1481,24 @@ def api_code_task_run(request):
 def api_code_session_status(request):
     from .git_orchestration import work_session_status
     return JsonResponse(work_session_status(request.GET.get("session_id", "")))
+
+
+
+@require_POST
+@_authenticated_api_required
+def api_code_file_create(request):
+    from . import code_studio
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        result = code_studio.create_file(
+            data.get("path", ""), data.get("content", ""),
+            data.get("session_id", ""),
+        )
+        return JsonResponse({"status": "created", **result}, status=201)
+    except ValueError as exc:
+        return _bad(str(exc), status=409 if "sudah ada" in str(exc).lower() else 400)
+    except Exception as exc:
+        logger.exception("Code Studio file creation failed")
+        return _bad(f"Gagal membuat file ({exc.__class__.__name__}).", status=500)
