@@ -303,7 +303,7 @@ def task_catalog():
 
 def _record_verification(session_id: str, label: str, result: dict):
     if not session_id:
-        return
+        return False
     if not work_session_status(session_id).get("active"):
         raise CodeStudioError("Coding session tidak aktif; hasil verifikasi tidak dapat dicatat.")
     summary = json.dumps({
@@ -317,7 +317,11 @@ def _record_verification(session_id: str, label: str, result: dict):
         session_id, ".sifo-code-studio/" + label.replace(" ", "-"),
         operation="tested", test_result=summary, sync=False,
     )
-    sync_outboxes()
+    try:
+        sync_outboxes()
+        return False
+    except Exception:
+        return True
 
 
 def run_task(task_id: str, session_id: str = ""):
@@ -385,7 +389,7 @@ def run_task(task_id: str, session_id: str = ""):
         "duration_seconds": duration,
         "output": output[-20_000:] or ("Task selesai tanpa output." if returncode == 0 else "Task gagal tanpa output."),
     }
-    _record_verification(session_id, task["label"], result)
+    result["orchestration_sync_pending"] = _record_verification(session_id, task["label"], result)
     return result
 
 
