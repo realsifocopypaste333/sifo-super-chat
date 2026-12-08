@@ -17,6 +17,7 @@ urlpatterns = [
     path("api/code/file/read/", views.api_code_file_read, name="api_code_file_read"),
     path("api/code/file/save/", views.api_code_file_save, name="api_code_file_save"),
     path("api/code/session/start/", views.api_code_session_start, name="api_code_session_start"),
+    path("api/code/session/status/", views.api_code_session_status, name="api_code_session_status"),
     path("api/code/session/finish/", views.api_code_session_finish, name="api_code_session_finish"),
     path("api/code/note/save/", views.api_code_note_save, name="api_code_note_save"),
     path("api/code/lsp/status/", views.api_code_lsp_status, name="api_code_lsp_status"),
