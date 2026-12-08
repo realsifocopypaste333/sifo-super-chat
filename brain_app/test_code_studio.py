@@ -127,7 +127,7 @@ class CodeStudioToolsTests(SimpleTestCase):
         from unittest.mock import Mock
         resolve.return_value = (code_studio.ROOT / "sample.py", "sample.py")
         def fake_popen(args, **kwargs):
-            kwargs["stdout"].write(b"diff --git a/sample.py b/sample.py\\n")
+            kwargs["stdout"].write(b"diff --git a/sample.py b/sample.py\n")
             process = Mock()
             process.pid = 12345
             process.wait.return_value = 0
