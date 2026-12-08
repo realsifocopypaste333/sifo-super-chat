@@ -26,9 +26,13 @@ def validate_project(root,language):
  try:
   from tree_sitter_language_pack import get_parser
  except ImportError:
-  checks.append({"tool":"tree-sitter","status":"skipped","reason":"optional tree-sitter-language-pack not installed"})
+  checks.append({"tool":"tree-sitter","status":"failed","reason":"required parser package not installed"})
+  diagnostics.append({"tool":"tree-sitter","level":"error","message":"tree-sitter-language-pack wajib dipasang untuk validasi source."})
  else:
-  if source_file and source_file.is_file():
+  if not source_file or not source_file.is_file():
+   checks.append({"tool":"tree-sitter","status":"failed","reason":"generated source file missing"})
+   diagnostics.append({"tool":"tree-sitter","level":"error","message":"Source file untuk Tree-sitter tidak ditemukan."})
+  else:
    try:
     tree=get_parser(language).parse(source_file.read_bytes())
     errors=[]
@@ -88,15 +92,18 @@ def validate_project(root,language):
      if t["returncode"] and not diagnostics: diagnostics.append({"tool":"cargo test","level":"error","message":t["stderr"]})
    if not had_lock: lockfile.unlink(missing_ok=True)
  web_script = root / "web" / "app.js"
- if web_script.is_file():
-  node = shutil.which("node")
-  if node:
-   r = _run([node, "--check", str(web_script)], root, 20)
-   checks.append({"tool": "node syntax", "status": "passed" if r["returncode"] == 0 else "failed"})
-   if r["returncode"]:
-    diagnostics.append({"tool": "node", "level": "error", "message": r["stderr"] or r["stdout"]})
-  else:
-   checks.append({"tool": "node syntax", "status": "skipped", "reason": "node not installed"})
+ node = shutil.which("node")
+ if not web_script.is_file():
+  checks.append({"tool":"node syntax","status":"failed","reason":"web/app.js missing"})
+  diagnostics.append({"tool":"node","level":"error","message":"Generated web/app.js tidak ditemukan."})
+ elif not node:
+  checks.append({"tool":"node syntax","status":"failed","reason":"node not installed"})
+  diagnostics.append({"tool":"node","level":"error","message":"Node.js wajib dipasang untuk memvalidasi generated web UI."})
+ else:
+  r = _run([node, "--check", str(web_script)], root, 20)
+  checks.append({"tool": "node syntax", "status": "passed" if r["returncode"] == 0 else "failed"})
+  if r["returncode"]:
+   diagnostics.append({"tool": "node", "level": "error", "message": r["stderr"] or r["stdout"]})
  status="passed" if all(x["status"] in {"passed","skipped"} for x in checks) else "failed"
  return {"status":status,"checks":checks,"diagnostics":diagnostics,"language":language}
 def apply_safe_repairs(root,language,diagnostics):

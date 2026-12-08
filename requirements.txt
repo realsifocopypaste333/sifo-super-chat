@@ -15,3 +15,4 @@ huggingface_hub>=0.23
 litellm[proxy]
 pypdf>=5.0
 gunicorn>=22.0
+tree-sitter-language-pack

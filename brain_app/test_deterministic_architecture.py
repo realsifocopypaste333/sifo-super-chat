@@ -66,3 +66,15 @@ class NeutralSpecificationTests(TestCase):
    if lang=="c": self.assertIn("struct { bool present;",source)
    if lang=="cpp": self.assertIn("std::optional<std::string> title",source)
    if lang=="rust": self.assertIn("Option<String>",source)
+
+ def test_rust_template_builds_when_toolchain_exists(self):
+  import shutil
+  if not shutil.which("cargo") or not shutil.which("rustc"): self.skipTest("Rust toolchain unavailable.")
+  with TemporaryDirectory() as tmp:
+   root=Path(tmp); spec=default_spec("rust_sample","rust")
+   spec["entities"]=[{"name":"Product","fields":[{"name":"title","type":"text","required":False},{"name":"price","type":"decimal","required":True}]}]
+   spec["cli_commands"]=[{"name":"list","description":"List products"}]
+   for relative,content in render_specification(spec).items():
+    target=root/relative; target.parent.mkdir(parents=True,exist_ok=True); target.write_text(content,encoding="utf-8")
+   result=validate_project(root,"rust")
+   self.assertEqual(result["status"],"passed",result["diagnostics"])
