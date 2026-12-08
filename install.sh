@@ -1529,7 +1529,7 @@ open_primary_sifo_web_ui
 # Default to NO to preserve the installer's existing behavior: companion
 # services remain stopped unless the user explicitly requests START ALL.
 if [ -x "$DIR/sifo-ctl.sh" ]; then
-  printf '\\n%bSERVICE CONTROL / KONTROL LAYANAN%b\\n' "$C_CYAN$C_BOLD" "$C_RESET"
+  printf '\n%bSERVICE CONTROL / KONTROL LAYANAN%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
   prompt "Jalankan START ALL sekarang (SIFO + semua komponen pendamping terpasang)? [y/N]: " "Run START ALL now (SIFO + every installed companion component)? [y/N]: "
   read -r START_ALL_AFTER_INSTALL || START_ALL_AFTER_INSTALL="n"
   case "$START_ALL_AFTER_INSTALL" in
