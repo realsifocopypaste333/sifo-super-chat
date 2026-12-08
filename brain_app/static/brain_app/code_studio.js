@@ -424,15 +424,20 @@
     try {
       const stored = localStorage.getItem("sifo-code-session");
       if (stored) setSession(stored);
+      const debate = localStorage.getItem("sifo-code-debate");
+      if (debate) { state.debateId = debate; $("run-team").disabled = true; $("stop-team").disabled = false; }
     } catch {}
-    try { await Promise.all([refreshWorkspace(), loadModels()]); }
+    try { await Promise.all([refreshWorkspace(), loadModels(), loadTasks(), loadLspStatus()]); }
     catch (error) { toast(error.message, true); log(error.message, "error"); }
     if (state.sessionId) {
       $("session-state").textContent = "SESSION ID RESTORED";
       log("A previous local coding session ID was restored. Finish it when the work is complete.");
     }
+    if (state.debateId) pollDebate();
   };
   $("file-filter").addEventListener("input", renderFiles);
+  $("run-search").addEventListener("click", runSourceSearch);
+  $("source-search").addEventListener("keydown", event => { if (event.key === "Enter") runSourceSearch(); });
   $("agent-search").addEventListener("input", renderModels);
   $("code-editor").addEventListener("input", () => { updateLines(); renderHighlight(); setDirty(true); });
   $("code-editor").addEventListener("scroll", () => { $("line-numbers").scrollTop = $("code-editor").scrollTop; $("code-highlight").scrollTop = $("code-editor").scrollTop; $("code-highlight").scrollLeft = $("code-editor").scrollLeft; });
@@ -442,6 +447,10 @@
   $("refresh-workspace").addEventListener("click", () => refreshWorkspace().catch(e => toast(e.message, true)));
   $("run-team").addEventListener("click", runTeam);
   $("stop-team").addEventListener("click", stopTeam);
+  $("pause-team").addEventListener("click", pauseTeam);
+  $("resume-team").addEventListener("click", resumeTeam);
+  $("run-task").addEventListener("click", runTask);
+  $("show-diff").addEventListener("click", showGitDiff);
   $("save-decision").addEventListener("click", saveDecision);
   $("run-diagnostics").addEventListener("click", runDiagnostics);
   $("toggle-bottom").addEventListener("click", () => $("bottom-content").classList.toggle("hidden"));
@@ -453,10 +462,12 @@
   }));
   document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => {
     document.querySelectorAll("[data-panel]").forEach(x => x.classList.toggle("active", x === button));
+    $("explorer-tools").hidden = button.dataset.panel !== "explorer";
+    $("search-tools").hidden = button.dataset.panel !== "search";
     if (button.dataset.panel === "agents") $("coding-goal").focus();
-    else if (button.dataset.panel === "search") $("file-filter").focus();
+    else if (button.dataset.panel === "search") $("source-search").focus();
     else if (button.dataset.panel === "source") { state.bottom = "git"; document.querySelector('[data-bottom="git"]').click(); }
-    else $("file-filter").focus();
+    else if (button.dataset.panel === "explorer") $("file-filter").focus();
   }));
   document.addEventListener("keydown", event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); saveFile(); }
