@@ -14,7 +14,7 @@ from django.conf import settings
 from brain_app.git_orchestration import record_file_change, sync_outboxes, work_session_status
 from .specification import LANGUAGE_TYPES, default_spec, validate_spec
 from .rendering import render_specification
-from .adapters import validate_with_retries
+from .adapters import validate_with_retries, run_project
 
 PLAN_VERSION = 1
 MAX_COMMAND = 500
@@ -271,13 +271,19 @@ def execute_plan(plan, session_id, confirmed=False):
                 pass
         raise
 
+    run_result = None
+    if plan["intent"] == "create_project" and validation.get("status") == "passed" and plan.get("generation", {}).get("auto_run", True):
+        run_result = run_project(root / plan["project"], plan["language"])
     sync_pending = False
     try:
         sync_outboxes()
     except Exception:
         sync_pending = True
-    return {"status": "completed" if validation.get("status") in {"passed", "not-run"} else "validation_failed",
+    final_status = "validation_failed" if validation.get("status") not in {"passed", "not-run"} else "completed"
+    if run_result and run_result.get("status") not in {"passed", "skipped"}:
+        final_status = "run_failed"
+    return {"status": final_status,
             "written": [op["path"] for op in plan["operations"]],
-            "validation": validation,
+            "validation": validation, "run": run_result,
             "ai_calls": 0, "orchestration_sync_pending": sync_pending,
             "message": "Generator deterministik selesai tanpa panggilan AI."}
