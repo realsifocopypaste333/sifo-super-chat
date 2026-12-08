@@ -36,5 +36,8 @@ class GuidedWizardTests(TestCase):
         state=start_wizard()
         for answer in ("demo","python","skip"):
             state=answer_wizard(state["step"],state["spec"],answer)
+        state=answer_wizard(state["step"],state["spec"],'home:"bad"')
+        state=answer_wizard(state["step"],state["spec"],"skip")
+        state=answer_wizard(state["step"],state["spec"],"skip")
         with self.assertRaises(SpecificationError):
-            answer_wizard(state["step"],state["spec"],'home:"bad"')
+            answer_wizard(state["step"],state["spec"],"auto_run=true;safe_auto_fix=true;max_retries=1")
