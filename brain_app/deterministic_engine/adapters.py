@@ -58,6 +58,16 @@ def validate_project(root,language):
      diagnostics.extend(_cargo_diagnostics(t["stdout"]))
      if t["returncode"] and not diagnostics: diagnostics.append({"tool":"cargo test","level":"error","message":t["stderr"]})
    if not had_lock: lockfile.unlink(missing_ok=True)
+ web_script = root / "web" / "app.js"
+ if web_script.is_file():
+  node = shutil.which("node")
+  if node:
+   r = _run([node, "--check", str(web_script)], root, 20)
+   checks.append({"tool": "node syntax", "status": "passed" if r["returncode"] == 0 else "failed"})
+   if r["returncode"]:
+    diagnostics.append({"tool": "node", "level": "error", "message": r["stderr"] or r["stdout"]})
+  else:
+   checks.append({"tool": "node syntax", "status": "skipped", "reason": "node not installed"})
  status="passed" if all(x["status"] in {"passed","skipped"} for x in checks) else "failed"
  return {"status":status,"checks":checks,"diagnostics":diagnostics,"language":language}
 def apply_safe_repairs(root,language,diagnostics):

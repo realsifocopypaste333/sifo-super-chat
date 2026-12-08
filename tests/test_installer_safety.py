@@ -146,7 +146,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("open_primary_sifo_web_ui\n", source)
         self.assertEqual(source.count('xdg-open "$url"'), 1)
         self.assertIn("sifo-ecosystem native-webui-open", source)
-        self.assertIn('Hermes Agent tidak terpasang', source)
+        self.assertIn("Hermes Agent dihapus dengan uninstaller resmi", source)
         self.assertIn('INSTALL_SELECTION_MODE" != "core"', source)
         self.assertIn("companion-ui-stop", source)
         self.assertIn("SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1", source)

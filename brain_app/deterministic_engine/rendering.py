@@ -20,6 +20,8 @@ def render_specification(spec):
   if lang=="c": out["CMakeLists.txt"]=f"cmake_minimum_required(VERSION 3.16)\nproject({clean['project']['name']} C)\nset(CMAKE_C_STANDARD 11)\nadd_executable({clean['project']['name']} src/main.c)\n"
   else: out["CMakeLists.txt"]=f"cmake_minimum_required(VERSION 3.16)\nproject({clean['project']['name']} LANGUAGES CXX)\nset(CMAKE_CXX_STANDARD 17)\nadd_executable({clean['project']['name']} src/main.cpp)\n"
  else: out["Cargo.toml"]='[package]\nname = "'+clean["project"]["name"].replace("_","-")+'"\nversion = "0.1.0"\nedition = "2021"\n'
+ for path in ("web/index.html", "web/app.js", "web/styles.css"):
+  out[path]=ENV.get_template(f"shared/{path.split('/')[-1]}.j2").render(spec=clean)
  out["sifo-spec.json"]=json.dumps(clean,ensure_ascii=False,indent=2)+"\n"
  out["README.md"]=f"# {clean['project']['name']}\n\nGenerated from neutral SIFO JSON specification.\n\nLanguage: {lang}. Source of truth: sifo-spec.json.\n"
  return out

@@ -38,7 +38,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         response = Mock()
         response.status_code = 200
         response.json.return_value = {"models": [
-            {"name": "models/gemini-live", "supportedGenerationMethods": ["generateContent"]},
+            {"name": "models/gemini-2.5-flash", "supportedGenerationMethods": ["generateContent"]},
             {"name": "models/embedding-only", "supportedGenerationMethods": ["embedContent"]},
         ]}
         response.raise_for_status.return_value = None
@@ -55,13 +55,16 @@ class FastModelMenuTests(SimpleTestCase):
     @patch.object(providers, "ollama_models", return_value=["llama3:latest"])
     @patch.object(providers, "discover_provider_models", side_effect=AssertionError("remote provider probe must not run"))
     def test_model_menu_only_lists_ollama_litellm_and_custom(self, discover, ollama):
-        with patch.object(providers, "status_custom_provider", return_value={
-            "label": "My local endpoint", "base_url": "http://127.0.0.1:1234/v1",
-            "model": "qwen-local", "key_ada": True,
-        }):
+        with patch.object(providers, "daftar_custom_profiles", return_value=[{
+            "id": "profile-test", "label": "My local endpoint",
+            "provider_label": "Custom", "provider_id": "custom",
+            "base_url": "http://127.0.0.1:1234/v1", "model": "qwen-local",
+            "models": ["qwen-local"], "model_catalog": [{"id": "qwen-local"}],
+            "key_ada": True, "verification_status": "valid", "resolved_tier": "free",
+        }]):
             items = providers.daftar_provider()
         self.assertEqual([item["id"] for item in items[:2]], ["ollama", "litellm"])
-        self.assertTrue(items[2]["id"].startswith("custom_profile_"))
+        self.assertEqual(items[2]["id"], "custom_profile_profile-test")
         self.assertEqual(items[0]["models"], ["llama3:latest"])
         self.assertIn("lfm3-nothink", items[1]["models"])
         self.assertEqual(items[2]["models"], ["qwen-local"])

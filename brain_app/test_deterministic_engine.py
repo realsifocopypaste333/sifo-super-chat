@@ -32,7 +32,7 @@ class InterpreterTests(TestCase):
 
 class PlanTests(TestCase):
     def test_python_c_rust_scaffolds(self):
-        self.assertEqual(len(engine.make_plan("buat proyek python demo")["operations"]), 5)
+        self.assertEqual(len(engine.make_plan("buat proyek python demo")["operations"]), 8)
         self.assertIn("demo/CMakeLists.txt", [x["path"] for x in engine.make_plan("buat proyek c demo")["operations"]])
         self.assertIn("demo/Cargo.toml", [x["path"] for x in engine.make_plan("buat proyek rust demo")["operations"]])
         self.assertIn("demo/CMakeLists.txt", [x["path"] for x in engine.make_plan("buat proyek cpp demo")["operations"]])
@@ -68,10 +68,10 @@ class ExecutionTests(TestCase):
                  patch.object(engine, "record_file_change") as record, \
                  patch.object(engine, "sync_outboxes"):
                 result = engine.execute_plan(engine.make_plan("buat proyek python demo"), "s", True)
-            self.assertEqual(len(result["written"]), 5)
+            self.assertEqual(len(result["written"]), 8)
             self.assertTrue((Path(temp) / "demo/tests/test_main.py").exists())
             self.assertEqual(result["validation"]["status"], "passed")
-            self.assertEqual(record.call_count, 5)
+            self.assertEqual(record.call_count, 8)
 
     def test_never_overwrites_existing_files(self):
         with TemporaryDirectory() as temp:
