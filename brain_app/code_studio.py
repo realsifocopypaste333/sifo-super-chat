@@ -253,10 +253,13 @@ def _patch_target(patch_text: str):
         raise CodeStudioError("Patch dibatasi 128 KiB.")
     if "\x00" in patch_text:
         raise CodeStudioError("Patch berisi byte NUL yang tidak diizinkan.")
+    patch_lines = patch_text.splitlines()
     if any(line.startswith(("rename from ", "rename to ", "copy from ", "copy to ",
-                            "old mode ", "new mode ", "new file mode ", "deleted file mode ",
-                            "GIT binary patch", "Binary files ")) for line in patch_text.splitlines()):
+                            "old mode ", "new mode ", "deleted file mode ",
+                            "GIT binary patch", "Binary files ")) for line in patch_lines):
         raise CodeStudioError("Patch hanya boleh mengubah konten teks satu file; rename, binary, dan perubahan mode ditolak.")
+    if any(line.startswith("new file mode ") and line != "new file mode 100644" for line in patch_lines):
+        raise CodeStudioError("File baru hanya boleh dibuat dengan mode non-executable 100644.")
     diff_headers = re.findall(r"^diff --git a/(.+) b/(.+)$", patch_text, re.MULTILINE)
     if len(diff_headers) != 1:
         raise CodeStudioError("Patch harus berisi tepat satu file (single-file unified diff).")
