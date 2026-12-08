@@ -609,6 +609,7 @@
     document.querySelectorAll("[data-panel]").forEach(x => x.classList.toggle("active", x === button));
     $("explorer-tools").hidden = button.dataset.panel !== "explorer";
     $("search-tools").hidden = button.dataset.panel !== "search";
+    $("file-tree").hidden = button.dataset.panel === "search";
     if (button.dataset.panel === "agents") $("coding-goal").focus();
     else if (button.dataset.panel === "search") $("source-search").focus();
     else if (button.dataset.panel === "source") { state.bottom = "git"; document.querySelector('[data-bottom="git"]').click(); }
