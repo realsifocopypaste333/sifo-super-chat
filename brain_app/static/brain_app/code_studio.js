@@ -190,6 +190,7 @@
     if (!file) return;
     state.current = file;
     window.sifoMonaco?.setLanguage(file.language);
+    window.sifoMonaco?.setDiagnostics(state.diagnostics?.path === file.path ? (state.diagnostics.diagnostics || []) : []);
     $("code-editor").value = file.content;
     $("code-editor").disabled = false;
     $("editor-empty").hidden = true;
@@ -511,12 +512,16 @@
     document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "problems"));
     try {
       await startSession();
-      state.diagnostics = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(state.current.path) + "&session_id=" + encodeURIComponent(state.sessionId));
+      const result = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(state.current.path) + "&session_id=" + encodeURIComponent(state.sessionId));
+      state.diagnostics = { ...result, path: state.current.path };
+      window.sifoMonaco?.setDiagnostics(state.diagnostics.diagnostics || []);
       renderBottom();
       const count = state.diagnostics.count ?? state.diagnostics.diagnostics?.length ?? 0;
       log("LSP diagnostics completed for " + state.current.path + " · " + count + " findings." + (state.diagnostics.orchestration_sync_pending ? " · ledger sync pending" : ""));
     } catch (error) {
-      state.diagnostics = { error: error.message }; renderBottom(); log("LSP diagnostics failed: " + error.message, "error");
+      state.diagnostics = { error: error.message, path: state.current.path };
+      window.sifoMonaco?.clearDiagnostics();
+      renderBottom(); log("LSP diagnostics failed: " + error.message, "error");
     } finally { button.disabled = false; button.textContent = "Run LSP diagnostics"; }
   };
   const renderBottom = () => {
