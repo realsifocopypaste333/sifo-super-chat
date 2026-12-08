@@ -1029,7 +1029,10 @@ python manage.py sifo_git_orchestrator check
 python manage.py sifo_git_orchestrator status
 python manage.py sifo_git_orchestrator sync
 python manage.py sifo_git_orchestrator snapshot-primary
+python manage.py sifo_git_orchestrator search-context --query "SQLite outbox coding"
 ```
+
+Work sessions automatically retrieve relevant prior coding notes for their goal. The normal chat and AI Collaborator also receive a small, read-only coding-history context when the request is clearly about code. Completing a work session automatically scans Git's working tree and captures real changed files (bounded snapshots); no permanent watcher or unbounded background worker is created.
 
 - `main.sqlite3`: primary idempotent event ledger and latest entity pointers.
 - `coding.sqlite3`: coding notes and a transactional outbox; Markdown notes are committed to the local `vaults/coding-notes` Git repository.
