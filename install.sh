@@ -358,7 +358,16 @@ stop_system_unit() {
   fi
 }
 stop_user_unit() {
-  local unit="$1" before after
+  local unit="$1" before after description="" execstart=""
+  # opencode-web.service is a generic name: only manage the exact SIFO unit.
+  if [[ "$unit" == opencode-web.service ]]; then
+    description="$(run_user_systemctl show "$unit" -p Description --value 2>/dev/null || true)"
+    execstart="$(run_user_systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
+    if [[ "$description" != "OpenCode Web (SIFO managed)" || "$execstart" != *opencode* || "$execstart" != *serve* ]]; then
+      printf '  [PRESERVED] user %s is not the SIFO-managed OpenCode Web unit.\\n' "$unit"
+      return 0
+    fi
+  fi
   before="$(user_unit_state "$unit")"
   if [[ "$before" == not-found || "$before" == not-found/* ]]; then
     printf '  [NOT INSTALLED] user %s (%s)\n' "$unit" "$before"
