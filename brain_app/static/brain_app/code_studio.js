@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [] };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [], tasks: [] };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -131,10 +131,30 @@
       tab.className = "editor-tab" + (state.current?.path === file.path ? " active" : "");
       const icon = document.createElement("span"); icon.textContent = fileIcon(file.path);
       const name = document.createElement("span"); name.textContent = file.path.split("/").at(-1);
-      const dirty = document.createElement("i"); dirty.textContent = file.dirty ? "●" : "×";
-      tab.append(icon, name, dirty); tab.addEventListener("click", () => activateTab(file.path)); tabs.append(tab);
+      const close = document.createElement("span"); close.className = "tab-close"; close.textContent = "×"; close.title = "Close tab";
+      close.addEventListener("click", event => { event.stopPropagation(); closeTab(file.path); });
+      tab.append(icon, name, close); tab.addEventListener("click", () => activateTab(file.path)); tabs.append(tab);
     });
     if (!state.openFiles.length) tabs.innerHTML = '<div class="empty-tab">No file open</div>';
+  };
+  const closeTab = (path) => {
+    const file = state.openFiles.find(item => item.path === path);
+    if (!file) return;
+    if (file.dirty && !confirm("Discard unsaved changes in " + path + "?")) return;
+    const index = state.openFiles.indexOf(file);
+    state.openFiles.splice(index, 1);
+    if (state.current?.path === path) {
+      state.current = null; state.dirty = false;
+      if (state.openFiles.length) activateTab(state.openFiles[Math.max(0, index - 1)].path);
+      else {
+        $("code-editor").value = ""; $("code-editor").disabled = true;
+        $("editor-empty").hidden = false; $("breadcrumbs").textContent = "Select a source file";
+        $("status-file").textContent = "No file selected"; $("status-language").textContent = "UTF-8";
+        $("dirty-state").textContent = "● Saved"; $("save-file").disabled = true;
+        $("line-numbers").textContent = "1"; $("code-highlight").textContent = "";
+        renderTabs(); renderFiles();
+      }
+    } else { renderTabs(); renderFiles(); }
   };
   const activateTab = (path) => {
     if (state.current) { state.current.content = $("code-editor").value; state.current.dirty = state.dirty; }
@@ -186,6 +206,7 @@
       checkbox.addEventListener("change", () => {
         if (checkbox.checked && state.selected.length >= 8) { checkbox.checked = false; toast("Maximum 8 AI agents.", true); return; }
         state.selected = checkbox.checked ? [...state.selected, model.value] : state.selected.filter(x => x !== model.value);
+        try { localStorage.setItem("sifo-code-models", JSON.stringify(state.selected)); } catch {}
         renderModels();
       });
       const copy = document.createElement("span"); copy.className = "agent-copy";
@@ -199,6 +220,7 @@
   const loadModels = async () => {
     const data = await api("/api/debat/otak/");
     state.models = (data.otak || []).map(value => ({ value, label: data.labels?.[value] || value }));
+    try { const saved = JSON.parse(localStorage.getItem("sifo-code-models") || "[]"); state.selected = Array.isArray(saved) ? saved.filter(value => state.models.some(model => model.value === value)).slice(0, 8) : []; } catch {}
     renderModels();
   };
   const renderFeed = (data) => {
@@ -226,10 +248,13 @@
       renderFeed(data);
       if (!["jalan", "jeda", "menghentikan"].includes(data.status)) {
         clearTimeout(state.pollTimer); state.pollTimer = null;
-        $("run-team").disabled = false; $("stop-team").disabled = true;
+        try { localStorage.removeItem("sifo-code-debate"); } catch {}
+        $("run-team").disabled = false; $("pause-team").disabled = true; $("resume-team").disabled = true; $("stop-team").disabled = true;
         toast("AI collaboration " + data.status);
         log("AI collaboration ended: " + data.status);
       } else {
+        $("pause-team").disabled = data.status !== "jalan"; $("resume-team").disabled = data.status !== "jeda";
+        $("stop-team").disabled = data.status === "menghentikan";
         state.pollTimer = setTimeout(pollDebate, 2500);
       }
     } catch (error) {
@@ -253,7 +278,8 @@
       ].join("\n\n");
       const result = await post("/api/debat/mulai/", { topik: prompt, peserta: state.selected, ronde: $("coding-rounds").value });
       state.debateId = result.id;
-      $("run-team").disabled = true; $("stop-team").disabled = false;
+      try { localStorage.setItem("sifo-code-debate", state.debateId); } catch {}
+      $("run-team").disabled = true; $("pause-team").disabled = false; $("resume-team").disabled = true; $("stop-team").disabled = false;
       $("agent-status").textContent = "RUNNING";
       $("agent-feed").innerHTML = '<div class="feed-empty">AI team started. Agents will take turns…</div>';
       $("decision-content").textContent = "Waiting for the AI team synthesis…";
@@ -262,7 +288,17 @@
   };
   const stopTeam = async () => {
     if (!state.debateId) return;
-    try { await post("/api/debat/hentikan/", { id: state.debateId }); $("stop-team").disabled = true; toast("Stop request sent"); }
+    try { await post("/api/debat/hentikan/", { id: state.debateId }); $("stop-team").disabled = true; $("pause-team").disabled = true; $("resume-team").disabled = true; toast("Stop request sent"); }
+    catch (error) { toast(error.message, true); }
+  };
+  const pauseTeam = async () => {
+    if (!state.debateId) return;
+    try { await post("/api/debat/jeda/", { id: state.debateId }); $("pause-team").disabled = true; $("resume-team").disabled = false; toast("AI team paused after current response"); }
+    catch (error) { toast(error.message, true); }
+  };
+  const resumeTeam = async () => {
+    if (!state.debateId) return;
+    try { await post("/api/debat/lanjutkan/", { id: state.debateId }); $("pause-team").disabled = false; $("resume-team").disabled = true; toast("AI team resumed"); }
     catch (error) { toast(error.message, true); }
   };
   const saveDecision = async () => {
