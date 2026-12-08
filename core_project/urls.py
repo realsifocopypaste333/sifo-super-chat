@@ -29,6 +29,7 @@ urlpatterns = [
     path("api/code/git-diff/", views.api_code_git_diff, name="api_code_git_diff"),
     path("api/code/tasks/", views.api_code_tasks, name="api_code_tasks"),
     path("api/code/tasks/run/", views.api_code_task_run, name="api_code_task_run"),
+    path("api/code/local-workflow/run/", views.api_code_local_workflow, name="api_code_local_workflow"),
     path("api/chat/", views.api_chat, name="api_chat"),
     path("api/chat/stop/", views.api_chat_stop, name="api_chat_stop"),
     path("api/peta/", views.api_peta, name="api_peta"),
