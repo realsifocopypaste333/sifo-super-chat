@@ -61,7 +61,8 @@ class ExecutionTests(TestCase):
     def test_never_overwrites_existing_files(self):
         with TemporaryDirectory() as temp:
             root = Path(temp)
-            (root / "demo").mkdir()\n            (root / "demo/main.py").write_text("safe = True\n", encoding="utf-8")
+            (root / "demo").mkdir()
+            (root / "demo/main.py").write_text("safe = True\n", encoding="utf-8")
             with patch.object(engine, "_root", return_value=root), \
                  patch.object(engine, "work_session_status", return_value={"active": True}), \
                  patch.object(engine, "record_file_change"):
