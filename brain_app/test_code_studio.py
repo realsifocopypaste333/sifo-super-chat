@@ -73,6 +73,39 @@ class CodeStudioToolsTests(SimpleTestCase):
         self.assertTrue(all(item["timeout"] <= 180 for item in catalog))
 
     @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    @patch.object(code_studio.shutil, "which", return_value="/usr/bin/node")
+    @patch.object(code_studio, "run_task")
+    def test_local_workflow_runs_fixed_tasks_without_ai(self, run_task, which, session_status):
+        run_task.side_effect = [
+            {"task": task_id, "label": task_id, "status": "passed", "returncode": 0}
+            for task_id in (
+                "local-static-analysis", "local-safe-autofix", "local-static-analysis",
+                "django-check", "python-compile", "javascript-compile",
+                "code-studio-tests", "django-tests", "git-diff-check",
+            )
+        ]
+        result = code_studio.run_local_workflow("session-id")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["ai_calls"], 0)
+        self.assertEqual(result["passed"], 9)
+        self.assertEqual(run_task.call_count, 9)
+        self.assertEqual(run_task.call_args_list[0].args, ("local-static-analysis", "session-id"))
+
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    @patch.object(code_studio.shutil, "which", return_value="/usr/bin/node")
+    @patch.object(code_studio, "run_task")
+    def test_local_workflow_stops_after_first_failed_check(self, run_task, which, session_status):
+        run_task.side_effect = [
+            {"task": "local-static-analysis", "label": "analysis", "status": "passed", "returncode": 0},
+            {"task": "local-safe-autofix", "label": "autofix", "status": "failed", "returncode": 1},
+        ]
+        result = code_studio.run_local_workflow("session-id")
+        self.assertEqual(result["status"], "failed")
+        self.assertEqual(result["ai_calls"], 0)
+        self.assertEqual(len(result["results"]), 2)
+        self.assertEqual(run_task.call_count, 2)
+
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
     @patch.object(code_studio, "run_safe_autofix", return_value={
         "status": "passed", "returncode": 0, "ai_calls": 0,
         "files_changed": 1, "output": "AI calls: 0",
