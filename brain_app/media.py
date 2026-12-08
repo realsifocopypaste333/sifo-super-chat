@@ -655,52 +655,20 @@ def _muat_voice(voice_id=None, bahasa="id"):
     return _voice_cache[cache_key]
 
 
-KARAOKE_SENTENCE_PAUSE_SECONDS = 0.5
+KARAOKE_WORD_PAUSE_SECONDS = 0.5
+# Backwards-compatible alias for integrations that imported the old constant.
+KARAOKE_SENTENCE_PAUSE_SECONDS = KARAOKE_WORD_PAUSE_SECONDS
 
 
 def _pecah_segment_dengan_offset(teks, maks_kata=None):
-    """Split karaoke text at sentence/paragraph boundaries, preserving source offsets."""
+    """Split karaoke into one spoken word per segment, preserving source offsets."""
     tokens = list(re.finditer(r"\S+", teks))
     if not tokens:
         return []
-
-    abbreviations = {
-        "dr", "drs", "prof", "mr", "mrs", "ms", "st", "sr", "jr",
-        "no", "hlm", "vol", "fig", "vs", "e.g", "i.e", "u.s",
-        "a.m", "p.m", "s.t", "y.l", "jl", "jln", "kec", "kab",
-        "prov", "yth", "sdr", "bpk", "a.n", "u.p",
-    }
-    chunks = []
-    start_index = 0
-
-    for index, token in enumerate(tokens):
-        value = token.group()
-        terminal = re.search(r"""[.!?…]+["'”’)\]]*$""", value)
-        sentence_end = False
-        if terminal:
-            punctuation = terminal.group()
-            normalized = re.sub(r"""[.!?…]+["'”’)\]]*$""", "", value).lower()
-            single_full_stop = punctuation.count(".") == 1 and not any(char in punctuation for char in "!?…")
-            list_marker = bool(re.fullmatch(r"\d+\.", value))
-            sentence_end = not (
-                list_marker or (single_full_stop and normalized in abbreviations)
-            )
-        paragraph_end = (
-            index + 1 < len(tokens)
-            and "\n" in teks[token.end():tokens[index + 1].start()]
-        )
-        if sentence_end or paragraph_end:
-            chunk_start = tokens[start_index].start()
-            chunk_end = token.end()
-            chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
-            start_index = index + 1
-
-    if start_index < len(tokens):
-        chunk_start = tokens[start_index].start()
-        chunk_end = tokens[-1].end()
-        chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
-
-    return chunks
+    return [
+        (token.group(), token.start(), token.end())
+        for token in tokens
+    ]
 
 
 def _sintesis_piper(voice, teks):
@@ -877,16 +845,16 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
             "selesai": round(offset + duration, 3),
             "indeks_mulai": char_start,
             "indeks_selesai": char_end,
-            "jeda_sebelum": KARAOKE_SENTENCE_PAUSE_SECONDS if segment_index else 0.0,
+            "jeda_sebelum": KARAOKE_WORD_PAUSE_SECONDS if segment_index else 0.0,
         })
         offset += duration
         if segment_index < len(segments) - 1:
             if silence_frames is None:
                 frame_width = params[0] * params[1]
                 silence_sample = b"\x80" if params[1] == 1 else b"\x00"
-                silence_frames = silence_sample * frame_width * int(round(params[2] * KARAOKE_SENTENCE_PAUSE_SECONDS))
+                silence_frames = silence_sample * frame_width * int(round(params[2] * KARAOKE_WORD_PAUSE_SECONDS))
             frames.append(silence_frames)
-            offset += KARAOKE_SENTENCE_PAUSE_SECONDS
+            offset += KARAOKE_WORD_PAUSE_SECONDS
 
     if not params or not frames:
         raise RuntimeError(f"Engine {engine} tidak menghasilkan audio.")
