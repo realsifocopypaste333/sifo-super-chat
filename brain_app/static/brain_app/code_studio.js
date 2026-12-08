@@ -1,0 +1,278 @@
+(() => {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const state = { files: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", output: [] };
+  const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
+  const api = async (url, options = {}) => {
+    const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
+    const response = await fetch(url, { credentials: "same-origin", ...options, headers });
+    let data = {};
+    try { data = await response.json(); } catch {}
+    if (!response.ok) throw new Error(data.error || data.detail || ("HTTP " + response.status));
+    return data;
+  };
+  const toast = (message, error = false) => {
+    const el = $("toast"); el.textContent = message; el.classList.toggle("error", error); el.classList.add("show");
+    clearTimeout(toast.timer); toast.timer = setTimeout(() => el.classList.remove("show"), 3600);
+  };
+  const post = (url, payload) => api(url, { method: "POST", body: JSON.stringify(payload) });
+  const log = (message, type = "info") => {
+    state.output.unshift({ message, type, time: new Date().toLocaleTimeString() });
+    state.output = state.output.slice(0, 80);
+    if (state.bottom === "output") renderBottom();
+  };
+  const setSession = (id) => {
+    state.sessionId = id || "";
+    try { if (id) localStorage.setItem("sifo-code-session", id); else localStorage.removeItem("sifo-code-session"); } catch {}
+    $("session-state").textContent = id ? "SESSION ACTIVE" : "NO SESSION";
+    $("session-state").classList.toggle("active", !!id);
+    $("start-session").disabled = !!id;
+    $("finish-session").disabled = !id;
+    $("save-file").disabled = !id || !state.current;
+  };
+  const startSession = async () => {
+    if (state.sessionId) return state.sessionId;
+    const goal = $("coding-goal").value.trim() || "Collaborative coding session for SIFO-Super-Chat";
+    const result = await post("/api/code/session/start/", { goal });
+    setSession(result.session_id);
+    log("Coding session started. Related coding history loaded from SIFO memory.");
+    if (result.related_context?.results?.length) {
+      $("bottom-content").textContent = "Loaded " + result.related_context.results.length + " related coding-memory records from the existing SQLite stores.";
+    }
+    toast("Coding session started");
+    return state.sessionId;
+  };
+  const finishSession = async () => {
+    if (!state.sessionId) return;
+    if (state.dirty && !confirm("Ada perubahan belum disimpan. Tetap tutup sesi?")) return;
+    const result = await post("/api/code/session/finish/", { session_id: state.sessionId });
+    const captured = result.auto_capture?.captured ?? 0;
+    setSession("");
+    toast("Session closed · " + captured + " Git changes captured");
+    log("Session finished. Automatic Git workspace capture: " + captured + " files.");
+    await refreshWorkspace();
+  };
+  const fileIcon = (path) => {
+    const ext = path.split(".").pop().toLowerCase();
+    return ({py:"",js:"",jsx:"",ts:"",tsx:"",html:"◇",css:"▣",json:"{}",md:"▤",yml:"⚙",yaml:"⚙",sh:"⌁",sql:"▤"})[ext] || "·";
+  };
+  const renderFiles = () => {
+    const q = $("file-filter").value.trim().toLowerCase();
+    const files = state.files.filter(path => !q || path.toLowerCase().includes(q));
+    const tree = $("file-tree"); tree.replaceChildren();
+    if (!files.length) { tree.innerHTML = '<div class="muted tree-empty">No matching source files.</div>'; return; }
+    let lastFolder = "";
+    files.forEach(path => {
+      const parts = path.split("/"); const folder = parts.slice(0, -1).join("/");
+      if (folder !== lastFolder) {
+        const folderNode = document.createElement("div"); folderNode.className = "folder-row";
+        folderNode.textContent = (folder ? "▸ " + folder : "▾ ROOT"); tree.append(folderNode); lastFolder = folder;
+      }
+      const row = document.createElement("button"); row.type = "button";
+      row.className = "file-row" + (state.current?.path === path ? " selected" : "");
+      row.title = path;
+      const icon = document.createElement("span"); icon.className = "file-icon"; icon.textContent = fileIcon(path);
+      const name = document.createElement("span"); name.className = "file-name"; name.textContent = parts.at(-1);
+      row.append(icon, name); row.addEventListener("click", () => openFile(path)); tree.append(row);
+    });
+  };
+  const refreshWorkspace = async () => {
+    const result = await api("/api/code/workspace/");
+    state.files = result.files || [];
+    $("project-root").textContent = result.root || "SIFO local repository";
+    $("status-git").textContent = (result.git?.branch_status || "Git status unavailable").split("\n")[0];
+    $("bottom-content").dataset.git = result.git?.branch_status || "Git status unavailable";
+    renderFiles();
+    if (state.bottom === "git") renderBottom();
+  };
+  const updateLines = () => {
+    const count = $("code-editor").value.split("\n").length;
+    $("line-numbers").textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
+    $("line-numbers").scrollTop = $("code-editor").scrollTop;
+  };
+  const setDirty = (dirty) => {
+    state.dirty = dirty;
+    $("dirty-state").textContent = dirty ? "● Unsaved changes" : "● Saved";
+    $("dirty-state").classList.toggle("dirty", dirty);
+    $("save-file").disabled = !state.sessionId || !state.current || !dirty;
+    $("status-file").textContent = state.current ? state.current.path + (dirty ? " •" : "") : "No file selected";
+  };
+  const openFile = async (path) => {
+    if (state.dirty && !confirm("Discard unsaved changes and open another file?")) return;
+    try {
+      const result = await api("/api/code/file/read/?path=" + encodeURIComponent(path));
+      state.current = result;
+      $("code-editor").value = result.content;
+      $("code-editor").disabled = false;
+      $("editor-empty").hidden = true;
+      $("breadcrumbs").textContent = result.path;
+      $("status-file").textContent = result.path;
+      $("status-language").textContent = (result.language || "text").toUpperCase() + " · UTF-8";
+      $("editor-tabs").innerHTML = '<div class="editor-tab active"><span>' + escapeHtml(fileIcon(path)) + '</span><span>' + escapeHtml(path.split("/").at(-1)) + '</span><i>×</i></div>';
+      updateLines(); setDirty(false); renderFiles();
+      log("Opened " + result.path);
+    } catch (error) { toast(error.message, true); }
+  };
+  const saveFile = async () => {
+    if (!state.current || !state.sessionId) { toast("Start a coding session before saving.", true); return; }
+    try {
+      const result = await post("/api/code/file/save/", {
+        path: state.current.path, content: $("code-editor").value,
+        expected_sha256: state.current.sha256, session_id: state.sessionId
+      });
+      state.current = result; setDirty(false);
+      toast("Saved and recorded in Working SQLite");
+      log("Saved " + result.path + " · snapshot recorded before and after edit.");
+      await refreshWorkspace();
+    } catch (error) { toast(error.message, true); log("Save failed: " + error.message, "error"); }
+  };
+  const escapeHtml = (value) => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
+  const renderModels = () => {
+    const q = $("agent-search").value.trim().toLowerCase();
+    const list = $("agent-list"); list.replaceChildren();
+    const filtered = state.models.filter(model => (model.label + " " + model.value).toLowerCase().includes(q));
+    filtered.forEach(model => {
+      const label = document.createElement("label"); label.className = "agent-option";
+      const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.checked = state.selected.includes(model.value);
+      checkbox.addEventListener("change", () => {
+        if (checkbox.checked && state.selected.length >= 8) { checkbox.checked = false; toast("Maximum 8 AI agents.", true); return; }
+        state.selected = checkbox.checked ? [...state.selected, model.value] : state.selected.filter(x => x !== model.value);
+        renderModels();
+      });
+      const copy = document.createElement("span"); copy.className = "agent-copy";
+      const strong = document.createElement("b"); strong.textContent = model.label;
+      const small = document.createElement("small"); small.textContent = model.value;
+      copy.append(strong, small); label.append(checkbox, copy); list.append(label);
+    });
+    if (!filtered.length) list.innerHTML = '<div class="muted">No matching models.</div>';
+    $("agent-count").textContent = state.selected.length + " selected";
+  };
+  const loadModels = async () => {
+    const data = await api("/api/debat/otak/");
+    state.models = (data.otak || []).map(value => ({ value, label: data.labels?.[value] || value }));
+    renderModels();
+  };
+  const renderFeed = (data) => {
+    const feed = $("agent-feed"); feed.replaceChildren();
+    const items = data.transkrip || [];
+    items.forEach(item => {
+      const card = document.createElement("article"); card.className = "feed-card";
+      const head = document.createElement("div"); head.className = "feed-card-head";
+      const who = document.createElement("b"); who.textContent = item.nama || item.model || "AI Agent";
+      const meta = document.createElement("span"); meta.textContent = [item.role, item.ronde ? "Round " + item.ronde : "", item.vote].filter(Boolean).join(" · ");
+      head.append(who, meta);
+      const body = document.createElement("div"); body.className = "feed-card-body"; body.textContent = item.teks || item.content || item.error || "";
+      card.append(head, body); feed.append(card);
+    });
+    if (!items.length) feed.innerHTML = '<div class="feed-empty">Waiting for the first agent response…</div>';
+    if (data.sintesis) $("decision-content").textContent = data.sintesis;
+    $("save-decision").disabled = !data.sintesis;
+    $("agent-status").textContent = String(data.status || "ready").toUpperCase();
+    if (data.error) log("AI Collaborator: " + data.error, "error");
+  };
+  const pollDebate = async () => {
+    if (!state.debateId) return;
+    try {
+      const data = await api("/api/debat/status/?id=" + encodeURIComponent(state.debateId));
+      renderFeed(data);
+      if (!["jalan", "jeda", "menghentikan"].includes(data.status)) {
+        clearInterval(state.pollTimer); state.pollTimer = null;
+        $("run-team").disabled = false; $("stop-team").disabled = true;
+        toast("AI collaboration " + data.status);
+        log("AI collaboration ended: " + data.status);
+      }
+    } catch (error) { log("Status polling: " + error.message, "error"); }
+  };
+  const runTeam = async () => {
+    const goal = $("coding-goal").value.trim();
+    if (!goal) { toast("Describe the coding mission first.", true); return; }
+    if (state.selected.length < 2) { toast("Select at least two AI models.", true); return; }
+    try {
+      await startSession();
+      const prompt = [
+        "CODE STUDIO MISSION — collaborate on the local SIFO-Super-Chat source.",
+        "Active file: " + (state.current?.path || "not selected"),
+        "User mission: " + goal,
+        "Work sequentially as independent specialists. Inspect current source using the shared workspace tools and OpenCode Skills. Use LSP status/diagnostics and relevant tests where available.",
+        "Do not claim to have edited files. The workspace tools are read-only; return concrete, reviewable patches or exact replacement snippets. Explain risks and verification steps. The user applies and saves changes explicitly in the editor.",
+        "Use relevant SIFO coding memory as reference, but verify it against current files."
+      ].join("\n\n");
+      const result = await post("/api/debat/mulai/", { topik: prompt, peserta: state.selected, ronde: $("coding-rounds").value });
+      state.debateId = result.id;
+      $("run-team").disabled = true; $("stop-team").disabled = false;
+      $("agent-status").textContent = "RUNNING";
+      $("agent-feed").innerHTML = '<div class="feed-empty">AI team started. Agents will take turns…</div>';
+      $("decision-content").textContent = "Waiting for the AI team synthesis…";
+      state.pollTimer = setInterval(pollDebate, 2500); pollDebate();
+    } catch (error) { toast(error.message, true); $("run-team").disabled = false; $("stop-team").disabled = true; }
+  };
+  const stopTeam = async () => {
+    if (!state.debateId) return;
+    try { await post("/api/debat/hentikan/", { id: state.debateId }); $("stop-team").disabled = true; toast("Stop request sent"); }
+    catch (error) { toast(error.message, true); }
+  };
+  const saveDecision = async () => {
+    const body = $("decision-content").textContent.trim();
+    if (!body || body.startsWith("The team conclusion")) return;
+    try {
+      await post("/api/code/note/save/", { title: ($("coding-goal").value.trim() || "AI coding review").slice(0, 280), body });
+      toast("Conclusion saved to Coding Notes SQLite + Git");
+    } catch (error) { toast(error.message, true); }
+  };
+  const renderBottom = () => {
+    const content = $("bottom-content"); content.replaceChildren();
+    if (state.bottom === "git") {
+      const pre = document.createElement("pre"); pre.textContent = content.dataset.git || "Git status unavailable"; content.append(pre);
+    } else if (state.bottom === "output") {
+      if (!state.output.length) content.textContent = "No output yet.";
+      state.output.forEach(item => { const row = document.createElement("div"); row.className = "output-row " + item.type; row.textContent = item.time + "  " + item.message; content.append(row); });
+    } else {
+      const p = document.createElement("div"); p.className = "muted";
+      p.textContent = "LSP diagnostics are exposed to the AI Collaborator through SIFO's shared language-server tools. Run the AI team to request diagnostics, references, symbols and test review.";
+      content.append(p);
+    }
+  };
+  const init = async () => {
+    try {
+      const stored = localStorage.getItem("sifo-code-session");
+      if (stored) setSession(stored);
+    } catch {}
+    try { await Promise.all([refreshWorkspace(), loadModels()]); }
+    catch (error) { toast(error.message, true); log(error.message, "error"); }
+    if (state.sessionId) {
+      $("session-state").textContent = "SESSION ID RESTORED";
+      log("A previous local coding session ID was restored. Finish it when the work is complete.");
+    }
+  };
+  $("file-filter").addEventListener("input", renderFiles);
+  $("agent-search").addEventListener("input", renderModels);
+  $("code-editor").addEventListener("input", () => { updateLines(); setDirty(true); });
+  $("code-editor").addEventListener("scroll", () => { $("line-numbers").scrollTop = $("code-editor").scrollTop; });
+  $("save-file").addEventListener("click", saveFile);
+  $("start-session").addEventListener("click", () => startSession().catch(e => toast(e.message, true)));
+  $("finish-session").addEventListener("click", () => finishSession().catch(e => toast(e.message, true)));
+  $("refresh-workspace").addEventListener("click", () => refreshWorkspace().catch(e => toast(e.message, true)));
+  $("run-team").addEventListener("click", runTeam);
+  $("stop-team").addEventListener("click", stopTeam);
+  $("save-decision").addEventListener("click", saveDecision);
+  $("toggle-bottom").addEventListener("click", () => $("bottom-content").classList.toggle("hidden"));
+  $("collapse-explorer").addEventListener("click", () => $("code-studio").classList.toggle("explorer-collapsed"));
+  document.querySelectorAll("[data-bottom]").forEach(button => button.addEventListener("click", () => {
+    state.bottom = button.dataset.bottom;
+    document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x === button));
+    renderBottom();
+  }));
+  document.querySelectorAll("[data-panel]").forEach(button => button.addEventListener("click", () => {
+    document.querySelectorAll("[data-panel]").forEach(x => x.classList.toggle("active", x === button));
+    if (button.dataset.panel === "agents") $("coding-goal").focus();
+    else if (button.dataset.panel === "search") $("file-filter").focus();
+    else if (button.dataset.panel === "source") { state.bottom = "git"; document.querySelector('[data-bottom="git"]').click(); }
+    else $("file-filter").focus();
+  }));
+  document.addEventListener("keydown", event => {
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); saveFile(); }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") { event.preventDefault(); $("file-filter").focus(); }
+  });
+  window.addEventListener("pagehide", () => { if (state.pollTimer) clearInterval(state.pollTimer); });
+  init();
+})();
