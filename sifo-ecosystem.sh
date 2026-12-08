@@ -136,81 +136,52 @@ start_existing_webui_unit() {
 }
 
 start_opencode_web() {
-  local binary state_dir pid_file log_file pid="" attempt=0
+  local binary unit_file unit_exec
   if ! user_has_command opencode; then
-    say "SKIP: OpenCode CLI belum terpasang; OpenCode Web tidak dapat dimulai."
+    say "SKIP: OpenCode CLI belum terpasang."
     return 0
   fi
-  if opencode_pid; then
-    local old_pid old_command
-    old_pid="$(cat "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true)"
-    old_command="$(ps -p "$old_pid" -o args= 2>/dev/null || true)"
-    if [[ "$old_command" == *opencode* && "$old_command" == *serve* && "$old_command" == *"--hostname 0.0.0.0"* ]]; then
-      say "KEEP: OpenCode Web sudah bind 0.0.0.0 (PID terkelola SIFO)."
-      return 0
-    fi
-    if [[ "$old_pid" =~ ^[0-9]+$ && "$old_command" == *opencode* && ( "$old_command" == *serve* || "$old_command" == *web* ) ]]; then
-      say "RESTART: memindahkan OpenCode Web lama dari localhost ke 0.0.0.0."
-      run_as_user kill "$old_pid" 2>/dev/null || true
-      local wait_count=0
-      while run_as_user kill -0 "$old_pid" 2>/dev/null && [ "$wait_count" -lt 30 ]; do
-        sleep 0.2
-        wait_count=$((wait_count+1))
-      done
-      if run_as_user kill -0 "$old_pid" 2>/dev/null; then
-        old_command="$(run_as_user ps -p "$old_pid" -o args= 2>/dev/null || true)"
-        [[ "$old_command" == *opencode* && ( "$old_command" == *serve* || "$old_command" == *web* ) ]] && run_as_user kill -9 "$old_pid" 2>/dev/null || true
-      fi
-      run_as_user rm -f "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true
-    else
-      say "SKIP: PID OpenCode lama tidak dapat diverifikasi; proses tidak disentuh."
+  binary="$(user_command_path opencode)"
+  unit_file="$USER_HOME/.config/systemd/user/opencode-web.service"
+
+  if has_user_unit opencode-web.service; then
+    unit_exec="$(user_systemctl show opencode-web.service -p ExecStart --value 2>/dev/null || true)"
+    if [[ "$unit_exec" != *opencode* || "$unit_exec" != *serve* ]]; then
+      say "SKIP: opencode-web.service sudah ada tetapi bukan unit OpenCode Web yang dikenali; tidak diubah."
       return 1
     fi
+  else
+    run_as_user mkdir -p "$(dirname "$unit_file")"
+    run_as_user tee "$unit_file" >/dev/null <<EOF
+[Unit]
+Description=OpenCode Web (SIFO managed)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=$binary serve --hostname 0.0.0.0 --port $OPENCODE_PORT
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
+EOF
+    user_systemctl daemon-reload || { say "ERROR: user systemd daemon-reload gagal untuk OpenCode."; return 1; }
   fi
-  if port_open "$OPENCODE_PORT"; then
-    say "KEEP: port OpenCode $OPENCODE_PORT sudah dipakai proses lain; tidak disentuh."
+
+  user_systemctl start opencode-web.service || {
+    say "ERROR: OpenCode Web gagal start melalui systemd user."
+    run_as_user journalctl --user -u opencode-web.service -n 25 --no-pager 2>/dev/null || true
+    return 1
+  }
+  if user_systemctl is-active --quiet opencode-web.service && port_open "$OPENCODE_PORT"; then
+    say "OK: OpenCode Web aktif melalui opencode-web.service pada port $OPENCODE_PORT (password authentication tetap aktif)."
     return 0
   fi
-
-  binary="$(user_command_path opencode)"
-  state_dir="$USER_HOME/.local/state/sifo"
-  pid_file="$state_dir/opencode-web.pid"
-  log_file="$state_dir/opencode-web.log"
-  run_as_user mkdir -p "$state_dir"
-  say "START: OpenCode Web pada semua antarmuka (0.0.0.0), port $OPENCODE_PORT."
-  if ! run_as_user bash -c '
-    umask 077
-    nohup "$1" serve --hostname 0.0.0.0 --port "$2" >"$3" 2>&1 </dev/null &
-    printf "%s\n" "$!" > "$4"
-    chmod 600 "$3" "$4"
-  ' _ "$binary" "$OPENCODE_PORT" "$log_file" "$pid_file"; then
-    say "ERROR: OpenCode Web gagal diluncurkan."
-    return 1
-  fi
-
-  pid="$(run_as_user cat "$pid_file" 2>/dev/null || true)"
-  for ((attempt=0; attempt<40; attempt++)); do
-    if port_open "$OPENCODE_PORT" && opencode_pid; then
-      say "OK: OpenCode Web aktif di semua antarmuka, port $OPENCODE_PORT (PID $pid)."
-      say "LAN: buka http://IP-LAN-SERVER:$OPENCODE_PORT; autentikasi password OpenCode tetap aktif."
-      say "INFO: log OpenCode Web: $log_file"
-      return 0
-    fi
-    sleep 0.5
-  done
-
-  if [[ "$pid" =~ ^[0-9]+$ ]] && run_as_user kill -0 "$pid" 2>/dev/null; then
-    local command_line
-    command_line="$(run_as_user ps -p "$pid" -o args= 2>/dev/null || true)"
-    if [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]; then
-      run_as_user kill "$pid" 2>/dev/null || true
-    fi
-  fi
-  run_as_user rm -f "$pid_file" 2>/dev/null || true
-  say "ERROR: OpenCode Web tidak merespons pada port $OPENCODE_PORT. Periksa log: $log_file"
+  say "ERROR: opencode-web.service belum sehat/listen pada port $OPENCODE_PORT."
   return 1
 }
-
 sifo_root() {
   for d in "${SIFO_ROOT:-}" "$ROOT" "$USER_HOME/project/sifo-super-chat" "$USER_HOME/sifo-super-chat" "$USER_HOME/src/sifo-super-chat"; do
     [[ -f "$d/deploy/litellm_config.yaml" ]] && { printf '%s' "$d"; return 0; }
@@ -300,6 +271,7 @@ cmd_status() {
     say "  Hermes Agent CLI        TIDAK ADA"
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
+  status_one "OpenCode Web" user opencode-web.service "$OPENCODE_PORT"
   bridge_diagnose
   if (user_has_command opencode); then
     if opencode_pid; then say "  OpenCode Web            RUNNING (PID terkelola SIFO)"; elif port_open "$OPENCODE_PORT"; then say "  OpenCode Web            port $OPENCODE_PORT dipakai (tidak disentuh)"; else say "  OpenCode CLI             TERPASANG / Web belum berjalan"; fi
@@ -322,39 +294,61 @@ start_unit_if_present() {
 }
 
 cmd_start() {
-  # Ollama is deliberately not reconfigured or relaunched: reuse the user's running daemon/unit.
+  local failures=0
+  # Dependency order: Ollama -> LiteLLM -> Hermes Gateway/native Webapp ->
+  # modified Hermes WebUI -> LAN bridge (only after its target is healthy) ->
+  # OpenCode Web. Every installed companion is part of the same Start All path.
   if has_sys_unit ollama.service; then
-    systemctl_root start ollama.service
-    say "OK: Ollama existing systemd unit (Vulkan environment/config tetap milik pengguna)."
+    systemctl_root start ollama.service || { say "ERROR: Ollama gagal start."; failures=1; }
   elif port_open 11434; then
-    say "OK: Ollama sudah berjalan pada port 11434; tidak disentuh."
+    say "OK: Ollama sudah berjalan pada port 11434."
   else
-    say "SKIP: Ollama belum tersedia. Jalankan sudo bash install.sh agar runtime dipasang dengan profil Vulkan-only SIFO."
+    say "SKIP: Ollama belum terpasang."
   fi
 
   if has_user_unit litellm.service; then
-    user_systemctl start litellm.service
-    say "OK: litellm.service (user; konfigurasi existing)."
+    user_systemctl start litellm.service || { say "ERROR: LiteLLM user service gagal start."; failures=1; }
   elif has_sys_unit sifo-litellm.service; then
-    systemctl_root start sifo-litellm.service
-    say "OK: sifo-litellm.service (system; konfigurasi existing)."
+    systemctl_root start sifo-litellm.service || { say "ERROR: LiteLLM system service gagal start."; failures=1; }
   elif port_open 4000; then
-    say "OK: LiteLLM sudah merespons pada port 4000; tidak disentuh."
+    say "OK: LiteLLM sudah merespons pada port 4000."
   else
-    say "SKIP: LiteLLM belum ditemukan. Tidak membuat konfigurasi proxy baru."
+    say "SKIP: LiteLLM belum terpasang."
   fi
+
   if core_profile_active; then
-    say "SIFO-only profile aktif: hanya layanan inti SIFO yang dikelola; Hermes/OpenCode/Bridge eksternal tidak disentuh."
-    return 0
+    say "Profil SIFO-only aktif: hanya Ollama, LiteLLM, dan SIFO Super Chat yang dikelola."
+    return "$failures"
   fi
 
-  # This is the automatic SIFO startup path (including sifo-super-chat.service).
-  # Optional companion services are never started as a side effect of SIFO startup.
-  say "POLICY: SIFO startup manages only Ollama, LiteLLM, and the SIFO Super Chat Web UI."
-  say "SKIP: Hermes Gateway, native/modified Hermes WebUIs, LAN Bridge, and OpenCode are not started automatically."
-  say "MANUAL: use the dedicated sifo-ecosystem install/webui-restart commands only when you explicitly need a companion."
-}
+  # Hermes Gateway also hosts the built-in Hermes Webapp on 127.0.0.1:8000.
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl start hermes-gateway.service || { say "ERROR: Hermes Gateway user service gagal start."; failures=1; }
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root start hermes-gateway.service || { say "ERROR: Hermes Gateway system service gagal start."; failures=1; }
+  elif user_has_command hermes; then
+    run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway start' || {
+      say "ERROR: Hermes Gateway gagal start melalui CLI."; failures=1;
+    }
+  else
+    say "SKIP: Hermes Agent/Gateway belum terpasang."
+  fi
 
+  # Start the modified WebUI using its existing unit or its own ctl.sh.
+  # cmd_webui_restart starts the recognized LAN bridge only after /health is OK.
+  if has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || webui_dir >/dev/null 2>&1; then
+    cmd_webui_restart || { say "ERROR: modified Hermes WebUI belum sehat; LAN Bridge tetap tidak dinyalakan."; failures=1; }
+  else
+    say "SKIP: modified Hermes WebUI belum terpasang."
+  fi
+
+  # OpenCode Web is represented by a dedicated user systemd unit, not a loose
+  # background PID. Its CLI/data and built-in password authentication remain intact.
+  start_opencode_web || failures=1
+
+  say "START ALL selesai: seluruh komponen terpasang sudah diproses dalam satu urutan."
+  return "$failures"
+}
 cmd_stop() {
   local systemd_done="${SIFO_SYSTEMD_ALREADY_STOPPED:-0}"
   if core_profile_active; then
@@ -377,7 +371,7 @@ cmd_stop() {
     for unit in hermes-lan-bridge.service; do
       has_sys_unit "$unit" && systemctl_root stop "$unit" || true
     done
-    for unit in litellm.service hermes-webui.service; do
+    for unit in litellm.service hermes-webui.service opencode-web.service; do
       has_user_unit "$unit" && user_systemctl stop "$unit" || true
     done
     if has_user_unit hermes-gateway.service; then user_systemctl stop hermes-gateway.service || true
