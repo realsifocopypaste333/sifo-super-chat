@@ -70,11 +70,12 @@
             <select id="task-select" class="task-select" aria-label="Local project task"></select>
             <button id="run-task" class="tool-button">Run local task</button>
             <button id="run-local-workflow" class="tool-button primary">Run LOCAL workflow · 0 AI</button>
+            <label class="auto-local-toggle" title="Run zero-AI static checks automatically after saving a file"><input id="auto-local-checks" type="checkbox" checked> Auto-check on save</label>
             <button id="toggle-bottom" class="icon-button" title="Collapse panel">⌄</button>
           </div>
           <div id="chat-workspace" class="chat-workspace">
             <div id="chat-messages" class="chat-messages" aria-live="polite">
-              <div class="chat-welcome"><span class="chat-welcome-icon">✧</span><div><strong>SIFO Coding Workspace</strong><p>Mulai dari workflow lokal otomatis: analisis, perbaikan format aman, pemeriksaan sintaks, tes, dan pencatatan. AI hanya opsional untuk membantu diagnosis atau usulan perubahan.</p></div></div>
+              <div class="chat-welcome"><span class="chat-welcome-icon">✧</span><div><strong>SIFO Coding Workspace</strong><p>Mulai dari workflow lokal otomatis: analisis statis, pemeriksaan sintaks, LSP, tes, dan pencatatan. Pemeriksaan rutin tidak mengubah file dan tidak memakai AI.</p></div></div>
             </div>
             <div class="chat-composer">
               <textarea id="chat-input" rows="2" placeholder="Tanyakan, jelaskan fitur, minta debug, refactor, atau rencanakan perubahan… (Enter untuk kirim, Shift+Enter untuk baris baru)"></textarea>
