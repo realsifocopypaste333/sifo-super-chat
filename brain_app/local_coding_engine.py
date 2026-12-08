@@ -9,6 +9,7 @@ from __future__ import annotations
 import ast
 import json
 import os
+import yaml
 import sys
 try:
     import tomllib
@@ -115,10 +116,12 @@ def analyze_workspace(root: Path | None = None) -> dict:
                     )
                 else:
                     tomllib.loads(source)
+            elif suffix in {".yaml", ".yml"}:
+                yaml.safe_load(source)
             elif suffix == ".xml":
                 import xml.etree.ElementTree as ET
                 ET.fromstring(source)
-        except (SyntaxError, ValueError, TypeError) as exc:
+        except (SyntaxError, ValueError, TypeError, yaml.YAMLError) as exc:
             line = getattr(exc, "lineno", None) or 1
             message = getattr(exc, "msg", None) or str(exc)
             add(path, line, "error", "syntax-error", str(message)[:500])
