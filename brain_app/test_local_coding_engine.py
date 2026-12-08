@@ -36,6 +36,19 @@ class LocalCodingEngineTests(SimpleTestCase):
             self.assertEqual(result["files_scanned"], 1)
             self.assertEqual(result["errors"], 0)
 
+    def test_toml_without_compatible_parser_is_reported_as_skipped_not_crash(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "pyproject.toml").write_text("[project]\\nname = 'sifo'\\n", encoding="utf-8")
+            with __import__("unittest").mock.patch.object(local_coding_engine, "tomllib", None):
+                result = local_coding_engine.analyze_workspace(root)
+            self.assertEqual(result["ai_calls"], 0)
+            self.assertEqual(result["status"], "passed")
+            self.assertIn(
+                "toml-parser-unavailable",
+                {item["code"] for item in result["findings"]},
+            )
+
     def test_reports_whitespace_and_missing_newline(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
