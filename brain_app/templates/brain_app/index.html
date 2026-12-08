@@ -412,6 +412,10 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 @media(max-width:680px){#sidebar-resizer{display:none!important}}
 
 .karaoke-next-line{min-height:18px;margin:0 4px 5px;color:var(--muted);font-size:12px;line-height:1.35;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;opacity:.82}
+.karaoke-two-lines{display:grid;grid-template-rows:repeat(2,minmax(0,1fr));align-content:center;align-items:center;gap:4px;width:100%;height:100%;min-height:0;overflow:hidden}
+.karaoke-two-lines .karaoke-active-line{min-height:0;max-height:100%;overflow:hidden}
+.karaoke-two-lines .karaoke-upcoming-line{min-height:0;max-height:100%;overflow:hidden;color:var(--muted);opacity:.62;font-size:.78em;font-weight:500}
+.karaoke-two-lines .karaoke-upcoming-line:empty{visibility:hidden}
 .karaoke-progress-track{height:4px;width:100%;overflow:hidden;border-radius:99px;background:color-mix(in srgb,var(--accent) 13%,var(--surface-3));}
 .karaoke-progress-track>span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--accent-2));transform:scaleX(0);transform-origin:left center;transition:transform .08s linear;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 55%,transparent)}
 .karaoke-line .karaoke-word{color:var(--text);opacity:.8}
@@ -2799,7 +2803,10 @@ function karaokeWordWeights(words){
   const activeLine=document.createElement('div');
   activeLine.className='karaoke-line karaoke-active-line';
   appendKaraokeLine(activeLine,layout.lines[currentLine]||[],layout);
-  wrapper.append(activeLine);
+  const upcomingLine=document.createElement('div');
+  upcomingLine.className='karaoke-line karaoke-upcoming-line';
+  appendKaraokeLine(upcomingLine,layout.lines[currentLine+1]||[],layout);
+  wrapper.append(activeLine,upcomingLine);
   display.replaceChildren(wrapper);
   display.__karaokeLayout=layout;
   display.__karaokeFullTranscript=layout.source;
@@ -2813,13 +2820,13 @@ function karaokeWordWeights(words){
   display.setAttribute('aria-label','Kalimat aktif Karaoke TTS');
   setKaraokeActiveWord(display,activeIndex,wordProgress);
   fitKaraokeLine(activeLine,layout.fontSize);
+  fitKaraokeLine(upcomingLine,Math.max(12,layout.fontSize*0.78));
  }
  function updateKaraokeWindow(display,layout,activeIndex,wordProgress=0){
   if(activeIndex<0||activeIndex>=layout.tokens.length)return;
   const currentLine=layout.tokenToLine[activeIndex]||0;
-  const displayedLine=Number(display.dataset.karaokeCurrentLine);
   const alreadyShowing=display.dataset.karaokeHighlight==='1'&&
-   displayedLine===currentLine&&display.__karaokeLayout===layout;
+   Number(display.dataset.karaokeCurrentLine)===currentLine&&display.__karaokeLayout===layout;
   if(!alreadyShowing){
    renderKaraokeWindow(display,layout,currentLine,activeIndex,wordProgress);
   }else{
