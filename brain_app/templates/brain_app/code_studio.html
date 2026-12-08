@@ -49,7 +49,7 @@
           <div class="editor-actions"><button id="find-in-file" class="tool-button">Find</button><button id="go-to-line" class="tool-button">Go to line</button><button id="toggle-wrap" class="tool-button" aria-pressed="false">Wrap</button><span id="dirty-state" class="dirty-state">● Saved</span><button id="save-file" class="tool-button primary" disabled>Save <kbd>Ctrl S</kbd></button></div>
         </div>
         <div id="editor-find" class="editor-find" hidden><input id="find-query" type="search" placeholder="Find in current file"><input id="replace-query" type="text" placeholder="Replace with"><button id="find-next" class="tool-button">Next</button><button id="replace-current" class="tool-button">Replace</button><button id="replace-all" class="tool-button">All</button><button id="close-find" class="icon-button">×</button></div>
-        <section class="editor-surface">
+        <section id="editor-surface" class="editor-surface">
           <div id="line-numbers" class="line-numbers" aria-hidden="true">1</div>
           <pre id="code-highlight" class="code-highlight" aria-hidden="true"></pre>
           <textarea id="code-editor" spellcheck="false" autocapitalize="off" autocomplete="off" autocorrect="off" aria-label="Code editor" placeholder="Open a source file from Explorer to begin…" disabled></textarea>
