@@ -1308,8 +1308,8 @@ def code_studio_page(request):
 @require_POST
 @_authenticated_api_required
 def api_code_deterministic(request):
-    """Plan or execute a supported deterministic coding command without AI."""
-    from .deterministic_engine import EngineError, make_plan, execute_plan
+    """Plan/execute deterministic commands or an explicitly supplied neutral JSON spec."""
+    from .deterministic_engine import EngineError, make_plan, make_spec_plan, execute_plan
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
@@ -1318,11 +1318,16 @@ def api_code_deterministic(request):
         if action == "plan":
             plan = make_plan(data.get("command", ""))
             return JsonResponse({"status": "planned", "plan": plan, "ai_calls": 0})
+        if action == "plan_spec":
+            plan = make_spec_plan(data.get("spec"))
+            return JsonResponse({"status": "planned", "plan": plan, "ai_calls": 0})
         if action == "execute":
-            # Rebuild the plan on the server; never trust client-edited operations.
-            canonical_plan = make_plan(data.get("command", ""))
+            if data.get("plan_kind") == "spec":
+                canonical_plan = make_spec_plan(data.get("spec"))
+            else:
+                canonical_plan = make_plan(data.get("command", ""))
             if data.get("plan") != canonical_plan:
-                return _bad("Plan berubah atau tidak cocok dengan perintah. Buat ulang dan tinjau plan.")
+                return _bad("Plan berubah atau tidak cocok dengan spesifikasi/perintah. Buat ulang dan tinjau plan.")
             result = execute_plan(
                 canonical_plan, data.get("session_id", ""),
                 confirmed=data.get("confirmed") is True,
