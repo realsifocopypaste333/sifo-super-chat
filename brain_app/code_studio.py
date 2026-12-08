@@ -404,6 +404,11 @@ TASKS = {
         "command": [sys.executable, "-m", "brain_app.local_coding_engine"],
         "timeout": 90,
     },
+    "local-safe-autofix": {
+        "label": "Safe local auto-fix (zero AI calls; whitespace only)",
+        "builtin": "safe-autofix",
+        "timeout": 90,
+    },
     "django-check": {
         "label": "Django system check",
         "command": [sys.executable, "manage.py", "check"],
@@ -474,12 +479,73 @@ def _record_verification(session_id: str, label: str, result: dict):
         return True
 
 
+def run_safe_autofix(session_id: str) -> dict:
+    """Apply only deterministic whitespace/newline fixes through audited saves."""
+    if not isinstance(session_id, str) or not session_id.strip() or not work_session_status(session_id).get("active"):
+        raise CodeStudioError("Coding session tidak aktif. Mulai sesi baru sebelum perbaikan lokal.")
+    from .local_coding_engine import analyze_workspace
+
+    before = analyze_workspace(ROOT)
+    candidates = sorted({
+        item["path"] for item in before.get("findings", [])
+        if item.get("code") in {"trailing-whitespace", "missing-final-newline"}
+        and isinstance(item.get("path"), str)
+    })
+    changed = []
+    skipped = []
+    for relative in candidates[:200]:
+        try:
+            current = read_file(relative)
+            content = current["content"]
+            fixed = re.sub(r"[ \\t]+(?=\\r?$)", "", content, flags=re.MULTILINE)
+            if fixed and not fixed.endswith("\\n"):
+                fixed += "\\n"
+            if fixed == content:
+                continue
+            saved = save_file(relative, fixed, current["sha256"], session_id)
+            changed.append({"path": relative, "sha256": saved["sha256"]})
+        except Exception as exc:
+            skipped.append({"path": relative, "reason": exc.__class__.__name__})
+    after = analyze_workspace(ROOT)
+    remaining_safe = sum(
+        1 for item in after.get("findings", [])
+        if item.get("code") in {"trailing-whitespace", "missing-final-newline"}
+    )
+    return {
+        "status": "passed" if not after.get("errors") else "failed",
+        "returncode": 0 if not after.get("errors") else 1,
+        "ai_calls": 0,
+        "files_changed": len(changed),
+        "changed_files": changed,
+        "skipped_files": skipped,
+        "remaining_safe_findings": remaining_safe,
+        "errors_after": after.get("errors", 0),
+        "warnings_after": after.get("warnings", 0),
+        "output": (
+            f"Local safe repair complete. AI calls: 0. Files changed: {len(changed)}. "
+            f"Skipped: {len(skipped)}. Remaining safe formatting findings: {remaining_safe}. "
+            f"Syntax errors remaining: {after.get('errors', 0)}.\\n"
+            + json.dumps(after.get("findings", [])[:80], ensure_ascii=False, indent=2)
+        ),
+    }
+
+
 def run_task(task_id: str, session_id: str = ""):
     if not isinstance(task_id, str) or task_id not in TASKS:
         raise CodeStudioError("Task tidak dikenal. Pilih task dari daftar yang disediakan SIFO.")
     if not isinstance(session_id, str) or not session_id.strip() or not work_session_status(session_id).get("active"):
         raise CodeStudioError("Coding session tidak aktif. Mulai sesi baru sebelum menjalankan task.")
     task = TASKS[task_id]
+    if task.get("builtin") == "safe-autofix":
+        started = time.monotonic()
+        result = run_safe_autofix(session_id)
+        result.update({
+            "task": task_id,
+            "label": task["label"],
+            "duration_seconds": round(time.monotonic() - started, 2),
+        })
+        result["orchestration_sync_pending"] = _record_verification(session_id, task["label"], result)
+        return result
     if task.get("requires") and not shutil.which(task["requires"]):
         raise CodeStudioError(f"Program {task['requires']} belum terpasang atau tidak ada di PATH.")
     started = time.monotonic()
