@@ -547,7 +547,7 @@
         const line = item.label + ": " + item.status;
         log(line, item.status === "passed" || item.status === "skipped" ? "info" : "error");
         state.output.unshift({
-          message: item.label + "\\n" + (item.output || "No output."),
+          message: item.label + "\n" + (item.output || "No output."),
           type: item.status === "passed" || item.status === "skipped" ? "info" : "error",
           time: new Date().toLocaleTimeString()
         });
