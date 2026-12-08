@@ -120,15 +120,16 @@
       ? "and as assert async await break class continue def del elif else except False finally for from global if import in is lambda nonlocal not or pass raise return True try while with yield self"
       : "const let var function return if else for while do switch case break continue class extends new this super import export from as default async await try catch finally throw typeof instanceof interface type enum public private protected static readonly null undefined true false";
     const pattern = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\`(?:\\.|[^\`\\])*\`|\b[A-Za-z_$][\w$]*\b|\b\d+(?:\.\d+)?\b)/g;
+    const keywordSet = new Set(keywords.split(/\s+/));
+    const slashComments = new Set(["js", "jsx", "ts", "tsx", "mjs", "cjs", "java", "c", "h", "cc", "cpp", "rs", "go", "php", "css", "scss"]);
+    const hashComments = new Set(["py", "pyi", "sh", "bash", "yml", "yaml", "toml", "ini", "cfg"]);
     let html = "", cursor = 0, match;
     while ((match = pattern.exec(source)) !== null) {
       html += escapeHtml(source.slice(cursor, match.index));
       const token = match[0];
       let kind = "plain";
-      const slashComments = ["js", "jsx", "ts", "tsx", "mjs", "cjs", "java", "c", "h", "cc", "cpp", "rs", "go", "php", "css", "scss"];
-      const hashComments = ["py", "pyi", "sh", "bash", "yml", "yaml", "toml", "ini", "cfg"];
-      if ((token.startsWith("//") && slashComments.includes(language)) ||
-          (token.startsWith("#") && hashComments.includes(language)) ||
+      if ((token.startsWith("//") && slashComments.has(language)) ||
+          (token.startsWith("#") && hashComments.has(language)) ||
           token.startsWith("/*")) kind = "comment";
       else if (/^['"\`]/.test(token)) kind = "string";
       else if (/^\d/.test(token)) kind = "number";
