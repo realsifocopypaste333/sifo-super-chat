@@ -555,7 +555,7 @@ def search_source(query: str, file_glob: str = ""):
 
 
 def git_diff(relative_path: str = "", staged: bool = False):
-    args = ["git", "-C", str(ROOT), "diff", "--no-ext-diff", "--unified=3"]
+    args = ["git", "-C", str(ROOT), "diff", "--no-ext-diff", "--no-textconv", "--unified=3"]
     if staged:
         args.append("--cached")
     if relative_path:
@@ -563,18 +563,47 @@ def git_diff(relative_path: str = "", staged: bool = False):
         args.extend(["--", relative])
     else:
         args.append("--")
-    try:
-        result = subprocess.run(
-            args, capture_output=True, text=True, encoding="utf-8",
-            errors="replace", timeout=12, check=False,
-        )
-    except (OSError, subprocess.TimeoutExpired) as exc:
-        raise CodeStudioError(f"Git diff tidak tersedia ({exc.__class__.__name__}).") from exc
-    if result.returncode:
-        raise CodeStudioError("Git diff gagal dijalankan.")
+    with tempfile.TemporaryFile() as output_file, tempfile.TemporaryFile() as error_file:
+        try:
+            process = subprocess.Popen(
+                args, cwd=str(ROOT), stdin=subprocess.DEVNULL,
+                stdout=output_file, stderr=error_file, shell=False,
+                start_new_session=True,
+            )
+        except OSError as exc:
+            raise CodeStudioError(f"Git diff tidak tersedia ({exc.__class__.__name__}).") from exc
+        try:
+            returncode = process.wait(timeout=12)
+        except subprocess.TimeoutExpired as exc:
+            try:
+                os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
+                process.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
+            raise CodeStudioError("Git diff melewati batas waktu 12 detik.") from exc
+        output_file.flush()
+        output_file.seek(0, os.SEEK_END)
+        output_size = output_file.tell()
+        output_file.seek(0)
+        diff = output_file.read(24_001).decode("utf-8", "replace")
+        error_file.flush()
+        error_file.seek(0, os.SEEK_END)
+        error_size = error_file.tell()
+        error_file.seek(max(0, error_size - 2_000))
+        error = error_file.read(2_000).decode("utf-8", "replace")
+    if returncode:
+        raise CodeStudioError((error or "Git diff gagal dijalankan.").strip()[-2_000:])
     return {
-        "diff": (result.stdout or "")[-24_000:],
-        "truncated": len(result.stdout or "") > 24_000,
+        "diff": diff[:24_000],
+        "truncated": output_size > 24_000,
         "staged": bool(staged),
         "path": relative_path or None,
     }
