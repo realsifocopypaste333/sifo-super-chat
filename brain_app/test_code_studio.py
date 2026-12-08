@@ -35,6 +35,16 @@ class CodeStudioFileTests(SimpleTestCase):
         self.assertEqual(self.path.read_bytes(), original)
         record.assert_not_called()
 
+    def test_save_rolls_back_if_post_edit_snapshot_fails(self):
+        original = self.path.read_bytes()
+        original_sha = hashlib.sha256(original).hexdigest()
+        with patch.object(code_studio.workspace_native, "_resolve_file", side_effect=self._resolve), \\
+             patch.object(code_studio, "record_file_change", side_effect=[None, RuntimeError("snapshot quota")]), \\
+             patch.object(code_studio, "sync_outboxes"):
+            with self.assertRaisesRegex(code_studio.CodeStudioError, "file telah dipulihkan"):
+                code_studio.save_file(self.relative, "print('new')\\n", original_sha, "session")
+        self.assertEqual(self.path.read_bytes(), original)
+
     def test_save_records_pre_and_post_edit_snapshots(self):
         original_sha = hashlib.sha256(self.path.read_bytes()).hexdigest()
         with patch.object(code_studio.workspace_native, "_resolve_file", side_effect=self._resolve), \
