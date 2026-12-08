@@ -74,3 +74,31 @@ def validate_with_retries(root,language,max_retries=1,safe_auto_fix=False):
   if not actions or not any(x["status"]=="applied" for x in actions): break
   repairs.extend(actions); result=validate_project(root,language); attempts.append(result)
  return {"status":result["status"],"attempts":attempts,"repairs":repairs,"retry_count":len(attempts)-1,"diagnostics":result["diagnostics"]}
+
+
+def run_project(root,language):
+    """Run generated starter app with a fixed argv and strict time/output bounds."""
+    root=Path(root)
+    if language=="python":
+        command=[sys.executable,"main.py"]
+    elif language in {"c","cpp"}:
+        compiler=(shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")) if language=="c" else (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))
+        if not compiler:
+            return {"status":"skipped","reason":"compiler not installed","stdout":"","stderr":""}
+        source=root/("src/main.c" if language=="c" else "src/main.cpp")
+        with tempfile.TemporaryDirectory(prefix="sifo-run-") as tmp:
+            binary=str(Path(tmp)/"app")
+            built=_run([compiler,"-std=c11" if language=="c" else "-std=c++17","-Wall","-Wextra","-Werror",str(source),"-o",binary],root,30)
+            if built["returncode"]:
+                return {"status":"build_failed","returncode":built["returncode"],"stdout":built["stdout"],"stderr":built["stderr"]}
+            result=_run([binary],root,10)
+            return {"status":"passed" if result["returncode"]==0 else "failed","returncode":result["returncode"],"stdout":result["stdout"],"stderr":result["stderr"]}
+    elif language=="rust":
+        cargo=shutil.which("cargo")
+        if not cargo: return {"status":"skipped","reason":"cargo not installed","stdout":"","stderr":""}
+        command=[cargo,"run","--offline","--quiet"]
+    else:
+        return {"status":"unsupported","stdout":"","stderr":"language not supported"}
+    result=_run(command,root,15)
+    return {"status":"passed" if result["returncode"]==0 else "failed",
+            "returncode":result["returncode"],"stdout":result["stdout"],"stderr":result["stderr"]}
