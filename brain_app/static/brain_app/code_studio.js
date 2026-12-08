@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", output: [] };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [] };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -273,6 +273,20 @@
       toast("Conclusion saved to Coding Notes SQLite + Git");
     } catch (error) { toast(error.message, true); }
   };
+  const runDiagnostics = async () => {
+    if (!state.current) { toast("Open a source file first.", true); return; }
+    const button = $("run-diagnostics"); button.disabled = true; button.textContent = "Checking…";
+    state.bottom = "problems";
+    document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "problems"));
+    try {
+      state.diagnostics = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(state.current.path));
+      renderBottom();
+      const count = state.diagnostics.count ?? state.diagnostics.diagnostics?.length ?? 0;
+      log("LSP diagnostics completed for " + state.current.path + " · " + count + " findings.");
+    } catch (error) {
+      state.diagnostics = { error: error.message }; renderBottom(); log("LSP diagnostics failed: " + error.message, "error");
+    } finally { button.disabled = false; button.textContent = "Run LSP diagnostics"; }
+  };
   const renderBottom = () => {
     const content = $("bottom-content"); content.replaceChildren();
     if (state.bottom === "git") {
@@ -280,9 +294,22 @@
     } else if (state.bottom === "output") {
       if (!state.output.length) content.textContent = "No output yet.";
       state.output.forEach(item => { const row = document.createElement("div"); row.className = "output-row " + item.type; row.textContent = item.time + "  " + item.message; content.append(row); });
+    } else if (state.diagnostics) {
+      const data = state.diagnostics;
+      if (data.error) { content.textContent = data.error; return; }
+      const summary = document.createElement("div"); summary.className = "muted";
+      summary.textContent = data.server ? (data.server + " · " + (data.count ?? 0) + " diagnostics") : (data.status || "No diagnostic response. This does not prove the file is error-free.");
+      content.append(summary);
+      (data.diagnostics || []).forEach(item => {
+        const row = document.createElement("div"); row.className = "output-row";
+        const severity = ({1:"ERROR",2:"WARNING",3:"INFO",4:"HINT"})[item.severity] || "DIAGNOSTIC";
+        const line = (item.range?.start?.line ?? 0) + 1;
+        row.textContent = severity + " · line " + line + " · " + (item.message || "");
+        content.append(row);
+      });
     } else {
       const p = document.createElement("div"); p.className = "muted";
-      p.textContent = "LSP diagnostics are exposed to the AI Collaborator through SIFO's shared language-server tools. Run the AI team to request diagnostics, references, symbols and test review.";
+      p.textContent = "Run LSP diagnostics for the active file, or ask the AI team to inspect symbols, references, definitions and tests.";
       content.append(p);
     }
   };
@@ -309,6 +336,7 @@
   $("run-team").addEventListener("click", runTeam);
   $("stop-team").addEventListener("click", stopTeam);
   $("save-decision").addEventListener("click", saveDecision);
+  $("run-diagnostics").addEventListener("click", runDiagnostics);
   $("toggle-bottom").addEventListener("click", () => $("bottom-content").classList.toggle("hidden"));
   $("collapse-explorer").addEventListener("click", () => $("code-studio").classList.toggle("explorer-collapsed"));
   document.querySelectorAll("[data-bottom]").forEach(button => button.addEventListener("click", () => {
