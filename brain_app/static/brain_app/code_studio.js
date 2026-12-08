@@ -330,7 +330,10 @@
   };
   const runAutoVerification = async () => {
     const results = [];
-    for (const task of ["django-check", "python-compile", "django-tests"]) {
+    const patchPaths = (state.lastAutoPatchPaths || []);
+    const tasks = ["django-check", "python-compile", "code-studio-tests", "django-tests", "git-diff-check"];
+    if (patchPaths.some(path => path.startsWith("frontend/"))) tasks.splice(3, 0, "frontend-build");
+    for (const task of tasks) {
       try {
         const result = await post("/api/code/tasks/run/", { task, session_id: state.sessionId });
         results.push(result);
@@ -371,9 +374,16 @@
         return;
       }
       if (diffs.length > 12) log("Patch batch limited to the first 12 single-file diffs.", "info");
+      const selectedDiffs = diffs.slice(0, 12);
+      const totalBytes = selectedDiffs.reduce((total, patch) => total + new TextEncoder().encode(patch).length, 0);
+      if (totalBytes > 512 * 1024) throw new Error("Patch batch exceeds the 512 KiB safety limit.");
+      state.lastAutoPatchPaths = selectedDiffs.map(patch => {
+        const match = patch.match(/^diff --git a\/(.+) b\//m);
+        return match ? match[1] : "";
+      }).filter(Boolean);
       await startSession();
       let applied = 0;
-      for (const patch of diffs.slice(0, 12)) {
+      for (const patch of selectedDiffs) {
         try {
           const valid = await post("/api/code/patch/validate/", { patch });
           const result = await post("/api/code/patch/apply/", { patch, session_id: state.sessionId });
