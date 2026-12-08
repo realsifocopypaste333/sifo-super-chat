@@ -399,16 +399,6 @@ def save_note(title: str, body: str):
 
 
 TASKS = {
-    "local-static-analysis": {
-        "label": "Offline local static analysis (zero AI tokens)",
-        "command": [sys.executable, "-m", "brain_app.local_coding_engine"],
-        "timeout": 90,
-    },
-    "local-safe-autofix": {
-        "label": "Safe local auto-fix (zero AI calls; whitespace only)",
-        "builtin": "safe-autofix",
-        "timeout": 90,
-    },
     "django-check": {
         "label": "Django system check",
         "command": [sys.executable, "manage.py", "check"],
@@ -428,47 +418,6 @@ TASKS = {
         "label": "Compile Python source",
         "command": [sys.executable, "-m", "compileall", "-q", "brain_app"],
         "timeout": 90,
-    },
-    "javascript-compile": {
-        "label": "Check Code Studio JavaScript syntax",
-        "command": ["node", "--check", "brain_app/static/brain_app/code_studio.js"],
-        "timeout": 45,
-        "requires": "node",
-    },
-    "ruff-check": {
-        "label": "Ruff Python lint (optional local tool)",
-        "command": ["ruff", "check", "--output-format", "concise", "."],
-        "timeout": 120,
-        "requires": "ruff",
-        "optional": True,
-    },
-    "ruff-format-check": {
-        "label": "Ruff format check (read-only)",
-        "command": ["ruff", "format", "--check", "."],
-        "timeout": 120,
-        "requires": "ruff",
-        "optional": True,
-    },
-    "basedpyright-check": {
-        "label": "Basedpyright Python type analysis",
-        "command": ["basedpyright", "brain_app"],
-        "timeout": 150,
-        "requires": "basedpyright",
-        "optional": True,
-    },
-    "shellcheck": {
-        "label": "ShellCheck script analysis",
-        "command": ["shellcheck", "-x", "install.sh", "uninstaller.sh", "sifo-ctl.sh", "sifo-ecosystem.sh"],
-        "timeout": 90,
-        "requires": "shellcheck",
-        "optional": True,
-    },
-    "biome-check": {
-        "label": "Biome JavaScript/TypeScript checks",
-        "command": ["biome", "check", "brain_app/static/brain_app/code_studio.js"],
-        "timeout": 90,
-        "requires": "biome",
-        "optional": True,
     },
     "frontend-build": {
         "label": "Frontend production build",
@@ -520,73 +469,12 @@ def _record_verification(session_id: str, label: str, result: dict):
         return True
 
 
-def run_safe_autofix(session_id: str) -> dict:
-    """Apply only deterministic whitespace/newline fixes through audited saves."""
-    if not isinstance(session_id, str) or not session_id.strip() or not work_session_status(session_id).get("active"):
-        raise CodeStudioError("Coding session tidak aktif. Mulai sesi baru sebelum perbaikan lokal.")
-    from .local_coding_engine import analyze_workspace
-
-    before = analyze_workspace(ROOT)
-    candidates = sorted({
-        item["path"] for item in before.get("findings", [])
-        if item.get("code") in {"trailing-whitespace", "missing-final-newline"}
-        and isinstance(item.get("path"), str)
-    })
-    changed = []
-    skipped = []
-    for relative in candidates[:200]:
-        try:
-            current = read_file(relative)
-            content = current["content"]
-            fixed = re.sub(r"[ \t]+(?=\r?$)", "", content, flags=re.MULTILINE)
-            if fixed and not fixed.endswith("\n"):
-                fixed += "\n"
-            if fixed == content:
-                continue
-            saved = save_file(relative, fixed, current["sha256"], session_id)
-            changed.append({"path": relative, "sha256": saved["sha256"]})
-        except Exception as exc:
-            skipped.append({"path": relative, "reason": exc.__class__.__name__})
-    after = analyze_workspace(ROOT)
-    remaining_safe = sum(
-        1 for item in after.get("findings", [])
-        if item.get("code") in {"trailing-whitespace", "missing-final-newline"}
-    )
-    return {
-        "status": "passed" if not after.get("errors") else "failed",
-        "returncode": 0 if not after.get("errors") else 1,
-        "ai_calls": 0,
-        "files_changed": len(changed),
-        "changed_files": changed,
-        "skipped_files": skipped,
-        "remaining_safe_findings": remaining_safe,
-        "errors_after": after.get("errors", 0),
-        "warnings_after": after.get("warnings", 0),
-        "output": (
-            f"Local safe repair complete. AI calls: 0. Files changed: {len(changed)}. "
-            f"Skipped: {len(skipped)}. Remaining safe formatting findings: {remaining_safe}. "
-            f"Syntax errors remaining: {after.get('errors', 0)}.\\n"
-            + json.dumps(after.get("findings", [])[:80], ensure_ascii=False, indent=2)
-        ),
-    }
-
-
 def run_task(task_id: str, session_id: str = ""):
     if not isinstance(task_id, str) or task_id not in TASKS:
         raise CodeStudioError("Task tidak dikenal. Pilih task dari daftar yang disediakan SIFO.")
     if not isinstance(session_id, str) or not session_id.strip() or not work_session_status(session_id).get("active"):
         raise CodeStudioError("Coding session tidak aktif. Mulai sesi baru sebelum menjalankan task.")
     task = TASKS[task_id]
-    if task.get("builtin") == "safe-autofix":
-        started = time.monotonic()
-        result = run_safe_autofix(session_id)
-        result.update({
-            "task": task_id,
-            "label": task["label"],
-            "duration_seconds": round(time.monotonic() - started, 2),
-        })
-        result["orchestration_sync_pending"] = _record_verification(session_id, task["label"], result)
-        return result
     if task.get("requires") and not shutil.which(task["requires"]):
         raise CodeStudioError(f"Program {task['requires']} belum terpasang atau tidak ada di PATH.")
     started = time.monotonic()
@@ -648,65 +536,6 @@ def run_task(task_id: str, session_id: str = ""):
     }
     result["orchestration_sync_pending"] = _record_verification(session_id, task["label"], result)
     return result
-
-
-
-def run_local_workflow(session_id: str) -> dict:
-    """Run the deterministic local coding pipeline; never call an AI provider."""
-    if not isinstance(session_id, str) or not session_id.strip():
-        raise CodeStudioError("Coding session tidak valid.")
-    if not work_session_status(session_id).get("active"):
-        raise CodeStudioError("Coding session tidak aktif.")
-
-    # Default workflow is read-only. Safe formatting repair remains a separate,
-    # explicitly selected task so a routine audit never rewrites unrelated files.
-    sequence = [
-        "local-static-analysis",
-        "django-check",
-        "python-compile",
-        "javascript-compile",
-        "frontend-build",
-        "ruff-check",
-        "ruff-format-check",
-        "basedpyright-check",
-        "shellcheck",
-        "biome-check",
-        "code-studio-tests",
-        "django-tests",
-        "git-diff-check",
-    ]
-    results = []
-    for task_id in sequence:
-        task = TASKS[task_id]
-        missing = task.get("requires") and not shutil.which(task["requires"])
-        if task_id == "frontend-build" and not (ROOT / "frontend" / "node_modules").is_dir():
-            missing = "frontend/node_modules (offline-safe; npm install is never run automatically)"
-        if missing:
-            results.append({
-                "task": task_id, "label": task["label"], "status": "skipped",
-                "returncode": None, "output": f"Optional tool unavailable: {missing}",
-            })
-            continue
-        result = run_task(task_id, session_id)
-        results.append(result)
-        if result.get("status") != "passed":
-            break
-
-    passed = sum(item.get("status") == "passed" for item in results)
-    failed = next((item for item in results if item.get("status") == "failed"
-                   or item.get("status") == "timeout"), None)
-    skipped = sum(item.get("status") == "skipped" for item in results)
-    return {
-        "workflow": "local-first",
-        "status": "failed" if failed else "passed",
-        "session_id": session_id,
-        "ai_calls": 0,
-        "passed": passed,
-        "failed": failed,
-        "skipped": skipped,
-        "results": results,
-        "note": "Workflow ini read-only dan tidak memanggil AI. Pemeriksaan opsional dilewati jika alat lokal tidak tersedia; tidak ada paket yang diunduh atau dipasang otomatis.",
-    }
 
 
 def search_source(query: str, file_glob: str = ""):
