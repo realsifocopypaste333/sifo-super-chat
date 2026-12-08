@@ -38,6 +38,15 @@ class PlanTests(TestCase):
         self.assertTrue(plan["requires_confirmation"])
         self.assertFalse(plan["ai_required"])
 
+    def test_language_neutral_spec_plan_has_all_four_languages(self):
+        from brain_app.deterministic_engine import make_spec_plan
+        from brain_app.deterministic_engine.specification import default_spec
+        for language in ("python", "c", "cpp", "rust"):
+            plan = make_spec_plan(default_spec("sample", language))
+            self.assertEqual(plan["language"], language)
+            self.assertEqual(plan["spec"]["schema_version"], 1)
+            self.assertTrue(any(item["path"].endswith("sifo-spec.json") for item in plan["operations"]))
+
 
 class ExecutionTests(TestCase):
     def test_requires_confirmation_and_active_session(self):
@@ -58,7 +67,7 @@ class ExecutionTests(TestCase):
             self.assertEqual(len(result["written"]), 5)
             self.assertTrue((Path(temp) / "demo/tests/test_main.py").exists())
             self.assertEqual(result["validation"]["status"], "passed")
-            self.assertEqual(record.call_count, 4)
+            self.assertEqual(record.call_count, 5)
 
     def test_never_overwrites_existing_files(self):
         with TemporaryDirectory() as temp:
