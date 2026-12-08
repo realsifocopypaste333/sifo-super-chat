@@ -277,6 +277,21 @@ cmd_start() {
   else
     info "$(m id "UI terbaru: http://127.0.0.1:$PORT_WEB" && m en "Latest UI: http://127.0.0.1:$PORT_WEB")"
   fi
+  # Start All must also establish the official native Hermes browser session.
+  # Opening http://127.0.0.1:8000 directly is not a sign-in link: the official
+  # CLI creates a short-lived one-time URL and opens the authenticated session.
+  # Do this only from a graphical user session; headless starts keep services up.
+  if companion_selected gateway || companion_selected webui; then
+    if [ -n "${DISPLAY:-}${WAYLAND_DISPLAY:-}" ]; then
+      if run_ecosystem native-webui-open; then
+        info "$(m id "Hermes Web UI resmi :8000 dibuka melalui sesi resmi satu-kali; jangan buka URL mentah." && m en "Official Hermes Web UI :8000 opened through its one-time session; do not open the raw URL.")"
+      else
+        gal "$(m id "Hermes Gateway tetap berjalan, tetapi sesi browser resmi gagal dibuat. Jalankan: sifo-ecosystem native-webui-open" && m en "Hermes Gateway remains running, but the official browser session could not be created. Run: sifo-ecosystem native-webui-open")"
+      fi
+    else
+      info "$(m id "Hermes Web UI :8000 aktif; untuk autentikasi browser jalankan sifo-ecosystem native-webui-open dari desktop." && m en "Hermes Web UI :8000 is active; run sifo-ecosystem native-webui-open from the desktop to establish browser authentication.")"
+    fi
+  fi
   info "$(m id "Shortcut matikan semuanya: super-sifo-chat-stop" && m en "Stop everything shortcut: super-sifo-chat-stop")"
   return "$result"
 }
@@ -515,17 +530,7 @@ cmd_open() {
     return 1
   fi
 
-  # Open native Hermes only when Gateway/WebUI was selected.
-  # Install All and Skip set "all"; manual profiles remain limited to selections.
-  if companion_selected gateway || companion_selected webui; then
-    if run_ecosystem native-webui-open; then
-      info "$(m id "Hermes Webapp bawaan dibuka melalui secure one-time sign-in." && m en "The built-in Hermes Webapp was opened through secure one-time sign-in.")"
-    else
-      gal "$(m id "Hermes Webapp gagal dibuka; SIFO Super Chat tetap berjalan." && m en "The built-in Hermes Webapp could not be opened; SIFO Super Chat remains running.")"
-    fi
-  else
-    info "$(m id "Hermes Webapp tidak dibuka karena tidak dipilih pada profil manual." && m en "The built-in Hermes Webapp was not opened because it was not selected in the manual profile.")"
-  fi
+  # Native Hermes browser session is established by cmd_start for Start All.
 }
 
 case "${1:-status}" in
