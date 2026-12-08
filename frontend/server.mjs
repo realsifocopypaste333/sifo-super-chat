@@ -8,6 +8,7 @@ import fs from "node:fs";
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(here, "..");
 const built = path.join(root, "brain_app", "static", "brain_app", "frontend");
+const djangoStatic = path.join(root, "brain_app", "static");
 const python = path.join(root, "venv", "bin", "gunicorn");
 const backendPort = Number(process.env.SIFO_DJANGO_PORT || 7780);
 const backendBindHost = process.env.SIFO_DJANGO_BIND_HOST || "0.0.0.0";
@@ -42,6 +43,9 @@ let shuttingDown = false;
 const app = express();
 app.disable("x-powered-by");
 app.use("/static/brain_app/frontend", express.static(built, { index: false, fallthrough: true, maxAge: 0, setHeaders: (res) => res.setHeader("Cache-Control", "no-cache") }));
+// Django legacy pages reference /static/... from the site root. Serve app static
+// assets here because Gunicorn runs with DEBUG=False and does not serve static files.
+app.use("/static", express.static(djangoStatic, { index: false, fallthrough: true, maxAge: 0, setHeaders: (res) => res.setHeader("Cache-Control", "no-cache") }));
 app.get("/", (_req, res) => res.sendFile(path.join(built, "index.html")));
 app.get("/healthz", (_req, res) => res.json({ ok: true, frontend: "node-react-playcanvas", backend: backend.exitCode === null }));
 const proxy = createProxyMiddleware({
