@@ -56,6 +56,7 @@ class ExecutionTests(TestCase):
                 result = engine.execute_plan(engine.make_plan("buat proyek python demo"), "s", True)
             self.assertEqual(len(result["written"]), 4)
             self.assertTrue((Path(temp) / "demo/tests/test_main.py").exists())
+            self.assertTrue(all(item["status"] == "passed" for item in result["validation"]))
             self.assertEqual(record.call_count, 4)
 
     def test_never_overwrites_existing_files(self):
