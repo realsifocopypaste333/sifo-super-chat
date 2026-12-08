@@ -53,12 +53,8 @@ if [[ -n "$TARGET_USER" && "$TARGET_USER" != root ]]; then
   [[ -n "$TARGET_UID" ]] && TARGET_RUNTIME="/run/user/$TARGET_UID"
 fi
 
-if [[ "$CORE_PROFILE" -eq 1 ]]; then
-  # SIFO-only no longer owns Hermes/OpenCode/WebUI/Bridge. Keep same-named
-  # services from unrelated installations out of this profile's Stop All.
-  SYSTEM_UNITS=(sifo-super-chat.service sifo-litellm.service litellm.service ollama.service)
-  USER_UNITS=(litellm.service sifo-backup.timer sifo-backup.service)
-fi
+# Stop All is independent of install profile: check every recognized SIFO
+# and companion unit to catch stale units left by partial/older installations.
 
 userctl() {
   [[ -n "$TARGET_USER" && -S "$TARGET_RUNTIME/bus" ]] || return 1
