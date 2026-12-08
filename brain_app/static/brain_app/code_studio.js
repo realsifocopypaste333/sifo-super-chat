@@ -386,11 +386,11 @@
   const runDiagnostics = async () => {
     if (!state.current) { toast("Open a source file first.", true); return; }
     if (state.dirty) { toast("Save the active file before running LSP diagnostics.", true); return; }
-    await startSession();
     const button = $("run-diagnostics"); button.disabled = true; button.textContent = "Checking…";
     state.bottom = "problems";
     document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "problems"));
     try {
+      await startSession();
       state.diagnostics = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(state.current.path) + "&session_id=" + encodeURIComponent(state.sessionId));
       renderBottom();
       const count = state.diagnostics.count ?? state.diagnostics.diagnostics?.length ?? 0;
