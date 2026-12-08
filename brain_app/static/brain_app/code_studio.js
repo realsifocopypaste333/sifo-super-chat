@@ -34,6 +34,7 @@
     if (state.sessionId) return state.sessionId;
     const goal = $("coding-goal").value.trim() || "Collaborative coding session for SIFO-Super-Chat";
     const result = await post("/api/code/session/start/", { goal });
+    if (!result.session_id) throw new Error("Server did not return a valid coding session ID.");
     setSession(result.session_id);
     log("Coding session started. Related coding history loaded from SIFO memory.");
     if (result.related_context?.results?.length) {
@@ -265,6 +266,7 @@
   const runTeam = async () => {
     const goal = $("coding-goal").value.trim();
     if (!goal) { toast("Describe the coding mission first.", true); return; }
+    if (state.openFiles.some(file => file.dirty)) { toast("Save or close unsaved editor tabs before asking AI to review disk source.", true); return; }
     if (state.selected.length < 2) { toast("Select at least two AI models.", true); return; }
     try {
       await startSession();
@@ -382,6 +384,7 @@
   };
   const runDiagnostics = async () => {
     if (!state.current) { toast("Open a source file first.", true); return; }
+    if (state.dirty) { toast("Save the active file before running LSP diagnostics.", true); return; }
     const button = $("run-diagnostics"); button.disabled = true; button.textContent = "Checking…";
     state.bottom = "problems";
     document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "problems"));
@@ -420,6 +423,95 @@
       content.append(p);
     }
   };
+  const showFind = () => {
+    if (!state.current) { toast("Open a file first.", true); return; }
+    $("editor-find").hidden = false; $("find-query").focus(); $("find-query").select();
+  };
+  const findNext = (reverse = false) => {
+    const query = $("find-query").value;
+    if (!query || !state.current) return;
+    const editor = $("code-editor"), source = editor.value;
+    let index;
+    if (reverse) {
+      const from = editor.selectionStart === editor.selectionEnd ? editor.selectionStart : editor.selectionStart;
+      index = source.lastIndexOf(query, Math.max(0, from - 1));
+      if (index < 0) index = source.lastIndexOf(query);
+    } else {
+      index = source.indexOf(query, editor.selectionEnd);
+      if (index < 0) index = source.indexOf(query);
+    }
+    if (index < 0) { toast("No match found."); return; }
+    editor.focus(); editor.setSelectionRange(index, index + query.length);
+    const before = source.slice(0, index);
+    const line = before.split("\n").length;
+    const lineHeight = parseFloat(getComputedStyle(editor).lineHeight) || 20;
+    editor.scrollTop = Math.max(0, (line - 3) * lineHeight);
+  };
+  const replaceCurrent = () => {
+    const editor = $("code-editor"), query = $("find-query").value;
+    if (!query) return;
+    if (editor.value.slice(editor.selectionStart, editor.selectionEnd) !== query) {
+      findNext(false);
+      if (editor.value.slice(editor.selectionStart, editor.selectionEnd) !== query) return;
+    }
+    const start = editor.selectionStart, end = editor.selectionEnd;
+    editor.setRangeText($("replace-query").value, start, end, "select");
+    updateLines(); renderHighlight(); setDirty(true);
+  };
+  const replaceAll = () => {
+    const query = $("find-query").value;
+    if (!query) return;
+    const source = $("code-editor").value;
+    const count = source.split(query).length - 1;
+    if (!count) { toast("No matches found."); return; }
+    if (!confirm("Replace " + count + " occurrence(s) in the current editor buffer?")) return;
+    $("code-editor").value = source.split(query).join($("replace-query").value);
+    updateLines(); renderHighlight(); setDirty(true);
+    toast("Replaced " + count + " occurrence(s).");
+  };
+  const goToLine = () => {
+    if (!state.current) return;
+    const value = prompt("Go to line number:", "1");
+    if (value === null) return;
+    const requested = Math.max(1, Math.min(Number.parseInt(value, 10) || 1, $("code-editor").value.split("\n").length));
+    const lines = $("code-editor").value.split("\n");
+    const offset = lines.slice(0, requested - 1).reduce((total, line) => total + line.length + 1, 0);
+    $("code-editor").focus(); $("code-editor").setSelectionRange(offset, offset);
+    const lineHeight = parseFloat(getComputedStyle($("code-editor")).lineHeight) || 20;
+    $("code-editor").scrollTop = Math.max(0, (requested - 3) * lineHeight);
+  };
+  const toggleWrap = () => {
+    const enabled = $("editor-surface").classList.toggle("wrap");
+    $("toggle-wrap").setAttribute("aria-pressed", String(enabled));
+  };
+  const editorKeydown = (event) => {
+    const editor = $("code-editor");
+    if (event.key === "Tab") {
+      event.preventDefault();
+      const start = editor.selectionStart, end = editor.selectionEnd, source = editor.value;
+      if (start === end) {
+        editor.setRangeText("    ", start, end, "end");
+      } else {
+        const lineStart = source.lastIndexOf("\n", start - 1) + 1;
+        const nextBreak = source.indexOf("\n", end);
+        const lineEnd = nextBreak < 0 ? source.length : nextBreak;
+        const block = source.slice(lineStart, lineEnd);
+        const changed = event.shiftKey
+          ? block.replace(/^ {1,4}/gm, "")
+          : block.replace(/^/gm, "    ");
+        editor.setRangeText(changed, lineStart, lineEnd, "select");
+      }
+      updateLines(); renderHighlight(); setDirty(true); return;
+    }
+    if (event.key === "Enter" && !event.shiftKey) {
+      const before = editor.value.slice(0, editor.selectionStart);
+      const line = before.slice(before.lastIndexOf("\n") + 1);
+      const indent = (line.match(/^\s*/) || [""])[0];
+      event.preventDefault();
+      editor.setRangeText("\n" + indent, editor.selectionStart, editor.selectionEnd, "end");
+      updateLines(); renderHighlight(); setDirty(true);
+    }
+  };
   const init = async () => {
     try {
       const stored = localStorage.getItem("sifo-code-session");
@@ -442,6 +534,15 @@
   $("code-editor").addEventListener("input", () => { updateLines(); renderHighlight(); setDirty(true); });
   $("code-editor").addEventListener("scroll", () => { $("line-numbers").scrollTop = $("code-editor").scrollTop; $("code-highlight").scrollTop = $("code-editor").scrollTop; $("code-highlight").scrollLeft = $("code-editor").scrollLeft; });
   $("save-file").addEventListener("click", saveFile);
+  $("find-in-file").addEventListener("click", showFind);
+  $("find-next").addEventListener("click", () => findNext(false));
+  $("find-query").addEventListener("keydown", event => { if (event.key === "Enter") findNext(event.shiftKey); });
+  $("replace-current").addEventListener("click", replaceCurrent);
+  $("replace-all").addEventListener("click", replaceAll);
+  $("close-find").addEventListener("click", () => { $("editor-find").hidden = true; $("code-editor").focus(); });
+  $("go-to-line").addEventListener("click", goToLine);
+  $("toggle-wrap").addEventListener("click", toggleWrap);
+  $("code-editor").addEventListener("keydown", editorKeydown);
   $("start-session").addEventListener("click", () => startSession().catch(e => toast(e.message, true)));
   $("finish-session").addEventListener("click", () => finishSession().catch(e => toast(e.message, true)));
   $("refresh-workspace").addEventListener("click", () => refreshWorkspace().catch(e => toast(e.message, true)));
@@ -472,6 +573,9 @@
   document.addEventListener("keydown", event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); saveFile(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") { event.preventDefault(); $("file-filter").focus(); }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") { event.preventDefault(); showFind(); }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") { event.preventDefault(); goToLine(); }
+    if (event.altKey && event.key.toLowerCase() === "z") { event.preventDefault(); toggleWrap(); }
   });
   window.addEventListener("pagehide", () => { if (state.pollTimer) clearTimeout(state.pollTimer); });
   init();
