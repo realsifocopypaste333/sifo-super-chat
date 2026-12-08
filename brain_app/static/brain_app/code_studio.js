@@ -528,6 +528,44 @@
     });
     $("run-task").disabled = !state.tasks.some(task => task.available);
   };
+  const runLocalWorkflow = async () => {
+    if (state.openFiles.some(file => file.dirty)) {
+      toast("Save or discard unsaved editor tabs before running the local workflow.", true);
+      return;
+    }
+    const button = $("run-local-workflow");
+    if (!button || button.disabled) return;
+    button.disabled = true;
+    button.textContent = "Running LOCAL…";
+    state.bottom = "output";
+    document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "output"));
+    try {
+      await startSession();
+      log("LOCAL-FIRST WORKFLOW started · AI calls: 0");
+      const result = await post("/api/code/local-workflow/run/", { session_id: state.sessionId });
+      (result.results || []).forEach(item => {
+        const line = item.label + ": " + item.status;
+        log(line, item.status === "passed" || item.status === "skipped" ? "info" : "error");
+        state.output.unshift({
+          message: item.label + "\\n" + (item.output || "No output."),
+          type: item.status === "passed" || item.status === "skipped" ? "info" : "error",
+          time: new Date().toLocaleTimeString()
+        });
+      });
+      state.output = state.output.slice(0, 80);
+      renderBottom();
+      const summary = "LOCAL workflow " + result.status.toUpperCase() + " · " + result.passed + " passed · " + result.skipped + " skipped · 0 AI calls";
+      toast(summary, result.status !== "passed");
+      log(summary, result.status === "passed" ? "info" : "error");
+      await refreshWorkspace();
+    } catch (error) {
+      log("Local workflow failed: " + error.message, "error");
+      toast(error.message, true);
+    } finally {
+      button.disabled = false;
+      button.textContent = "Run LOCAL workflow · 0 AI";
+    }
+  };
   const runTask = async () => {
     const task = $("task-select").value;
     if (!task) { toast("No project task is available.", true); return; }
@@ -835,8 +873,17 @@
       const debate = localStorage.getItem("sifo-code-debate");
       if (debate) { state.debateId = debate; $("run-team").disabled = true; $("stop-team").disabled = false; }
     } catch {}
-    try { await Promise.all([refreshWorkspace(), loadModels(), loadTasks(), loadLspStatus()]); }
-    catch (error) { toast(error.message, true); log(error.message, "error"); }
+    const startup = await Promise.allSettled([refreshWorkspace(), loadTasks(), loadLspStatus(), loadModels()]);
+    const startupLabels = ["workspace", "local tasks", "LSP status", "optional AI models"];
+    startup.forEach((item, index) => {
+      if (item.status === "rejected") {
+        log("Startup " + startupLabels[index] + " unavailable: " + item.reason.message, "error");
+        if (index === 3) {
+          $("agent-list").textContent = "AI helper unavailable. Local Code Studio tools remain available.";
+          $("agent-status").textContent = "AI OFFLINE";
+        }
+      }
+    });
     if (state.sessionId) {
       try {
         const session = await api("/api/code/session/status/?session_id=" + encodeURIComponent(state.sessionId));
@@ -885,6 +932,7 @@
   $("pause-team").addEventListener("click", pauseTeam);
   $("resume-team").addEventListener("click", resumeTeam);
   $("run-task").addEventListener("click", runTask);
+  $("run-local-workflow").addEventListener("click", runLocalWorkflow);
   $("show-diff").addEventListener("click", showGitDiff);
   $("save-decision").addEventListener("click", saveDecision);
   $("validate-patch").addEventListener("click", validatePatch);
