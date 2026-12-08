@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0 };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, lspExtensions: [], output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0 };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -208,6 +208,8 @@
       state.openFiles.push({ ...result, dirty: false });
       activateTab(result.path);
       log("Opened " + result.path);
+      if (hasLspForPath(result.path)) runDiagnostics();
+      else log("No local LSP for this file type; deterministic local checks remain available.");
     } catch (error) { toast(error.message, true); }
   };
   const saveFile = async () => {
@@ -224,6 +226,7 @@
       toast(result.orchestration_sync_pending ? "Saved; primary ledger sync is pending" : "Saved and recorded in Working SQLite");
       log("Saved " + result.path + " · snapshot recorded before and after edit.");
       await refreshWorkspace();
+      if (hasLspForPath(result.path)) runDiagnostics();
     } catch (error) { toast(error.message, true); log("Save failed: " + error.message, "error"); }
   };
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -633,9 +636,14 @@
     } catch (error) { toast(error.message, true); }
     finally { button.disabled = false; }
   };
+  const hasLspForPath = (path) => {
+    const extension = "." + String(path || "").split(".").pop().toLowerCase();
+    return state.lspExtensions.includes(extension);
+  };
   const loadLspStatus = async () => {
     try {
       const data = await api("/api/code/lsp/status/");
+      state.lspExtensions = Array.isArray(data.extensions_available) ? data.extensions_available : [];
       const count = data.servers_available?.length || 0;
       $("status-lsp").textContent = "LSP " + count;
       $("status-lsp").title = count ? data.servers_available.map(item => item.id).join(", ") : "No language server executable detected";
@@ -733,8 +741,8 @@
     state.bottom = "problems";
     document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "problems"));
     try {
-      await startSession();
-      const result = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(targetPath) + "&session_id=" + encodeURIComponent(state.sessionId));
+      const sessionQuery = state.sessionId ? "&session_id=" + encodeURIComponent(state.sessionId) : "";
+      const result = await api("/api/code/lsp/diagnostics/?path=" + encodeURIComponent(targetPath) + sessionQuery);
       state.diagnostics = { ...result, path: targetPath };
       if (state.current?.path === targetPath) window.sifoMonaco?.setDiagnostics(state.diagnostics.diagnostics || []);
       renderBottom();
