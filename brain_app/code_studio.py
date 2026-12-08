@@ -409,6 +409,11 @@ TASKS = {
         "command": [sys.executable, "manage.py", "test", "brain_app.test_code_studio", "--verbosity=2"],
         "timeout": 150,
     },
+    "django-tests": {
+        "label": "Full Django test suite",
+        "command": [sys.executable, "manage.py", "test", "brain_app", "--verbosity=1"],
+        "timeout": 180,
+    },
     "python-compile": {
         "label": "Compile Python source",
         "command": [sys.executable, "-m", "compileall", "-q", "brain_app"],
