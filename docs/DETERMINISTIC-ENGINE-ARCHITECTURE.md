@@ -31,3 +31,47 @@ Tree-sitter parses generated source before compiler validation. Playwright exerc
     sudo apt install build-essential clang clangd cmake rustc cargo nodejs npm
 
 Python dependencies install Jinja2, pytest and Ruff through requirements.txt. Rust checks remain offline so they do not fetch dependencies during validation.
+
+
+## Roadmap conformance audit
+
+The following items are deliberately **not marked complete** by the current
+implementation:
+
+- **Phase A — guided app creation:** the staged Q&A and editable JSON are
+  implemented. The generated CRUD screen is a static browser application that
+  stores records in localStorage. It is not yet served as a managed Code Studio
+  preview, and it does not use a server-side SQLite/PostgreSQL data layer.
+- **Phase B — neutral model and templates:** Python, C, C++ and Rust type maps,
+  templates and a shared renderer are present. Native language templates are
+  starter/typed-model code; the shared browser UI supplies CRUD independently
+  of the native language.
+- **Phase C — C diagnostics and repair:** compiler diagnostics are returned,
+  but C/C++ diagnostics are not yet normalized into a complete repair-rule
+  catalog and are not auto-repaired. They remain review-only.
+- **Phase D — C++ and Rust:** C++ compiler checks and Rust offline Cargo checks
+  are implemented. Safe automated repair is limited to the current Ruff and
+  Cargo-fix paths; it is not a general-purpose refactoring engine.
+- **Phase E — parser and browser tests:** explicit Indonesian/English command
+  patterns and the guided wizard are implemented, not arbitrary free-form
+  natural-language understanding. A Chromium Playwright E2E workflow now
+  exercises generated CRUD behavior; Tree-sitter remains optional.
+
+Cross-cutting architecture still requiring implementation:
+
+- A validated dependency graph, knowledge/skill registry, risk classification
+  and granular approval policy are not yet part of the deterministic plan.
+  Current plans are bounded file-write lists with explicit confirmation.
+- The process adapters use fixed argv, timeouts and bounded output, but they
+  are **not OS/container sandboxes**. Do not treat them as hostile-code
+  isolation.
+- The three SQLite stores and idempotent outboxes exist. Coding notes are
+  committed to their local Git vault and actual workspace snapshots are
+  recorded, but coding-note search is currently bounded lexical scanning, not
+  FTS5. Real coding sessions do not yet create isolated Git worktrees/branches
+  or record a complete patch/commit lifecycle.
+- Failed verification returns diagnostics and retains generated files for
+  inspection; a user-facing restore/rollback control for a completed generated
+  project is not yet implemented.
+
+These gaps are part of the remaining roadmap, not silently treated as done.
