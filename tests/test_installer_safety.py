@@ -114,6 +114,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('CORE_PROFILE_FILE="$RUN_HOME/.config/sifo/install-profile"', control_center)
         self.assertIn('Hermes, kedua WebUI, OpenCode, dan LAN Bridge bukan layanan dalam profil ini', control_center)
         self.assertIn('stop_all_services()', control_center)
+        self.assertIn('exec bash "$SIFO_PROJECT_DIR/sifo-ctl.sh" start', control_center)
+        self.assertIn('SIFO_PROJECT_DIR/sifo-ctl.sh" stop-all', control_center)
         self.assertIn('stop-all|--stop-all)', control_center)
 
     def test_native_hermes_webapp_forces_loopback_clears_public_url_and_restarts_gateway(self):
