@@ -189,6 +189,7 @@
     const file = state.openFiles.find(item => item.path === path);
     if (!file) return;
     state.current = file;
+    window.sifoMonaco?.setLanguage(file.language);
     $("code-editor").value = file.content;
     $("code-editor").disabled = false;
     $("editor-empty").hidden = true;
@@ -634,6 +635,7 @@
     }
   };
   const init = async () => {
+    try { await window.sifoMonacoReady; } catch (error) { log("Monaco could not initialize; using the built-in fallback editor: " + error.message, "error"); }
     try {
       const stored = localStorage.getItem("sifo-code-session");
       if (stored) setSession(stored);
