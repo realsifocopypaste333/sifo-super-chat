@@ -102,3 +102,20 @@ class CodeStudioToolsTests(SimpleTestCase):
         self.assertEqual(args[0][-1], "sample.py")
         self.assertFalse(kwargs["shell"])
         self.assertIn("diff --git", result["diff"])
+
+
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    @patch.object(code_studio, "record_file_change")
+    @patch.object(code_studio, "sync_outboxes")
+    def test_create_file_is_exclusive_and_records_created_snapshot(self, sync, record, session_status):
+        with patch.object(code_studio, "ROOT", Path(self.temp.name)), \
+             patch.object(code_studio.workspace_native, "_resolve_file", side_effect=self._resolve):
+            result = code_studio.create_file("new_module.py", "print('new')\n", "session-id")
+        self.assertEqual(result["path"], "sample.py")
+        self.assertEqual(self.path.read_text(), "print('new')\n")
+        record.assert_called_once_with("session-id", "new_module.py", operation="created", sync=False)
+        sync.assert_called_once()
+
+    def test_create_file_rejects_parent_traversal(self):
+        with self.assertRaises(code_studio.CodeStudioError):
+            code_studio.create_file("../outside.py", "", "session-id")
