@@ -4,9 +4,11 @@ Code Studio is a dedicated, VSCodium-inspired local coding workspace available f
 
 ## Included
 
-- Source Explorer and bounded file search over the SIFO repository.
-- Multiple open editor tabs, line numbers, offline lightweight syntax coloring, dirty-state tracking and Ctrl+S.
-- A Git status panel and Output/Problems panels.
+- Hierarchical, collapsible Source Explorer, create-file action, filename filtering, and bounded full-source text search with clickable results.
+- Multiple open editor tabs with close protection, line numbers, offline lightweight syntax coloring, dirty-state tracking, Ctrl+S, Tab/Shift+Tab indentation, Enter auto-indent, find/replace, go-to-line, and word-wrap controls.
+- Git status and active-file diff, plus Output/Problems panels.
+- A bounded project task runner for Django checks, Code Studio tests, Python compilation, frontend production build, and Git whitespace checks. Commands are fixed by SIFO, run without a shell, have per-task timeouts, bounded output capture, and terminate remaining child processes on timeout. Results are written to the active Working SQLite session as verification events.
+- A live LSP availability indicator and per-file diagnostics. Diagnostics are recorded as verification events when a coding session is active.
 - A Run LSP diagnostics action backed by the existing native LSP bridge. SIFO detects installed language-server executables; it does not install them automatically.
 - A selectable team of 2–8 configured AI models. The team runs sequentially through the existing AI Collaborator engine, so role assignment, OpenCode Skills, LSP tools, provider configuration, transcript storage and collaborator memory remain shared.
 - A coding session linked to the existing three-store Git/SQLite orchestrator. Starting a session retrieves related coding history; explicit file saves record pre-edit and post-edit snapshots in the Working store; finishing a session performs the existing bounded Git workspace capture.
@@ -22,6 +24,6 @@ Code Studio is a dedicated, VSCodium-inspired local coding workspace available f
 
 ## Scope
 
-This is a lightweight browser IDE inspired by VSCodium, not a full VSCodium distribution. It does not currently provide the VS Code extension marketplace, debugger, arbitrary integrated shell, or full Monaco/CodeMirror editing engine. The existing SIFO System Terminal remains a separate navigation module. The editor's syntax coloring is local and intentionally lightweight.
+This is a lightweight browser IDE inspired by VSCodium, not a full VSCodium distribution. It does not currently provide the VS Code extension marketplace, debugger, arbitrary integrated shell, or full Monaco/CodeMirror editing engine. The editor remains a lightweight native text editor with syntax-color overlay rather than a complete VS Code language client. The existing SIFO System Terminal remains a separate navigation module. The editor's syntax coloring is local and intentionally lightweight.
 
 Open **Code Studio** from the main SIFO navigation. Start a coding session before saving source changes.
