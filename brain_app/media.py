@@ -660,7 +660,7 @@ KARAOKE_SENTENCE_PAUSE_SECONDS = 0.5
 
 def _pecah_segment_dengan_offset(teks, maks_kata=None):
     """Split karaoke text at sentence/paragraph boundaries, preserving source offsets."""
-    tokens = list(re.finditer(r"\\S+", teks))
+    tokens = list(re.finditer(r"\S+", teks))
     if not tokens:
         return []
 
@@ -674,17 +674,17 @@ def _pecah_segment_dengan_offset(teks, maks_kata=None):
 
     for index, token in enumerate(tokens):
         value = token.group()
-        terminal = re.search(r"""[.!?…]+["'”’)\\]]*$""", value)
+        terminal = re.search(r"""[.!?…]+["'”’)\]]*$""", value)
         sentence_end = False
         if terminal:
             punctuation = terminal.group()
-            normalized = re.sub(r"""[.!?…]+["'”’)\\]]*$""", "", value).lower()
+            normalized = re.sub(r"""[.!?…]+["'”’)\]]*$""", "", value).lower()
             sentence_end = not (
                 punctuation == "." and normalized in abbreviations
             )
         paragraph_end = (
             index + 1 < len(tokens)
-            and "\\n" in teks[token.end():tokens[index + 1].start()]
+            and "\n" in teks[token.end():tokens[index + 1].start()]
         )
         if sentence_end or paragraph_end:
             chunk_start = tokens[start_index].start()
