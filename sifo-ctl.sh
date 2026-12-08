@@ -257,22 +257,22 @@ mulai_web() {
 
 cmd_start() {
   banner
-  info "$(m id "Memulai semua aplikasi dan server SIFO..." && m en "Starting all SIFO applications and servers...")"
-  # The ecosystem manager owns Ollama/LiteLLM/Hermes/Bridge/OpenCode startup.
-  # Do not start fallback LiteLLM processes here before checking existing units.
+  info "$(m id "Memulai seluruh ekosistem SIFO, Hermes, OpenCode, dan dependensinya..." && m en "Starting the complete SIFO, Hermes, OpenCode, and dependency ecosystem...")"
+  local result=0
+  # One entry point owns dependency ordering and all companion start actions.
   if ! run_ecosystem start; then
-    gal "$(m id "Sebagian aplikasi pendamping gagal dimulai; lihat pesan di atas." && m en "Some companion applications failed to start; inspect the messages above.")"
+    gal "$(m id "Sebagian service gagal start; periksa status dan journal masing-masing." && m en "Some services failed to start; inspect their status and journals.")"
+    result=1
   fi
-  mulai_web
-  echo
-  if frontend_node_ready; then
-    info "$(m id "UI terbaru: http://127.0.0.1:$PORT_WEB" && m en "Latest UI: http://127.0.0.1:$PORT_WEB")"
+  if ! frontend_node_ready; then
+    gal "$(m id "SIFO Web UI belum siap; periksa journal sifo-super-chat.service." && m en "SIFO Web UI is not ready; inspect the sifo-super-chat.service journal.")"
+    result=1
   else
-    gal "$(m id "UI belum siap; lihat log sifo-super-chat.service." && m en "The UI is not ready; inspect the sifo-super-chat.service journal.")"
+    info "$(m id "UI terbaru: http://127.0.0.1:$PORT_WEB" && m en "Latest UI: http://127.0.0.1:$PORT_WEB")"
   fi
   info "$(m id "Shortcut matikan semuanya: super-sifo-chat-stop" && m en "Stop everything shortcut: super-sifo-chat-stop")"
+  return "$result"
 }
-
 # ------------------------------------------------------------
 #  STOP — hanya yang diluncurkan SIFO / only SIFO-launched ones
 # ------------------------------------------------------------
@@ -466,16 +466,18 @@ baris_status() {
 }
 cmd_status() {
   banner
-  m id "Status layanan SIFO / SIFO service status:"
-  m en "SIFO service status:"
-  baris_status ollama "$PORT_OLLAMA"
-  baris_status litellm "$PORT_LITELLM"
-  baris_status web "$PORT_WEB"
+  m id "Status lengkap seluruh layanan SIFO dan komponen pendamping:"
+  m en "Complete status of all SIFO and companion services:"
+  if ! run_ecosystem status; then
+    gal "$(m id "Manager ekosistem tidak tersedia; menampilkan status layanan inti." && m en "Ecosystem manager unavailable; showing core service status.")"
+    baris_status ollama "$PORT_OLLAMA"
+    baris_status litellm "$PORT_LITELLM"
+    baris_status web "$PORT_WEB"
+  fi
   echo
   m id "Perintah / Commands: start | stop | stop-all | restart-all | restart | status | foreground | open"
   m en "Commands: start | stop | stop-all | restart-all | restart | status | foreground | open"
 }
-
 # ------------------------------------------------------------
 #  FOREGROUND — web tutup => semua mati / web closed => all stop
 # ------------------------------------------------------------
