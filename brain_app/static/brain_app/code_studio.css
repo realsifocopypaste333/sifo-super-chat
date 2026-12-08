@@ -448,7 +448,7 @@ kbd{border-color:#3b4c64;background:#1b293a;color:#d0dff0}
   scrollbar-gutter:stable both-edges;
   scrollbar-width:auto;
   scrollbar-color:#7187a5 #101722;
-  grid-template-columns:48px 230px minmax(560px,1fr) 300px;
+  grid-template-columns:44px 200px minmax(360px,1fr) 280px;
   grid-template-rows:minmax(700px,1fr);
   overscroll-behavior:contain;
 }
@@ -467,23 +467,24 @@ kbd{border-color:#3b4c64;background:#1b293a;color:#d0dff0}
 }
 .studio-body>.editor-column{
   display:flex;position:relative;grid-column:auto;grid-row:auto;
-  min-width:560px;min-height:0;overflow:hidden;filter:none!important
+  min-width:360px;min-height:0;overflow:hidden;filter:none!important
 }
 .studio-body>.ai-panel{
   display:flex;position:relative;grid-column:auto;grid-row:auto;
-  min-width:300px;min-height:0;max-height:none;
+  min-width:280px;min-height:0;max-height:none;
   overflow:hidden;border-top:0;border-left:1px solid var(--line)
 }
+@media(max-width:900px){
+  .studio-body{grid-template-columns:36px 180px minmax(320px,1fr) 250px}
+  .studio-body>.editor-column{min-width:320px}
+  .studio-body>.ai-panel{min-width:250px}
+}
 @media(max-width:620px){
-  .studio-body{grid-template-columns:32px minmax(0,1fr);grid-template-rows:minmax(700px,1fr) auto}
-  .studio-body>.explorer-panel{
-    display:none;position:absolute;z-index:25;left:32px;top:48px;bottom:22px;
-    width:min(82vw,310px);box-shadow:12px 0 32px #0009
-  }
-  .studio.mobile-explorer-open .explorer-panel{display:flex}
-  .studio.mobile-explorer-open .editor-column{filter:brightness(.72)}
-  .studio-body>.editor-column{grid-column:2;min-width:0;min-height:420px}
-  .studio-body>.ai-panel{grid-column:1/-1;min-width:0;min-height:220px}
+  /* Keep Activity, Explorer, Editor and AI visible; zoom/small viewports scroll horizontally. */
+  .studio-body{grid-template-columns:32px 160px minmax(300px,1fr) 240px;grid-template-rows:minmax(560px,1fr)}
+  .studio-body>.explorer-panel{display:flex;position:relative;left:auto;top:auto;bottom:auto;width:auto}
+  .studio-body>.editor-column{grid-column:auto;min-width:300px;min-height:0}
+  .studio-body>.ai-panel{grid-column:auto;min-width:240px;min-height:0;max-height:none}
 }
 
 
