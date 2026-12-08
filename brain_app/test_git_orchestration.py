@@ -96,3 +96,24 @@ class ThreeStoreOrchestratorTests(TestCase):
         self.assertEqual(result["results"][0]["id"], "note-1")
         session = orchestration.start_work(str(self.project), "SQLite outbox coding")
         self.assertEqual(session["related_context"]["results"][0]["id"], "note-1")
+
+
+    def test_deferred_file_change_sync_waits_for_explicit_batch(self):
+        session = orchestration.start_work(str(self.project), "Test deferred outbox sync")
+        source = self.project / "deferred.py"
+        source.write_text("value = 7\n", encoding="utf-8")
+        with orchestration._database(orchestration.MAIN_DB) as db:
+            before = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        change = orchestration.record_file_change(
+            session["session_id"], "deferred.py", "created", sync=False
+        )
+        with orchestration._database(orchestration.MAIN_DB) as db:
+            after_deferred = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        self.assertEqual(before, after_deferred)
+        status = orchestration.work_session_status(session["session_id"])
+        self.assertTrue(status["active"])
+        orchestration.sync_outboxes()
+        with orchestration._database(orchestration.MAIN_DB) as db:
+            after_sync = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        self.assertGreater(after_sync, after_deferred)
+        self.assertEqual(len(change["sha256"]), 64)
