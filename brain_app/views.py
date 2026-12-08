@@ -1310,6 +1310,7 @@ def code_studio_page(request):
 def api_code_deterministic(request):
     """Plan/execute deterministic commands or an explicitly supplied neutral JSON spec."""
     from .deterministic_engine import EngineError, SpecificationError, make_plan, make_spec_plan, execute_plan
+    from .deterministic_engine.wizard import start_wizard, answer_wizard
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
@@ -1318,6 +1319,12 @@ def api_code_deterministic(request):
         if action == "plan":
             plan = make_plan(data.get("command", ""))
             return JsonResponse({"status": "planned", "plan": plan, "ai_calls": 0})
+        if action == "wizard_start":
+            return JsonResponse(start_wizard())
+        if action == "wizard_answer":
+            return JsonResponse(answer_wizard(
+                data.get("step", ""), data.get("spec", {}), data.get("answer", "")
+            ))
         if action == "plan_spec":
             plan = make_spec_plan(data.get("spec"))
             return JsonResponse({"status": "planned", "plan": plan, "ai_calls": 0})
