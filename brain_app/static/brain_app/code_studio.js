@@ -618,7 +618,7 @@
   }));
   document.addEventListener("keydown", event => {
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); saveFile(); }
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") { event.preventDefault(); $("file-filter").focus(); }
+    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") { event.preventDefault(); document.querySelector('[data-panel="explorer"]').click(); $("file-filter").focus(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f") { event.preventDefault(); showFind(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "g") { event.preventDefault(); goToLine(); }
     if (event.altKey && event.key.toLowerCase() === "z") { event.preventDefault(); toggleWrap(); }
