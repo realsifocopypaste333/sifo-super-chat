@@ -339,8 +339,17 @@ def search_context(query: str, limit: int = 8) -> dict:
                 "id": row["event_id"], "event_type": row["event_type"],
                 "content": payload, "created_at": row["created_at"], "score": score,
             })
-    candidates.sort(key=lambda item: (item["score"], item.get("updated_at", item.get("created_at", ""))),
-                    reverse=True)
+    # Prefer durable coding notes over a session's own event when relevance
+    # scores tie; otherwise the just-created session can outrank the note that
+    # was meant to provide its context solely because its timestamp is newer.
+    candidates.sort(
+        key=lambda item: (
+            item["score"],
+            item.get("kind") == "coding_note",
+            item.get("updated_at", item.get("created_at", "")),
+        ),
+        reverse=True,
+    )
     return {"query": str(query or ""), "terms": terms,
             "results": candidates[:int(limit)]}
 

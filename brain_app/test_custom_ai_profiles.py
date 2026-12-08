@@ -1,5 +1,6 @@
 # -*- coding: utf-8 -*-
 """Tests for provider-aware Free/Paid model eligibility and saved API profiles."""
+import os
 import tempfile
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -35,12 +36,23 @@ class ModelPickerVisibilityTests(SimpleTestCase):
         )
         self.path_patch.start()
         self.addCleanup(self.path_patch.stop)
+        # Isolate tests from legacy Custom AI settings inherited from the host.
+        self.env_patch = patch.dict(os.environ, {
+            "SIFO_CUSTOM_API_KEY": "",
+            "SIFO_CUSTOM_API_BASE_URL": "",
+            "SIFO_CUSTOM_API_MODEL": "",
+            "SIFO_CUSTOM_API_LABEL": "",
+            "SIFO_CUSTOM_API_MODELS": "",
+        })
+        self.env_patch.start()
+        self.addCleanup(self.env_patch.stop)
         self.addCleanup(self.tempdir.cleanup)
 
     def test_unresolved_api_key_profile_stays_visible_with_disabled_models(self):
         model = "gemini-3.8-flash"
         catalog = [catalog_item(model, "free")]
-        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+        with patch.object(providers, "discover_profile_model_catalog", return_value=catalog), \
+             patch.object(providers, "_probe_gemini_model_access", return_value=True):
             created = providers.tambah_custom_profile(
                 "Gemini Project", "https://generativelanguage.googleapis.com/v1beta/openai",
                 "AIza-test-project-key", model, account_tier="auto",
@@ -50,10 +62,13 @@ class ModelPickerVisibilityTests(SimpleTestCase):
             listing = providers.daftar_provider()
 
         group = next(item for item in listing if item["id"] == "custom_profile_" + created["id"])
-        self.assertEqual(group["verification_status"], "tier_unresolved")
+        # Gemini keys cannot reveal project billing, but Auto safely enables
+        # only a model with documented Free Tier pricing.
+        self.assertEqual(group["verification_status"], "valid")
+        self.assertEqual(group["resolved_tier"], "free_unconfirmed")
         self.assertEqual(group["catalog_models"], [model])
-        self.assertEqual(group["models"], [])
-        self.assertFalse(group["can_select"])
+        self.assertEqual(group["models"], [model])
+        self.assertTrue(group["can_select"])
         self.assertNotIn("AIza-test-project-key", repr(group))
         self.assertNotIn("api_key", group)
 
@@ -776,8 +791,8 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             "paid",
         )
         tier, reason = providers._resolve_profile_account_tier("groq", "auto", "gsk-example")
-        self.assertEqual(tier, "unresolved")
-        self.assertIn("manual_confirmation_required", reason)
+        self.assertEqual(tier, "free_unconfirmed")
+        self.assertIn("free_plan_model_filter", reason)
 
     def test_auto_tier_never_marks_unknown_custom_models_as_free(self):
         catalog = [catalog_item("custom/unknown-model", "unknown")]

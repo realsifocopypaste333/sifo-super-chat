@@ -240,7 +240,8 @@ class CustomProfileChatTests(SimpleTestCase):
             "id": "profile123", "base_url": "https://custom.example/v1",
             "api_key": "profile-secret", "models": ["model-a"],
         }
-        with patch("brain_app.providers._read_custom_profiles", return_value={"profiles": [profile]}):
+        with patch("brain_app.providers._read_custom_profiles", return_value={"profiles": [profile]}), \
+             patch("brain_app.providers._profile_verification_is_recent", return_value=True):
             with patch("brain_app.providers._chat_openai_endpoint", return_value={"content": "profile response", "tool_calls": []}) as send:
                 result = providers.chat_llm(
                     [{"role": "user", "content": "test"}],
@@ -796,22 +797,21 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         self.assertEqual(base_url, "https://api.openai.com/v1")
 
     @patch("brain_app.providers.requests.post")
-    def test_requesty_key_probe_uses_free_model_and_rejects_invalid_key(self, mock_post):
-        response = Mock()
-        response.status_code = 200
-        response.json.return_value = {"choices": [{"message": {"content": "OK"}}]}
-        mock_post.return_value = response
+    def test_requesty_key_verification_is_read_only_and_uses_authenticated_catalog(self, mock_post):
+        catalog = [{"id": "model-free", "tier_class": "free"}]
         result = provider_engine.verify_requesty_api_key(
-            "sk-requesty-test", [{"id": "model-free", "tier_class": "free"}]
+            "rqsty-test-key", catalog, model="model-free"
         )
         self.assertEqual(result, "model-free")
-        self.assertEqual(mock_post.call_args.kwargs["json"]["max_tokens"], 1)
-        self.assertEqual(mock_post.call_args.kwargs["json"]["model"], "model-free")
+        # Authentication is established by GET /v1/models; do not send a
+        # billable test completion during model selection.
+        mock_post.assert_not_called()
 
-        response.status_code = 401
-        with self.assertRaisesRegex(RuntimeError, "menolak API key"):
+        with self.assertRaisesRegex(ValueError, "API key Requesty tidak valid"):
+            provider_engine.verify_requesty_api_key("", catalog, model="model-free")
+        with self.assertRaisesRegex(provider_engine.ModelUnavailable, "tidak ada pada katalog"):
             provider_engine.verify_requesty_api_key(
-                "sk-invalid-test", [{"id": "model-free", "tier_class": "free"}]
+                "rqsty-test-key", catalog, model="model-not-approved"
             )
 
 
@@ -851,9 +851,11 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
     @patch("brain_app.providers._persist_verified_custom_profile")
     @patch("brain_app.providers.discover_openrouter_models")
     @patch("brain_app.providers.detect_custom_provider")
+    @patch("brain_app.providers._detect_openrouter_funding_tier")
     def test_openrouter_auto_connect_never_defaults_to_paid_model(
-        self, mock_detect, mock_discover, mock_persist, mock_activate, mock_save
+        self, mock_detect_tier, mock_detect, mock_discover, mock_persist, mock_activate, mock_save
     ):
+        mock_detect_tier.return_value = ("free", "test Free key")
         mock_detect.return_value = (
             "openrouter", "OpenRouter", "https://openrouter.ai/api/v1"
         )
@@ -875,7 +877,7 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
     @patch("brain_app.providers.simpan_konfig")
     @patch("brain_app.providers.aktifkan_custom_profile")
     @patch("brain_app.providers._persist_verified_custom_profile")
-    @patch("brain_app.providers.discover_custom_provider_models")
+    @patch("brain_app.providers.discover_profile_model_catalog")
     @patch("brain_app.providers.detect_custom_provider")
     def test_gemini_auto_connect_prefers_documented_free_tier_model(
         self, mock_detect, mock_discover, mock_persist, mock_activate, mock_save
@@ -885,17 +887,20 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
             "https://generativelanguage.googleapis.com/v1beta/openai",
         )
         mock_discover.return_value = [
-            "gemini-4-carbon", "gemini-3.8-flash", "gemini-3.1-pro-preview"
+            {"id": "gemini-4-carbon", "tier_class": "paid"},
+            {"id": "gemini-3.8-flash", "tier_class": "free"},
+            {"id": "gemini-3.1-pro-preview", "tier_class": "paid"},
         ]
         mock_persist.return_value = {"id": "gemini-profile"}
 
-        result = provider_engine.auto_configure_custom_provider("AIza-test", "google")
+        with patch.object(provider_engine, "_probe_gemini_model_access", return_value=True):
+            result = provider_engine.auto_configure_custom_provider("AIza-test", "google")
 
         self.assertEqual(result["model"], "gemini-3.8-flash")
         mock_persist.assert_called_once()
 
     @patch("brain_app.providers._persist_verified_custom_profile")
-    @patch("brain_app.providers.discover_custom_provider_models")
+    @patch("brain_app.providers.discover_profile_model_catalog")
     @patch("brain_app.providers.detect_custom_provider")
     def test_gemini_auto_connect_does_not_guess_paid_only_model(
         self, mock_detect, mock_discover, mock_persist
@@ -904,9 +909,12 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
             "google", "Google AI Studio / Gemini",
             "https://generativelanguage.googleapis.com/v1beta/openai",
         )
-        mock_discover.return_value = ["gemini-4-carbon", "gemini-3.1-pro-preview"]
+        mock_discover.return_value = [
+            {"id": "gemini-4-carbon", "tier_class": "paid"},
+            {"id": "gemini-3.1-pro-preview", "tier_class": "paid"},
+        ]
 
-        with self.assertRaisesRegex(RuntimeError, "will not guess a paid model"):
+        with self.assertRaisesRegex(RuntimeError, "tidak memuat model dengan harga Free Tier resmi"):
             provider_engine.auto_configure_custom_provider("AIza-test", "google")
 
         mock_persist.assert_not_called()

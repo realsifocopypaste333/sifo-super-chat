@@ -83,9 +83,11 @@ class NativeLspBridgeTests(SimpleTestCase):
         self.root_patch = patch.object(lsp_native, "_project_root", return_value=self.root)
         self.root_patch.start()
         self.addCleanup(self.root_patch.stop)
+        self.fake_server = self.root / "fake_lsp_server.py"
+        self.fake_server.write_text(_FAKE_LANGUAGE_SERVER, encoding="utf-8")
         config = {
             "test-python": {
-                "command": [sys.executable, "-u", "-c", _FAKE_LANGUAGE_SERVER],
+                "command": [sys.executable, "-u", str(self.fake_server)],
                 "extensions": [".py"],
                 "language_id": "python",
             }

@@ -991,11 +991,17 @@ def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
     if provider_id == "requesty":
         if resolved_tier == "free":
             return [item for item in catalog if item.get("tier_class") == "free"]
-        if resolved_tier in {"all", "paid"}:
-            # Requesty's authenticated /v1/models endpoint is already filtered
-            # by organization approvals and this API key's access list.
-            # Unknown pricing remains explicitly labeled, never called Free.
+        if resolved_tier == "all":
+            # The authenticated catalogue may show unknown-priced models, but
+            # they remain visibly unclassified and are never selected by Auto.
             return list(catalog)
+        if resolved_tier == "paid":
+            # Paid selection still requires explicit pricing evidence. An
+            # approved model with unknown pricing must not be presented as Paid.
+            return [
+                item for item in catalog
+                if item.get("tier_class") in {"free", "paid"}
+            ]
         return []
     if resolved_tier == "free":
         return [item for item in catalog if item.get("tier_class") == "free"]
@@ -1506,10 +1512,12 @@ def _persist_verified_custom_profile(
     if not model or len(model) > 200 or any(ch.isspace() for ch in model):
         raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 200 karakter).")
     base_url = _valid_custom_base_url(base_url)
-    clean_models = sorted({
+    # Preserve provider catalogue order (usually Free before Paid); sorting
+    # alphabetically can place a paid model above a verified Free model.
+    clean_models = list(dict.fromkeys(
         item.strip() for item in (models or [])
         if isinstance(item, str) and item.strip() and len(item.strip()) <= 200
-    })
+    ))
     if model not in clean_models and resolved_tier != "unresolved":
         raise ValueError("Model tidak cocok dengan katalog dan Account tier profil ini.")
     detected_id, detected_label = _custom_provider_identity(base_url)
@@ -2193,6 +2201,11 @@ def daftar_provider():
             continue
 
         status = str(profile.get("verification_status") or "unchecked")
+        # Legacy profiles marked "valid" before tier-aware verification do not
+        # contain an allowed catalogue. Keep them in Profile Manager, but hide
+        # them from the model picker until the owner re-verifies the key.
+        if status == "valid" and not profile.get("model_catalog"):
+            continue
         resolved_tier = str(profile.get("resolved_tier") or "unresolved")
         key_available = bool(profile.get("key_ada"))
         allowed_catalog = profile.get("model_catalog") or []
