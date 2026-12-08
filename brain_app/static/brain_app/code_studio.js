@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "" };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "", autoPipelineRunning: false, autoRepairCycle: 0 };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -308,6 +308,119 @@
     $("agent-status").textContent = String(data.status || "ready").toUpperCase();
     if (data.error) log("AI Collaborator: " + data.error, "error");
   };
+  const extractAgentDiffs = (transcript) => {
+    const diffs = [];
+    const fence = String.fromCharCode(96).repeat(3);
+    (Array.isArray(transcript) ? transcript : []).forEach(item => {
+      const source = String(item.teks || item.content || "");
+      const pattern = new RegExp(fence + "[^\\n]*\\n([\\s\\S]*?)" + fence, "g");
+      let match;
+      while ((match = pattern.exec(source)) !== null) {
+        const candidate = match[1].trim();
+        if ((candidate.match(/^diff --git /gm) || []).length === 1 && candidate.includes("\n@@")) diffs.push(candidate);
+      }
+      if (!diffs.length && source.includes("diff --git")) {
+        const start = source.indexOf("diff --git");
+        const candidate = source.slice(start).split(fence)[0].trim();
+        if ((candidate.match(/^diff --git /gm) || []).length === 1 && candidate.includes("\n@@")) diffs.push(candidate);
+      }
+    });
+    const seen = new Set();
+    return diffs.filter(diff => { const key = diff.slice(0, 300) + diff.length; if (seen.has(key)) return false; seen.add(key); return true; });
+  };
+  const runAutoVerification = async () => {
+    const results = [];
+    for (const task of ["django-check", "python-compile", "django-tests"]) {
+      try {
+        const result = await post("/api/code/tasks/run/", { task, session_id: state.sessionId });
+        results.push(result);
+        const message = result.label + ": " + result.status + (result.returncode === null ? "" : " (exit " + result.returncode + ")");
+        log(message, result.status === "passed" ? "info" : "error");
+        state.output.unshift({ message, type: result.status === "passed" ? "info" : "error", time: new Date().toLocaleTimeString() });
+        state.output = state.output.slice(0, 80);
+        if (result.status !== "passed") break;
+      } catch (error) {
+        results.push({ label: task, status: "failed", output: error.message, returncode: 1 });
+        log(task + ": " + error.message, "error");
+        break;
+      }
+    }
+    state.bottom = "output";
+    document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "output"));
+    renderBottom();
+    return results;
+  };
+  const startRepairDebate = async (prompt) => {
+    const result = await post("/api/debat/mulai/", { topik: prompt, peserta: state.selected, ronde: $("coding-rounds").value });
+    state.debateId = result.id;
+    try { localStorage.setItem("sifo-code-debate", state.debateId); } catch {}
+    $("run-team").disabled = true; $("pause-team").disabled = false;
+    $("resume-team").disabled = true; $("stop-team").disabled = false;
+    $("agent-status").textContent = "REPAIRING";
+    $("agent-feed").innerHTML = '<div class="feed-empty">AI team is analyzing verification failures and preparing corrective patches…</div>';
+    pollDebate();
+  };
+  const finishAutonomousCycle = async (data) => {
+    if (!$("auto-code-enabled")?.checked || state.autoPipelineRunning) return;
+    state.autoPipelineRunning = true;
+    try {
+      const diffs = extractAgentDiffs(data.transkrip || state.chatTranscript);
+      if (!diffs.length) {
+        log("Autonomous coding stopped: the AI team did not return a valid single-file unified diff.", "error");
+        toast("AI team returned no applicable patch. Review the feed.", true);
+        return;
+      }
+      if (diffs.length > 12) log("Patch batch limited to the first 12 single-file diffs.", "info");
+      await startSession();
+      let applied = 0;
+      for (const patch of diffs.slice(0, 12)) {
+        try {
+          const valid = await post("/api/code/patch/validate/", { patch });
+          const result = await post("/api/code/patch/apply/", { patch, session_id: state.sessionId });
+          applied += 1;
+          log("Autonomous patch applied: " + result.path + " (" + valid.operation + ").");
+        } catch (error) {
+          log("Patch rejected; no change made for this diff: " + error.message, "error");
+        }
+      }
+      if (!applied) {
+        toast("No AI patch passed validation. Nothing was applied.", true);
+        return;
+      }
+      await refreshWorkspace();
+      const checks = await runAutoVerification();
+      const failed = checks.find(item => item.status !== "passed");
+      if (!failed) {
+        state.autoRepairCycle = 0;
+        $("agent-status").textContent = "VERIFIED";
+        toast("Autonomous coding complete · " + applied + " patch(es) applied and checks passed");
+        log("Autonomous coding cycle completed successfully.");
+        return;
+      }
+      if (state.autoRepairCycle >= 2) {
+        $("agent-status").textContent = "NEEDS REVIEW";
+        toast("Checks still fail after 2 repair cycles. Review OUTPUT and agent feed.", true);
+        return;
+      }
+      state.autoRepairCycle += 1;
+      const failureReport = checks.map(item => "TASK: " + item.label + "\nSTATUS: " + item.status + "\nOUTPUT:\n" + String(item.output || "").slice(-12000)).join("\n\n");
+      const repairPrompt = [
+        "AUTONOMOUS CODING REPAIR CYCLE " + state.autoRepairCycle + " OF 2.",
+        "The previous AI patches have been applied to the local workspace. Verification failed.",
+        "Inspect current workspace files and relevant tests. Diagnose the actual failures, make the smallest correct fixes, and return each changed file as its own fenced single-file unified diff. Never combine multiple diff --git headers in one code block. Do not delete files, change file modes, or use binary patches.",
+        "Verification output:\n" + failureReport,
+        "Return actionable code diffs only for changes you can justify. Explain any remaining blocker."
+      ].join("\n\n");
+      state.autoPipelineRunning = false;
+      await startRepairDebate(repairPrompt);
+      return;
+    } catch (error) {
+      log("Autonomous coding pipeline failed: " + error.message, "error");
+      toast("Autonomous coding stopped: " + error.message, true);
+    } finally {
+      state.autoPipelineRunning = false;
+    }
+  };
   const pollDebate = async () => {
     if (!state.debateId) return;
     try {
@@ -320,6 +433,7 @@
         $("run-team").disabled = false; $("pause-team").disabled = true; $("resume-team").disabled = true; $("stop-team").disabled = true;
         toast("AI collaboration " + data.status);
         log("AI collaboration ended: " + data.status);
+        if (["selesai", "completed", "done"].includes(data.status)) await finishAutonomousCycle(data);
       } else {
         $("pause-team").disabled = data.status !== "jalan"; $("resume-team").disabled = data.status !== "jeda";
         $("stop-team").disabled = data.status === "menghentikan";
@@ -346,8 +460,9 @@
         "Active file: " + (state.current?.path || "not selected"),
         "User mission: " + goal,
         "Work sequentially as independent specialists. Inspect current source using the shared workspace tools and OpenCode Skills. Use LSP status/diagnostics and relevant tests where available.",
-        "Operate as a coordinated vibecoding team: understand the requested outcome from repository context, inspect relevant files, agree on an implementation plan, and delegate independent specialist reviews. Cross-check findings, identify dependencies and regression risks, use LSP and relevant tests, and produce actionable implementation patches with verification steps.",
-        "Do not claim to have edited files. Workspace inspection tools are read-only. When proposing concrete edits, prefer one complete single-file unified diff (diff --git / --- / +++) that can be reviewed in Code Studio; never combine multiple files into one patch. Explain risks and verification steps. The user must validate and explicitly approve each patch before application.",
+        "Operate as a coordinated autonomous vibecoding team: understand the requested outcome from repository context, inspect relevant files, agree on an implementation plan, delegate independent specialist reviews, cross-check findings, and implement the requested result rather than stopping at advice.",
+        "The workspace exposes safe patch application and an allow-listed verification runner. Return actual implementation changes as separate fenced single-file unified diffs, one diff --git header per fenced block. Include every required source, test, template, style and documentation change. Do not output a multi-file diff in one block. Code Studio validates each patch, applies only safe text patches, runs Django checks, Python compilation and the Django test suite, then feeds failures back for up to two repair cycles.",
+        "Never claim a change was applied until the workspace confirms it. Do not propose deletion, binary changes, chmod/mode changes, secrets, database edits, dependency installation, arbitrary shell commands, or changes outside the project source workspace. Prefer minimal complete implementations and tests. Use OpenCode Skills, coding memory and LSP where available, but verify all assumptions against current files.",
         "Use relevant SIFO coding memory as reference, but verify it against current files."
       ].join("\n\n");
       const result = await post("/api/debat/mulai/", { topik: prompt, peserta: state.selected, ronde: $("coding-rounds").value });
