@@ -36,6 +36,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
     @patch.object(providers.requests, "get")
     def test_gemini_filters_for_generate_content_models(self, get, _key):
         response = Mock()
+        response.status_code = 200
         response.json.return_value = {"models": [
             {"name": "models/gemini-live", "supportedGenerationMethods": ["generateContent"]},
             {"name": "models/embedding-only", "supportedGenerationMethods": ["embedContent"]},
@@ -59,7 +60,8 @@ class FastModelMenuTests(SimpleTestCase):
             "model": "qwen-local", "key_ada": True,
         }):
             items = providers.daftar_provider()
-        self.assertEqual([item["id"] for item in items], ["ollama", "litellm", "custom_openai"])
+        self.assertEqual([item["id"] for item in items[:2]], ["ollama", "litellm"])
+        self.assertTrue(items[2]["id"].startswith("custom_profile_"))
         self.assertEqual(items[0]["models"], ["llama3:latest"])
         self.assertIn("lfm3-nothink", items[1]["models"])
         self.assertEqual(items[2]["models"], ["qwen-local"])
