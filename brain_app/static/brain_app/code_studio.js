@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [], tasks: [] };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [], tasks: [], collapsedFolders: new Set() };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -62,20 +62,42 @@
     const files = state.files.filter(path => !q || path.toLowerCase().includes(q));
     const tree = $("file-tree"); tree.replaceChildren();
     if (!files.length) { tree.innerHTML = '<div class="muted tree-empty">No matching source files.</div>'; return; }
-    let lastFolder = "";
+    const root = { folders: new Map(), files: [] };
     files.forEach(path => {
-      const parts = path.split("/"); const folder = parts.slice(0, -1).join("/");
-      if (folder !== lastFolder) {
-        const folderNode = document.createElement("div"); folderNode.className = "folder-row";
-        folderNode.textContent = (folder ? "▸ " + folder : "▾ ROOT"); tree.append(folderNode); lastFolder = folder;
-      }
-      const row = document.createElement("button"); row.type = "button";
-      row.className = "file-row" + (state.current?.path === path ? " selected" : "");
-      row.title = path;
-      const icon = document.createElement("span"); icon.className = "file-icon"; icon.textContent = fileIcon(path);
-      const name = document.createElement("span"); name.className = "file-name"; name.textContent = parts.at(-1);
-      row.append(icon, name); row.addEventListener("click", () => openFile(path)); tree.append(row);
+      const parts = path.split("/");
+      let node = root;
+      parts.slice(0, -1).forEach(part => {
+        if (!node.folders.has(part)) node.folders.set(part, { folders: new Map(), files: [] });
+        node = node.folders.get(part);
+      });
+      node.files.push(path);
     });
+    const renderNode = (node, depth, prefix) => {
+      [...node.folders.keys()].sort((a, b) => a.localeCompare(b)).forEach(name => {
+        const folderPath = prefix ? prefix + "/" + name : name;
+        const collapsed = state.collapsedFolders.has(folderPath);
+        const row = document.createElement("button"); row.type = "button";
+        row.className = "folder-row"; row.style.paddingLeft = (6 + depth * 13) + "px";
+        row.textContent = (collapsed ? "▸ " : "▾ ") + name;
+        row.addEventListener("click", () => {
+          if (state.collapsedFolders.has(folderPath)) state.collapsedFolders.delete(folderPath);
+          else state.collapsedFolders.add(folderPath);
+          renderFiles();
+        });
+        tree.append(row);
+        if (!collapsed) renderNode(node.folders.get(name), depth + 1, folderPath);
+      });
+      node.files.forEach(path => {
+        const row = document.createElement("button"); row.type = "button";
+        row.className = "file-row" + (state.current?.path === path ? " selected" : "");
+        row.style.paddingLeft = (7 + depth * 13) + "px";
+        row.title = path;
+        const icon = document.createElement("span"); icon.className = "file-icon"; icon.textContent = fileIcon(path);
+        const name = document.createElement("span"); name.className = "file-name"; name.textContent = path.split("/").at(-1);
+        row.append(icon, name); row.addEventListener("click", () => openFile(path)); tree.append(row);
+      });
+    };
+    renderNode(root, 0, "");
   };
   const refreshWorkspace = async () => {
     const result = await api("/api/code/workspace/");
