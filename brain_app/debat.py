@@ -504,12 +504,29 @@ def _chat_agent_with_skills(messages, participant, explicit_skill_ids=None, auto
     shared_tool_names = {item["function"]["name"] for item in SHARED_AGENT_TOOLS}
 
     for round_index in range(min(agent_skills.MAX_SKILL_TOOL_ROUNDS, 2)):
-        last_response = chat_llm(
-            agent_messages,
-            tools=SHARED_AGENT_TOOLS,
-            otak=_pesan_otak(participant),
-            max_tokens=COLLABORATOR_MAX_OUTPUT_TOKENS,
-        ) or {}
+        try:
+            last_response = chat_llm(
+                agent_messages,
+                tools=SHARED_AGENT_TOOLS,
+                otak=_pesan_otak(participant),
+                max_tokens=COLLABORATOR_MAX_OUTPUT_TOKENS,
+            ) or {}
+        except Exception as exc:
+            response = getattr(exc, "response", None)
+            if getattr(response, "status_code", None) != 429 or round_index > 0:
+                raise
+            headers = getattr(response, "headers", {}) or {}
+            try:
+                retry_after = float(headers.get("Retry-After", 15))
+            except (TypeError, ValueError):
+                retry_after = 15
+            time.sleep(max(1, min(retry_after, 60)))
+            last_response = chat_llm(
+                agent_messages,
+                tools=SHARED_AGENT_TOOLS,
+                otak=_pesan_otak(participant),
+                max_tokens=COLLABORATOR_MAX_OUTPUT_TOKENS,
+            ) or {}
         tool_calls = last_response.get("tool_calls") or []
         if not tool_calls:
             return last_response, skills_used
