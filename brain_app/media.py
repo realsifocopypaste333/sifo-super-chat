@@ -667,7 +667,8 @@ def _pecah_segment_dengan_offset(teks, maks_kata=None):
     abbreviations = {
         "dr", "drs", "prof", "mr", "mrs", "ms", "st", "sr", "jr",
         "no", "hlm", "vol", "fig", "vs", "e.g", "i.e", "u.s",
-        "a.m", "p.m", "s.t", "y.l",
+        "a.m", "p.m", "s.t", "y.l", "jl", "jln", "kec", "kab",
+        "prov", "yth", "sdr", "bpk", "a.n", "u.p",
     }
     chunks = []
     start_index = 0
