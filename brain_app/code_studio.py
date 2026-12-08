@@ -254,7 +254,7 @@ def _patch_target(patch_text: str):
     if "\x00" in patch_text:
         raise CodeStudioError("Patch berisi byte NUL yang tidak diizinkan.")
     if any(line.startswith(("rename from ", "rename to ", "copy from ", "copy to ",
-                            "old mode ", "new mode ", "deleted file mode ",
+                            "old mode ", "new mode ", "new file mode ", "deleted file mode ",
                             "GIT binary patch", "Binary files ")) for line in patch_text.splitlines()):
         raise CodeStudioError("Patch hanya boleh mengubah konten teks satu file; rename, binary, dan perubahan mode ditolak.")
     diff_headers = re.findall(r"^diff --git a/(.+) b/(.+)$", patch_text, re.MULTILINE)
