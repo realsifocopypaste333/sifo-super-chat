@@ -780,6 +780,39 @@ def _sintesis_espeak_ng(executable, voice_name, teks):
     return audio
 
 
+def _fade_pcm_edges(raw_frames, params, fade_in=False, fade_out=False, fade_ms=8):
+    """Apply short PCM edge fades to avoid clicks around sentence silence."""
+    channels, sample_width, sample_rate, _compression = params
+    if sample_width not in {1, 2, 3, 4} or not raw_frames:
+        return raw_frames
+    frame_width = channels * sample_width
+    frame_count = len(raw_frames) // frame_width
+    fade_frames = min(frame_count, max(1, int(sample_rate * fade_ms / 1000)))
+    if not fade_frames or not (fade_in or fade_out):
+        return raw_frames
+    data = bytearray(raw_frames)
+    for frame_index in range(frame_count):
+        if fade_in and frame_index < fade_frames:
+            factor = (frame_index + 1) / fade_frames
+        elif fade_out and frame_index >= frame_count - fade_frames:
+            factor = (frame_count - frame_index - 1) / fade_frames
+        else:
+            continue
+        base = frame_index * frame_width
+        for channel in range(channels):
+            offset = base + channel * sample_width
+            sample_bytes = data[offset:offset + sample_width]
+            if sample_width == 1:
+                sample = int.from_bytes(sample_bytes, "little", signed=False) - 128
+                adjusted = max(-128, min(127, round(sample * factor))) + 128
+                data[offset:offset + sample_width] = int(adjusted).to_bytes(1, "little")
+            else:
+                sample = int.from_bytes(sample_bytes, "little", signed=True)
+                adjusted = round(sample * factor)
+                data[offset:offset + sample_width] = int(adjusted).to_bytes(sample_width, "little", signed=True)
+    return bytes(data)
+
+
 def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
     """Create offline karaoke audio plus source offsets using the selected TTS engine."""
     if not isinstance(teks, str) or not teks.strip():
@@ -835,6 +868,11 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
 
         if not raw_frames or duration <= 0:
             raise RuntimeError(f"Engine {engine} menghasilkan segmen audio kosong.")
+        raw_frames = _fade_pcm_edges(
+            raw_frames, params,
+            fade_in=segment_index > 0,
+            fade_out=segment_index < len(segments) - 1,
+        )
         frames.append(raw_frames)
         timeline.append({
             "teks": segment,
