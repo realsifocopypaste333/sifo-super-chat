@@ -14,10 +14,11 @@ int main(int argc, char **argv) {
         puts("Usage: app <command>");
         return 0;
     }
-{% for command in spec.cli_commands %}    if (strcmp(argv[1], "{{ command.name }}") == 0) {
+{% if spec.cli_commands %}{% for command in spec.cli_commands %}    if (strcmp(argv[1], "{{ command.name }}") == 0) {
         puts("{{ command.description }}");
         return 0;
     }
 {% endfor %}    fprintf(stderr, "Unknown command: %s\n", argv[1]);
-    return 2;
+{% else %}    fprintf(stderr, "No CLI commands are configured.\n");
+{% endif %}    return 2;
 }
