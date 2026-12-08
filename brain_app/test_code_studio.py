@@ -72,6 +72,22 @@ class CodeStudioToolsTests(SimpleTestCase):
         self.assertEqual(identifiers, set(code_studio.TASKS))
         self.assertTrue(all(item["timeout"] <= 180 for item in catalog))
 
+    @patch.object(code_studio, "work_session_status", return_value={"active": True})
+    @patch.object(code_studio, "run_safe_autofix", return_value={
+        "status": "passed", "returncode": 0, "ai_calls": 0,
+        "files_changed": 1, "output": "AI calls: 0",
+    })
+    @patch.object(code_studio, "_record_verification")
+    @patch.object(code_studio.subprocess, "Popen")
+    def test_local_safe_autofix_is_builtin_and_never_spawns_ai_or_shell(self, popen, record, repair, session_status):
+        result = code_studio.run_task("local-safe-autofix", "session-id")
+        self.assertEqual(result["status"], "passed")
+        self.assertEqual(result["ai_calls"], 0)
+        self.assertEqual(result["files_changed"], 1)
+        repair.assert_called_once_with("session-id")
+        popen.assert_not_called()
+        record.assert_called_once()
+
     def test_task_runner_rejects_arbitrary_commands(self):
         with self.assertRaises(code_studio.CodeStudioError):
             code_studio.run_task("python -c 'import os; os.remove(\"important\")'")
