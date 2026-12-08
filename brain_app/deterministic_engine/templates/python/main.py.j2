@@ -1,6 +1,5 @@
 import argparse
 {% if spec.entities %}from dataclasses import dataclass{% endif %}
-
 {% for entity in spec.entities %}
 @dataclass(kw_only=True)
 class {{ entity.name }}:
