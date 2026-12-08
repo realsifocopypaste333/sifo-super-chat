@@ -1,8 +1,13 @@
 """Optional real-browser regression tests for generated CRUD applications."""
 import importlib.util
+import os
 import tempfile
 import unittest
 from pathlib import Path
+
+os.environ.setdefault("DJANGO_SETTINGS_MODULE", "core_project.settings")
+import django
+django.setup()
 
 from brain_app.deterministic_engine.rendering import render_specification
 
