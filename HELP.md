@@ -193,14 +193,14 @@ bash sifo-desktop.sh --remove
 bash sifo-ctl.sh start
 bash sifo-ctl.sh stop
 bash sifo-ctl.sh stop-all
-bash sifo-ctl.sh restart
+bash sifo-ctl.sh restart-all
 bash sifo-ctl.sh status
 bash sifo-ctl.sh foreground
 bash sifo-ctl.sh open
 ```
 
 - `stop` stops SIFO-launched processes and does not stop a system-managed Ollama service.
-- `stop-all` stops the fixed allowlist of SIFO, Ollama, LiteLLM, Hermes Gateway/WebUI and LAN Bridge system units, plus user LiteLLM/Hermes and legacy SIFO backup units when the target user's systemd bus is reachable. The manager also stops the SIFO-tracked OpenCode Web process. In the SIFO-only profile it deliberately excludes unrelated Hermes/OpenCode integrations. It does not uninstall external software or delete models/configuration.
+- `restart-all` runs the complete `stop-all` and verification flow first. If shutdown is incomplete, restart is aborted. It then starts Ollama, LiteLLM and the SIFO React + PlayCanvas UI, and checks the UI health endpoint. Optional Hermes/WebUI/Bridge/OpenCode services remain manual by installer policy; the isolated `sifo-next.service` rebuild is managed separately. No external software, models or configuration are removed.
 - **OpenCode Web:** SIFO starts the installed CLI on `0.0.0.0:49374` and stores server output in `~/.local/state/sifo/opencode-web.log` with permission `0600`. Authentication details depend on the installed OpenCode version; inspect the log and verify authentication before allowing LAN access. Use a firewall/VPN and never expose the port directly to the public internet.
 - During installation, after language selection, choose one of five profiles before the installer changes services or system configuration:
   1. **Install ulang semua:** update/reinstall SIFO and all supported companion integrations, including Hermes Agent/Gateway, native and modified Hermes WebUI, OpenCode and LAN Bridge; user data is retained.
@@ -447,7 +447,7 @@ Menu desktop Linux menyediakan super-sifo-chat untuk membuka dashboard dan super
 
 Setelah memilih bahasa, installer menampilkan lima profil: (1) Install ulang semua komponen SIFO dan pendamping; (2) hanya SIFO Super Chat, dengan integrasi Hermes/OpenCode yang dikenali dibersihkan secara terbatas; (3) instalasi manual satu per satu sesuai persetujuan; (4) pertahankan komponen existing dan pasang yang belum ada sambil memperbarui SIFO; atau (5) batal tanpa perubahan sistem. Profil SIFO-only mempertahankan data `~/.hermes`, data OpenCode, dan binary global/package-managed yang tidak terbukti dikelola SIFO. Profil Batal keluar sebelum service dihentikan.
 
-Perintah `stop-all` memeriksa daftar unit systemd yang diizinkan pada system scope dan user scope. Jalankan dari sesi desktop pengguna agar user manager dapat diperiksa. Jika user systemd bus tidak tersedia, perintah melaporkan pemeriksaan tidak lengkap, bukan mengklaim semua unit sudah dihentikan.
+Perintah `restart-all` menjalankan `stop-all`, memverifikasi penghentian, lalu memulai kembali Ollama, LiteLLM, dan SIFO React + PlayCanvas. Jika pemeriksaan shutdown gagal, startup dibatalkan. Jalankan dari sesi desktop pengguna agar user manager dapat diperiksa. Hermes/WebUI/Bridge/OpenCode opsional tetap manual; SIFO Next merupakan layanan rebuild terpisah.
 OpenCode Web berjalan pada `0.0.0.0:49374`. Output proses disimpan di `~/.local/state/sifo/opencode-web.log` dengan permission `0600`; autentikasi bergantung pada versi OpenCode yang terpasang, jadi periksa log sebelum mengizinkan akses LAN. Batasi port dengan firewall/VPN dan jangan ekspos ke internet publik.
 
 Uninstall default mempertahankan folder proyek dan data. Mode --purge membuat serta memverifikasi arsip backup di luar folder proyek sebelum menghapus folder proyek. Periksa isi dan kemampuan pemulihan arsip sebelum menggunakan opsi purge. Layanan atau perangkat lunak pihak ketiga yang tidak terbukti dimiliki SIFO tidak dihapus.
