@@ -97,16 +97,18 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                         "mimeType": "application/json",
                         "buffer": json.dumps(imported).encode("utf-8"),
                     })
+                    page.wait_for_function("() => document.querySelector('tbody')?.innerText.includes('Tea')")
                     self.assertIn("Tea", page.locator("tbody").inner_text())
                     invalid_import = {
                         "schema_version": 1, "project": spec["project"],
                         "data": {"Product": [{"id": "bad-1", "name": "Tea", "price": -3, "active": False}]},
                     }
-                    page.once("dialog", lambda dialog: dialog.accept())
-                    page.locator("#import-file").set_input_files({
-                        "name": "invalid.json", "mimeType": "application/json",
-                        "buffer": json.dumps(invalid_import).encode("utf-8"),
-                    })
+                    with page.expect_event("dialog") as dialog_info:
+                        page.locator("#import-file").set_input_files({
+                            "name": "invalid.json", "mimeType": "application/json",
+                            "buffer": json.dumps(invalid_import).encode("utf-8"),
+                        })
+                    dialog_info.value.accept()
                     self.assertIn("Tea", page.locator("tbody").inner_text())
                     page.reload()
                     self.assertIn("Tea", page.locator("tbody").inner_text())
