@@ -125,7 +125,11 @@
       html += escapeHtml(source.slice(cursor, match.index));
       const token = match[0];
       let kind = "plain";
-      if (token.startsWith("//") || token.startsWith("#") || token.startsWith("/*")) kind = "comment";
+      const slashComments = ["js", "jsx", "ts", "tsx", "mjs", "cjs", "java", "c", "h", "cc", "cpp", "rs", "go", "php", "css", "scss"];
+      const hashComments = ["py", "pyi", "sh", "bash", "yml", "yaml", "toml", "ini", "cfg"];
+      if ((token.startsWith("//") && slashComments.includes(language)) ||
+          (token.startsWith("#") && hashComments.includes(language)) ||
+          token.startsWith("/*")) kind = "comment";
       else if (/^['"\`]/.test(token)) kind = "string";
       else if (/^\d/.test(token)) kind = "number";
       else if (keywords.split(/\s+/).includes(token)) kind = "keyword";
