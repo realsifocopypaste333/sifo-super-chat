@@ -108,11 +108,15 @@ class CodeStudioToolsTests(SimpleTestCase):
     @patch.object(code_studio, "record_file_change")
     @patch.object(code_studio, "sync_outboxes")
     def test_create_file_is_exclusive_and_records_created_snapshot(self, sync, record, session_status):
+        created = Path(self.temp.name) / "new_module.py"
+        def resolve_created(value):
+            self.assertEqual(value, "new_module.py")
+            return created, value
         with patch.object(code_studio, "ROOT", Path(self.temp.name)), \
-             patch.object(code_studio.workspace_native, "_resolve_file", side_effect=self._resolve):
+             patch.object(code_studio.workspace_native, "_resolve_file", side_effect=resolve_created):
             result = code_studio.create_file("new_module.py", "print('new')\n", "session-id")
-        self.assertEqual(result["path"], "sample.py")
-        self.assertEqual(self.path.read_text(), "print('new')\n")
+        self.assertEqual(result["path"], "new_module.py")
+        self.assertEqual(created.read_text(), "print('new')\n")
         record.assert_called_once_with("session-id", "new_module.py", operation="created", sync=False)
         sync.assert_called_once()
 
