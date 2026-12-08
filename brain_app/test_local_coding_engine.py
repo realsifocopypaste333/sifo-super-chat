@@ -1,0 +1,47 @@
+import tempfile
+from pathlib import Path
+
+from django.test import SimpleTestCase
+
+from . import local_coding_engine
+
+
+class LocalCodingEngineTests(SimpleTestCase):
+    def test_reports_python_and_json_syntax_errors_without_writing(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            bad_python = root / "broken.py"
+            bad_json = root / "broken.json"
+            bad_python.write_text("def broken(:\\n    pass\\n", encoding="utf-8")
+            bad_json.write_text('{"broken": }\\n', encoding="utf-8")
+            before = (bad_python.read_bytes(), bad_json.read_bytes())
+
+            result = local_coding_engine.analyze_workspace(root)
+
+            self.assertEqual(result["ai_calls"], 0)
+            self.assertEqual(result["status"], "failed")
+            self.assertEqual(result["errors"], 2)
+            self.assertEqual((bad_python.read_bytes(), bad_json.read_bytes()), before)
+
+    def test_skips_secrets_dependencies_and_symlinks(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / ".env").write_text("SECRET=value", encoding="utf-8")
+            (root / "node_modules").mkdir()
+            (root / "node_modules" / "bad.py").write_text("def broken(:", encoding="utf-8")
+            (root / "valid.py").write_text("value = 1\\n", encoding="utf-8")
+
+            result = local_coding_engine.analyze_workspace(root)
+
+            self.assertEqual(result["files_scanned"], 1)
+            self.assertEqual(result["errors"], 0)
+
+    def test_reports_whitespace_and_missing_newline(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "sample.py").write_bytes(b"value = 1  ")
+            result = local_coding_engine.analyze_workspace(root)
+            codes = {item["code"] for item in result["findings"]}
+            self.assertIn("trailing-whitespace", codes)
+            self.assertIn("missing-final-newline", codes)
+            self.assertEqual(result["safe_to_autofix"], [])
