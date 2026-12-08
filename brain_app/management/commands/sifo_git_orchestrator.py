@@ -12,9 +12,11 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("action", choices=(
-            "init", "check", "status", "sync", "snapshot-primary", "add-note",
+            "init", "check", "status", "sync", "snapshot-primary", "search-context", "add-note",
             "start-work", "record-file", "auto-capture", "finish-work",
         ))
+        parser.add_argument("--query", default="")
+        parser.add_argument("--limit", type=int, default=8)
         parser.add_argument("--project", default="")
         parser.add_argument("--title", default="")
         parser.add_argument("--body", default="")
@@ -41,6 +43,8 @@ class Command(BaseCommand):
                 result = orchestration.sync_outboxes()
             elif action == "snapshot-primary":
                 result = orchestration.snapshot_primary()
+            elif action == "search-context":
+                result = orchestration.search_context(opts["query"], opts["limit"])
             elif action == "add-note":
                 result = orchestration.add_coding_note(opts["project"], opts["title"], opts["body"])
             elif action == "start-work":
