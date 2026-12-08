@@ -375,7 +375,8 @@ def start_work(project_root: str, goal: str) -> dict:
 
 
 def record_file_change(session_id: str, relative_path: str,
-                       operation: str = "modified", test_result: str = "") -> dict:
+                       operation: str = "modified", test_result: str = "",
+                       sync: bool = True) -> dict:
     initialize()
     if operation not in {"created", "modified", "deleted", "tested"}:
         raise OrchestrationError("operation harus created/modified/deleted/tested.")
@@ -484,13 +485,15 @@ def capture_workspace(session_id: str, max_files: int = 500) -> dict:
                      "created" if "?" in status_code or "A" in status_code else
                      "modified")
         try:
-            item = record_file_change(session_id, relative, operation)
+            item = record_file_change(session_id, relative, operation, sync=False)
             captured.append({"path": relative, **item})
         except (OrchestrationError, OSError) as exc:
             skipped.append({"path": relative, "reason": str(exc)})
     if len(entries) > int(max_files):
         skipped.append({"reason": "batas jumlah file tercapai",
                          "remaining": len(entries) - int(max_files)})
+    if captured:
+        sync_outboxes()
     return {"session_id": session_id, "detected": len(entries),
             "captured": len(captured), "skipped": skipped,
             "files": captured}
