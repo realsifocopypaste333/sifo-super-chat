@@ -105,7 +105,6 @@ class TtsKaraokeEngineTests(SimpleTestCase):
         self.assertTrue(all(item["jeda_sebelum"] == 0.5 for item in timeline[1:]))
         for previous, current in zip(timeline, timeline[1:]):
             self.assertAlmostEqual(current["mulai"] - previous["selesai"], 0.5, places=3)
-        synth.assert_called_once()
         self.assertEqual(synth.call_count, 4)
         with wave.open(io.BytesIO(wav), "rb") as result:
             self.assertEqual(result.getframerate(), 22050)
