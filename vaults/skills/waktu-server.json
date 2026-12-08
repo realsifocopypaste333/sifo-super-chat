@@ -1,6 +1,0 @@
-{
-  "nama": "waktu-server",
-  "tipe": "shell",
-  "deskripsi": "Tampilkan tanggal & waktu server",
-  "definisi": "date '+%A, %d %B %Y %H:%M:%S %Z'"
-}

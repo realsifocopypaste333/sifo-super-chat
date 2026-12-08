@@ -1,6 +1,0 @@
-{
-  "nama": "tes-py-gagal",
-  "tipe": "python",
-  "deskripsi": "",
-  "definisi": "raise ValueError('boom')"
-}

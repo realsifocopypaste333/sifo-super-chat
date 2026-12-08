@@ -1,0 +1,82 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from brain_app.deterministic_engine import engine
+
+
+class InterpreterTests(TestCase):
+    def test_indonesian_python_project(self):
+        self.assertEqual(engine.interpret("buat proyek python kalkulator")["name"], "kalkulator")
+
+    def test_english_rust_project(self):
+        self.assertEqual(engine.interpret("create project rust hello_world")["language"], "rust")
+
+    def test_function_command(self):
+        parsed = engine.interpret("tambah fungsi jumlah di app.py dengan param a, b")
+        self.assertEqual(parsed["parameters"], ["a", "b"])
+
+    def test_unknown_command_rejected(self):
+        with self.assertRaises(engine.EngineError):
+            engine.interpret("buat sistem operasi baru")
+
+    def test_path_traversal_rejected(self):
+        with self.assertRaises(engine.EngineError):
+            engine.make_plan("tambah fungsi halo di ../outside.py")
+
+
+class PlanTests(TestCase):
+    def test_python_c_rust_scaffolds(self):
+        self.assertEqual(len(engine.make_plan("buat proyek python demo")["operations"]), 4)
+        self.assertIn("CMakeLists.txt", [x["path"] for x in engine.make_plan("buat proyek c demo")["operations"]])
+        self.assertIn("Cargo.toml", [x["path"] for x in engine.make_plan("buat proyek rust demo")["operations"]])
+
+    def test_confirmation_required(self):
+        plan = engine.make_plan("buat proyek python demo")
+        self.assertTrue(plan["requires_confirmation"])
+        self.assertFalse(plan["ai_required"])
+
+
+class ExecutionTests(TestCase):
+    def test_requires_confirmation_and_active_session(self):
+        plan = engine.make_plan("buat proyek python demo")
+        with self.assertRaises(engine.EngineError):
+            engine.execute_plan(plan, "s", confirmed=False)
+        with patch.object(engine, "work_session_status", return_value={"active": False}):
+            with self.assertRaises(engine.EngineError):
+                engine.execute_plan(plan, "s", confirmed=True)
+
+    def test_creates_project_and_records_snapshots(self):
+        with TemporaryDirectory() as temp:
+            with patch.object(engine, "_root", return_value=Path(temp)), \
+                 patch.object(engine, "work_session_status", return_value={"active": True}), \
+                 patch.object(engine, "record_file_change") as record, \
+                 patch.object(engine, "sync_outboxes"):
+                result = engine.execute_plan(engine.make_plan("buat proyek python demo"), "s", True)
+            self.assertEqual(len(result["written"]), 4)
+            self.assertTrue((Path(temp) / "tests/test_main.py").exists())
+            self.assertEqual(record.call_count, 4)
+
+    def test_never_overwrites_existing_files(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "main.py").write_text("safe = True\n", encoding="utf-8")
+            with patch.object(engine, "_root", return_value=root), \
+                 patch.object(engine, "work_session_status", return_value={"active": True}), \
+                 patch.object(engine, "record_file_change"):
+                with self.assertRaises(engine.EngineError):
+                    engine.execute_plan(engine.make_plan("buat proyek python demo"), "s", True)
+            self.assertEqual((root / "main.py").read_text(), "safe = True\n")
+
+    def test_python_function_is_ast_validated_and_snapshotted(self):
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            (root / "app.py").write_text("BASE = 1\n", encoding="utf-8")
+            with patch.object(engine, "_root", return_value=root), \
+                 patch.object(engine, "work_session_status", return_value={"active": True}), \
+                 patch.object(engine, "record_file_change") as record, \
+                 patch.object(engine, "sync_outboxes"):
+                engine.execute_plan(engine.make_plan("tambah fungsi jumlah di app.py dengan param a, b"), "s", True)
+            compile((root / "app.py").read_text(), "app.py", "exec")
+            self.assertEqual(record.call_count, 2)

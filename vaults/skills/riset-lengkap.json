@@ -1,6 +1,0 @@
-{
-  "nama": "riset-lengkap",
-  "tipe": "pipeline",
-  "deskripsi": "Orkestrasi: ringkas input lalu buat rekomendasi",
-  "definisi": "[{\"skill\": \"ringkas-teks\", \"input\": \"{{input}}\"}, {\"skill\": \"rekomendasi\", \"input\": \"Berdasarkan ringkasan ini, berikan 3 rekomendasi tindakan lanjutan:\\n\\n{{prev}}\"}]"
-}

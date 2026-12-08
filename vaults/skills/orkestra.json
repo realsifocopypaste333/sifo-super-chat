@@ -1,6 +1,0 @@
-{
-  "nama": "orkestra",
-  "tipe": "pipeline",
-  "deskripsi": "",
-  "definisi": "[{\"skill\": \"step-a\", \"input\": \"{{input}}\"}, {\"skill\": \"step-b\"}]"
-}

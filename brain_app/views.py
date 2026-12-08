@@ -1305,6 +1305,33 @@ def code_studio_page(request):
     return render(request, "brain_app/code_studio.html")
 
 
+@require_POST
+@_authenticated_api_required
+def api_code_deterministic(request):
+    """Plan or execute a supported deterministic coding command without AI."""
+    from .deterministic_engine import EngineError, make_plan, execute_plan
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        action = data.get("action", "plan")
+        if action == "plan":
+            plan = make_plan(data.get("command", ""))
+            return JsonResponse({"status": "planned", "plan": plan, "ai_calls": 0})
+        if action == "execute":
+            result = execute_plan(
+                data.get("plan"), data.get("session_id", ""),
+                confirmed=data.get("confirmed") is True,
+            )
+            return JsonResponse(result)
+        return _bad("Aksi deterministic engine tidak dikenal.")
+    except EngineError as exc:
+        return _bad(str(exc), status=400)
+    except Exception as exc:
+        logger.exception("Deterministic coding engine failed")
+        return _bad(f"Deterministic engine gagal ({exc.__class__.__name__}).", status=500)
+
+
 @require_GET
 @_authenticated_api_required
 def api_code_workspace(request):

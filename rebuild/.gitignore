@@ -1,8 +1,0 @@
-.env
-data/
-frontend/dist/
-__pycache__/\nfrontend/node_modules/\n
-*.py[cod]
-*.sqlite3
-*.sqlite3-shm
-*.sqlite3-wal
