@@ -36,7 +36,7 @@ Jika menjalankan langsung dari clone repository:
 bash sifo-control-center.sh
 ```
 
-Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer dan menyalakan unit yang benar-benar terpasang. Profil SIFO-only hanya menjalankan komponen inti dan tidak menyalakan Hermes, WebUI, OpenCode, atau LAN Bridge. Di profil lengkap, Hermes Webapp asli (`127.0.0.1:8000`), WebUI modifan (`8787`), dan LAN Bridge (`8888`) ditampilkan terpisah; Bridge hanya dinyalakan jika health endpoint WebUI modifan sehat. Gunakan `bash sifo-control-center.sh stop-all` atau `sifo-ctl.sh stop-all` untuk jalur Stop All yang sama dengan shortcut desktop.
+Dashboard memakai konfigurasi Ollama Vulkan yang sama dengan installer dan menyalakan unit yang benar-benar terpasang. Profil SIFO-only hanya menjalankan komponen inti dan tidak menyalakan Hermes, WebUI, OpenCode, atau LAN Bridge. Di profil lengkap, Hermes Webapp asli (`127.0.0.1:8000`), WebUI modifan (`8787`), dan LAN Bridge (`8888`) ditampilkan terpisah; Bridge hanya dinyalakan jika health endpoint WebUI modifan sehat. Gunakan `bash sifo-control-center.sh stop-all` atau `sifo-ctl.sh stop-all` untuk Stop All. Untuk mematikan lalu menyalakan kembali stack inti dalam satu operasi, gunakan `bash sifo-ctl.sh restart-all`.
 
 ## SIFO Ecosystem Manager (Ollama, LiteLLM, Hermes, OpenCode)
 
@@ -496,13 +496,13 @@ python3 sistem_tool.py terapkan --profil sifo-laptop-4gb --mode interaktif -b id
 **EN** — Installer and removal scripts use explicit, conservative behavior:
 
 - **Installer** — `sudo bash install.sh` asks for language, then offers five profiles: reinstall all, SIFO-only, manual one-by-one, skip existing/install missing, or cancel. Existing Ollama runtime and models are preserved unless the explicit reinstall prompt is accepted or `--reinstall-ollama` is supplied. `--reinstall-all` enables reinstalling existing SIFO ecosystem components in the all profile; `--keep-existing` overrides that behavior. The installer never kills an unknown listener on port 7779. Options: `--help`, `--lang=id|en`, `--skip-voice`, `--skip-ollama-install`, `--reinstall-ollama`, `--reinstall-all`, `--keep-existing`.
-- **Service control** — `sifo-ctl.sh start|stop|stop-all|restart|status|foreground|open`. `stop` keeps legacy behavior; `stop-all` uses the fixed system/user systemd allowlist and SIFO-tracked processes. User-scope verification requires the target user's systemd bus.
+- **Service control** — `sifo-ctl.sh start|stop|stop-all|restart-all|restart|status|foreground|open`. `restart-all` menjalankan Stop All, memverifikasi penghentian, lalu menyalakan kembali stack inti dan memeriksa health endpoint UI. Companion opsional tetap manual sesuai kebijakan; SIFO Next adalah rebuild terpisah.
 - **Desktop launchers** — sifo-desktop.sh installs two freedesktop menu entries, `super-sifo-chat` and `super-sifo-chat-stop`, with custom scalable SVG icons for the current user. Use `--remove` or `--status`.
 - **Safe uninstaller** — uninstaller.sh removes only SIFO-owned systemd units and shortcuts. Project files, .env, databases, vaults and voice models are preserved by default. --yes is non-interactive and still keeps data. --purge explicitly requests removal of the project folder after creating a protected backup archive. uninstall.sh is a compatibility alias. Ollama and its model store are never removed.
 
 ```bash
 sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama]
-bash sifo-ctl.sh start|stop|restart|status|foreground|open
+bash sifo-ctl.sh start|stop|stop-all|restart-all|restart|status|foreground|open
 bash sifo-desktop.sh [--remove|--status]
 bash uninstaller.sh                 # interactive, keep data by default
 bash uninstaller.sh --yes           # remove services, keep data
@@ -511,7 +511,7 @@ bash uninstaller.sh --yes --purge   # back up then remove project folder
 **ID** — Skrip instalasi dan pencopotan memakai perilaku konservatif:
 
 - **Installer** — `sudo bash install.sh` menanyakan bahasa lalu menawarkan lima profil: install ulang semua, hanya SIFO Super Chat, instalasi manual satu per satu, pertahankan komponen existing dan pasang yang belum ada, atau batal. Runtime dan model Ollama yang sudah ada dipertahankan kecuali prompt persetujuan reinstall Ollama dijawab Ya atau `--reinstall-ollama` diberikan. `--reinstall-all` mengaktifkan reinstall komponen ekosistem existing pada profil semua; `--keep-existing` menjadi override untuk mempertahankannya. Installer tidak membunuh proses asing di port 7779. Opsi: `--help`, `--lang=id|en`, `--skip-voice`, `--skip-ollama-install`, `--reinstall-ollama`, `--reinstall-all`, `--keep-existing`.
-- **Kendali layanan** — `sifo-ctl.sh start|stop|stop-all|restart|status|foreground|open`. `stop` mempertahankan perilaku lama; `stop-all` menggunakan allowlist system/user systemd dan proses SIFO yang tercatat. Verifikasi user scope memerlukan user systemd bus pengguna target.
+- **Kendali layanan** — `sifo-ctl.sh start|stop|stop-all|restart-all|restart|status|foreground|open`. `restart-all` menghentikan seluruh unit dan proses terkelola yang diizinkan, memverifikasi shutdown, lalu menyalakan Ollama, LiteLLM, dan UI SIFO serta memeriksa health endpoint.
 - **Shortcut desktop** — sifo-desktop.sh memasang dua menu freedesktop, `super-sifo-chat` dan `super-sifo-chat-stop`, dengan ikon SVG khusus yang dapat diskalakan untuk pengguna saat ini. Gunakan `--remove` atau `--status`.
 - **Uninstaller aman** — uninstaller.sh hanya menghapus unit systemd dan shortcut milik SIFO. Folder proyek, .env, database, vaults dan model suara dipertahankan secara default. --yes tanpa prompt tetap mempertahankan data. --purge meminta penghapusan folder proyek setelah membuat arsip backup terlindungi. uninstall.sh adalah alias kompatibilitas. Ollama dan modelnya tidak pernah dihapus.
 
@@ -791,13 +791,13 @@ Setelah bahasa dipilih, installer menghentikan unit systemd SIFO dan runtime pen
 bash sifo-ctl.sh start       # mulai SIFO
 bash sifo-ctl.sh stop        # hentikan proses yang diluncurkan SIFO; Ollama systemd dibiarkan
 bash sifo-ctl.sh stop-all    # hentikan unit SIFO + runtime pendamping yang diizinkan
-bash sifo-ctl.sh restart     # restart layanan SIFO
+bash sifo-ctl.sh restart-all # matikan semua layanan terkelola, verifikasi, lalu nyalakan stack inti
 bash sifo-ctl.sh status      # status ringkas
 bash sifo-ctl.sh foreground  # jalankan web di terminal; Ctrl+C menghentikan proses foreground
 bash sifo-ctl.sh open        # mulai layanan dan buka browser
 ```
 
-`stop-all` memeriksa seluruh daftar unit yang dikelola installer di system scope dan user scope: SIFO, Ollama, LiteLLM, Hermes Gateway, Hermes WebUI, dan LAN Bridge. Unit yang tidak terpasang dilaporkan sebagai `NOT INSTALLED`; unit aktif dihentikan, lalu semua unit diperiksa ulang. Profil SIFO-only hanya mencakup layanan inti yang masih menjadi bagian profil tersebut. Perintah ini menghentikan layanan, bukan menghapus paket, model, konfigurasi, atau unit pihak ketiga.
+`stop-all` memeriksa daftar unit system/user yang dikelola installer. `restart-all` menjalankan pemeriksaan Stop All yang sama; jika penghentian belum terverifikasi, restart dibatalkan. Setelah berhasil, perintah menyalakan Ollama, LiteLLM, dan SIFO React + PlayCanvas serta memverifikasi `/healthz`. Companion opsional (Hermes Gateway/WebUI, LAN Bridge, OpenCode) tetap manual sesuai kebijakan installer; layanan rebuild `sifo-next.service` dikelola terpisah. Perintah ini tidak menghapus paket, model, atau konfigurasi.
 
 Control Center juga menyediakan jalur yang sama:
 
@@ -806,7 +806,7 @@ bash sifo-control-center.sh stop-all
 sifo-control-center stop-all
 ```
 
-Shortcut desktop **Stop All SIFO** menjalankan jalur Control Center ini; dari checkout lokal, ia meneruskan ke `sifo-ctl.sh stop-all` agar PID proses SIFO yang dikelola juga dibersihkan.
+Shortcut desktop **Stop All SIFO** menjalankan jalur Control Center ini; dari checkout lokal, ia meneruskan ke `sifo-ctl.sh stop-all` agar PID proses SIFO yang dikelola juga dibersihkan. Untuk restart satu-perintah dari checkout, gunakan `bash sifo-ctl.sh restart-all`.
 
 ### Menu desktop Linux
 
