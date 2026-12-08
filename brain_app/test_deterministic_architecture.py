@@ -63,6 +63,6 @@ class NeutralSpecificationTests(TestCase):
    output=render_specification(spec)
    source=next(value for path,value in output.items() if path.endswith((".py",".c",".cpp",".rs")))
    if lang=="python": self.assertIn("title: str | None = None",source)
-   if lang=="c": self.assertIn("bool has_title;",source)
+   if lang=="c": self.assertIn("struct { bool present;",source)
    if lang=="cpp": self.assertIn("std::optional<std::string> title",source)
    if lang=="rust": self.assertIn("Option<String>",source)

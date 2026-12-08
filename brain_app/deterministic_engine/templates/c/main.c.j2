@@ -4,9 +4,9 @@
 #include <string.h>
 {% for entity in spec.entities %}
 typedef struct {{ entity.name }} {
-{% for field in entity.fields %}{% if not field.required %}    bool has_{{ field.name }};
-{% endif %}    {{ types[field.type] }} {{ field.name }}{% if field.type == "text" %}[256]{% elif field.type == "date" %}[11]{% endif %};
-{% endfor %}} {{ entity.name }};
+{% for field in entity.fields %}{% if not field.required %}    struct { bool present; {% if field.type == "text" %}char value[256];{% elif field.type == "date" %}char value[11];{% else %}{{ types[field.type] }} value;{% endif %} } {{ field.name }};
+{% else %}    {{ types[field.type] }} {{ field.name }}{% if field.type == "text" %}[256]{% elif field.type == "date" %}[11]{% endif %};
+{% endif %}{% endfor %}} {{ entity.name }};
 {% endfor %}
 int main(int argc, char **argv) {
     puts("{{ spec.project.name }}");

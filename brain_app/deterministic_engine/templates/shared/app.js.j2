@@ -91,7 +91,7 @@
       const empty = v === "" || v === null || v === undefined;
       if (field.required && empty) return fieldLabel(field.name) + " is required.";
       if (empty) continue;
-      if (field.type === "text" && typeof v !== "string") return fieldLabel(field.name) + " must be text.";
+      if (field.type === "text" && (typeof v !== "string" || v.length > 255)) return fieldLabel(field.name) + " must be text up to 255 characters.";
       if (field.type === "date") {
         if (typeof v !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(v)) return fieldLabel(field.name) + " must be a valid date.";
         const date = new Date(v + "T00:00:00Z");
@@ -146,6 +146,8 @@
         field.type === "integer" || field.type === "decimal" ? "number" : "text";
       if (field.type === "integer") input.step = "1";
       if (field.type === "decimal") input.step = "any";
+      if (field.type === "text") input.maxLength = 255;
+      if (field.type === "date") input.maxLength = 10;
       input.required = Boolean(field.required && field.type !== "boolean");
       for (const rule of rulesFor(entity, field)) {
         if (rule.rule === "min") input.min = String(rule.value);

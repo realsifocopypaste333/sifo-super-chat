@@ -21,7 +21,7 @@ RESERVED = {
     "static","extern","auto","new","delete","namespace","using","template","typename","public",
     "private","protected","fn","let","mut","pub","mod","use","crate","self","Self","match",
     "loop","move","async","await","where","type","impl","trait","true","false","None","True",
-    "False","concept","requires","co_await","co_return","co_yield","char8_t","char16_t",
+    "False","concept","requires","dyn","gen","import","module","export","co_await","co_return","co_yield","char8_t","char16_t",
     "char32_t","wchar_t","constexpr","consteval","constinit","decltype","noexcept","nullptr",
     "operator","reinterpret_cast","static_cast","dynamic_cast","thread_local","alignas",
     "alignof","asm","volatile","restrict","goto","register","signed","unsigned","short","long",
