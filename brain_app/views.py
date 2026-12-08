@@ -1488,7 +1488,7 @@ def api_code_local_workflow(request):
         return _bad("Body JSON tidak valid.")
     try:
         result = code_studio.run_local_workflow(data.get("session_id", ""))
-        return JsonResponse(result, status=200 if result.get("status") == "passed" else 422)
+        return JsonResponse(result)
     except ValueError as exc:
         return _bad(str(exc), status=409)
     except Exception as exc:
