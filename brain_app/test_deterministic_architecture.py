@@ -4,7 +4,7 @@ from unittest import TestCase
 from unittest.mock import patch
 from brain_app.deterministic_engine.specification import LANGUAGE_TYPES,SpecificationError,default_spec,validate_spec
 from brain_app.deterministic_engine.rendering import render_specification
-from brain_app.deterministic_engine.adapters import validate_with_retries,validate_project
+from brain_app.deterministic_engine.adapters import validate_with_retries,validate_project,apply_safe_repairs
 class NeutralSpecificationTests(TestCase):
  def test_four_language_maps(self):
   self.assertEqual(set(LANGUAGE_TYPES),{"python","c","cpp","rust"}); self.assertEqual(LANGUAGE_TYPES["c"]["integer"],"int64_t")
@@ -78,3 +78,12 @@ class NeutralSpecificationTests(TestCase):
     target=root/relative; target.parent.mkdir(parents=True,exist_ok=True); target.write_text(content,encoding="utf-8")
    result=validate_project(root,"rust")
    self.assertEqual(result["status"],"passed",result["diagnostics"])
+
+ def test_c_cpp_repairs_only_compiler_suggested_allowlisted_headers(self):
+  with TemporaryDirectory() as tmp:
+   root=Path(tmp); source=root/"src/main.c"; source.parent.mkdir(); source.write_text("int main(void) { return 0; }\\n")
+   actions=apply_safe_repairs(root,"c",[{"tool":"gcc","level":"error","message":"note: did you forget to '#include <stdbool.h>'?"}])
+   self.assertEqual(actions[0]["status"],"applied")
+   self.assertIn("#include <stdbool.h>",source.read_text())
+   unsafe=apply_safe_repairs(root,"c",[{"tool":"gcc","message":"did you forget to '#include <evil.h>'?"}])
+   self.assertEqual(unsafe,[])
