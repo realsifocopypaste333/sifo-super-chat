@@ -818,27 +818,29 @@ cmd_webui_restart() {
       say "WARN: WebUI hidup tetapi agent/provider belum siap. Koneksi chat dapat menampilkan 'Connection lost'."
     fi
 
-    # Repair a recognized legacy 8888->8987 Bridge, or start the exact
-    # current 8888->8787 unit. Unrelated unit files remain untouched.
-    if has_sys_unit hermes-lan-bridge.service; then
-      local bridge_exec
-      bridge_exec="$(systemctl_root show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
-      if [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8787"* ]]; then
-        systemctl_root start hermes-lan-bridge.service || say "WARN: socat Bridge gagal start; jalankan sudo sifo-ecosystem bridge-fix."
-      elif [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8987"* ]]; then
-        say "Bridge lama 8888->8987 terdeteksi; migrasi ke 8787."
-        if (( EUID == 0 )); then
-          bridge_fix || say "WARN: migrasi Bridge gagal."
-        elif command -v sudo >/dev/null 2>&1; then
-          sudo "$0" bridge-fix || say "WARN: migrasi Bridge gagal."
+    # Start the LAN Bridge only when Install All/Skip or the manual profile
+    # explicitly selected it. The WebUI itself remains independent.
+    if start_component_selected bridge; then
+      # Repair a recognized legacy 8888->8987 Bridge, or start exact 8888->8787.
+      if has_sys_unit hermes-lan-bridge.service; then
+        local bridge_exec
+        bridge_exec="$(systemctl_root show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
+        if [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8787"* ]]; then
+          systemctl_root start hermes-lan-bridge.service || say "WARN: socat Bridge gagal start; jalankan sudo sifo-ecosystem bridge-fix."
+        elif [[ "$bridge_exec" == *"/usr/bin/socat"* && "$bridge_exec" == *"TCP-LISTEN:8888"* && "$bridge_exec" == *"TCP:127.0.0.1:8987"* ]]; then
+          say "Bridge lama 8888->8987 terdeteksi; migrasi ke 8787."
+          if (( EUID == 0 )); then bridge_fix || say "WARN: migrasi Bridge gagal."
+          elif command -v sudo >/dev/null 2>&1; then sudo "$0" bridge-fix || say "WARN: migrasi Bridge gagal."
+          else say "WARN: jalankan sudo sifo-ecosystem bridge-fix."; fi
         else
-          say "WARN: jalankan sudo sifo-ecosystem bridge-fix."
+          say "WARN: Bridge unit bukan konfigurasi socat SIFO yang dikenali; tidak diubah."
         fi
       else
-        say "WARN: Bridge unit bukan konfigurasi socat SIFO yang dikenali; tidak diubah."
+        say "SKIP: unit LAN Bridge belum terpasang."
       fi
-    fi
-    if [ "$webui_chat_ready" -eq 1 ]; then return 0; fi
+    else
+      say "SKIP: LAN Bridge tidak dipilih pada profil manual."
+    fi   if [ "$webui_chat_ready" -eq 1 ]; then return 0; fi
     say "ERROR: WebUI hidup, tetapi agent/provider belum siap (chat_ready=false). Lihat status dan log di bawah."
   else
     say "ERROR: port $WEBUI_PORT belum memberi health HTTP 200. Diagnosis service:"
