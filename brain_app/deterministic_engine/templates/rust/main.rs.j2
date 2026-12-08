@@ -1,0 +1,11 @@
+{% for entity in spec.entities %}
+#[derive(Debug, Clone)]
+pub struct {{ entity.name }} {
+{% for field in entity.fields %}    pub {{ field.name }}: {{ types[field.type] }},
+{% endfor %}}
+{% endfor %}
+fn main() {
+    println!("{{ spec.project.name }}");
+{% for page in spec.pages %}    println!("Page: {{ page.title }}");
+{% endfor %}{% for command in spec.cli_commands %}    println!("Command: {{ command.name }} - {{ command.description }}");
+{% endfor %}}

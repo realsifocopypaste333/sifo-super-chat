@@ -48,7 +48,7 @@ def interpret(command):
         raise EngineError(f"Perintah wajib diisi dan maksimal {MAX_COMMAND} karakter.")
     command = command.strip()
     match = re.fullmatch(
-        r"(?:buat|bikin|create)\s+(?:proyek|project)\s+(python|c\\+\\+|c|rust)\s+(?:bernama|nama|name)?\s*([A-Za-z0-9_-]{1,64})",
+        r"(?:buat|bikin|create)\s+(?:proyek|project)\s+(python|c\+\+|c|rust)\s+(?:bernama|nama|name)?\s*([A-Za-z0-9_-]{1,64})",
         command, re.I,
     )
     if match:

@@ -1,0 +1,14 @@
+{% if spec.entities %}from dataclasses import dataclass
+{% endif %}{% for entity in spec.entities %}
+@dataclass
+class {{ entity.name }}:
+{% for field in entity.fields %}    {{ field.name }}: {{ types[field.type] }}{% if not field.required %} | None{% endif %}
+{% endfor %}
+{% endfor %}
+def main() -> None:
+    print("{{ spec.project.name }}")
+{% for page in spec.pages %}    print("Page: {{ page.title }}")
+{% endfor %}{% for command in spec.cli_commands %}    print("Command: {{ command.name }} - {{ command.description }}")
+{% endfor %}
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,13 @@
+#include <cstdint>
+#include <iostream>
+#include <string>
+{% for entity in spec.entities %}
+struct {{ entity.name }} {
+{% for field in entity.fields %}    {{ types[field.type] }} {{ field.name }}{};
+{% endfor %}};
+{% endfor %}
+int main() {
+    std::cout << "{{ spec.project.name }}" << std::endl;
+{% for page in spec.pages %}    std::cout << "Page: {{ page.title }}" << std::endl;
+{% endfor %}    return 0;
+}

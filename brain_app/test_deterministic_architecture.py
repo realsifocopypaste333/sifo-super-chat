@@ -1,0 +1,22 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+from brain_app.deterministic_engine.specification import LANGUAGE_TYPES,SpecificationError,default_spec,validate_spec
+from brain_app.deterministic_engine.rendering import render_specification
+from brain_app.deterministic_engine.adapters import validate_with_retries
+class NeutralSpecificationTests(TestCase):
+ def test_four_language_maps(self):
+  self.assertEqual(set(LANGUAGE_TYPES),{"python","c","cpp","rust"}); self.assertEqual(LANGUAGE_TYPES["c"]["integer"],"int64_t")
+ def test_invalid_language_and_type(self):
+  spec=default_spec("demo","python"); spec["project"]["language"]="js"
+  with self.assertRaises(SpecificationError): validate_spec(spec)
+  spec=default_spec("demo","python"); spec["entities"]=[{"name":"Product","fields":[{"name":"price","type":"money"}]}]
+  with self.assertRaises(SpecificationError): validate_spec(spec)
+ def test_every_template_pack_renders(self):
+  for lang in ("python","c","cpp","rust"):
+   spec=default_spec("demo",lang); spec["entities"]=[{"name":"Product","fields":[{"name":"title","type":"text","required":True},{"name":"price","type":"decimal"}]}]
+   output=render_specification(spec); self.assertIn("sifo-spec.json",output); self.assertIn("Product","\n".join(output.values()))
+ def test_retry_is_bounded_and_opt_in(self):
+  with TemporaryDirectory() as tmp, patch("brain_app.deterministic_engine.adapters.validate_project",return_value={"status":"failed","diagnostics":[{"tool":"clang","level":"error"}]}) as run:
+   result=validate_with_retries(Path(tmp),"c",2,False); self.assertEqual(result["retry_count"],0); self.assertEqual(run.call_count,1)

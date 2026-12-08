@@ -1,0 +1,13 @@
+#include <stdbool.h>
+#include <stdint.h>
+#include <stdio.h>
+{% for entity in spec.entities %}
+typedef struct {{ entity.name }} {
+{% for field in entity.fields %}    {{ types[field.type] }} {{ field.name }}{% if field.type == "text" %}[256]{% elif field.type == "date" %}[11]{% endif %};
+{% endfor %}} {{ entity.name }};
+{% endfor %}
+int main(void) {
+    puts("{{ spec.project.name }}");
+{% for page in spec.pages %}    puts("Page: {{ page.title }}");
+{% endfor %}    return 0;
+}
