@@ -665,6 +665,7 @@ def run_local_workflow(session_id: str) -> dict:
         "django-check",
         "python-compile",
         "javascript-compile",
+        "frontend-build",
         "ruff-check",
         "ruff-format-check",
         "basedpyright-check",
@@ -704,7 +705,7 @@ def run_local_workflow(session_id: str) -> dict:
         "failed": failed,
         "skipped": skipped,
         "results": results,
-        "note": "AI tidak dipanggil. Auto-fix hanya menghapus trailing whitespace dan menambahkan final newline; tidak mengubah logika program.",
+        "note": "Workflow ini read-only dan tidak memanggil AI. Pemeriksaan opsional dilewati jika alat lokal tidak tersedia; tidak ada paket yang diunduh atau dipasang otomatis.",
     }
 
 
