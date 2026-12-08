@@ -21,6 +21,30 @@ def _cargo_diagnostics(output):
  return found
 def validate_project(root,language):
  root=Path(root); checks=[]; diagnostics=[]
+ source_files={"python":root/"main.py","c":root/"src/main.c","cpp":root/"src/main.cpp","rust":root/"src/main.rs"}
+ source_file=source_files.get(language)
+ try:
+  from tree_sitter_language_pack import get_parser
+ except ImportError:
+  checks.append({"tool":"tree-sitter","status":"skipped","reason":"optional tree-sitter-language-pack not installed"})
+ else:
+  if source_file and source_file.is_file():
+   try:
+    tree=get_parser(language).parse(source_file.read_bytes())
+    errors=[]
+    def collect_errors(node):
+     if node.type=="ERROR" or node.is_missing:
+      errors.append({"line":node.start_point.row+1,"column":node.start_point.column+1,"type":node.type})
+     for child in node.children:
+      if child.has_error or child.type=="ERROR" or child.is_missing:
+       collect_errors(child)
+    if tree.root_node.has_error:
+     collect_errors(tree.root_node)
+    checks.append({"tool":"tree-sitter","status":"failed" if errors else "passed"})
+    diagnostics.extend({"tool":"tree-sitter","level":"error","message":item["type"],"line":item["line"],"column":item["column"]} for item in errors[:100])
+   except Exception as exc:
+    checks.append({"tool":"tree-sitter","status":"failed"})
+    diagnostics.append({"tool":"tree-sitter","level":"error","message":exc.__class__.__name__})
  if language=="python":
   r=_run([sys.executable,"-B","-c","import ast,pathlib; [ast.parse(p.read_text(encoding='utf-8'), filename=str(p)) for p in pathlib.Path('.').rglob('*.py') if not any(x in {'.git','__pycache__'} for x in p.parts)]"],root,25); checks.append({"tool":"python AST","status":"passed" if r["returncode"]==0 else "failed"})
   if r["returncode"]: diagnostics.append({"tool":"python","level":"error","message":r["stderr"]})
