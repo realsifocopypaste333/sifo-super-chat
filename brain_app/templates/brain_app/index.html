@@ -491,7 +491,7 @@ body{position:relative}
  font-size:clamp(20px,2.4vw,34px)!important;line-height:1.15!important;
 }
 #page-chat .karaoke-two-lines{
- display:flex!important;align-items:center!important;justify-content:center!important;
+ display:flex!important;flex-direction:column!important;align-items:stretch!important;justify-content:center!important;
  gap:0!important;width:100%!important;height:100%!important;min-width:0!important;
  overflow:hidden!important;
 }
@@ -500,7 +500,7 @@ body{position:relative}
 #page-chat .karaoke-line{
  display:block!important;flex:1 1 auto!important;width:100%!important;min-width:0!important;max-width:100%!important;
  height:auto!important;max-height:2.3em!important;
- overflow:hidden!important;white-space:normal!important;text-overflow:clip!important;overflow-wrap:break-word!important;word-break:normal!important;
+ overflow-x:hidden!important;overflow-y:auto!important;scrollbar-width:thin!important;overscroll-behavior:contain!important;white-space:normal!important;text-overflow:clip!important;overflow-wrap:break-word!important;word-break:normal!important;
  line-height:1.15!important;font-size:inherit!important;transform:none!important;
 }
 #page-chat .karaoke-context-line,
@@ -2782,6 +2782,13 @@ function karaokeWordWeights(words){
   if(next){
    next.classList.add('karaoke-active-word');
    next.style.setProperty('--karaoke-word-progress',(Math.max(0,Math.min(1,progress))*100).toFixed(1)+'%');
+   const line=next.parentElement;
+   if(line){
+    const lineRect=line.getBoundingClientRect();
+    const wordRect=next.getBoundingClientRect();
+    if(wordRect.top<lineRect.top)line.scrollTop-=lineRect.top-wordRect.top;
+    else if(wordRect.bottom>lineRect.bottom)line.scrollTop+=wordRect.bottom-lineRect.bottom;
+   }
   }
   display.dataset.karaokeActiveGlobalIndex=String(activeIndex);
   display.dataset.karaokeWordProgress=String(progress);
