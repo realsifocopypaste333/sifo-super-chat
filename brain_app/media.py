@@ -655,23 +655,51 @@ def _muat_voice(voice_id=None, bahasa="id"):
     return _voice_cache[cache_key]
 
 
-def _pecah_segment_dengan_offset(teks, maks_kata=22):
-    """Return karaoke chunks with exact source character offsets."""
-    import re
+KARAOKE_SENTENCE_PAUSE_SECONDS = 0.5
 
+
+def _pecah_segment_dengan_offset(teks, maks_kata=None):
+    """Split karaoke text at sentence/paragraph boundaries, preserving source offsets."""
     tokens = list(re.finditer(r"\S+", teks))
-    chunks = []
-    current = []
-    for token in tokens:
-        current.append(token)
-        is_sentence_end = bool(re.search(r"[.!?…][\"'”’)]*$", token.group()))
-        if len(current) >= maks_kata or is_sentence_end:
-            chunks.append((teks[current[0].start():current[-1].end()], current[0].start(), current[-1].end()))
-            current = []
-    if current:
-        chunks.append((teks[current[0].start():current[-1].end()], current[0].start(), current[-1].end()))
-    return chunks
+    if not tokens:
+        return []
 
+    # Titles, initials and common abbreviations whose final dot is not a sentence end.
+    abbreviations = {
+        "dr", "drs", "prof", "mr", "mrs", "ms", "st", "sr", "jr",
+        "no", "hlm", "vol", "fig", "vs", "e.g", "i.e", "u.s",
+        "a.m", "p.m", "s.t", "y.l",
+    }
+    chunks = []
+    start_index = 0
+
+    for index, token in enumerate(tokens):
+        value = token.group()
+        terminal = re.search(r"""[.!?…]+["'”’)\]]*$""", value)
+        if not terminal:
+            continue
+
+        punctuation = terminal.group()
+        # Question/exclamation/ellipsis always close a sentence. A single
+        # full stop is ignored for known abbreviations such as "Dr. Smith".
+        normalized = re.sub(r"""[.!?…]+["'”’)\]]*$""", "", value).lower()
+        if punctuation.startswith(".") and punctuation == "." and normalized in abbreviations:
+            continue
+
+        chunk_start = tokens[start_index].start()
+        chunk_end = token.end()
+        chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
+        start_index = index + 1
+        if start_index < len(tokens):
+            # Paragraph breaks are natural sentence boundaries even without punctuation.
+            continue
+
+    if start_index < len(tokens):
+        chunk_start = tokens[start_index].start()
+        chunk_end = tokens[-1].end()
+        chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
+
+    return chunks
 
 def _sintesis_piper(voice, teks):
     buf = io.BytesIO()
@@ -773,7 +801,9 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
     timeline = []
     offset = 0.0
 
-    for segment, char_start, char_end in _pecah_segment_dengan_offset(teks):
+    segments = _pecah_segment_dengan_offset(teks)
+    silence_frames = None
+    for segment_index, (segment, char_start, char_end) in enumerate(segments):
         if engine == "piper":
             audio = _sintesis_piper(voice, segment)
         else:
@@ -791,6 +821,8 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
                     params = current_params
                 elif current_params != params:
                     raise RuntimeError("Format audio antarsegmen TTS tidak konsisten.")
+                if current_params[3] != "NONE":
+                    raise RuntimeError("Format audio TTS harus PCM tanpa kompresi.")
                 raw_frames = wav_file.readframes(wav_file.getnframes())
                 duration = wav_file.getnframes() / float(wav_file.getframerate())
         except (wave.Error, EOFError) as exc:
@@ -805,8 +837,16 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
             "selesai": round(offset + duration, 3),
             "indeks_mulai": char_start,
             "indeks_selesai": char_end,
+            "jeda_sebelum": KARAOKE_SENTENCE_PAUSE_SECONDS if segment_index else 0.0,
         })
         offset += duration
+        if segment_index < len(segments) - 1:
+            if silence_frames is None:
+                frame_width = params[0] * params[1]
+                silence_sample = b"\\x80" if params[1] == 1 else b"\\x00"
+                silence_frames = silence_sample * frame_width * int(round(params[2] * KARAOKE_SENTENCE_PAUSE_SECONDS))
+            frames.append(silence_frames)
+            offset += KARAOKE_SENTENCE_PAUSE_SECONDS
 
     if not params or not frames:
         raise RuntimeError(f"Engine {engine} tidak menghasilkan audio.")
