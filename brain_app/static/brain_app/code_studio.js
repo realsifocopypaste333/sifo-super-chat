@@ -90,6 +90,31 @@
     $("line-numbers").textContent = Array.from({ length: count }, (_, i) => i + 1).join("\n");
     $("line-numbers").scrollTop = $("code-editor").scrollTop;
   };
+  const renderHighlight = () => {
+    const source = $("code-editor").value;
+    const language = state.current?.language || "";
+    const keywords = language === "py"
+      ? "and as assert async await break class continue def del elif else except False finally for from global if import in is lambda nonlocal not or pass raise return True try while with yield self"
+      : "const let var function return if else for while do switch case break continue class extends new this super import export from as default async await try catch finally throw typeof instanceof interface type enum public private protected static readonly null undefined true false";
+    const pattern = /(\/\/[^\n]*|#[^\n]*|\/\*[\s\S]*?\*\/|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\`(?:\\.|[^\`\\])*\`|\b[A-Za-z_$][\w$]*\b|\b\d+(?:\.\d+)?\b)/g;
+    let html = "", cursor = 0, match;
+    while ((match = pattern.exec(source)) !== null) {
+      html += escapeHtml(source.slice(cursor, match.index));
+      const token = match[0];
+      let kind = "plain";
+      if (token.startsWith("//") || token.startsWith("#") || token.startsWith("/*")) kind = "comment";
+      else if (/^['"\`]/.test(token)) kind = "string";
+      else if (/^\d/.test(token)) kind = "number";
+      else if (keywords.split(/\s+/).includes(token)) kind = "keyword";
+      else if (/^[A-Z][A-Z0-9_]*$/.test(token)) kind = "constant";
+      html += '<span class="tok-' + kind + '">' + escapeHtml(token) + '</span>';
+      cursor = pattern.lastIndex;
+    }
+    html += escapeHtml(source.slice(cursor));
+    $("code-highlight").innerHTML = html + (source.endsWith("\n") ? " " : "");
+    $("code-highlight").scrollTop = $("code-editor").scrollTop;
+    $("code-highlight").scrollLeft = $("code-editor").scrollLeft;
+  };
   const setDirty = (dirty) => {
     state.dirty = dirty;
     $("dirty-state").textContent = dirty ? "● Unsaved changes" : "● Saved";
@@ -109,7 +134,7 @@
       $("status-file").textContent = result.path;
       $("status-language").textContent = (result.language || "text").toUpperCase() + " · UTF-8";
       $("editor-tabs").innerHTML = '<div class="editor-tab active"><span>' + escapeHtml(fileIcon(path)) + '</span><span>' + escapeHtml(path.split("/").at(-1)) + '</span><i>×</i></div>';
-      updateLines(); setDirty(false); renderFiles();
+      updateLines(); renderHighlight(); setDirty(false); renderFiles();
       log("Opened " + result.path);
     } catch (error) { toast(error.message, true); }
   };
@@ -246,8 +271,8 @@
   };
   $("file-filter").addEventListener("input", renderFiles);
   $("agent-search").addEventListener("input", renderModels);
-  $("code-editor").addEventListener("input", () => { updateLines(); setDirty(true); });
-  $("code-editor").addEventListener("scroll", () => { $("line-numbers").scrollTop = $("code-editor").scrollTop; });
+  $("code-editor").addEventListener("input", () => { updateLines(); renderHighlight(); setDirty(true); });
+  $("code-editor").addEventListener("scroll", () => { $("line-numbers").scrollTop = $("code-editor").scrollTop; $("code-highlight").scrollTop = $("code-editor").scrollTop; $("code-highlight").scrollLeft = $("code-editor").scrollLeft; });
   $("save-file").addEventListener("click", saveFile);
   $("start-session").addEventListener("click", () => startSession().catch(e => toast(e.message, true)));
   $("finish-session").addEventListener("click", () => finishSession().catch(e => toast(e.message, true)));
