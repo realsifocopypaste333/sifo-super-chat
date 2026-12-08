@@ -144,6 +144,37 @@ start_opencode_web() {
   binary="$(user_command_path opencode)"
   unit_file="$USER_HOME/.config/systemd/user/opencode-web.service"
 
+  # Migrate only the legacy OpenCode process tracked by this manager. Unknown
+  # listeners on the configured port are never killed or adopted.
+  if ! has_user_unit opencode-web.service && port_open "$OPENCODE_PORT"; then
+    if opencode_pid; then
+      local legacy_pid legacy_command legacy_wait=0
+      legacy_pid="$(run_as_user cat "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true)"
+      legacy_command="$(run_as_user ps -p "$legacy_pid" -o args= 2>/dev/null || true)"
+      if [[ "$legacy_pid" =~ ^[0-9]+$ && "$legacy_command" == *opencode* && ( "$legacy_command" == *serve* || "$legacy_command" == *web* ) ]]; then
+        say "MIGRATE: menghentikan OpenCode Web PID lama yang dikelola SIFO sebelum memindahkannya ke systemd."
+        run_as_user kill "$legacy_pid" 2>/dev/null || true
+        while run_as_user kill -0 "$legacy_pid" 2>/dev/null && [[ "$legacy_wait" -lt 30 ]]; do
+          sleep 0.2
+          legacy_wait=$((legacy_wait+1))
+        done
+        if run_as_user kill -0 "$legacy_pid" 2>/dev/null; then
+          legacy_command="$(run_as_user ps -p "$legacy_pid" -o args= 2>/dev/null || true)"
+          if [[ "$legacy_command" == *opencode* && ( "$legacy_command" == *serve* || "$legacy_command" == *web* ) ]]; then
+            run_as_user kill -9 "$legacy_pid" 2>/dev/null || true
+          fi
+        fi
+        run_as_user rm -f "$USER_HOME/.local/state/sifo/opencode-web.pid" 2>/dev/null || true
+      else
+        say "SKIP: port OpenCode dipakai proses yang tidak cocok dengan PID terkelola; tidak disentuh."
+        return 1
+      fi
+    else
+      say "KEEP: port OpenCode $OPENCODE_PORT sudah dipakai proses lain; tidak membuat unit kedua."
+      return 0
+    fi
+  fi
+
   if has_user_unit opencode-web.service; then
     unit_exec="$(user_systemctl show opencode-web.service -p ExecStart --value 2>/dev/null || true)"
     if [[ "$unit_exec" != *opencode* || "$unit_exec" != *serve* ]]; then
