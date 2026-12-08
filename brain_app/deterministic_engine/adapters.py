@@ -46,6 +46,9 @@ def validate_project(root,language):
     checks.append({"tool":"tree-sitter","status":"failed"})
     diagnostics.append({"tool":"tree-sitter","level":"error","message":exc.__class__.__name__})
  if language=="python":
+  if not (root/"main.py").is_file():
+   checks.append({"tool":"python AST","status":"failed"})
+   diagnostics.append({"tool":"python AST","level":"error","message":"main.py tidak ditemukan."})
   r=_run([sys.executable,"-B","-c","import ast,pathlib; [ast.parse(p.read_text(encoding='utf-8'), filename=str(p)) for p in pathlib.Path('.').rglob('*.py') if not any(x in {'.git','__pycache__'} for x in p.parts)]"],root,25); checks.append({"tool":"python AST","status":"passed" if r["returncode"]==0 else "failed"})
   if r["returncode"]: diagnostics.append({"tool":"python","level":"error","message":r["stderr"]})
   if importlib.util.find_spec("pytest"):
@@ -61,7 +64,7 @@ def validate_project(root,language):
  elif language in {"c","cpp"}:
   compiler=(shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")) if language=="c" else (shutil.which("c++") or shutil.which("g++") or shutil.which("clang++"))
   source=root/("src/main.c" if language=="c" else "src/main.cpp")
-  if not compiler: checks.append({"tool":"compiler","status":"skipped","reason":"not installed"})
+  if not compiler: checks.append({"tool":"compiler","status":"failed","reason":"not installed"}); diagnostics.append({"tool":"compiler","level":"error","message":"Compiler C/C++ tidak ditemukan; instal build-essential atau clang."})
   else:
    with tempfile.TemporaryDirectory(prefix="sifo-build-") as tmp:
     r=_run([compiler,"-std=c11" if language=="c" else "-std=c++17","-Wall","-Wextra","-Werror",str(source),"-o",str(Path(tmp)/"app")],root,35)
@@ -69,7 +72,7 @@ def validate_project(root,language):
    if r["returncode"]: diagnostics.append({"tool":Path(compiler).name,"level":"error","message":r["stderr"] or r["stdout"]})
  elif language=="rust":
   cargo=shutil.which("cargo")
-  if not cargo: checks.append({"tool":"cargo","status":"skipped","reason":"not installed"})
+  if not cargo: checks.append({"tool":"cargo","status":"failed","reason":"not installed"}); diagnostics.append({"tool":"cargo","level":"error","message":"Cargo tidak ditemukan; instal rustc dan cargo."})
   else:
    lockfile=root/"Cargo.lock"; had_lock=lockfile.exists()
    with tempfile.TemporaryDirectory(prefix="sifo-cargo-") as target_dir:

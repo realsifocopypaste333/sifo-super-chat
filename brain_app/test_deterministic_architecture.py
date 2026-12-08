@@ -36,6 +36,16 @@ class NeutralSpecificationTests(TestCase):
      target=root/relative; target.parent.mkdir(parents=True,exist_ok=True); target.write_text(content,encoding="utf-8")
     result=validate_project(root,lang)
     self.assertEqual(result["status"],"passed",result["diagnostics"])
+ def test_missing_native_compiler_is_not_reported_as_passed(self):
+  with TemporaryDirectory() as tmp, patch("brain_app.deterministic_engine.adapters.shutil.which",return_value=None):
+   root=Path(tmp); (root/"src").mkdir(); (root/"src/main.c").write_text("int main(void){return 0;}\\n")
+   result=validate_project(root,"c")
+   self.assertEqual(result["status"],"failed")
+ def test_missing_rust_toolchain_is_not_reported_as_passed(self):
+  with TemporaryDirectory() as tmp, patch("brain_app.deterministic_engine.adapters.shutil.which",return_value=None):
+   root=Path(tmp); (root/"src").mkdir(); (root/"src/main.rs").write_text("fn main() {}\\n")
+   result=validate_project(root,"rust")
+   self.assertEqual(result["status"],"failed")
  def test_retry_is_bounded_and_opt_in(self):
   with TemporaryDirectory() as tmp, patch("brain_app.deterministic_engine.adapters.validate_project",return_value={"status":"failed","diagnostics":[{"tool":"clang","level":"error"}]}) as run:
    result=validate_with_retries(Path(tmp),"c",2,False); self.assertEqual(result["retry_count"],0); self.assertEqual(run.call_count,1)
