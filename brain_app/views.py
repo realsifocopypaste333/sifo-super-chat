@@ -1473,3 +1473,11 @@ def api_code_task_run(request):
     except Exception as exc:
         logger.exception("Code Studio task failed")
         return _bad(f"Task gagal dijalankan ({exc.__class__.__name__}).", status=500)
+
+
+
+@require_GET
+@_authenticated_api_required
+def api_code_session_status(request):
+    from .git_orchestration import work_session_status
+    return JsonResponse(work_session_status(request.GET.get("session_id", "")))
