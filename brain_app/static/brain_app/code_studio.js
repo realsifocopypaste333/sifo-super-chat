@@ -433,7 +433,7 @@
         $("run-team").disabled = false; $("pause-team").disabled = true; $("resume-team").disabled = true; $("stop-team").disabled = true;
         toast("AI collaboration " + data.status);
         log("AI collaboration ended: " + data.status);
-        if (["selesai", "completed", "done"].includes(data.status)) await finishAutonomousCycle(data);
+        if (["selesai", "parsial", "completed", "done"].includes(data.status)) await finishAutonomousCycle(data);
       } else {
         $("pause-team").disabled = data.status !== "jalan"; $("resume-team").disabled = data.status !== "jeda";
         $("stop-team").disabled = data.status === "menghentikan";
@@ -451,6 +451,7 @@
     if (state.openFiles.some(file => file.dirty)) { toast("Save or close unsaved editor tabs before asking AI to review disk source.", true); return; }
     if (state.selected.length < 2) { toast("Select at least two AI models.", true); return; }
     try {
+      state.autoRepairCycle = 0;
       state.chatHistory.push({ text: goal });
       $("chat-input").value = "";
       renderChat();
