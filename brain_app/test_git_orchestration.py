@@ -63,3 +63,20 @@ class ThreeStoreOrchestratorTests(TestCase):
             orchestration.record_file_change(
                 session["session_id"], "../outside.py", "modified"
             )
+
+
+    def test_finish_work_automatically_captures_git_changes(self):
+        import subprocess
+        subprocess.run(["git", "init", str(self.project)], check=True,
+                       capture_output=True)
+        session = orchestration.start_work(str(self.project), "Auto capture test")
+        source = self.project / "new_module.py"
+        source.write_text("answer = 42\n", encoding="utf-8")
+        result = orchestration.finish_work(session["session_id"])
+        self.assertEqual(result["status"], "completed")
+        self.assertEqual(result["auto_capture"]["captured"], 1)
+        with orchestration._database(orchestration.WORKING_DB) as db:
+            row = db.execute(
+                "SELECT content FROM file_snapshots"
+            ).fetchone()
+        self.assertEqual(bytes(row["content"]), b"answer = 42\n")
