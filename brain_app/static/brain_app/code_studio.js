@@ -415,16 +415,24 @@
   const useLatestAgentPatch = () => {
     const source = state.latestAgentText || "";
     const fence = String.fromCharCode(96).repeat(3);
-    let patch = "";
-    const firstFence = source.indexOf(fence);
-    if (firstFence >= 0) {
+    let patch = "", cursor = 0;
+    while (cursor < source.length) {
+      const firstFence = source.indexOf(fence, cursor);
+      if (firstFence < 0) break;
       const contentStart = source.indexOf("\n", firstFence);
       const endFence = contentStart >= 0 ? source.indexOf(fence, contentStart + 1) : -1;
-      if (contentStart >= 0 && endFence > contentStart) patch = source.slice(contentStart + 1, endFence).trim();
+      if (contentStart < 0 || endFence < 0) break;
+      const candidate = source.slice(contentStart + 1, endFence).trim();
+      if (candidate.includes("diff --git")) { patch = candidate; break; }
+      cursor = endFence + fence.length;
     }
-    if (!patch.includes("diff --git")) {
+    if (!patch) {
       const start = source.indexOf("diff --git");
-      patch = start >= 0 ? source.slice(start).trim() : "";
+      if (start >= 0) {
+        patch = source.slice(start).trim();
+        const closeFence = patch.indexOf(fence);
+        if (closeFence >= 0) patch = patch.slice(0, closeFence).trim();
+      }
     }
     if (!patch) { toast("The latest AI response contains no unified diff.", true); return; }
     $("patch-input").value = patch;
@@ -432,6 +440,7 @@
     $("patch-status").textContent = "AI diff imported. Validate it before applying.";
     $("patch-input").focus();
   };
+
   const validatePatch = async () => {
     const patch = $("patch-input").value;
     if (!patch.trim()) { toast("Paste a unified diff first.", true); return; }
