@@ -60,8 +60,14 @@ def list_files():
 
 def read_file(relative_path: str):
     path, relative = workspace_native._resolve_file(relative_path)
-    content = workspace_native._read_text(path)
-    raw = content.encode("utf-8")
+    with path.open("rb") as stream:
+        raw = stream.read(MAX_EDITOR_BYTES + 1)
+    if len(raw) > MAX_EDITOR_BYTES:
+        raise CodeStudioError(f"File editor dibatasi {MAX_EDITOR_BYTES} byte.")
+    try:
+        content = raw.decode("utf-8")
+    except UnicodeError as exc:
+        raise CodeStudioError("File bukan teks UTF-8 yang dapat dibaca dengan aman.") from exc
     return {
         "path": relative,
         "content": content,
@@ -82,7 +88,10 @@ def save_file(relative_path: str, content: str, expected_sha256: str, session_id
     if not isinstance(session_id, str) or not session_id.strip():
         raise CodeStudioError("Mulai sesi coding terlebih dahulu.")
     path, relative = workspace_native._resolve_file(relative_path)
-    current = path.read_bytes()
+    with path.open("rb") as stream:
+        current = stream.read(MAX_EDITOR_BYTES + 1)
+    if len(current) > MAX_EDITOR_BYTES:
+        raise CodeStudioError(f"File editor dibatasi {MAX_EDITOR_BYTES} byte.")
     current_sha = hashlib.sha256(current).hexdigest()
     if current_sha != expected_sha256:
         raise CodeStudioError("File berubah di disk sejak dibuka. Muat ulang atau bandingkan sebelum menyimpan.")
@@ -98,7 +107,9 @@ def save_file(relative_path: str, content: str, expected_sha256: str, session_id
             os.fsync(stream.fileno())
         # Re-resolve immediately before replace to reject changed symlink/path state.
         current_path, _ = workspace_native._resolve_file(relative)
-        if current_path != path or hashlib.sha256(path.read_bytes()).hexdigest() != expected_sha256:
+        with path.open("rb") as stream:
+            latest = stream.read(MAX_EDITOR_BYTES + 1)
+        if current_path != path or len(latest) > MAX_EDITOR_BYTES or hashlib.sha256(latest).hexdigest() != expected_sha256:
             raise CodeStudioError("File berubah selama proses simpan. Tidak ada perubahan yang diterapkan.")
         os.replace(temporary, path)
         try:
