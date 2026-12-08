@@ -2294,8 +2294,12 @@ def _active_custom_profile_for_model(model):
 
 
 def _api_key(provider):
+    # Re-read the project .env at request time as well as import time. This lets
+    # credentials added by the provider manager / installer become visible to
+    # Code Studio without requiring a Python process restart.
+    load_env()
     env = PROVIDERS[provider].get("env", "")
-    key = os.environ.get(env, "")
+    key = os.environ.get(env, "").strip()
     if not key:
         if provider in {"litellm", "custom_openai"}:
             return ""  # LiteLLM lokal boleh tanpa key (master key opsional)
