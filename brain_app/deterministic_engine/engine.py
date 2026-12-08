@@ -271,10 +271,19 @@ def execute_plan(plan, session_id, confirmed=False):
                 pass
         raise
 
+    audit_pending = False
+    if validation.get("repairs"):
+        for op in plan["operations"]:
+            target = _target(root, op["path"])
+            if target.is_file():
+                try:
+                    record_file_change(session_id, op["path"], "modified", sync=False)
+                except Exception:
+                    audit_pending = True
     run_result = None
     if plan["intent"] == "create_project" and validation.get("status") == "passed" and plan.get("generation", {}).get("auto_run", True):
         run_result = run_project(root / plan["project"], plan["language"])
-    sync_pending = False
+    sync_pending = audit_pending
     try:
         sync_outboxes()
     except Exception:
@@ -285,5 +294,5 @@ def execute_plan(plan, session_id, confirmed=False):
     return {"status": final_status,
             "written": [op["path"] for op in plan["operations"]],
             "validation": validation, "run": run_result,
-            "ai_calls": 0, "orchestration_sync_pending": sync_pending,
+            "ai_calls": 0, "orchestration_sync_pending": sync_pending, "audit_pending": audit_pending,
             "message": "Generator deterministik selesai tanpa panggilan AI."}
