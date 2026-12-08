@@ -134,8 +134,8 @@ studio_template = ROOT / "brain_app/templates/brain_app/code_studio.html"
 studio_html = studio_template.read_text(encoding="utf-8")
 studio_js_path = ROOT / "brain_app/static/brain_app/code_studio.js"
 studio_js = studio_js_path.read_text(encoding="utf-8")
-studio_ids = set(re.findall(r'\\bid=["\\']([^"\\']+)["\\']', studio_html))
-studio_refs = set(re.findall(r"""\\$\\(['"]([^'"]+)['"]\\)""", studio_js))
+studio_ids = set(re.findall(r'\bid=["\']([^"\']+)["\']', studio_html))
+studio_refs = set(re.findall(r"""\$\(['"]([^'"]+)['"]\)""", studio_js))
 studio_missing = sorted(studio_refs - studio_ids)
 if studio_missing:
     raise SystemExit("Code Studio missing DOM IDs: " + ", ".join(studio_missing))
@@ -143,7 +143,7 @@ studio_result = subprocess.run(["node", "--check", "-"], input=studio_js, text=T
 if studio_result.returncode:
     sys.stderr.write(studio_result.stderr)
     raise SystemExit(studio_result.returncode)
-studio_api_paths = set(re.findall(r"""(?:api|post)\\(['"](/api/[^'"]+)['"]""", studio_js))
+studio_api_paths = set(re.findall(r"""(?:api|post)\(['"](/api/[^'"]+)['"]""", studio_js))
 studio_unmatched = sorted(path.split("?", 1)[0] for path in studio_api_paths if path.split("?", 1)[0] not in routes)
 if studio_unmatched:
     raise SystemExit("Code Studio API routes not registered: " + ", ".join(studio_unmatched))
