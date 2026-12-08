@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", output: [] };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", output: [] };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
