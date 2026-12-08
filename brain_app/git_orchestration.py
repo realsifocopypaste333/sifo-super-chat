@@ -13,6 +13,7 @@ import json
 import os
 import re
 import sqlite3
+import subprocess
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -390,10 +391,64 @@ def record_file_change(session_id: str, relative_path: str,
     return {"change_id": change_id, "sha256": digest, "recorded_at": stamp}
 
 
+
+def capture_workspace(session_id: str, max_files: int = 500) -> dict:
+    """Automatically capture real Git working-tree changes for an active session."""
+    initialize()
+    if not 1 <= int(max_files) <= 2_000:
+        raise OrchestrationError("max_files harus 1..2000.")
+    with _database(WORKING_DB) as db:
+        session = db.execute(
+            "SELECT project_root,status FROM work_sessions WHERE session_id=?",
+            (session_id,),
+        ).fetchone()
+    if not session or session["status"] != "active":
+        raise OrchestrationError("Sesi kerja tidak ditemukan atau tidak aktif.")
+    root = Path(session["project_root"]).resolve()
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(root), "status", "--porcelain=v1", "-z",
+             "--untracked-files=all", "--no-renames"],
+            capture_output=True, timeout=20, check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise OrchestrationError(f"Gagal membaca status Git workspace: {exc}") from exc
+    if result.returncode:
+        detail = result.stderr.decode("utf-8", "replace").strip()
+        raise OrchestrationError(f"Workspace bukan Git repository yang valid: {detail}")
+    entries = [item for item in result.stdout.split(b"\0") if item]
+    captured, skipped = [], []
+    for entry in entries[:int(max_files)]:
+        if len(entry) < 4 or entry[2:3] != b" ":
+            skipped.append({"entry": entry[:160].decode("utf-8", "replace"),
+                             "reason": "format Git status tidak dikenali"})
+            continue
+        status_code = entry[:2].decode("ascii", "replace")
+        relative = entry[3:].decode("utf-8", "surrogateescape")
+        operation = ("deleted" if "D" in status_code else
+                     "created" if "?" in status_code or "A" in status_code else
+                     "modified")
+        try:
+            item = record_file_change(session_id, relative, operation)
+            captured.append({"path": relative, **item})
+        except (OrchestrationError, OSError) as exc:
+            skipped.append({"path": relative, "reason": str(exc)})
+    if len(entries) > int(max_files):
+        skipped.append({"reason": "batas jumlah file tercapai",
+                         "remaining": len(entries) - int(max_files)})
+    return {"session_id": session_id, "detected": len(entries),
+            "captured": len(captured), "skipped": skipped,
+            "files": captured}
+
+
+
 def finish_work(session_id: str, status: str = "completed") -> dict:
     initialize()
     if status not in {"completed", "abandoned"}:
         raise OrchestrationError("status harus completed atau abandoned.")
+    capture = capture_workspace(session_id) if status == "completed" else {
+        "captured": 0, "skipped": [], "files": []
+    }
     stamp = _now()
     with _database(WORKING_DB) as db:
         db.execute("BEGIN IMMEDIATE")
@@ -414,7 +469,8 @@ def finish_work(session_id: str, status: str = "completed") -> dict:
             db.rollback()
             raise
     sync_outboxes()
-    return {"session_id": session_id, "status": status, "finished_at": stamp}
+    return {"session_id": session_id, "status": status, "finished_at": stamp,
+            "auto_capture": capture}
 
 
 def check() -> dict:
