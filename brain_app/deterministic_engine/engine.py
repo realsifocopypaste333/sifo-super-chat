@@ -163,20 +163,80 @@ def _atomic_write(path, payload):
 
 
 def _validate(plan):
-    if not isinstance(plan, dict) or plan.get("version") != PLAN_VERSION:
-        raise EngineError("Versi plan tidak valid.")
-    if plan.get("language") not in LANGUAGES:
-        raise EngineError("Bahasa tidak didukung.")
-    ops = plan.get("operations")
-    if not isinstance(ops, list) or not 1 <= len(ops) <= 20:
-        raise EngineError("Daftar operasi plan tidak valid.")
-    for op in ops:
-        if not isinstance(op, dict) or op.get("type") not in {"create_file", "append_python_function"}:
-            raise EngineError("Jenis operasi tidak diizinkan.")
-        _relative(op.get("path", ""))
-        content = op.get("content")
-        if not isinstance(content, str) or len(content.encode("utf-8")) > MAX_FILE:
-            raise EngineError("Konten file tidak valid atau terlalu besar.")
+    if not isinstance(plan, dict) or plan.get('version') != PLAN_VERSION:
+        raise EngineError('Versi plan tidak valid.')
+    if not isinstance(plan.get('language'), str) or plan.get('language') not in LANGUAGES:
+        raise EngineError('Bahasa tidak didukung.')
+    intent = plan.get('intent')
+    if intent == 'create_project':
+        try:
+            canonical = make_spec_plan(plan.get('spec'))
+        except (ValueError, TypeError, KeyError) as exc:
+            raise EngineError('Spesifikasi plan tidak valid.') from exc
+        if plan != canonical:
+            raise EngineError('Isi plan tidak cocok dengan spesifikasi kanonis. Buat ulang plan.')
+    elif intent == 'add_python_function':
+        if plan.get('language') != 'python' or plan.get('requires_confirmation') is not True or plan.get('ai_required') is not False:
+            raise EngineError('Metadata plan fungsi tidak valid.')
+        operations = plan.get('operations')
+        if not isinstance(operations, list) or len(operations) != 1:
+            raise EngineError('Plan fungsi harus memiliki tepat satu operasi.')
+        op = operations[0]
+        if not isinstance(op, dict) or set(op) != {'type', 'path', 'name', 'content'} or op.get('type') != 'append_python_function':
+            raise EngineError('Operasi fungsi tidak diizinkan.')
+        path = _relative(op.get('path', ''))
+        if path.suffix.lower() != '.py' or not isinstance(op.get('name'), str) or not IDENT.fullmatch(op['name']):
+            raise EngineError('Target fungsi Python tidak valid.')
+        content = op.get('content')
+        if not isinstance(content, str) or len(content.encode('utf-8')) > MAX_FILE:
+            raise EngineError('Konten fungsi tidak valid atau terlalu besar.')
+        try:
+            tree = ast.parse(content)
+        except SyntaxError as exc:
+            raise EngineError('Kode fungsi pada plan tidak valid.') from exc
+        if len(tree.body) != 1 or not isinstance(tree.body[0], ast.FunctionDef) or tree.body[0].name != op['name']:
+            raise EngineError('Plan hanya boleh menambahkan satu fungsi tingkat atas.')
+        function = tree.body[0]
+        if function.decorator_list or function.returns or function.args.vararg or function.args.kwarg or function.args.defaults or function.args.kw_defaults:
+            raise EngineError('Dekorator, anotasi return, dan parameter dinamis tidak diizinkan.')
+        if any(not IDENT.fullmatch(arg.arg) for arg in function.args.args):
+            raise EngineError('Parameter fungsi tidak valid.')
+        if len(function.body) != 2 or not (isinstance(function.body[0], ast.Expr) and isinstance(function.body[0].value, ast.Constant) and isinstance(function.body[0].value.value, str) and isinstance(function.body[1], ast.Return):
+            raise EngineError('Isi fungsi di luar docstring dan return tidak diizinkan.')
+        returned = function.body[1].value
+        if returned is not None:
+            names = []
+            def collect_names(node):
+                if isinstance(node, ast.Name):
+                    names.append(node.id)
+                elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+                    collect_names(node.left)
+                    collect_names(node.right)
+                else:
+                    raise EngineError('Ekspresi return fungsi tidak diizinkan.')
+            collect_names(returned)
+            if not names or any(name not in {arg.arg for arg in function.args.args} for name in names):
+                raise EngineError('Return fungsi hanya boleh menggabungkan parameter.')
+    else:
+        raise EngineError('Intent plan tidak dikenal.')
+    operations = plan.get('operations')
+    if not isinstance(operations, list) or not 1 <= len(operations) <= 20:
+        raise EngineError('Daftar operasi plan tidak valid.')
+    seen = set()
+    for op in operations:
+        if not isinstance(op, dict):
+            raise EngineError('Operasi plan tidak valid.')
+        path = _relative(op.get('path', ''))
+        if path.as_posix() in seen:
+            raise EngineError('Path duplikat tidak diizinkan dalam satu plan.')
+        seen.add(path.as_posix())
+        content = op.get('content')
+        if not isinstance(content, str) or len(content.encode('utf-8')) > MAX_FILE:
+            raise EngineError('Konten file tidak valid atau terlalu besar.')
+        if intent == 'create_project' and (op.get('type') != 'create_file' or path.parts[0] != plan['project']):
+            raise EngineError('Plan proyek hanya boleh membuat file di direktori proyeknya.')
+        if intent == 'add_python_function' and op.get('type') != 'append_python_function':
+            raise EngineError('Jenis operasi fungsi tidak diizinkan.')
 
 
 def _validate_generated_project(project_root, language, generation=None):
