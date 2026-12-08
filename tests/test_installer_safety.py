@@ -194,6 +194,7 @@ class InstallerSafetyTests(unittest.TestCase):
         start_at = ecosystem.index("cmd_start() {")
         stop_at = ecosystem.index("\ncmd_stop() {", start_at)
         start_body = ecosystem[start_at:stop_at]
+        self.assertIn("systemctl_root start litellm.service", start_body)
         self.assertIn("user_systemctl start hermes-gateway.service", start_body)
         self.assertIn("systemctl_root start hermes-gateway.service", start_body)
         self.assertIn("cmd_webui_restart", start_body)
