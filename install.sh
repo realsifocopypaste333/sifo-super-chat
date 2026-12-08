@@ -314,6 +314,7 @@ SYSTEMD_USER_UNITS=(
   litellm.service
   hermes-gateway.service
   hermes-webui.service
+  opencode-web.service
 )
 system_unit_state() {
   local unit="$1" state
