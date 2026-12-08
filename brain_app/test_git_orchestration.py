@@ -1,0 +1,59 @@
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+from brain_app import git_orchestration as orchestration
+
+
+class ThreeStoreOrchestratorTests(TestCase):
+    def setUp(self):
+        self.temp = TemporaryDirectory(prefix="sifo-three-store-test-")
+        base = Path(self.temp.name)
+        self.patches = [
+            patch.object(orchestration, "ROOT", base / "vaults" / "orchestration"),
+            patch.object(orchestration, "MAIN_DB", base / "vaults" / "orchestration" / "main.sqlite3"),
+            patch.object(orchestration, "CODING_DB", base / "vaults" / "orchestration" / "coding.sqlite3"),
+            patch.object(orchestration, "WORKING_DB", base / "vaults" / "orchestration" / "working.sqlite3"),
+            patch.object(orchestration, "CODING_GIT", base / "vaults" / "coding-notes"),
+        ]
+        for item in self.patches:
+            item.start()
+        self.project = base / "project"
+        self.project.mkdir()
+
+    def tearDown(self):
+        for item in reversed(self.patches):
+            item.stop()
+        self.temp.cleanup()
+
+    def test_initialization_is_idempotent_and_all_stores_are_healthy(self):
+        orchestration.initialize()
+        orchestration.initialize()
+        result = orchestration.check()
+        self.assertTrue(result["healthy"])
+        self.assertEqual(set(result["databases"]), {"main", "coding", "working"})
+
+    def test_working_events_reach_primary_once(self):
+        session = orchestration.start_work(str(self.project), "Test a real local change")
+        source = self.project / "example.py"
+        source.write_text("value = 1\n", encoding="utf-8")
+        change = orchestration.record_file_change(
+            session["session_id"], "example.py", "created"
+        )
+        self.assertEqual(len(change["sha256"]), 64)
+        orchestration.sync_outboxes()
+        with orchestration._database(orchestration.MAIN_DB) as db:
+            before = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        orchestration.sync_outboxes()
+        with orchestration._database(orchestration.MAIN_DB) as db:
+            after = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
+        self.assertEqual(before, after)
+        self.assertGreaterEqual(after, 2)
+
+    def test_path_escape_is_rejected(self):
+        session = orchestration.start_work(str(self.project), "Reject path traversal")
+        with self.assertRaises(orchestration.OrchestrationError):
+            orchestration.record_file_change(
+                session["session_id"], "../outside.py", "modified"
+            )
