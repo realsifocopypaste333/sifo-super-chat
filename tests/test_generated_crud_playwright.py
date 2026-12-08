@@ -28,6 +28,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 "fields": [
                     {"name": "name", "type": "text", "required": True},
                     {"name": "price", "type": "decimal", "required": True},
+                    {"name": "active", "type": "boolean", "required": True},
                 ],
             }],
             "pages": [{"name": "home", "title": "Products"}],
@@ -59,8 +60,10 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                     self.assertIn("min", page.locator('[role="alert"]').inner_text().lower())
 
                     page.locator('input[name="price"]').fill("3.5")
+                    page.locator('input[name="active"]').uncheck()
                     page.locator('button[type="submit"]').click()
                     self.assertIn("Coffee", page.locator("tbody").inner_text())
+                    self.assertIn("No", page.locator("tbody").inner_text())
 
                     page.locator('input[name="name"]').fill("Coffee")
                     page.locator('input[name="price"]').fill("4")
@@ -87,12 +90,22 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                     imported = {
                         "schema_version": 1,
                         "project": spec["project"],
-                        "data": {"Product": [{"id": "import-1", "name": "Tea", "price": 2.0}]},
+                        "data": {"Product": [{"id": "import-1", "name": "Tea", "price": 2.0, "active": False}]},
                     }
                     page.locator("#import-file").set_input_files({
                         "name": "restore.json",
                         "mimeType": "application/json",
                         "buffer": json.dumps(imported).encode("utf-8"),
+                    })
+                    self.assertIn("Tea", page.locator("tbody").inner_text())
+                    invalid_import = {
+                        "schema_version": 1, "project": spec["project"],
+                        "data": {"Product": [{"id": "bad-1", "name": "Tea", "price": -3, "active": False}]},
+                    }
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    page.locator("#import-file").set_input_files({
+                        "name": "invalid.json", "mimeType": "application/json",
+                        "buffer": json.dumps(invalid_import).encode("utf-8"),
                     })
                     self.assertIn("Tea", page.locator("tbody").inner_text())
                     page.reload()
