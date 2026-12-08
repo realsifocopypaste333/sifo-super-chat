@@ -1250,20 +1250,16 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
     if provider == "google":
         _probe_gemini_model_access(api_key, model)
     annotated = _annotate_catalog_for_account(provider, allowed_catalog, resolved_tier)
-    _persist_verified_custom_profile(
+    # The persistence helper returns the safe profile summary (including its
+    # stable ID). Re-reading the JSON file here is redundant and makes the
+    # activation path fragile when storage is mocked or concurrently updated.
+    profile = _persist_verified_custom_profile(
         label, base_url, api_key, model, [item["id"] for item in annotated],
         provider_id=provider, account_tier=account_tier, resolved_tier=resolved_tier,
         tier_detection=detection, full_model_catalog=full_catalog,
         allowed_model_catalog=annotated,
     )
-    stored = _read_custom_profiles()
-    profile = next((
-        item for item in stored.get("profiles", [])
-        if isinstance(item, dict)
-        and item.get("base_url", "").rstrip("/") == base_url.rstrip("/")
-        and item.get("api_key") == str(api_key).strip()
-    ), None)
-    if not profile:
+    if not isinstance(profile, dict) or not profile.get("id"):
         raise RuntimeError("Profil API tidak dapat disimpan.")
     aktifkan_custom_profile(profile["id"], model=model)
     simpan_konfig("custom_openai", model)

@@ -914,7 +914,10 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
             {"id": "gemini-3.1-pro-preview", "tier_class": "paid"},
         ]
 
-        with self.assertRaisesRegex(RuntimeError, "tidak memuat model dengan harga Free Tier resmi"):
+        with self.assertRaisesRegex(
+            RuntimeError,
+            "Tidak ada model yang terbukti cocok untuk Account tier FREE_UNCONFIRMED",
+        ):
             provider_engine.auto_configure_custom_provider("AIza-test", "google")
 
         mock_persist.assert_not_called()
