@@ -1,5 +1,5 @@
 """Fixed-command compiler/test adapters and bounded shared repair loop."""
-import importlib.util,json,os,shutil,subprocess,sys,tempfile
+import importlib.util,json,os,re,shutil,subprocess,sys,tempfile
 from pathlib import Path
 def _run(cmd,cwd,timeout=45,env=None):
  try:
@@ -108,6 +108,24 @@ def validate_project(root,language):
  return {"status":status,"checks":checks,"diagnostics":diagnostics,"language":language}
 def apply_safe_repairs(root,language,diagnostics):
  actions=[]
+ if language in {"c","cpp"}:
+  source=Path(root)/("src/main.c" if language=="c" else "src/main.cpp")
+  allow={"c":{"stdbool.h","stdint.h","stdio.h","string.h","stdlib.h","stddef.h","math.h"},
+         "cpp":{"cstdint","iostream","optional","string","vector","utility","algorithm"}}[language]
+  combined="\\n".join(str(item.get("message","")) for item in diagnostics)
+  suggested=re.findall(r"#include\\s*<([A-Za-z0-9_.]+)>",combined)
+  safe=[header for header in dict.fromkeys(suggested) if header in allow]
+  if source.is_file() and safe:
+   original=source.read_text(encoding="utf-8")
+   updated=original
+   added=[]
+   for header in safe:
+    if not re.search(r"^\\s*#\\s*include\\s*[<\\\"]"+re.escape(header)+r"[>\\\"]",updated,re.M):
+     added.append(header)
+   if added:
+    updated="".join(f"#include <{header}>\\n" for header in added)+updated
+    source.write_text(updated,encoding="utf-8")
+    actions.append({"rule":"c_cpp.compiler-suggested-standard-header","status":"applied","headers":added})
  if language=="python" and any(x.get("tool")=="ruff" for x in diagnostics):
   ruff=shutil.which("ruff")
   if ruff:
