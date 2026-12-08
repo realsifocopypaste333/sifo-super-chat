@@ -497,9 +497,9 @@ def run_safe_autofix(session_id: str) -> dict:
         try:
             current = read_file(relative)
             content = current["content"]
-            fixed = re.sub(r"[ \\t]+(?=\\r?$)", "", content, flags=re.MULTILINE)
-            if fixed and not fixed.endswith("\\n"):
-                fixed += "\\n"
+            fixed = re.sub(r"[ \t]+(?=\r?$)", "", content, flags=re.MULTILINE)
+            if fixed and not fixed.endswith("\n"):
+                fixed += "\n"
             if fixed == content:
                 continue
             saved = save_file(relative, fixed, current["sha256"], session_id)
