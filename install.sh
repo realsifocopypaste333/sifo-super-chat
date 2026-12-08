@@ -1524,6 +1524,37 @@ fi
 # only. Keep its official one-time sign-in flow available; do not open :8000
 # directly, disable authentication, or alter the user's Hermes credentials.
 open_primary_sifo_web_ui
+
+# Offer the same unified service controller used after installation.
+# Default to NO to preserve the installer's existing behavior: companion
+# services remain stopped unless the user explicitly requests START ALL.
+if [ -x "$DIR/sifo-ctl.sh" ]; then
+  printf '\\n%bSERVICE CONTROL / KONTROL LAYANAN%b\\n' "$C_CYAN$C_BOLD" "$C_RESET"
+  prompt "Jalankan START ALL sekarang (SIFO + semua komponen pendamping terpasang)? [y/N]: " "Run START ALL now (SIFO + every installed companion component)? [y/N]: "
+  read -r START_ALL_AFTER_INSTALL || START_ALL_AFTER_INSTALL="n"
+  case "$START_ALL_AFTER_INSTALL" in
+    y|Y|yes|YES|ya|YA)
+      APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+      APP_HOME="${APP_HOME:-$HOME}"
+      local_start_all_env=("HOME=$APP_HOME" "SUDO_USER=$RUN_USER" "SIFO_LANG=$LC")
+      if [ -n "$INSTALL_DESKTOP_DISPLAY" ]; then local_start_all_env+=("DISPLAY=$INSTALL_DESKTOP_DISPLAY"); fi
+      if [ -n "$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]; then local_start_all_env+=("WAYLAND_DISPLAY=$INSTALL_DESKTOP_WAYLAND_DISPLAY"); fi
+      if [ -n "$INSTALL_DESKTOP_XAUTHORITY" ]; then local_start_all_env+=("XAUTHORITY=$INSTALL_DESKTOP_XAUTHORITY"); fi
+      info "Menjalankan satu pengelola terpadu: START ALL." "Running the unified service controller: START ALL."
+      if run_as_app_user env "${local_start_all_env[@]}" bash "$DIR/sifo-ctl.sh" start-all; then
+        success "START ALL berhasil diproses." "START ALL completed successfully."
+      else
+        warning "START ALL selesai dengan sebagian layanan gagal. Periksa: bash \"$DIR/sifo-ctl.sh\" status" "START ALL finished with some service errors. Inspect: bash \"$DIR/sifo-ctl.sh\" status"
+      fi
+      ;;
+    *)
+      info "START ALL dilewati. Layanan pendamping tetap mengikuti status aman setelah instalasi." "START ALL skipped. Companion services remain in the safe post-install state."
+      ;;
+  esac
+else
+  warning "sifo-ctl.sh tidak ditemukan; kontrol START ALL/STOP ALL terpadu tidak tersedia." "sifo-ctl.sh was not found; unified START ALL/STOP ALL controls are unavailable."
+fi
+
 if [ "$INSTALL_SELECTION_MODE" != "core" ]; then
   if [ -x /usr/local/bin/sifo-ecosystem ]; then
     info "Hermes Web UI bawaan tidak dibuka otomatis. Untuk menjalankan dan login secara manual: sifo-ecosystem native-webui-open" "The built-in Hermes Web UI is not opened automatically. To start it and sign in manually: sifo-ecosystem native-webui-open"
@@ -1539,7 +1570,7 @@ success "$M_DONE" "$M_DONE"
 info "Akses lokal: http://127.0.0.1:7779" "Local access: http://127.0.0.1:7779"
 info "Akses LAN: http://<IP-SERVER-LAN>:7779" "LAN access: http://<SERVER-LAN-IP>:7779"
 info "Kelola pengguna: http://<IP-SERVER-LAN>:7779/admin/" "Manage users: http://<SERVER-LAN-IP>:7779/admin/"
-info "START ALL (semua komponen terpasang): %s" "START ALL (all installed components): %s" "bash \"$DIR/sifo-ctl.sh\" start"
+info "START ALL (semua komponen terpasang): %s" "START ALL (all installed components): %s" "bash \"$DIR/sifo-ctl.sh\" start-all"
 info "STOP ALL (semua layanan SIFO dan pendamping): %s" "STOP ALL (all SIFO and companion services): %s" "bash \"$DIR/sifo-ctl.sh\" stop-all"
 info "Untuk restart seluruh layanan SIFO terkelola dalam satu perintah: %s" "To restart all managed SIFO services with one command: %s" "bash \"$DIR/sifo-ctl.sh\" restart-all"
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
