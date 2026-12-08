@@ -264,6 +264,8 @@ cmd_start() {
     gal "$(m id "Sebagian service gagal start; periksa status dan journal masing-masing." && m en "Some services failed to start; inspect their status and journals.")"
     result=1
   fi
+  # Start the primary SIFO React + PlayCanvas service after its dependencies.
+  if ! mulai_web; then result=1; fi
   if ! frontend_node_ready; then
     gal "$(m id "SIFO Web UI belum siap; periksa journal sifo-super-chat.service." && m en "SIFO Web UI is not ready; inspect the sifo-super-chat.service journal.")"
     result=1
