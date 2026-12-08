@@ -502,3 +502,10 @@ kbd{border-color:#3b4c64;background:#1b293a;color:#d0dff0}
 .auto-code-option span{display:grid;gap:3px;min-width:0}
 .auto-code-option strong{font-size:12px;font-weight:700}
 .auto-code-option small{color:var(--muted);font-size:11px;line-height:1.45}
+
+/* Local-first controls stay readable without hiding the AI selector. */
+.auto-local-toggle{display:inline-flex;align-items:center;gap:5px;flex:none;padding:0 8px;color:#9fb0c7;font-size:9px;white-space:nowrap}
+.auto-local-toggle input{accent-color:var(--good)}
+.bottom-tabs{min-width:0;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#46536b transparent}
+.bottom-tabs>*{flex-shrink:0}
+@media(max-width:900px){.auto-local-toggle{font-size:8px;padding:0 5px}}
