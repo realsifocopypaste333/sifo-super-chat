@@ -13,7 +13,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("action", choices=(
             "init", "check", "status", "sync", "snapshot-primary", "add-note",
-            "start-work", "record-file", "finish-work",
+            "start-work", "record-file", "auto-capture", "finish-work",
         ))
         parser.add_argument("--project", default="")
         parser.add_argument("--title", default="")
@@ -49,6 +49,8 @@ class Command(BaseCommand):
                 result = orchestration.record_file_change(
                     opts["session"], opts["path"], opts["operation"], opts["test_result"]
                 )
+            elif action == "auto-capture":
+                result = orchestration.capture_workspace(opts["session"])
             elif action == "finish-work":
                 result = orchestration.finish_work(opts["session"], opts["status"])
             self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))
