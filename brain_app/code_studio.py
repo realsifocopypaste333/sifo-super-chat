@@ -25,7 +25,7 @@ from .git_orchestration import (
 )
 
 ROOT = Path(settings.BASE_DIR).resolve()
-MAX_EDITOR_BYTES = 512 * 1024
+MAX_EDITOR_BYTES = min(512 * 1024, workspace_native.MAX_FILE_BYTES)
 
 
 class CodeStudioError(ValueError):
