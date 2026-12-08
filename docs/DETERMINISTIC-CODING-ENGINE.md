@@ -9,7 +9,8 @@ The engine is deterministic and does not import or call AI providers. It support
 - Python function insertion after parsing the existing source with ast.
 - Isolated project directories, workspace path/symlink checks, exclusive file creation and bounded writes.
 - Active Code Studio session enforcement and Working SQLite file snapshots.
-- Python syntax validation, bounded C compiler/Rust Cargo checks when toolchains are installed.\n- Outbox synchronization with a visible pending flag.
+- Python syntax validation, bounded C compiler/Rust Cargo checks when toolchains are installed.
+- Outbox synchronization with a visible pending flag.
 
 ## Supported commands
 
