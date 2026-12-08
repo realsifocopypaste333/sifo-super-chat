@@ -9,5 +9,6 @@ struct {{ entity.name }} {
 int main() {
     std::cout << "{{ spec.project.name }}" << std::endl;
 {% for page in spec.pages %}    std::cout << "Page: {{ page.title }}" << std::endl;
+{% endfor %}{% for command in spec.cli_commands %}    std::cout << "Command: {{ command.name }} - {{ command.description }}" << std::endl;
 {% endfor %}    return 0;
 }
