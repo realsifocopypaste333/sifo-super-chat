@@ -92,7 +92,7 @@ def analyze_workspace(root: Path | None = None) -> dict:
             if line.rstrip(" \\t") != line:
                 add(path, number, "warning", "trailing-whitespace", "Baris memiliki spasi/tab di akhir.")
 
-        if raw and not raw.endswith(b"\\n"):
+        if raw and not raw.endswith(b"\n"):
             add(path, max(1, len(lines)), "warning", "missing-final-newline", "File belum diakhiri newline.")
 
         suffix = path.suffix.lower()
