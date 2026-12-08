@@ -345,11 +345,14 @@ def record_file_change(session_id: str, relative_path: str,
         else:
             if not target.is_file():
                 raise OrchestrationError("File kerja belum ada di workspace lokal.")
-            if target.stat().st_size > MAX_WORK_FILE_BYTES:
+            # Read at most limit+1 bytes so a concurrent file growth cannot
+            # turn the size check into an unbounded memory allocation.
+            with target.open("rb") as stream:
+                snapshot = stream.read(MAX_WORK_FILE_BYTES + 1)
+            if len(snapshot) > MAX_WORK_FILE_BYTES:
                 raise OrchestrationError(
                     f"Snapshot dibatasi {MAX_WORK_FILE_BYTES} byte per file agar database tidak membengkak."
                 )
-            snapshot = target.read_bytes()
             digest = hashlib.sha256(snapshot).hexdigest()
         stamp, change_id = _now(), str(uuid.uuid4())
         db.execute("BEGIN IMMEDIATE")
