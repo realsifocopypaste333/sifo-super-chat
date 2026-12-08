@@ -24,7 +24,9 @@ MAX_ACTIVE_DEBATES = 3
 MAX_DEBATE_PARTICIPANTS = 8
 MAX_CONSENSUS_ROUNDS = 8
 MAX_DEBATE_TOPIC_LENGTH = 4000
-MAX_CONTEXT_MESSAGES = 26
+MAX_CONTEXT_MESSAGES = 8
+COLLABORATOR_MAX_OUTPUT_TOKENS = 850
+MODERATOR_MAX_OUTPUT_TOKENS = 650
 
 
 def _ensure_schema(db):
@@ -501,11 +503,12 @@ def _chat_agent_with_skills(messages, participant, explicit_skill_ids=None, auto
     skill_tool_names = {item["function"]["name"] for item in agent_skills.TOOL_SCHEMAS}
     shared_tool_names = {item["function"]["name"] for item in SHARED_AGENT_TOOLS}
 
-    for round_index in range(agent_skills.MAX_SKILL_TOOL_ROUNDS):
+    for round_index in range(min(agent_skills.MAX_SKILL_TOOL_ROUNDS, 2)):
         last_response = chat_llm(
             agent_messages,
             tools=SHARED_AGENT_TOOLS,
             otak=_pesan_otak(participant),
+            max_tokens=COLLABORATOR_MAX_OUTPUT_TOKENS,
         ) or {}
         tool_calls = last_response.get("tool_calls") or []
         if not tool_calls:
@@ -584,11 +587,11 @@ def _jalankan(debat_id):
     skill_assignments = agent_skills.assign_skills_to_roles(agent_roles, automatic_skill_ids)
     try:
         from .git_orchestration import context_prompt
-        orchestration_context = context_prompt(topik, limit=8, max_chars=10_000)
+        orchestration_context = context_prompt(topik, limit=4, max_chars=3_000)
     except Exception:
         orchestration_context = ""
     try:
-        local_knowledge = tool_cari_lokal(topik)
+        local_knowledge = str(tool_cari_lokal(topik))[:2_500]
     except Exception:
         local_knowledge = "Knowledge Base lokal tidak tersedia untuk sesi ini."
     pesan = [
@@ -661,7 +664,7 @@ def _jalankan(debat_id):
                 prompt_messages = _pesan_konteks(pesan)
                 assigned_skill_ids = skill_assignments.get(agent_role, [])
                 skill_context = agent_skills.render_skill_bundle(
-                    assigned_skill_ids, explicit_skill_ids, max_chars=12_000
+                    assigned_skill_ids, explicit_skill_ids, max_chars=3_500
                 )
                 assignment_text = (
                     "\n\nAUTOMATIC SPECIALIST SKILLS (assigned by deterministic local rules; "
@@ -676,7 +679,7 @@ def _jalankan(debat_id):
                     "secara independen dan tambahkan sudut pandang yang belum dibahas agen lain. "
                     f"PUTARAN {round_no}. Evaluasi solusi sementara dan semua kritik dari agen "
                     f"sebelumnya untuk masalah: {topik}. Jangan mengulang jawaban lama. "
-                    "Berikan koreksi atau perbaikan spesifik. Jika solusi sudah memadai, "
+                    "Batasi jawaban sekitar 120 kata kecuali sedang memberi unified diff yang diperlukan. Hindari mengulang konteks. Berikan koreksi atau perbaikan spesifik. Jika solusi sudah memadai,
                     "jelaskan mengapa dan akhiri dengan VOTE: AGREE. Jika masih ada celah "
                     "yang dapat diperbaiki, akhiri VOTE: REVISE. Jika ada cacat mendasar, "
                     "akhiri VOTE: DISAGREE. Gunakan bukti dan langkah uji yang dapat dilakukan."
@@ -798,13 +801,12 @@ def _jalankan(debat_id):
                     f"Agen aktif: {len(active_participants)}; agen gugur: {len(eliminated)}. "
                     f"Vote putaran terakhir: {', '.join(votes) or 'tidak ada'}.\n\nTranskrip:\n"
                     + "\n\n".join(
-                        f"[{x['nama']} · {x.get('role', 'agent')} · putaran {x['ronde']} · vote {x.get('vote', 'unknown')}] {x['teks']}"
-                        for x in successful[-40:]
+                        f"[{x['nama']} · {x.get('role', 'agent')} · putaran {x['ronde']} · vote {x.get('vote', 'unknown')}] {str(x['teks'])[:1400]}"
+                        for x in successful[-12:]
                     )
                     + "\n\nBuat kesimpulan profesional. Jika belum bulat, nyatakan sebagai rekomendasi terbaik sementara."
                 )},
             ]
-            synthesis_prompt[0]["content"] += "\n\n" + agent_skills.prompt_skill_catalog()
             synthesis = ""
             tried = set()
             for item in reversed(successful):
@@ -813,9 +815,10 @@ def _jalankan(debat_id):
                     continue
                 tried.add(participant)
                 try:
-                    result, _moderator_skills_used = _chat_agent_with_skills(
-                        synthesis_prompt, participant, explicit_skill_ids
-                    )
+                    result = chat_llm(
+                        synthesis_prompt, tools=None, otak=_pesan_otak(participant),
+                        max_tokens=MODERATOR_MAX_OUTPUT_TOKENS,
+                    ) or {}
                     synthesis = str((result or {}).get("content") or "").strip()
                     if synthesis:
                         break
@@ -839,7 +842,7 @@ def _jalankan(debat_id):
             try:
                 learned = belajar_dari_interaksi(
                     f"Kesimpulan AI Collaborator: {topik}", synthesis,
-                    "\n".join(x["teks"] for x in successful[-30:])[:6000],
+                    "\n".join(str(x["teks"])[:1000] for x in successful[-8:])[:3000],
                 )
                 if learned and learned.get("ok"):
                     with DEBAT_LOCK:
