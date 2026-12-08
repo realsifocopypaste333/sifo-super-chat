@@ -201,7 +201,7 @@ def _validate(plan):
             raise EngineError('Dekorator, anotasi return, dan parameter dinamis tidak diizinkan.')
         if any(not IDENT.fullmatch(arg.arg) for arg in function.args.args):
             raise EngineError('Parameter fungsi tidak valid.')
-        if len(function.body) != 2 or not (isinstance(function.body[0], ast.Expr) and isinstance(function.body[0].value, ast.Constant) and isinstance(function.body[0].value.value, str) and isinstance(function.body[1], ast.Return):
+        if len(function.body) != 2 or not (isinstance(function.body[0], ast.Expr) and isinstance(function.body[0].value, ast.Constant) and isinstance(function.body[0].value.value, str) and isinstance(function.body[1], ast.Return)):
             raise EngineError('Isi fungsi di luar docstring dan return tidak diizinkan.')
         returned = function.body[1].value
         if returned is not None and not (isinstance(returned, ast.Constant) and returned.value is None):
