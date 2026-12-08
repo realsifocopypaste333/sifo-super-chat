@@ -201,12 +201,17 @@
       const data = await api("/api/debat/status/?id=" + encodeURIComponent(state.debateId));
       renderFeed(data);
       if (!["jalan", "jeda", "menghentikan"].includes(data.status)) {
-        clearInterval(state.pollTimer); state.pollTimer = null;
+        clearTimeout(state.pollTimer); state.pollTimer = null;
         $("run-team").disabled = false; $("stop-team").disabled = true;
         toast("AI collaboration " + data.status);
         log("AI collaboration ended: " + data.status);
+      } else {
+        state.pollTimer = setTimeout(pollDebate, 2500);
       }
-    } catch (error) { log("Status polling: " + error.message, "error"); }
+    } catch (error) {
+      log("Status polling: " + error.message, "error");
+      if (state.debateId) state.pollTimer = setTimeout(pollDebate, 4000);
+    }
   };
   const runTeam = async () => {
     const goal = $("coding-goal").value.trim();
@@ -228,7 +233,7 @@
       $("agent-status").textContent = "RUNNING";
       $("agent-feed").innerHTML = '<div class="feed-empty">AI team started. Agents will take turns…</div>';
       $("decision-content").textContent = "Waiting for the AI team synthesis…";
-      state.pollTimer = setInterval(pollDebate, 2500); pollDebate();
+      pollDebate();
     } catch (error) { toast(error.message, true); $("run-team").disabled = false; $("stop-team").disabled = true; }
   };
   const stopTeam = async () => {
@@ -298,6 +303,6 @@
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") { event.preventDefault(); saveFile(); }
     if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "p") { event.preventDefault(); $("file-filter").focus(); }
   });
-  window.addEventListener("pagehide", () => { if (state.pollTimer) clearInterval(state.pollTimer); });
+  window.addEventListener("pagehide", () => { if (state.pollTimer) clearTimeout(state.pollTimer); });
   init();
 })();
