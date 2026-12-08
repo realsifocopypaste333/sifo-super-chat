@@ -8,7 +8,7 @@ SAFE_TEXT=re.compile(r"^[A-Za-z0-9 _.,:!?()/-]{0,100}$")
 RESERVED={"class","struct","enum","union","typedef","int","float","double","char","bool","void","return","if","else","for","while","switch","case","default","break","continue","const","static","extern","auto","new","delete","namespace","using","template","typename","public","private","protected","fn","let","mut","pub","mod","use","crate","self","Self","match","loop","move","async","await","where","type","impl","trait","true","false","None","True","False"}
 class SpecificationError(ValueError): pass
 def default_spec(name,language):
- return {"schema_version":1,"project":{"name":name,"language":language},"entities":[],"pages":[{"name":"home","title":"Home"}],"cli_commands":[{"name":"run","description":"Run the application"}],"validation_rules":[],"generation":{"safe_auto_fix":True,"max_retries":1}}
+ return {"schema_version":1,"project":{"name":name,"language":language},"entities":[],"pages":[{"name":"home","title":"Home"}],"cli_commands":[{"name":"run","description":"Run the application"}],"validation_rules":[],"generation":{"safe_auto_fix":True,"max_retries":1,"auto_run":True}}
 def _ident(v,label):
  if not isinstance(v,str) or not IDENT.fullmatch(v) or keyword.iskeyword(v) or v in RESERVED:
   raise SpecificationError(f"{label} harus identifier valid dan bukan keyword bahasa.")
@@ -55,6 +55,8 @@ def validate_spec(spec):
  retries=gen.get("max_retries",1)
  if not isinstance(retries,int) or isinstance(retries,bool) or not 0<=retries<=2: raise SpecificationError("max_retries harus 0..2.")
  auto_fix=gen.get("safe_auto_fix",False)
- if not isinstance(auto_fix,bool): raise SpecificationError("safe_auto_fix harus boolean.")
+ auto_run=gen.get("auto_run",True)
+ if not isinstance(auto_fix,bool) or not isinstance(auto_run,bool): raise SpecificationError("safe_auto_fix dan auto_run harus boolean.")
  gen["safe_auto_fix"]=auto_fix
+ gen["auto_run"]=auto_run
  return clean
