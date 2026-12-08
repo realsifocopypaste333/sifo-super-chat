@@ -1,15 +1,23 @@
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
+#include <string.h>
 {% for entity in spec.entities %}
 typedef struct {{ entity.name }} {
 {% for field in entity.fields %}{% if not field.required %}    bool has_{{ field.name }};
 {% endif %}    {{ types[field.type] }} {{ field.name }}{% if field.type == "text" %}[256]{% elif field.type == "date" %}[11]{% endif %};
 {% endfor %}} {{ entity.name }};
 {% endfor %}
-int main(void) {
+int main(int argc, char **argv) {
     puts("{{ spec.project.name }}");
-{% for page in spec.pages %}    puts("Page: {{ page.title }}");
-{% endfor %}{% for command in spec.cli_commands %}    puts("Command: {{ command.name }} - {{ command.description }}");
-{% endfor %}    return 0;
+    if (argc < 2) {
+        puts("Usage: app <command>");
+        return 0;
+    }
+{% for command in spec.cli_commands %}    if (strcmp(argv[1], "{{ command.name }}") == 0) {
+        puts("{{ command.description }}");
+        return 0;
+    }
+{% endfor %}    fprintf(stderr, "Unknown command: %s\n", argv[1]);
+    return 2;
 }

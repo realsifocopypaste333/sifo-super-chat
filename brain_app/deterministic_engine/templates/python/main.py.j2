@@ -1,3 +1,4 @@
+import argparse
 {% if spec.entities %}from dataclasses import dataclass
 {% endif %}{% for entity in spec.entities %}
 @dataclass(kw_only=True)
@@ -6,9 +7,17 @@ class {{ entity.name }}:
 {% endfor %}
 {% endfor %}
 def main() -> None:
+    parser = argparse.ArgumentParser(description="{{ spec.project.name }}")
+    commands = parser.add_subparsers(dest="command")
+{% for command in spec.cli_commands %}    commands.add_parser("{{ command.name }}", help="{{ command.description }}")
+{% endfor %}    args = parser.parse_args()
     print("{{ spec.project.name }}")
-{% for page in spec.pages %}    print("Page: {{ page.title }}")
-{% endfor %}{% for command in spec.cli_commands %}    print("Command: {{ command.name }} - {{ command.description }}")
+    if args.command is None:
+        parser.print_help()
+        return
+{% for command in spec.cli_commands %}    if args.command == "{{ command.name }}":
+        print("{{ command.description }}")
+        return
 {% endfor %}
 if __name__ == "__main__":
     main()

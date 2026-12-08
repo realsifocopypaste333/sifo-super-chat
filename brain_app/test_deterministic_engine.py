@@ -42,6 +42,22 @@ class PlanTests(TestCase):
         self.assertIn("demo/Cargo.toml", [x["path"] for x in engine.make_plan("buat proyek rust demo")["operations"]])
         self.assertIn("demo/CMakeLists.txt", [x["path"] for x in engine.make_plan("buat proyek cpp demo")["operations"]])
 
+    def test_generated_python_cli_commands_are_executable(self):
+        from brain_app.deterministic_engine.rendering import render_specification
+        from brain_app.deterministic_engine.specification import default_spec
+        import subprocess
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            spec = default_spec("cli_demo", "python")
+            spec["cli_commands"] = [{"name": "list", "description": "List all records"}]
+            for relative, content in render_specification(spec).items():
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+            result = subprocess.run([__import__("sys").executable, "main.py", "list"], cwd=root, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("List all records", result.stdout)
+
     def test_confirmation_required(self):
         plan = engine.make_plan("buat proyek python demo")
         self.assertTrue(plan["requires_confirmation"])

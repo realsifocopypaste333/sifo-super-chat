@@ -5,7 +5,14 @@ pub struct {{ entity.name }} {
 {% endfor %}}
 {% endfor %}
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
     println!("{{ spec.project.name }}");
-{% for page in spec.pages %}    println!("Page: {{ page.title }}");
-{% endfor %}{% for command in spec.cli_commands %}    println!("Command: {{ command.name }} - {{ command.description }}");
-{% endfor %}}
+    match args.get(1).map(|arg| arg.as_str()) {
+{% for command in spec.cli_commands %}        Some("{{ command.name }}") => println!("{{ command.description }}"),
+{% endfor %}        None => println!("Usage: app <command>"),
+        Some(other) => {
+            eprintln!("Unknown command: {}", other);
+            std::process::exit(2);
+        }
+    }
+}
