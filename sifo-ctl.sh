@@ -9,12 +9,9 @@
 #    ollama  :11434 | litellm :4000 | web :7779
 #
 #  PENTING / IMPORTANT:
-#  - "stop" HANYA menghentikan layanan yang DILUNCURKAN oleh
-#    SIFO sendiri (ditandai run/ollama.kita). Ollama yang sudah
-#    berjalan milik systemd/Anda TIDAK disentuh.
-#    "stop" only stops services LAUNCHED by SIFO itself (flag
-#    run/ollama.kita). An already-running system Ollama is left
-#    untouched.
+#  - "stop" and "stop-all" share one verified shutdown path for recognized
+#    SIFO/companion units in both system and user scopes, including Hermes
+#    and OpenCode Web. Units outside the fixed allowlist are never touched.
 #  - mode "foreground": web berjalan di depan; begitu web
 #    ditutup (Ctrl+C / tab / shutdown), SEMUA layanan ikut mati.
 #    "foreground" mode: web runs in front; the moment the web
