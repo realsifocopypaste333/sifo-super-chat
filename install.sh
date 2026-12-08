@@ -1444,6 +1444,13 @@ SIFOBRIDGE
   fi
 fi
 
+# Persist the manual Bridge choice for the later desktop Start shortcut.
+# Install All and Skip use the "all" profile marker and need no per-unit entry.
+if [ "$INSTALL_SELECTION_MODE" = "manual" ] && [ "$INSTALL_LAN_BRIDGE" -eq 1 ] \
+  && $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
+  printf '%s\\n' bridge | run_as_app_user tee -a "$APP_HOME/.config/sifo/start-components" >/dev/null
+fi
+
 # socat is exclusively the LAN forwarder for the modified SIFO WebUI:
 # LAN TCP/8888 -> 127.0.0.1:8787. Start it whenever that target is ready,
 # in MANUAL and INSTALL ALL alike. It is never coupled to Gateway/native Webapp.
