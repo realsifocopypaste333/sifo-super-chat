@@ -1017,3 +1017,21 @@ offline mode. The compressor is server-side and is applied before each provider
 adapter, so it covers Ollama, LiteLLM, OpenAI-compatible, Anthropic, and Gemini
 message flows without changing provider payload formats.
 
+
+
+## Three-store Git + SQLite coding orchestration
+
+The existing `sifo_orchestrator` remains the legacy knowledge/memory workflow. A separate additive command provides three isolated stores for coordination, coding notes, and actual local work tracking:
+
+```bash
+python manage.py sifo_git_orchestrator init
+python manage.py sifo_git_orchestrator check
+python manage.py sifo_git_orchestrator status
+python manage.py sifo_git_orchestrator sync
+```
+
+- `main.sqlite3`: primary idempotent event ledger and latest entity pointers.
+- `coding.sqlite3`: coding notes and a transactional outbox; Markdown notes are committed to the local `vaults/coding-notes` Git repository.
+- `working.sqlite3`: actual local work sessions, changed-file fingerprints and test outcomes. Source code stays in the real project working tree.
+
+The three runtime databases are ignored by Git. Outbox delivery is replay-safe; connections are short-lived and closed after each operation. See [the full architecture and commands](docs/THREE-STORE-ORCHESTRATOR.md).
