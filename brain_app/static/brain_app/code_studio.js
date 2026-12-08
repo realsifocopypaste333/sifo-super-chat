@@ -226,7 +226,8 @@
       toast(result.orchestration_sync_pending ? "Saved; primary ledger sync is pending" : "Saved and recorded in Working SQLite");
       log("Saved " + result.path + " · snapshot recorded before and after edit.");
       await refreshWorkspace();
-      if (hasLspForPath(result.path)) runDiagnostics();
+      if ($("auto-local-checks")?.checked) await runAutoLocalChecks(result.path);
+      if (hasLspForPath(result.path)) await runDiagnostics();
     } catch (error) { toast(error.message, true); log("Save failed: " + error.message, "error"); }
   };
   const escapeHtml = (value) => String(value).replace(/[&<>"']/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[ch]));
@@ -587,6 +588,32 @@
       toast(line, result.status !== "passed");
     } catch (error) { log(error.message, "error"); toast(error.message, true); }
     finally { button.disabled = false; button.textContent = "Run task"; }
+  };
+  const runAutoLocalChecks = async (path) => {
+    if (!state.sessionId) return;
+    const tasks = ["local-static-analysis"];
+    if (String(path || "").toLowerCase().endsWith(".py")) tasks.push("django-check");
+    log("Automatic local checks started · 0 AI calls");
+    for (const task of tasks) {
+      try {
+        const result = await post("/api/code/tasks/run/", { task, session_id: state.sessionId });
+        const message = result.label + ": " + result.status + (result.returncode === null ? "" : " (exit " + result.returncode + ")");
+        log(message, result.status === "passed" ? "info" : "error");
+        state.output.unshift({
+          message: message + "\n" + (result.output || "No output."),
+          type: result.status === "passed" ? "info" : "error",
+          time: new Date().toLocaleTimeString()
+        });
+        state.output = state.output.slice(0, 80);
+        if (result.status !== "passed") break;
+      } catch (error) {
+        log("Automatic local check unavailable: " + error.message, "error");
+        break;
+      }
+    }
+    state.bottom = "output";
+    document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "output"));
+    renderBottom();
   };
   const createFile = async () => {
     const path = prompt("New source file path relative to the repository root (existing folders only):", "brain_app/new_module.py");
