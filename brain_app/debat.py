@@ -583,6 +583,11 @@ def _jalankan(debat_id):
     automatic_skill_ids = list(skill_plan["selected"])
     skill_assignments = agent_skills.assign_skills_to_roles(agent_roles, automatic_skill_ids)
     try:
+        from .git_orchestration import context_prompt
+        orchestration_context = context_prompt(topik, limit=8, max_chars=10_000)
+    except Exception:
+        orchestration_context = ""
+    try:
         local_knowledge = tool_cari_lokal(topik)
     except Exception:
         local_knowledge = "Knowledge Base lokal tidak tersedia untuk sesi ini."
