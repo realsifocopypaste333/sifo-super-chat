@@ -190,7 +190,7 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_start_all_starts_every_installed_companion_in_dependency_order(self):
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
         start_at = ecosystem.index("cmd_start() {")
-        stop_at = ecosystem.index("\\ncmd_stop() {", start_at)
+        stop_at = ecosystem.index("\ncmd_stop() {", start_at)
         start_body = ecosystem[start_at:stop_at]
         self.assertIn("user_systemctl start hermes-gateway.service", start_body)
         self.assertIn("systemctl_root start hermes-gateway.service", start_body)
