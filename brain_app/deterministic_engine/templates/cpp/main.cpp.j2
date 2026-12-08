@@ -13,11 +13,13 @@ int main(int argc, char **argv) {
         std::cout << "Usage: app <command>" << std::endl;
         return 0;
     }
-    const std::string command = argv[1];
+{% if spec.cli_commands %}    const std::string command = argv[1];
 {% for command in spec.cli_commands %}    if (command == "{{ command.name }}") {
         std::cout << "{{ command.description }}" << std::endl;
         return 0;
     }
 {% endfor %}    std::cerr << "Unknown command: " << command << std::endl;
+{% else %}    std::cerr << "No CLI commands are configured." << std::endl;
+{% endif %}
     return 2;
 }

@@ -8,9 +8,10 @@ class {{ entity.name }}:
 {% endfor %}
 def main() -> None:
     parser = argparse.ArgumentParser(description="{{ spec.project.name }}")
-    commands = parser.add_subparsers(dest="command")
+{% if spec.cli_commands %}    commands = parser.add_subparsers(dest="command")
 {% for command in spec.cli_commands %}    commands.add_parser("{{ command.name }}", help="{{ command.description }}")
-{% endfor %}    args = parser.parse_args()
+{% endfor %}{% else %}    parser.add_subparsers(dest="command")
+{% endif %}    args = parser.parse_args()
     print("{{ spec.project.name }}")
     if args.command is None:
         parser.print_help()

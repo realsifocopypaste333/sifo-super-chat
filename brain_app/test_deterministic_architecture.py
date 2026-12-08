@@ -87,3 +87,21 @@ class NeutralSpecificationTests(TestCase):
    self.assertIn("#include <stdbool.h>",source.read_text())
    unsafe=apply_safe_repairs(root,"c",[{"tool":"gcc","message":"did you forget to '#include <evil.h>'?"}])
    self.assertEqual(unsafe,[])
+
+ def test_empty_cli_command_lists_compile_for_each_language(self):
+  import shutil
+  for lang,compilers in (("c",("cc","gcc","clang")),("cpp",("c++","g++","clang++"))):
+   if not any(shutil.which(name) for name in compilers): self.skipTest("Native C/C++ toolchain unavailable.")
+   with TemporaryDirectory() as tmp:
+    root=Path(tmp); spec=default_spec("empty_cli",lang); spec["cli_commands"]=[]
+    for relative,content in render_specification(spec).items():
+     target=root/relative; target.parent.mkdir(parents=True,exist_ok=True); target.write_text(content,encoding="utf-8")
+    result=validate_project(root,lang)
+    self.assertEqual(result["status"],"passed",result["diagnostics"])
+  if shutil.which("cargo") and shutil.which("rustc"):
+   with TemporaryDirectory() as tmp:
+    root=Path(tmp); spec=default_spec("empty_cli","rust"); spec["cli_commands"]=[]
+    for relative,content in render_specification(spec).items():
+     target=root/relative; target.parent.mkdir(parents=True,exist_ok=True); target.write_text(content,encoding="utf-8")
+    result=validate_project(root,"rust")
+    self.assertEqual(result["status"],"passed",result["diagnostics"])
