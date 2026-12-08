@@ -58,6 +58,34 @@ class PlanTests(TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn("List all records", result.stdout)
 
+    def test_generated_python_cli_commands_are_executable(self):
+        from brain_app.deterministic_engine.rendering import render_specification
+        from brain_app.deterministic_engine.specification import default_spec
+        import subprocess
+        import sys
+        with TemporaryDirectory() as temp:
+            root = Path(temp)
+            spec = default_spec("cli_demo", "python")
+            spec["cli_commands"] = [{"name": "list", "description": "List all records"}]
+            for relative, content in render_specification(spec).items():
+                target = root / relative
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content, encoding="utf-8")
+            result = subprocess.run([sys.executable, "main.py", "list"], cwd=root, capture_output=True, text=True, check=False)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            self.assertIn("List all records", result.stdout)
+
+    def test_plan_validation_rejects_tampering_and_accepts_zero_argument_functions(self):
+        plan = engine.make_plan("buat proyek python demo")
+        plan["operations"][0]["content"] += "\nimport os\n"
+        with self.assertRaises(engine.EngineError):
+            engine._validate(plan)
+        function_plan = engine.make_plan("tambah fungsi halo di app.py")
+        engine._validate(function_plan)
+        function_plan["operations"][0]["content"] += "\nimport os\n"
+        with self.assertRaises(engine.EngineError):
+            engine._validate(function_plan)
+
     def test_confirmation_required(self):
         plan = engine.make_plan("buat proyek python demo")
         self.assertTrue(plan["requires_confirmation"])
