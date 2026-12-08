@@ -21,7 +21,7 @@
 #    app is closed, ALL services stop with it.
 #
 #  Pemakaian / Usage:
-#    bash sifo-ctl.sh start|stop|stop-all|restart|status|foreground|open
+#    bash sifo-ctl.sh start|stop|stop-all|restart-all|restart|status|foreground|open
 # ============================================================
 set -u
 
@@ -420,6 +420,38 @@ cmd_stop_all() {
 }
 
 
+
+# ------------------------------------------------------------
+#  RESTART ALL — one operation: verified stop, then managed startup
+# ------------------------------------------------------------
+cmd_restart_all() {
+  banner
+  info "$(m id "RESTART ALL: menghentikan seluruh layanan SIFO terkelola, lalu menyalakan kembali layanan inti..." && m en "RESTART ALL: stopping all managed SIFO services, then starting the core stack...")"
+
+  # Stop All uses the installer's fixed system/user allowlist and also cleans
+  # tracked non-systemd processes. Never start again after an incomplete stop.
+  if ! cmd_stop_all; then
+    gal "$(m id "Restart dibatalkan karena penghentian semua layanan belum berhasil diverifikasi." && m en "Restart aborted because the complete service shutdown could not be verified.")"
+    return 1
+  fi
+
+  sleep 1
+  if ! cmd_start; then
+    gal "$(m id "Startup layanan inti gagal." && m en "Core service startup failed.")"
+    return 1
+  fi
+
+  if ! frontend_node_ready; then
+    gal "$(m id "Restart selesai tetapi SIFO React + PlayCanvas belum sehat. Periksa journal sifo-super-chat.service." && m en "Restart finished but SIFO React + PlayCanvas is not healthy. Inspect the sifo-super-chat.service journal.")"
+    return 1
+  fi
+
+  ok "$(m id "RESTART ALL berhasil: layanan inti SIFO sudah aktif dan health check UI lulus." && m en "RESTART ALL succeeded: the SIFO core services are active and the UI health check passed.")"
+  info "$(m id "Komponen pendamping opsional tetap mengikuti kebijakan manual; SIFO Next adalah layanan rebuild terpisah." && m en "Optional companion services remain manual by policy; SIFO Next is a separate rebuild service.")"
+  return 0
+}
+
+
 # ------------------------------------------------------------
 #  STATUS
 # ------------------------------------------------------------
@@ -440,8 +472,8 @@ cmd_status() {
   baris_status litellm "$PORT_LITELLM"
   baris_status web "$PORT_WEB"
   echo
-  m id "Perintah / Commands: start | stop | stop-all | restart | status | foreground | open"
-  m en "Commands: start | stop | stop-all | restart | status | foreground | open"
+  m id "Perintah / Commands: start | stop | stop-all | restart-all | restart | status | foreground | open"
+  m en "Commands: start | stop | stop-all | restart-all | restart | status | foreground | open"
 }
 
 # ------------------------------------------------------------
@@ -485,14 +517,15 @@ case "${1:-status}" in
   stop)       cmd_stop ;;
   stop-all)   cmd_stop_all ;;
   stop-deps)  cmd_stop_deps ;;
-  restart)    cmd_stop; sleep 1; cmd_start ;;
+  restart-all) cmd_restart_all ;;
+  restart)    cmd_restart_all ;;
   status)     cmd_status ;;
   foreground) cmd_foreground ;;
   open)       cmd_open ;;
   *)
     banner
-    m id "Pemakaian: bash sifo-ctl.sh {start|stop|stop-all|restart|status|foreground|open}"
-    m en "Usage: bash sifo-ctl.sh {start|stop|stop-all|restart|status|foreground|open}"
+    m id "Pemakaian: bash sifo-ctl.sh {start|stop|stop-all|restart-all|restart|status|foreground|open}"
+    m en "Usage: bash sifo-ctl.sh {start|stop|stop-all|restart-all|restart|status|foreground|open}"
     exit 2
     ;;
 esac
