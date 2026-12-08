@@ -337,7 +337,7 @@ stop_tracked_process() {
   ok "$(m id "$label: proses manual terkelola dihentikan (PID $pid)." && m en "$label: tracked manual process stopped (PID $pid).")"
 }
 
-cmd_stop() {
+cmd_stop_core() {
   banner
   if [[ "${SIFO_SYSTEMD_ALREADY_STOPPED:-0}" == "1" ]]; then
     info "$(m id "Unit systemd sudah dihentikan helper; membersihkan PID manual SIFO yang terdaftar..." && m en "Systemd units were already stopped by the helper; cleaning tracked manual SIFO PIDs...")"
@@ -407,7 +407,7 @@ cmd_stop_all() {
   # then stops non-systemd WebUI/OpenCode processes by their verified PID/state.
   # Also clean up any manually launched SIFO processes tracked by this checkout.
   if [ "$systemd_stopped" -eq 1 ]; then
-    SIFO_SYSTEMD_ALREADY_STOPPED=1 cmd_stop
+    SIFO_SYSTEMD_ALREADY_STOPPED=1 cmd_stop_core
   else
     cmd_stop
   fi
@@ -420,6 +420,10 @@ cmd_stop_all() {
 }
 
 
+# Both public stop commands use the same complete system/user systemd shutdown.
+cmd_stop() {
+  cmd_stop_all
+}
 
 # ------------------------------------------------------------
 #  RESTART ALL — one operation: verified stop, then managed startup
