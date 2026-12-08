@@ -127,6 +127,52 @@ result = subprocess.run(["node", "--check", "-"], input=js, text=True, capture_o
 if result.returncode:
     sys.stderr.write(result.stderr)
     raise SystemExit(result.returncode)
+
+# Code Studio is a separately served Django iframe application, so validate its
+# DOM contract and JavaScript syntax independently from the React shell.
+studio_template = ROOT / "brain_app/templates/brain_app/code_studio.html"
+studio_html = studio_template.read_text(encoding="utf-8")
+studio_js_path = ROOT / "brain_app/static/brain_app/code_studio.js"
+studio_js = studio_js_path.read_text(encoding="utf-8")
+studio_ids = set(re.findall(r'\\bid=["\\']([^"\\']+)["\\']', studio_html))
+studio_refs = set(re.findall(r"""\\$\\(['"]([^'"]+)['"]\\)""", studio_js))
+studio_missing = sorted(studio_refs - studio_ids)
+if studio_missing:
+    raise SystemExit("Code Studio missing DOM IDs: " + ", ".join(studio_missing))
+studio_result = subprocess.run(["node", "--check", "-"], input=studio_js, text=True, capture_output=True)
+if studio_result.returncode:
+    sys.stderr.write(studio_result.stderr)
+    raise SystemExit(studio_result.returncode)
+studio_api_paths = set(re.findall(r"""(?:api|post)\\(['"](/api/[^'"]+)['"]""", studio_js))
+studio_unmatched = sorted(path.split("?", 1)[0] for path in studio_api_paths if path.split("?", 1)[0] not in routes)
+if studio_unmatched:
+    raise SystemExit("Code Studio API routes not registered: " + ", ".join(studio_unmatched))
+studio_contract = [
+    'id="code-studio"',
+    'id="patch-input"',
+    'id="use-agent-patch"',
+    'id="run-task"',
+    'id="run-diagnostics"',
+    'id="status-lsp"',
+]
+studio_missing_contract = [item for item in studio_contract if item not in studio_html]
+if studio_missing_contract:
+    raise SystemExit("Code Studio template contract missing: " + ", ".join(studio_missing_contract))
+studio_service = (ROOT / "brain_app/code_studio.py").read_text(encoding="utf-8")
+for item in (
+    "def create_file(",
+    "def search_source(",
+    "def run_task(",
+    "def validate_patch(",
+    "def apply_patch(",
+    "shell=False",
+    "work_session_status",
+    "orchestration_sync_pending",
+):
+    if item not in studio_service:
+        raise SystemExit("Code Studio safety/service contract missing: " + item)
+print(f"Code Studio static checks passed: {len(studio_ids)} unique IDs, {len(studio_refs)} DOM references, {len(studio_api_paths)} API paths; JavaScript syntax OK.")
+
 main_js = (ROOT / "frontend/src/main.jsx").read_text(encoding="utf-8")
 font_catalog = __import__("json").loads((ROOT / "frontend/src/tts-fonts.json").read_text(encoding="utf-8"))
 font_css = (ROOT / "frontend/src/style.css").read_text(encoding="utf-8")
