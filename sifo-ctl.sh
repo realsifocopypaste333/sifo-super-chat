@@ -262,7 +262,8 @@ mulai_web() {
 
 cmd_start() {
   banner
-  info "$(m id "Memulai seluruh ekosistem SIFO, Hermes, OpenCode, dan dependensinya..." && m en "Starting the complete SIFO, Hermes, OpenCode, and dependency ecosystem...")"
+  printf '\n%s========== START ALL ==========\n' "$HIJAU"
+  info "$(m id "Menyalakan seluruh layanan SIFO, Hermes, OpenCode, dan dependensinya..." && m en "Starting all SIFO, Hermes, OpenCode, and dependency services...")"
   local result=0
   # One entry point owns dependency ordering and all companion start actions.
   if ! run_ecosystem start; then
@@ -292,7 +293,9 @@ cmd_start() {
       info "$(m id "Hermes Web UI :8000 aktif; untuk autentikasi browser jalankan sifo-ecosystem native-webui-open dari desktop." && m en "Hermes Web UI :8000 is active; run sifo-ecosystem native-webui-open from the desktop to establish browser authentication.")"
     fi
   fi
-  info "$(m id "Shortcut matikan semuanya: super-sifo-chat-stop" && m en "Stop everything shortcut: super-sifo-chat-stop")"
+  ok "$(m id "START ALL selesai diproses." && m en "START ALL has finished processing.")"
+  info "$(m id "Untuk mematikan semuanya: bash sifo-ctl.sh stop-all" && m en "To stop everything: bash sifo-ctl.sh stop-all")"
+  info "$(m id "Shortcut STOP ALL: super-sifo-chat-stop" && m en "STOP ALL shortcut: super-sifo-chat-stop")"
   return "$result"
 }
 # ------------------------------------------------------------
@@ -390,7 +393,8 @@ cmd_stop_deps() {
 
 cmd_stop_all() {
   banner
-  info "$(m id "Menghentikan dan memverifikasi semua systemd SIFO/pendamping yang dikenali..." && m en "Stopping and verifying all recognized SIFO/companion systemd units...")"
+  printf '\n%s========== STOP ALL ==========\n' "$MERAH"
+  info "$(m id "Menghentikan dan memverifikasi seluruh layanan SIFO, Hermes, OpenCode, dan pendamping yang dikenali..." && m en "Stopping and verifying all recognized SIFO, Hermes, OpenCode, and companion services...")"
   local helper="/usr/local/sbin/sifo-system-stop"
   local result=0
   local systemd_stopped=0
@@ -434,7 +438,7 @@ cmd_stop_all() {
     cmd_stop_core
   fi
   if [ "$result" -eq 0 ]; then
-    ok "$(m id "Semua layanan systemd SIFO dan pendamping berhasil dihentikan." && m en "All SIFO and companion systemd services have been stopped.")"
+    ok "$(m id "STOP ALL BERHASIL: seluruh layanan SIFO dan pendamping sudah dihentikan." && m en "STOP ALL SUCCESS: all SIFO and companion services have been stopped.")"
   else
     gal "$(m id "Sebagian layanan perlu diperiksa; lihat status systemd." && m en "Some services need inspection; check systemd status.")"
   fi
@@ -501,8 +505,10 @@ cmd_status() {
     baris_status web "$PORT_WEB"
   fi
   echo
-  m id "Perintah / Commands: start | stop | stop-all | restart-all | restart | status | foreground | open"
-  m en "Commands: start | stop | stop-all | restart-all | restart | status | foreground | open"
+  m id "PERINTAH UTAMA: START ALL | STOP ALL | RESTART ALL"
+  m en "MAIN COMMANDS: START ALL | STOP ALL | RESTART ALL"
+  m id "Alias: start | stop | stop-all | restart-all | restart | status | foreground | open"
+  m en "Aliases: start | stop | stop-all | restart-all | restart | status | foreground | open"
 }
 # ------------------------------------------------------------
 #  FOREGROUND — web tutup => semua mati / web closed => all stop
@@ -534,7 +540,7 @@ cmd_open() {
 }
 
 case "${1:-status}" in
-  start)      cmd_start ;;
+  start|start-all) cmd_start ;;
   stop)       cmd_stop ;;
   stop-all)   cmd_stop_all ;;
   stop-deps)  cmd_stop_deps ;;
@@ -545,8 +551,8 @@ case "${1:-status}" in
   open)       cmd_open ;;
   *)
     banner
-    m id "Pemakaian: bash sifo-ctl.sh {start|stop|stop-all|restart-all|restart|status|foreground|open}"
-    m en "Usage: bash sifo-ctl.sh {start|stop|stop-all|restart-all|restart|status|foreground|open}"
+    m id "Pemakaian: bash sifo-ctl.sh {start-all|stop-all|restart-all|status|open}"
+    m en "Usage: bash sifo-ctl.sh {start-all|stop-all|restart-all|status|open}"
     exit 2
     ;;
 esac
