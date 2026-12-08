@@ -121,18 +121,26 @@ class CodeStudioToolsTests(SimpleTestCase):
         with self.assertRaises(code_studio.CodeStudioError):
             code_studio.search_source(" ")
 
-    @patch.object(code_studio.subprocess, "run")
+    @patch.object(code_studio.subprocess, "Popen")
     @patch.object(code_studio.workspace_native, "_resolve_file")
-    def test_git_diff_uses_path_separator_and_no_shell(self, resolve, run):
-        from types import SimpleNamespace
+    def test_git_diff_uses_path_separator_and_no_shell(self, resolve, popen):
+        from unittest.mock import Mock
         resolve.return_value = (code_studio.ROOT / "sample.py", "sample.py")
-        run.return_value = SimpleNamespace(stdout="diff --git a/sample.py b/sample.py\n", returncode=0)
+        def fake_popen(args, **kwargs):
+            kwargs["stdout"].write(b"diff --git a/sample.py b/sample.py\\n")
+            process = Mock()
+            process.pid = 12345
+            process.wait.return_value = 0
+            return process
+        popen.side_effect = fake_popen
         result = code_studio.git_diff("sample.py")
-        args, kwargs = run.call_args
+        args, kwargs = popen.call_args
         self.assertIn("--", args[0])
         self.assertEqual(args[0][-1], "sample.py")
         self.assertFalse(kwargs["shell"])
+        self.assertIn("--no-textconv", args[0])
         self.assertIn("diff --git", result["diff"])
+
 
 
     @patch.object(code_studio, "work_session_status", return_value={"active": True})
