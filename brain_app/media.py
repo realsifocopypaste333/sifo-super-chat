@@ -660,11 +660,10 @@ KARAOKE_SENTENCE_PAUSE_SECONDS = 0.5
 
 def _pecah_segment_dengan_offset(teks, maks_kata=None):
     """Split karaoke text at sentence/paragraph boundaries, preserving source offsets."""
-    tokens = list(re.finditer(r"\S+", teks))
+    tokens = list(re.finditer(r"\\S+", teks))
     if not tokens:
         return []
 
-    # Titles, initials and common abbreviations whose final dot is not a sentence end.
     abbreviations = {
         "dr", "drs", "prof", "mr", "mrs", "ms", "st", "sr", "jr",
         "no", "hlm", "vol", "fig", "vs", "e.g", "i.e", "u.s",
@@ -675,29 +674,23 @@ def _pecah_segment_dengan_offset(teks, maks_kata=None):
 
     for index, token in enumerate(tokens):
         value = token.group()
-        terminal = re.search(r"""[.!?…]+["'”’)\]]*$""", value)
-        if not terminal:
-            continue
-
-        punctuation = terminal.group()
-        # Question/exclamation/ellipsis always close a sentence. A single
-        # full stop is ignored for known abbreviations such as "Dr. Smith".
-        normalized = re.sub(r"""[.!?…]+["'”’)\]]*$""", "", value).lower()
-        if punctuation.startswith(".") and punctuation == "." and normalized in abbreviations:
-            continue
-
-        chunk_start = tokens[start_index].start()
-        chunk_end = token.end()
-        chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
-        start_index = index + 1
-        continue
-
-    # A blank/new line is also a natural subtitle boundary if punctuation is absent.
-    if index + 1 < len(tokens) and "\n" in teks[token.end():tokens[index + 1].start()]:
-        chunk_start = tokens[start_index].start()
-        chunk_end = token.end()
-        chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
-        start_index = index + 1
+        terminal = re.search(r"""[.!?…]+["'”’)\\]]*$""", value)
+        sentence_end = False
+        if terminal:
+            punctuation = terminal.group()
+            normalized = re.sub(r"""[.!?…]+["'”’)\\]]*$""", "", value).lower()
+            sentence_end = not (
+                punctuation == "." and normalized in abbreviations
+            )
+        paragraph_end = (
+            index + 1 < len(tokens)
+            and "\\n" in teks[token.end():tokens[index + 1].start()]
+        )
+        if sentence_end or paragraph_end:
+            chunk_start = tokens[start_index].start()
+            chunk_end = token.end()
+            chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
+            start_index = index + 1
 
     if start_index < len(tokens):
         chunk_start = tokens[start_index].start()
@@ -705,6 +698,7 @@ def _pecah_segment_dengan_offset(teks, maks_kata=None):
         chunks.append((teks[chunk_start:chunk_end], chunk_start, chunk_end))
 
     return chunks
+
 
 def _sintesis_piper(voice, teks):
     buf = io.BytesIO()
