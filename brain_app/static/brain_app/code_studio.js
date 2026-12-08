@@ -28,7 +28,7 @@
     $("session-state").classList.toggle("active", !!id);
     $("start-session").disabled = !!id;
     $("finish-session").disabled = !id;
-    $("save-file").disabled = !id || !state.current || !state.dirty;
+    $("save-file").disabled = !state.current || !state.dirty;
   };
   const startSession = async () => {
     if (state.sessionId) return state.sessionId;
@@ -211,8 +211,9 @@
     } catch (error) { toast(error.message, true); }
   };
   const saveFile = async () => {
-    if (!state.current || !state.sessionId) { toast("Start a coding session before saving.", true); return; }
+    if (!state.current) { toast("Open a source file before saving.", true); return; }
     try {
+      await startSession();
       const result = await post("/api/code/file/save/", {
         path: state.current.path, content: $("code-editor").value,
         expected_sha256: state.current.sha256, session_id: state.sessionId
