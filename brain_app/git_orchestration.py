@@ -449,3 +449,18 @@ def status() -> dict:
             result[name] = {"path": str(path), "tables": counts,
                             "size_bytes": path.stat().st_size}
     return result
+
+
+def snapshot_primary() -> dict:
+    """Create a verified, compressed Git snapshot of the primary ledger."""
+    from .orchestrator import create_sqlite_snapshot, write_manifest, ensure_repo, commit_repo
+    initialize()
+    sync_outboxes()
+    MAIN_GIT.mkdir(parents=True, exist_ok=True)
+    ensure_repo(MAIN_GIT)
+    with _database(MAIN_DB) as db:
+        metadata = create_sqlite_snapshot(db, MAIN_GIT / "main.sqlite3")
+    write_manifest(MAIN_GIT, metadata)
+    changed = commit_repo(MAIN_GIT, "Snapshot primary orchestration ledger")
+    return {"git_repository": str(MAIN_GIT), "snapshot": metadata,
+            "git_commit_created": changed}
