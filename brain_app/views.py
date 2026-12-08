@@ -1412,3 +1412,56 @@ def api_code_lsp_diagnostics(request):
     except Exception as exc:
         logger.exception("Code Studio LSP diagnostics failed")
         return _bad(f"LSP diagnostics unavailable ({exc.__class__.__name__}).", status=500)
+
+
+
+@require_GET
+@_authenticated_api_required
+def api_code_search(request):
+    from . import code_studio
+    try:
+        return JsonResponse(code_studio.search_source(
+            request.GET.get("q", ""), request.GET.get("glob", "")
+        ))
+    except ValueError as exc:
+        return _bad(str(exc))
+
+
+@require_GET
+@_authenticated_api_required
+def api_code_git_diff(request):
+    from . import code_studio
+    try:
+        staged = request.GET.get("staged", "0") == "1"
+        return JsonResponse(code_studio.git_diff(
+            request.GET.get("path", ""), staged=staged
+        ))
+    except ValueError as exc:
+        return _bad(str(exc))
+    except Exception as exc:
+        logger.exception("Code Studio Git diff failed")
+        return _bad(f"Git diff unavailable ({exc.__class__.__name__}).", status=500)
+
+
+@require_GET
+@_authenticated_api_required
+def api_code_tasks(request):
+    from . import code_studio
+    return JsonResponse({"tasks": code_studio.task_catalog()})
+
+
+@require_POST
+@_authenticated_api_required
+def api_code_task_run(request):
+    from . import code_studio
+    data = _json_body(request)
+    if data is None:
+        return _bad("Body JSON tidak valid.")
+    try:
+        result = code_studio.run_task(data.get("task", ""))
+        return JsonResponse(result)
+    except ValueError as exc:
+        return _bad(str(exc))
+    except Exception as exc:
+        logger.exception("Code Studio task failed")
+        return _bad(f"Task gagal dijalankan ({exc.__class__.__name__}).", status=500)
