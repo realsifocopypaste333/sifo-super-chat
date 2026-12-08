@@ -47,7 +47,7 @@ class ThreeStoreOrchestratorTests(TestCase):
                 "SELECT content FROM file_snapshots WHERE change_id=?",
                 (change["change_id"],),
             ).fetchone()
-        self.assertEqual(bytes(snapshot["content"]), b"value = 1\\n")
+        self.assertEqual(bytes(snapshot["content"]), b"value = 1\n")
         orchestration.sync_outboxes()
         with orchestration._database(orchestration.MAIN_DB) as db:
             before = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
