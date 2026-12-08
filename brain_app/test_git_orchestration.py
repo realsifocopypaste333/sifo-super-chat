@@ -80,3 +80,19 @@ class ThreeStoreOrchestratorTests(TestCase):
                 "SELECT content FROM file_snapshots"
             ).fetchone()
         self.assertEqual(bytes(row["content"]), b"answer = 42\n")
+
+
+    def test_context_search_ranks_matching_coding_notes(self):
+        orchestration.initialize()
+        with orchestration._database(orchestration.CODING_DB) as db:
+            db.execute(
+                "INSERT INTO notes(note_id,project,title,body,source_path,content_sha256,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                ("note-1", "sifo", "SQLite transaction safety",
+                 "Use WAL and idempotent outbox for coding orchestration.",
+                 "sifo/note.md", "abc", "2026-01-01", "2026-01-01"),
+            )
+        result = orchestration.search_context("SQLite outbox coding")
+        self.assertEqual(result["results"][0]["id"], "note-1")
+        session = orchestration.start_work(str(self.project), "SQLite outbox coding")
+        self.assertEqual(session["related_context"]["results"][0]["id"], "note-1")
