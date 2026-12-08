@@ -344,7 +344,7 @@ record_start_component() {
   mkdir -p "$(dirname "$profile")"
   [[ -f "$profile" ]] || : > "$profile"
   [[ "$(cat "$profile")" == all ]] && return 0
-  grep -qxF "$component" "$profile" || printf '%s\\n' "$component" >> "$profile"
+  grep -qxF "$component" "$profile" || printf '%s\n' "$component" >> "$profile"
 }
 
 cmd_start() {
@@ -700,7 +700,7 @@ cmd_auto() {
   say "=== DETEKSI SIFO ECOSYSTEM ==="
   if [[ "${SIFO_AUTO_INSTALL_ALL:-0}" == "1" ]]; then
     mkdir -p "$USER_HOME/.config/sifo"
-    printf '%s\\n' all > "$USER_HOME/.config/sifo/start-components"
+    printf '%s\n' all > "$USER_HOME/.config/sifo/start-components"
     if [[ "${SIFO_AUTO_REINSTALL_EXISTING:-0}" == "1" ]]; then say "MODE INSTALL ULANG SEMUA: komponen existing diperbarui/dipasang ulang; konfigurasi dan data pengguna dipertahankan."; else say "MODE INSTALL ALL: komponen existing dipertahankan; semua komponen yang belum ada dipasang."; fi
   else
     say "MODE MANUAL: setiap komponen ditampilkan satu per satu. Untuk yang sudah ada, kamu bisa mempertahankan, memperbaiki/memperbarui/menjalankannya, atau melewati."
@@ -1025,7 +1025,7 @@ native_webui_prepare_local() {
     fi
 
     mkdir -p "$HERMES_HOME/webapp"
-    printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=%s\\n" "$changed"
+    printf "SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=%s\n" "$changed"
   ')"; then
     say "GAGAL: pengaturan Webapp loopback gagal ditulis ke $HERMES_HOME/config.yaml."
     return 1
