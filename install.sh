@@ -364,7 +364,7 @@ stop_user_unit() {
     description="$(run_user_systemctl show "$unit" -p Description --value 2>/dev/null || true)"
     execstart="$(run_user_systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
     if [[ "$description" != "OpenCode Web (SIFO managed)" || "$execstart" != *opencode* || "$execstart" != *serve* ]]; then
-      printf '  [PRESERVED] user %s is not the SIFO-managed OpenCode Web unit.\\n' "$unit"
+      printf '  [PRESERVED] user %s is not the SIFO-managed OpenCode Web unit.\n' "$unit"
       return 0
     fi
   fi
