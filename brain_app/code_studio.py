@@ -624,7 +624,6 @@ def run_local_workflow(session_id: str) -> dict:
         raise CodeStudioError("Coding session tidak aktif.")
 
     sequence = [
-        "local-static-analysis",
         "local-safe-autofix",
         "local-static-analysis",
         "django-check",
