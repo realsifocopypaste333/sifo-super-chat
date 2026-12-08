@@ -237,13 +237,18 @@ def run_task(task_id: str, session_id: str = ""):
             timed_out = True
             try:
                 os.killpg(process.pid, signal.SIGTERM)
+            except ProcessLookupError:
+                pass
+            try:
                 process.wait(timeout=3)
-            except (ProcessLookupError, subprocess.TimeoutExpired):
-                try:
-                    os.killpg(process.pid, signal.SIGKILL)
-                except ProcessLookupError:
-                    pass
-                process.wait()
+            except subprocess.TimeoutExpired:
+                pass
+            # Kill any child process left behind even if the task's parent exited.
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            process.wait()
             returncode = None
 
         def read_tail(stream):
