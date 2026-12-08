@@ -163,6 +163,14 @@ monaco_contract = [
 missing_monaco = [item for item in monaco_contract if item not in studio_monaco_js]
 if missing_monaco:
     raise SystemExit("Monaco editor contract missing: " + ", ".join(missing_monaco))
+studio_lsp_marker_contract = [
+    "setDiagnostics: diagnostics =>",
+    "monaco.editor.setModelMarkers(model(), \\"sifo-lsp\\", markers)",
+    "clearDiagnostics: () => monaco.editor.setModelMarkers(model(), \\"sifo-lsp\\", [])",
+]
+missing_lsp_markers = [item for item in studio_lsp_marker_contract if item not in studio_monaco_js]
+if missing_lsp_markers or "window.sifoMonaco?.setDiagnostics(state.diagnostics.diagnostics || [])" not in studio_js:
+    raise SystemExit("Monaco LSP marker integration missing: " + ", ".join(missing_lsp_markers))
 monaco_script = '<script src="{% static \'brain_app/code_studio_monaco.js\' %}" defer></script>'
 studio_script = '<script src="{% static \'brain_app/code_studio.js\' %}" defer></script>'
 if monaco_script not in studio_html or studio_script not in studio_html or studio_html.index(monaco_script) > studio_html.index(studio_script):
