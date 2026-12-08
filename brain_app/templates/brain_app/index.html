@@ -2711,7 +2711,15 @@ function karaokeWordWeights(words){
   const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
   const available=Math.max(48,display.clientWidth-54);
   let lines=[];
-  if(Array.isArray(sentenceTimeline)&&sentenceTimeline.length){
+  // Word-level TTS timelines must not force one visual line per spoken word.
+  // Keep sentence grouping for older sentence-level timelines, but let the
+  // normal width-aware line wrapper lay out current word-level karaoke.
+  const hasMultiwordTimeline=Array.isArray(sentenceTimeline)&&sentenceTimeline.some(segment=>{
+   const start=toUtf16(segment.indeks_mulai);
+   const end=toUtf16(segment.indeks_selesai);
+   return source.slice(start,end).trim().split(/\s+/u).filter(Boolean).length>1;
+  });
+  if(hasMultiwordTimeline){
    for(const segment of sentenceTimeline){
     const start=toUtf16(segment.indeks_mulai);
     const end=toUtf16(segment.indeks_selesai);
