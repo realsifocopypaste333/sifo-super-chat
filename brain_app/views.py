@@ -1385,3 +1385,30 @@ def api_code_note_save(request):
         return JsonResponse({"status": "saved", **result})
     except (ValueError, OSError) as exc:
         return _bad(str(exc))
+
+
+
+@require_GET
+@_authenticated_api_required
+def api_code_lsp_status(request):
+    from . import lsp_native
+    try:
+        return JsonResponse(json.loads(lsp_native.tool_lsp_status()))
+    except Exception as exc:
+        logger.exception("Code Studio LSP status failed")
+        return _bad(f"LSP status unavailable ({exc.__class__.__name__}).", status=500)
+
+
+@require_GET
+@_authenticated_api_required
+def api_code_lsp_diagnostics(request):
+    from . import lsp_native
+    file_path = request.GET.get("path", "")
+    if not file_path:
+        return _bad("Pilih file sumber terlebih dahulu.")
+    try:
+        result = json.loads(lsp_native.tool_lsp_diagnostics(file_path))
+        return JsonResponse(result)
+    except Exception as exc:
+        logger.exception("Code Studio LSP diagnostics failed")
+        return _bad(f"LSP diagnostics unavailable ({exc.__class__.__name__}).", status=500)
