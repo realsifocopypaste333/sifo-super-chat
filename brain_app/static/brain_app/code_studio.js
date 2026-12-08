@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "" };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], chatTranscript: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "" };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -266,7 +266,8 @@
       const body = document.createElement("div"); body.className = "chat-message-body"; body.textContent = item.text;
       bubble.append(label, body); host.append(bubble);
     });
-    (data.transkrip || []).forEach(item => {
+    const transcript = data.transkrip || state.chatTranscript || [];
+    transcript.forEach(item => {
       const bubble = document.createElement("article");
       bubble.className = "chat-message assistant";
       const label = document.createElement("span"); label.className = "chat-message-label";
@@ -275,7 +276,7 @@
       body.textContent = item.teks || item.content || item.error || "";
       bubble.append(label, body); host.append(bubble);
     });
-    if (!state.chatHistory.length && !(data.transkrip || []).length) {
+    if (!state.chatHistory.length && !transcript.length) {
       const welcome = document.createElement("div"); welcome.className = "chat-welcome";
       const mark = document.createElement("span"); mark.className = "chat-welcome-icon"; mark.textContent = "✧";
       const copy = document.createElement("div");
@@ -288,6 +289,7 @@
   const renderFeed = (data) => {
     const feed = $("agent-feed"); feed.replaceChildren();
     const items = data.transkrip || [];
+    state.chatTranscript = items;
     renderChat(data);
     items.forEach(item => {
       const card = document.createElement("article"); card.className = "feed-card";
