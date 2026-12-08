@@ -334,6 +334,11 @@ cmd_start() {
   else
     say "SKIP: Hermes Agent/Gateway belum terpasang."
   fi
+  # Ensure the native Hermes Webapp is enabled on loopback and served by the
+  # Gateway. This does not open a browser or expose the private session token.
+  if user_has_command hermes; then
+    native_webui_prepare_local || { say "ERROR: Hermes native Webapp belum siap."; failures=1; }
+  fi
 
   # Start the modified WebUI using its existing unit or its own ctl.sh.
   # cmd_webui_restart starts the recognized LAN bridge only after /health is OK.
