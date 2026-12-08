@@ -1,0 +1,190 @@
+"use strict";
+(function () {
+  const specNode = document.getElementById("sifo-spec");
+  const SPEC = JSON.parse(specNode.textContent);
+  const nav = document.getElementById("entity-nav");
+  const workspace = document.getElementById("workspace");
+  const summary = document.getElementById("record-summary");
+  const storageKey = "sifo.generated." + SPEC.project.name + ".v1";
+  const entities = Array.isArray(SPEC.entities) ? SPEC.entities : [];
+  let activeEntity = entities[0] ? entities[0].name : "";
+  let editingId = null;
+  let searchTerm = "";
+  let memoryStore = {};
+  function readStore() {
+    try { const raw = localStorage.getItem(storageKey); const parsed = raw ? JSON.parse(raw) : {}; return parsed && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {}; }
+    catch (_) { return memoryStore; }
+  }
+  function writeStore(value) {
+    memoryStore = value;
+    try { localStorage.setItem(storageKey, JSON.stringify(value)); }
+    catch (_) { summary.textContent = "Storage unavailable; data is kept only until this page closes."; }
+  }
+  function rows(name) { const all = readStore(); return Array.isArray(all[name]) ? all[name] : []; }
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = String(text);
+    return node;
+  }
+  function fieldLabel(name) { return name.replace(/_/g, " ").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/^./, function (c) { return c.toUpperCase(); }); }
+  function renderNav() {
+    nav.replaceChildren();
+    entities.forEach(function (entity) {
+      const button = el("button", "", entity.name);
+      button.type = "button";
+      button.setAttribute("aria-pressed", String(entity.name === activeEntity));
+      button.addEventListener("click", function () { activeEntity = entity.name; editingId = null; searchTerm = ""; render(); });
+      nav.appendChild(button);
+    });
+  }
+  function rulesFor(entity, field) {
+    return (SPEC.validation_rules || []).filter(function (rule) { return rule.entity === entity.name && rule.field === field.name; });
+  }
+  function render() {
+    renderNav();
+    workspace.replaceChildren();
+    const entity = entities.find(function (item) { return item.name === activeEntity; });
+    if (!entity) {
+      const panel = el("section", "panel");
+      panel.appendChild(el("h2", "", "Your application is ready"));
+      panel.appendChild(el("p", "muted", "Add one or more entities in the SIFO guided specification wizard to generate data-entry forms and lists."));
+      workspace.appendChild(panel);
+      summary.textContent = "No collections defined";
+      return;
+    }
+    const panel = el("section", "panel");
+    const heading = el("div", "");
+    heading.appendChild(el("h2", "", entity.name));
+    heading.appendChild(el("p", "muted", "Create, search, update and remove " + entity.name.toLowerCase() + " records."));
+    panel.appendChild(heading);
+    const form = el("form", "record-form");
+    form.noValidate = true;
+    const grid = el("div", "field-grid");
+    entity.fields.forEach(function (field) {
+      const wrap = el("div", "field");
+      const label = el("label", "", fieldLabel(field.name) + (field.required ? " *" : ""));
+      label.htmlFor = "field-" + field.name;
+      const input = document.createElement("input");
+      input.id = label.htmlFor;
+      input.name = field.name;
+      input.type = field.type === "date" ? "date" : field.type === "boolean" ? "checkbox" : field.type === "integer" || field.type === "decimal" ? "number" : "text";
+      if (field.type === "integer") input.step = "1";
+      if (field.type === "decimal") input.step = "any";
+      input.required = Boolean(field.required);
+      if (editingId !== null) {
+        const record = rows(entity.name).find(function (item) { return item.id === editingId; });
+        if (record && record[field.name] !== undefined && record[field.name] !== null) {
+          if (field.type === "boolean") input.checked = Boolean(record[field.name]);
+          else input.value = String(record[field.name]);
+        }
+      }
+      wrap.append(label, input);
+      grid.appendChild(wrap);
+    });
+    const error = el("p", "error");
+    error.setAttribute("role", "alert");
+    const actions = el("div", "actions");
+    const save = el("button", "button primary", editingId === null ? "Add record" : "Save changes");
+    save.type = "submit";
+    actions.appendChild(save);
+    if (editingId !== null) {
+      const cancel = el("button", "button", "Cancel");
+      cancel.type = "button";
+      cancel.addEventListener("click", function () { editingId = null; render(); });
+      actions.appendChild(cancel);
+    }
+    form.append(grid, error, actions);
+    form.addEventListener("submit", function (event) {
+      event.preventDefault();
+      const value = {};
+      entity.fields.forEach(function (field) {
+        const input = form.elements.namedItem(field.name);
+        if (field.type === "boolean") value[field.name] = input.checked;
+        else if (field.type === "integer") value[field.name] = input.value === "" ? null : Number.parseInt(input.value, 10);
+        else if (field.type === "decimal") value[field.name] = input.value === "" ? null : Number(input.value);
+        else value[field.name] = input.value.trim();
+      });
+      const existing = rows(entity.name);
+      for (const field of entity.fields) {
+        const v = value[field.name];
+        if (field.required && (v === "" || v === null || v === undefined)) { error.textContent = fieldLabel(field.name) + " is required."; return; }
+        if (field.type === "integer" && v !== null && !Number.isSafeInteger(v)) { error.textContent = fieldLabel(field.name) + " must be a safe integer."; return; }
+        if (field.type === "decimal" && v !== null && !Number.isFinite(v)) { error.textContent = fieldLabel(field.name) + " must be a finite number."; return; }
+        for (const rule of rulesFor(entity, field)) {
+          if (rule.rule === "required" && (v === "" || v === null || v === undefined)) { error.textContent = fieldLabel(field.name) + " is required."; return; }
+          if ((rule.rule === "min" || rule.rule === "max") && v !== "" && v !== null && (rule.rule === "min" ? v < rule.value : v > rule.value)) { error.textContent = fieldLabel(field.name) + " must be " + rule.rule + " " + rule.value + "."; return; }
+          if (rule.rule === "unique" && existing.some(function (item) { return item.id !== editingId && String(item[field.name]).toLocaleLowerCase() === String(v).toLocaleLowerCase(); })) { error.textContent = fieldLabel(field.name) + " must be unique."; return; }
+        }
+      }
+      const next = existing.filter(function (item) { return item.id !== editingId; });
+      next.push(Object.assign({ id: editingId || (globalThis.crypto && crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random()) }, value));
+      const all = readStore(); all[entity.name] = next; writeStore(all); editingId = null; render();
+    });
+    panel.appendChild(form);
+    const toolbar = el("div", "toolbar");
+    const search = document.createElement("input");
+    search.type = "search"; search.placeholder = "Search records…"; search.value = searchTerm;
+    search.setAttribute("aria-label", "Search records");
+    search.addEventListener("input", function () { searchTerm = search.value; renderTable(entity, tableWrap); });
+    toolbar.appendChild(search);
+    const tableWrap = el("div", "table-wrap");
+    panel.append(toolbar, tableWrap);
+    workspace.appendChild(panel);
+    renderTable(entity, tableWrap);
+  }
+  function renderTable(entity, target) {
+    target.replaceChildren();
+    const visible = rows(entity.name).filter(function (record) {
+      return !searchTerm || entity.fields.some(function (field) { return String(record[field.name] ?? "").toLocaleLowerCase().includes(searchTerm.toLocaleLowerCase()); });
+    });
+    if (!visible.length) { target.appendChild(el("div", "empty", searchTerm ? "No matching records." : "No records yet. Use the form above to add the first one.")); }
+    else {
+      const table = document.createElement("table");
+      const head = document.createElement("thead"), hr = document.createElement("tr");
+      entity.fields.forEach(function (field) { hr.appendChild(el("th", "", fieldLabel(field.name))); });
+      hr.appendChild(el("th", "", "Actions")); head.appendChild(hr);
+      const body = document.createElement("tbody");
+      visible.forEach(function (record) {
+        const tr = document.createElement("tr");
+        entity.fields.forEach(function (field) { tr.appendChild(el("td", "", record[field.name] === true ? "Yes" : record[field.name] === false ? "No" : (record[field.name] ?? "—"))); });
+        const actions = el("td", "");
+        const edit = el("button", "secondary", "Edit"); edit.type = "button";
+        edit.addEventListener("click", function () { editingId = record.id; render(); });
+        const remove = el("button", "secondary danger", "Delete"); remove.type = "button";
+        remove.addEventListener("click", function () {
+          if (!window.confirm("Delete this record?")) return;
+          const all = readStore(); all[entity.name] = rows(entity.name).filter(function (item) { return item.id !== record.id; }); writeStore(all);
+          if (editingId === record.id) editingId = null; render();
+        });
+        actions.append(edit, remove); tr.appendChild(actions); body.appendChild(tr);
+      });
+      table.append(head, body); target.appendChild(table);
+    }
+    const count = entities.reduce(function (sum, item) { return sum + rows(item.name).length; }, 0);
+    summary.textContent = count + " record" + (count === 1 ? "" : "s") + " · saved in this browser";
+  }
+  document.getElementById("export-data").addEventListener("click", function () {
+    const blob = new Blob([JSON.stringify({ schema_version: SPEC.schema_version, project: SPEC.project, data: readStore() }, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob), link = document.createElement("a");
+    link.href = url; link.download = SPEC.project.name + "-data.json"; link.click(); URL.revokeObjectURL(url);
+  });
+  const importFile = document.getElementById("import-file");
+  document.getElementById("import-data").addEventListener("click", function () { importFile.click(); });
+  importFile.addEventListener("change", async function () {
+    const file = importFile.files && importFile.files[0]; if (!file) return;
+    try {
+      const parsed = JSON.parse(await file.text());
+      if (!parsed || !parsed.data || typeof parsed.data !== "object" || Array.isArray(parsed.data)) throw new Error("Invalid data file.");
+      const next = {};
+      entities.forEach(function (entity) {
+        const records = parsed.data[entity.name] || [];
+        if (!Array.isArray(records)) throw new Error("Invalid collection: " + entity.name);
+        next[entity.name] = records.filter(function (record) { return record && typeof record === "object" && typeof record.id === "string"; });
+      });
+      writeStore(next); render(); summary.textContent = "Import complete · " + file.name;
+    } catch (error) { window.alert("Import failed: " + error.message); }
+    finally { importFile.value = ""; }
+  });
+  render();
+})();
