@@ -5,6 +5,8 @@ from __future__ import annotations
 import ast
 import os
 import re
+import shutil
+import subprocess
 import tempfile
 from pathlib import Path
 
@@ -88,7 +90,7 @@ def _files(name, language):
 def make_plan(command):
     intent = interpret(command)
     if intent["intent"] == "create_project":
-        operations = [{"type": "create_file", "path": path, "content": content}
+        operations = [{"type": "create_file", "path": f"{intent['name']}/{path}", "content": content}
                       for path, content in _files(intent["name"], intent["language"]).items()]
         return {"version": PLAN_VERSION, **intent, "operations": operations,
                 "requires_confirmation": True, "ai_required": False}
@@ -153,6 +155,48 @@ def _validate(plan):
         content = op.get("content")
         if not isinstance(content, str) or len(content.encode("utf-8")) > MAX_FILE:
             raise EngineError("Konten file tidak valid atau terlalu besar.")
+
+
+def _validate_generated_project(project_root, language):
+    """Run bounded, fixed-argument syntax/build checks; never invoke a shell."""
+    results = []
+    if language == "python":
+        for source in sorted(project_root.rglob("*.py")):
+            compile(source.read_text(encoding="utf-8"), str(source), "exec")
+            results.append({"tool": "python-compile", "path": source.relative_to(project_root).as_posix(),
+                            "status": "passed"})
+    elif language == "c":
+        compiler = shutil.which("cc") or shutil.which("gcc") or shutil.which("clang")
+        if not compiler:
+            results.append({"tool": "c-compiler", "status": "skipped", "reason": "cc/gcc/clang not installed"})
+        else:
+            source = project_root / "src" / "main.c"
+            try:
+                run = subprocess.run([compiler, "-std=c11", "-Wall", "-Wextra", "-Werror",
+                                      "-fsyntax-only", str(source)],
+                                     cwd=str(project_root), capture_output=True, text=True,
+                                     timeout=20, check=False)
+            except subprocess.TimeoutExpired as exc:
+                raise EngineError("Pemeriksaan C melewati batas 20 detik.") from exc
+            if run.returncode:
+                raise EngineError("Pemeriksaan C gagal: " + (run.stderr or run.stdout)[-3000:])
+            results.append({"tool": Path(compiler).name, "status": "passed"})
+    elif language == "rust":
+        cargo = shutil.which("cargo")
+        if not cargo:
+            results.append({"tool": "cargo-check", "status": "skipped", "reason": "cargo not installed"})
+        else:
+            try:
+                run = subprocess.run([cargo, "check", "--offline", "--manifest-path",
+                                      str(project_root / "Cargo.toml")],
+                                     cwd=str(project_root), capture_output=True, text=True,
+                                     timeout=35, check=False)
+            except subprocess.TimeoutExpired as exc:
+                raise EngineError("cargo check melewati batas 35 detik.") from exc
+            if run.returncode:
+                raise EngineError("cargo check gagal: " + (run.stderr or run.stdout)[-3000:])
+            results.append({"tool": "cargo-check", "status": "passed"})
+    return results
 
 
 def execute_plan(plan, session_id, confirmed=False):
@@ -234,6 +278,16 @@ def execute_plan(plan, session_id, confirmed=False):
                 pass
         raise
 
+    try:
+        validation = _validate_generated_project(root / plan["project"], plan["language"]) if plan["intent"] == "create_project" else []
+    except Exception:
+        for _, target in reversed(created):
+            try:
+                target.unlink(missing_ok=True)
+            except OSError:
+                pass
+        raise
+
     sync_pending = False
     try:
         sync_outboxes()
@@ -241,5 +295,6 @@ def execute_plan(plan, session_id, confirmed=False):
         sync_pending = True
     return {"status": "completed",
             "written": [op["path"] for op in plan["operations"]],
+            "validation": validation,
             "ai_calls": 0, "orchestration_sync_pending": sync_pending,
             "message": "Generator deterministik selesai tanpa panggilan AI."}
