@@ -123,7 +123,11 @@ def load_env():
             if not line or line.startswith("#") or "=" not in line:
                 continue
             k, v = line.split("=", 1)
-            os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
+            key = k.strip()
+            value = v.strip().strip('"').strip("'")
+            # An exported-but-empty variable must not mask a real value in .env.
+            if value and not os.environ.get(key, "").strip():
+                os.environ[key] = value
 
 
 load_env()
