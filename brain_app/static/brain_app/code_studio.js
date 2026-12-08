@@ -944,7 +944,7 @@
       const executionFailed = validationFailed || runFailed;
       $("deterministic-status").textContent = (validationFailed ? "Files were generated, but validation needs attention. " :
         runFailed ? "Validation passed, but the bounded app run failed. " : result.message + " ") +
-        (result.orchestration_sync_pending ? "SQLite sync is pending; retry sync from orchestration." : "");
+        (result.orchestration_sync_pending ? "SQLite synchronization or post-repair audit is pending; inspect orchestration status." : "");
       log("Deterministic engine wrote " + (result.written || []).length + " file(s); validation: " +
         (result.validation?.status || "not run") + "; run: " + (result.run?.status || "not requested") +
         "; AI calls: 0.", executionFailed ? "error" : "info");
