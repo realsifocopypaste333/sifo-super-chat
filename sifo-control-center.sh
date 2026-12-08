@@ -15,6 +15,13 @@ RUN_USER="${SUDO_USER:-${USER:-$(id -un)}}"
 RUN_UID="$(id -u "$RUN_USER" 2>/dev/null || id -u)"
 RUN_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
 RUN_HOME="${RUN_HOME:-$HOME}"
+SIFO_PROJECT_DIR="${SIFO_ROOT:-}"
+for candidate in "$SCRIPT_DIR" "$SIFO_PROJECT_DIR" "$RUN_HOME/project/sifo-super-chat" "$RUN_HOME/sifo-super-chat" "$RUN_HOME/src/sifo-super-chat"; do
+  if [[ -n "$candidate" && -f "$candidate/sifo-ctl.sh" && -f "$candidate/manage.py" ]]; then
+    SIFO_PROJECT_DIR="$(cd -- "$candidate" && pwd -P)"
+    break
+  fi
+done
 USER_RUNTIME="/run/user/$RUN_UID"
 CORE_PROFILE_FILE="$RUN_HOME/.config/sifo/install-profile"
 CORE_PROFILE=0
@@ -27,8 +34,8 @@ stop_all_services() {
   printf '\\n=== STOP ALL: SYSTEM + USER SYSTEMD ===\\n'
   # When launched from the checkout (including the desktop shortcut), reuse the
   # full SIFO controller so PID-tracked core processes are stopped as well.
-  if [ -x "$SCRIPT_DIR/sifo-ctl.sh" ]; then
-    bash "$SCRIPT_DIR/sifo-ctl.sh" stop-all
+  if [ -n "$SIFO_PROJECT_DIR" ] && [ -x "$SIFO_PROJECT_DIR/sifo-ctl.sh" ]; then
+    bash "$SIFO_PROJECT_DIR/sifo-ctl.sh" stop-all
     return $?
   fi
   if [ -x "$helper" ]; then
@@ -76,8 +83,8 @@ case "${1:-}" in
     exit $?
     ;;
   restart-all|--restart-all)
-    if [ -x "$SCRIPT_DIR/sifo-ctl.sh" ]; then
-      exec bash "$SCRIPT_DIR/sifo-ctl.sh" restart-all
+    if [ -n "$SIFO_PROJECT_DIR" ] && [ -x "$SIFO_PROJECT_DIR/sifo-ctl.sh" ]; then
+      exec bash "$SIFO_PROJECT_DIR/sifo-ctl.sh" restart-all
     fi
     printf '[ERROR] sifo-ctl.sh tidak ditemukan; restart-all tidak dapat dijalankan dengan aman.\\n' >&2
     exit 69
@@ -145,6 +152,12 @@ start_usr_optional(){
 chk_sys(){ sysctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
 chk_usr(){ userctl is-active --quiet "$1" 2>/dev/null && echo AKTIF || echo MATI; }
 chk_port(){ ss -H -ltn 2>/dev/null | grep -Eq ":$1([[:space:]]|$)" && echo OPEN || echo CLOSED; }
+
+# The checkout controller is the single source of truth for Start All,
+# Stop All and Restart All. Keep the legacy dashboard only as a fallback.
+if [[ -n "$SIFO_PROJECT_DIR" && -x "$SIFO_PROJECT_DIR/sifo-ctl.sh" ]]; then
+  exec bash "$SIFO_PROJECT_DIR/sifo-ctl.sh" start
+fi
 
 H=$((10#$(date +%H)))
 if [ "$H" -lt 11 ]; then GR="🌅 Selamat pagi"; elif [ "$H" -lt 15 ]; then GR="🌞 Selamat siang"; elif [ "$H" -lt 18 ]; then GR="🌇 Selamat sore"; else GR="🌙 Selamat malam"; fi
