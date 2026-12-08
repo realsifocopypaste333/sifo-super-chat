@@ -288,7 +288,14 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('cmd_stop()', ecosystem)
         self.assertIn('opencode-web.pid', ecosystem)
         self.assertIn('sifo-control-center.sh" stop-all', desktop)
-        self.assertIn('main_comment_id="Mulai SIFO Super Chat, Ollama, dan LiteLLM"', desktop)
+        self.assertIn('main_comment_id="Mulai hanya layanan yang dipilih sesuai profil instalasi"', desktop)
+        self.assertIn('Name=Start SIFO Profile', desktop)
+        self.assertIn('Name=Stop All SIFO', desktop)
+        self.assertIn('Stop All is independent of install profile', helper)
+        self.assertIn('start_component_selected()', ecosystem)
+        self.assertIn('record_start_component "$component"', ecosystem)
+        self.assertIn('start-components', installer)
+        self.assertIn("printf '%s\\\\n' all > \"$USER_HOME/.config/sifo/start-components\"", ecosystem)
     
     def test_systemd_web_stop_propagates_to_all_ai_services(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
