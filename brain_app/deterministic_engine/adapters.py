@@ -1,9 +1,11 @@
 """Fixed-command compiler/test adapters and bounded shared repair loop."""
-import importlib.util,json,shutil,subprocess,sys,tempfile
+import importlib.util,json,os,shutil,subprocess,sys,tempfile
 from pathlib import Path
-def _run(cmd,cwd,timeout=45):
+def _run(cmd,cwd,timeout=45,env=None):
  try:
-  r=subprocess.run(cmd,cwd=str(cwd),capture_output=True,text=True,timeout=timeout,check=False)
+  process_env=os.environ.copy()
+  if env: process_env.update(env)
+  r=subprocess.run(cmd,cwd=str(cwd),env=process_env,capture_output=True,text=True,timeout=timeout,check=False)
   return {"returncode":r.returncode,"stdout":r.stdout[-10000:],"stderr":r.stderr[-10000:]}
  except subprocess.TimeoutExpired: return {"returncode":124,"stdout":"","stderr":f"timeout {timeout}s"}
 def _cargo_diagnostics(output):
@@ -20,15 +22,15 @@ def _cargo_diagnostics(output):
 def validate_project(root,language):
  root=Path(root); checks=[]; diagnostics=[]
  if language=="python":
-  r=_run([sys.executable,"-m","compileall","-q","."],root,25); checks.append({"tool":"compileall","status":"passed" if r["returncode"]==0 else "failed"})
+  r=_run([sys.executable,"-B","-c","import ast,pathlib; [ast.parse(p.read_text(encoding='utf-8'), filename=str(p)) for p in pathlib.Path('.').rglob('*.py') if not any(x in {'.git','__pycache__'} for x in p.parts)]"],root,25); checks.append({"tool":"python AST","status":"passed" if r["returncode"]==0 else "failed"})
   if r["returncode"]: diagnostics.append({"tool":"python","level":"error","message":r["stderr"]})
   if importlib.util.find_spec("pytest"):
-   r=_run([sys.executable,"-m","pytest","-q"],root,45); checks.append({"tool":"pytest","status":"passed" if r["returncode"]==0 else "failed"})
+   r=_run([sys.executable,"-B","-m","pytest","-q","-p","no:cacheprovider"],root,45); checks.append({"tool":"pytest","status":"passed" if r["returncode"]==0 else "failed"})
    if r["returncode"]: diagnostics.append({"tool":"pytest","level":"error","message":r["stdout"]+r["stderr"]})
   else: checks.append({"tool":"pytest","status":"skipped","reason":"not installed"})
   ruff=shutil.which("ruff")
   if ruff:
-   r=_run([ruff,"check","--output-format","json","."],root,25); checks.append({"tool":"ruff","status":"passed" if r["returncode"]==0 else "failed"})
+   r=_run([ruff,"check","--no-cache","--output-format","json","."],root,25); checks.append({"tool":"ruff","status":"passed" if r["returncode"]==0 else "failed"})
    try: diagnostics.extend({"tool":"ruff",**x} for x in json.loads(r["stdout"] or "[]"))
    except ValueError: pass
   else: checks.append({"tool":"ruff","status":"skipped","reason":"not installed"})
@@ -45,13 +47,17 @@ def validate_project(root,language):
   cargo=shutil.which("cargo")
   if not cargo: checks.append({"tool":"cargo","status":"skipped","reason":"not installed"})
   else:
-   r=_run([cargo,"check","--offline","--message-format=json"],root,60); checks.append({"tool":"cargo check","status":"passed" if r["returncode"]==0 else "failed"})
-   diagnostics.extend(_cargo_diagnostics(r["stdout"]))
-   if r["returncode"] and not diagnostics: diagnostics.append({"tool":"cargo","level":"error","message":r["stderr"]})
-   if r["returncode"]==0:
-    t=_run([cargo,"test","--offline","--message-format=json"],root,60); checks.append({"tool":"cargo test","status":"passed" if t["returncode"]==0 else "failed"})
-    diagnostics.extend(_cargo_diagnostics(t["stdout"]))
-    if t["returncode"] and not diagnostics: diagnostics.append({"tool":"cargo test","level":"error","message":t["stderr"]})
+   lockfile=root/"Cargo.lock"; had_lock=lockfile.exists()
+   with tempfile.TemporaryDirectory(prefix="sifo-cargo-") as target_dir:
+    env={"CARGO_TARGET_DIR":target_dir}
+    r=_run([cargo,"check","--offline","--message-format=json"],root,60,env); checks.append({"tool":"cargo check","status":"passed" if r["returncode"]==0 else "failed"})
+    diagnostics.extend(_cargo_diagnostics(r["stdout"]))
+    if r["returncode"] and not diagnostics: diagnostics.append({"tool":"cargo","level":"error","message":r["stderr"]})
+    if r["returncode"]==0:
+     t=_run([cargo,"test","--offline","--message-format=json"],root,60,env); checks.append({"tool":"cargo test","status":"passed" if t["returncode"]==0 else "failed"})
+     diagnostics.extend(_cargo_diagnostics(t["stdout"]))
+     if t["returncode"] and not diagnostics: diagnostics.append({"tool":"cargo test","level":"error","message":t["stderr"]})
+   if not had_lock: lockfile.unlink(missing_ok=True)
  status="passed" if all(x["status"] in {"passed","skipped"} for x in checks) else "failed"
  return {"status":status,"checks":checks,"diagnostics":diagnostics,"language":language}
 def apply_safe_repairs(root,language,diagnostics):
@@ -59,11 +65,15 @@ def apply_safe_repairs(root,language,diagnostics):
  if language=="python" and any(x.get("tool")=="ruff" for x in diagnostics):
   ruff=shutil.which("ruff")
   if ruff:
-   r=_run([ruff,"check","--fix","--output-format","json","."],root,25); actions.append({"rule":"python.ruff.safe-fix","status":"applied" if r["returncode"] in {0,1} else "failed"})
+   r=_run([ruff,"check","--no-cache","--fix","--output-format","json","."],root,25); actions.append({"rule":"python.ruff.safe-fix","status":"applied" if r["returncode"] in {0,1} else "failed"})
  if language=="rust" and any(x.get("tool")=="cargo" and x.get("level")=="warning" for x in diagnostics):
   cargo=shutil.which("cargo")
   if cargo:
-   r=_run([cargo,"fix","--allow-dirty","--allow-staged","--offline"],root,60); actions.append({"rule":"rust.cargo-fix.compiler-suggestions","status":"applied" if r["returncode"]==0 else "failed"})
+   lockfile=Path(root)/"Cargo.lock"; had_lock=lockfile.exists()
+   with tempfile.TemporaryDirectory(prefix="sifo-cargo-fix-") as target_dir:
+    r=_run([cargo,"fix","--allow-dirty","--allow-staged","--offline"],root,60,{"CARGO_TARGET_DIR":target_dir})
+   if not had_lock: lockfile.unlink(missing_ok=True)
+   actions.append({"rule":"rust.cargo-fix.compiler-suggestions","status":"applied" if r["returncode"]==0 else "failed"})
  return actions
 def validate_with_retries(root,language,max_retries=1,safe_auto_fix=False):
  attempts=[]; repairs=[]; result=validate_project(root,language); attempts.append(result)
@@ -96,7 +106,12 @@ def run_project(root,language):
     elif language=="rust":
         cargo=shutil.which("cargo")
         if not cargo: return {"status":"skipped","reason":"cargo not installed","stdout":"","stderr":""}
-        command=[cargo,"run","--offline","--quiet"]
+        lockfile=root/"Cargo.lock"; had_lock=lockfile.exists()
+        with tempfile.TemporaryDirectory(prefix="sifo-cargo-run-") as target_dir:
+            result=_run([cargo,"run","--offline","--quiet"],root,15,{"CARGO_TARGET_DIR":target_dir})
+        if not had_lock: lockfile.unlink(missing_ok=True)
+        return {"status":"passed" if result["returncode"]==0 else "failed",
+                "returncode":result["returncode"],"stdout":result["stdout"],"stderr":result["stderr"]}
     else:
         return {"status":"unsupported","stdout":"","stderr":"language not supported"}
     result=_run(command,root,15)
