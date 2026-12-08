@@ -78,3 +78,13 @@ then uses SQLite's online backup API, verifies database integrity, creates and
 verifies a 7-Zip archive, writes a SHA-256 manifest, and commits the archive plus
 manifest to the local `vaults/orchestration-ledger` Git repository. This is a
 local recovery point, not an off-device backup; no remote is pushed automatically.
+
+
+## Automatic workspace capture
+
+When a work session is completed, the orchestrator reads Git's local working-tree
+status and automatically captures created, modified and deleted files into the
+working SQLite store. It uses bounded per-file/per-session snapshot limits and
+returns any skipped files with reasons. This is a one-shot scan at session finish,
+not a permanent file watcher or background polling process. To capture earlier,
+run `python manage.py sifo_git_orchestrator auto-capture --session SESSION_ID`.
