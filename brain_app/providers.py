@@ -2594,12 +2594,13 @@ def _chat_openai(provider, model, messages, tools, max_tokens=None):
     if provider == "custom_openai":
         profile = _active_custom_profile_for_model(model)
         if profile:
+            token_args = {"max_tokens": max_tokens} if max_tokens is not None else {}
             if _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
                 return _chat_gemini(
-                    model, messages, tools, api_key=profile.get("api_key", ""), max_tokens=max_tokens
+                    model, messages, tools, api_key=profile.get("api_key", ""), **token_args
                 )
             return _chat_openai_endpoint(
-                profile["base_url"], profile["api_key"], model, messages, tools, max_tokens=max_tokens
+                profile["base_url"], profile["api_key"], model, messages, tools, **token_args
             )
     return _chat_openai_endpoint(
         PROVIDERS[provider]["base_url"], _api_key(provider), model, messages, tools, max_tokens=max_tokens
@@ -2627,12 +2628,13 @@ def _chat_custom_profile(profile_id, model, messages, tools, max_tokens=None):
     available = profile.get("models") if isinstance(profile.get("models"), list) else []
     if model not in available:
         raise RuntimeError("Model tidak terdaftar pada katalog API key profil Custom AI yang dipilih.")
+    token_args = {"max_tokens": max_tokens} if max_tokens is not None else {}
     if _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
         return _chat_gemini(
-            model, messages, tools, api_key=profile.get("api_key", ""), max_tokens=max_tokens
+            model, messages, tools, api_key=profile.get("api_key", ""), **token_args
         )
     return _chat_openai_endpoint(
-        profile["base_url"], profile["api_key"], model, messages, tools, max_tokens=max_tokens
+        profile["base_url"], profile["api_key"], model, messages, tools, **token_args
     )
 
 
