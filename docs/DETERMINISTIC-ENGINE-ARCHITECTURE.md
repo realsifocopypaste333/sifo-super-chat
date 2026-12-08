@@ -3,7 +3,7 @@
 One language-neutral JSON specification, one shared Jinja renderer, one
 bounded execution pipeline, and separate language template packs/adapters.
 
-    staged chat / answers
+    staged no-AI Q&A wizard / answers
       -> deterministic parser
       -> neutral sifo-spec.json
       -> language selection
@@ -28,3 +28,14 @@ attempting arbitrary source rewrites.
 This milestone generates typed CLI starter projects and stores the full
 neutral spec. It does not claim arbitrary web pages, migrations, or complete
 applications from unrestricted natural-language descriptions.
+
+## Debian Testing toolchains
+
+The Python dependencies install Jinja2, pytest and Ruff through requirements.txt.
+For native checks and the optional C/C++ LSP, install the system toolchains:
+
+    sudo apt install build-essential clang clangd cmake rustc cargo
+
+Missing native tools are reported as skipped, not silently marked as compiler
+success. Rust checks run offline so they do not fetch dependencies during a
+workspace validation.
