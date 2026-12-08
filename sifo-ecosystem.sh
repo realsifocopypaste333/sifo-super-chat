@@ -412,6 +412,12 @@ cmd_stop() {
     fi
     has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
   fi
+  # The root helper covers systemd units. Also stop a CLI-launched Gateway
+  # when no system/user unit exists, so old manual starts cannot survive Stop All.
+  if [[ "$systemd_done" == "1" ]] && ! has_user_unit hermes-gateway.service \
+    && ! has_sys_unit hermes-gateway.service && user_has_command hermes; then
+    run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway stop' || true
+  fi
   if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true; fi
   local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p="" command_line=""
   if [[ -r "$pfile" ]]; then
