@@ -2759,7 +2759,8 @@ function karaokeWordWeights(words){
   const minimum=Math.max(10,Math.min(14,size*.54));
   line.style.setProperty('font-size',size.toFixed(2)+'px','important');
   const lineHeight=parseFloat(getComputedStyle(line).lineHeight)||size*1.15;
-  const maxHeight=lineHeight*2.25;
+  const displayHeight=line.parentElement?.parentElement?.clientHeight||64;
+  const maxHeight=Math.min(lineHeight*2.25,Math.max(lineHeight,displayHeight-16));
   for(let attempt=0;attempt<48&&
       (line.scrollWidth>available+0.5||line.scrollHeight>maxHeight+1)&&size>minimum;attempt++){
    size=Math.max(minimum,size-.5);
