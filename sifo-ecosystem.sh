@@ -393,19 +393,6 @@ cmd_start() {
 }
 cmd_stop() {
   local systemd_done="${SIFO_SYSTEMD_ALREADY_STOPPED:-0}"
-  if core_profile_active; then
-    # In SIFO-only mode, only the core LiteLLM service belongs to this profile.
-    # Do not stop unrelated same-named Hermes/WebUI/Bridge services.
-    if [[ "$systemd_done" != "1" ]]; then
-      if has_user_unit litellm.service; then
-        user_systemctl stop litellm.service || true
-      elif has_sys_unit sifo-litellm.service; then
-        systemctl_root stop sifo-litellm.service || true
-      fi
-    fi
-    say "SIFO-only profile aktif: hanya layanan inti SIFO yang dikelola; Hermes/OpenCode/Bridge eksternal tidak disentuh."
-    return 0
-  fi
   # The root allowlist helper may already have stopped all system/user units.
   # In that case this manager handles only non-systemd checkout processes and
   # the exact OpenCode PID recorded by this manager, avoiding duplicate sudo.
