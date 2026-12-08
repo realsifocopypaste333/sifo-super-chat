@@ -319,7 +319,7 @@ def _run_git_apply(patch_text: str, check_only: bool = False, reverse: bool = Fa
         return subprocess.run(
             args, input=patch_text, capture_output=True, text=True,
             encoding="utf-8", errors="replace", timeout=15, check=False,
-            shell=False, cwd=str(ROOT), stdin=None,
+            shell=False, cwd=str(ROOT),
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise CodeStudioError(f"Git apply gagal ({exc.__class__.__name__}).") from exc
