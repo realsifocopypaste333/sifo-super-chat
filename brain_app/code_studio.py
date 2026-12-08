@@ -15,6 +15,7 @@ import sys
 import shutil
 import time
 import signal
+import re
 from pathlib import Path
 
 from django.conf import settings
@@ -243,6 +244,137 @@ def create_file(relative_path: str, content: str, session_id: str):
     result = read_file(relative.as_posix())
     result["orchestration_sync_pending"] = sync_pending
     return result
+
+
+def _patch_target(patch_text: str):
+    if not isinstance(patch_text, str) or not patch_text.strip():
+        raise CodeStudioError("Unified diff patch wajib diisi.")
+    if len(patch_text.encode("utf-8")) > 128 * 1024:
+        raise CodeStudioError("Patch dibatasi 128 KiB.")
+    if "\x00" in patch_text:
+        raise CodeStudioError("Patch berisi byte NUL yang tidak diizinkan.")
+    if any(line.startswith(("rename from ", "rename to ", "copy from ", "copy to ",
+                            "old mode ", "new mode ", "deleted file mode ",
+                            "GIT binary patch", "Binary files ")) for line in patch_text.splitlines()):
+        raise CodeStudioError("Patch hanya boleh mengubah konten teks satu file; rename, binary, dan perubahan mode ditolak.")
+    diff_headers = re.findall(r"^diff --git a/(.+) b/(.+)$", patch_text, re.MULTILINE)
+    if len(diff_headers) != 1:
+        raise CodeStudioError("Patch harus berisi tepat satu file (single-file unified diff).")
+    old_path, new_path = diff_headers[0]
+    if old_path != new_path or any(ch.isspace() for ch in old_path) or '"' in old_path:
+        raise CodeStudioError("Path patch harus sederhana dan sama pada sisi lama/baru; path dengan spasi atau quote ditolak.")
+    old_headers = re.findall(r"^--- (.+)$", patch_text, re.MULTILINE)
+    new_headers = re.findall(r"^\+\+\+ (.+)$", patch_text, re.MULTILINE)
+    if len(old_headers) != 1 or len(new_headers) != 1:
+        raise CodeStudioError("Header --- dan +++ harus ada tepat satu pasang.")
+    old_header = old_headers[0].split("\t", 1)[0]
+    new_header = new_headers[0].split("\t", 1)[0]
+    if new_header == "/dev/null":
+        raise CodeStudioError("Patch penghapusan file tidak diizinkan dari Code Studio.")
+    if new_header != "b/" + old_path:
+        raise CodeStudioError("Path tujuan patch tidak cocok dengan header diff.")
+    is_new = old_header == "/dev/null"
+    if not is_new and old_header != "a/" + old_path:
+        raise CodeStudioError("Path sumber patch tidak cocok dengan header diff.")
+    try:
+        relative = workspace_native._relative_path(old_path)
+    except ValueError as exc:
+        raise CodeStudioError(str(exc)) from exc
+    if is_new:
+        filename = relative.name
+        if relative.suffix.lower() not in workspace_native._TEXT_EXTENSIONS and filename not in {
+            "Dockerfile", "Makefile", "Containerfile", "Jenkinsfile", ".gitignore",
+            ".gitattributes", ".editorconfig", "Procfile",
+        }:
+            raise CodeStudioError("Patch hanya boleh membuat file source/text yang didukung.")
+        target = ROOT.joinpath(*relative.parts)
+        current = ROOT
+        for part in relative.parts[:-1]:
+            current = current / part
+            if current.is_symlink():
+                raise CodeStudioError("Folder patch mengandung symbolic link.")
+        try:
+            parent = target.parent.resolve(strict=True)
+            parent.relative_to(ROOT)
+        except (OSError, ValueError, RuntimeError) as exc:
+            raise CodeStudioError("Folder tujuan patch tidak ada atau di luar workspace.") from exc
+        if target.exists() or target.is_symlink():
+            raise CodeStudioError("Patch mengklaim membuat file yang sudah ada.")
+        operation = "created"
+    else:
+        _target, relative_name = workspace_native._resolve_file(old_path)
+        relative = workspace_native._relative_path(relative_name)
+        operation = "modified"
+    return relative.as_posix(), operation
+
+
+def _run_git_apply(patch_text: str, check_only: bool = False, reverse: bool = False):
+    args = ["git", "-C", str(ROOT), "apply", "--whitespace=error"]
+    if check_only:
+        args.append("--check")
+    if reverse:
+        args.append("-R")
+    args.append("-")
+    try:
+        return subprocess.run(
+            args, input=patch_text, capture_output=True, text=True,
+            encoding="utf-8", errors="replace", timeout=15, check=False,
+            shell=False, cwd=str(ROOT), stdin=None,
+        )
+    except (OSError, subprocess.TimeoutExpired) as exc:
+        raise CodeStudioError(f"Git apply gagal ({exc.__class__.__name__}).") from exc
+
+
+def validate_patch(patch_text: str):
+    relative, operation = _patch_target(patch_text)
+    result = _run_git_apply(patch_text, check_only=True)
+    if result.returncode:
+        detail = (result.stderr or result.stdout or "Patch tidak dapat diterapkan.").strip()
+        raise CodeStudioError(detail[-3_000:])
+    return {"path": relative, "operation": operation, "valid": True}
+
+
+def apply_patch(patch_text: str, session_id: str):
+    if not isinstance(session_id, str) or not work_session_status(session_id).get("active"):
+        raise CodeStudioError("Coding session tidak aktif. Mulai sesi sebelum menerapkan patch.")
+    info = validate_patch(patch_text)
+    relative, operation = info["path"], info["operation"]
+    if operation == "modified":
+        record_file_change(session_id, relative, operation="modified", sync=False)
+    applied = _run_git_apply(patch_text)
+    if applied.returncode:
+        try:
+            sync_outboxes()
+        except Exception:
+            pass
+        detail = (applied.stderr or applied.stdout or "Git tidak menerapkan patch.").strip()
+        raise CodeStudioError(detail[-3_000:])
+    try:
+        record_file_change(session_id, relative, operation=operation, sync=False)
+    except Exception as exc:
+        rollback = _run_git_apply(patch_text, reverse=True)
+        try:
+            sync_outboxes()
+        except Exception:
+            pass
+        if rollback.returncode:
+            raise CodeStudioError(
+                "Patch sudah diterapkan, snapshot gagal, dan rollback otomatis gagal. "
+                "Periksa file serta snapshot Working SQLite sebelum melanjutkan."
+            ) from exc
+        raise CodeStudioError("Patch dibatalkan dan file dipulihkan karena snapshot gagal.") from exc
+    sync_pending = False
+    try:
+        sync_outboxes()
+    except Exception:
+        sync_pending = True
+    result = read_file(relative)
+    return {
+        **result,
+        "status": "applied",
+        "operation": operation,
+        "orchestration_sync_pending": sync_pending,
+    }
 
 
 def start_session(goal: str):
