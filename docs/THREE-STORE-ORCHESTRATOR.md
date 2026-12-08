@@ -44,6 +44,7 @@ safe replay, not a duplicate event. Remote Git pull/push is never automatic.
 python manage.py sifo_git_orchestrator init
 python manage.py sifo_git_orchestrator check
 python manage.py sifo_git_orchestrator status
+python manage.py sifo_git_orchestrator search-context --query "SQLite outbox coding"
 python manage.py sifo_git_orchestrator sync
 python manage.py sifo_git_orchestrator snapshot-primary
 ```
@@ -88,3 +89,12 @@ working SQLite store. It uses bounded per-file/per-session snapshot limits and
 returns any skipped files with reasons. This is a one-shot scan at session finish,
 not a permanent file watcher or background polling process. To capture earlier,
 run `python manage.py sifo_git_orchestrator auto-capture --session SESSION_ID`.
+
+
+## Automatic context recall
+
+Starting a work session searches recent coding notes and the primary event journal
+for overlapping technical terms from the goal. It returns a small ranked context
+bundle to the caller so the coding assistant can reuse prior decisions and avoid
+repeating solved work. Search is local, bounded (500 notes / 1,000 events scanned),
+and read-only. No external model call is made by the storage layer.
