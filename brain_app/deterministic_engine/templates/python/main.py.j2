@@ -6,9 +6,9 @@ from dataclasses import dataclass
 class SifoProject:
     name: str = "{{ spec.project.name }}"
 
-{% for entity in spec.entities %}{{ "\\n" }}@dataclass(kw_only=True)
+{% for entity in spec.entities %}{{ "\n" }}@dataclass(kw_only=True)
 class {{ entity.name }}:
-{% for field in entity.fields %}    {{ field.name }}: {{ types[field.type] }}{% if not field.required %} | None = None{% endif %}{{ "\\n" }}{% endfor %}{{ "\\n" }}{% endfor %}{{ "\\n" }}def main(argv: list[str] | None = None) -> None:
+{% for field in entity.fields %}    {{ field.name }}: {{ types[field.type] }}{% if not field.required %} | None = None{% endif %}{{ "\n" }}{% endfor %}{{ "\n" }}{% endfor %}{{ "\n" }}def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(description="{{ spec.project.name }}")
 {% if spec.cli_commands %}    commands = parser.add_subparsers(dest="command")
 {% for command in spec.cli_commands %}    commands.add_parser("{{ command.name }}", help="{{ command.description }}")
@@ -22,5 +22,5 @@ class {{ entity.name }}:
 {% for command in spec.cli_commands %}    if args.command == "{{ command.name }}":
         print("{{ command.description }}")
         return
-{% endfor %}{{ "\\n\\n" }}if __name__ == "__main__":
+{% endfor %}{{ "\n\n" }}if __name__ == "__main__":
     main()
