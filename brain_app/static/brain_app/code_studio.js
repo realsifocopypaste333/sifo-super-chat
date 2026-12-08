@@ -1,7 +1,7 @@
 (() => {
   "use strict";
   const $ = (id) => document.getElementById(id);
-  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "problems", diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "" };
+  const state = { files: [], openFiles: [], current: null, sessionId: "", dirty: false, models: [], selected: [], debateId: "", pollTimer: null, bottom: "chat", chatHistory: [], diagnostics: null, output: [], tasks: [], collapsedFolders: new Set(), validatedPatch: "", patchInfo: null, latestAgentText: "" };
   const csrf = () => document.cookie.split(";").map(x => x.trim()).find(x => x.startsWith("csrftoken="))?.slice(10) || "";
   const api = async (url, options = {}) => {
     const headers = { ...(options.body ? { "Content-Type": "application/json" } : {}), ...(options.method === "POST" ? { "X-CSRFToken": csrf() } : {}), ...(options.headers || {}) };
@@ -246,6 +246,8 @@
     });
     if (!filtered.length) list.innerHTML = '<div class="muted">No matching models.</div>';
     $("agent-count").textContent = state.selected.length + " selected";
+    const summary = $("chat-agent-summary");
+    if (summary) summary.textContent = state.selected.length + " AI selected";
   };
   const loadModels = async () => {
     const data = await api("/api/debat/otak/");
@@ -253,9 +255,40 @@
     try { const saved = JSON.parse(localStorage.getItem("sifo-code-models") || "[]"); state.selected = Array.isArray(saved) ? saved.filter(value => state.models.some(model => model.value === value)).slice(0, 8) : []; } catch {}
     renderModels();
   };
+  const renderChat = (data = {}) => {
+    const host = $("chat-messages");
+    if (!host) return;
+    host.replaceChildren();
+    state.chatHistory.forEach(item => {
+      const bubble = document.createElement("article");
+      bubble.className = "chat-message user";
+      const label = document.createElement("span"); label.className = "chat-message-label"; label.textContent = "YOU";
+      const body = document.createElement("div"); body.className = "chat-message-body"; body.textContent = item.text;
+      bubble.append(label, body); host.append(bubble);
+    });
+    (data.transkrip || []).forEach(item => {
+      const bubble = document.createElement("article");
+      bubble.className = "chat-message assistant";
+      const label = document.createElement("span"); label.className = "chat-message-label";
+      label.textContent = (item.nama || item.model || "AI AGENT") + (item.ronde ? " · ROUND " + item.ronde : "");
+      const body = document.createElement("div"); body.className = "chat-message-body";
+      body.textContent = item.teks || item.content || item.error || "";
+      bubble.append(label, body); host.append(bubble);
+    });
+    if (!state.chatHistory.length && !(data.transkrip || []).length) {
+      const welcome = document.createElement("div"); welcome.className = "chat-welcome";
+      const mark = document.createElement("span"); mark.className = "chat-welcome-icon"; mark.textContent = "✧";
+      const copy = document.createElement("div");
+      const title = document.createElement("strong"); title.textContent = "SIFO AI Coding Chat";
+      const desc = document.createElement("p"); desc.textContent = "Select multiple AI models in the right panel and describe what you want to build.";
+      copy.append(title, desc); welcome.append(mark, copy); host.append(welcome);
+    }
+    host.scrollTop = host.scrollHeight;
+  };
   const renderFeed = (data) => {
     const feed = $("agent-feed"); feed.replaceChildren();
     const items = data.transkrip || [];
+    renderChat(data);
     items.forEach(item => {
       const card = document.createElement("article"); card.className = "feed-card";
       const head = document.createElement("div"); head.className = "feed-card-head";
@@ -295,18 +328,23 @@
     }
   };
   const runTeam = async () => {
-    const goal = $("coding-goal").value.trim();
+    const goal = $("coding-goal").value.trim() || $("chat-input")?.value.trim() || "";
     if (!goal) { toast("Describe the coding mission first.", true); return; }
+    if (state.debateId) { toast("The AI team is still working. Wait for this round to finish or stop it first.", true); return; }
     if (state.openFiles.some(file => file.dirty)) { toast("Save or close unsaved editor tabs before asking AI to review disk source.", true); return; }
     if (state.selected.length < 2) { toast("Select at least two AI models.", true); return; }
     try {
+      state.chatHistory.push({ text: goal });
+      $("chat-input").value = "";
+      renderChat();
       await startSession();
       const prompt = [
         "CODE STUDIO MISSION — collaborate on the local SIFO-Super-Chat source.",
         "Active file: " + (state.current?.path || "not selected"),
         "User mission: " + goal,
         "Work sequentially as independent specialists. Inspect current source using the shared workspace tools and OpenCode Skills. Use LSP status/diagnostics and relevant tests where available.",
-        "Do not claim to have edited files. The workspace tools are read-only. When proposing concrete edits, prefer one complete single-file unified diff (diff --git / --- / +++) that can be reviewed in Code Studio; never combine multiple files into one patch. Explain risks and verification steps. The user must validate and explicitly approve the patch before application.",
+        "Operate as a coordinated vibecoding team: understand the requested outcome from repository context, inspect relevant files, agree on an implementation plan, and delegate independent specialist reviews. Cross-check findings, identify dependencies and regression risks, use LSP and relevant tests, and produce actionable implementation patches with verification steps.",
+        "Do not claim to have edited files. Workspace inspection tools are read-only. When proposing concrete edits, prefer one complete single-file unified diff (diff --git / --- / +++) that can be reviewed in Code Studio; never combine multiple files into one patch. Explain risks and verification steps. The user must validate and explicitly approve each patch before application.",
         "Use relevant SIFO coding memory as reference, but verify it against current files."
       ].join("\n\n");
       const result = await post("/api/debat/mulai/", { topik: prompt, peserta: state.selected, ronde: $("coding-rounds").value });
@@ -405,7 +443,12 @@
       const data = await api("/api/code/git-diff/?path=" + encodeURIComponent(path));
       state.bottom = "git";
       document.querySelectorAll("[data-bottom]").forEach(x => x.classList.toggle("active", x.dataset.bottom === "git"));
-      const content = $("bottom-content"); content.replaceChildren();
+      const chat = $("chat-workspace");
+    const content = $("bottom-content");
+    if (chat) chat.hidden = state.bottom !== "chat";
+    content.hidden = state.bottom === "chat";
+    if (state.bottom === "chat") { renderChat(); return; }
+    content.replaceChildren();
       const pre = document.createElement("pre"); pre.textContent = data.diff || "No unstaged diff for this file.";
       content.append(pre);
       if (data.truncated) log("Git diff output was truncated at 24,000 characters.");
@@ -666,6 +709,17 @@
   $("run-search").addEventListener("click", runSourceSearch);
   $("source-search").addEventListener("keydown", event => { if (event.key === "Enter") runSourceSearch(); });
   $("agent-search").addEventListener("input", renderModels);
+  const sendChat = () => {
+    const message = $("chat-input").value.trim();
+    if (!message) { toast("Write a coding request first.", true); return; }
+    if (state.selected.length < 2) { toast("Select at least two AI models in the right panel.", true); document.querySelector('[data-panel="agents"]').click(); return; }
+    $("coding-goal").value = message;
+    runTeam();
+  };
+  $("chat-send").addEventListener("click", sendChat);
+  $("chat-input").addEventListener("keydown", event => {
+    if (event.key === "Enter" && !event.shiftKey) { event.preventDefault(); sendChat(); }
+  });
   $("code-editor").addEventListener("input", () => { updateLines(); renderHighlight(); setDirty(true); });
   $("code-editor").addEventListener("scroll", () => { $("line-numbers").scrollTop = $("code-editor").scrollTop; $("code-highlight").scrollTop = $("code-editor").scrollTop; $("code-highlight").scrollLeft = $("code-editor").scrollLeft; });
   $("save-file").addEventListener("click", saveFile);
