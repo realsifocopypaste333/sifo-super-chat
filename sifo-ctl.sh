@@ -138,6 +138,14 @@ banner() {
   printf '%s     Ollama :%s   LiteLLM :%s   Web :%s%s\n\n' "$MUDA" "$PORT_OLLAMA" "$PORT_LITELLM" "$PORT_WEB" "$NOL"
 }
 
+banner_action() {
+  local action="$1" color="$2"
+  banner
+  printf '%s  ╭──────────────────────────────────────────────────────────────╮\n' "$color"
+  printf '  │%s                    %s                    %s│\n' "$NOL" "$action" "$color"
+  printf '  ╰──────────────────────────────────────────────────────────────╯%s\n\n' "$NOL"
+}
+
 # ------------------------------------------------------------
 #  START
 # ------------------------------------------------------------
@@ -260,8 +268,7 @@ mulai_web() {
 }
 
 cmd_start() {
-  banner
-  printf '\n%s========== START ALL ==========\n' "$HIJAU"
+  banner_action "✦  START ALL  ✦" "$HIJAU"
   info "$(m id "Menyalakan seluruh layanan SIFO, Hermes, OpenCode, dan dependensinya..." && m en "Starting all SIFO, Hermes, OpenCode, and dependency services...")"
   local result=0
   # One entry point owns dependency ordering and all companion start actions.
@@ -391,8 +398,7 @@ cmd_stop_deps() {
 }
 
 cmd_stop_all() {
-  banner
-  printf '\n%s========== STOP ALL ==========\n' "$MERAH"
+  banner_action "✦  STOP ALL  ✦" "$MERAH"
   info "$(m id "Menghentikan dan memverifikasi seluruh layanan SIFO, Hermes, OpenCode, dan pendamping yang dikenali..." && m en "Stopping and verifying all recognized SIFO, Hermes, OpenCode, and companion services...")"
   local helper="/usr/local/sbin/sifo-system-stop"
   local result=0
@@ -454,8 +460,8 @@ cmd_stop() {
 #  RESTART ALL — one operation: verified stop, then managed startup
 # ------------------------------------------------------------
 cmd_restart_all() {
-  banner
-  info "$(m id "RESTART ALL: menghentikan seluruh layanan SIFO dan pendamping, lalu menyalakan kembali semuanya..." && m en "RESTART ALL: stopping all SIFO and companion services, then starting the complete stack...")"
+  banner_action "✦  RESTART ALL  ✦" "$VIOLET"
+  info "$(m id "Menghentikan seluruh layanan, lalu menyalakan kembali semuanya..." && m en "Stopping all services, then starting the complete stack...")"
 
   # Stop All uses the installer's fixed system/user allowlist and also cleans
   # tracked non-systemd processes. Never start again after an incomplete stop.
