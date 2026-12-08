@@ -679,8 +679,7 @@ def _jalankan(debat_id):
                     "secara independen dan tambahkan sudut pandang yang belum dibahas agen lain. "
                     f"PUTARAN {round_no}. Evaluasi solusi sementara dan semua kritik dari agen "
                     f"sebelumnya untuk masalah: {topik}. Jangan mengulang jawaban lama. "
-                    "Batasi jawaban sekitar 120 kata kecuali sedang memberi unified diff yang diperlukan. Hindari mengulang konteks. Berikan koreksi atau perbaikan spesifik. Jika solusi sudah memadai,
-                    "jelaskan mengapa dan akhiri dengan VOTE: AGREE. Jika masih ada celah "
+                    "Batasi jawaban sekitar 120 kata kecuali sedang memberi unified diff yang diperlukan. Hindari mengulang konteks. Berikan koreksi atau perbaikan spesifik. Jika solusi sudah memadai, jelaskan mengapa dan akhiri dengan VOTE: AGREE. Jika masih ada celah "
                     "yang dapat diperbaiki, akhiri VOTE: REVISE. Jika ada cacat mendasar, "
                     "akhiri VOTE: DISAGREE. Gunakan bukti dan langkah uji yang dapat dilakukan."
                     + assignment_text
