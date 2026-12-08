@@ -295,7 +295,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('start_component_selected()', ecosystem)
         self.assertIn('record_start_component "$component"', ecosystem)
         self.assertIn('start-components', installer)
-        self.assertIn("printf '%s\\\\n' all > \"$USER_HOME/.config/sifo/start-components\"", ecosystem)
+        self.assertIn("printf '%s\\n' all > \"$USER_HOME/.config/sifo/start-components\"", ecosystem)
     
     def test_systemd_web_stop_propagates_to_all_ai_services(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
