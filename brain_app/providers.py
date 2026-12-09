@@ -2078,6 +2078,25 @@ def edit_custom_profile(profile_id, label=None, base_url=None, api_key=None, mod
     new_tier = str(account_tier if account_tier is not None else old.get("account_tier", "auto")).strip().lower()
     if not new_key:
         raise ValueError("API key profil tidak tersedia; masukkan API key pengganti.")
+    new_url = _valid_custom_base_url(new_url)
+    # Never let the temporary save performed by tambah_custom_profile overwrite
+    # a different saved profile that happens to use the replacement URL/key pair.
+    # That would silently merge two manager entries and could change the wrong
+    # profile's label/model. Editing the current profile with its own pair remains
+    # supported and keeps its stable ID.
+    duplicate = next((
+        item for item in data.get("profiles", [])
+        if isinstance(item, dict)
+        and item.get("id") != str(profile_id)
+        and item.get("base_url", "").rstrip("/") == new_url.rstrip("/")
+        and item.get("api_key") == new_key
+    ), None)
+    if duplicate is not None:
+        raise ValueError(
+            "API key dan Base URL tersebut sudah dipakai profil lain "
+            f"'{str(duplicate.get('label') or 'profil lain')}'. "
+            "Edit profil itu atau gunakan kredensial yang berbeda."
+        )
     # Validate and verify the replacement before touching the existing profile.
     replacement = tambah_custom_profile(
         new_label, new_url, new_key, new_model,
