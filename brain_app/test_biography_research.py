@@ -61,7 +61,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("https://artist.example/profile", evidence)
         self.assertIn("https://music.example/artist", evidence)
         self.assertIn("https://artist.example/discography", evidence)
-        self.assertIn("do not invent dates", evidence)
+        self.assertIn("never invent dates", evidence)
         self.assertIn("6–9 meaningful sections", evidence)
         self.assertIn("Markdown links", evidence)
 
