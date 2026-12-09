@@ -2055,9 +2055,14 @@ def edit_custom_profile(profile_id, label=None, base_url=None, api_key=None, mod
         if not isinstance(item, dict) or item.get("id") not in {str(profile_id), created_id}
     ]
     fresh["profiles"].append(created)
-    if fresh.get("active_id") == created_id or data.get("active_id") == str(profile_id):
+    was_active = data.get("active_id") == str(profile_id)
+    if fresh.get("active_id") == created_id or was_active:
         fresh["active_id"] = str(profile_id)
     _write_custom_profiles(fresh)
+    if was_active:
+        # Keep the live custom provider configuration synchronized with the
+        # edited credentials/model instead of leaving stale environment values.
+        aktifkan_custom_profile(str(profile_id), model=new_model)
     return _safe_profile_summary(created)
 
 def _profile_verification_is_recent(profile, model, max_age_seconds=300):
