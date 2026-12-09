@@ -1014,8 +1014,9 @@ def _openrouter_error_context(response, api_key=""):
         value = metadata.get(field)
         if isinstance(value, (str, int, float)) and str(value).strip():
             context.append(f"{field}={str(value)[:120]}")
-    retry_after = getattr(response, "headers", {}).get("Retry-After")
-    if retry_after:
+    headers = getattr(response, "headers", {})
+    retry_after = headers.get("Retry-After") if hasattr(headers, "get") else None
+    if isinstance(retry_after, (str, int, float)) and str(retry_after).strip():
         context.append(f"Retry-After={str(retry_after)[:80]}")
     suffix = (" Detail: " + message) if message else ""
     if context:
