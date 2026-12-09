@@ -1083,6 +1083,13 @@ def detect_custom_provider(api_key, provider_hint=""):
         "friendli": ("Friendli AI", "https://api.friendli.ai/serverless/v1"),
         "inference_net": ("Inference.net", "https://api.inference.net/v1"),
         "01ai": ("01.AI", "https://api.01.ai/v1"),
+        "moonshot": ("Moonshot AI / Kimi", "https://api.moonshot.ai/v1"),
+        "zhipu": ("Zhipu AI / GLM", "https://open.bigmodel.cn/api/paas/v4"),
+        "dashscope": ("Alibaba Cloud Model Studio / Qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
+        "minimax": ("MiniMax", "https://api.minimax.io/v1"),
+        "modelscope": ("ModelScope Inference", "https://api-inference.modelscope.cn/v1"),
+        "baidu_qianfan": ("Baidu Qianfan", "https://qianfan.baidubce.com/v2"),
+        "volcengine": ("Volcengine Ark", "https://ark.cn-beijing.volces.com/api/v3"),
     }
     if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
         raise ValueError("Tempel API key terlebih dahulu.")
@@ -1453,6 +1460,13 @@ _CUSTOM_PROVIDER_ENDPOINTS = {
     "friendli": ("Friendli AI", "api.friendli.ai", "/serverless/v1"),
     "inference_net": ("Inference.net", "api.inference.net", "/v1"),
     "01ai": ("01.AI", "api.01.ai", "/v1"),
+    "moonshot": ("Moonshot AI / Kimi", "api.moonshot.ai", "/v1"),
+    "zhipu": ("Zhipu AI / GLM", "open.bigmodel.cn", "/api/paas/v4"),
+    "dashscope": ("Alibaba Cloud Model Studio / Qwen", "dashscope-intl.aliyuncs.com", "/compatible-mode/v1"),
+    "minimax": ("MiniMax", "api.minimax.io", "/v1"),
+    "modelscope": ("ModelScope Inference", "api-inference.modelscope.cn", "/v1"),
+    "baidu_qianfan": ("Baidu Qianfan", "qianfan.baidubce.com", "/v2"),
+    "volcengine": ("Volcengine Ark", "ark.cn-beijing.volces.com", "/api/v3"),
 }
 
 
