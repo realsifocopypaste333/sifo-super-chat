@@ -1484,9 +1484,9 @@ def uji_custom_provider_config(base_url, model, api_key=""):
         "model_available": model in model_ids,
         "model_total": len(model_ids),
         "message": (
-            "Endpoint dan API key valid; Model ID ditemukan pada katalog."
+            "Endpoint terhubung dan Model ID ditemukan pada katalog. Tes ini tidak mengirim completion atau membuktikan hak penggunaan chat."
             if model in model_ids else
-            "Endpoint dan API key terhubung, tetapi Model ID belum ditemukan pada katalog. Periksa Model ID atau muat katalog."
+            "Endpoint terhubung, tetapi Model ID belum ditemukan pada katalog. Periksa Model ID atau muat katalog."
         ),
         "probe": "read_only_model_catalogue",
     }
