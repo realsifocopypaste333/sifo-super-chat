@@ -1168,7 +1168,7 @@ def detect_custom_provider(api_key, provider_hint=""):
                 raise ValueError("Key sk- diterima oleh OpenAI dan Requesty. Pilih provider asal key secara manual agar endpoint tidak salah.")
             else:
                 raise ValueError(
-                    "Key sk- belum dapat diverifikasi pada katalog OpenAI maupun Requesty. "
+                    "Format key sk- ambigu: key belum dapat diverifikasi pada katalog OpenAI maupun Requesty. "
                     "Pilih provider asal key secara manual atau periksa kembali API key."
                 )
         else:
