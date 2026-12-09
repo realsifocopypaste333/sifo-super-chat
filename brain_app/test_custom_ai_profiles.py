@@ -87,6 +87,46 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual(label, "Baidu Qianfan")
         self.assertEqual(base_url, "https://qianfan.baidubce.com/v2")
 
+    def test_mistral_model_catalog_accepts_documented_top_level_array_and_filters_non_chat(self):
+        response = Mock(status_code=200)
+        response.json.return_value = [
+            {"id": "mistral-small-latest", "capabilities": {"completion_chat": True}},
+            {"id": "mistral-embed", "capabilities": {"completion_chat": False, "embedding": True}},
+        ]
+        with patch.object(providers.requests, "get", return_value=response) as get:
+            records = providers.discover_custom_provider_model_records(
+                "https://api.mistral.ai/v1", "mistral-test-key"
+            )
+        self.assertEqual([item["id"] for item in records], ["mistral-small-latest"])
+        get.assert_called_once_with(
+            "https://api.mistral.ai/v1/models",
+            headers={"Authorization": "Bearer mistral-test-key", "Accept": "application/json"},
+            timeout=(5, 20),
+        )
+
+    def test_generic_provider_401_reports_authentication_failure_without_echoing_key(self):
+        response = Mock(status_code=401)
+        response.json.return_value = {"error": {"message": "Invalid API key"}}
+        secret = "mistral-test-secret"
+        with patch.object(providers.requests, "get", return_value=response):
+            with self.assertRaisesRegex(ValueError, "HTTP 401") as raised:
+                providers.discover_custom_provider_model_records(
+                    "https://api.mistral.ai/v1", secret
+                )
+        self.assertNotIn(secret, str(raised.exception))
+        self.assertIn("Invalid API key", str(raised.exception))
+
+    def test_generic_provider_403_is_reported_as_access_policy_not_bad_key(self):
+        response = Mock(status_code=403)
+        response.json.return_value = {"error": {"message": "Project policy denied"}}
+        with patch.object(providers.requests, "get", return_value=response):
+            with self.assertRaises(providers.AccountTierMismatch) as raised:
+                providers.discover_custom_provider_model_records(
+                    "https://api.mistral.ai/v1", "mistral-test-key"
+                )
+        self.assertIn("izin key", str(raised.exception))
+        self.assertIn("Project policy denied", str(raised.exception))
+
     def test_anthropic_api_key_is_detected_automatically(self):
         provider, label, base_url = providers.detect_custom_provider("sk-ant-api03-test-key")
         self.assertEqual(provider, "anthropic")
