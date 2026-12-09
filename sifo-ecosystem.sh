@@ -501,6 +501,21 @@ cmd_stop() {
   local failures=0 gateway_found=0 webui_found=0 pfile="$USER_HOME/.local/state/sifo/opencode-web.pid"
   local pid="" command_line="" state="" n=0
 
+  # When the helper already stopped systemd units, still discover their
+  # identities so the checkout's manual-process cleanup does not confuse a
+  # stopped service unit with an absent component.
+  if [[ "$systemd_done" == "1" ]]; then
+    for scope in system user; do
+      if [[ "$scope" == system ]]; then
+        if has_sys_unit hermes-gateway.service && managed_companion_unit system hermes-gateway.service; then gateway_found=1; fi
+        if has_sys_unit hermes-webui.service && managed_companion_unit system hermes-webui.service; then webui_found=1; fi
+      elif [[ -S "$RUNTIME/bus" ]]; then
+        if has_user_unit hermes-gateway.service && managed_companion_unit user hermes-gateway.service; then gateway_found=1; fi
+        if has_user_unit hermes-webui.service && managed_companion_unit user hermes-webui.service; then webui_found=1; fi
+      fi
+    done
+  fi
+
   # If the root helper has already verified the fixed system/user allowlist,
   # this function handles only manual CLI-launched processes and checkout tools.
   if [[ "$systemd_done" != "1" ]]; then
@@ -546,9 +561,9 @@ cmd_stop() {
     fi
   fi
 
-  # If there is no recognized Gateway unit, stop a CLI-launched Gateway through
-  # Hermes itself. Do not kill port 8000 by PID/port guessing.
-  if [[ "$gateway_found" -eq 0 ]] && port_open 8000 && user_has_command hermes; then
+  # If a Gateway endpoint remains, ask Hermes to stop its own CLI-launched
+  # server. This never kills an unknown process by port or guessed PID.
+  if port_open 8000 && user_has_command hermes; then
     if run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway stop'; then
       say "STOPPED: Hermes Gateway through its own CLI."
       if port_open 8000; then
@@ -556,24 +571,28 @@ cmd_stop() {
         failures=1
       fi
     else
-      say "ERROR: Hermes CLI gagal menghentikan Gateway non-systemd."
+      say "ERROR: Hermes CLI gagal menghentikan Gateway yang masih mendengarkan port 8000."
       failures=1
     fi
   fi
 
-  # The checkout's own ctl.sh knows how to stop its PID-tracked manual WebUI.
-  # Run it only when no recognized system/user WebUI unit owns that component.
-  if [[ "$webui_found" -eq 0 ]] && d="$(webui_dir 2>/dev/null)"; then
-    if run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d"; then
+  # Always ask the checked-out WebUI's own controller to clean up its manually
+  # launched process, even if a systemd unit was also installed. The CLI uses
+  # its own PID tracking; the final health check catches a process left behind.
+  if d="$(webui_dir 2>/dev/null)"; then
+    if ! run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d"; then
       if webui_healthy; then
-        say "ERROR: Hermes WebUI masih sehat pada port $WEBUI_PORT setelah ctl.sh stop."
+        say "ERROR: modified Hermes WebUI ctl.sh stop gagal dan endpoint masih sehat."
         failures=1
       else
-        say "STOPPED: modified Hermes WebUI via its own ctl.sh."
+        say "INFO: ctl.sh tidak menemukan proses manual yang perlu dihentikan."
       fi
-    else
-      say "ERROR: modified Hermes WebUI ctl.sh stop gagal."
+    fi
+    if webui_healthy; then
+      say "ERROR: Hermes WebUI masih sehat pada port $WEBUI_PORT setelah Stop All."
       failures=1
+    else
+      say "VERIFIED: modified Hermes WebUI tidak lagi merespons health check."
     fi
   fi
 
