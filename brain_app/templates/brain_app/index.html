@@ -906,12 +906,14 @@ body{position:relative}
   <div class="manager-heading"><div><div class="eyebrow">03 · CREDENTIAL VAULT</div><h2 class="section-title">Profil API tersimpan</h2><p class="muted">Setiap profil memiliki Base URL, API key, model, dan status verifikasi sendiri. Kredensial disimpan server-side dan tidak pernah dikirim kembali ke browser.</p></div><button class="btn" id="custom-ai-profiles-refresh" type="button">Segarkan</button></div>
   <div class="manager-metrics"><div class="manager-metric"><strong id="custom-ai-profile-count">—</strong><span>Total profil</span></div><div class="manager-metric"><strong id="custom-ai-active-count">—</strong><span>Profil aktif</span></div><div class="manager-metric"><strong id="custom-ai-model-count">—</strong><span>Model tersedia</span></div></div>
   <div class="manager-columns">
-   <section class="manager-add-panel" hidden><div class="manager-panel-title"><span class="manager-step">A</span><div><strong>Tambah profil manual</strong><small>Untuk endpoint yang tidak terdeteksi otomatis</small></div></div>
+   <section class="manager-add-panel"><div class="manager-panel-title"><span class="manager-step">A</span><div><strong>Tambah profil manual</strong><small>Untuk endpoint yang tidak terdeteksi otomatis</small></div></div>
+    <div class="field"><label for="manager-profile-provider">Provider preset</label><select class="select" id="manager-profile-provider"><option value="custom">Custom / OpenAI-compatible endpoint</option></select><small class="muted">Pilih preset untuk mengisi alamat endpoint, atau gunakan Custom untuk URL sendiri.</small></div>
     <div class="field"><label for="manager-profile-label">Nama profil</label><input id="manager-profile-label" maxlength="60" placeholder="Contoh: Gemini kantor"></div>
     <div class="field"><label for="manager-profile-url">Base URL API</label><input id="manager-profile-url" type="url" placeholder="https://api.example.com/v1"></div>
     <div class="field"><label for="manager-profile-model">Model ID utama</label><input id="manager-profile-model" maxlength="160" placeholder="provider/model-name"></div>
     <div class="field"><label for="manager-profile-tier">Account tier</label><select class="select" id="manager-profile-tier"><option value="auto">Auto · model eligible Free saja bila tier tak diketahui</option><option value="free">Free · akun/project benar-benar Free</option><option value="paid">Paid · billing aktif</option></select></div>
     <div class="field"><label for="manager-profile-key">API key</label><input id="manager-profile-key" type="password" autocomplete="new-password" placeholder="Tempel API key"></div>
+    <div class="manager-security-note">Manual Setup memverifikasi API key terhadap endpoint yang kamu tentukan dan mengambil katalog model sebelum profil disimpan. API key yang dibiarkan kosong saat mengedit akan tetap memakai key lama.</div>
     <button class="btn primary" id="manager-profile-add" type="button">Simpan profil API</button>
    </section>
    <section class="manager-list-panel"><div class="manager-panel-title"><div><strong>Semua profil API</strong><small>Kelola status, tier billing, aktivasi, dan kredensial setiap key secara terpisah</small></div><button class="btn" id="custom-ai-profiles-verify-all" type="button">Periksa semua key</button></div>
@@ -1654,6 +1656,19 @@ const OLLAMA_PRESETS={
  '01ai':{label:'01.AI',url:'https://api.01.ai/v1',model:'',models:[]},
  local:{label:'Local OpenAI-compatible server',url:'http://127.0.0.1:1234/v1',model:'local-model',models:['local-model']}
 };
+const managerProviderSelect=$('manager-profile-provider');
+if(managerProviderSelect){
+ Object.entries(OLLAMA_PRESETS).filter(([id])=>id!=='local').forEach(([id,preset])=>{
+  managerProviderSelect.add(new Option(preset.label,id));
+ });
+ managerProviderSelect.addEventListener('change',()=>{
+  const id=managerProviderSelect.value,preset=OLLAMA_PRESETS[id];
+  if(!preset){$('manager-profile-url').value='';$('manager-profile-model').value='';return;}
+  $('manager-profile-url').value=preset.url;
+  if(preset.model)$('manager-profile-model').value=preset.model;
+  if(!$('manager-profile-label').value.trim())$('manager-profile-label').value=preset.label;
+ });
+}
 function applyProviderPreset(){
  const key=$('custom-provider-preset')?.value,p=OLLAMA_PRESETS[key];
  if(!key)return;
@@ -1890,6 +1905,7 @@ async function loadCustomProfiles(){
    const actions=document.createElement('span');actions.className='custom-ai-profile-actions';
    const verify=document.createElement('button');verify.type='button';verify.className='btn';verify.textContent=english?'Verify':'Periksa';verify.dataset.profileAction='verify';verify.dataset.profileId=profile.id;verify.title=english?'Test this profile API key against its Base URL':'Uji API key pada Base URL profil ini';
    const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?(english?'Active':'Aktif'):(english?'Activate':'Aktifkan');activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
+   const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent=english?'Edit':'Edit';edit.dataset.profileAction='edit';edit.dataset.profileId=profile.id;edit.title=english?'Edit profile settings and optionally rotate its API key':'Ubah pengaturan profil dan opsional ganti API key';
    const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent=english?'Delete':'Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
    const tierSelect=document.createElement('select');tierSelect.className='select custom-ai-tier-select';tierSelect.title=english?'Change this profile billing tier':'Ubah tier billing profil ini';
    [['auto',english?'Auto (Free-eligible models only)':'Auto (hanya model eligible Free)'],['free','Free'],['paid','Paid']].forEach(([value,label])=>tierSelect.add(new Option(label,value)));
@@ -1921,7 +1937,7 @@ async function loadCustomProfiles(){
      await loadCustomProfiles();await loadModels();
     }catch(e){$('custom-ai-profiles-status').textContent=(english?'Tier update failed: ':'Gagal mengubah tier: ')+e.message;tierSelect.disabled=false}
    });
-   actions.append(verify,tierSelect,activate,remove);row.append(info,actions);list.append(row);
+   actions.append(verify,edit,tierSelect,activate,remove);row.append(info,actions);list.append(row);
   });
   filterCustomAiProfiles();
  }catch(e){
@@ -1987,6 +2003,29 @@ $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
  const button=event.target.closest('button[data-profile-action]');if(!button)return;
  if(!IS_STAFF)return;
  const action=button.dataset.profileAction,profileId=button.dataset.profileId,english=uiLanguage()==='en';
+ if(action==='edit'){
+  const row=button.closest('.custom-ai-profile-row');
+  const profileLabel=row?.querySelector('.custom-ai-profile-info strong')?.textContent?.replace(/ · (ACTIVE|AKTIF)$/,'')||'';
+  const label=window.prompt(english?'Profile name:':'Nama profil:',profileLabel);
+  if(label===null)return;
+  const detail=row?.querySelector('.custom-ai-profile-info small')?.textContent||'';
+  const urlMatch=detail.match(/https?:\/\/[^\s·]+/);
+  const baseUrl=window.prompt(english?'Base URL:':'Base URL:',urlMatch?.[0]||'');
+  if(baseUrl===null)return;
+  const model=window.prompt(english?'Default model ID (must exist in the endpoint catalogue):':'Model ID utama (harus ada di katalog endpoint):','');
+  if(model===null)return;
+  const replacementKey=window.prompt(english?'New API key (leave blank to keep the current key):':'API key baru (kosongkan untuk mempertahankan key lama):','');
+  if(replacementKey===null)return;
+  const tier=window.prompt(english?'Billing tier: auto, free, or paid':'Tier billing: auto, free, atau paid','auto');
+  if(tier===null)return;
+  button.disabled=true;
+  try{
+   await json('/api/provider/profiles/',{action:'edit',profile_id:profileId,label:label.trim(),base_url:baseUrl.trim(),model:model.trim(),api_key:replacementKey,account_tier:tier.trim().toLowerCase()});
+   $('custom-ai-profiles-status').textContent=english?'Profile updated and re-verified.':'Profil diperbarui dan diverifikasi ulang.';
+   await loadCustomProfiles();await loadModels();await loadCustomProvider();
+  }catch(e){$('custom-ai-profiles-status').textContent=(english?'Edit failed: ':'Edit gagal: ')+e.message;button.disabled=false}
+  return;
+ }
  if(action==='delete'&&!window.confirm(english?'Delete this API key profile permanently from the server?':'Hapus profil API key ini secara permanen dari server?'))return;
  button.disabled=true;
  try{
