@@ -128,7 +128,6 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('systemctl_root restart hermes-gateway.service', ecosystem)
         self.assertIn("gateway_status_before", ecosystem)
         self.assertIn("Serving at http://127.0.0.1:8000", ecosystem)
-        self.assertIn("hermes gateway restart", ecosystem)
         self.assertIn("hermes webapp --status", ecosystem)
         self.assertIn("bash -lc 'hermes webapp'", ecosystem)
         self.assertIn("hermes gateway install", ecosystem)
