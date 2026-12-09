@@ -26,6 +26,7 @@ MAIN_DB = ROOT / "main.sqlite3"
 CODING_DB = ROOT / "coding.sqlite3"
 WORKING_DB = ROOT / "working.sqlite3"
 CODING_GIT = Path(settings.BASE_DIR) / "vaults" / "coding-notes"
+MAIN_GIT = Path(settings.BASE_DIR) / "vaults" / "main-orchestration"
 BUSY_TIMEOUT_MS = 15_000
 MAX_NOTE_CHARS = 100_000
 MAX_PATH_CHARS = 4_096
@@ -605,7 +606,6 @@ def snapshot_primary() -> dict:
     from .orchestrator import create_sqlite_snapshot, write_manifest, ensure_repo, commit_repo
     initialize()
     sync_outboxes()
-    MAIN_GIT.mkdir(parents=True, exist_ok=True)
     ensure_repo(MAIN_GIT)
     with _database(MAIN_DB) as db:
         metadata = create_sqlite_snapshot(db, MAIN_GIT / "main.sqlite3")
@@ -613,6 +613,39 @@ def snapshot_primary() -> dict:
     changed = commit_repo(MAIN_GIT, "Snapshot primary orchestration ledger")
     return {"git_repository": str(MAIN_GIT), "snapshot": metadata,
             "git_commit_created": changed}
+
+
+def run_maintenance_once(max_sessions: int = 100) -> dict:
+    """Deterministic maintenance tick used by the long-running systemd worker."""
+    if not 1 <= int(max_sessions) <= 1_000:
+        raise OrchestrationError("max_sessions harus 1..1000.")
+    initialized = initialize()
+    synced = sync_outboxes()
+    with _database(WORKING_DB) as db:
+        sessions = db.execute(
+            "SELECT session_id FROM work_sessions WHERE status='active' "
+            "ORDER BY started_at LIMIT ?", (int(max_sessions),)
+        ).fetchall()
+    captured = []
+    errors = []
+    for row in sessions:
+        try:
+            result = capture_workspace(row["session_id"])
+            if result["captured"] or result["skipped"]:
+                captured.append(result)
+        except OrchestrationError as exc:
+            errors.append({"session_id": row["session_id"], "error": str(exc)})
+    synced_after_capture = sync_outboxes()
+    health = check()
+    return {
+        "initialized": bool(initialized),
+        "synced": synced,
+        "synced_after_capture": synced_after_capture,
+        "active_sessions_seen": len(sessions),
+        "captured_sessions": captured,
+        "errors": errors,
+        "health": health,
+    }
 
 
 def context_prompt(query: str, limit: int = 6, max_chars: int = 8_000) -> str:
