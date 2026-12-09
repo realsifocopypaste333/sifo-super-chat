@@ -1123,7 +1123,11 @@ native_webui_prepare_local() {
       grep -Ei 'error|fail|traceback|exception|address already|permission|refused|not found|invalid|denied|bind|session|token|auth|webapp' |
       tail -n 12 || true
   elif has_sys_unit hermes-gateway.service; then
-    systemctl_root journalctl -u hermes-gateway.service -n 50 --no-pager 2>/dev/null |
+    if (( EUID == 0 )); then
+      journalctl -u hermes-gateway.service -n 50 --no-pager 2>/dev/null
+    else
+      sudo journalctl -u hermes-gateway.service -n 50 --no-pager 2>/dev/null
+    fi |
       grep -Ei 'error|fail|traceback|exception|address already|permission|refused|not found|invalid|denied|bind|session|token|auth|webapp' |
       tail -n 12 || true
   fi
