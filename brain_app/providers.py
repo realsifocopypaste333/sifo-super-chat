@@ -2504,19 +2504,37 @@ def _ollama_post_json(path, payload, timeout=180):
 
 
 def _ollama_tool_template_error(exc):
-    """Identify Ollama 400s caused by a model chat template rejecting tool schemas."""
+    """Recognize Ollama HTTP 400 responses to tool-enabled chat requests.
+
+    Ollama model templates report incompatible tool schemas with several
+    different error strings (and some GGUF templates return only a generic
+    400). The caller only invokes this guard after sending a tools payload, so
+    retrying once without tools is a safe compatibility fallback.
+    """
     response = getattr(exc, "response", None)
-    if response is None or getattr(response, "status_code", None) != 400:
-        return False
-    try:
-        body = response.text or ""
-    except Exception:
-        body = str(exc)
-    normalized = body.casefold()
-    return any(marker in normalized for marker in (
-        "can't find closing", "cannot find closing", "looks like object",
-        "tool call", "tool_calls", "template",
-    )) and ("}" in normalized or "object" in normalized or "tool" in normalized)
+    return response is not None and getattr(response, "status_code", None) == 400
+
+
+def _ollama_messages_without_tools(messages):
+    """Preserve useful conversation context when a model cannot use tools."""
+    result = []
+    for message in messages:
+        role = message.get("role")
+        if role == "assistant" and message.get("tool_calls"):
+            content = message.get("content") or "I used an available tool earlier."
+            result.append({"role": "assistant", "content": content})
+        elif role == "tool":
+            content = message.get("content") or ""
+            result.append({
+                "role": "user",
+                "content": "Previous tool result (for context only):\\n" + str(content),
+            })
+        else:
+            result.append({
+                key: value for key, value in message.items()
+                if key in {"role", "content", "name"}
+            })
+    return result
 
 
 def _chat_ollama(model, messages, tools, max_tokens=None):
@@ -2540,7 +2558,7 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
             raise
         fallback = dict(payload)
         fallback.pop("tools", None)
-        fallback_messages = [dict(message) for message in payload["messages"]]
+        fallback_messages = _ollama_messages_without_tools(payload["messages"])
         fallback_notice = (
             "The selected model's Ollama chat template rejected tool calling. "
             "Answer the user's request directly using only the supplied conversation "
