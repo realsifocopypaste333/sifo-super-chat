@@ -80,12 +80,23 @@ class PublicBiographyResearchTests(SimpleTestCase):
         )
 
     def test_rejects_heading_only_biography_repair(self):
-        fragment = "## Ay"
-        self.assertTrue(services._biography_answer_needs_expansion(fragment))
         original = "Ayumi Hamasaki is a Japanese singer-songwriter."
-        # A repair fragment must not replace the original merely because it is non-empty.
-        self.assertLess(len(fragment), len(original))
-        self.assertTrue(services._biography_answer_needs_expansion(original))
+        self.assertEqual(
+            services._select_biography_repair(original, "## Ay"),
+            original,
+        )
+
+    def test_accepts_only_complete_longer_biography_repair(self):
+        original = "A short biography."
+        complete = (
+            "# Ayumi Hamasaki\\n\\nA researched lead.\\n\\n"
+            "## Early life\\nDetails.\\n\\n"
+            "## Career\\nDetails.\\n\\n"
+            "## Music\\nDetails.\\n\\n"
+            "## Legacy\\n" + ("Documented facts. " * 120)
+        )
+        self.assertEqual(services._select_biography_repair(original, complete), complete)
+        self.assertEqual(services._select_biography_repair(complete, original), complete)
 
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
