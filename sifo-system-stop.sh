@@ -23,6 +23,7 @@ log() {
 # errors and never fabricated.
 SYSTEM_UNITS=(
   sifo-super-chat.service
+  sifo-git-orchestrator.service
   sifo-litellm.service
   litellm.service
   ollama.service
