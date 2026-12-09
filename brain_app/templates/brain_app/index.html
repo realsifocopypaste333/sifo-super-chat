@@ -45,7 +45,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .select{padding:9px 12px;max-width:220px}
 #custom-ai-model-card .custom-ai-model-picker-field{margin-top:12px}
 #custom-ai-model-select[hidden]{display:none!important}
-.custom-ai-model-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;max-height:min(58vh,560px);min-height:150px;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-gutter:stable}
+.custom-ai-model-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;max-height:min(58vh,560px);min-height:150px;overflow:auto;overscroll-behavior:contain;padding:3px;scrollbar-gutter:stable}
 .custom-ai-model-group{grid-column:1/-1;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2);color:var(--accent);font-size:11px;font-weight:850;line-height:1.45;overflow-wrap:anywhere}
 .custom-ai-model-option{display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;min-width:0;min-height:66px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);color:var(--text);text-align:left;cursor:pointer;transition:border-color .15s,background .15s,transform .15s}
 .custom-ai-model-option:hover:not(:disabled){border-color:var(--accent);background:color-mix(in srgb,var(--accent) 8%,var(--surface-2));transform:translateY(-1px)}
@@ -947,7 +947,7 @@ body{position:relative}
  <section class="card" id="custom-ai-model-card" style="margin-top:14px" hidden>
   <div class="eyebrow">04 · ACTIVE MODEL PICKER</div><h2 class="section-title">Model Custom AI yang tersedia</h2>
   <p class="muted">Pilih model yang sudah diverifikasi dan sesuai tier akun. Model yang belum lolos verifikasi tetap terlihat dengan alasan mengapa belum dapat dipilih.</p>
-  <div class="field custom-ai-model-picker-field"><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model custom dalam dua kolom"><div class="empty custom-ai-model-empty">Memuat model dari seluruh profil…</div></div><select class="select" id="custom-ai-model-select" hidden aria-hidden="true" tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Model akan dikelompokkan menurut profil API. Pemilih model di toolbar chat tidak diubah.</small></div>
+  <div class="field custom-ai-model-picker-field"><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model Custom AI dalam satu kolom"><div class="empty custom-ai-model-empty">Memuat model dari seluruh profil…</div></div><select class="select" id="custom-ai-model-select" hidden aria-hidden="true" tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Model akan dikelompokkan menurut profil API. Pemilih model di toolbar chat tidak diubah.</small></div>
   <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
  </section>
  <section class="card" style="margin-top:14px"><h3 class="section-title">Cara kerja deteksi & keamanan</h3><ol class="muted"><li>Analisis format/prefix key secara lokal untuk menyusun kandidat provider tanpa menampilkan atau membocorkan secret.</li><li>Jika format key dipakai beberapa provider, lakukan probe verifikasi baca-saja hanya ke kandidat yang relevan; SIFO tidak mengirim key secara membabi buta ke semua endpoint.</li><li>Ambil katalog model aktual dari provider/profil, termasuk metadata harga, konteks, kemampuan, dan status ketersediaan bila API menyediakannya.</li><li>Simpan setiap API key sebagai profil terpisah, dengan identitas profil yang aman, status verifikasi, tier akun, dan katalog masing-masing.</li><li>Masukkan model profil yang lolos kebijakan tier ke pemilih AI utama secara otomatis, dikelompokkan berdasarkan provider dan profil API key.</li><li>Verifikasi ulang profil yang kedaluwarsa, tampilkan alasan kegagalan, dan izinkan pemeriksaan semua key dari panel profil.</li></ol><p class="muted">Tidak semua provider mengungkap status billing atau harga secara lengkap melalui API. Jika identitas key tidak dapat dipastikan dengan aman, SIFO harus menampilkan alasan yang jelas dan tidak menebak provider. API key tidak pernah ditampilkan kembali atau dimasukkan ke label grup model.</p></section>
@@ -1736,65 +1736,25 @@ $('custom-provider-preset')?.addEventListener('change',()=>{
   hint.value=selected;
  else if(hint)hint.value='';
 });
-(function initCustomProviderDiscovery(){
- const search=$('custom-provider-provider-search'),select=$('custom-provider-auto-hint');
- const presetSearch=$('custom-provider-preset-search'),presetSelect=$('custom-provider-preset');
- if(presetSearch&&presetSelect){
-  presetSearch.addEventListener('input',()=>{
-   const query=presetSearch.value.trim().toLocaleLowerCase();
-   [...presetSelect.options].forEach((option,index)=>{
-    if(index===0){option.hidden=false;return}
-    option.hidden=Boolean(query)&&!option.textContent.toLocaleLowerCase().includes(query);
-   });
-   if(presetSelect.selectedOptions[0]?.hidden)presetSelect.value='';
-  });
- }
- if(search&&select){
-  search.addEventListener('input',()=>{
-   const query=search.value.trim().toLocaleLowerCase();
-   [...select.options].forEach((option,index)=>{
-    if(index===0){option.hidden=false;return}
-    option.hidden=Boolean(query)&&!option.textContent.toLocaleLowerCase().includes(query);
-   });
-   if(select.selectedOptions[0]?.hidden)select.value='';
-  });
- }
- const analyze=$('custom-provider-key-analyze');
+const analyze=$('custom-provider-key-analyze');
  if(analyze)analyze.addEventListener('click',()=>{
   const key=$('custom-provider-auto-key')?.value.trim()||'';
   const output=$('custom-provider-key-analysis');
   const hint=$('custom-provider-auto-hint');
   if(!key){output.textContent='Tempel API key terlebih dahulu.';return}
   const known=[
-   [/^sk-or-v1-/i,'openrouter','OpenRouter'],
-   [/^rqsty-/i,'requesty','Requesty AI Gateway'],
-   [/^gsk_/i,'groq','Groq'],
-   [/^(?:AQ\.|AIza)/i,'google','Google AI Studio / Gemini'],
-   [/^sk-ant-/i,'anthropic','Anthropic Claude'],
-   [/^sk-proj-/i,'openai','OpenAI'],
-   [/^sk-svcacct-/i,'openai','OpenAI service account'],
-   [/^xai[-_]/i,'xai','xAI'],
-   [/^csk[-_]/i,'cerebras','Cerebras'],
-   [/^fw_/i,'fireworks','Fireworks AI'],
-   [/^pplx-/i,'perplexity','Perplexity'],
-   [/^ms-/i,'modelscope','ModelScope Inference'],
-   [/^hf_/i,'huggingface','Hugging Face Inference Providers'],
-   [/^bce-v3\//i,'baidu_qianfan','Baidu Qianfan'],
-   [/^nvapi-/i,'','NVIDIA NIM / Novita (ambiguous prefix)']
+   [/^sk-or-v1-/i,'openrouter','OpenRouter'],[/^rqsty-/i,'requesty','Requesty AI Gateway'],[/^gsk_/i,'groq','Groq'],
+   [/^(?:AQ\\.|AIza)/i,'google','Google AI Studio / Gemini'],[/^sk-ant-/i,'anthropic','Anthropic Claude'],
+   [/^sk-proj-/i,'openai','OpenAI'],[/^sk-svcacct-/i,'openai','OpenAI service account'],[/^xai[-_]/i,'xai','xAI'],
+   [/^csk[-_]/i,'cerebras','Cerebras'],[/^fw_/i,'fireworks','Fireworks AI'],[/^pplx-/i,'perplexity','Perplexity'],
+   [/^ms-/i,'modelscope','ModelScope Inference'],[/^hf_/i,'huggingface','Hugging Face Inference Providers'],
+   [/^bce-v3\\//i,'baidu_qianfan','Baidu Qianfan'],[/^nvapi-/i,'','NVIDIA NIM / Novita (ambiguous prefix)']
   ];
   const match=known.find(([pattern])=>pattern.test(key));
   let provider='',label='',note='';
-  if(match){
-   provider=match[1];label=match[2];
-   if(!provider)note='Prefix ini digunakan NVIDIA NIM dan Novita. Pilih salah satu secara manual, atau biarkan backend memeriksa endpoint keduanya.';
-  }
-  else if(/^sk-/i.test(key)){
-   label='Prefix sk- dipakai beberapa provider';
-   note='Backend akan memverifikasi OpenAI, Requesty legacy, DeepSeek, dan SiliconFlow memakai GET /models. Jika lebih dari satu menerima key, pilih provider asal secara manual.';
-  }else{
-   label='Prefix tidak dikenal atau tidak unik';
-   note='Pilih provider asal secara manual, atau gunakan Manual endpoint & provider preset untuk memasukkan Base URL sendiri.';
-  }
+  if(match){provider=match[1];label=match[2];if(!provider)note='Prefix ini digunakan NVIDIA NIM dan Novita. Pilih salah satu secara manual, atau biarkan backend memeriksa endpoint keduanya.';}
+  else if(/^sk-/i.test(key)){label='Prefix sk- dipakai beberapa provider';note='Backend akan memverifikasi OpenAI, Requesty legacy, DeepSeek, dan SiliconFlow memakai GET /models. Jika lebih dari satu menerima key, pilih provider asal secara manual.';}
+  else{label='Prefix tidak dikenal atau tidak unik';note='Pilih provider asal secara manual, atau gunakan Manual endpoint & provider preset untuk memasukkan Base URL sendiri.';}
   if(provider&&hint&&[...hint.options].some(option=>option.value===provider))hint.value=provider;
   else if(hint&&label.includes('ambiguous'))hint.value='';
   output.textContent='Hasil analisis lokal: '+label+'. '+note+' Analisis format belum membuktikan bahwa key valid; autentikasi dan katalog model tetap harus diverifikasi.';
@@ -2171,9 +2131,14 @@ $('custom-provider-model-list').onchange=e=>{
 
 $('custom-provider-test').onclick=async()=>{
  if(!IS_STAFF)return;
- const button=$('custom-provider-test');button.disabled=true;$('custom-provider-status').textContent='Mengirim tes singkat ke model…';
- try{const d=await json('/api/provider/test/',{});$('custom-provider-status').textContent='Koneksi berhasil · '+d.label+' · '+d.model+' · HTTP '+d.http_status}
- catch(e){$('custom-provider-status').textContent='Tes gagal: '+e.message}
+ const button=$('custom-provider-test');
+ const payload={base_url:$('custom-provider-url').value.trim(),model:$('custom-provider-model').value.trim(),api_key:$('custom-provider-key').value};
+ if(!payload.base_url||!payload.model){$('custom-provider-status').textContent='Isi Base URL dan Model ID sebelum menguji endpoint.';return}
+ button.disabled=true;$('custom-provider-status').textContent='Menguji endpoint dan API key pada formulir ini melalui katalog model read-only…';
+ try{
+  const d=await json('/api/provider/test/',payload);
+  $('custom-provider-status').textContent=(d.model_available?'✓ ':'⚠ ')+d.provider_label+' · '+d.message+' · '+d.model_total+' model ditemukan'+(d.probe==='read_only_model_catalogue'?' · tanpa mengirim completion berbayar':'');
+ }catch(e){$('custom-provider-status').textContent='Tes endpoint gagal: '+e.message}
  finally{button.disabled=false}
 };
 $('custom-provider-save').onclick=async()=>{
@@ -2195,6 +2160,8 @@ async function loadModels(){
   if(!d||!Array.isArray(d.providers))throw Error('Format daftar model dari server tidak valid.');
   const localProviders=d.providers.filter(p=>['ollama','litellm'].includes(p.id));
   const customProviders=d.providers.filter(p=>!['ollama','litellm'].includes(p.id));
+  const customModelCard=$('custom-ai-model-card');
+  if(customModelCard)customModelCard.hidden=customProviders.length===0;
   const activeProfile=customProviders.find(p=>p.id===d.active?.provider||
    (p.profile_id&&d.active?.profile_id&&String(p.profile_id)===String(d.active.profile_id)))||null;
   const english=uiLanguage()==='en';
@@ -2352,8 +2319,8 @@ async function loadModels(){
    const modelCount=[...custom.options].filter(option=>option.value).length;
    const selectableCount=[...custom.options].filter(option=>option.value&&!option.disabled).length;
    listSummary.textContent=english
-    ?modelCount+' models discovered · '+selectableCount+' selectable · shown in two columns across '+customProviders.length+' API profiles.'
-    :modelCount+' model ditemukan · '+selectableCount+' bisa dipilih · ditampilkan dalam dua kolom dari '+customProviders.length+' profil API.';
+    ?modelCount+' models discovered · '+selectableCount+' selectable · shown in one column across '+customProviders.length+' API profiles.'
+    :modelCount+' model ditemukan · '+selectableCount+' bisa dipilih · ditampilkan dalam satu kolom dari '+customProviders.length+' profil API.';
   }
   const info=$('custom-ai-model-status');
   if(info){
