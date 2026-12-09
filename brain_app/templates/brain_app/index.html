@@ -1385,12 +1385,12 @@ function appendInlineMarkdown(parent,source){
 }
 function renderMarkdownArticle(container,raw){
  const fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
- const lines=src.split('\n'),heads=[];let i=0,first=null;
+ const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0;
  const tableLine=x=>x.includes('|')&&/^\s*\|?.+\|.+\|?\s*$/.test(x);
  const cells=x=>x.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(v=>v.trim());
  while(i<lines.length){const t=lines[i].trim();if(!t){i++;continue}
  if(t.startsWith(fence)||t.startsWith('~~~')){const marker=t.slice(0,3);i++;const body=[];while(i<lines.length&&!lines[i].trim().startsWith(marker)){body.push(lines[i++])}if(i<lines.length)i++;const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=body.join('\n');pre.append(c);container.append(pre);continue}
- const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id='sifo-sec-'+heads.length;el.id=id;container.append(el);if(h[1].length>1)heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
+ const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id='sifo-sec-'+headingIndex++;el.id=id;container.append(el);if(h[1].length>1)heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){container.append(document.createElement('hr'));i++;continue}
  if(tableLine(t)&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(lines[i+1])){const tab=document.createElement('table'),thd=document.createElement('thead'),tb=document.createElement('tbody'),tr=document.createElement('tr');cells(t).forEach(x=>{const th=document.createElement('th');appendInlineMarkdown(th,x);tr.append(th)});thd.append(tr);i+=2;while(i<lines.length&&tableLine(lines[i].trim())){const rr=document.createElement('tr');cells(lines[i]).forEach(x=>{const td=document.createElement('td');appendInlineMarkdown(td,x);rr.append(td)});tb.append(rr);i++}tab.append(thd,tb);const wrap=document.createElement('div');wrap.className='article-table-wrap';wrap.append(tab);container.append(wrap);continue}
  if(/^>\s?/.test(t)){const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));const b=document.createElement('blockquote'),p=document.createElement('p');appendInlineMarkdown(p,q.join(' '));b.append(p);container.append(b);continue}
