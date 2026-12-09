@@ -392,55 +392,238 @@ cmd_start() {
   say "START selesai: hanya komponen terpilih dan dependensinya yang diproses."
   return "$failures"
 }
+unit_active_state() {
+  local scope="$1" unit="$2"
+  if [[ "$scope" == system ]]; then
+    systemctl_root show "$unit" -p ActiveState --value 2>/dev/null || printf '%s' "unknown"
+  else
+    user_systemctl show "$unit" -p ActiveState --value 2>/dev/null || printf '%s' "unknown"
+  fi
+}
+
+unit_is_stopped() {
+  case "$1" in
+    inactive|failed|not-found) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+managed_companion_unit() {
+  local scope="$1" unit="$2" execstart="" description=""
+  if [[ "$scope" == system ]]; then
+    execstart="$(systemctl_root show "$unit" -p ExecStart --value 2>/dev/null || true)"
+    description="$(systemctl_root show "$unit" -p Description --value 2>/dev/null || true)"
+  else
+    execstart="$(user_systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
+    description="$(user_systemctl show "$unit" -p Description --value 2>/dev/null || true)"
+  fi
+  case "$unit" in
+    litellm.service)
+      [[ "$execstart" == *"litellm"* && "$execstart" == *"litellm_config.yaml"* ]] ;;
+    hermes-gateway.service)
+      [[ "$execstart" == *"hermes"* && "$execstart" == *"gateway"* ]] ;;
+    hermes-webui.service)
+      [[ "$execstart" == *"hermes-webui"* || "$execstart" == *"/ctl.sh"* ]] ;;
+    hermes-lan-bridge.service)
+      [[ "$scope" == system && "$execstart" == *"socat"* \
+        && "$execstart" == *"TCP-LISTEN:8888"* \
+        && ( "$execstart" == *"TCP:127.0.0.1:8787"* || "$execstart" == *"TCP:127.0.0.1:8987"* ) ]] ;;
+    opencode-web.service)
+      [[ "$scope" == user && "$description" == "OpenCode Web (SIFO managed)" \
+        && "$execstart" == *"opencode"* && "$execstart" == *"serve"* ]] ;;
+    sifo-backup.timer|sifo-backup.service)
+      [[ "$scope" == user && ( "$description" == *"SIFO"* || "$execstart" == *"sifo-backup"* ) ]] ;;
+    *) return 1 ;;
+  esac
+}
+
+stop_companion_unit() {
+  local scope="$1" unit="$2" active="" n=0
+  if [[ "$scope" == system ]]; then
+    has_sys_unit "$unit" || { say "SKIP: $scope $unit belum terpasang."; return 0; }
+  else
+    has_user_unit "$unit" || { say "SKIP: $scope $unit belum terpasang atau user manager tidak tersedia."; return 0; }
+  fi
+
+  if ! managed_companion_unit "$scope" "$unit"; then
+    say "PRESERVED: $scope $unit tidak cocok dengan definisi komponen SIFO; tidak disentuh."
+    return 0
+  fi
+
+  active="$(unit_active_state "$scope" "$unit")"
+  if unit_is_stopped "$active"; then
+    say "OK: $scope $unit sudah berhenti (ActiveState=$active)."
+    return 0
+  fi
+
+  say "STOP: $scope $unit (ActiveState=$active)."
+  if [[ "$scope" == system ]]; then
+    systemctl_root stop --no-block "$unit" || true
+  else
+    user_systemctl stop --no-block "$unit" || true
+  fi
+
+  while [[ "$n" -lt 25 ]]; do
+    active="$(unit_active_state "$scope" "$unit")"
+    unit_is_stopped "$active" && break
+    sleep 1
+    n=$((n+1))
+  done
+
+  if ! unit_is_stopped "$active"; then
+    say "TIMEOUT: $scope $unit masih $active; SIGKILL hanya ke unit SIFO yang sudah diverifikasi."
+    if [[ "$scope" == system ]]; then
+      systemctl_root kill --kill-who=all --signal=SIGKILL "$unit" || true
+      systemctl_root stop --no-block "$unit" || true
+    else
+      user_systemctl kill --kill-who=all --signal=SIGKILL "$unit" || true
+      user_systemctl stop --no-block "$unit" || true
+    fi
+    n=0
+    while [[ "$n" -lt 8 ]]; do
+      active="$(unit_active_state "$scope" "$unit")"
+      unit_is_stopped "$active" && break
+      sleep 1
+      n=$((n+1))
+    done
+  fi
+
+  if unit_is_stopped "$active"; then
+    say "VERIFIED: $scope $unit berhenti (ActiveState=$active)."
+    return 0
+  fi
+  say "ERROR: $scope $unit masih aktif/transisi (ActiveState=$active)."
+  return 1
+}
+
 cmd_stop() {
   local systemd_done="${SIFO_SYSTEMD_ALREADY_STOPPED:-0}"
-  # The root allowlist helper may already have stopped all system/user units.
-  # In that case this manager handles only non-systemd checkout processes and
-  # the exact OpenCode PID recorded by this manager, avoiding duplicate sudo.
+  local failures=0 gateway_found=0 webui_found=0 pfile="$USER_HOME/.local/state/sifo/opencode-web.pid"
+  local pid="" command_line="" state="" n=0
+
+  # If the root helper has already verified the fixed system/user allowlist,
+  # this function handles only manual CLI-launched processes and checkout tools.
   if [[ "$systemd_done" != "1" ]]; then
-    for unit in hermes-lan-bridge.service; do
-      has_sys_unit "$unit" && systemctl_root stop "$unit" || true
-    done
-    for unit in litellm.service hermes-webui.service opencode-web.service; do
-      has_user_unit "$unit" && user_systemctl stop "$unit" || true
-    done
-    if has_user_unit hermes-gateway.service; then
-      user_systemctl stop hermes-gateway.service || true
-    elif has_sys_unit hermes-gateway.service; then
-      systemctl_root stop hermes-gateway.service || true
-    elif user_has_command hermes; then
-      run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc "hermes gateway stop" || true
+    # Stop only positively identified companion units. Generic unit names such
+    # as litellm.service and hermes-webui.service are checked by ExecStart first.
+    stop_companion_unit system hermes-lan-bridge.service || failures=1
+    stop_companion_unit system litellm.service || failures=1
+    stop_companion_unit system hermes-gateway.service || failures=1
+    if has_sys_unit hermes-gateway.service && managed_companion_unit system hermes-gateway.service; then
+      gateway_found=1
     fi
-    has_sys_unit sifo-litellm.service && systemctl_root stop sifo-litellm.service || true
-  fi
-  # The root helper covers systemd units. Also stop a CLI-launched Gateway
-  # when no system/user unit exists, so old manual starts cannot survive Stop All.
-  if [[ "$systemd_done" == "1" ]] && ! has_user_unit hermes-gateway.service \
-    && ! has_sys_unit hermes-gateway.service && user_has_command hermes; then
-    run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway stop' || true
-  fi
-  if d="$(webui_dir 2>/dev/null)" && ! has_user_unit hermes-webui.service; then run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d" || true; fi
-  local pfile="$USER_HOME/.local/state/sifo/opencode-web.pid" p="" command_line=""
-  if [[ -r "$pfile" ]]; then
-    p="$(cat "$pfile" 2>/dev/null || true)"
-    if [[ "$p" =~ ^[0-9]+$ ]] && kill -0 "$p" 2>/dev/null; then
-      command_line="$(ps -p "$p" -o args= 2>/dev/null || true)"
-      if [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]; then
-        kill "$p" 2>/dev/null || true
-        local n=0
-        while kill -0 "$p" 2>/dev/null && [ "$n" -lt 30 ]; do sleep 0.2; n=$((n+1)); done
-        if kill -0 "$p" 2>/dev/null; then
-          command_line="$(ps -p "$p" -o args= 2>/dev/null || true)"
-          [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]] && kill -9 "$p" 2>/dev/null || true
+    stop_companion_unit system hermes-webui.service || failures=1
+    if has_sys_unit hermes-webui.service && managed_companion_unit system hermes-webui.service; then
+      webui_found=1
+    fi
+
+    if [[ -S "$RUNTIME/bus" ]]; then
+      stop_companion_unit user litellm.service || failures=1
+      stop_companion_unit user hermes-gateway.service || failures=1
+      stop_companion_unit user hermes-webui.service || failures=1
+      stop_companion_unit user opencode-web.service || failures=1
+      stop_companion_unit user sifo-backup.timer || failures=1
+      stop_companion_unit user sifo-backup.service || failures=1
+      if has_user_unit hermes-gateway.service && managed_companion_unit user hermes-gateway.service; then
+        gateway_found=1
+      fi
+      if has_user_unit hermes-webui.service && managed_companion_unit user hermes-webui.service; then
+        webui_found=1
+      fi
+    else
+      local user_units_found=0 unit
+      for unit in litellm.service hermes-gateway.service hermes-webui.service opencode-web.service sifo-backup.timer sifo-backup.service; do
+        if [[ -e "$USER_HOME/.config/systemd/user/$unit" || -L "$USER_HOME/.config/systemd/user/$unit" ]]; then
+          user_units_found=1
         fi
-        say "STOP: OpenCode Web (PID $p)."
+      done
+      if [[ "$user_units_found" -eq 1 ]]; then
+        say "ERROR: user systemd unit file ditemukan tetapi bus $RUNTIME/bus tidak tersedia; user services tidak dapat diverifikasi."
+        failures=1
       else
-        say "SKIP: PID OpenCode stale/tidak cocok; proses tidak disentuh."
+        say "INFO: user systemd manager tidak tersedia dan tidak ada unit SIFO di ~/.config/systemd/user."
       fi
     fi
-    rm -f "$pfile"
   fi
-  say "Selesai. Ollama sengaja dibiarkan berjalan; proses lain di luar unit/PID terkelola tidak disentuh."
+
+  # If there is no recognized Gateway unit, stop a CLI-launched Gateway through
+  # Hermes itself. Do not kill port 8000 by PID/port guessing.
+  if [[ "$gateway_found" -eq 0 ]] && port_open 8000 && user_has_command hermes; then
+    if run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway stop'; then
+      say "STOPPED: Hermes Gateway through its own CLI."
+      if port_open 8000; then
+        say "ERROR: port 8000 masih terbuka setelah perintah Hermes Gateway stop."
+        failures=1
+      fi
+    else
+      say "ERROR: Hermes CLI gagal menghentikan Gateway non-systemd."
+      failures=1
+    fi
+  fi
+
+  # The checkout's own ctl.sh knows how to stop its PID-tracked manual WebUI.
+  # Run it only when no recognized system/user WebUI unit owns that component.
+  if [[ "$webui_found" -eq 0 ]] && d="$(webui_dir 2>/dev/null)"; then
+    if run_as_user bash -c 'cd "$1" && ./ctl.sh stop' _ "$d"; then
+      if webui_healthy; then
+        say "ERROR: Hermes WebUI masih sehat pada port $WEBUI_PORT setelah ctl.sh stop."
+        failures=1
+      else
+        say "STOPPED: modified Hermes WebUI via its own ctl.sh."
+      fi
+    else
+      say "ERROR: modified Hermes WebUI ctl.sh stop gagal."
+      failures=1
+    fi
+  fi
+
+  # Stop only the OpenCode PID recorded by this manager and verify its command.
+  if [[ -r "$pfile" ]]; then
+    pid="$(run_as_user cat "$pfile" 2>/dev/null || true)"
+    if [[ "$pid" =~ ^[0-9]+$ ]] && run_as_user kill -0 "$pid" 2>/dev/null; then
+      command_line="$(run_as_user ps -p "$pid" -o args= 2>/dev/null || true)"
+      if [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]; then
+        run_as_user kill "$pid" 2>/dev/null || true
+        n=0
+        while run_as_user kill -0 "$pid" 2>/dev/null && [[ "$n" -lt 30 ]]; do
+          state="$(run_as_user ps -p "$pid" -o stat= 2>/dev/null | tr -d ' ' || true)"
+          [[ "$state" == Z* ]] && break
+          sleep 0.2
+          n=$((n+1))
+        done
+        if run_as_user kill -0 "$pid" 2>/dev/null; then
+          state="$(run_as_user ps -p "$pid" -o stat= 2>/dev/null | tr -d ' ' || true)"
+          if [[ "$state" != Z* ]]; then
+            command_line="$(run_as_user ps -p "$pid" -o args= 2>/dev/null || true)"
+            if [[ "$command_line" == *opencode* && ( "$command_line" == *serve* || "$command_line" == *web* ) ]]; then
+              run_as_user kill -9 "$pid" 2>/dev/null || true
+              sleep 0.2
+            fi
+          fi
+        fi
+        if run_as_user kill -0 "$pid" 2>/dev/null && [[ "$(run_as_user ps -p "$pid" -o stat= 2>/dev/null | tr -d ' ' || true)" != Z* ]]; then
+          say "ERROR: OpenCode Web PID $pid masih hidup setelah SIGKILL."
+          failures=1
+        else
+          say "STOPPED: manager-tracked OpenCode Web (PID $pid); CLI/config/data tetap terpasang."
+          run_as_user rm -f "$pfile" 2>/dev/null || true
+        fi
+      else
+        say "PRESERVED: PID file OpenCode tidak cocok; proses tidak disentuh."
+        run_as_user rm -f "$pfile" 2>/dev/null || true
+      fi
+    else
+      run_as_user rm -f "$pfile" 2>/dev/null || true
+      say "OK: tidak ada proses OpenCode manual yang aktif."
+    fi
+  fi
+
+  if [[ "$failures" -eq 0 ]]; then
+    say "Selesai: proses pendamping yang dikelola SIFO sudah berhenti atau tidak terpasang."
+  else
+    say "STOP INCOMPLETE: satu atau lebih proses pendamping belum dapat diverifikasi berhenti."
+  fi
+  return "$failures"
 }
 
 install_one() {
