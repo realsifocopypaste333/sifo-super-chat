@@ -2504,7 +2504,12 @@ function renderKaraokeEngineOptions(engines){
 }
 async function loadVoiceStatus(){
  try{
-  const d=await(await api('/api/suara/voices/')).json();
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),20000);
+  let response;
+  try{response=await api('/api/suara/voices/',{signal:controller.signal})}
+  finally{clearTimeout(timeout)}
+  const d=await response.json();
   voiceCatalog=Array.isArray(d.voices)?d.voices:[];
   const languages=[...new Set(voiceCatalog.filter(v=>v.available).map(v=>v.language))].sort();
   if(!languages.length)languages.push('id','en');
@@ -2925,7 +2930,23 @@ async function playKaraoke(text,content){
    if(!activeModel)throw Error('Pilih model/voice TTS yang tersedia pada engine ini.');
    const lang=activeModel.language;
    const voiceId=activeModel.id;
-   const d=await json('/api/suara/karaoke/',{teks:cleanText,bahasa:lang,voice_id:voiceId,engine});
+   $('karaoke-display').setAttribute('aria-busy','true');
+   $('subtitle-live-state').textContent='Membuat audio TTS per kata…';
+   const controller=new AbortController();
+   const synthesisTimeout=setTimeout(()=>controller.abort(),300000);
+   let response;
+   try{
+    response=await api('/api/suara/karaoke/',{
+     method:'POST',
+     headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({teks:cleanText,bahasa:lang,voice_id:voiceId,engine}),
+     signal:controller.signal
+    });
+   }catch(requestError){
+    if(requestError.name==='AbortError')throw Error('Sintesis TTS melewati batas waktu 5 menit. Coba teks lebih pendek atau periksa status engine/voice.');
+    throw requestError;
+   }finally{clearTimeout(synthesisTimeout);$('karaoke-display').removeAttribute('aria-busy')}
+   const d=await response.json();
    if(requestId!==audioRequestId)return;
    if(!d.audio_b64||!Array.isArray(d.timeline)||!d.timeline.length)throw Error('Server tidak mengembalikan audio atau timeline karaoke yang valid.');
    const bytes=Uint8Array.from(atob(d.audio_b64),ch=>ch.charCodeAt(0));
@@ -3008,7 +3029,7 @@ async function playKaraoke(text,content){
    if(requestId!==audioRequestId)return;
    stopKaraokeAnimation();
    if(audioNow){audioNow.pause();audioNow=null}
-   releaseKaraokeUrl();$('subtitle-live-state').textContent='TTS gagal';
+   releaseKaraokeUrl();$('karaoke-display').removeAttribute('aria-busy');$('subtitle-live-state').textContent='TTS gagal';
    $('audio-play').disabled=false;$('audio-pause').disabled=true;$('audio-stop').disabled=true;$('audio-seek').disabled=true;
    status('TTS: '+e.message);
   }
