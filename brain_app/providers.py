@@ -1110,29 +1110,67 @@ def detect_custom_provider(api_key, provider_hint=""):
         elif key.startswith("pplx-"):
             provider = "perplexity"
         elif key.startswith("nvapi-"):
-            raise ValueError("Key nvapi- digunakan lebih dari satu layanan. Pilih NVIDIA NIM atau Novita pada opsi provider.")
+            # NVIDIA NIM and Novita may issue the same nvapi- prefix. Identify
+            # the owner with read-only /models requests instead of stopping at
+            # the prefix; never send a billable chat-completion probe.
+            candidates = (
+                ("nvidia", "https://integrate.api.nvidia.com/v1"),
+                ("novita", "https://api.novita.ai/v3/openai"),
+            )
+            matches = []
+            for candidate, endpoint in candidates:
+                try:
+                    probe = requests.get(
+                        endpoint + "/models",
+                        headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+                        timeout=(3, 6),
+                    )
+                    payload = probe.json() if probe.status_code == 200 else {}
+                    if (probe.status_code == 200 and isinstance(payload, dict)
+                            and isinstance(payload.get("data"), list)):
+                        matches.append(candidate)
+                except (requests.RequestException, ValueError, TypeError):
+                    continue
+            if len(matches) == 1:
+                provider = matches[0]
+            elif len(matches) > 1:
+                raise ValueError("Key nvapi- diterima oleh lebih dari satu endpoint. Pilih NVIDIA NIM atau Novita secara manual.")
+            else:
+                raise ValueError("Key nvapi- belum dapat diverifikasi pada NVIDIA NIM maupun Novita. Periksa key atau pilih provider secara manual.")
         elif key.startswith("sk-proj-") or key.startswith("sk-svcacct-"):
             provider = "openai"
         elif key.startswith("sk-"):
             # Preserve legacy OpenAI sk- keys only when OpenAI authenticates them.
             # Never infer Requesty from its public /models response.
-            try:
-                probe = requests.get(
-                    "https://api.openai.com/v1/models",
-                    headers={"Authorization": f"Bearer {key}"},
-                    timeout=(3, 6),
-                )
-                payload = probe.json() if probe.status_code == 200 else {}
-                if probe.status_code == 200 and isinstance(payload, dict) and isinstance(payload.get("data"), list):
-                    provider = "openai"
-                else:
-                    raise ValueError(
-                        "Format key sk- ambigu atau tidak dapat diverifikasi. Pilih Requesty, OpenAI, atau provider asal key secara eksplisit."
+            matches = []
+            # Legacy Requesty keys and legacy OpenAI keys can both start with
+            # sk-. Check both authenticated, read-only model catalogues. This
+            # avoids guessing from a shared prefix and does not spend tokens.
+            for candidate, endpoint in (
+                ("openai", "https://api.openai.com/v1"),
+                ("requesty", "https://router.requesty.ai/v1"),
+            ):
+                try:
+                    probe = requests.get(
+                        endpoint + "/models",
+                        headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
+                        timeout=(3, 6),
                     )
-            except requests.RequestException as exc:
+                    payload = probe.json() if probe.status_code == 200 else {}
+                    if (probe.status_code == 200 and isinstance(payload, dict)
+                            and isinstance(payload.get("data"), list)):
+                        matches.append(candidate)
+                except (requests.RequestException, ValueError, TypeError):
+                    continue
+            if len(matches) == 1:
+                provider = matches[0]
+            elif len(matches) > 1:
+                raise ValueError("Key sk- diterima oleh OpenAI dan Requesty. Pilih provider asal key secara manual agar endpoint tidak salah.")
+            else:
                 raise ValueError(
-                    "Key sk- tidak dapat dikenali otomatis karena pemeriksaan OpenAI gagal. Pilih provider secara eksplisit."
-                ) from exc
+                    "Key sk- belum dapat diverifikasi pada katalog OpenAI maupun Requesty. "
+                    "Pilih provider asal key secara manual atau periksa kembali API key."
+                )
         else:
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
     if provider not in presets:
