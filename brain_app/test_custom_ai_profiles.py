@@ -125,6 +125,24 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual(tier, "paid")
         self.assertIn("billed per token", reason)
 
+    def test_anthropic_custom_transport_uses_native_messages_authentication(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "content": [{"type": "text", "text": "Anthropic test response"}]
+        }
+        with patch.object(providers.requests, "post", return_value=response) as post:
+            result = providers._chat_anthropic(
+                "claude-sonnet-test",
+                [{"role": "user", "content": "Hello"}],
+                [],
+                api_key="sk-ant-profile-key",
+                base_url="https://api.anthropic.com/v1",
+            )
+        self.assertEqual(result["content"], "Anthropic test response")
+        self.assertEqual(post.call_args.args[0], "https://api.anthropic.com/v1/messages")
+        self.assertEqual(post.call_args.kwargs["headers"]["x-api-key"], "sk-ant-profile-key")
+        self.assertEqual(post.call_args.kwargs["headers"]["anthropic-version"], "2023-06-01")
+
     def test_auto_detection_and_profile_identity_share_the_same_registry(self):
         for provider_id, (label, host, path) in providers._CUSTOM_PROVIDER_ENDPOINTS.items():
             with self.subTest(provider=provider_id):
