@@ -2328,7 +2328,7 @@ def daftar_provider():
         can_select = (
             key_available
             and status in selectable_statuses
-            and resolved_tier in {"free", "paid", "free_unconfirmed"}
+            and resolved_tier in {"free", "paid", "free_unconfirmed", "all"}
             and bool(allowed_ids)
         )
         selectable_models = (
