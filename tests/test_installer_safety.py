@@ -138,7 +138,7 @@ class InstallerSafetyTests(unittest.TestCase):
         gateway_repair = gateway_repair[:gateway_repair.index("    opencode)")]
         self.assertIn("native_webui_prepare_local || return 1", gateway_repair)
         self.assertIn("session-token", ecosystem)
-        self.assertIn("Never\n  # regenerate", ecosystem)
+        self.assertIn("# Keep the existing session-token intact; repair only ownership and mode.", ecosystem)
 
     def test_installer_opens_sifo_and_keeps_builtin_hermes_webapp_manual(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
