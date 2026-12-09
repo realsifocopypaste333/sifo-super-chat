@@ -131,6 +131,13 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("hermes gateway restart", ecosystem)
         self.assertIn("hermes webapp --status", ecosystem)
         self.assertIn("bash -lc 'hermes webapp'", ecosystem)
+        self.assertIn("hermes gateway install", ecosystem)
+        self.assertIn("for ((attempt=0; attempt<30; attempt++))", ecosystem)
+        self.assertIn("Hermes Webapp benar-benar dilayani Gateway", ecosystem)
+        repair = ecosystem[ecosystem.index("repair_systemd_one() {"):]
+        gateway_repair = repair[repair.index("    gateway)"):]
+        gateway_repair = gateway_repair[:gateway_repair.index("    opencode)")]
+        self.assertIn("native_webui_prepare_local || return 1", gateway_repair)
         self.assertIn("session-token", ecosystem)
         self.assertIn("Never\n  # regenerate", ecosystem)
 
@@ -153,6 +160,9 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("native-webui-open", source)
         self.assertNotIn('xdg-open "http://127.0.0.1:8000', source)
         self.assertNotIn('open_native_hermes_webapp', source)
+        self.assertIn("OPEN_NATIVE_HERMES_WEBAPP", source)
+        self.assertIn("Alamat mentah http://127.0.0.1:8000/ bukan link login", source)
+        self.assertIn('/usr/local/bin/sifo-ecosystem native-webui-open', source)
 
     def test_sifo_desktop_open_opens_primary_ui_only(self):
         controller = (ROOT / "sifo-ctl.sh").read_text(encoding="utf-8")
