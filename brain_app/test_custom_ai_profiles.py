@@ -73,6 +73,21 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual(label, "ModelScope Inference")
         self.assertEqual(base_url, "https://api-inference.modelscope.cn/v1")
 
+    def test_huggingface_token_prefix_is_detected_automatically(self):
+        provider, label, base_url = providers.detect_custom_provider("hf_test-inference-token")
+        self.assertEqual(provider, "huggingface")
+        self.assertEqual(label, "Hugging Face Inference Providers")
+        self.assertEqual(base_url, "https://router.huggingface.co/v1")
+
+    def test_auto_detection_and_profile_identity_share_the_same_registry(self):
+        for provider_id, (label, host, path) in providers._CUSTOM_PROVIDER_ENDPOINTS.items():
+            with self.subTest(provider=provider_id):
+                expected = "https://" + host + path
+                detected = providers.detect_custom_provider(
+                    "manual-test-key", provider_hint=provider_id
+                )
+                self.assertEqual(detected, (provider_id, label, expected))
+
     def test_unknown_manual_provider_is_rejected_without_network_requests(self):
         with patch.object(providers.requests, "get") as get:
             with self.assertRaisesRegex(ValueError, "Provider belum didukung"):
