@@ -353,9 +353,11 @@ def _groq_model_records(base_url, api_key):
 
 
 def discover_openrouter_models(api_key=""):
-    """Fetch the complete public OpenRouter catalogue and annotate free/paid pricing."""
-    api_key = normalize_provider_api_key(api_key)
-    headers = {"Accept": "application/json", "Authorization": f"Bearer {api_key}"
+    """Fetch the complete OpenRouter catalogue and annotate free/paid pricing."""
+    headers = {"Accept": "application/json"}
+    if api_key:
+        api_key = normalize_provider_api_key(api_key)
+        headers["Authorization"] = f"Bearer {api_key}"
     try:
         response = requests.get("https://openrouter.ai/api/v1/models", headers=headers, timeout=(8, 30))
         if response.status_code >= 400:
@@ -1188,7 +1190,6 @@ def detect_custom_provider(api_key, provider_hint=""):
         for provider_id, (label, host, path) in _CUSTOM_PROVIDER_ENDPOINTS.items()
     }
     key = normalize_provider_api_key(api_key)
-        raise ValueError("Format API key tidak valid.")
     provider = str(provider_hint or "").strip().lower()
     if not provider:
         if key.startswith("sk-or-v1-"):
