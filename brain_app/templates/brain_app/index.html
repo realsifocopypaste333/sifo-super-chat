@@ -1944,8 +1944,13 @@ function renderUniversalAiResults(result,profile){
   ['Status API key',result.verification_status||profile.verification_status||'valid'],
   ['Endpoint',result.base_url||profile.base_url],
   ['Tier akun',result.resolved_tier||profile.resolved_tier||result.account_tier||'auto'],
+  ['Metode deteksi tier',profile.tier_detection||result.tier_detection||'—'],
   ['Model otomatis',result.model],
   ['Total model ditemukan',String(modelTotal)],
+  ['Status verifikasi',profile.verification_status||result.verification_status||'valid'],
+  ['Pesan verifikasi',profile.verification_message||'Tidak ada peringatan'],
+  ['Waktu verifikasi',profile.verified_at||'—'],
+  ['Sumber profil',profile.source||'auto-detect'],
   ['Profil tersimpan',result.profile_id]
  ];
  fields.forEach(([label,value])=>{
@@ -1986,6 +1991,7 @@ function renderUniversalAiResults(result,profile){
      const button=item.querySelector('button'),selected=item.dataset.model===model.id;
      if(button){button.disabled=selected;button.textContent=selected?'Aktif':'Aktifkan model'}
     });
+    $('universal-ai-summary').textContent='Model aktif saat ini: '+model.id+' · '+universalAiDetectedModels.length+' model tetap tersedia untuk dipilih.';
     $('universal-ai-status').textContent='Berhasil: '+model.id+' sekarang aktif dan tersedia di pemilih model utama serta AI Model Manager.';
    }catch(error){
     activate.disabled=false;activate.textContent='Coba lagi';
