@@ -228,7 +228,7 @@ class ModelPickerVisibilityTests(SimpleTestCase):
     def test_edit_profile_preserves_identity_and_existing_key_when_key_field_is_blank(self):
         model = FREE_MODEL
         catalog = [catalog_item(model, "free", "0", "0")]
-        with patch.object(providers, "_detect_openrouter_funding_tier", return_value=("paid", "test tier")), \\
+        with patch.object(providers, "_detect_openrouter_funding_tier", return_value=("paid", "test tier")), \
              patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
             created = providers.tambah_custom_profile(
                 "Before edit", "https://openrouter.ai/api/v1", "sk-original-secret",
