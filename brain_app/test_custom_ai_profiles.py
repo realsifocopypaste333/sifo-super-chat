@@ -265,10 +265,26 @@ class CustomProviderRegistryTests(SimpleTestCase):
                 self.assertIn(f'id="{control}"', template)
         self.assertIn('id="custom-provider-card"', template)
         self.assertIn('id="custom-ai-profiles-card"', template)
-        self.assertIn("action:'probe_model'", template)
-        self.assertIn("action:'activate'", template)
-        self.assertIn("custom_profile_'+result.profile_id+'::'+model.id", template)
-        self.assertIn("await loadCustomProfiles()", template)
+        panel_start = template.index('id="custom-ai-universal-detector"')
+        panel_end = template.index('id="custom-provider-card"', panel_start)
+        new_panel = template[panel_start:panel_end]
+        self.assertIn('value="auto"', new_panel)
+        self.assertIn('value="all"', new_panel)
+        for provider_id in providers._CUSTOM_PROVIDER_ENDPOINTS:
+            with self.subTest(provider=provider_id):
+                self.assertIn(f'<option value="{provider_id}">', new_panel)
+        self.assertIn(
+            "const scope=['auto','all'].includes(selectedScope)?'':selectedScope;",
+            template,
+        )
+        render_start = template.index("function renderUniversalAiResults(result,profile){")
+        render_end = template.index("$('universal-ai-model-search')?.addEventListener", render_start)
+        render_flow = template[render_start:render_end]
+        self.assertIn("action:'activate'", render_flow)
+        self.assertNotIn("probe_model", render_flow)
+        self.assertIn("Aktifkan model", render_flow)
+        self.assertIn("custom_profile_'+result.profile_id+'::'+model.id", render_flow)
+        self.assertIn("await loadCustomProfiles()", render_flow)
 
     def test_unknown_manual_provider_is_rejected_without_network_requests(self):
         with patch.object(providers.requests, "get") as get:
