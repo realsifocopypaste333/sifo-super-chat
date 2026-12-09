@@ -1684,6 +1684,25 @@ if(manualPresetSelect){
  if(![...manualPresetSelect.options].some(option=>option.value==='custom'))
   manualPresetSelect.add(new Option('Custom OpenAI-compatible endpoint','custom'));
 }
+function bindCustomProviderSearch(inputId,selectId){
+ const input=$(inputId),select=$(selectId);
+ if(!input||!select)return;
+ const apply=()=>{
+  const query=input.value.trim().toLocaleLowerCase();
+  let visible=0;
+  [...select.options].forEach((option,index)=>{
+   if(!option.value){option.hidden=false;return}
+   const match=!query||(option.textContent+' '+option.value).toLocaleLowerCase().includes(query);
+   option.hidden=!match;
+   if(match)visible++;
+  });
+  if(select.selectedOptions[0]?.hidden)select.value='';
+  input.setAttribute('aria-label',query?'Filter aktif: '+visible+' provider cocok':'Cari provider');
+ };
+ input.addEventListener('input',apply);
+}
+bindCustomProviderSearch('custom-provider-provider-search','custom-provider-auto-hint');
+bindCustomProviderSearch('custom-provider-preset-search','custom-provider-preset');
 const managerProviderSelect=$('manager-profile-provider');
 if(managerProviderSelect){
  Object.entries(OLLAMA_PRESETS).filter(([id])=>id!=='local').forEach(([id,preset])=>{
