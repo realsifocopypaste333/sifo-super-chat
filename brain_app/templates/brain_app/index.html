@@ -708,29 +708,6 @@ body{position:relative}
 }
 
 
-/* Custom AI connect flow: one obvious paste-and-connect path. */
-.custom-ai-connect{padding:clamp(16px,2.4vw,28px);background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 8%,var(--surface)),var(--surface) 62%)}
-.custom-ai-connect-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}
-.custom-ai-secure-mark{white-space:nowrap;border:1px solid var(--line);border-radius:999px;padding:7px 11px;font-size:11px;font-weight:750;color:var(--muted)}
-.custom-ai-connect-panel{max-width:860px;margin:0 auto;padding:clamp(14px,2vw,22px);border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 10px 32px #0000000b}
-.custom-ai-key-label{display:block;margin:0 0 8px;font-size:13px;font-weight:800}
-.custom-ai-key-entry{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:8px}
-.custom-ai-key-entry input{width:100%;min-width:0;min-height:46px;padding:11px 13px;border:1px solid var(--line);border-radius:11px;background:var(--surface-2);color:var(--text);font:inherit}
-.custom-ai-key-entry input:focus{outline:2px solid color-mix(in srgb,var(--accent) 45%,transparent);outline-offset:1px}
-.custom-ai-paste-btn,.custom-ai-reveal-btn{min-height:46px;white-space:nowrap}
-.custom-ai-connect-panel #custom-ai-key-help{display:block;margin-top:7px;line-height:1.5}
-.custom-ai-connect-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-top:16px}
-.custom-ai-connect-options .field{margin:0}
-.custom-ai-connect-options .select{width:100%;max-width:none}
-.custom-ai-connect-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-top:14px}
-.custom-ai-detect-btn{min-height:46px;padding-inline:20px;font-weight:800}
-.custom-ai-detect-status{margin-top:12px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--surface-2)}
-.custom-ai-advanced{max-width:860px;margin:14px auto 0;border:1px solid var(--line);border-radius:12px;background:var(--surface)}
-.custom-ai-advanced>summary{padding:13px 15px;cursor:pointer;font-size:12px;font-weight:750;color:var(--text)}
-.custom-ai-advanced-body{padding:0 15px 15px;border-top:1px solid var(--line)}
-.custom-ai-advanced-body .field{margin:12px 0}
-@media(max-width:560px){.custom-ai-connect-heading{display:block}.custom-ai-secure-mark{display:inline-block;margin-top:10px}.custom-ai-key-entry{grid-template-columns:minmax(0,1fr) minmax(0,auto)}.custom-ai-key-entry input{grid-column:1/-1}.custom-ai-connect-options{grid-template-columns:1fr}.custom-ai-detect-btn{flex:1}}
-
 </style></style>
 </head>
 <body>
@@ -897,53 +874,51 @@ body{position:relative}
   <div><div class="eyebrow">SIFO · CUSTOM AI</div><h1>Tambah AI dengan API key</h1><p>Tempel API key. SIFO otomatis mendeteksi provider, mengambil model yang tersedia, lalu memasukkannya ke pemilihan AI di toolbar chat berdasarkan profil key.</p></div>
  </div>
 
- <section class="card custom-ai-manager custom-ai-connect" id="custom-provider-card" style="margin-top:14px">
-  <div class="custom-ai-connect-heading">
-   <div><div class="eyebrow">CUSTOM AI · CONNECT</div><h2 class="section-title">Hubungkan AI dengan API key</h2><p class="muted">Tempel key, tekan Deteksi & Hubungkan. Jika key valid, SIFO mengambil katalog model, menyimpan profil dengan aman, lalu langsung mengaktifkannya untuk chat.</p></div>
-   <span class="custom-ai-secure-mark" aria-label="Kredensial disimpan aman">🔒 Key aman</span>
+ <section class="card custom-ai-manager" id="custom-provider-card" style="margin-top:14px">
+  <div class="manager-heading">
+   <div><div class="eyebrow">CUSTOM AI · API KEY DETECTOR</div><h2 class="section-title">Tambah AI dari API key</h2><p class="muted">Masukkan API key lalu klik Deteksi. SIFO akan mengenali provider, memeriksa akses, mengambil model untuk key ini, menyimpan profil, dan mengaktifkan pilihan Auto.</p></div>
   </div>
-  <div class="custom-ai-connect-panel">
-   <label class="custom-ai-key-label" for="custom-provider-auto-key">API key / access token</label>
-   <div class="custom-ai-key-entry">
-    <input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Tempel API key di sini" aria-describedby="custom-ai-key-help">
-    <button class="btn custom-ai-paste-btn" id="custom-provider-paste" type="button" title="Tempel API key dari clipboard">▣ Tempel</button>
-    <button class="btn custom-ai-reveal-btn" id="custom-provider-reveal" type="button" aria-pressed="false" title="Tampilkan atau sembunyikan API key">Lihat</button>
+  <div class="manager-add-panel">
+   <div class="field">
+    <label for="custom-provider-auto-key">API key / access token</label>
+    <input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Tempel atau masukkan API key di sini">
+    <small class="muted">Key tidak ditampilkan kembali. Deteksi memakai pemeriksaan autentikasi dan katalog provider yang relevan. Tidak mengirim chat berbayar hanya untuk mengenali key.</small>
    </div>
-   <small class="muted" id="custom-ai-key-help">API key tidak ditampilkan kembali setelah disimpan. Tempel menggunakan tombol Tempel atau Ctrl+V.</small>
-   <div class="custom-ai-connect-options">
-    <div class="field"><label for="custom-provider-auto-hint">Provider (opsional)</label><select class="select" id="custom-provider-auto-hint" aria-label="Provider asal API key"><option value="">Deteksi otomatis</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty</option><option value="google">Google / Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together</option><option value="fireworks">Fireworks</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA</option><option value="novita">Novita</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius</option><option value="lambda">Lambda</option><option value="venice">Venice</option><option value="friendli">Friendli</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot</option><option value="zhipu">Zhipu</option><option value="dashscope">DashScope</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope</option><option value="baidu_qianfan">Baidu</option><option value="volcengine">Volcengine</option><option value="huggingface">Hugging Face</option></select></div>
-    <div class="field"><label for="custom-provider-auto-tier">Account tier</label><select class="select" id="custom-provider-auto-tier" aria-label="Account billing tier"><option value="auto" selected>Auto · aman</option><option value="free">Free</option><option value="paid">Paid</option></select></div>
+   <div class="actions" style="flex-wrap:wrap">
+    <button class="btn primary" id="custom-provider-auto-connect" type="button">Deteksi</button>
    </div>
-   <div class="custom-ai-connect-actions">
-    <button class="btn primary custom-ai-detect-btn" id="custom-provider-auto-connect" type="button">Deteksi & Hubungkan AI</button>
-    <button class="btn" id="custom-provider-key-analyze" type="button">Analisis key</button>
-   </div>
-   <div class="status custom-ai-detect-status" id="custom-provider-key-analysis" role="status" aria-live="polite">Belum ada API key. Tempel key lalu tekan Deteksi & Hubungkan AI.</div>
-   <div class="status" id="custom-provider-status" role="status" aria-live="polite">Jika autentikasi dan katalog model berhasil diverifikasi, profil akan otomatis masuk Manager dan langsung diaktifkan.</div>
+   <div class="status" id="custom-provider-status" role="status" aria-live="polite">Masukkan API key dan klik Deteksi. Jika valid, key otomatis masuk Manager dan model Auto langsung aktif.</div>
+   <div class="status" id="custom-provider-key-analysis" role="status" aria-live="polite"></div>
    <div id="custom-provider-current" class="muted" style="font-size:12px"></div>
   </div>
-  <details class="custom-ai-advanced">
-   <summary>Pengaturan lanjutan · provider ambigu, preset, dan endpoint manual</summary>
+  <details class="custom-ai-advanced" style="margin-top:14px">
+   <summary>Persempit deteksi · provider, tier, dan endpoint manual</summary>
    <div class="custom-ai-advanced-body">
     <div class="field"><label for="custom-provider-provider-search">Cari provider</label><input id="custom-provider-provider-search" type="search" placeholder="Cari provider…"></div>
-    <div class="field"><label for="custom-provider-preset-search">Cari preset endpoint</label><input id="custom-provider-preset-search" type="search" placeholder="Cari nama provider…"></div>
-    <div class="field"><label for="custom-provider-preset">Provider preset</label><select class="select" id="custom-provider-preset"><option value="">Pilih provider / endpoint…</option></select></div>
-    <div class="field"><label for="custom-provider-label">Nama profil / layanan</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh: OpenRouter pribadi"></div>
-    <div class="field"><label for="custom-provider-url">Base URL API</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"></div>
-    <div class="field"><label for="custom-provider-model">Model ID utama</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="200" placeholder="Model ID dari provider"><datalist id="custom-provider-model-examples"></datalist></div>
-    <div class="field"><label for="custom-provider-key">API key untuk endpoint manual</label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="API key endpoint manual"></div>
-    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn primary" id="custom-provider-save" type="button">Simpan konfigurasi endpoint</button><button class="btn" id="custom-provider-profile-add" type="button">Simpan sebagai profil API key</button></div>
-    <p class="muted">Endpoint publik wajib HTTPS. HTTP hanya diizinkan untuk localhost atau IP private. Preset mengisi Base URL dan contoh Model ID yang masih bisa diedit.</p>
+    <div class="field"><label for="custom-provider-auto-hint">Provider asal key (opsional)</label><select class="select" id="custom-provider-auto-hint" aria-label="Provider asal API key"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty</option><option value="google">Google / Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together</option><option value="fireworks">Fireworks</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA</option><option value="novita">Novita</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius</option><option value="lambda">Lambda</option><option value="venice">Venice</option><option value="friendli">Friendli</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot</option><option value="zhipu">Zhipu</option><option value="dashscope">DashScope</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope</option><option value="baidu_qianfan">Baidu Qianfan</option><option value="volcengine">Volcengine</option><option value="huggingface">Hugging Face</option></select><small class="muted">Biarkan Auto kecuali prefix key ambigu atau provider ingin dipastikan manual.</small></div>
+    <div class="field"><label for="custom-provider-auto-tier">Account tier / billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto" selected>Auto</option><option value="free">Free</option><option value="paid">Paid</option></select><small class="muted">Auto membatasi model berdasarkan informasi tier yang dapat diverifikasi. Prefix key tidak membuktikan billing.</small></div>
+    <div class="actions"><button class="btn" id="custom-provider-key-analyze" type="button">Analisis format key</button></div>
+    <details style="margin-top:14px">
+     <summary>Endpoint manual / provider preset</summary>
+     <div class="field"><label for="custom-provider-preset-search">Cari provider preset</label><input id="custom-provider-preset-search" type="search" placeholder="Cari nama layanan…"></div>
+     <div class="field"><label for="custom-provider-preset">Provider preset</label><select class="select" id="custom-provider-preset"><option value="">Pilih provider / endpoint…</option></select></div>
+     <div class="field"><label for="custom-provider-label">Nama profil / layanan</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh: Endpoint AI pribadi"></div>
+     <div class="field"><label for="custom-provider-url">Base URL API</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"></div>
+     <div class="field"><label for="custom-provider-model">Model ID utama</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="200" placeholder="Model ID"><datalist id="custom-provider-model-examples"></datalist></div>
+     <div class="field"><label for="custom-provider-key">API key endpoint manual</label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="API key"></div>
+     <div class="actions" style="flex-wrap:wrap"><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button><button class="btn" id="custom-provider-test" type="button">Tes endpoint</button><button class="btn primary" id="custom-provider-save" type="button">Simpan endpoint</button><button class="btn" id="custom-provider-profile-add" type="button">Simpan profil API</button></div>
+     <p class="muted">Endpoint publik wajib HTTPS. Manual setup untuk endpoint yang tidak dapat dideteksi otomatis.</p>
+    </details>
    </div>
   </details>
-  <div class="muted" style="margin-top:10px;font-size:12px;line-height:1.6">Status Free/Paid tidak selalu dapat dibaca dari API key. Mode Auto membatasi model ke tier yang dapat dibuktikan; pastikan billing provider sebelum memilih Paid.</div>
- </section>
-
- <section class="card" id="custom-ai-catalog-card" style="margin-top:14px">
-  <div class="manager-heading"><div><div class="eyebrow">02 · MODEL DISCOVERY</div><h2 class="section-title">Katalog model provider</h2><p class="muted">Temukan model dari endpoint yang sudah dihubungkan. Model OpenRouter menampilkan kategori harga dan kebutuhan kredit secara terpisah.</p></div></div>
-  <div class="actions" style="align-items:center;flex-wrap:wrap"><button class="btn primary" id="custom-provider-discover" type="button">Ambil katalog model</button><select class="select" id="openrouter-model-filter" aria-label="Filter katalog OpenRouter"><option value="free">Free tier</option><option value="paid">Paid models</option><option value="zero">Harga token $0 · kredit mungkin diperlukan</option><option value="all">Semua model</option></select><select class="select" id="custom-provider-model-list" aria-label="Pilih model hasil deteksi" style="min-width:min(100%,340px)"><option value="">Model akan tampil setelah katalog dimuat</option></select></div>
-  <div id="openrouter-model-summary" class="muted" role="status" aria-live="polite" style="margin-top:12px">Katalog belum dimuat.</div>
-  <div id="openrouter-model-details" class="muted" style="font-size:12px;line-height:1.5"></div>
+  <section id="custom-provider-model-refinement" class="manager-list-panel" hidden style="margin-top:16px">
+   <div class="manager-panel-title"><div><strong>Persempit pilihan model untuk API key ini</strong><small id="custom-provider-model-summary">Auto aktif sebagai rekomendasi awal. Pilih model tertentu untuk memeriksa kecocokan lebih lanjut.</small></div></div>
+   <div class="field"><label for="custom-provider-model-search">Cari model</label><input id="custom-provider-model-search" type="search" placeholder="Cari nama atau Model ID…"></div>
+   <div class="field"><label for="custom-provider-auto-model-choice">Pilihan model</label><select class="select" id="custom-provider-auto-model-choice" size="9" style="width:100%;max-width:none"><option value="__auto__">Auto · model rekomendasi SIFO</option></select></div>
+   <div id="custom-provider-model-detail" class="muted" style="font-size:12px;line-height:1.6" aria-live="polite"></div>
+   <div class="actions" style="flex-wrap:wrap"><button class="btn primary" id="custom-provider-model-activate" type="button">Verifikasi & gunakan model terpilih</button></div>
+   <div id="custom-provider-model-status" class="status" role="status" aria-live="polite">Auto sudah aktif. Kamu bisa memilih model lain dari daftar dan memverifikasinya satu per satu.</div>
+  </section>
  </section>
 
  <section class="card custom-ai-manager" id="custom-ai-profiles-card" style="margin-top:14px">
@@ -1803,6 +1778,72 @@ async function loadCustomProvider(){
  try{const d=await(await api('/api/konfig/')).json();const x=d.custom||{};$('custom-provider-label').value=x.label||'';$('custom-provider-model').value=x.model||'';$('custom-provider-url').value=x.base_url||'';$('custom-provider-key').value='';$('custom-provider-current').textContent=x.model?'Tersimpan: '+x.label+' · '+x.model+' · '+(x.key_ada?'API key tersimpan':'tanpa API key'):'Belum ada Custom API tersimpan.'}
  catch(e){$('custom-provider-status').textContent='Gagal memuat: '+e.message}
 }
+function populateCustomAiDetectedModels(profileId,autoModel){
+ const panel=$('custom-provider-model-refinement'),select=$('custom-provider-auto-model-choice');
+ if(!panel||!select)return;
+ panel.hidden=false;
+ select.replaceChildren();
+ const autoLabel='Auto · '+(autoModel||'rekomendasi SIFO');
+ select.add(new Option(autoLabel,'__auto__'));
+ select.dataset.profileId=profileId||'';
+ select.dataset.autoModel=autoModel||'';
+ const load=async()=>{
+  const response=await(await api('/api/provider/profiles/')).json();
+  const profile=(response.profiles||[]).find(item=>item.id===profileId);
+  if(!profile)throw new Error('Profil API key tidak ditemukan di Manager.');
+  const catalog=Array.isArray(profile.model_catalog)?profile.model_catalog:[];
+  const models=catalog.length?catalog:(profile.models||[]).map(id=>({id}));
+  const seen=new Set();
+  models.forEach(item=>{
+   const id=typeof item==='string'?item:item?.id;
+   if(!id||seen.has(id))return;
+   seen.add(id);
+   const tier=(item.tier_class||'unknown').toUpperCase();
+   const price=item.prompt_price!=null||item.completion_price!=null
+    ?' · in '+(item.prompt_price??'?')+' / out '+(item.completion_price??'?'):'';
+   const context=item.context_length?' · '+Number(item.context_length).toLocaleString()+' ctx':'';
+   const name=item.name&&item.name!==id?item.name+' · ':'';
+   select.add(new Option(name+id+' · '+tier+price+context,id));
+  });
+  const summary=$('custom-provider-model-summary');
+  if(summary)summary.textContent=(profile.provider_label||'Provider')+' · '+models.length+' model dari katalog API key ini. Auto tetap menjadi rekomendasi awal. Setiap model yang dipilih akan diperiksa ulang terhadap key, endpoint, dan tier sebelum diaktifkan.';
+  const search=$('custom-provider-model-search');
+  if(search)search.value='';
+ };
+ load().catch(error=>{$('custom-provider-model-status').textContent='Gagal memuat pilihan model: '+error.message});
+}
+$('custom-provider-model-search')?.addEventListener('input',()=>{
+ const query=$('custom-provider-model-search').value.trim().toLocaleLowerCase();
+ [...$('custom-provider-auto-model-choice').options].forEach(option=>{
+  option.hidden=!!query&&!option.textContent.toLocaleLowerCase().includes(query);
+ });
+});
+$('custom-provider-auto-model-choice')?.addEventListener('change',()=>{
+ const select=$('custom-provider-auto-model-choice'),model=select.value==='__auto__'?select.dataset.autoModel:select.value;
+ const option=select.selectedOptions[0];
+ $('custom-provider-model-detail').textContent=select.value==='__auto__'
+  ?'Auto memilih model rekomendasi yang telah diverifikasi dan diaktifkan saat deteksi API key.'
+  :(option?.textContent||model)+' · Klik Verifikasi & gunakan untuk memeriksa ulang model ini terhadap API key yang tersimpan.';
+});
+$('custom-provider-model-activate')?.addEventListener('click',async()=>{
+ const button=$('custom-provider-model-activate'),select=$('custom-provider-auto-model-choice');
+ const profileId=select?.dataset.profileId,chosen=select?.value;
+ const model=chosen==='__auto__'?select?.dataset.autoModel:chosen;
+ if(!profileId||!model){$('custom-provider-model-status').textContent='Pilih profil dan model terlebih dahulu.';return}
+ button.disabled=true;
+ $('custom-provider-model-status').textContent='Memeriksa ulang katalog, akses provider, dan kesesuaian tier untuk model '+model+'…';
+ try{
+  const result=await json('/api/provider/profiles/',{action:'activate',profile_id:profileId,model});
+  await loadModels();await loadCustomProfiles();
+  const choice='custom_profile_'+profileId+'::'+model;
+  const toolbar=$('model-select');
+  if(toolbar&&[...toolbar.options].some(option=>option.value===choice))toolbar.value=choice;
+  const settings=$('custom-ai-model-select');if(settings)settings.value=choice;
+  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+model+' berhasil diverifikasi dan diaktifkan. Model ini sekarang tersedia di pemilih AI utama.';
+  select.dataset.autoModel=model;
+ }catch(error){$('custom-provider-model-status').textContent='Model belum dapat diaktifkan: '+error.message}
+ finally{button.disabled=false}
+});
 $('custom-provider-auto-connect').onclick=async()=>{
  if(!IS_STAFF){$('custom-provider-status').textContent='Hanya administrator yang dapat menghubungkan API.';return}
  const button=$('custom-provider-auto-connect'),key=$('custom-provider-auto-key').value.trim();
@@ -1849,7 +1890,8 @@ $('custom-provider-auto-connect').onclick=async()=>{
    ?(english?' · selected model pricing: '+d.model_pricing.tier_class:' · kategori harga model: '+d.model_pricing.tier_class)
    :'';
   $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+geminiNote+groqNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
-  await loadModels();await loadCustomProvider();
+  await loadModels();await loadCustomProvider();await loadCustomProfiles();
+  populateCustomAiDetectedModels(d.profile_id,d.model);
   const profileChoice='custom_profile_'+d.profile_id+'::'+d.model;
   const modelChoice=$('model-select');if(modelChoice&&[...modelChoice.options].some(option=>option.value===profileChoice))modelChoice.value=profileChoice;
   const settingsChoice=$('custom-ai-model-select');if(settingsChoice)settingsChoice.value=profileChoice;
@@ -1860,29 +1902,6 @@ $('custom-provider-auto-connect').onclick=async()=>{
 // The user explicitly starts detection with the button (or Enter in the key field).
 const customAiKeyInput=$('custom-provider-auto-key');
 let customAiLastKeyForHint='';
-$('custom-provider-paste')?.addEventListener('click',async()=>{
- const button=$('custom-provider-paste'),english=uiLanguage()==='en';
- try{
-  if(!navigator.clipboard?.readText)throw new Error('Clipboard API unavailable');
-  const pasted=await navigator.clipboard.readText();
-  if(!pasted.trim()){ $('custom-provider-key-analysis').textContent=english?'Clipboard is empty. Copy your API key first.':'Clipboard kosong. Salin API key terlebih dahulu.';return; }
-  customAiKeyInput.value=pasted.trim();
-  customAiKeyInput.dispatchEvent(new Event('input',{bubbles:true}));
-  customAiKeyInput.focus();
-  $('custom-provider-key-analysis').textContent=english?'API key pasted. Click Detect & Connect AI to verify and save it.':'API key berhasil ditempel. Klik Deteksi & Hubungkan AI untuk verifikasi dan menyimpan key.';
- }catch(error){
-  customAiKeyInput.focus();
-  customAiKeyInput.select();
-  $('custom-provider-key-analysis').textContent=english?'Clipboard permission is unavailable here. Use Ctrl+V in the API key field.':'Izin clipboard tidak tersedia. Klik kolom API key lalu gunakan Ctrl+V.';
- }
-});
-$('custom-provider-reveal')?.addEventListener('click',()=>{
- const visible=customAiKeyInput.type==='text';
- customAiKeyInput.type=visible?'password':'text';
- $('custom-provider-reveal').textContent=visible?'Lihat':'Sembunyikan';
- $('custom-provider-reveal').setAttribute('aria-pressed',String(!visible));
- customAiKeyInput.focus();
-});
 customAiKeyInput?.addEventListener('input',()=>{
  const currentKey=customAiKeyInput.value.trim();
  if(currentKey!==customAiLastKeyForHint){
