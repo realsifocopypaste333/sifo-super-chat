@@ -1116,6 +1116,9 @@ def detect_custom_provider(api_key, provider_hint=""):
             provider = "fireworks"
         elif key.startswith("pplx-"):
             provider = "perplexity"
+        elif key.startswith("ms-"):
+            # ModelScope inference access tokens use the documented ms- prefix.
+            provider = "modelscope"
         elif key.startswith("nvapi-"):
             # NVIDIA NIM and Novita may issue the same nvapi- prefix. Identify
             # the owner with read-only /models requests instead of stopping at
