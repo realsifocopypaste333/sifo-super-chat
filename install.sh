@@ -1030,20 +1030,23 @@ fi
 
 echo ""
 step "05" "Lingkungan Python dan dependensi aplikasi" "Python environment and application dependencies"
-if [ ! -x "venv/bin/python3" ]; then
-  python3 -m venv venv
+# Use exactly one Python environment for SIFO and its bundled LiteLLM proxy.
+# Create it only when missing; otherwise upgrade its interpreter metadata in place.
+# Run every venv/pip operation as the application user so packages remain writable
+# by the same account that owns and runs the systemd services.
+if ! run_as_app_user test -x "$DIR/venv/bin/python3"; then
+  if [ -e "$DIR/venv" ]; then
+    error "Direktori venv sudah ada tetapi Python-nya tidak valid. Tidak akan membuat environment kedua atau menghapus data: %s" "The venv directory exists but its Python executable is invalid. Refusing to create a second environment or delete data: %s" "$DIR/venv"
+    exit 1
+  fi
+  run_as_app_user python3 -m venv "$DIR/venv"
 else
-  # Keep the existing virtualenv even in INSTALL ALL mode. This preserves an
-  # already-installed LiteLLM runtime and avoids reinstalling healthy packages.
-  info "Virtualenv yang sudah ada dipertahankan; hanya dependensi yang hilang/kedaluwarsa yang diproses." "Existing virtual environment is preserved; only missing/outdated dependencies are processed."
-  python3 -m venv --upgrade venv
+  info "Memakai virtualenv SIFO yang sudah ada; tidak membuat environment baru." "Reusing the existing SIFO virtual environment; no new environment will be created."
+  run_as_app_user python3 -m venv --upgrade "$DIR/venv"
 fi
-source venv/bin/activate
-pip install --upgrade pip
-# pip checks installed distributions and skips packages that already satisfy requirements.
-# Do not force-reinstall LiteLLM (or other healthy dependencies) in INSTALL ALL mode.
-# Missing or outdated dependencies are still installed/updated by pip normally.
-pip install -r requirements.txt
+run_as_app_user "$DIR/venv/bin/python3" -m pip install --upgrade pip
+# pip skips distributions that already satisfy requirements; no forced reinstall.
+run_as_app_user "$DIR/venv/bin/python3" -m pip install -r "$DIR/requirements.txt"
 
 # Node.js powers the React + PlayCanvas interface. Build output is served by the
 # same SIFO service; Django remains the authenticated API/data backend.
@@ -1136,12 +1139,15 @@ $SUDO install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"
 rm -f "$SUDOERS_TMP"
 SUDOERS_TMP=""
 
-# Detect a pre-existing per-user LiteLLM service before creating SIFO's system proxy.
-# Prefer the user's service to avoid two processes competing for TCP/4000.
-EXTERNAL_LITELLM_USER_UNIT=0
+# SIFO uses one managed LiteLLM runtime: $DIR/venv/bin/litellm.
+# Retire the old user-level unit (without deleting its unit file or user data)
+# so it cannot launch a second proxy from ~/litellm_env or another environment.
 if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat litellm.service >/dev/null 2>&1; then
-  EXTERNAL_LITELLM_USER_UNIT=1
-  info "litellm.service user sudah ada; SIFO tidak akan menjalankan proxy kedua pada port 4000." "A user litellm.service already exists; SIFO will not start a second proxy on port 4000."
+  if ! run_user_systemctl disable --now litellm.service; then
+    error "Unit user litellm.service gagal dihentikan/dinonaktifkan. Instalasi dihentikan agar tidak ada dua proxy pada port 4000." "The user litellm.service could not be stopped/disabled. Installation is stopping to prevent two proxies on port 4000."
+    exit 1
+  fi
+  info "Unit user litellm.service dinonaktifkan (file konfigurasi dipertahankan); LiteLLM akan memakai venv SIFO." "The user litellm.service is disabled (its unit file is preserved); LiteLLM will use the SIFO venv."
 fi
 
 # Create Clean Services
@@ -1169,8 +1175,8 @@ $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
 After=network.target ollama.service sifo-litellm.service sifo-git-orchestrator.service
-Requires=ollama.service sifo-git-orchestrator.service
-PropagatesStopTo=sifo-litellm.service litellm.service ollama.service sifo-git-orchestrator.service
+Requires=ollama.service sifo-litellm.service sifo-git-orchestrator.service
+PropagatesStopTo=sifo-litellm.service ollama.service sifo-git-orchestrator.service
 
 [Service]
 Type=simple
@@ -1222,14 +1228,8 @@ SEOF
 
 $SUDO systemctl daemon-reload
 $SUDO systemctl enable ollama sifo-git-orchestrator sifo-super-chat
-if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
-  # LiteLLM is a REQUIRED SIFO core dependency, never an optional component.
-  # Reuse the existing user unit without rewriting its configuration.
-  $SUDO systemctl disable --now sifo-litellm.service 2>/dev/null || true
-  run_user_systemctl enable --now litellm.service
-else
-  $SUDO systemctl enable --now sifo-litellm.service
-fi
+# Always use the single SIFO-owned system unit and the SIFO venv.
+$SUDO systemctl enable --now sifo-litellm.service
 if ! $SUDO systemctl is-active --quiet ollama.service; then
   $SUDO systemctl start ollama.service
 fi
@@ -1367,8 +1367,8 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator init
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator check
 
-$SUDO systemctl restart sifo-litellm
-$SUDO systemctl restart sifo-super-chat
+$SUDO systemctl restart sifo-litellm.service
+$SUDO systemctl restart sifo-super-chat.service
 
 # Verify the unified lifecycle rather than merely trusting successful unit writes.
 MAIN_REQUIRES="$($SUDO systemctl show sifo-super-chat.service -p Requires --value)"
@@ -1379,12 +1379,20 @@ case " $MAIN_REQUIRES " in *" sifo-git-orchestrator.service "*) ;; *)
   error "Unit utama SIFO belum mewajibkan Git Orchestrator." "The main SIFO unit does not require the Git Orchestrator."
   exit 1 ;;
 esac
+case " $MAIN_REQUIRES " in *" sifo-litellm.service "*) ;; *)
+  error "Unit utama SIFO belum mewajibkan LiteLLM." "The main SIFO unit does not require LiteLLM."
+  exit 1 ;;
+esac
 case " $MAIN_AFTER " in *" sifo-git-orchestrator.service "*) ;; *)
   error "Urutan startup Git Orchestrator belum benar." "The Git Orchestrator startup ordering is incorrect."
   exit 1 ;;
 esac
 case " $MAIN_PROPAGATES " in *" sifo-git-orchestrator.service "*) ;; *)
   error "STOP/RESTART SIFO belum diteruskan ke Git Orchestrator." "SIFO STOP/RESTART is not propagated to the Git Orchestrator."
+  exit 1 ;;
+esac
+case " $MAIN_PROPAGATES " in *" sifo-litellm.service "*) ;; *)
+  error "STOP/RESTART SIFO belum diteruskan ke LiteLLM." "SIFO STOP/RESTART is not propagated to LiteLLM."
   exit 1 ;;
 esac
 case " $ORCH_PARTOF " in *" sifo-super-chat.service "*) ;; *)
@@ -1397,7 +1405,8 @@ if ! $SUDO systemctl is-active --quiet sifo-git-orchestrator.service; then
 fi
 success "Lifecycle systemd SIFO dan Git Orchestrator terhubung dan aktif." "SIFO and Git Orchestrator systemd lifecycles are linked and active."
 
-# LiteLLM is a required core dependency and was enabled above in every mode.
+# LiteLLM is a required SIFO core dependency and is managed only by
+# sifo-litellm.service. Do not auto-start the retired user-level litellm.service.
 # Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
 # In manual mode, only optional components explicitly selected by the user may start.
 if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
@@ -1407,13 +1416,7 @@ if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
     info "socat LAN Bridge tidak ditemukan; tidak membuat unit baru." "socat LAN Bridge not found; no new unit will be created."
   fi
   if [ -S "$USER_RUNTIME/bus" ]; then
-    for optional_user_unit in litellm.service; do
-      if run_user_systemctl cat "$optional_user_unit" >/dev/null 2>&1; then
-        run_user_systemctl enable --now "$optional_user_unit" || warning "Layanan user %s ditemukan tetapi gagal dinyalakan." "User service %s exists but could not be started." "$optional_user_unit"
-      else
-        info "Layanan user %s tidak ditemukan; dilewati." "User service %s not found; skipped."
-      fi
-    done
+    info "LiteLLM tidak dijalankan sebagai user service; satu-satunya proxy inti adalah sifo-litellm.service." "LiteLLM is not run as a user service; sifo-litellm.service is the only core proxy."
     # Hermes WebUI is manual-start only. Never enable/start it as part of INSTALL ALL.
   else
     info "User systemd bus belum tersedia; layanan user opsional dilewati." "User systemd bus is unavailable; optional user services are skipped."
