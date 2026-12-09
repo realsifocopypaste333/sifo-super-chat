@@ -1648,7 +1648,7 @@ def _persist_verified_custom_profile(
     account_tier="auto", resolved_tier="free", tier_detection="safe_default",
     full_model_catalog=None, allowed_model_catalog=None,
     verification_status="valid", verification_message=None,
-    _allow_profile_overflow=False,
+    _replace_profile_id=None,
 ):
     """Persist only after provider, URL, key, model and billing-tier checks pass."""
     label = label.strip() if isinstance(label, str) else ""
@@ -1678,14 +1678,22 @@ def _persist_verified_custom_profile(
         provider_id = detected_id
     data = _read_custom_profiles()
     profiles = data.setdefault("profiles", [])
-    profile = next((
-        item for item in profiles
-        if isinstance(item, dict)
-        and item.get("base_url", "").rstrip("/") == base_url
-        and item.get("api_key") == api_key
-    ), None)
+    if _replace_profile_id is not None:
+        profile = next((
+            item for item in profiles
+            if isinstance(item, dict) and item.get("id") == str(_replace_profile_id)
+        ), None)
+        if profile is None:
+            raise ValueError("Profil Custom AI tidak ditemukan saat proses penyimpanan edit.")
+    else:
+        profile = next((
+            item for item in profiles
+            if isinstance(item, dict)
+            and item.get("base_url", "").rstrip("/") == base_url
+            and item.get("api_key") == api_key
+        ), None)
     if profile is None:
-        if len(profiles) >= 100 and not _allow_profile_overflow:
+        if len(profiles) >= 100:
             raise ValueError("Maksimal 100 profil API key.")
         profile = {"id": uuid.uuid4().hex[:16]}
         profiles.append(profile)
@@ -2009,7 +2017,7 @@ def set_custom_profile_tier(profile_id, account_tier):
 
 def tambah_custom_profile(
     label, base_url, api_key, model, models=None, provider_id=None,
-    account_tier="auto", _allow_profile_overflow=False,
+    account_tier="auto", _replace_profile_id=None,
 ):
     """Verify the exact endpoint/key pair and model eligibility before saving."""
     label = label.strip() if isinstance(label, str) else ""
@@ -2043,7 +2051,7 @@ def tambah_custom_profile(
                 f"{provider_id.title()} billing tier cannot be detected from this API key. "
                 "Select Free or Paid explicitly before models are enabled."
             ),
-            _allow_profile_overflow=_allow_profile_overflow,
+            _replace_profile_id=_replace_profile_id,
         )
     allowed_ids = {item["id"] for item in allowed_catalog}
     if model not in allowed_ids:
@@ -2061,7 +2069,7 @@ def tambah_custom_profile(
         provider_id=provider_id, account_tier=account_tier,
         resolved_tier=resolved_tier, tier_detection=detection,
         full_model_catalog=full_catalog, allowed_model_catalog=annotated,
-        _allow_profile_overflow=_allow_profile_overflow,
+        _replace_profile_id=_replace_profile_id,
     )
 
 
@@ -2104,26 +2112,21 @@ def edit_custom_profile(profile_id, label=None, base_url=None, api_key=None, mod
     # Validate and verify the replacement before touching the existing profile.
     replacement = tambah_custom_profile(
         new_label, new_url, new_key, new_model,
-        account_tier=new_tier, _allow_profile_overflow=True,
+        account_tier=new_tier, _replace_profile_id=str(profile_id),
     )
     fresh = _read_custom_profiles()
     created_id = replacement.get("id")
+    if created_id != str(profile_id):
+        raise RuntimeError("Edit profil tidak mempertahankan ID profil yang dipilih.")
     created = next((
         item for item in fresh.get("profiles", [])
-        if isinstance(item, dict) and item.get("id") == created_id
+        if isinstance(item, dict) and item.get("id") == str(profile_id)
     ), None)
     if created is None:
         raise RuntimeError("Profil hasil edit tidak ditemukan setelah verifikasi.")
-    created["id"] = str(profile_id)
-    fresh["profiles"] = [
-        item for item in fresh.get("profiles", [])
-        if not isinstance(item, dict) or item.get("id") not in {str(profile_id), created_id}
-    ]
-    fresh["profiles"].append(created)
     was_active = data.get("active_id") == str(profile_id)
-    if fresh.get("active_id") == created_id or was_active:
-        fresh["active_id"] = str(profile_id)
-    _write_custom_profiles(fresh)
+    if was_active:
+        _write_custom_profiles(fresh)
     if was_active:
         # Keep the live custom provider configuration synchronized with the
         # edited credentials/model instead of leaving stale environment values.
