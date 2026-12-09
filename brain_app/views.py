@@ -63,13 +63,13 @@ def _is_local_sifo_client(request):
     return (getattr(client, "ipv4_mapped", None) or client).is_loopback
 
 
-@ensure_csrf_cookie
 def _can_manage_provider_credentials(request):
     """Allow provider-key management to staff or a verified local SIFO client."""
     user = getattr(request, "user", None)
     return bool((user and user.is_authenticated and user.is_staff) or _is_local_sifo_client(request))
 
 
+@ensure_csrf_cookie
 def index(request):
     user = getattr(request, "user", None)
     if not _is_local_sifo_client(request) and not (user and user.is_authenticated):
