@@ -811,7 +811,7 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         }]
 
         choices = provider_engine.daftar_provider()
-        requesty = next(item for item in choices if item["provider_id"] == "requesty")
+        requesty = next(item for item in choices if item.get("provider_id") == "requesty")
 
         self.assertEqual(
             requesty["models"], ["free-model", "paid-model", "unknown-model"]
