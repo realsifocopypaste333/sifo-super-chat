@@ -17,6 +17,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
         )
         self.assertIsNone(services._public_biography_subject("Hello, how are you?"))
 
+    def test_detects_common_typo_in_english_biography_question(self):
+        self.assertEqual(
+            services._public_biography_subject("whoi is richard stallman ?"),
+            "richard stallman",
+        )
+
     @patch("brain_app.services.tool_baca_url")
     @patch("brain_app.services.tool_web_search")
     def test_biography_research_uses_multiple_angles_and_citable_sources(
@@ -56,13 +62,14 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         self.assertEqual(search.call_count, 4)
         self.assertIn("official biography profile early life career", search.call_args_list[0].args[0])
-        self.assertIn("discography albums singles", search.call_args_list[1].args[0])
+        self.assertIn("major works projects publications contributions", search.call_args_list[1].args[0])
         self.assertEqual(read_page.call_count, 5)
         self.assertIn("https://artist.example/profile", evidence)
         self.assertIn("https://music.example/artist", evidence)
         self.assertIn("https://artist.example/discography", evidence)
         self.assertIn("never invent dates", evidence)
         self.assertIn("6–9 meaningful sections", evidence)
+        self.assertIn("scientist or software activist", evidence)
         self.assertIn("Markdown links", evidence)
 
     def test_biography_quality_gate_and_tool_artifact_cleanup(self):
