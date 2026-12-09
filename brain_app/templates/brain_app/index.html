@@ -885,7 +885,7 @@ body{position:relative}
     <div class="field"><label for="custom-provider-provider-search">Cari provider</label><input id="custom-provider-provider-search" type="search" placeholder="Cari OpenAI, Gemini, Requesty, Groq, Qwen, Kimi, Hugging Face…"></div>
     <div class="field"><label for="custom-provider-auto-hint">Provider asal key</label><select class="select" id="custom-provider-auto-hint" aria-label="Provider asal API key"><option value="">Deteksi otomatis dari prefix key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty</option><option value="google">Google</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together</option><option value="fireworks">Fireworks</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA</option><option value="novita">Novita</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius</option><option value="lambda">Lambda</option><option value="venice">Venice</option><option value="friendli">Friendli</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot</option><option value="zhipu">Zhipu</option><option value="dashscope">DashScope</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope</option><option value="baidu_qianfan">Baidu</option><option value="volcengine">Volcengine</option><option value="huggingface">Hugging Face</option></select><small class="muted">Biarkan deteksi otomatis untuk prefix unik. Untuk format bersama seperti <code>sk-</code> atau <code>nvapi-</code>, pilih provider yang benar secara manual.</small></div>
     <div class="field"><label for="custom-provider-auto-tier">Account tier / billing</label><select class="select" id="custom-provider-auto-tier" aria-label="Account billing tier"><option value="auto" selected>Auto</option><option value="free">Free</option><option value="paid">Paid</option></select><small class="muted">Auto memakai daftar model Free yang dapat dibuktikan. Pilih Free/Paid hanya setelah memastikan billing project atau organisasi di dashboard provider.</small></div>
-    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="custom-provider-key-analyze" type="button">Analisis format key</button><button class="btn primary" id="custom-provider-auto-connect" type="button">Hubungkan, verifikasi & temukan model</button></div>
+    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="custom-provider-key-analyze" type="button">Analisis format key</button><button class="btn primary" id="custom-provider-auto-connect" type="button">Deteksi otomatis, verifikasi & simpan ke manager</button></div>
     <div class="status" id="custom-provider-key-analysis" role="status" aria-live="polite">Belum ada analisis. Analisis prefix bukan bukti bahwa API key valid.</div>
    </section>
    <section class="manager-list-panel">
@@ -1816,30 +1816,21 @@ $('custom-provider-auto-connect').onclick=async()=>{
  }catch(e){$('custom-provider-status').textContent='Belum berhasil: '+e.message}
  finally{button.disabled=false}
 };
-let customAiAutoDetectTimer=null;
-let customAiLastSubmittedKey='';
-function scheduleCustomAiAutoDetect(delay=950){
- const field=$('custom-provider-auto-key'),button=$('custom-provider-auto-connect');
- if(!field||!button||!IS_STAFF||button.disabled)return;
- const key=field.value.trim();
- if(key.length<8||key===customAiLastSubmittedKey)return;
- clearTimeout(customAiAutoDetectTimer);
- customAiAutoDetectTimer=setTimeout(()=>{
-  const current=$('custom-provider-auto-key')?.value.trim()||'';
-  if(!current||current.length<8||current!==key||button.disabled)return;
-  customAiLastSubmittedKey=current;
-  button.click();
- },delay);
-}
+// Pasting or typing a credential never triggers a network request by itself.
+// The user explicitly starts detection with the button (or Enter in the key field).
 const customAiKeyInput=$('custom-provider-auto-key');
-customAiKeyInput?.addEventListener('input',()=>scheduleCustomAiAutoDetect(1100));
-customAiKeyInput?.addEventListener('paste',()=>{
- customAiLastSubmittedKey='';
- clearTimeout(customAiAutoDetectTimer);
- setTimeout(()=>scheduleCustomAiAutoDetect(0),0);
+customAiKeyInput?.addEventListener('input',()=>{
+ const output=$('custom-provider-key-analysis');
+ if(!output)return;
+ const ready=!!customAiKeyInput.value.trim();
+ output.textContent=ready
+  ?(uiLanguage()==='en'
+    ?'API key entered. Click Detect, verify & save to validate it and add the profile to the manager.'
+    :'API key sudah dimasukkan. Klik Deteksi, verifikasi & simpan untuk memvalidasi dan memasukkan profil ke manager.')
+  :(uiLanguage()==='en'?'Paste an API key to begin.':'Tempel API key untuk memulai.');
 });
 customAiKeyInput?.addEventListener('keydown',event=>{
- if(event.key==='Enter'){event.preventDefault();scheduleCustomAiAutoDetect(0)}
+ if(event.key==='Enter'){event.preventDefault();$('custom-provider-auto-connect')?.click()}
 });
 $('custom-provider-refresh').onclick=loadCustomProvider;
 function filterCustomAiProfiles(){
