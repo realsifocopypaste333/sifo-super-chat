@@ -451,10 +451,22 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 .karaoke-progress-track>span{display:block;width:100%;height:100%;border-radius:inherit;background:linear-gradient(90deg,var(--accent),var(--accent-2));transform:scaleX(0);transform-origin:left center;transition:transform .08s linear;box-shadow:0 0 10px color-mix(in srgb,var(--accent) 55%,transparent)}
 .karaoke-line .karaoke-word{color:var(--text);opacity:.8}
 .karaoke-display mark{padding:3px 8px;border-radius:7px;background:linear-gradient(120deg,var(--accent),var(--pink));color:#07101d;box-shadow:0 0 20px color-mix(in srgb,var(--accent) 42%,transparent)}
-.custom-ai-profile-row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
-.custom-ai-profile-info{display:grid;gap:4px;min-width:180px;flex:1}
-.custom-ai-profile-info small{color:var(--muted);overflow-wrap:anywhere}
-.custom-ai-profile-actions{display:flex;gap:7px;flex-wrap:wrap}.custom-ai-tier-select{width:auto;min-width:108px;min-height:34px;padding:5px 8px;font-size:11px}
+.custom-ai-profile-row{display:grid;grid-template-columns:minmax(0,1fr);gap:13px;padding:16px;border:1px solid var(--line);border-radius:15px;background:linear-gradient(145deg,var(--surface-2),var(--surface));margin:10px 0;box-shadow:0 8px 24px #02061712;transition:border-color .16s,transform .16s}
+.custom-ai-profile-row:hover{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));transform:translateY(-1px)}
+.custom-ai-profile-info{display:grid;gap:9px;min-width:0}
+.custom-ai-profile-info>strong{font-size:15px;letter-spacing:.01em;overflow-wrap:anywhere}
+.custom-ai-profile-info small{color:var(--muted);overflow-wrap:anywhere;line-height:1.55}
+.custom-ai-profile-meta{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.custom-ai-profile-chip{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border:1px solid var(--line);border-radius:999px;background:var(--surface-3);font-size:11px;font-weight:700;color:var(--text)}
+.custom-ai-profile-chip.key{font-family:ui-monospace,monospace;letter-spacing:.06em}
+.custom-ai-profile-chip.good{color:var(--good);border-color:color-mix(in srgb,var(--good) 35%,var(--line))}
+.custom-ai-profile-chip.bad{color:var(--danger);border-color:color-mix(in srgb,var(--danger) 35%,var(--line))}
+.custom-ai-profile-chip.warn{color:var(--warn);border-color:color-mix(in srgb,var(--warn) 35%,var(--line))}
+.custom-ai-profile-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-top:11px;border-top:1px solid var(--line)}
+.custom-ai-profile-actions .btn{min-height:36px}
+.custom-ai-tier-select{width:auto;min-width:160px;min-height:36px;padding:6px 10px;font-size:12px}
+@media(min-width:760px){.custom-ai-profile-row{grid-template-columns:minmax(0,1fr) auto;align-items:center}.custom-ai-profile-actions{max-width:480px;justify-content:flex-end;border-top:0;padding-top:0}}
+@media(max-width:600px){.custom-ai-profile-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}.custom-ai-profile-actions .select{grid-column:1/-1;width:100%}.custom-ai-profile-actions .btn{width:100%}}
 .custom-ai-manager{padding:clamp(16px,2vw,26px);background:linear-gradient(145deg,color-mix(in srgb,var(--accent) 7%,var(--surface)),var(--surface) 55%)}
 .manager-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:18px}.manager-heading h2{margin:4px 0}.manager-heading p{margin:4px 0;max-width:760px}
 .manager-metrics{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:16px 0}
@@ -2119,6 +2131,13 @@ async function loadCustomProfiles(){
    const row=document.createElement('div');row.className='list-item custom-ai-profile-row';row.dataset.provider=profile.provider_id||'custom';row.dataset.verification=profile.verification_status||'unchecked';row.dataset.active=profile.active?'true':'false';row.dataset.profileUrl=profile.base_url||'';row.dataset.profileModel=profile.model||'';row.dataset.profileTier=profile.account_tier||'auto';
    const info=document.createElement('span');info.className='custom-ai-profile-info';
    const title=document.createElement('strong');title.textContent=profile.label+(profile.active?(english?' · ACTIVE':' · AKTIF'):'');
+   const meta=document.createElement('span');meta.className='custom-ai-profile-meta';
+   const chip=(label,kind='')=>{const el=document.createElement('span');el.className='custom-ai-profile-chip'+(kind?' '+kind:'');el.textContent=label;return el};
+   meta.append(chip(profile.provider_label||'Custom provider'));
+   meta.append(chip(profile.key_ada?(english?'KEY SAVED · ••••••••':'KEY TERSIMPAN · ••••••••'):(english?'NO KEY':'TANPA KEY'),'key'));
+   meta.append(chip(profile.active?(english?'ACTIVE':'AKTIF'):(english?'INACTIVE':'NONAKTIF'),profile.active?'good':''));
+   const verifyChip=chip(profile.verification_status==='valid'?(english?'VERIFIED':'TERVERIFIKASI'):profile.verification_status==='invalid'?(english?'NEEDS FIX':'PERLU DIPERBAIKI'):(english?'NOT VERIFIED':'BELUM DIVERIFIKASI'),profile.verification_status==='valid'?'good':profile.verification_status==='invalid'?'bad':'warn');
+   meta.append(verifyChip);
    const checkState=profile.verification_status||'unchecked';
    const tierNeedsUserConfirmation=['google','groq'].includes(profile.provider_id);
    const checkLabel=checkState==='valid'?(profile.resolved_tier==='free_unconfirmed'
@@ -2141,12 +2160,12 @@ async function loadCustomProfiles(){
    const discoveredModels=Number(profile.catalog_model_total??profile.model_total)||0;
    const selectableModels=Number(profile.model_total)||0;
    detail.textContent=(profile.provider_label||'Custom Endpoint')+' · '+profile.base_url+' · '+(english?'default model ':'model utama ')+(profile.model||'—')+' · '+discoveredModels+(english?' models discovered':' model ditemukan')+' / '+selectableModels+(english?' selectable':' dapat dipilih')+' · '+accountTier+' tier ('+tierMode+') · '+keyState+' · '+checkLabel+legacyState+(profile.tier_detection?' · '+profile.tier_detection:'')+(profile.verification_message?' · '+profile.verification_message:'');
-   info.append(title,detail);
+   info.append(title,meta,detail);
    const actions=document.createElement('span');actions.className='custom-ai-profile-actions';
    const verify=document.createElement('button');verify.type='button';verify.className='btn';verify.textContent=english?'Verify':'Periksa';verify.dataset.profileAction='verify';verify.dataset.profileId=profile.id;verify.title=english?'Test this profile API key against its Base URL':'Uji API key pada Base URL profil ini';
    const activate=document.createElement('button');activate.type='button';activate.className='btn'+(profile.active?' primary':'');activate.textContent=profile.active?(english?'Active':'Aktif'):(english?'Activate':'Aktifkan');activate.disabled=!!profile.active;activate.dataset.profileAction='activate';activate.dataset.profileId=profile.id;
-   const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent=english?'Edit':'Edit';edit.dataset.profileAction='edit';edit.dataset.profileId=profile.id;edit.title=english?'Edit profile settings and optionally rotate its API key':'Ubah pengaturan profil dan opsional ganti API key';
-   const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent=english?'Delete':'Hapus';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
+   const edit=document.createElement('button');edit.type='button';edit.className='btn';edit.textContent=english?'Edit / replace key':'Edit / ganti key';edit.dataset.profileAction='edit';edit.dataset.profileId=profile.id;edit.title=english?'Edit profile settings and optionally rotate its API key':'Ubah pengaturan profil dan opsional ganti API key';
+   const remove=document.createElement('button');remove.type='button';remove.className='btn danger';remove.textContent=english?'Delete key':'Hapus key';remove.dataset.profileAction='delete';remove.dataset.profileId=profile.id;
    const tierSelect=document.createElement('select');tierSelect.className='select custom-ai-tier-select';tierSelect.title=english?'Change this profile billing tier':'Ubah tier billing profil ini';
    [['auto',english?'Auto (Free-eligible models only)':'Auto (hanya model eligible Free)'],['free','Free'],['paid','Paid']].forEach(([value,label])=>tierSelect.add(new Option(label,value)));
    tierSelect.value=profile.account_tier||'auto';
