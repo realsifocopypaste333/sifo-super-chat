@@ -226,25 +226,86 @@ def _valid_custom_base_url(value):
     return value.strip().rstrip("/")
 
 
+def _provider_models_http_error(response, provider_label, api_key=""):
+    """Classify read-only model-catalogue failures without leaking credentials."""
+    status = response.status_code
+    detail = ""
+    try:
+        payload = response.json()
+        error = payload.get("error") if isinstance(payload, dict) else None
+        if isinstance(error, dict):
+            message = error.get("message") or error.get("detail")
+        elif isinstance(error, str):
+            message = error
+        else:
+            message = payload.get("message") or payload.get("detail") if isinstance(payload, dict) else ""
+        if isinstance(message, str) and message.strip():
+            message = message.strip()[:500]
+            if api_key:
+                message = message.replace(api_key, "[redacted]")
+            detail = " Detail provider: " + message
+    except (ValueError, TypeError, AttributeError):
+        pass
+    if status == 401:
+        raise ValueError(
+            f"{provider_label} menolak API key (HTTP 401). Key mungkin salah, dicabut, kedaluwarsa, atau memakai format autentikasi yang tidak sesuai."
+            + detail
+        )
+    if status == 402:
+        raise RuntimeError(
+            f"{provider_label} menolak akses katalog (HTTP 402). Periksa saldo, kredit, atau billing akun."
+            + detail
+        )
+    if status == 403:
+        raise AccountTierMismatch(
+            f"{provider_label} menolak akses (HTTP 403). Periksa izin key, organisasi/project, IP allowlist, dan kebijakan model; ini tidak otomatis berarti key salah."
+            + detail
+        )
+    if status == 429:
+        retry = getattr(response, "headers", {}).get("Retry-After")
+        retry_note = f" Retry-After: {retry}." if isinstance(retry, (str, int, float)) else ""
+        raise ModelAccessUncertain(
+            f"{provider_label} terkena rate limit (HTTP 429). Tunggu lalu coba lagi."
+            + retry_note + detail
+        )
+    if status >= 500:
+        raise ModelAccessUncertain(
+            f"{provider_label} sedang mengalami gangguan server (HTTP {status}); coba lagi nanti."
+            + detail
+        )
+    raise RuntimeError(
+        f"{provider_label} gagal membaca katalog model (HTTP {status}). Periksa endpoint dan konfigurasi provider."
+        + detail
+    )
+
+
 def discover_custom_provider_model_records(base_url, api_key=""):
     """Fetch provider model records through the registered native or compatible API."""
     base_url = _valid_custom_base_url(base_url)
     if not isinstance(api_key, str) or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
         raise ValueError("API key tidak valid.")
-    if _custom_provider_identity(base_url)[0] == "anthropic":
+    provider_id, provider_label = _custom_provider_identity(base_url)
+    if provider_id == "anthropic":
         return _anthropic_model_catalog(base_url, api_key)
-    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"} if api_key else {"Accept": "application/json"}
     try:
-        response = requests.get(f"{base_url}/models", headers=headers, timeout=(5, 15))
+        response = requests.get(f"{base_url}/models", headers=headers, timeout=(5, 20))
         if response.status_code >= 400:
-            raise RuntimeError(
-                f"Endpoint /models menolak permintaan (HTTP {response.status_code}). "
-                "Pastikan Base URL dan API key benar."
-            )
+            _provider_models_http_error(response, provider_label, api_key)
         payload = response.json()
-        entries = payload.get("data") if isinstance(payload, dict) else None
+        # OpenAI-compatible APIs use {data:[...]}; Mistral's documented model
+        # listing can also serialize a top-level array. Accept both documented
+        # list envelopes while keeping strict validation of each model record.
+        if isinstance(payload, list):
+            entries = payload
+        elif isinstance(payload, dict):
+            entries = payload.get("data")
+            if not isinstance(entries, list):
+                entries = payload.get("models")
+        else:
+            entries = None
         if not isinstance(entries, list):
-            raise RuntimeError("Respons /models bukan format OpenAI-compatible (data harus berupa array).")
+            raise RuntimeError("Respons /models tidak memuat daftar model (data/models harus berupa array).")
         records, seen = [], set()
         for item in entries:
             if not isinstance(item, dict) or not isinstance(item.get("id"), str):
@@ -252,17 +313,26 @@ def discover_custom_provider_model_records(base_url, api_key=""):
             model_id = item["id"].strip()
             if not model_id or len(model_id) > 200 or model_id in seen:
                 continue
+            capabilities = item.get("capabilities")
+            if isinstance(capabilities, dict) and capabilities.get("completion_chat") is False:
+                continue
+            if str(item.get("type") or "").lower() in {"embedding", "rerank", "moderation", "image", "audio"}:
+                continue
             seen.add(model_id)
             records.append(item)
         if not records:
-            raise RuntimeError("Endpoint terhubung, tetapi tidak mengembalikan model yang dapat dipilih.")
+            raise RuntimeError(
+                f"{provider_label} terhubung, tetapi katalog tidak mengembalikan model chat yang dapat dipilih."
+            )
         return records[:1000]
     except requests.RequestException as exc:
-        raise RuntimeError(
-            f"Tidak dapat menghubungi endpoint: {exc.__class__.__name__}. Periksa Base URL dan jaringan."
+        raise ModelAccessUncertain(
+            f"Tidak dapat menghubungi {provider_label} Models API: {exc.__class__.__name__}. Periksa Base URL dan jaringan."
         ) from exc
     except (ValueError, TypeError) as exc:
-        raise RuntimeError("Respons endpoint tidak valid atau bukan JSON model OpenAI-compatible.") from exc
+        if isinstance(exc, RuntimeError):
+            raise
+        raise RuntimeError("Respons endpoint tidak valid atau bukan JSON katalog model.") from exc
 
 
 def discover_custom_provider_models(base_url, api_key=""):
