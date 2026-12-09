@@ -87,6 +87,37 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual(label, "Baidu Qianfan")
         self.assertEqual(base_url, "https://qianfan.baidubce.com/v2")
 
+    def test_anthropic_api_key_is_detected_automatically(self):
+        provider, label, base_url = providers.detect_custom_provider("sk-ant-api03-test-key")
+        self.assertEqual(provider, "anthropic")
+        self.assertEqual(label, "Anthropic Claude")
+        self.assertEqual(base_url, "https://api.anthropic.com/v1")
+
+    def test_anthropic_model_catalog_uses_native_read_only_authentication(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "data": [
+                {"id": "claude-sonnet-test", "display_name": "Claude Sonnet Test"},
+                {"id": "claude-opus-test", "display_name": "Claude Opus Test"},
+            ]
+        }
+        with patch.object(providers.requests, "get", return_value=response) as get:
+            catalog = providers._anthropic_model_catalog(
+                "https://api.anthropic.com/v1", "sk-ant-test-key"
+            )
+        get.assert_called_once_with(
+            "https://api.anthropic.com/v1/models",
+            headers={
+                "x-api-key": "sk-ant-test-key",
+                "anthropic-version": "2023-06-01",
+                "Accept": "application/json",
+            },
+            params={"limit": 100},
+            timeout=(5, 20),
+        )
+        self.assertEqual([item["id"] for item in catalog], ["claude-sonnet-test", "claude-opus-test"])
+        self.assertTrue(all(item["tier_class"] == "paid" for item in catalog))
+
     def test_auto_detection_and_profile_identity_share_the_same_registry(self):
         for provider_id, (label, host, path) in providers._CUSTOM_PROVIDER_ENDPOINTS.items():
             with self.subTest(provider=provider_id):
