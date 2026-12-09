@@ -919,8 +919,8 @@ body{position:relative}
    <div class="field"><label for="custom-provider-model-search">Cari model</label><input id="custom-provider-model-search" type="search" placeholder="Cari nama atau Model ID…"></div>
    <div class="field"><label for="custom-provider-auto-model-choice">Pilihan model</label><select class="select" id="custom-provider-auto-model-choice" size="9" style="width:100%;max-width:none"><option value="__auto__">Auto · model rekomendasi SIFO</option></select></div>
    <div id="custom-provider-model-detail" class="muted" style="font-size:12px;line-height:1.6" aria-live="polite"></div>
-   <div class="actions" style="flex-wrap:wrap"><button class="btn primary" id="custom-provider-model-activate" type="button">Verifikasi & gunakan model terpilih</button></div>
-   <div id="custom-provider-model-status" class="status" role="status" aria-live="polite">Auto sudah aktif. Kamu bisa memilih model lain dari daftar dan memverifikasinya satu per satu.</div>
+   <div class="actions" style="flex-wrap:wrap"><button class="btn primary" id="custom-provider-model-activate" type="button">Uji akses (maks. 1 token) & aktifkan</button></div>
+   <div id="custom-provider-model-status" class="status" role="status" aria-live="polite">Pilih model untuk uji akses nyata. Pengujian mengirim maksimal 1 output token dan mungkin dikenai biaya provider.</div>
   </section>
  </section>
 
@@ -1833,18 +1833,24 @@ $('custom-provider-model-activate')?.addEventListener('click',async()=>{
  const profileId=select?.dataset.profileId,chosen=select?.value;
  const model=chosen==='__auto__'?select?.dataset.autoModel:chosen;
  if(!profileId||!model){$('custom-provider-model-status').textContent='Pilih profil dan model terlebih dahulu.';return}
+ if(chosen==='__auto__'){
+  $('custom-provider-model-status').textContent='Auto sudah aktif menggunakan '+model+'. Pilih model tertentu untuk menguji akses satu per satu.';
+  return;
+ }
+ if(!window.confirm('Uji akses nyata untuk '+model+'? SIFO mengirim permintaan chat dengan maksimal 1 output token. Provider masih dapat mengenakan biaya prompt/minimum.'))return;
  button.disabled=true;
- $('custom-provider-model-status').textContent='Memeriksa ulang katalog, akses provider, dan kesesuaian tier untuk model '+model+'…';
+ $('custom-provider-model-status').textContent='Mengirim probe maksimal 1 token untuk menguji akses nyata ke '+model+'…';
  try{
+  const probe=await json('/api/provider/profiles/',{action:'probe_model',profile_id:profileId,model});
   const result=await json('/api/provider/profiles/',{action:'activate',profile_id:profileId,model});
   await loadModels();await loadCustomProfiles();
   const choice='custom_profile_'+profileId+'::'+model;
   const toolbar=$('model-select');
   if(toolbar&&[...toolbar.options].some(option=>option.value===choice))toolbar.value=choice;
   const settings=$('custom-ai-model-select');if(settings)settings.value=choice;
-  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+model+' berhasil diverifikasi dan diaktifkan. Model ini sekarang tersedia di pemilih AI utama.';
+  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+model+' berhasil menjalankan probe (HTTP '+probe.http_status+', maks. 1 output token) dan sudah diaktifkan. Model tersedia di pemilih AI utama.';
   select.dataset.autoModel=model;
- }catch(error){$('custom-provider-model-status').textContent='Model belum dapat diaktifkan: '+error.message}
+ }catch(error){$('custom-provider-model-status').textContent='Model belum lolos uji akses atau aktivasi: '+error.message}
  finally{button.disabled=false}
 });
 $('custom-provider-auto-connect').onclick=async()=>{
