@@ -2019,6 +2019,47 @@ def tambah_custom_profile(
     )
 
 
+
+def edit_custom_profile(profile_id, label=None, base_url=None, api_key=None, model=None, account_tier=None):
+    """Replace a saved profile's configuration while preserving its stable profile ID."""
+    data = _read_custom_profiles()
+    old = next((
+        item for item in data.get("profiles", [])
+        if isinstance(item, dict) and item.get("id") == str(profile_id)
+    ), None)
+    if old is None:
+        raise ValueError("Profil Custom AI tidak ditemukan.")
+    new_label = str(label if label is not None else old.get("label", "")).strip()
+    new_url = str(base_url if base_url is not None else old.get("base_url", "")).strip()
+    new_key = str(api_key or "").strip() or old.get("api_key", "")
+    new_model = str(model if model is not None else old.get("model", "")).strip()
+    new_tier = str(account_tier if account_tier is not None else old.get("account_tier", "auto")).strip().lower()
+    if not new_key:
+        raise ValueError("API key profil tidak tersedia; masukkan API key pengganti.")
+    # Validate and verify the replacement before touching the existing profile.
+    replacement = tambah_custom_profile(
+        new_label, new_url, new_key, new_model,
+        account_tier=new_tier,
+    )
+    fresh = _read_custom_profiles()
+    created_id = replacement.get("id")
+    created = next((
+        item for item in fresh.get("profiles", [])
+        if isinstance(item, dict) and item.get("id") == created_id
+    ), None)
+    if created is None:
+        raise RuntimeError("Profil hasil edit tidak ditemukan setelah verifikasi.")
+    created["id"] = str(profile_id)
+    fresh["profiles"] = [
+        item for item in fresh.get("profiles", [])
+        if not isinstance(item, dict) or item.get("id") not in {str(profile_id), created_id}
+    ]
+    fresh["profiles"].append(created)
+    if fresh.get("active_id") == created_id or data.get("active_id") == str(profile_id):
+        fresh["active_id"] = str(profile_id)
+    _write_custom_profiles(fresh)
+    return _safe_profile_summary(created)
+
 def _profile_verification_is_recent(profile, model, max_age_seconds=300):
     """Whether this exact model/key/tier combination was successfully checked recently."""
     if not isinstance(profile, dict) or profile.get("verification_status") != "valid":
