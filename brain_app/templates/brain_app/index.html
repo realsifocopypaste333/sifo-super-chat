@@ -1099,7 +1099,7 @@ function applyPrefs(p){
  const hidden=new Set(Array.isArray(p.hiddenElements)?p.hiddenElements:[]);
  document.querySelectorAll('[data-ui-custom-key]').forEach(el=>el.classList.toggle('ui-hidden',hidden.has(el.dataset.uiCustomKey)));
 }
-$('history-toggle').addEventListener('click',()=>{prefs.chatHistoryHidden=!(prefs.chatHistoryHidden===true);persistPrefs();applyPrefs(prefs)});
+$('history-toggle').addEventListener('click',()=>{prefs.chatHistoryHidden=!(prefs.chatHistoryHidden===true);persistPrefs();applyPrefs(prefs);if(!prefs.chatHistoryHidden)refreshChatHistory()});
 $('history-panel-close').addEventListener('click',()=>{prefs.chatHistoryHidden=true;persistPrefs();applyPrefs(prefs)});
 function setCustomizerPosition(mode,save=true){
  mode=['right','left','floating'].includes(mode)?mode:'right';
