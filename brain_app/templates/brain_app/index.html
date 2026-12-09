@@ -890,11 +890,13 @@ body{position:relative}
 <div class="card" style="margin-top:14px" id="custom-provider-card">
  <h3 class="section-title">Hubungkan Custom AI otomatis</h3>
  <p class="muted">Hubungkan cepat dengan API key provider yang dikenali. Jika memakai model atau endpoint sendiri, isi kolom Model ID dan Base URL pada bagian Masukkan model custom sendiri di bawah.</p>
- <div class="field"><label for="custom-provider-auto-key">API key</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" placeholder="Tempel API key provider di sini"></div>
- <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty AI Gateway · app.requesty.ai</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option></select></div>
+ <div class="field"><label for="custom-provider-auto-key">API key / Access token</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel API key atau access token provider di sini"><small class="muted">Analisis format key dilakukan lokal di browser. Key hanya dikirim ke server SIFO saat kamu menekan Hubungkan & verifikasi.</small></div>
+  <div class="field"><label for="custom-provider-provider-search">Cari provider</label><input id="custom-provider-provider-search" type="search" placeholder="Cari OpenAI, Gemini, Groq, Qwen, Kimi, ModelScope…"><small class="muted">Cari nama provider lalu pilih di daftar. Gunakan Deteksi otomatis hanya untuk format key yang memiliki prefix unik.</small></div>
+ <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty AI Gateway · app.requesty.ai</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot AI / Kimi</option><option value="zhipu">Zhipu AI / GLM</option><option value="dashscope">Alibaba Cloud Model Studio / Qwen</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope Inference</option><option value="baidu_qianfan">Baidu Qianfan</option><option value="volcengine">Volcengine Ark</option></select></div>
  <div class="field"><label for="custom-provider-auto-tier">Account tier / tingkat billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · Gemini/Groq hanya model eligible Free Plan</option><option value="free">Free · project benar-benar pada Free Tier</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
  <div class="muted">OpenRouter memeriksa is_free_tier pada endpoint resmi /key. Requesty memakai katalog yang disetujui per API key dan harga per model. Google AI Studio mengenali key AQ. terbaru maupun AIza lama; Auto hanya mengaktifkan model dengan harga Free Tier resmi dan tidak mengirim generateContent untuk tes key. Namun API key Google tidak mengungkap billing project: pastikan status Free di AI Studio. Groq mengenali key gsk_ dan memverifikasi akses melalui GET /models. Auto hanya mengaktifkan model dalam daftar resmi Free Plan Limits; API key tidak mengungkap billing organisasi, jadi periksa plan organisasi di Groq Console.</div>
- <div class="actions"><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan & aktifkan otomatis</button></div>
+ <div class="actions"><button class="btn" id="custom-provider-key-analyze" type="button">⌕ Analisis format key</button><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan, verifikasi & temukan model</button></div>
+  <div class="status" id="custom-provider-key-analysis" role="status" aria-live="polite">Belum ada analisis key. Prefix ambigu tidak akan ditebak.</div>
  <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
  <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
  <div class="divider" style="margin:18px 0"></div>
@@ -912,7 +914,7 @@ body{position:relative}
   <option value="fireworks">Fireworks AI</option>
   <option value="cerebras">Cerebras Inference</option>
   <option value="xai">xAI API · Grok</option>
-  <option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option>
+  <option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot AI / Kimi</option><option value="zhipu">Zhipu AI / GLM</option><option value="dashscope">Alibaba Cloud Model Studio / Qwen</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope Inference</option><option value="baidu_qianfan">Baidu Qianfan</option><option value="volcengine">Volcengine Ark</option>
   <option value="local">LM Studio / vLLM / llama.cpp / LocalAI</option>
   <option value="custom">Endpoint lain / Other OpenAI-compatible endpoint</option>
  </select><small class="muted">Preset hanya mengisi alamat dan contoh. Kamu tetap bisa mengubah semua kolom secara manual.</small></div>
@@ -1632,6 +1634,13 @@ const OLLAMA_PRESETS={
  fireworks:{label:'Fireworks AI',url:'https://api.fireworks.ai/inference/v1',model:'accounts/fireworks/models/llama-v3p3-70b-instruct',models:['accounts/fireworks/models/llama-v3p3-70b-instruct']},
  cerebras:{label:'Cerebras',url:'https://api.cerebras.ai/v1',model:'llama3.3-70b',models:['llama3.3-70b','qwen-3-32b']},
  xai:{label:'xAI',url:'https://api.x.ai/v1',model:'grok-3-mini',models:['grok-3-mini','grok-3']},
+ moonshot:{label:'Moonshot AI / Kimi',url:'https://api.moonshot.ai/v1',model:'kimi-k2.5',models:['kimi-k2.5','kimi-k2-thinking','kimi-k2-instruct']},
+ zhipu:{label:'Zhipu AI / GLM',url:'https://open.bigmodel.cn/api/paas/v4',model:'glm-4.7',models:['glm-4.7','glm-4.6','glm-4.5-air']},
+ dashscope:{label:'Alibaba Cloud Model Studio / Qwen',url:'https://dashscope-intl.aliyuncs.com/compatible-mode/v1',model:'qwen-plus',models:['qwen-plus','qwen-turbo','qwen-max']},
+ minimax:{label:'MiniMax',url:'https://api.minimax.io/v1',model:'MiniMax-M2.5',models:['MiniMax-M2.5','MiniMax-M2.1']},
+ modelscope:{label:'ModelScope Inference',url:'https://api-inference.modelscope.cn/v1',model:'Qwen/Qwen3-Next-80B-A3B-Instruct',models:[]},
+ baidu_qianfan:{label:'Baidu Qianfan',url:'https://qianfan.baidubce.com/v2',model:'ernie-speed-128k',models:['ernie-speed-128k']},
+ volcengine:{label:'Volcengine Ark',url:'https://ark.cn-beijing.volces.com/api/v3',model:'doubao-seed-1-6-flash',models:['doubao-seed-1-6-flash']},
  local:{label:'Local OpenAI-compatible server',url:'http://127.0.0.1:1234/v1',model:'local-model',models:['local-model']}
 };
 function applyProviderPreset(){
@@ -1643,6 +1652,40 @@ function applyProviderPreset(){
  $('custom-provider-status').textContent=key==='custom'?'Masukkan Base URL, Model ID, dan API key provider Anda. / Enter your endpoint, model ID, and API key.':'Preset terisi. Periksa Model ID dan tempel API key dari dashboard provider. / Preset filled. Verify the model ID and paste your provider API key.';
 }
 $('custom-provider-preset')?.addEventListener('change',applyProviderPreset);
+(function initCustomProviderDiscovery(){
+ const search=$('custom-provider-provider-search'),select=$('custom-provider-auto-hint');
+ if(search&&select){
+  search.addEventListener('input',()=>{
+   const query=search.value.trim().toLocaleLowerCase();
+   [...select.options].forEach((option,index)=>{
+    if(index===0){option.hidden=false;return}
+    option.hidden=Boolean(query)&&!option.textContent.toLocaleLowerCase().includes(query);
+   });
+   if(select.selectedOptions[0]?.hidden)select.value='';
+  });
+ }
+ const analyze=$('custom-provider-key-analyze');
+ if(analyze)analyze.addEventListener('click',()=>{
+  const key=$('custom-provider-auto-key')?.value.trim()||'';
+  const output=$('custom-provider-key-analysis');
+  if(!key){output.textContent='Tempel API key terlebih dahulu.';return}
+  let provider='',note='';
+  if(key.startsWith('sk-or-v1-'))provider='OpenRouter';
+  else if(key.startsWith('rqsty-'))provider='Requesty';
+  else if(key.startsWith('gsk_'))provider='Groq';
+  else if(key.startsWith('AQ.')||key.startsWith('AIza'))provider='Google AI Studio / Gemini';
+  else if(key.startsWith('xai-')||key.startsWith('xai_'))provider='xAI';
+  else if(key.startsWith('csk-')||key.startsWith('csk_'))provider='Cerebras';
+  else if(key.startsWith('fw_'))provider='Fireworks AI';
+  else if(key.startsWith('pplx-'))provider='Perplexity';
+  else if(key.startsWith('ms-'))provider='ModelScope Inference';
+  else if(key.startsWith('sk-proj-')||key.startsWith('sk-svcacct-'))provider='OpenAI';
+  else if(key.startsWith('nvapi-')){provider='NVIDIA NIM / Novita';note='Prefix dipakai lebih dari satu layanan. Pilih provider manual atau biarkan server memeriksa keduanya dengan GET /models.'}
+  else if(key.startsWith('sk-')){provider='Belum pasti · format sk- dipakai banyak provider';note='Pilih asal key secara manual. Jangan menebak OpenAI, Requesty, DeepSeek, atau provider lain.'}
+  else{provider='Prefix tidak dikenali';note='Pilih provider asal key secara manual. Key tanpa prefix unik tidak bisa diidentifikasi hanya dari bentuknya.'}
+  output.textContent='Hasil analisis lokal: '+provider+'. '+note+' Analisis ini belum membuktikan key valid; verifikasi server diperlukan.';
+ });
+})();
 async function loadCustomProvider(){
  try{const d=await(await api('/api/konfig/')).json();const x=d.custom||{};$('custom-provider-label').value=x.label||'';$('custom-provider-model').value=x.model||'';$('custom-provider-url').value=x.base_url||'';$('custom-provider-key').value='';$('custom-provider-current').textContent=x.model?'Tersimpan: '+x.label+' · '+x.model+' · '+(x.key_ada?'API key tersimpan':'tanpa API key'):'Belum ada Custom API tersimpan.'}
  catch(e){$('custom-provider-status').textContent='Gagal memuat: '+e.message}
