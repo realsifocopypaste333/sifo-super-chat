@@ -879,9 +879,9 @@ body{position:relative}
   <div class="manager-add-panel">
    <div class="field"><label for="universal-ai-key">Tempel API key</label><input id="universal-ai-key" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Tempel API key di sini"></div>
    <div class="field"><label for="universal-ai-scope">Pilihan AI / cakupan deteksi</label><select class="select" id="universal-ai-scope" style="width:100%;max-width:none">
-    <option value="auto">Otomatis · kenali provider dari API key</option><option value="all">Semua AI · cakupan seluruh provider yang didukung</option>
+    <option value="">Semua AI · deteksi otomatis berdasarkan API key</option>
     <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA</option><option value="novita">Novita</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius</option><option value="lambda">Lambda</option><option value="venice">Venice</option><option value="friendli">Friendli</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot</option><option value="zhipu">Zhipu</option><option value="dashscope">DashScope</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope</option><option value="baidu_qianfan">Baidu Qianfan</option><option value="volcengine">Volcengine</option><option value="huggingface">Hugging Face</option>
-   </select><small class="muted">Otomatis mengenali provider dari format key. Semua AI mencakup seluruh provider yang tersedia di daftar ini dan memakai pemeriksaan otomatis berbasis key; pilih provider tertentu untuk memaksa endpoint.</small></div>
+   </select><small class="muted">Semua AI memakai deteksi otomatis yang mengenali format key dan menguji endpoint kandidat yang relevan. Pilih provider tertentu bila ingin memaksa endpoint.</small></div>
    <div class="actions"><button class="btn primary" id="universal-ai-detect" type="button">Deteksi AI</button></div>
    <div class="status" id="universal-ai-status" role="status" aria-live="polite">Belum ada pemeriksaan. API key tidak dikirim sebelum tombol Deteksi AI ditekan.</div>
   </div>
@@ -1983,7 +1983,7 @@ $('universal-ai-model-search')?.addEventListener('input',()=>{
  $('universal-ai-model-results')?.querySelectorAll('.list-item').forEach(row=>{row.hidden=!row.textContent.toLocaleLowerCase().includes(q)});
 });
 $('universal-ai-detect')?.addEventListener('click',async()=>{
- const key=(universalAiKey?.value||'').trim(),selectedScope=$('universal-ai-scope')?.value||'auto';\n const scope=['auto','all'].includes(selectedScope)?'':selectedScope;
+ const key=(universalAiKey?.value||'').trim(),scope=$('universal-ai-scope')?.value||'';
  if(!key){$('universal-ai-status').textContent='Tempel API key terlebih dahulu.';universalAiKey?.focus();return}
  const button=$('universal-ai-detect');button.disabled=true;$('universal-ai-status').textContent='Menguji provider, memeriksa autentikasi, mengambil katalog, dan menyimpan profil…';
  universalAiResults.hidden=true;
