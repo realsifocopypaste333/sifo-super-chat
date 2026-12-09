@@ -1033,6 +1033,7 @@ body{position:relative}
 <script>
 (()=>{'use strict';
 const IS_STAFF={{ is_staff|yesno:"true,false" }};
+const CAN_MANAGE_PROVIDER_KEYS={{ can_manage_provider_keys|yesno:"true,false" }};
 const uiLanguage=()=>{
  try{
   const saved=JSON.parse(localStorage.getItem('sifo-neural-prefs')||'{}');
@@ -2206,7 +2207,7 @@ async function loadCustomProfiles(){
 }
 $('custom-ai-profiles-refresh')?.addEventListener('click',loadCustomProfiles);
 $('custom-ai-profiles-verify-all')?.addEventListener('click',async()=>{
- const button=$('custom-ai-profiles-verify-all');if(!button||!IS_STAFF)return;
+ const button=$('custom-ai-profiles-verify-all');if(!button||!CAN_MANAGE_PROVIDER_KEYS)return;
  const english=uiLanguage()==='en';
  button.disabled=true;$('custom-ai-profiles-status').textContent=english?'Checking every saved API key against its own profile Base URL…':'Memeriksa setiap API key tersimpan pada Base URL profilnya…';
  try{
@@ -2220,7 +2221,7 @@ $('custom-ai-profiles-verify-all')?.addEventListener('click',async()=>{
 });
 $('manager-profile-add')?.addEventListener('click',async()=>{
  const button=$('manager-profile-add'),label=$('manager-profile-label').value.trim(),baseUrl=$('manager-profile-url').value.trim(),model=$('manager-profile-model').value.trim(),apiKey=$('manager-profile-key').value;
- if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Akses administrator diperlukan untuk menyimpan kredensial.';return}
+ if(!CAN_MANAGE_PROVIDER_KEYS){$('custom-ai-profiles-status').textContent='Akses administrator atau sesi lokal SIFO diperlukan untuk menyimpan kredensial.';return}
  if(!label||!baseUrl||!model||!apiKey){$('custom-ai-profiles-status').textContent='Lengkapi nama profil, Base URL, Model ID, dan API key.';return}
  const managerTier=$('manager-profile-tier').value,lowerUrl=baseUrl.toLowerCase();
  if(managerTier==='paid'&&!window.confirm(uiLanguage()==='en'
@@ -2242,7 +2243,7 @@ $('manager-profile-add')?.addEventListener('click',async()=>{
  finally{button.disabled=false}
 });
 $('custom-provider-profile-add')?.addEventListener('click',async()=>{
- if(!IS_STAFF){$('custom-ai-profiles-status').textContent='Hanya administrator yang dapat menyimpan API key.';return}
+ if(!CAN_MANAGE_PROVIDER_KEYS){$('custom-ai-profiles-status').textContent='Pengelolaan API key memerlukan administrator atau sesi lokal SIFO.';return}
  const selectedTier=$('custom-provider-auto-tier').value;
  if(selectedTier==='paid'&&!window.confirm(uiLanguage()==='en'
   ?'Confirm paid billing is active. The selected model and the one-token validation request may incur charges.'
@@ -2273,7 +2274,7 @@ $('custom-ai-edit-save')?.addEventListener('click',async()=>{
 });
 $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
  const button=event.target.closest('button[data-profile-action]');if(!button)return;
- if(!IS_STAFF)return;
+ if(!CAN_MANAGE_PROVIDER_KEYS)return;
  const action=button.dataset.profileAction,profileId=button.dataset.profileId,english=uiLanguage()==='en';
  if(action==='edit'){
   const row=button.closest('.custom-ai-profile-row');
@@ -3478,7 +3479,7 @@ $('shutdown-all-services').onclick=async()=>{
  try{const d=await json('/api/shutdown/',{});$('shutdown-status').textContent=d.detail||'Perintah shutdown dikirim.';b.textContent='⏳ Shutdown berjalan';}
  catch(e){$('shutdown-status').textContent='Shutdown gagal: '+e.message;b.disabled=false}
 };
-refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;document.querySelector('[data-page="custom-models"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadCustomProfiles();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
+refreshChatHistory();if(!IS_STAFF){$('system-service-card').hidden=true;$('voice-admin-tools').hidden=true;$('custom-provider-card').hidden=true;$('terminal-run').disabled=true;$('terminal-command').disabled=true;$('skills-examples').disabled=true;$('skill-run').disabled=true;$('model-pull-button').disabled=true;document.querySelector('[data-page="terminal"]').hidden=true;if(!CAN_MANAGE_PROVIDER_KEYS)document.querySelector('[data-page="custom-models"]').hidden=true;}loadVoiceStatus();loadModels();loadCustomProvider();loadCustomProfiles();loadOverview();updateTokenMeter();$('audio-pause').disabled=true;setInterval(()=>{if($('page-models').classList.contains('active'))loadModelsCenter()},3000);
 })();
 
 </script>
