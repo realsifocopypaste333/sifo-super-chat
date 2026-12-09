@@ -792,6 +792,28 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         with self.assertRaisesRegex(ValueError, "Key sk- belum terverifikasi"):
             provider_engine.detect_custom_provider("sk-generic-test")
 
+    def test_all_documented_unique_provider_key_prefixes_are_detected(self):
+        cases = (
+            ("sk-or-v1-test", "openrouter", "https://openrouter.ai/api/v1"),
+            ("rqsty-test", "requesty", "https://router.requesty.ai/v1"),
+            ("gsk_test", "groq", "https://api.groq.com/openai/v1"),
+            ("AQ.test", "google", "https://generativelanguage.googleapis.com/v1beta/openai"),
+            ("AIza-test", "google", "https://generativelanguage.googleapis.com/v1beta/openai"),
+            ("xai-test", "xai", "https://api.x.ai/v1"),
+            ("xai_test", "xai", "https://api.x.ai/v1"),
+            ("csk-test", "cerebras", "https://api.cerebras.ai/v1"),
+            ("csk_test", "cerebras", "https://api.cerebras.ai/v1"),
+            ("fw_test", "fireworks", "https://api.fireworks.ai/inference/v1"),
+            ("pplx-test", "perplexity", "https://api.perplexity.ai"),
+            ("sk-proj-test", "openai", "https://api.openai.com/v1"),
+            ("sk-svcacct-test", "openai", "https://api.openai.com/v1"),
+        )
+        for key, expected_provider, expected_url in cases:
+            with self.subTest(key_prefix=key.split("test")[0]):
+                provider, _label, base_url = provider_engine.detect_custom_provider(key)
+                self.assertEqual(provider, expected_provider)
+                self.assertEqual(base_url, expected_url)
+
     @patch("brain_app.providers.requests.get")
     def test_legacy_openai_sk_key_is_detected_only_after_openai_authenticates(self, mock_get):
         response = Mock()
