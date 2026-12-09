@@ -1648,6 +1648,7 @@ def _persist_verified_custom_profile(
     account_tier="auto", resolved_tier="free", tier_detection="safe_default",
     full_model_catalog=None, allowed_model_catalog=None,
     verification_status="valid", verification_message=None,
+    _allow_profile_overflow=False,
 ):
     """Persist only after provider, URL, key, model and billing-tier checks pass."""
     label = label.strip() if isinstance(label, str) else ""
@@ -1684,7 +1685,7 @@ def _persist_verified_custom_profile(
         and item.get("api_key") == api_key
     ), None)
     if profile is None:
-        if len(profiles) >= 100:
+        if len(profiles) >= 100 and not _allow_profile_overflow:
             raise ValueError("Maksimal 100 profil API key.")
         profile = {"id": uuid.uuid4().hex[:16]}
         profiles.append(profile)
@@ -2007,7 +2008,8 @@ def set_custom_profile_tier(profile_id, account_tier):
 
 
 def tambah_custom_profile(
-    label, base_url, api_key, model, models=None, provider_id=None, account_tier="auto"
+    label, base_url, api_key, model, models=None, provider_id=None,
+    account_tier="auto", _allow_profile_overflow=False,
 ):
     """Verify the exact endpoint/key pair and model eligibility before saving."""
     label = label.strip() if isinstance(label, str) else ""
@@ -2041,6 +2043,7 @@ def tambah_custom_profile(
                 f"{provider_id.title()} billing tier cannot be detected from this API key. "
                 "Select Free or Paid explicitly before models are enabled."
             ),
+            _allow_profile_overflow=_allow_profile_overflow,
         )
     allowed_ids = {item["id"] for item in allowed_catalog}
     if model not in allowed_ids:
@@ -2058,6 +2061,7 @@ def tambah_custom_profile(
         provider_id=provider_id, account_tier=account_tier,
         resolved_tier=resolved_tier, tier_detection=detection,
         full_model_catalog=full_catalog, allowed_model_catalog=annotated,
+        _allow_profile_overflow=_allow_profile_overflow,
     )
 
 
@@ -2100,7 +2104,7 @@ def edit_custom_profile(profile_id, label=None, base_url=None, api_key=None, mod
     # Validate and verify the replacement before touching the existing profile.
     replacement = tambah_custom_profile(
         new_label, new_url, new_key, new_model,
-        account_tier=new_tier,
+        account_tier=new_tier, _allow_profile_overflow=True,
     )
     fresh = _read_custom_profiles()
     created_id = replacement.get("id")
