@@ -490,6 +490,14 @@ cmd_stop_all() {
   local helper="/usr/local/sbin/sifo-system-stop"
   local result=0 systemd_stopped=0
 
+  # When invoked directly as root, there is no trustworthy desktop-account
+  # identity unless sudo supplied SUDO_USER. Never report user-scope success
+  # when the target account cannot be determined.
+  if [[ "$(id -u)" -eq 0 && -z "${SUDO_USER:-}" ]]; then
+    gal "$(m id "SUDO_USER tidak tersedia; layanan user-systemd desktop tidak dapat diidentifikasi. Shutdown sistem tetap diproses, tetapi status total tidak dapat dinyatakan lengkap." && m en "SUDO_USER is unavailable; the desktop user's systemd services cannot be identified. System services will still be stopped, but total shutdown cannot be reported as complete.")"
+    result=1
+  fi
+
   # The root helper is intentionally installed as a root-owned copy. Use it
   # only when it matches this checkout; after a Git pull, an older installed
   # helper must not silently bypass the newer, safer stop logic. The direct
