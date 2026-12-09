@@ -27,6 +27,8 @@ CODING_DB = ROOT / "coding.sqlite3"
 WORKING_DB = ROOT / "working.sqlite3"
 CODING_GIT = Path(settings.BASE_DIR) / "vaults" / "coding-notes"
 MAIN_GIT = Path(settings.BASE_DIR) / "vaults" / "main-orchestration"
+CODING_DB_GIT = Path(settings.BASE_DIR) / "vaults" / "coding-orchestration"
+WORKING_GIT = Path(settings.BASE_DIR) / "vaults" / "working-coding"
 BUSY_TIMEOUT_MS = 15_000
 MAX_NOTE_CHARS = 100_000
 MAX_PATH_CHARS = 4_096
@@ -658,6 +660,56 @@ def snapshot_primary() -> dict:
     changed = commit_repo(MAIN_GIT, "Snapshot primary orchestration ledger")
     return {"git_repository": str(MAIN_GIT), "snapshot": metadata,
             "git_commit_created": changed}
+
+
+def _store_revision_token() -> str:
+    """Compact change token for deciding when the three Git snapshots are stale."""
+    initialize()
+    with _database(MAIN_DB) as db:
+        main = db.execute(
+            "SELECT COUNT(*),COALESCE(MAX(received_at),'') FROM events"
+        ).fetchone()
+    with _database(CODING_DB) as db:
+        coding = db.execute(
+            "SELECT (SELECT COUNT(*) FROM notes),"
+            "(SELECT COALESCE(MAX(updated_at),'') FROM notes),"
+            "(SELECT COUNT(*) FROM outbox WHERE delivered_at IS NULL)"
+        ).fetchone()
+    with _database(WORKING_DB) as db:
+        working = db.execute(
+            "SELECT (SELECT COUNT(*) FROM work_sessions),"
+            "(SELECT COALESCE(MAX(COALESCE(finished_at,started_at)),'') FROM work_sessions),"
+            "(SELECT COUNT(*) FROM file_changes),"
+            "(SELECT COALESCE(MAX(recorded_at),'') FROM file_changes),"
+            "(SELECT COUNT(*) FROM outbox WHERE delivered_at IS NULL)"
+        ).fetchone()
+    payload = json.dumps([tuple(main), tuple(coding), tuple(working)], ensure_ascii=False)
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
+def snapshot_all_stores() -> dict:
+    """Commit verified snapshots of all three runtime databases into separate Git vaults."""
+    from .orchestrator import create_sqlite_snapshot, write_manifest, ensure_repo, commit_repo
+    initialize()
+    sync_outboxes()
+    stores = (
+        ("main", MAIN_DB, MAIN_GIT),
+        ("coding", CODING_DB, CODING_DB_GIT),
+        ("working", WORKING_DB, WORKING_GIT),
+    )
+    results = {}
+    for name, database_path, git_repo in stores:
+        ensure_repo(git_repo)
+        with _database(database_path) as db:
+            metadata = create_sqlite_snapshot(db, git_repo / f"{name}.sqlite3")
+        write_manifest(git_repo, metadata)
+        committed = commit_repo(git_repo, f"Snapshot {name} orchestration database")
+        results[name] = {
+            "git_repository": str(git_repo),
+            "snapshot": metadata,
+            "git_commit_created": committed,
+        }
+    return {"stores": results, "revision": _store_revision_token()}
 
 
 def run_maintenance_once(max_sessions: int = 100) -> dict:
