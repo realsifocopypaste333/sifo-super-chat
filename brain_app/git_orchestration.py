@@ -565,7 +565,7 @@ def capture_workspace(session_id: str, max_files: int = 500) -> dict:
                 continue
             item = record_file_change(session_id, relative, operation, sync=False)
             captured.append({"path": relative, **item})
-        except (OrchestrationError, OSError) as exc:
+        except (OrchestrationError, OSError, ValueError) as exc:
             skipped.append({"path": relative, "reason": str(exc)})
     if len(entries) > int(max_files):
         skipped.append({"reason": "batas jumlah file tercapai",
