@@ -231,6 +231,8 @@ def discover_custom_provider_model_records(base_url, api_key=""):
     base_url = _valid_custom_base_url(base_url)
     if not isinstance(api_key, str) or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
         raise ValueError("API key tidak valid.")
+    if _custom_provider_identity(base_url)[0] == "anthropic":
+        return _anthropic_model_catalog(base_url, api_key)
     headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
     try:
         response = requests.get(f"{base_url}/models", headers=headers, timeout=(5, 15))
