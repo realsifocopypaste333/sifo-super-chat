@@ -16,6 +16,7 @@ class ThreeStoreOrchestratorTests(TestCase):
             patch.object(orchestration, "CODING_DB", base / "vaults" / "orchestration" / "coding.sqlite3"),
             patch.object(orchestration, "WORKING_DB", base / "vaults" / "orchestration" / "working.sqlite3"),
             patch.object(orchestration, "CODING_GIT", base / "vaults" / "coding-notes"),
+            patch.object(orchestration, "MAIN_GIT", base / "vaults" / "main-orchestration"),
         ]
         for item in self.patches:
             item.start()
@@ -117,3 +118,36 @@ class ThreeStoreOrchestratorTests(TestCase):
             after_sync = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
         self.assertGreater(after_sync, after_deferred)
         self.assertEqual(len(change["sha256"]), 64)
+
+
+    def test_coding_prompt_reuses_one_active_workspace_session(self):
+        first = orchestration.ensure_active_work(str(self.project), "Fix SQLite orchestration")
+        second = orchestration.ensure_active_work(str(self.project), "Continue SQLite orchestration")
+        self.assertFalse(first["reused"])
+        self.assertTrue(second["reused"])
+        self.assertEqual(first["session_id"], second["session_id"])
+
+    def test_automatic_capture_does_not_duplicate_unchanged_files(self):
+        import subprocess
+        subprocess.run(["git", "init", str(self.project)], check=True, capture_output=True)
+        session = orchestration.start_work(str(self.project), "Deduplicate automatic snapshots")
+        source = self.project / "stable.py"
+        source.write_text("stable = True\\n", encoding="utf-8")
+        first = orchestration.capture_workspace(session["session_id"])
+        second = orchestration.capture_workspace(session["session_id"])
+        self.assertEqual(first["captured"], 1)
+        self.assertEqual(second["captured"], 0)
+        with orchestration._database(orchestration.WORKING_DB) as db:
+            count = db.execute("SELECT COUNT(*) FROM file_changes").fetchone()[0]
+        self.assertEqual(count, 1)
+
+    def test_primary_snapshot_has_a_defined_dedicated_git_repository(self):
+        with patch("brain_app.orchestrator.create_sqlite_snapshot",
+                   return_value={"file": "main.sqlite3.7z", "sha256": "abc"}), \\
+             patch("brain_app.orchestrator.write_manifest") as write_manifest, \\
+             patch("brain_app.orchestrator.ensure_repo") as ensure_repo, \\
+             patch("brain_app.orchestrator.commit_repo", return_value=True):
+            result = orchestration.snapshot_primary()
+        self.assertEqual(Path(result["git_repository"]), orchestration.MAIN_GIT)
+        ensure_repo.assert_called_once_with(orchestration.MAIN_GIT)
+        write_manifest.assert_called_once()
