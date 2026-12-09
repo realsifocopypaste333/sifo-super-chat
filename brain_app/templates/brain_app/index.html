@@ -1914,7 +1914,7 @@ async function loadCustomProfiles(){
    const detail=document.createElement('small');
    const discoveredModels=Number(profile.catalog_model_total??profile.model_total)||0;
    const selectableModels=Number(profile.model_total)||0;
-   detail.textContent=(profile.provider_label||'Custom Endpoint')+' · '+profile.base_url+' · '+discoveredModels+(english?' models discovered':' model ditemukan')+' / '+selectableModels+(english?' selectable':' dapat dipilih')+' · '+accountTier+' tier ('+tierMode+') · '+keyState+' · '+checkLabel+legacyState+(profile.tier_detection?' · '+profile.tier_detection:'')+(profile.verification_message?' · '+profile.verification_message:'');
+   detail.textContent=(profile.provider_label||'Custom Endpoint')+' · '+profile.base_url+' · '+(english?'default model ':'model utama ')+(profile.model||'—')+' · '+discoveredModels+(english?' models discovered':' model ditemukan')+' / '+selectableModels+(english?' selectable':' dapat dipilih')+' · '+accountTier+' tier ('+tierMode+') · '+keyState+' · '+checkLabel+legacyState+(profile.tier_detection?' · '+profile.tier_detection:'')+(profile.verification_message?' · '+profile.verification_message:'');
    info.append(title,detail);
    const actions=document.createElement('span');actions.className='custom-ai-profile-actions';
    const verify=document.createElement('button');verify.type='button';verify.className='btn';verify.textContent=english?'Verify':'Periksa';verify.dataset.profileAction='verify';verify.dataset.profileId=profile.id;verify.title=english?'Test this profile API key against its Base URL':'Uji API key pada Base URL profil ini';
