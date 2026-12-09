@@ -1450,6 +1450,48 @@ def simpan_custom_provider(label, base_url, model, api_key=None, models=None):
             "key_ada": bool(os.environ.get("SIFO_CUSTOM_API_KEY"))}
 
 
+def uji_custom_provider_config(base_url, model, api_key=""):
+    """Verify the exact unsaved endpoint/key/model from the Custom AI form.
+
+    This uses the provider's read-only model catalogue endpoint. It does not
+    switch the active model, persist credentials, or send a billable completion.
+    """
+    base_url = _valid_custom_base_url(str(base_url or "").strip())
+    model = str(model or "").strip()
+    api_key = str(api_key or "").strip()
+    if not model or len(model) > 200 or any(ch.isspace() for ch in model):
+        raise ValueError("Model ID wajib diisi tanpa spasi (maksimal 200 karakter).")
+    if len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
+        raise ValueError("Format API key tidak valid.")
+    provider_id, provider_label = _custom_provider_identity(base_url)
+    try:
+        catalogue = discover_profile_model_catalog(provider_id, base_url, api_key)
+    except (ValueError, RuntimeError):
+        raise
+    except Exception as exc:
+        raise RuntimeError("Tes endpoint gagal (" + exc.__class__.__name__ + ").") from exc
+    model_ids = {
+        item.get("id") for item in catalogue
+        if isinstance(item, dict) and isinstance(item.get("id"), str)
+    }
+    if not model_ids:
+        raise RuntimeError("Endpoint dapat dijangkau, tetapi tidak mengembalikan katalog model yang dapat diverifikasi.")
+    return {
+        "ok": True,
+        "provider_id": provider_id,
+        "provider_label": provider_label,
+        "model": model,
+        "model_available": model in model_ids,
+        "model_total": len(model_ids),
+        "message": (
+            "Endpoint dan API key valid; Model ID ditemukan pada katalog."
+            if model in model_ids else
+            "Endpoint dan API key terhubung, tetapi Model ID belum ditemukan pada katalog. Periksa Model ID atau muat katalog."
+        ),
+        "probe": "read_only_model_catalogue",
+    }
+
+
 def uji_custom_provider():
     """Make an explicit, low-token chat-completions probe using saved settings."""
     custom = status_custom_provider()
