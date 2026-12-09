@@ -1771,7 +1771,7 @@ class ProviderCredentialPermissionTests(SimpleTestCase):
         self.assertTrue(json.loads(response.content.decode("utf-8"))["deleted"])
         delete.assert_called_once_with("profile-test")
 
-    def test_remote_anonymous_client_cannot_delete_provider_profile(self):
+    def test_remote_non_staff_user_cannot_delete_provider_profile(self):
         from django.contrib.auth.models import AnonymousUser
         from django.test import RequestFactory
         from . import views
@@ -1783,7 +1783,7 @@ class ProviderCredentialPermissionTests(SimpleTestCase):
             HTTP_HOST="sifo.example.com",
             REMOTE_ADDR="203.0.113.10",
         )
-        request.user = AnonymousUser()
+        request.user = Mock(is_authenticated=True, is_staff=False)
         self.assertFalse(views._can_manage_provider_credentials(request))
         response = views.api_provider_profiles(request)
         self.assertEqual(response.status_code, 403)
