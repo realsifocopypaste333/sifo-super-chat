@@ -279,6 +279,7 @@ bridge_diagnose() {
 cmd_status() {
   say "=== SIFO ECOSYSTEM STATUS ==="
   status_one "SIFO Super Chat Web UI" system sifo-super-chat.service 7779
+  status_one "SIFO Git/SQLite Orchestrator" system sifo-git-orchestrator.service 0
   status_one "Ollama (Vulkan existing)" system ollama.service 11434
   if has_user_unit litellm.service && user_systemctl is-active --quiet litellm.service 2>/dev/null; then
     status_one "LiteLLM existing" user litellm.service 4000
