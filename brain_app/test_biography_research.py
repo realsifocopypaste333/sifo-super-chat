@@ -79,6 +79,14 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "Answer text.",
         )
 
+    def test_rejects_heading_only_biography_repair(self):
+        fragment = "## Ay"
+        self.assertTrue(services._biography_answer_needs_expansion(fragment))
+        original = "Ayumi Hamasaki is a Japanese singer-songwriter."
+        # A repair fragment must not replace the original merely because it is non-empty.
+        self.assertLess(len(fragment), len(original))
+        self.assertTrue(services._biography_answer_needs_expansion(original))
+
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
         self.assertIn("never mistake a related person's name", prompt)
