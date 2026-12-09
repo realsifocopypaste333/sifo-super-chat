@@ -1837,6 +1837,47 @@ class ProviderProfileDeletionRegressionTests(SimpleTestCase):
         self.assertTrue(result["cleanup_warning"])
         self.assertEqual(providers._read_custom_profiles()["profiles"], [])
 
+    def test_deleted_legacy_profile_is_not_reimported_after_list_refresh(self):
+        model = FREE_MODEL
+        key = "legacy-key-that-must-stay-deleted"
+        base_url = "https://openrouter.ai/api/v1"
+        providers._write_custom_profiles({
+            "active_id": "",
+            "profiles": [{
+                "id": "legacy-profile",
+                "label": "Legacy OpenRouter",
+                "base_url": base_url,
+                "api_key": key,
+                "model": model,
+                "models": [model],
+                "source": "legacy_custom_provider",
+            }],
+        })
+        legacy_environment = {
+            "SIFO_CUSTOM_API_KEY": key,
+            "SIFO_CUSTOM_API_BASE_URL": base_url,
+            "SIFO_CUSTOM_API_MODEL": model,
+            "SIFO_CUSTOM_API_LABEL": "Legacy OpenRouter",
+        }
+        with patch.dict(os.environ, legacy_environment, clear=False):
+            with patch.object(providers, "konfig_aktif", return_value=("custom_openai", model)):
+                with patch.object(providers, "_custom_models", return_value=[model]):
+                    # Simulate a read-only .env: deletion must remain deleted in
+                    # the JSON manager and must not be re-imported on list refresh.
+                    with patch.object(providers, "_clear_custom_provider_env", side_effect=PermissionError("read only")):
+                        with patch.object(providers, "simpan_konfig") as save_config:
+                            result = providers.hapus_custom_profile("legacy-profile")
+                            self.assertTrue(result["deleted"])
+                            self.assertTrue(result["cleanup_warning"])
+                            refreshed = providers.daftar_custom_profiles()
+
+        self.assertEqual(refreshed, [])
+        save_config.assert_called_once_with("litellm", "lfm3-nothink")
+        saved = json.loads(Path(self.profile_path).read_text(encoding="utf-8"))
+        self.assertEqual(saved["profiles"], [])
+        self.assertNotIn(key, json.dumps(saved))
+        self.assertTrue(saved["legacy_deleted_fingerprints"])
+
     def test_delete_rejects_blank_or_missing_profile_id(self):
         with self.assertRaisesRegex(ValueError, "ID profil"):
             providers.hapus_custom_profile("")
