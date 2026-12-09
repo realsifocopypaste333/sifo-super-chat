@@ -119,6 +119,64 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
         history = json.loads(history_response.content)["conversations"]
         self.assertEqual([item["id"] for item in history], [payload["conversation_id"]])
 
+    def test_local_history_reuses_the_only_legacy_account_owner(self):
+        with self._connect() as db:
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
+                ("legacy-session", 42, "Riwayat lama"),
+            )
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
+                ("local-session", 0, "Chat lokal baru"),
+            )
+
+        request = self.factory.get(
+            "/api/chat/history/",
+            HTTP_HOST="127.0.0.1:7779",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        request.user = AnonymousUser()
+
+        with patch("brain_app.views.get_db", side_effect=self._connect):
+            response = views.api_chat_history(request)
+
+        self.assertEqual(response.status_code, 200, response.content.decode("utf-8"))
+        conversations = json.loads(response.content)["conversations"]
+        self.assertEqual(
+            {item["id"] for item in conversations},
+            {"legacy-session", "local-session"},
+        )
+        with self._connect() as db:
+            owners = db.execute(
+                "SELECT DISTINCT owner_id FROM chat_sessions"
+            ).fetchall()
+        self.assertEqual(owners, [(42,)])
+
+    def test_multiple_legacy_accounts_are_never_merged_for_anonymous_local_access(self):
+        with self._connect() as db:
+            db.executemany(
+                "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
+                [
+                    ("account-a", 42, "A"),
+                    ("account-b", 84, "B"),
+                    ("local-only", 0, "Local"),
+                ],
+            )
+
+        request = self._local_request("/api/chat/history/")
+        with patch("brain_app.views.get_db", side_effect=self._connect):
+            owner_id = views._chat_owner_id(request)
+
+        self.assertEqual(owner_id, 0)
+        with self._connect() as db:
+            owners = db.execute(
+                "SELECT id, owner_id FROM chat_sessions ORDER BY id"
+            ).fetchall()
+        self.assertEqual(
+            owners,
+            [("account-a", 42), ("account-b", 84), ("local-only", 0)],
+        )
+
     def test_remote_anonymous_chat_still_requires_login(self):
         request = self.factory.post(
             "/api/chat/upload/",
