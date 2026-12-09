@@ -64,11 +64,20 @@ def _is_local_sifo_client(request):
 
 
 @ensure_csrf_cookie
+def _can_manage_provider_credentials(request):
+    """Allow provider-key management to staff or a verified local SIFO client."""
+    user = getattr(request, "user", None)
+    return bool((user and user.is_authenticated and user.is_staff) or _is_local_sifo_client(request))
+
+
 def index(request):
     user = getattr(request, "user", None)
     if not _is_local_sifo_client(request) and not (user and user.is_authenticated):
         return HttpResponseRedirect("/accounts/login/?next=/")
-    return render(request, "brain_app/index.html", {"is_staff": bool(user and user.is_authenticated and user.is_staff)})
+    return render(request, "brain_app/index.html", {
+        "is_staff": bool(user and user.is_authenticated and user.is_staff),
+        "can_manage_provider_keys": _can_manage_provider_credentials(request),
+    })
 
 
 def _bad(pesan, status=400):
@@ -388,8 +397,8 @@ def api_provider_profiles(request):
     action = data.get("action", "add")
     # Activating an existing, verified profile is a chat action. Adding,
     # verifying, changing tiers, and deleting credentials remain staff-only.
-    if action != "activate" and not getattr(request.user, "is_staff", False):
-        return _bad("Hanya administrator yang dapat mengelola kredensial provider.", status=403)
+    if action != "activate" and not _can_manage_provider_credentials(request):
+        return _bad("Pengelolaan API key hanya tersedia untuk administrator atau sesi lokal SIFO yang tervalidasi.", status=403)
     try:
         if action == "add":
             result = tambah_custom_profile(
