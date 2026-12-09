@@ -42,9 +42,45 @@ class OllamaToolCompatibilityTests(SimpleTestCase):
         self.assertTrue(any("Previous tool result" in m.get("content", "") for m in fallback["messages"]))
 
     @patch("brain_app.providers._ollama_post_json")
-    def test_does_not_retry_without_tools_when_no_tools_were_sent(self, post):
-        error = self._bad_request()
-        post.side_effect = error
-        with self.assertRaises(requests.HTTPError):
+    def test_retries_without_hardware_options_after_plain_chat_400(self, post):
+        post.side_effect = [
+            self._bad_request(),
+            {"message": {"content": "Hello", "tool_calls": []}},
+        ]
+        result = _chat_ollama(
+            "model:latest", [{"role": "user", "content": "Hi"}], tools=None
+        )
+        self.assertEqual(result["content"], "Hello")
+        self.assertEqual(post.call_count, 2)
+        self.assertIn("options", post.call_args_list[0].args[1])
+        self.assertNotIn("options", post.call_args_list[1].args[1])
+
+    @patch("brain_app.providers._ollama_post_json")
+    def test_tool_fallback_retries_with_minimal_payload_if_template_still_rejects(self, post):
+        post.side_effect = [
+            self._bad_request(),
+            self._bad_request(),
+            {"message": {"content": "Direct answer", "tool_calls": []}},
+        ]
+        result = _chat_ollama(
+            "hf.co/example/model:Q4_K_M",
+            [{"role": "user", "content": "Hi"}],
+            tools=[{"type": "function", "function": {"name": "search", "parameters": {"type": "object"}}}],
+        )
+        self.assertEqual(result["content"], "Direct answer")
+        self.assertEqual(post.call_count, 3)
+        minimal = post.call_args_list[2].args[1]
+        self.assertNotIn("tools", minimal)
+        self.assertNotIn("options", minimal)
+        self.assertTrue(all(set(message) == {"role", "content"} for message in minimal["messages"]))
+
+    @patch("brain_app.providers._ollama_post_json")
+    def test_reports_actual_ollama_error_after_all_compatibility_retries(self, post):
+        post.side_effect = [
+            self._bad_request(),
+            self._bad_request(),
+            self._bad_request(),
+        ]
+        with self.assertRaisesRegex(RuntimeError, "template rejected tool schema"):
             _chat_ollama("model:latest", [{"role": "user", "content": "Hi"}], tools=None)
-        post.assert_called_once()
+        self.assertEqual(post.call_count, 3)
