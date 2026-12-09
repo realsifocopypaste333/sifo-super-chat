@@ -271,6 +271,16 @@ cmd_start() {
   banner_action "✦  START ALL  ✦" "$HIJAU"
   info "$(m id "Menyalakan seluruh layanan SIFO, Hermes, OpenCode, dan dependensinya..." && m en "Starting all SIFO, Hermes, OpenCode, and dependency services...")"
   local result=0
+  # Start the deterministic three-store memory worker before the chat stack.
+  # The main systemd unit also Requires it on installations updated by the installer.
+  if unit_ada sifo-git-orchestrator.service; then
+    if ! systemctl_root start sifo-git-orchestrator.service 2>/dev/null; then
+      gal "$(m id "Git/SQLite orchestrator gagal dimulai; periksa journal sifo-git-orchestrator.service." && m en "Git/SQLite orchestrator failed to start; inspect sifo-git-orchestrator.service journal.")"
+      result=1
+    fi
+  else
+    info "$(m id "Git/SQLite orchestrator belum dipasang; jalankan tools/enable-git-orchestrator.sh sekali." && m en "Git/SQLite orchestrator is not installed; run tools/enable-git-orchestrator.sh once.")"
+  fi
   # One entry point owns dependency ordering and all companion start actions.
   if ! run_ecosystem start; then
     gal "$(m id "Sebagian service gagal start; periksa status dan journal masing-masing." && m en "Some services failed to start; inspect their status and journals.")"
