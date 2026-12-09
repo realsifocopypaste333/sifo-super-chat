@@ -60,7 +60,7 @@ install -o root -g root -m 0644 "$tmp" "$ORCH_UNIT"
 
 echo "[3/4] Menghubungkan lifecycle ke unit utama SIFO..."
 if [[ -f "$MAIN_UNIT" ]] && grep -Fq "Description=SIFO Super Chat AI" "$MAIN_UNIT" \
-   && grep -Fq "ExecStart=$APP_DIR/frontend/server.mjs" "$MAIN_UNIT"; then
+   && grep -Fq "$APP_DIR/frontend/server.mjs" "$MAIN_UNIT"; then
   cp -a "$MAIN_UNIT" "$MAIN_UNIT.backup.$(date +%Y%m%d-%H%M%S)"
   APP_DIR="$APP_DIR" python3 - "$MAIN_UNIT" <<'PY'
 import os
@@ -104,5 +104,16 @@ systemctl daemon-reload
 systemctl enable --now sifo-git-orchestrator.service
 systemctl --no-pager --full status sifo-git-orchestrator.service || true
 
+MAIN_REQUIRES="$(systemctl show sifo-super-chat.service -p Requires --value 2>/dev/null || true)"
+MAIN_AFTER="$(systemctl show sifo-super-chat.service -p After --value 2>/dev/null || true)"
+MAIN_PROPAGATES="$(systemctl show sifo-super-chat.service -p PropagatesStopTo --value 2>/dev/null || true)"
+ORCH_PARTOF="$(systemctl show sifo-git-orchestrator.service -p PartOf --value 2>/dev/null || true)"
+[[ " $MAIN_REQUIRES " == *" sifo-git-orchestrator.service "* ]] || { echo "Unit utama belum Requires Git Orchestrator." >&2; exit 1; }
+[[ " $MAIN_AFTER " == *" sifo-git-orchestrator.service "* ]] || { echo "Urutan After Git Orchestrator belum benar." >&2; exit 1; }
+[[ " $MAIN_PROPAGATES " == *" sifo-git-orchestrator.service "* ]] || { echo "PropagatesStopTo Git Orchestrator belum benar." >&2; exit 1; }
+[[ " $ORCH_PARTOF " == *" sifo-super-chat.service "* ]] || { echo "PartOf SIFO belum terpasang pada Git Orchestrator." >&2; exit 1; }
+systemctl is-active --quiet sifo-git-orchestrator.service || { echo "Git Orchestrator tidak aktif." >&2; exit 1; }
+
 echo
-echo "Selesai. Jalankan: sudo bash sifo-ctl.sh restart-all"
+echo "Selesai. Lifecycle systemd SIFO dan Git Orchestrator sudah terhubung."
+echo "Jalankan: sudo bash sifo-ctl.sh restart-all"
