@@ -354,11 +354,8 @@ def _groq_model_records(base_url, api_key):
 
 def discover_openrouter_models(api_key=""):
     """Fetch the complete public OpenRouter catalogue and annotate free/paid pricing."""
-    if not isinstance(api_key, str) or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
-        raise ValueError("API key OpenRouter tidak valid.")
-    headers = {"Accept": "application/json"}
-    if api_key.strip():
-        headers["Authorization"] = f"Bearer {api_key.strip()}"
+    api_key = normalize_provider_api_key(api_key)
+    headers = {"Accept": "application/json", "Authorization": f"Bearer {api_key}"
     try:
         response = requests.get("https://openrouter.ai/api/v1/models", headers=headers, timeout=(8, 30))
         if response.status_code >= 400:
@@ -657,6 +654,8 @@ def _requesty_price_values(item):
             if number is not None:
                 values.append(number)
     tiers = item.get("pricing")
+    if isinstance(tiers, dict):
+        tiers = [tiers]
     if isinstance(tiers, list):
         for tier in tiers:
             if not isinstance(tier, dict):
@@ -673,11 +672,38 @@ def _requesty_has_complete_prices(item):
     if item.get("input_price") is not None and item.get("output_price") is not None:
         return True
     tiers = item.get("pricing")
+    if isinstance(tiers, dict):
+        return tiers.get("input_price") is not None and tiers.get("output_price") is not None
     rows = [row for row in tiers if isinstance(row, dict)] if isinstance(tiers, list) else []
     return bool(rows) and all(
         row.get("input_price") is not None and row.get("output_price") is not None
         for row in rows
     )
+
+
+def normalize_provider_api_key(value):
+    """Accept a raw key, Bearer value, or one KEY=VALUE environment assignment."""
+    if not isinstance(value, str) or not value.strip() or len(value) > 8192:
+        raise ValueError("Tempel API key terlebih dahulu.")
+    key = value.strip()
+    if "\n" in key or "\r" in key:
+        raise ValueError("Masukkan satu API key saja, tanpa baris tambahan.")
+    if key.lower().startswith("export "):
+        key = key[7:].strip()
+    if "=" in key:
+        name, candidate = key.split("=", 1)
+        env_name = name.strip()
+        if env_name and all(ch.isalnum() or ch == "_" for ch in env_name) and "API_KEY" in env_name.upper():
+            key = candidate.strip()
+    if len(key) >= 2 and key[0] == key[-1] and key[0] in {"'", '"'}:
+        key = key[1:-1].strip()
+    if key.lower().startswith("bearer "):
+        key = key[7:].strip()
+    if len(key) >= 2 and key[0] == key[-1] and key[0] in {"'", '"'}:
+        key = key[1:-1].strip()
+    if not key or len(key) > 4096 or any(ch.isspace() or ord(ch) < 32 or ord(ch) == 127 for ch in key):
+        raise ValueError("Format API key tidak valid. Tempel satu token tanpa spasi atau baris tambahan.")
+    return key
 
 
 def discover_requesty_model_catalog(api_key, base_url="https://router.requesty.ai/v1"):
@@ -687,10 +713,7 @@ def discover_requesty_model_catalog(api_key, base_url="https://router.requesty.a
     the organization and the calling API key. A successful response validates
     the key; it is safer and more accurate than sending a test completion.
     """
-    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
-        raise ValueError("API key Requesty tidak valid.")
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
-        raise ValueError("Format API key Requesty tidak valid.")
+    api_key = normalize_provider_api_key(api_key)
     base_url = _valid_custom_base_url(base_url)
     parsed = urlsplit(base_url)
     if (parsed.hostname or "").lower() not in {"router.requesty.ai", "router.eu.requesty.ai"}:
@@ -705,15 +728,33 @@ def discover_requesty_model_catalog(api_key, base_url="https://router.requesty.a
             timeout=(5, 20),
         )
         if response.status_code in (401, 403):
+            detail = ""
+            try:
+                error_payload = response.json()
+                error_obj = error_payload.get("error", {}) if isinstance(error_payload, dict) else {}
+                message = error_obj.get("message") if isinstance(error_obj, dict) else ""
+                if isinstance(message, str) and message.strip():
+                    detail = " Detail Requesty: " + message.strip()[:400]
+            except (ValueError, TypeError, AttributeError):
+                pass
             raise ValueError(
-                f"Requesty menolak API key (HTTP {response.status_code}). "
-                "Dokumentasi Requesty menyatakan key invalid, expired, atau revoked ditolak oleh /v1/models. "
-                "Periksa key dan statusnya di API Keys."
+                f"Requesty menolak API key atau akses jaringan (HTTP {response.status_code}). "
+                "Periksa key di API Keys, status organisasi, allowed IPs, dan Access List."
+                + detail
             )
         if response.status_code == 402:
+            detail = ""
+            try:
+                error_payload = response.json()
+                error_obj = error_payload.get("error", {}) if isinstance(error_payload, dict) else {}
+                message = error_obj.get("message") if isinstance(error_obj, dict) else ""
+                if isinstance(message, str) and message.strip():
+                    detail = " " + message.strip()[:400]
+            except (ValueError, TypeError, AttributeError):
+                pass
             raise RuntimeError(
                 "Requesty melaporkan saldo organisasi tidak mencukupi (HTTP 402). "
-                "Key terhubung ke gateway, tetapi model berbayar memerlukan saldo."
+                "Isi saldo organisasi untuk memakai model berbayar." + detail
             )
         if response.status_code == 429 or response.status_code >= 500:
             raise ModelAccessUncertain(
@@ -729,7 +770,13 @@ def discover_requesty_model_catalog(api_key, base_url="https://router.requesty.a
         for item in entries:
             if not isinstance(item, dict) or not isinstance(item.get("id"), str):
                 continue
-            if item.get("api") not in (None, "chat"):
+            # Metadata labels vary; exclude known non-chat APIs but accept chat
+            # aliases and missing labels from OpenAI-compatible model listings.
+            api_kind = str(item.get("api") or "").strip().lower()
+            if api_kind and any(token in api_kind for token in (
+                "embedding", "image", "audio", "speech", "transcription",
+                "rerank", "video", "moderation",
+            )):
                 continue
             model_id = item["id"].strip()
             if not model_id or len(model_id) > 200 or model_id in seen:
@@ -936,8 +983,7 @@ def discover_profile_model_catalog(provider_id, base_url, api_key):
 
 def _detect_openrouter_funding_tier(api_key):
     """Read the current authenticated API key's actual Free/Paid tier."""
-    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
-        raise ValueError("API key OpenRouter tidak valid.")
+    api_key = normalize_provider_api_key(api_key)
     try:
         response = requests.get(
             "https://openrouter.ai/api/v1/key",
@@ -1135,17 +1181,15 @@ def detect_custom_provider(api_key, provider_hint=""):
         provider_id: (label, f"https://{host}{path}")
         for provider_id, (label, host, path) in _CUSTOM_PROVIDER_ENDPOINTS.items()
     }
-    if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
-        raise ValueError("Tempel API key terlebih dahulu.")
-    key = api_key.strip()
-    if any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
+    key = normalize_provider_api_key(api_key)
         raise ValueError("Format API key tidak valid.")
     provider = str(provider_hint or "").strip().lower()
     if not provider:
         if key.startswith("sk-or-v1-"):
             provider = "openrouter"
-        elif key.startswith("rqsty-"):
-            # Current Requesty CLI/API-key profile format documented by Requesty.
+        elif key.startswith(("rqsty-", "rqy_")):
+            # Requesty keys may use these legacy prefixes; current official
+            # Quickstart also documents sk- keys, verified against /v1/models.
             provider = "requesty"
         elif key.startswith("gsk_"):
             provider = "groq"
@@ -1213,14 +1257,15 @@ def detect_custom_provider(api_key, provider_hint=""):
                 ("deepseek", "https://api.deepseek.com/v1"),
                 ("siliconflow", "https://api.siliconflow.com/v1"),
             )
-            matches = []
+            matches, statuses = [], {}
             for candidate, endpoint in candidates:
                 try:
                     probe = requests.get(
                         endpoint + "/models",
                         headers={"Authorization": f"Bearer {key}", "Accept": "application/json"},
-                        timeout=(3, 6),
+                        timeout=(3, 8),
                     )
+                    statuses[candidate] = probe.status_code
                     payload = probe.json() if probe.status_code == 200 else {}
                     entries = payload.get("data") if isinstance(payload, dict) else None
                     if (
@@ -1230,18 +1275,24 @@ def detect_custom_provider(api_key, provider_hint=""):
                     ):
                         matches.append(candidate)
                 except (requests.RequestException, ValueError, TypeError, AttributeError):
-                    continue
+                    statuses[candidate] = "network_or_invalid_response"
             if len(matches) == 1:
                 provider = matches[0]
             elif len(matches) > 1:
                 raise ValueError(
-                    "Key sk- terautentikasi pada lebih dari satu provider "
+                    "Key berformat sk- diterima oleh lebih dari satu provider "
                     f"({', '.join(matches)}). Pilih provider asal key secara manual."
                 )
+            elif statuses.get("requesty") in (402, 403):
+                # Requesty officially issues sk- keys. Route this candidate to
+                # its detailed auth/access diagnostic rather than guessing another vendor.
+                provider = "requesty"
             else:
                 raise ValueError(
-                    "Key sk- belum terverifikasi pada OpenAI, Requesty, DeepSeek, atau SiliconFlow. "
-                    "Pilih provider asal key secara manual atau periksa kembali API key."
+                    "Key berformat sk- belum terverifikasi. Status pemeriksaan read-only: "
+                    + ", ".join(f"{name}={status}" for name, status in statuses.items())
+                    + ". Pilih provider asal secara manual bila key berasal dari Requesty, "
+                    "OpenAI, DeepSeek, atau SiliconFlow."
                 )
         else:
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
@@ -1253,6 +1304,7 @@ def detect_custom_provider(api_key, provider_hint=""):
 
 def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto"):
     """Detect provider and activate only a model verified for its selected account tier."""
+    api_key = normalize_provider_api_key(api_key)
     provider, label, base_url = detect_custom_provider(api_key, provider_hint)
     # Authenticate and resolve OpenRouter key capabilities before fetching the
     # public model catalogue. /models can return public data even for an invalid key.
