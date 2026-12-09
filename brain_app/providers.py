@@ -1140,16 +1140,17 @@ def detect_custom_provider(api_key, provider_hint=""):
         elif key.startswith("sk-proj-") or key.startswith("sk-svcacct-"):
             provider = "openai"
         elif key.startswith("sk-"):
-            # Preserve legacy OpenAI sk- keys only when OpenAI authenticates them.
-            # Never infer Requesty from its public /models response.
-            matches = []
-            # Legacy Requesty keys and legacy OpenAI keys can both start with
-            # sk-. Check both authenticated, read-only model catalogues. This
-            # avoids guessing from a shared prefix and does not spend tokens.
-            for candidate, endpoint in (
+            # Several compatible providers issue keys with the shared sk- prefix.
+            # Verify only the providers known to use this prefix, using authenticated,
+            # read-only GET /models calls. Never send a completion or spend model tokens.
+            candidates = (
                 ("openai", "https://api.openai.com/v1"),
                 ("requesty", "https://router.requesty.ai/v1"),
-            ):
+                ("deepseek", "https://api.deepseek.com/v1"),
+                ("siliconflow", "https://api.siliconflow.com/v1"),
+            )
+            matches = []
+            for candidate, endpoint in candidates:
                 try:
                     probe = requests.get(
                         endpoint + "/models",
@@ -1157,18 +1158,25 @@ def detect_custom_provider(api_key, provider_hint=""):
                         timeout=(3, 6),
                     )
                     payload = probe.json() if probe.status_code == 200 else {}
-                    if (probe.status_code == 200 and isinstance(payload, dict)
-                            and isinstance(payload.get("data"), list)):
+                    entries = payload.get("data") if isinstance(payload, dict) else None
+                    if (
+                        probe.status_code == 200 and isinstance(entries, list)
+                        and any(isinstance(item, dict) and isinstance(item.get("id"), str)
+                                and item["id"].strip() for item in entries)
+                    ):
                         matches.append(candidate)
-                except (requests.RequestException, ValueError, TypeError):
+                except (requests.RequestException, ValueError, TypeError, AttributeError):
                     continue
             if len(matches) == 1:
                 provider = matches[0]
             elif len(matches) > 1:
-                raise ValueError("Key sk- diterima oleh OpenAI dan Requesty. Pilih provider asal key secara manual agar endpoint tidak salah.")
+                raise ValueError(
+                    "Key sk- terautentikasi pada lebih dari satu provider "
+                    f"({', '.join(matches)}). Pilih provider asal key secara manual."
+                )
             else:
                 raise ValueError(
-                    "Format key sk- ambigu: key belum dapat diverifikasi pada katalog OpenAI maupun Requesty. "
+                    "Key sk- belum terverifikasi pada OpenAI, Requesty, DeepSeek, atau SiliconFlow. "
                     "Pilih provider asal key secara manual atau periksa kembali API key."
                 )
         else:
