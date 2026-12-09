@@ -1743,10 +1743,13 @@ $('custom-provider-auto-connect').onclick=async()=>{
    :'Format API key sk- lama dipakai oleh Requesty dan OpenAI. Apakah key ini dari Requesty? Pilih OK untuk Requesty atau Cancel untuk mengujinya sebagai OpenAI.');
   if(requestyKey)effectiveProviderHint='requesty';
  }
- const probableProvider=effectiveProviderHint||(key.startsWith('rqsty-')?'requesty':(key.startsWith('AQ.')||key.startsWith('AIza'))?'google':key.startsWith('gsk_')?'groq':'');
+ const probableProvider=effectiveProviderHint||(key.startsWith('rqsty-')?'requesty':(key.startsWith('AQ.')||key.startsWith('AIza'))?'google':key.startsWith('gsk_')?'groq':key.startsWith('sk-ant-')?'anthropic':'');
  if(probableProvider==='google'&&tier==='auto'&&!window.confirm(uiLanguage()==='en'
   ?'Auto will activate only Gemini models listed with Free Tier pricing. Google API keys cannot reveal this project billing tier. Confirm you checked that this AI Studio project is on Free Tier; if billing is enabled, model calls can still be charged.'
   :'Auto hanya akan mengaktifkan model Gemini yang tercantum memiliki harga Free Tier. API key Google tidak dapat membaca billing project. Pastikan kamu sudah memeriksa project AI Studio ini benar-benar Free Tier; jika billing aktif, penggunaan model tetap dapat ditagih.'))return;
+ if(probableProvider==='anthropic'&&!window.confirm(uiLanguage()==='en'
+  ?'Anthropic API usage is billed by token. SIFO will verify your key with the read-only GET /v1/models endpoint, but future chat requests can incur charges. Continue?'
+  :'Penggunaan Anthropic API ditagih berdasarkan token. SIFO akan memverifikasi key melalui GET /v1/models yang tidak mengirim chat, tetapi percakapan berikutnya dapat dikenai biaya. Lanjutkan?'))return;
  if(['google','groq'].includes(probableProvider)&&tier!=='auto'){
   const confirmText=tier==='free'
    ?(uiLanguage()==='en'?'Confirm the Google project/Groq organization is truly on its Free billing plan.':'Pastikan project Google/organisasi Groq benar-benar memakai billing Free.')
