@@ -470,6 +470,10 @@ body.sidebar-collapsed #sidebar-resizer,body.chat-fullscreen #sidebar-resizer{di
 .manager-step{display:grid;place-items:center;width:30px;height:30px;flex:none;border-radius:9px;background:color-mix(in srgb,var(--accent) 16%,var(--surface));color:var(--accent);font-weight:850}
 .manager-add-panel .field{margin:9px 0}.manager-add-panel .field input{min-height:40px}
 .manager-security-note{margin:12px 0;padding:10px;border:1px solid color-mix(in srgb,var(--good) 25%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--good) 7%,transparent);color:var(--muted);font-size:11px}
+.custom-ai-edit-dialog{width:min(560px,calc(100vw - 28px));max-width:560px;max-height:85vh;overflow:auto;border:1px solid var(--line);border-radius:16px;padding:20px;background:var(--surface);color:var(--text);box-shadow:0 24px 80px #0008}
+.custom-ai-edit-dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
+.custom-ai-edit-dialog .field{margin:10px 0}.custom-ai-edit-dialog .field input,.custom-ai-edit-dialog .field select{width:100%}
+
 .manager-add-panel>#manager-profile-add{width:100%;min-height:42px}
 .manager-list-panel .list{max-height:520px;overflow:auto}.manager-list-panel .list-item{align-items:flex-start}
 @media(max-width:850px){.manager-columns{grid-template-columns:1fr}.manager-metrics{grid-template-columns:repeat(3,minmax(0,1fr))}}
@@ -923,6 +927,16 @@ body{position:relative}
    </section>
   </div>
   <div id="custom-ai-profiles-status" class="status" role="status" aria-live="polite"></div>
+  <dialog id="custom-ai-profile-edit-dialog" class="custom-ai-edit-dialog">
+   <div class="manager-panel-title"><div><strong>Edit API profile</strong><small>Verifikasi ulang dilakukan sebelum perubahan disimpan.</small></div></div>
+   <div class="field"><label for="custom-ai-edit-label">Nama profil</label><input id="custom-ai-edit-label" maxlength="60"></div>
+   <div class="field"><label for="custom-ai-edit-url">Base URL</label><input id="custom-ai-edit-url" type="url"></div>
+   <div class="field"><label for="custom-ai-edit-model">Model ID utama</label><input id="custom-ai-edit-model" maxlength="200"></div>
+   <div class="field"><label for="custom-ai-edit-tier">Account tier</label><select class="select" id="custom-ai-edit-tier"><option value="auto">Auto</option><option value="free">Free</option><option value="paid">Paid</option></select></div>
+   <div class="field"><label for="custom-ai-edit-key">API key pengganti (opsional)</label><input id="custom-ai-edit-key" type="password" autocomplete="new-password" placeholder="Kosongkan untuk mempertahankan key lama"></div>
+   <div class="actions" style="justify-content:flex-end;margin-top:14px"><button class="btn" id="custom-ai-edit-cancel" type="button">Batal</button><button class="btn primary" id="custom-ai-edit-save" type="button">Simpan & verifikasi</button></div>
+   <div id="custom-ai-edit-status" class="status" role="status" aria-live="polite"></div>
+  </dialog>
  </section>
 
  <section class="card" id="custom-ai-model-card" style="margin-top:14px" hidden>
@@ -1876,7 +1890,7 @@ async function loadCustomProfiles(){
    list.append(empty);return;
   }
   profiles.forEach(profile=>{
-   const row=document.createElement('div');row.className='list-item custom-ai-profile-row';row.dataset.provider=profile.provider_id||'custom';row.dataset.verification=profile.verification_status||'unchecked';row.dataset.active=profile.active?'true':'false';
+   const row=document.createElement('div');row.className='list-item custom-ai-profile-row';row.dataset.provider=profile.provider_id||'custom';row.dataset.verification=profile.verification_status||'unchecked';row.dataset.active=profile.active?'true':'false';row.dataset.profileUrl=profile.base_url||'';row.dataset.profileModel=profile.model||'';row.dataset.profileTier=profile.account_tier||'auto';
    const info=document.createElement('span');info.className='custom-ai-profile-info';
    const title=document.createElement('strong');title.textContent=profile.label+(profile.active?(english?' · ACTIVE':' · AKTIF'):'');
    const checkState=profile.verification_status||'unchecked';
@@ -1999,31 +2013,34 @@ $('custom-provider-profile-add')?.addEventListener('click',async()=>{
  }catch(e){$('custom-ai-profiles-status').textContent='Gagal menyimpan profil: '+e.message}
  finally{button.disabled=false}
 });
+$('custom-ai-edit-cancel')?.addEventListener('click',()=>$('custom-ai-profile-edit-dialog').close());
+$('custom-ai-edit-save')?.addEventListener('click',async()=>{
+ const button=$('custom-ai-edit-save'),english=uiLanguage()==='en',profileId=button.dataset.profileId;
+ const payload={action:'edit',profile_id:profileId,label:$('custom-ai-edit-label').value.trim(),base_url:$('custom-ai-edit-url').value.trim(),model:$('custom-ai-edit-model').value.trim(),api_key:$('custom-ai-edit-key').value,account_tier:$('custom-ai-edit-tier').value};
+ if(!payload.label||!payload.base_url||!payload.model){$('custom-ai-edit-status').textContent=english?'Name, Base URL and model are required.':'Nama, Base URL, dan model wajib diisi.';return}
+ button.disabled=true;$('custom-ai-edit-status').textContent=english?'Validating replacement settings and refreshing model catalogue…':'Memvalidasi perubahan dan memperbarui katalog model…';
+ try{
+  const result=await json('/api/provider/profiles/',payload);
+  $('custom-ai-profile-edit-dialog').close();$('custom-ai-profiles-status').textContent=english?'Profile updated and re-verified.':'Profil diperbarui dan diverifikasi ulang.';
+  await loadCustomProfiles();await loadModels();await loadCustomProvider();
+ }catch(e){$('custom-ai-edit-status').textContent=(english?'Edit failed: ':'Edit gagal: ')+e.message}
+ finally{button.disabled=false}
+});
 $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
  const button=event.target.closest('button[data-profile-action]');if(!button)return;
  if(!IS_STAFF)return;
  const action=button.dataset.profileAction,profileId=button.dataset.profileId,english=uiLanguage()==='en';
  if(action==='edit'){
   const row=button.closest('.custom-ai-profile-row');
-  const profileLabel=row?.querySelector('.custom-ai-profile-info strong')?.textContent?.replace(/ · (ACTIVE|AKTIF)$/,'')||'';
-  const label=window.prompt(english?'Profile name:':'Nama profil:',profileLabel);
-  if(label===null)return;
-  const detail=row?.querySelector('.custom-ai-profile-info small')?.textContent||'';
-  const urlMatch=detail.match(/https?:\/\/[^\s·]+/);
-  const baseUrl=window.prompt(english?'Base URL:':'Base URL:',urlMatch?.[0]||'');
-  if(baseUrl===null)return;
-  const model=window.prompt(english?'Default model ID (must exist in the endpoint catalogue):':'Model ID utama (harus ada di katalog endpoint):','');
-  if(model===null)return;
-  const replacementKey=window.prompt(english?'New API key (leave blank to keep the current key):':'API key baru (kosongkan untuk mempertahankan key lama):','');
-  if(replacementKey===null)return;
-  const tier=window.prompt(english?'Billing tier: auto, free, or paid':'Tier billing: auto, free, atau paid','auto');
-  if(tier===null)return;
-  button.disabled=true;
-  try{
-   await json('/api/provider/profiles/',{action:'edit',profile_id:profileId,label:label.trim(),base_url:baseUrl.trim(),model:model.trim(),api_key:replacementKey,account_tier:tier.trim().toLowerCase()});
-   $('custom-ai-profiles-status').textContent=english?'Profile updated and re-verified.':'Profil diperbarui dan diverifikasi ulang.';
-   await loadCustomProfiles();await loadModels();await loadCustomProvider();
-  }catch(e){$('custom-ai-profiles-status').textContent=(english?'Edit failed: ':'Edit gagal: ')+e.message;button.disabled=false}
+  if(!row)return;
+  $('custom-ai-edit-label').value=row.querySelector('.custom-ai-profile-info strong')?.textContent?.replace(/ · (ACTIVE|AKTIF)$/,'')||'';
+  $('custom-ai-edit-url').value=row.dataset.profileUrl||'';
+  $('custom-ai-edit-model').value=row.dataset.profileModel||'';
+  $('custom-ai-edit-tier').value=row.dataset.profileTier||'auto';
+  $('custom-ai-edit-key').value='';
+  $('custom-ai-edit-status').textContent=english?'Leave replacement key blank to keep the saved secret.':'Kosongkan API key pengganti untuk mempertahankan secret yang tersimpan.';
+  $('custom-ai-edit-save').dataset.profileId=profileId;
+  $('custom-ai-profile-edit-dialog').showModal();
   return;
  }
  if(action==='delete'&&!window.confirm(english?'Delete this API key profile permanently from the server?':'Hapus profil API key ini secara permanen dari server?'))return;
