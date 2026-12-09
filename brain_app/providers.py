@@ -361,7 +361,7 @@ def discover_openrouter_models(api_key=""):
     try:
         response = requests.get("https://openrouter.ai/api/v1/models", headers=headers, timeout=(8, 30))
         if response.status_code >= 400:
-            raise RuntimeError(f"OpenRouter /models menolak permintaan (HTTP {response.status_code}). Periksa API key dan jaringan.")
+            _raise_openrouter_http_error(response, "/models", api_key)
         payload = response.json()
         entries = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(entries, list):
