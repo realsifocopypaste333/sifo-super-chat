@@ -376,17 +376,20 @@ def api_konfig(request):
     return JsonResponse({"aktif": {"provider": provider, "model": model}, "providers": daftar_provider(), "custom": status_custom_provider()})
 
 
-@_staff_api_required
 @_authenticated_api_required
 @require_http_methods(["GET", "POST"])
 def api_provider_profiles(request):
-    """Manage multiple server-side Custom AI API-key profiles without exposing secrets."""
+    """List saved profiles for signed-in users; credential management remains admin-only."""
     if request.method == "GET":
         return JsonResponse({"profiles": daftar_custom_profiles()})
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
     action = data.get("action", "add")
+    # Activating an existing, verified profile is a chat action. Adding,
+    # verifying, changing tiers, and deleting credentials remain staff-only.
+    if action != "activate" and not getattr(request.user, "is_staff", False):
+        return _bad("Hanya administrator yang dapat mengelola kredensial provider.", status=403)
     try:
         if action == "add":
             result = tambah_custom_profile(
@@ -507,10 +510,10 @@ def api_models(request):
     })
 
 
-@_staff_api_required
 @require_POST
 @_authenticated_api_required
 def api_set_model(request):
+    """Allow authenticated chat users to select an available AI model."""
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
