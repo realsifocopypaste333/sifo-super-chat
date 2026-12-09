@@ -217,6 +217,17 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertNotIn("<div hidden", detector)
         self.assertIn("Object.entries(OLLAMA_PRESETS)", template)
 
+    def test_pasting_api_key_requires_explicit_detect_action(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "templates" / "brain_app" / "index.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("custom-provider-auto-connect", template)
+        self.assertIn("Deteksi otomatis, verifikasi & simpan ke manager", template)
+        self.assertIn("Pasting or typing a credential never triggers a network request", template)
+        self.assertNotIn("scheduleCustomAiAutoDetect", template)
+        self.assertNotIn("customAiAutoDetectTimer", template)
+
     def test_unknown_manual_provider_is_rejected_without_network_requests(self):
         with patch.object(providers.requests, "get") as get:
             with self.assertRaisesRegex(ValueError, "Provider belum didukung"):
