@@ -2610,9 +2610,18 @@ def _ollama_post_json(path, payload, timeout=180):
 
 
 def _ollama_tool_template_error(exc):
-    """Recognize Ollama HTTP 400 responses to tool-enabled chat requests."""
+    """Recognize retryable Ollama template/tool/option errors, not missing models."""
     response = getattr(exc, "response", None)
-    return response is not None and getattr(response, "status_code", None) == 400
+    if response is None or getattr(response, "status_code", None) != 400:
+        return False
+    detail = _ollama_http_error_detail(exc).lower()
+    if any(marker in detail for marker in ("model not found", "model does not exist", "pull model")):
+        return False
+    return any(marker in detail for marker in (
+        "template", "tool", "function", "num_gpu", "num_ctx",
+        "unsupported option", "unknown option", "invalid option",
+        "does not support", "not supported",
+    ))
 
 
 def _ollama_http_error_detail(exc):
@@ -2682,15 +2691,16 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
         payload.setdefault("options", {})["num_predict"] = max(1, int(max_tokens))
     if tools:
         payload["tools"] = tools
+
     try:
         data = _ollama_post_json("/api/chat", payload)
     except requests.HTTPError as exc:
         if not _ollama_tool_template_error(exc):
             raise
+
         fallback = dict(payload)
         if tools:
-            # LFM/GGUF templates may not implement Ollama's tool-call protocol.
-            # Preserve tool outputs as quoted context, but never pretend tools ran.
+            # Some GGUF templates reject Ollama's tool-calling protocol.
             fallback.pop("tools", None)
             fallback_messages = _ollama_messages_without_tools(payload["messages"])
             fallback_notice = (
@@ -2705,13 +2715,14 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
             else:
                 fallback_messages.insert(0, {"role": "system", "content": fallback_notice})
             fallback["messages"] = fallback_messages
+
         try:
+            # Plain-chat HTTP 400s caused by forced Vulkan options should be
+            # retried immediately without those optional settings.
             data = _ollama_post_json("/api/chat", fallback)
         except requests.HTTPError as fallback_exc:
             if not _ollama_tool_template_error(fallback_exc):
                 raise
-            # A few local Ollama/GGUF combinations also reject the forced Vulkan
-            # options or extended message fields. Make one conservative retry.
             minimal = _ollama_retry_without_optional_options(fallback)
             try:
                 data = _ollama_post_json("/api/chat", minimal)
@@ -2724,6 +2735,7 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
                     "Periksa apakah model sudah tersedia dan template chat GGUF kompatibel "
                     "dengan /api/chat; coba perbarui Ollama atau gunakan tag model instruct/chat."
                 ) from final_exc
+
     msg = data.get("message", {})
     tool_calls = [{
         "id": f"call_{i}", "name": tc["function"]["name"],
