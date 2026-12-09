@@ -1747,3 +1747,42 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertEqual(post.call_args.args[0], "https://api.anthropic.com/v1/messages")
         self.assertEqual(post.call_args.kwargs["headers"]["x-api-key"], "anthropic-secret")
         self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 1)
+
+class ProviderCredentialPermissionTests(SimpleTestCase):
+    def test_local_loopback_client_can_delete_provider_profile_without_login(self):
+        from django.contrib.auth.models import AnonymousUser
+        from django.test import RequestFactory
+        from . import views
+
+        request = RequestFactory().post(
+            "/api/provider/profiles/",
+            data='{"action":"delete","profile_id":"profile-test"}',
+            content_type="application/json",
+            HTTP_HOST="127.0.0.1",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        request.user = AnonymousUser()
+        self.assertTrue(views._can_manage_provider_credentials(request))
+        with patch.object(views, "hapus_custom_profile", return_value={"deleted": True, "was_active": False}) as delete, \\
+             patch.object(views, "daftar_custom_profiles", return_value=[]):
+            response = views.api_provider_profiles(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.json()["deleted"])
+        delete.assert_called_once_with("profile-test")
+
+    def test_remote_anonymous_client_cannot_delete_provider_profile(self):
+        from django.contrib.auth.models import AnonymousUser
+        from django.test import RequestFactory
+        from . import views
+
+        request = RequestFactory().post(
+            "/api/provider/profiles/",
+            data='{"action":"delete","profile_id":"profile-test"}',
+            content_type="application/json",
+            HTTP_HOST="sifo.example.com",
+            REMOTE_ADDR="203.0.113.10",
+        )
+        request.user = AnonymousUser()
+        self.assertFalse(views._can_manage_provider_credentials(request))
+        response = views.api_provider_profiles(request)
+        self.assertEqual(response.status_code, 403)
