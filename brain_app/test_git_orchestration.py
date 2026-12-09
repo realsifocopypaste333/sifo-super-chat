@@ -132,7 +132,7 @@ class ThreeStoreOrchestratorTests(TestCase):
         subprocess.run(["git", "init", str(self.project)], check=True, capture_output=True)
         session = orchestration.start_work(str(self.project), "Deduplicate automatic snapshots")
         source = self.project / "stable.py"
-        source.write_text("stable = True\\n", encoding="utf-8")
+        source.write_text("stable = True\n", encoding="utf-8")
         first = orchestration.capture_workspace(session["session_id"])
         second = orchestration.capture_workspace(session["session_id"])
         self.assertEqual(first["captured"], 1)
@@ -143,9 +143,9 @@ class ThreeStoreOrchestratorTests(TestCase):
 
     def test_primary_snapshot_has_a_defined_dedicated_git_repository(self):
         with patch("brain_app.orchestrator.create_sqlite_snapshot",
-                   return_value={"file": "main.sqlite3.7z", "sha256": "abc"}), \\
-             patch("brain_app.orchestrator.write_manifest") as write_manifest, \\
-             patch("brain_app.orchestrator.ensure_repo") as ensure_repo, \\
+                   return_value={"file": "main.sqlite3.7z", "sha256": "abc"}), \
+             patch("brain_app.orchestrator.write_manifest") as write_manifest, \
+             patch("brain_app.orchestrator.ensure_repo") as ensure_repo, \
              patch("brain_app.orchestrator.commit_repo", return_value=True):
             result = orchestration.snapshot_primary()
         self.assertEqual(Path(result["git_repository"]), orchestration.MAIN_GIT)
@@ -155,9 +155,9 @@ class ThreeStoreOrchestratorTests(TestCase):
 
     def test_snapshot_all_stores_writes_three_distinct_git_vaults(self):
         with patch("brain_app.orchestrator.create_sqlite_snapshot",
-                   side_effect=lambda db, dest: {"file": Path(dest).name + ".7z", "sha256": "abc"}), \\
-             patch("brain_app.orchestrator.write_manifest") as write_manifest, \\
-             patch("brain_app.orchestrator.ensure_repo") as ensure_repo, \\
+                   side_effect=lambda db, dest: {"file": Path(dest).name + ".7z", "sha256": "abc"}), \
+             patch("brain_app.orchestrator.write_manifest") as write_manifest, \
+             patch("brain_app.orchestrator.ensure_repo") as ensure_repo, \
              patch("brain_app.orchestrator.commit_repo", return_value=True):
             result = orchestration.snapshot_all_stores()
         self.assertEqual(set(result["stores"]), {"main", "coding", "working"})
