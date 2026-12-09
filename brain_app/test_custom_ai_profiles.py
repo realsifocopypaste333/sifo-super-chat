@@ -67,6 +67,12 @@ class CustomProviderRegistryTests(SimpleTestCase):
                 self.assertEqual(resolved_label, label)
                 self.assertEqual(resolved_endpoint, endpoint)
 
+    def test_modelscope_token_prefix_is_detected_automatically(self):
+        provider, label, base_url = providers.detect_custom_provider("ms-test-modelscope-token")
+        self.assertEqual(provider, "modelscope")
+        self.assertEqual(label, "ModelScope Inference")
+        self.assertEqual(base_url, "https://api-inference.modelscope.cn/v1")
+
     def test_unknown_manual_provider_is_rejected_without_network_requests(self):
         with patch.object(providers.requests, "get") as get:
             with self.assertRaisesRegex(ValueError, "Provider belum didukung"):
