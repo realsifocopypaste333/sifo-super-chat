@@ -1363,6 +1363,9 @@ fi
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print(('Contoh skill: ' if '$LC' == 'id' else 'Sample skill: ') + str(buat_skill_contoh()))"
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator check
 run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
+# Initialize and verify the three dedicated Git/SQLite orchestration stores.
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator init
+run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator check
 
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
