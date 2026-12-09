@@ -283,6 +283,28 @@ remove_system_unit sifo-super-chat.service
 remove_system_unit sifo-git-orchestrator.service
 remove_system_unit sifo-litellm.service
 
+# Remove only the exact lifecycle drop-ins used for the SIFO Git orchestrator.
+# Unknown/custom drop-ins are deliberately preserved.
+remove_exact_sifo_dropin() {
+  local path="$1" expected="$2" dir
+  [ -f "$path" ] || return 0
+  if diff -q "$path" <(printf '%b' "$expected") >/dev/null 2>&1; then
+    $SUDO rm -f -- "$path"
+    ok "Removed SIFO Git lifecycle drop-in: $path"
+    dir="$(dirname "$path")"
+    $SUDO rmdir "$dir" 2>/dev/null || true
+  else
+    warn "Preserving unrecognized systemd drop-in: $path"
+  fi
+}
+remove_exact_sifo_dropin \
+  /etc/systemd/system/sifo-super-chat.service.d/20-sifo-git-orchestrator.conf \
+  '[Unit]\nRequires=sifo-git-orchestrator.service\nAfter=sifo-git-orchestrator.service\nPropagatesStopTo=sifo-git-orchestrator.service\n'
+remove_exact_sifo_dropin \
+  /etc/systemd/system/sifo-git-orchestrator.service.d/20-sifo-super-chat.conf \
+  '[Unit]\nPartOf=sifo-super-chat.service\n'
+$SUDO systemctl daemon-reload
+
 # Remove timestamped copies of these exact SIFO unit files left by the installer.
 for unit in sifo-super-chat.service sifo-git-orchestrator.service sifo-litellm.service; do
   base="/etc/systemd/system/$unit"
