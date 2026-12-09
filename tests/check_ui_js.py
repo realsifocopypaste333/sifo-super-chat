@@ -34,6 +34,11 @@ tts_ui_contract = [
     "URL.revokeObjectURL(audioObjectUrl)",
     "a.currentTime",
     "voiceCatalog.filter(v=>v.language===lang)",
+    "new AbortController()",
+    "setTimeout(()=>controller.abort(),300000)",
+    "Sintesis TTS melewati batas waktu 5 menit",
+    "Membuat audio TTS per kata…",
+    "removeAttribute('aria-busy')",
 ]
 missing_tts_ui = [item for item in tts_ui_contract if item not in html and item not in js]
 if missing_tts_ui:
