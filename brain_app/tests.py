@@ -784,6 +784,41 @@ class RequestyProviderIsolationTests(SimpleTestCase):
             ["model-free", "model-paid"],
         )
 
+    @patch("brain_app.providers.ollama_models", return_value=[])
+    @patch("brain_app.providers.konfig_aktif", return_value=("litellm", "local-model"))
+    @patch("brain_app.providers.daftar_custom_profiles")
+    def test_requesty_auto_key_catalogue_is_selectable_in_chat_picker(
+        self, profiles, _active, _local_models
+    ):
+        profiles.return_value = [{
+            "id": "requesty123456",
+            "provider_id": "requesty",
+            "provider_label": "Requesty",
+            "label": "Requesty API key",
+            "verification_status": "valid",
+            "resolved_tier": "all",
+            "key_ada": True,
+            "account_tier": "auto",
+            "models": ["free-model", "paid-model", "unknown-model"],
+            "catalog_models": ["free-model", "paid-model", "unknown-model"],
+            "model_catalog": [
+                {"id": "free-model", "tier_class": "free"},
+                {"id": "paid-model", "tier_class": "paid"},
+                {"id": "unknown-model", "tier_class": "unknown"},
+            ],
+            "full_model_catalog": [],
+            "base_url": "https://router.requesty.ai/v1",
+        }]
+
+        choices = provider_engine.daftar_provider()
+        requesty = next(item for item in choices if item["provider_id"] == "requesty")
+
+        self.assertEqual(
+            requesty["models"], ["free-model", "paid-model", "unknown-model"]
+        )
+        self.assertTrue(requesty["can_select"])
+
+
     @patch("brain_app.providers.requests.get")
     def test_ambiguous_sk_key_is_not_guessed_as_requesty_when_openai_rejects_it(self, mock_get):
         response = Mock()
