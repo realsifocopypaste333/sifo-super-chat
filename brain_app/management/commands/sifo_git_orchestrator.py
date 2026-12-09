@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""CLI for the three-store Git/SQLite orchestration architecture."""
+"""CLI and systemd worker for SIFO's three-store Git/SQLite orchestration."""
 import json
 import logging
 import signal
@@ -17,8 +17,9 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser):
         parser.add_argument("action", choices=(
-            "init", "check", "status", "sync", "snapshot-primary", "snapshot-all", "search-context", "add-note",
-            "start-work", "record-file", "auto-capture", "finish-work", "daemon",
+            "init", "check", "status", "sync", "snapshot-primary", "snapshot-all",
+            "search-context", "add-note", "start-work", "record-file",
+            "auto-capture", "finish-work", "daemon",
         ))
         parser.add_argument("--query", default="")
         parser.add_argument("--limit", type=int, default=8)
@@ -55,7 +56,9 @@ class Command(BaseCommand):
             elif action == "search-context":
                 result = orchestration.search_context(opts["query"], opts["limit"])
             elif action == "add-note":
-                result = orchestration.add_coding_note(opts["project"], opts["title"], opts["body"])
+                result = orchestration.add_coding_note(
+                    opts["project"], opts["title"], opts["body"]
+                )
             elif action == "start-work":
                 result = orchestration.start_work(opts["project_root"], opts["goal"])
             elif action == "record-file":
@@ -69,54 +72,9 @@ class Command(BaseCommand):
             elif action == "daemon":
                 self.run_daemon(opts["interval"], opts["snapshot_interval"])
                 return
+            else:
+                raise CommandError(f"Action tidak dikenal: {action}")
             self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))
-
-    def run_daemon(self, interval, snapshot_interval):
-        if not 3 <= int(interval) <= 300:
-            raise CommandError("--interval harus 3..300 detik.")
-        if not 60 <= int(snapshot_interval) <= 86_400:
-            raise CommandError("--snapshot-interval harus 60..86400 detik.")
-        stopping = False
-        last_snapshot_revision = None
-        last_snapshot_at = 0.0
-        last_snapshot_attempt = 0.0
-
-        def request_stop(signum, frame):
-            nonlocal stopping
-            stopping = True
-
-        previous = {}
-        for sig in (signal.SIGTERM, signal.SIGINT):
-            previous[sig] = signal.signal(sig, request_stop)
-        self.stdout.write("SIFO Git/SQLite orchestrator daemon aktif.")
-        try:
-            while not stopping:
-                try:
-                    result = orchestration.run_maintenance_once()
-                    if not result["health"]["healthy"] or result["errors"]:
-                        logger.error("Orchestration maintenance reported problems: %s", result)
-                    elif any(result["synced"].values()) or any(result["synced_after_capture"].values()):
-                        logger.info("Orchestration maintenance: %s", result)
-                    revision = orchestration._store_revision_token()
-                    now = time.monotonic()
-                    if (revision != last_snapshot_revision
-                            and now - last_snapshot_attempt >= min(int(snapshot_interval), 300)
-                            and (last_snapshot_revision is None
-                                 or now - last_snapshot_at >= int(snapshot_interval))):
-                        last_snapshot_attempt = now
-                        try:
-                            snapshot = orchestration.snapshot_all_stores()
-                            last_snapshot_revision = snapshot["revision"]
-                            last_snapshot_at = time.monotonic()
-                            logger.info("All three SQLite stores snapshotted to Git: %s", snapshot)
-                        except Exception:
-                            logger.exception("Git snapshot failed; it will be retried after the backoff.")
-                except Exception:
-                    logger.exception("Orchestration maintenance tick failed; retrying next interval.")
-                for _ in range(int(interval)):
-                    if stopping:
-                        break
-                    time.sleep(1)
         except orchestration.OrchestrationError as exc:
             raise CommandError(str(exc)) from exc
 
@@ -125,6 +83,7 @@ class Command(BaseCommand):
             raise CommandError("--interval harus 3..300 detik.")
         if not 60 <= int(snapshot_interval) <= 86_400:
             raise CommandError("--snapshot-interval harus 60..86400 detik.")
+
         stopping = False
         last_snapshot_revision = None
         last_snapshot_at = 0.0
@@ -134,9 +93,10 @@ class Command(BaseCommand):
             nonlocal stopping
             stopping = True
 
-        previous = {}
+        previous_handlers = {}
         for sig in (signal.SIGTERM, signal.SIGINT):
-            previous[sig] = signal.signal(sig, request_stop)
+            previous_handlers[sig] = signal.signal(sig, request_stop)
+
         self.stdout.write("SIFO Git/SQLite orchestrator daemon aktif.")
         try:
             while not stopping:
@@ -146,12 +106,19 @@ class Command(BaseCommand):
                         logger.error("Orchestration maintenance reported problems: %s", result)
                     elif any(result["synced"].values()) or any(result["synced_after_capture"].values()):
                         logger.info("Orchestration maintenance: %s", result)
+
                     revision = orchestration._store_revision_token()
                     now = time.monotonic()
-                    if (revision != last_snapshot_revision
-                            and now - last_snapshot_attempt >= min(int(snapshot_interval), 300)
-                            and (last_snapshot_revision is None
-                                 or now - last_snapshot_at >= int(snapshot_interval))):
+                    retry_after = min(int(snapshot_interval), 300)
+                    snapshot_due = (
+                        revision != last_snapshot_revision
+                        and now - last_snapshot_attempt >= retry_after
+                        and (
+                            last_snapshot_revision is None
+                            or now - last_snapshot_at >= int(snapshot_interval)
+                        )
+                    )
+                    if snapshot_due:
                         last_snapshot_attempt = now
                         try:
                             snapshot = orchestration.snapshot_all_stores()
@@ -159,14 +126,19 @@ class Command(BaseCommand):
                             last_snapshot_at = time.monotonic()
                             logger.info("All three SQLite stores snapshotted to Git: %s", snapshot)
                         except Exception:
-                            logger.exception("Git snapshot failed; it will be retried after the backoff.")
+                            logger.exception(
+                                "Git snapshot failed; it will be retried after the backoff."
+                            )
                 except Exception:
-                    logger.exception("Orchestration maintenance tick failed; retrying next interval.")
+                    logger.exception(
+                        "Orchestration maintenance tick failed; retrying next interval."
+                    )
+
                 for _ in range(int(interval)):
                     if stopping:
                         break
                     time.sleep(1)
         finally:
-            for sig, handler in previous.items():
+            for sig, handler in previous_handlers.items():
                 signal.signal(sig, handler)
             self.stdout.write("SIFO Git/SQLite orchestrator daemon berhenti.")
