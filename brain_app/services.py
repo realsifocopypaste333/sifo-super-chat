@@ -1189,6 +1189,19 @@ def _biography_answer_needs_expansion(answer):
     return len(words) < 450 or len(headings) < 4
 
 
+def _select_biography_repair(original, repaired):
+    """Use a repair only when it is longer and passes the biography quality gate."""
+    original_text = _clean_model_response_artifacts(original)
+    repaired_text = _clean_model_response_artifacts(repaired)
+    if (
+        repaired_text
+        and len(repaired_text) > len(original_text)
+        and not _biography_answer_needs_expansion(repaired_text)
+    ):
+        return repaired_text
+    return original_text
+
+
 def _clean_model_response_artifacts(answer):
     """Remove leaked tool-protocol wrappers without altering normal prose."""
     text = str(answer or "").strip()
@@ -1466,19 +1479,12 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             }]
             try:
                 repaired = chat_llm(repair_messages, tools=[])
-                repaired_text = _clean_model_response_artifacts(
-                    str(repaired.get("content") or "")
-                )
-                # Small/local models can terminate a repair request after emitting
-                # only a Markdown heading (for example, "## Ay"). Never replace a
-                # usable answer with a shorter or still-truncated repair fragment.
-                if (
-                    repaired_text
-                    and not repaired.get("tool_calls")
-                    and len(repaired_text) > len(str(jawaban or "").strip())
-                    and not _biography_answer_needs_expansion(repaired_text)
-                ):
-                    jawaban = repaired_text
+                if not repaired.get("tool_calls"):
+                    # Reject heading-only/truncated repair output instead of
+                    # replacing the original answer with a broken fragment.
+                    jawaban = _select_biography_repair(
+                        jawaban, repaired.get("content") or ""
+                    )
             except Exception:
                 # A repair pass is best-effort; never discard the initial answer.
                 pass
