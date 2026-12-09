@@ -1161,59 +1161,6 @@ def _research_public_biography(query, max_pages=2):
     )
 
 
-def _markdown_heading_slug(title):
-    """Build stable GitHub-style Markdown heading anchors."""
-    slug = str(title or "").strip().lower()
-    slug = re.sub(r"`+", "", slug)
-    slug = re.sub(r"[^\w\- ]", "", slug, flags=re.UNICODE)
-    return re.sub(r"\s+", "-", slug).strip("-")
-
-
-def _ensure_encyclopedic_toc(answer, response_language="id"):
-    """Add a compact nested TOC to long structured answers, not casual replies."""
-    source = str(answer or "")
-    headings = []
-    in_fence = False
-    for line in source.splitlines():
-        if re.match(r"^\s*```", line):
-            in_fence = not in_fence
-            continue
-        if in_fence:
-            continue
-        match = re.match(r"^(#{2,4})\s+(.+?)\s*#*\s*$", line)
-        if match:
-            title = match.group(2).strip()
-            if title and title.lower() not in {
-                "daftar isi", "table of contents", "referensi", "sumber", "references", "sources"
-            }:
-                headings.append((len(match.group(1)), title))
-    if len(headings) < 4:
-        return source
-    if re.search(r"(?im)^#{1,4}\s+(?:daftar isi|table of contents)\s*$", source):
-        return source
-
-    counts = {}
-    entries = []
-    base_level = min(level for level, _ in headings)
-    for level, title in headings:
-        slug = _markdown_heading_slug(title)
-        occurrence = counts.get(slug, 0)
-        counts[slug] = occurrence + 1
-        if occurrence:
-            slug = f"{slug}-{occurrence}"
-        indent = "  " * max(0, level - base_level)
-        entries.append(f"{indent}- [{title}](#{slug})")
-
-    toc_title = "Table of Contents" if _normalize_chat_response_language(response_language) == "en" else "Daftar Isi"
-    toc = f"## {toc_title}\n\n" + "\n".join(entries) + "\n\n"
-    # Put the TOC after the opening lead/title and immediately before the
-    # first article section, matching the familiar encyclopedia layout.
-    first_section = re.search(r"(?m)^##\s+", source)
-    if not first_section:
-        return source
-    return source[:first_section.start()] + toc + source[first_section.start():]
-
-
 def _normalize_chat_response_language(value):
     """Accept only the supported response-language choices."""
     return "en" if str(value or "").strip().lower() in {"en", "en-us", "english"} else "id"
@@ -1271,9 +1218,8 @@ def _chat_system_prompt(response_language):
             "Write the final answer in clean Markdown, never HTML. For substantial topics or web research, use a "
             "professional encyclopedic article structure: an informative title, a direct 1–2 paragraph lead, "
             "hierarchical headings, logical explanations, definitions and context, tables only when useful, "
-            "and a clean, nested Table of Contents when the article has four or more main sections. "
-            "Place the TOC after the lead and before the first section; use Markdown anchor links that exactly "
-            "match the headings, indent subsections consistently, and do not create a TOC for short answers. "
+            "Use clear hierarchical headings. Do not manually write a Table of Contents; SIFO's chat renderer "
+            "automatically creates a boxed, nested, clickable encyclopedia TOC from the article headings. "
             "Finish with a concise conclusion when appropriate, and then a References or Sources section. "
             "Use inline Markdown links for factual claims obtained from the web. Only use URLs and titles actually "
             "returned by tools; never invent sources, DOIs, quotations, figures, or links. Prefer primary/official "
@@ -1456,7 +1402,6 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             continue
 
         jawaban = resp.get("content") or "(Jawaban kosong dari model)"
-        jawaban = _ensure_encyclopedic_toc(jawaban, response_language)
         gpu_status = None
         if force_ollama_vulkan() and provider_uses_local_ollama(provider):
             # Verify the actual Ollama model behind a direct or local LiteLLM request.
