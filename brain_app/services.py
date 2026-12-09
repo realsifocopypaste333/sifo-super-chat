@@ -1466,8 +1466,18 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             }]
             try:
                 repaired = chat_llm(repair_messages, tools=[])
-                repaired_text = str(repaired.get("content") or "").strip()
-                if repaired_text and not repaired.get("tool_calls"):
+                repaired_text = _clean_model_response_artifacts(
+                    str(repaired.get("content") or "")
+                )
+                # Small/local models can terminate a repair request after emitting
+                # only a Markdown heading (for example, "## Ay"). Never replace a
+                # usable answer with a shorter or still-truncated repair fragment.
+                if (
+                    repaired_text
+                    and not repaired.get("tool_calls")
+                    and len(repaired_text) > len(str(jawaban or "").strip())
+                    and not _biography_answer_needs_expansion(repaired_text)
+                ):
                     jawaban = repaired_text
             except Exception:
                 # A repair pass is best-effort; never discard the initial answer.
