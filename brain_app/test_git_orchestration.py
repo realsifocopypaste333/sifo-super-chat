@@ -151,3 +151,21 @@ class ThreeStoreOrchestratorTests(TestCase):
         self.assertEqual(Path(result["git_repository"]), orchestration.MAIN_GIT)
         ensure_repo.assert_called_once_with(orchestration.MAIN_GIT)
         write_manifest.assert_called_once()
+
+
+    def test_snapshot_all_stores_writes_three_distinct_git_vaults(self):
+        with patch("brain_app.orchestrator.create_sqlite_snapshot",
+                   side_effect=lambda db, dest: {"file": Path(dest).name + ".7z", "sha256": "abc"}), \\
+             patch("brain_app.orchestrator.write_manifest") as write_manifest, \\
+             patch("brain_app.orchestrator.ensure_repo") as ensure_repo, \\
+             patch("brain_app.orchestrator.commit_repo", return_value=True):
+            result = orchestration.snapshot_all_stores()
+        self.assertEqual(set(result["stores"]), {"main", "coding", "working"})
+        repos = {Path(item["git_repository"]) for item in result["stores"].values()}
+        self.assertEqual(repos, {
+            orchestration.MAIN_GIT,
+            orchestration.CODING_DB_GIT,
+            orchestration.WORKING_GIT,
+        })
+        self.assertEqual(ensure_repo.call_count, 3)
+        self.assertEqual(write_manifest.call_count, 3)
