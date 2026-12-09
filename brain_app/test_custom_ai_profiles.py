@@ -1815,9 +1815,9 @@ class ProviderProfileDeletionRegressionTests(SimpleTestCase):
             "active_id": "active-123",
             "profiles": [{"id": "active-123", "api_key": "active-secret"}],
         })
-        with patch.object(providers, "_clear_custom_provider_env") as clear_env, \\
-             patch.object(providers, "simpan_konfig") as save_config:
-            result = providers.hapus_custom_profile("active-123")
+        with patch.object(providers, "_clear_custom_provider_env") as clear_env:
+            with patch.object(providers, "simpan_konfig") as save_config:
+                result = providers.hapus_custom_profile("active-123")
         self.assertTrue(result["deleted"])
         self.assertTrue(result["was_active"])
         self.assertEqual(providers._read_custom_profiles()["profiles"], [])
@@ -1830,9 +1830,9 @@ class ProviderProfileDeletionRegressionTests(SimpleTestCase):
             "active_id": "active-456",
             "profiles": [{"id": "active-456", "api_key": "active-secret"}],
         })
-        with patch.object(providers, "_clear_custom_provider_env", side_effect=PermissionError("read only")), \\
-             patch.object(providers, "simpan_konfig", side_effect=OSError("read only")):
-            result = providers.hapus_custom_profile("active-456")
+        with patch.object(providers, "_clear_custom_provider_env", side_effect=PermissionError("read only")):
+            with patch.object(providers, "simpan_konfig", side_effect=OSError("read only")):
+                result = providers.hapus_custom_profile("active-456")
         self.assertTrue(result["deleted"])
         self.assertTrue(result["cleanup_warning"])
         self.assertEqual(providers._read_custom_profiles()["profiles"], [])
