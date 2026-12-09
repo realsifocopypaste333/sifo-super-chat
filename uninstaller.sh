@@ -161,7 +161,7 @@ fi
 # Stop only SIFO-owned runtime units; never stop existing Ollama/Hermes services by name.
 # Stop all known runtime units first so SQLite and application files are quiescent.
 SYSTEM_UNITS=()
-if [ "$DO_SERVICES" -eq 1 ]; then SYSTEM_UNITS+=(sifo-super-chat.service sifo-litellm.service); fi
+if [ "$DO_SERVICES" -eq 1 ]; then SYSTEM_UNITS+=(sifo-super-chat.service sifo-git-orchestrator.service sifo-litellm.service); fi
 if command -v systemctl >/dev/null 2>&1; then
   for unit in "${SYSTEM_UNITS[@]}"; do
     if $SUDO systemctl cat "$unit" >/dev/null 2>&1 && $SUDO systemctl is-active --quiet "$unit"; then
@@ -280,10 +280,11 @@ remove_system_unit() {
   ok "Removed SIFO system unit: $unit"
 }
 remove_system_unit sifo-super-chat.service
+remove_system_unit sifo-git-orchestrator.service
 remove_system_unit sifo-litellm.service
 
 # Remove timestamped copies of these exact SIFO unit files left by the installer.
-for unit in sifo-super-chat.service sifo-litellm.service; do
+for unit in sifo-super-chat.service sifo-git-orchestrator.service sifo-litellm.service; do
   base="/etc/systemd/system/$unit"
   for backup in "$base".backup.*; do
     [ -f "$backup" ] || continue
