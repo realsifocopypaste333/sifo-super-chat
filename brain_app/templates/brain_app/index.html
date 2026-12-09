@@ -1706,6 +1706,7 @@ $('custom-provider-preset')?.addEventListener('change',applyProviderPreset);
   else if(key.startsWith('pplx-'))provider='Perplexity';
   else if(key.startsWith('ms-'))provider='ModelScope Inference';
   else if(key.startsWith('hf_'))provider='Hugging Face Inference Providers';
+  else if(key.startsWith('bce-v3/'))provider='Baidu Qianfan';
   else if(key.startsWith('sk-proj-')||key.startsWith('sk-svcacct-'))provider='OpenAI';
   else if(key.startsWith('nvapi-')){provider='NVIDIA NIM / Novita';note='Prefix dipakai lebih dari satu layanan. Pilih provider manual atau biarkan server memeriksa keduanya dengan GET /models.'}
   else if(key.startsWith('sk-')){provider='Belum pasti · format sk- dipakai banyak provider';note='Pilih asal key secara manual. Jangan menebak OpenAI, Requesty, DeepSeek, atau provider lain.'}
