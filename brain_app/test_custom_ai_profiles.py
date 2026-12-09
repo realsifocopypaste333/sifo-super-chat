@@ -225,6 +225,8 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertIn("custom-provider-auto-connect", template)
         self.assertIn("Deteksi otomatis, verifikasi & simpan ke manager", template)
         self.assertIn("Pasting or typing a credential never triggers a network request", template)
+        self.assertIn("customAiLastKeyForHint", template)
+        self.assertIn("A provider hint selected for a previous credential", template)
         self.assertNotIn("scheduleCustomAiAutoDetect", template)
         self.assertNotIn("customAiAutoDetectTimer", template)
 
