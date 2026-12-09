@@ -53,7 +53,9 @@ class StopAllContractTests(unittest.TestCase):
     def test_root_helper_waits_for_systemd_state_not_only_is_active(self):
         self.assertIn("unit_active_state()", self.helper)
         self.assertIn('inactive|failed) return 1 ;;', self.helper)
-        self.assertIn('inactive|failed|not-found) return 0 ;;', self.helper)
+        self.assertIn('[[ -n "$load" && "$load" != not-found ]]',
+                      self.helper)
+        self.assertNotIn('""|inactive|failed) return 1 ;;', self.helper)
         self.assertIn("activating/deactivating", self.helper)
         self.assertIn("verify_scope system", self.helper)
         self.assertIn("verify_scope user", self.helper)
