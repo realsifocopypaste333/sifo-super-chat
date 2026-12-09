@@ -262,7 +262,8 @@ def _provider_models_http_error(response, provider_label, api_key=""):
             + detail
         )
     if status == 429:
-        retry = getattr(response, "headers", {}).get("Retry-After")
+        headers = getattr(response, "headers", {})
+        retry = headers.get("Retry-After") if hasattr(headers, "get") else None
         retry_note = f" Retry-After: {retry}." if isinstance(retry, (str, int, float)) else ""
         raise ModelAccessUncertain(
             f"{provider_label} terkena rate limit (HTTP 429). Tunggu lalu coba lagi."
