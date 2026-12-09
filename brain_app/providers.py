@@ -959,7 +959,14 @@ def _detect_openrouter_funding_tier(api_key):
         except ValueError as exc:
             raise ModelAccessUncertain("OpenRouter /key mengembalikan JSON yang tidak valid.") from exc
         data = payload.get("data") if isinstance(payload, dict) else None
-        if not isinstance(data, dict) or not isinstance(data.get("is_free_tier"), bool):
+        if not isinstance(data, dict):
+            raise ModelAccessUncertain("OpenRouter /key tidak mengembalikan metadata key yang valid.")
+        if data.get("is_management_key") is True:
+            raise ValueError(
+                "Key OpenRouter ini adalah Management API Key, bukan inference API key. "
+                "Buat/gunakan key biasa dengan prefix sk-or-v1- untuk mengakses model."
+            )
+        if not isinstance(data.get("is_free_tier"), bool):
             raise ModelAccessUncertain(
                 "OpenRouter /key tidak mengembalikan is_free_tier; tier key tidak dapat dipastikan."
             )
@@ -972,11 +979,17 @@ def _detect_openrouter_funding_tier(api_key):
         if isinstance(free_limits, dict):
             remaining = free_limits.get("remaining")
             limit = free_limits.get("limit")
+            used = free_limits.get("used")
             if isinstance(remaining, (int, float)) and isinstance(limit, (int, float)):
                 detail += " Free-model daily requests remaining: " + str(remaining) + "/" + str(limit) + "."
+            if isinstance(used, (int, float)):
+                detail += " Used today: " + str(used) + "."
         limit_remaining = _number_or_none(data.get("limit_remaining"))
         if limit_remaining is not None:
             detail += " API-key limit remaining: $" + format(limit_remaining, "g") + "."
+        limit_reset = data.get("limit_reset")
+        if isinstance(limit_reset, str) and limit_reset.strip():
+            detail += " Key limit reset: " + limit_reset.strip() + "."
         return tier, detail
     except (ValueError, RuntimeError, AccountTierMismatch, ModelAccessUncertain):
         raise
@@ -1241,8 +1254,10 @@ def detect_custom_provider(api_key, provider_hint=""):
 def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto"):
     """Detect provider and activate only a model verified for its selected account tier."""
     provider, label, base_url = detect_custom_provider(api_key, provider_hint)
-    full_catalog = discover_profile_model_catalog(provider, base_url, api_key)
+    # Authenticate and resolve OpenRouter key capabilities before fetching the
+    # public model catalogue. /models can return public data even for an invalid key.
     resolved_tier, detection = _resolve_profile_account_tier(provider, account_tier, api_key)
+    full_catalog = discover_profile_model_catalog(provider, base_url, api_key)
     allowed_catalog = _models_allowed_for_tier(provider, full_catalog, resolved_tier)
     models = [item["id"] for item in allowed_catalog]
     if resolved_tier == "unresolved":
