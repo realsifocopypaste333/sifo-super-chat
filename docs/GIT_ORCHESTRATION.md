@@ -60,7 +60,7 @@ Manually flush outboxes or snapshot all stores:
 
 ```bash
 venv/bin/python manage.py sifo_git_orchestrator sync
-venv/bin/python manage.py sifo_git_orchestrator snapshot-primary
+venv/bin/python manage.py sifo_git_orchestrator snapshot-all
 ```
 
 For a coding session:
