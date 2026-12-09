@@ -902,6 +902,7 @@ body{position:relative}
  <div class="divider" style="margin:18px 0"></div>
  <h3 class="section-title">Masukkan model custom sendiri / Manual custom model</h3>
  <p class="muted">Isi Model ID secara langsung jika model tidak muncul pada deteksi otomatis. Bisa digunakan untuk endpoint OpenAI-compatible seperti OpenRouter, LM Studio, vLLM, llama.cpp, LocalAI, dan server API sejenis.</p>
+ <div class="field"><label for="custom-provider-preset-search">Cari provider preset</label><input id="custom-provider-preset-search" type="search" placeholder="Cari nama provider…"></div>
  <div class="field"><label for="custom-provider-preset">Pilih layanan / Provider preset</label><select class="select" id="custom-provider-preset">
   <option value="">Pilih provider / Choose provider…</option>
   <option value="openrouter">OpenRouter · banyak model dalam satu API</option>
@@ -1642,6 +1643,19 @@ const OLLAMA_PRESETS={
  baidu_qianfan:{label:'Baidu Qianfan',url:'https://qianfan.baidubce.com/v2',model:'ernie-speed-128k',models:['ernie-speed-128k']},
  volcengine:{label:'Volcengine Ark',url:'https://ark.cn-beijing.volces.com/api/v3',model:'doubao-seed-1-6-flash',models:['doubao-seed-1-6-flash']},
  huggingface:{label:'Hugging Face Inference Providers',url:'https://router.huggingface.co/v1',model:'deepseek-ai/DeepSeek-V4.1-Flash',models:[]},
+ perplexity:{label:'Perplexity',url:'https://api.perplexity.ai',model:'sonar',models:[]},
+ nvidia:{label:'NVIDIA NIM',url:'https://integrate.api.nvidia.com/v1',model:'',models:[]},
+ novita:{label:'Novita AI',url:'https://api.novita.ai/v3/openai',model:'',models:[]},
+ sambanova:{label:'SambaNova',url:'https://api.sambanova.ai/v1',model:'',models:[]},
+ deepinfra:{label:'DeepInfra',url:'https://api.deepinfra.com/v1/openai',model:'',models:[]},
+ siliconflow:{label:'SiliconFlow',url:'https://api.siliconflow.com/v1',model:'',models:[]},
+ hyperbolic:{label:'Hyperbolic',url:'https://api.hyperbolic.xyz/v1',model:'',models:[]},
+ nebius:{label:'Nebius AI Studio',url:'https://api.studio.nebius.ai/v1',model:'',models:[]},
+ lambda:{label:'Lambda AI',url:'https://api.lambdalabs.com/v1',model:'',models:[]},
+ venice:{label:'Venice AI',url:'https://api.venice.ai/api/v1',model:'',models:[]},
+ friendli:{label:'Friendli AI',url:'https://api.friendli.ai/serverless/v1',model:'',models:[]},
+ inference_net:{label:'Inference.net',url:'https://api.inference.net/v1',model:'',models:[]},
+ '01ai':{label:'01.AI',url:'https://api.01.ai/v1',model:'',models:[]},
  local:{label:'Local OpenAI-compatible server',url:'http://127.0.0.1:1234/v1',model:'local-model',models:['local-model']}
 };
 function applyProviderPreset(){
@@ -1655,6 +1669,17 @@ function applyProviderPreset(){
 $('custom-provider-preset')?.addEventListener('change',applyProviderPreset);
 (function initCustomProviderDiscovery(){
  const search=$('custom-provider-provider-search'),select=$('custom-provider-auto-hint');
+ const presetSearch=$('custom-provider-preset-search'),presetSelect=$('custom-provider-preset');
+ if(presetSearch&&presetSelect){
+  presetSearch.addEventListener('input',()=>{
+   const query=presetSearch.value.trim().toLocaleLowerCase();
+   [...presetSelect.options].forEach((option,index)=>{
+    if(index===0){option.hidden=false;return}
+    option.hidden=Boolean(query)&&!option.textContent.toLocaleLowerCase().includes(query);
+   });
+   if(presetSelect.selectedOptions[0]?.hidden)presetSelect.value='';
+  });
+ }
  if(search&&select){
   search.addEventListener('input',()=>{
    const query=search.value.trim().toLocaleLowerCase();
