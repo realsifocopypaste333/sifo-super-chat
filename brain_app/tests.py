@@ -788,8 +788,8 @@ class RequestyProviderIsolationTests(SimpleTestCase):
     def test_ambiguous_sk_key_is_not_guessed_as_requesty_when_openai_rejects_it(self, mock_get):
         response = Mock()
         response.status_code = 401
-        mock_get.return_value = response
-        with self.assertRaisesRegex(ValueError, "Format key sk- ambigu"):
+        mock_get.side_effect = [response, response, response, response]
+        with self.assertRaisesRegex(ValueError, "Key sk- belum terverifikasi"):
             provider_engine.detect_custom_provider("sk-generic-test")
 
     @patch("brain_app.providers.requests.get")
@@ -797,7 +797,8 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         response = Mock()
         response.status_code = 200
         response.json.return_value = {"data": [{"id": "gpt-4.1-mini"}]}
-        mock_get.return_value = response
+        rejected = Mock(status_code=401)
+        mock_get.side_effect = [response, rejected, rejected, rejected]
         provider, label, base_url = provider_engine.detect_custom_provider("sk-legacy-test")
         self.assertEqual(provider, "openai")
         self.assertEqual(base_url, "https://api.openai.com/v1")
@@ -807,15 +808,42 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         openai_response = Mock(status_code=401)
         requesty_response = Mock(status_code=200)
         requesty_response.json.return_value = {"data": [{"id": "vendor/model"}]}
-        mock_get.side_effect = [openai_response, requesty_response]
+        rejected = Mock(status_code=401)
+        mock_get.side_effect = [openai_response, requesty_response, rejected, rejected]
 
         provider, label, base_url = provider_engine.detect_custom_provider("sk-legacy-requesty")
 
         self.assertEqual(provider, "requesty")
         self.assertEqual(base_url, "https://router.requesty.ai/v1")
-        self.assertEqual(mock_get.call_count, 2)
+        self.assertEqual(mock_get.call_count, 4)
         self.assertTrue(all(call.kwargs["headers"]["Authorization"] == "Bearer sk-legacy-requesty"
                             for call in mock_get.call_args_list))
+
+    @patch("brain_app.providers.requests.get")
+    def test_legacy_sk_key_detects_deepseek_after_other_providers_reject(self, mock_get):
+        rejected = Mock(status_code=401)
+        deepseek = Mock(status_code=200)
+        deepseek.json.return_value = {"data": [{"id": "deepseek-chat"}]}
+        mock_get.side_effect = [rejected, rejected, deepseek, rejected]
+
+        provider, label, base_url = provider_engine.detect_custom_provider("sk-deepseek-test")
+
+        self.assertEqual(provider, "deepseek")
+        self.assertEqual(base_url, "https://api.deepseek.com/v1")
+        self.assertEqual(mock_get.call_count, 4)
+
+    @patch("brain_app.providers.requests.get")
+    def test_legacy_sk_key_detects_siliconflow_after_other_providers_reject(self, mock_get):
+        rejected = Mock(status_code=401)
+        siliconflow = Mock(status_code=200)
+        siliconflow.json.return_value = {"data": [{"id": "Qwen/Qwen2.5-7B-Instruct"}]}
+        mock_get.side_effect = [rejected, rejected, rejected, siliconflow]
+
+        provider, label, base_url = provider_engine.detect_custom_provider("sk-siliconflow-test")
+
+        self.assertEqual(provider, "siliconflow")
+        self.assertEqual(base_url, "https://api.siliconflow.com/v1")
+        self.assertEqual(mock_get.call_count, 4)
 
     @patch("brain_app.providers.requests.get")
     def test_nvapi_key_selects_only_endpoint_that_authenticates(self, mock_get):
