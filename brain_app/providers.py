@@ -1015,7 +1015,7 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
         return detected, "provider_detected: " + message
     if requested in {"free", "paid"}:
         return requested, "user_confirmed: selected explicitly in SIFO."
-    if provider_id in {"openai", "deepseek"}:
+    if provider_id in {"openai", "deepseek", "anthropic"}:
         return "paid", "provider_pricing: direct API usage is billed per token."
     if provider_id == "google":
         if requested == "auto":
