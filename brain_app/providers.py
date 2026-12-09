@@ -2091,11 +2091,9 @@ def edit_custom_profile(profile_id, label=None, base_url=None, api_key=None, mod
     if not new_key:
         raise ValueError("API key profil tidak tersedia; masukkan API key pengganti.")
     new_url = _valid_custom_base_url(new_url)
-    # Never let the temporary save performed by tambah_custom_profile overwrite
-    # a different saved profile that happens to use the replacement URL/key pair.
-    # That would silently merge two manager entries and could change the wrong
-    # profile's label/model. Editing the current profile with its own pair remains
-    # supported and keeps its stable ID.
+    # A credential pair already owned by another profile must not be reassigned
+    # during an edit: that would merge two manager entries and overwrite the
+    # other profile's label/model. Editing this profile's own pair is allowed.
     duplicate = next((
         item for item in data.get("profiles", [])
         if isinstance(item, dict)
@@ -2125,8 +2123,6 @@ def edit_custom_profile(profile_id, label=None, base_url=None, api_key=None, mod
     if created is None:
         raise RuntimeError("Profil hasil edit tidak ditemukan setelah verifikasi.")
     was_active = data.get("active_id") == str(profile_id)
-    if was_active:
-        _write_custom_profiles(fresh)
     if was_active:
         # Keep the live custom provider configuration synchronized with the
         # edited credentials/model instead of leaving stale environment values.
