@@ -1002,6 +1002,12 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
         if requested == "paid":
             return "paid", "user_filter: paid/approved models; pricing is evaluated per model."
         return "all", "provider_detected: authenticated Requesty /v1/models key-scoped catalogue; Free/Paid is model-based."
+    if provider_id == "anthropic":
+        if requested == "free":
+            raise AccountTierMismatch(
+                "Anthropic direct API tidak menyediakan tier inference Free; penggunaan API ditagih berdasarkan token."
+            )
+        return "paid", "provider_pricing: Anthropic direct API usage is billed per token."
     if provider_id == "openrouter":
         # /key reports is_free_tier for this exact authenticated inference key.
         detected, message = _detect_openrouter_funding_tier(api_key)
@@ -1017,7 +1023,7 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
         return detected, "provider_detected: " + message
     if requested in {"free", "paid"}:
         return requested, "user_confirmed: selected explicitly in SIFO."
-    if provider_id in {"openai", "deepseek", "anthropic"}:
+    if provider_id in {"openai", "deepseek"}:
         return "paid", "provider_pricing: direct API usage is billed per token."
     if provider_id == "google":
         if requested == "auto":
