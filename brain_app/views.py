@@ -150,7 +150,7 @@ def _provider_management_api_required(view):
 @require_GET
 @_authenticated_api_required
 def api_chat_history(request):
-    """Daftar percakapan milik pengguna yang sedang login."""
+    """Daftar percakapan untuk akun login atau pemilik sesi lokal loopback."""
     owner_id = _chat_owner_id(request)
     db = get_db()
     try:
