@@ -90,7 +90,7 @@ port_aktif() {
 }
 unit_aktif()   { systemctl is-active --quiet "$1" 2>/dev/null; }
 # Recognize vendor units in /lib and /usr/lib as well as /etc overrides.
-unit_ada()     { systemctl cat "$1" >/dev/null 2>&1; }
+unit_ada()     { systemctl_root cat "$1" >/dev/null 2>&1; }
 tunggu_port()  { local p="$1" n=0; while [ $n -lt 100 ]; do port_aktif "$p" && return 0; sleep 0.2; n=$((n+1)); done; return 1; }
 
 # The installed product UI is the React + PlayCanvas shell served by Node.
