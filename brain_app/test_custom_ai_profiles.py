@@ -322,7 +322,7 @@ class ModelPickerVisibilityTests(SimpleTestCase):
     def test_edit_rejects_credentials_owned_by_another_profile_without_mutating_either(self):
         model = FREE_MODEL
         catalog = [catalog_item(model, "free", "0", "0")]
-        with patch.object(providers, "_detect_openrouter_funding_tier", return_value=("paid", "test tier")), \\
+        with patch.object(providers, "_detect_openrouter_funding_tier", return_value=("paid", "test tier")), \
              patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
             first = providers.tambah_custom_profile(
                 "Personal", "https://openrouter.ai/api/v1", "sk-first-secret",
