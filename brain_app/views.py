@@ -106,20 +106,42 @@ def _authenticated_api_required(view):
 
 
 def _chat_owner_id(request):
-    """Return a stable owner for chat history, including passwordless loopback use.
+    """Resolve chat ownership without hiding a single-account legacy archive.
 
-    The React/Django workspace intentionally permits local loopback access without
-    a Django login. SQLite chat_sessions.owner_id is NOT NULL, so anonymous local
-    chats use reserved owner 0; authenticated users keep their own primary key.
-    Remote anonymous clients are never assigned this local owner.
+    The local React/Django workspace permits passwordless loopback access. Older
+    sessions may still belong to the one Django account used before local access
+    was enabled. When there is exactly one non-local owner, reuse that owner for
+    the local workspace and fold only reserved owner-0 sessions into it. Never
+    merge or expose histories when multiple account owners exist.
     """
     user = getattr(request, "user", None)
     owner_id = getattr(user, "pk", None) if user and getattr(user, "is_authenticated", False) else None
     if owner_id is not None:
         return int(owner_id)
-    if _is_local_sifo_client(request):
+    if not _is_local_sifo_client(request):
+        raise PermissionError("Login diperlukan untuk mengakses riwayat chat.")
+
+    db = get_db()
+    try:
+        legacy_owners = [
+            int(row[0]) for row in db.execute(
+                "SELECT DISTINCT owner_id FROM chat_sessions WHERE owner_id<>0 ORDER BY owner_id"
+            ).fetchall()
+        ]
+        if len(legacy_owners) == 1:
+            # Owner 0 is reserved exclusively for anonymous local sessions created
+            # by SIFO. Reassigning these records is safe only when one legacy
+            # account exists; conversations owned by actual users are untouched.
+            legacy_owner = legacy_owners[0]
+            db.execute(
+                "UPDATE chat_sessions SET owner_id=? WHERE owner_id=0",
+                (legacy_owner,),
+            )
+            db.commit()
+            return legacy_owner
         return 0
-    raise PermissionError("Login diperlukan untuk mengakses riwayat chat.")
+    finally:
+        db.close()
 
 
 def _staff_api_required(view):
