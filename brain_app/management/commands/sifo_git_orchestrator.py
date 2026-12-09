@@ -33,6 +33,7 @@ class Command(BaseCommand):
         parser.add_argument("--test-result", default="")
         parser.add_argument("--status", default="completed")
         parser.add_argument("--interval", type=int, default=15)
+        parser.add_argument("--snapshot-interval", type=int, default=900)
 
     def handle(self, *args, **opts):
         action = opts["action"]
@@ -64,14 +65,18 @@ class Command(BaseCommand):
             elif action == "finish-work":
                 result = orchestration.finish_work(opts["session"], opts["status"])
             elif action == "daemon":
-                self.run_daemon(opts["interval"])
+                self.run_daemon(opts["interval"], opts["snapshot_interval"])
                 return
             self.stdout.write(json.dumps(result, ensure_ascii=False, indent=2))
 
-    def run_daemon(self, interval):
+    def run_daemon(self, interval, snapshot_interval):
         if not 3 <= int(interval) <= 300:
             raise CommandError("--interval harus 3..300 detik.")
+        if not 60 <= int(snapshot_interval) <= 86_400:
+            raise CommandError("--snapshot-interval harus 60..86400 detik.")
         stopping = False
+        last_snapshot_revision = None
+        last_snapshot_at = 0.0
 
         def request_stop(signum, frame):
             nonlocal stopping
@@ -89,6 +94,15 @@ class Command(BaseCommand):
                         logger.error("Orchestration maintenance reported problems: %s", result)
                     elif any(result["synced"].values()) or any(result["synced_after_capture"].values()):
                         logger.info("Orchestration maintenance: %s", result)
+                    revision = orchestration._store_revision_token()
+                    now = time.monotonic()
+                    if (revision != last_snapshot_revision
+                            and (last_snapshot_revision is None
+                                 or now - last_snapshot_at >= int(snapshot_interval))):
+                        snapshot = orchestration.snapshot_all_stores()
+                        last_snapshot_revision = snapshot["revision"]
+                        last_snapshot_at = time.monotonic()
+                        logger.info("All three SQLite stores snapshotted to Git: %s", snapshot)
                 except Exception:
                     logger.exception("Orchestration maintenance tick failed; retrying next interval.")
                 for _ in range(int(interval)):
