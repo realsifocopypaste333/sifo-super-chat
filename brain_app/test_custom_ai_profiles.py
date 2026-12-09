@@ -27,6 +27,61 @@ def catalog_item(model_id, tier, prompt=None, completion=None):
     }
 
 
+class CustomProviderRegistryTests(SimpleTestCase):
+    """Regression tests for automatic and explicit Custom AI provider selection."""
+
+    def test_new_official_openai_compatible_providers_have_matching_manual_endpoints(self):
+        expected = {
+            "moonshot": "https://api.moonshot.ai/v1",
+            "zhipu": "https://open.bigmodel.cn/api/paas/v4",
+            "dashscope": "https://dashscope-intl.aliyuncs.com/compatible-mode/v1",
+            "minimax": "https://api.minimax.io/v1",
+            "modelscope": "https://api-inference.modelscope.cn/v1",
+            "baidu_qianfan": "https://qianfan.baidubce.com/v2",
+            "volcengine": "https://ark.cn-beijing.volces.com/api/v3",
+        }
+        for provider_id, endpoint in expected.items():
+            with self.subTest(provider=provider_id):
+                provider, label, detected_endpoint = providers.detect_custom_provider(
+                    "manual-test-key", provider_hint=provider_id
+                )
+                self.assertEqual(provider, provider_id)
+                self.assertTrue(label)
+                self.assertEqual(detected_endpoint, endpoint)
+                self.assertEqual(
+                    providers._custom_provider_identity(endpoint)[0], provider_id
+                )
+
+    def test_all_registered_provider_ids_are_available_for_manual_selection(self):
+        registry = providers._CUSTOM_PROVIDER_ENDPOINTS
+        for provider_id, (label, host, path) in registry.items():
+            with self.subTest(provider=provider_id):
+                endpoint = "https://" + host + path
+                detected_id, detected_label = providers._custom_provider_identity(endpoint)
+                self.assertEqual(detected_id, provider_id)
+                self.assertEqual(detected_label, label)
+                resolved_id, resolved_label, resolved_endpoint = (
+                    providers.detect_custom_provider("manual-test-key", provider_hint=provider_id)
+                )
+                self.assertEqual(resolved_id, provider_id)
+                self.assertEqual(resolved_label, label)
+                self.assertEqual(resolved_endpoint, endpoint)
+
+    def test_unknown_manual_provider_is_rejected_without_network_requests(self):
+        with patch.object(providers.requests, "get") as get:
+            with self.assertRaisesRegex(ValueError, "Provider belum didukung"):
+                providers.detect_custom_provider("manual-test-key", provider_hint="not-a-provider")
+        get.assert_not_called()
+
+    def test_shared_sk_prefix_is_not_guessed_when_no_provider_authenticates(self):
+        failed = Mock(status_code=401)
+        failed.json.return_value = {}
+        with patch.object(providers.requests, "get", return_value=failed) as get:
+            with self.assertRaisesRegex(ValueError, "Pilih provider asal key"):
+                providers.detect_custom_provider("sk-shared-prefix-key")
+        self.assertEqual(get.call_count, 4)
+
+
 class ModelPickerVisibilityTests(SimpleTestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
