@@ -1196,6 +1196,17 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             ],
         )
 
+    def test_requesty_shared_sk_key_detection_accepts_authenticated_empty_model_list(self):
+        empty = Mock(status_code=200)
+        empty.json.return_value = {"object": "list", "data": []}
+        rejected = Mock(status_code=401)
+        rejected.json.return_value = {"error": {"message": "Unauthorized"}}
+        with patch.object(providers.requests, "get", side_effect=[rejected, empty, rejected, rejected]):
+            provider, label, base_url = providers.detect_custom_provider("sk-requesty-no-approved-models")
+        self.assertEqual(provider, "requesty")
+        self.assertEqual(label, "Requesty")
+        self.assertEqual(base_url, "https://router.requesty.ai/v1")
+
     def test_requesty_catalog_accepts_chat_completions_metadata_and_pricing_object(self):
         response = Mock(status_code=200)
         response.json.return_value = {"object": "list", "data": [
