@@ -2740,6 +2740,10 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
             raise
 
         fallback = dict(payload)
+        if not tools:
+            # With no tool protocol to remove, retry a rejected forced-hardware
+            # options payload once using Ollama's plain-chat defaults.
+            fallback = _ollama_retry_without_optional_options(fallback)
         if tools:
             # Some GGUF templates reject Ollama's tool-calling protocol.
             fallback.pop("tools", None)
