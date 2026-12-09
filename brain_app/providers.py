@@ -2544,19 +2544,64 @@ def _clear_custom_provider_env():
 
 
 def hapus_custom_profile(profile_id):
-    data = _read_custom_profiles()
-    profiles = data.get("profiles", [])
-    target = next((item for item in profiles if item.get("id") == profile_id), None)
-    if target is None:
-        raise ValueError("Profil Custom AI tidak ditemukan.")
-    was_active = data.get("active_id") == profile_id
-    data["profiles"] = [item for item in profiles if item.get("id") != profile_id]
-    if was_active:
-        data["active_id"] = ""
-        _clear_custom_provider_env()
-        simpan_konfig("litellm", "lfm3-nothink")
-    _write_custom_profiles(data)
-    return {"deleted": True, "was_active": was_active}
+    """Delete a saved credential first; cleanup of active runtime config must not block deletion."""
+    if not isinstance(profile_id, str) or not profile_id.strip():
+        raise ValueError("ID profil API key wajib diisi.")
+    profile_id = profile_id.strip()
+
+    with _CUSTOM_PROFILES_LOCK:
+        data = _read_custom_profiles()
+        profiles = data.get("profiles", [])
+        if not isinstance(profiles, list):
+            raise RuntimeError("Daftar profil API key tidak valid.")
+        target = next((
+            item for item in profiles
+            if isinstance(item, dict) and str(item.get("id", "")) == profile_id
+        ), None)
+        if target is None:
+            raise ValueError("Profil Custom AI tidak ditemukan atau sudah dihapus.")
+
+        was_active = data.get("active_id") == profile_id
+        data["profiles"] = [
+            item for item in profiles
+            if not (isinstance(item, dict) and str(item.get("id", "")) == profile_id)
+        ]
+        if was_active:
+            data["active_id"] = ""
+
+        # Persist the removal before touching the active provider environment.
+        # A failure to reset the active model must never resurrect/retain the key.
+        try:
+            _write_custom_profiles(data)
+        except OSError as exc:
+            raise RuntimeError(
+                "Gagal menyimpan penghapusan API key. Periksa izin tulis folder data SIFO."
+            ) from exc
+
+        cleanup_warning = ""
+        if was_active:
+            try:
+                _clear_custom_provider_env()
+            except OSError as exc:
+                logger.exception("API profile deleted but legacy environment cleanup failed")
+                cleanup_warning = (
+                    "Profil sudah dihapus, tetapi pembersihan konfigurasi Custom AI lama gagal. "
+                    "Periksa izin tulis file .env."
+                )
+            try:
+                simpan_konfig("litellm", "lfm3-nothink")
+            except (OSError, RuntimeError, ValueError) as exc:
+                logger.exception("API profile deleted but active model reset failed")
+                reset_warning = (
+                    "Profil sudah dihapus, tetapi model aktif belum berhasil dialihkan ke LiteLLM."
+                )
+                cleanup_warning = (cleanup_warning + " " + reset_warning).strip()
+
+        return {
+            "deleted": True,
+            "was_active": was_active,
+            "cleanup_warning": cleanup_warning,
+        }
 
 
 def _custom_models():
