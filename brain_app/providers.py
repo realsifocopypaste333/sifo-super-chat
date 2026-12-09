@@ -798,8 +798,14 @@ def discover_requesty_model_catalog(api_key, base_url="https://router.requesty.a
             else:
                 tier_class = "unknown"
             input_price, output_price = item.get("input_price"), item.get("output_price")
-            if isinstance(item.get("pricing"), list):
-                rows = [row for row in item["pricing"] if isinstance(row, dict)]
+            pricing_meta = item.get("pricing")
+            if isinstance(pricing_meta, dict):
+                if input_price is None:
+                    input_price = pricing_meta.get("input_price")
+                if output_price is None:
+                    output_price = pricing_meta.get("output_price")
+            elif isinstance(pricing_meta, list):
+                rows = [row for row in pricing_meta if isinstance(row, dict)]
                 if rows:
                     if input_price is None:
                         input_price = rows[0].get("input_price")
