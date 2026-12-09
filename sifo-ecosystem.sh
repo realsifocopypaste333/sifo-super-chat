@@ -966,9 +966,13 @@ native_webui_prepare_local() {
     say "GAGAL: Hermes CLI tidak ditemukan untuk pengguna $USER_NAME."
     return 1
   fi
+  if ! run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --help >/dev/null 2>&1'; then
+    say "GAGAL: versi Hermes Agent yang terpasang belum menyediakan perintah hermes webapp. Perbarui Hermes Agent melalui: sifo-ecosystem install agent"
+    return 1
+  fi
 
-  # Repair only ~/.hermes and its two config files if an old root-run
-  # Hermes command left them root-owned. Never recursively chown all Hermes data.
+  # Repair only ~/.hermes and the specific files used by the local Webapp.
+  # Never recursively chown credentials, conversation history, or user data.
   if [[ -d "$HERMES_HOME" ]]; then
     local owner
     owner="$(stat -c '%U' "$HERMES_HOME" 2>/dev/null || true)"
@@ -997,15 +1001,15 @@ native_webui_prepare_local() {
         fi
       fi
     done
-    run_as_user chmod 700 "$HERMES_HOME"
-    if run_as_user test -f "$HERMES_HOME/.env"; then run_as_user chmod 600 "$HERMES_HOME/.env"; fi
+    run_as_user chmod 700 "$HERMES_HOME" || return 1
+    if run_as_user test -f "$HERMES_HOME/.env"; then run_as_user chmod 600 "$HERMES_HOME/.env" || return 1; fi
+  else
+    run_as_user mkdir -p "$HERMES_HOME" || return 1
   fi
 
-  # Port 8000 is the private gateway Webapp. The auth gate is enabled if either
-  # the listener is non-loopback OR webapp.public_url is set. Clear both causes.
-  # Hermes reads Webapp settings only when the gateway starts, so restart the
-  # exact existing Gateway unit after a config change before minting a browser link.
-  local configure_result=""
+  # Gateway serves the Webapp, but loopback access must use Hermes' official
+  # one-time sign-in handoff. A bare visit to :8000 is not an authenticated session.
+  local configure_result="" gateway_status_before="" gateway_status="" attempt=0
   if ! configure_result="$(run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc '
     set -Eeuo pipefail
     changed=0
@@ -1042,8 +1046,7 @@ native_webui_prepare_local() {
   fi
   printf '%s\n' "$configure_result" | sed '/^SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=/d'
 
-  # Repair only the Webapp session directory and token permissions. Never
-  # regenerate, delete, print, or rotate the existing session-token.
+  # Keep the existing session-token intact; repair only ownership and mode.
   if (( EUID == 0 )); then
     chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp" 2>/dev/null || true
     chmod 700 "$HERMES_HOME/webapp" 2>/dev/null || true
@@ -1058,32 +1061,73 @@ native_webui_prepare_local() {
     fi
   fi
 
-  local gateway_status_before=""
   gateway_status_before="$(run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --status' 2>&1 || true)"
-  if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]] ||
-    ! grep -Fq "Serving at http://127.0.0.1:8000" <<<"$gateway_status_before"; then
-    if has_user_unit hermes-gateway.service; then
+
+  # Ensure an actual Gateway service exists. The installer intentionally leaves
+  # companion services stopped, so previously there may be no active listener.
+  if ! has_user_unit hermes-gateway.service && ! has_sys_unit hermes-gateway.service; then
+    say "Gateway systemd belum ditemukan; memasang service resmi sebagai pengguna $USER_NAME."
+    run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway install' || {
+      say "GAGAL: Hermes Gateway service tidak berhasil dipasang."
+      return 1
+    }
+  fi
+
+  if has_user_unit hermes-gateway.service; then
+    user_systemctl daemon-reload || return 1
+    if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]] ||
+      ! grep -Fq "Serving at http://127.0.0.1:8000" <<<"$gateway_status_before"; then
+      user_systemctl enable hermes-gateway.service || return 1
       user_systemctl restart hermes-gateway.service || {
-        say "GAGAL: Hermes Gateway user service tidak bisa direstart untuk menerapkan mode lokal."
-        return 1
-      }
-    elif has_sys_unit hermes-gateway.service; then
-      systemctl_root restart hermes-gateway.service || {
-        say "GAGAL: Hermes Gateway system service tidak bisa direstart untuk menerapkan mode lokal."
+        say "GAGAL: Hermes Gateway user service tidak bisa direstart untuk menerapkan Webapp."
         return 1
       }
     else
-      run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway restart' || {
-        say "GAGAL: Hermes Gateway tidak bisa direstart untuk menerapkan mode lokal."
+      user_systemctl enable --now hermes-gateway.service || return 1
+    fi
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root daemon-reload || return 1
+    if [[ "$configure_result" == *"SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=1"* ]] ||
+      ! grep -Fq "Serving at http://127.0.0.1:8000" <<<"$gateway_status_before"; then
+      systemctl_root enable hermes-gateway.service || return 1
+      systemctl_root restart hermes-gateway.service || {
+        say "GAGAL: Hermes Gateway system service tidak bisa direstart untuk menerapkan Webapp."
         return 1
       }
+    else
+      systemctl_root enable --now hermes-gateway.service || return 1
     fi
+  else
+    say "GAGAL: hermes-gateway.service belum terbentuk setelah installer Gateway dijalankan."
+    return 1
   fi
 
-  say "OK: konfigurasi Hermes Webapp lokal ditetapkan ke 127.0.0.1:8000; public_url dihapus."
-  say "Memeriksa status Webapp dari Gateway yang sedang berjalan:"
-  run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --status' ||
-    say "INFO: Webapp belum siap menurut status Gateway; perintah hermes webapp berikutnya akan mencoba menyiapkan Gateway."
+  # A successful systemd restart is not enough: confirm the Gateway actually
+  # serves the configured Webapp address before declaring repair successful.
+  for ((attempt=0; attempt<30; attempt++)); do
+    gateway_status="$(run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --status' 2>&1 || true)"
+    if grep -Fq "Serving at http://127.0.0.1:8000" <<<"$gateway_status"; then
+      say "OK: Hermes Webapp benar-benar dilayani Gateway pada 127.0.0.1:8000."
+      printf '%s\n' "$gateway_status"
+      return 0
+    fi
+    sleep 1
+  done
+
+  say "GAGAL: Gateway service ada, tetapi Hermes Webapp belum melayani 127.0.0.1:8000."
+  say "Status resmi Hermes:"
+  printf '%s\n' "$gateway_status" | sed -E 's/((token|api[_-]?key|password|secret)[=: ]+)[^ ,;]+/\1[REDACTED]/Ig; s/Bearer [A-Za-z0-9._~+\/-]+/Bearer [REDACTED]/g; s/sk-[A-Za-z0-9_-]{10,}/[REDACTED]/g'
+  say "Log Gateway terakhir:"
+  if has_user_unit hermes-gateway.service; then
+    run_as_user journalctl --user -u hermes-gateway.service -n 50 --no-pager 2>/dev/null |
+      grep -Ei 'error|fail|traceback|exception|address already|permission|refused|not found|invalid|denied|bind|session|token|auth|webapp' |
+      tail -n 12 || true
+  elif has_sys_unit hermes-gateway.service; then
+    systemctl_root journalctl -u hermes-gateway.service -n 50 --no-pager 2>/dev/null |
+      grep -Ei 'error|fail|traceback|exception|address already|permission|refused|not found|invalid|denied|bind|session|token|auth|webapp' |
+      tail -n 12 || true
+  fi
+  return 1
 }
 cmd_native_webui_diagnose() {
   say "=== HERMES BAWAAN :8000 (RINGKAS) ==="
@@ -1313,11 +1357,11 @@ repair_systemd_one() {
       if user_has_command hermes; then say "OK: Hermes Agent CLI tersedia. Tidak ada unit mandiri; daemon-nya Hermes Gateway."; else say "SKIP: Hermes Agent belum terpasang."; return 1; fi ;;
     gateway)
       user_has_command hermes || { say "ERROR: Hermes Agent CLI belum tersedia."; return 1; }
-      run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway install' || return 1
-      if has_user_unit hermes-gateway.service; then user_systemctl daemon-reload && user_systemctl enable --now hermes-gateway.service
-      elif has_sys_unit hermes-gateway.service; then systemctl_root daemon-reload && systemctl_root enable --now hermes-gateway.service
-      else say "ERROR: hermes-gateway.service tidak ditemukan."; return 1; fi
-      say "OK: Hermes Gateway/native WebUI aktif (port 8000)." ;;
+      native_webui_prepare_local || return 1
+      if has_user_unit hermes-gateway.service; then user_systemctl is-active --quiet hermes-gateway.service || return 1
+      elif has_sys_unit hermes-gateway.service; then systemctl_root is-active --quiet hermes-gateway.service || return 1
+      else return 1; fi
+      say "OK: Hermes Gateway aktif dan Webapp terverifikasi pada 127.0.0.1:8000." ;;
     opencode)
       user_has_command opencode || { say "SKIP: OpenCode CLI belum terpasang."; return 1; }
       start_opencode_web || return 1
