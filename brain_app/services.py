@@ -1469,7 +1469,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 repaired_text = str(repaired.get("content") or "").strip()
                 if repaired_text and not repaired.get("tool_calls"):
                     jawaban = repaired_text
-            except (OllamaRequestCancelled, Exception):
+            except Exception:
                 # A repair pass is best-effort; never discard the initial answer.
                 pass
         jawaban = _clean_model_response_artifacts(jawaban)
