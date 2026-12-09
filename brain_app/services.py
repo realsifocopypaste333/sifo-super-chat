@@ -1165,8 +1165,8 @@ def _markdown_heading_slug(title):
     """Build stable GitHub-style Markdown heading anchors."""
     slug = str(title or "").strip().lower()
     slug = re.sub(r"`+", "", slug)
-    slug = re.sub(r"[^\\w\\- ]", "", slug, flags=re.UNICODE)
-    return re.sub(r"\\s+", "-", slug).strip("-")
+    slug = re.sub(r"[^\w\- ]", "", slug, flags=re.UNICODE)
+    return re.sub(r"\s+", "-", slug).strip("-")
 
 
 def _ensure_encyclopedic_toc(answer, response_language="id"):
@@ -1175,12 +1175,12 @@ def _ensure_encyclopedic_toc(answer, response_language="id"):
     headings = []
     in_fence = False
     for line in source.splitlines():
-        if re.match(r"^\\s*```", line):
+        if re.match(r"^\s*```", line):
             in_fence = not in_fence
             continue
         if in_fence:
             continue
-        match = re.match(r"^(#{2,4})\\s+(.+?)\\s*#*\\s*$", line)
+        match = re.match(r"^(#{2,4})\s+(.+?)\s*#*\s*$", line)
         if match:
             title = match.group(2).strip()
             if title and title.lower() not in {
@@ -1189,7 +1189,7 @@ def _ensure_encyclopedic_toc(answer, response_language="id"):
                 headings.append((len(match.group(1)), title))
     if len(headings) < 4:
         return source
-    if re.search(r"(?im)^#{1,4}\\s+(?:daftar isi|table of contents)\\s*$", source):
+    if re.search(r"(?im)^#{1,4}\s+(?:daftar isi|table of contents)\s*$", source):
         return source
 
     counts = {}
@@ -1205,10 +1205,10 @@ def _ensure_encyclopedic_toc(answer, response_language="id"):
         entries.append(f"{indent}- [{title}](#{slug})")
 
     toc_title = "Table of Contents" if _normalize_chat_response_language(response_language) == "en" else "Daftar Isi"
-    toc = f"## {toc_title}\\n\\n" + "\\n".join(entries) + "\\n\\n"
+    toc = f"## {toc_title}\n\n" + "\n".join(entries) + "\n\n"
     # Put the TOC after the opening lead/title and immediately before the
     # first article section, matching the familiar encyclopedia layout.
-    first_section = re.search(r"(?m)^##\\s+", source)
+    first_section = re.search(r"(?m)^##\s+", source)
     if not first_section:
         return source
     return source[:first_section.start()] + toc + source[first_section.start():]
