@@ -341,31 +341,70 @@ cmd_start() {
 # ------------------------------------------------------------
 #  STOP — hanya yang diluncurkan SIFO / only SIFO-launched ones
 # ------------------------------------------------------------
+unit_active_state() {
+  systemctl_root show "$1" -p ActiveState --value 2>/dev/null || printf '%s' "unknown"
+}
+
+unit_state_stopped() {
+  case "$1" in
+    inactive|failed|not-found) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
 hentikan_unit() {
-  local unit="$1" nama="$2"
-  if unit_ada "$unit" && unit_aktif "$unit"; then
-    mulai_spin "$(m id "menghentikan $nama (systemd)..." && m en "stopping $nama (systemd)...")"
-    systemctl_root stop "$unit" 2>/dev/null
-    henti_spin; ok "$(m id "$nama: dihentikan" && m en "$nama: stopped")"
-  elif [ -f "$RUN/$3.kita" ] && [ -f "$RUN/$3.pid" ]; then
-    local pid; pid="$(cat "$RUN/$3.pid" 2>/dev/null || true)"
-    if [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null; then
-      mulai_spin "$(m id "menghentikan $nama (pid $pid)..." && m en "stopping $nama (pid $pid)...")"
-      kill "$pid" 2>/dev/null || true
-      local n=0; while kill -0 "$pid" 2>/dev/null && [ $n -lt 25 ]; do sleep 0.2; n=$((n+1)); done
-      kill -9 "$pid" 2>/dev/null || true
-      henti_spin; ok "$(m id "$nama: dihentikan" && m en "$nama: stopped")"
+  local unit="$1" nama="$2" key="${3:-}" state="" n=0 result=0
+  if unit_ada "$unit"; then
+    state="$(unit_active_state "$unit")"
+    if ! unit_state_stopped "$state"; then
+      mulai_spin "$(m id "menghentikan $nama (systemd)..." && m en "stopping $nama (systemd)...")"
+      if ! systemctl_root stop "$unit"; then
+        gal "$(m id "Permintaan stop $unit gagal; memeriksa status aktual..." && m en "Stop request for $unit failed; checking actual state...")"
+        result=1
+      fi
+      while [[ "$n" -lt 30 ]]; do
+        state="$(unit_active_state "$unit")"
+        unit_state_stopped "$state" && break
+        sleep 0.2
+        n=$((n+1))
+      done
+      if ! unit_state_stopped "$state"; then
+        gal "$(m id "$nama masih aktif (ActiveState=$state); mengirim SIGKILL hanya ke unit $unit..." && m en "$nama is still active (ActiveState=$state); sending SIGKILL only to unit $unit...")"
+        systemctl_root kill --kill-who=all --signal=SIGKILL "$unit" 2>/dev/null || true
+        systemctl_root stop "$unit" 2>/dev/null || true
+        n=0
+        while [[ "$n" -lt 10 ]]; do
+          state="$(unit_active_state "$unit")"
+          unit_state_stopped "$state" && break
+          sleep 0.2
+          n=$((n+1))
+        done
+      fi
+      henti_spin
+      if unit_state_stopped "$state"; then
+        ok "$(m id "$nama: berhenti (ActiveState=$state)" && m en "$nama: stopped (ActiveState=$state)")"
+      else
+        gal "$(m id "$nama masih berjalan (ActiveState=$state)." && m en "$nama is still running (ActiveState=$state).")"
+        result=1
+      fi
     else
-      ok "$(m id "$nama: tidak berjalan" && m en "$nama: not running")"
+      ok "$(m id "$nama: sudah tidak aktif (ActiveState=$state)" && m en "$nama: already inactive (ActiveState=$state)")"
     fi
-    rm -f "$RUN/$3.pid" "$RUN/$3.kita"
   else
-    ok "$(m id "$nama: tidak berjalan" && m en "$nama: not running")"
+    ok "$(m id "$nama: unit systemd tidak terpasang" && m en "$nama: systemd unit is not installed")"
   fi
+
+  # A manually launched process is separate from a systemd unit. Stop it only
+  # when this checkout's own PID + ownership marker and command line agree.
+  if [[ -n "$key" && -f "$RUN/$key.kita" && -f "$RUN/$key.pid" ]]; then
+    stop_tracked_process "$key" "$nama" || result=1
+  fi
+  return "$result"
 }
 
 stop_tracked_process() {
-  local key="$1" label="$2" pid_file="$RUN/$1.pid" flag_file="$RUN/$1.kita" pid command_line=""
+  local key="$1" label="$2" pid_file="$RUN/$1.pid" flag_file="$RUN/$1.kita"
+  local pid command_line="" state="" n=0
   if [[ ! -f "$pid_file" || ! -f "$flag_file" ]]; then
     ok "$(m id "$label: tidak ada PID manual terkelola" && m en "$label: no tracked manual PID")"
     return 0
@@ -387,44 +426,57 @@ stop_tracked_process() {
     rm -f "$pid_file" "$flag_file"
     return 1
   }
+
   kill "$pid" 2>/dev/null || true
-  local n=0
-  while kill -0 "$pid" 2>/dev/null && [[ "$n" -lt 30 ]]; do sleep 0.2; n=$((n+1)); done
+  while kill -0 "$pid" 2>/dev/null && [[ "$n" -lt 30 ]]; do
+    state="$(ps -p "$pid" -o stat= 2>/dev/null | tr -d ' ' || true)"
+    [[ "$state" == Z* ]] && break
+    sleep 0.2
+    n=$((n+1))
+  done
   if kill -0 "$pid" 2>/dev/null; then
-    command_line="$(ps -p "$pid" -o args= 2>/dev/null || true)"
-    case "$key" in
-      web) [[ "$command_line" == *"$DIR/frontend/server.mjs"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
-      litellm) [[ "$command_line" == *"$DIR/venv/bin/litellm"* || "$command_line" == *"$DIR/deploy/litellm_config.yaml"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
-      ollama) [[ "$command_line" == *"ollama serve"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
-    esac
+    state="$(ps -p "$pid" -o stat= 2>/dev/null | tr -d ' ' || true)"
+    if [[ "$state" != Z* ]]; then
+      command_line="$(ps -p "$pid" -o args= 2>/dev/null || true)"
+      case "$key" in
+        web) [[ "$command_line" == *"$DIR/frontend/server.mjs"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
+        litellm) [[ "$command_line" == *"$DIR/venv/bin/litellm"* || "$command_line" == *"$DIR/deploy/litellm_config.yaml"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
+        ollama) [[ "$command_line" == *"ollama serve"* ]] && kill -9 "$pid" 2>/dev/null || true ;;
+      esac
+      sleep 0.2
+    fi
+  fi
+
+  if kill -0 "$pid" 2>/dev/null && [[ "$(ps -p "$pid" -o stat= 2>/dev/null | tr -d ' ' || true)" != Z* ]]; then
+    gal "$(m id "$label: proses PID $pid masih hidup setelah SIGKILL." && m en "$label: PID $pid is still alive after SIGKILL.")"
+    return 1
   fi
   rm -f "$pid_file" "$flag_file"
-  ok "$(m id "$label: proses manual terkelola dihentikan (PID $pid)." && m en "$label: tracked manual process stopped (PID $pid).")"
+  ok "$(m id "$label: proses manual terkelola dihentikan dan diverifikasi (PID $pid)." && m en "$label: tracked manual process stopped and verified (PID $pid).")"
 }
 
 cmd_stop_core() {
   banner
+  local result=0
   if [[ "${SIFO_SYSTEMD_ALREADY_STOPPED:-0}" == "1" ]]; then
-    info "$(m id "Unit systemd sudah dihentikan helper; membersihkan PID manual SIFO yang terdaftar..." && m en "Systemd units were already stopped by the helper; cleaning tracked manual SIFO PIDs...")"
-    # Do not call systemctl again: the root helper has already checked system
-    # and user scopes. Only stop processes launched manually by this checkout.
-    stop_tracked_process web "SIFO Web"
-    stop_tracked_process litellm "LiteLLM"
-    stop_tracked_process ollama "Ollama"
+    info "$(m id "Unit systemd SIFO sudah diverifikasi berhenti; memeriksa PID manual yang tercatat..." && m en "SIFO systemd units were verified stopped; checking tracked manual PIDs...")"
+    stop_tracked_process web "SIFO Web" || result=1
+    stop_tracked_process litellm "LiteLLM" || result=1
+    stop_tracked_process ollama "Ollama" || result=1
   else
-    info "$(m id "Menghentikan layanan SIFO (yang dikelola SIFO saja)..." && m en "Stopping SIFO-managed services only...")"
-    hentikan_unit sifo-super-chat.service "web" "web"
-    hentikan_unit sifo-git-orchestrator.service "Git/SQLite orchestrator" "orchestrator"
-    hentikan_unit sifo-litellm.service "litellm" "litellm"
-    if [ -f "$RUN/ollama.kita" ] && [ -f "$RUN/ollama.pid" ]; then
-      hentikan_unit ollama.service "ollama (diluncurkan SIFO / SIFO-launched)" "ollama"
-    else
-      ok "$(m id "ollama: dibiarkan berjalan (bukan milik SIFO / systemd)" && m en "ollama: left running (not SIFO-owned / systemd)")"
-    fi
-    rm -f "$RUN"/*.kita "$RUN"/*.pid 2>/dev/null || true
+    info "$(m id "Menghentikan dan memverifikasi layanan inti SIFO, termasuk Ollama..." && m en "Stopping and verifying the SIFO core services, including Ollama...")"
+    hentikan_unit sifo-super-chat.service "SIFO Web" "web" || result=1
+    hentikan_unit sifo-git-orchestrator.service "Git/SQLite orchestrator" "orchestrator" || result=1
+    hentikan_unit sifo-litellm.service "SIFO LiteLLM" "litellm" || result=1
+    hentikan_unit ollama.service "Ollama" "ollama" || result=1
   fi
   echo
-  ok "$(m id "Semua proses manual SIFO yang tercatat sudah diproses." && m en "All tracked manual SIFO processes have been handled.")"
+  if [[ "$result" -eq 0 ]]; then
+    ok "$(m id "Semua layanan inti SIFO dan PID manual terkelola sudah berhenti." && m en "All SIFO core services and tracked manual PIDs are stopped.")"
+  else
+    gal "$(m id "Sebagian layanan inti belum terverifikasi berhenti." && m en "Some core services could not be verified stopped.")"
+  fi
+  return "$result"
 }
 
 cmd_stop_deps() {
@@ -436,51 +488,54 @@ cmd_stop_all() {
   banner_action "✦  STOP ALL  ✦" "$MERAH"
   info "$(m id "Menghentikan dan memverifikasi seluruh layanan SIFO, Hermes, OpenCode, dan pendamping yang dikenali..." && m en "Stopping and verifying all recognized SIFO, Hermes, OpenCode, and companion services...")"
   local helper="/usr/local/sbin/sifo-system-stop"
-  local result=0
-  local systemd_stopped=0
-  if [ -x "$helper" ]; then
-    if [ "$(id -u)" -eq 0 ]; then
-      if "$helper"; then systemd_stopped=1; else result=1; fi
+  local result=0 systemd_stopped=0
+
+  # The root helper is intentionally installed as a root-owned copy. Use it
+  # only when it matches this checkout; after a Git pull, an older installed
+  # helper must not silently bypass the newer, safer stop logic. The direct
+  # fallback below uses the same fixed allowlist via systemctl_root/sudo.
+  if [[ -x "$helper" ]] && cmp -s "$helper" "$DIR/sifo-system-stop.sh"; then
+    if [[ "$(id -u)" -eq 0 ]]; then
+      if "$helper"; then systemd_stopped=1; else
+        info "$(m id "Helper menjalankan sebagian shutdown; melanjutkan jalur stop dan verifikasi langsung." && m en "The helper completed a partial shutdown; continuing with direct stop and verification.")"
+      fi
     elif command -v sudo >/dev/null 2>&1; then
-      if sudo -n "$helper"; then systemd_stopped=1; else gal "$(m id "Gagal menjalankan helper systemd. Pastikan installer sudah memasang aturan sudoers SIFO." && m en "Could not run the systemd helper. Ensure the installer installed the SUDOERS rule.")"; result=1; fi
+      if sudo -n "$helper"; then systemd_stopped=1; else
+        info "$(m id "Helper root tidak dapat menyelesaikan seluruh scope; melanjutkan dengan sudo/systemd dan manager user." && m en "The root helper could not complete every scope; continuing through sudo/systemd and the user manager.")"
+      fi
     else
-      gal "$(m id "sudo tidak tersedia; layanan systemd sistem tidak dapat dihentikan." && m en "sudo is unavailable; system systemd services cannot be stopped.")"
+      gal "$(m id "sudo tidak tersedia; unit systemd sistem tidak dapat dihentikan." && m en "sudo is unavailable; system systemd units cannot be stopped.")"
       result=1
     fi
   else
-    gal "$(m id "Helper shutdown SIFO tidak ditemukan: $helper" && m en "SIFO shutdown helper not found: $helper")"
-    result=1
-  fi
-
-  # Stop the exact SIFO-managed OpenCode/WebUI helper processes and companion
-  # services as well as the system-level units stopped by the root helper.
-  if [ -f "$DIR/sifo-ecosystem.sh" ]; then
-    if [ "$systemd_stopped" -eq 1 ]; then
-      SIFO_SYSTEMD_ALREADY_STOPPED=1 bash "$DIR/sifo-ecosystem.sh" stop || {
-        gal "$(m id "Sebagian proses pendamping non-systemd gagal dihentikan melalui manager ekosistem." && m en "Some non-systemd companion processes could not be stopped by the ecosystem manager.")"
-        result=1
-      }
+    if [[ -x "$helper" ]]; then
+      info "$(m id "Helper root terpasang tetapi versinya berbeda dari repo; memakai fallback terverifikasi agar tidak memakai kode lama." && m en "The installed root helper differs from the repository; using the verified fallback rather than stale code.")"
     else
-      bash "$DIR/sifo-ecosystem.sh" stop || {
-        gal "$(m id "Sebagian proses pendamping gagal dihentikan melalui manager ekosistem." && m en "Some companion processes could not be stopped by the ecosystem manager.")"
-        result=1
-      }
+      info "$(m id "Helper root tidak tersedia; memakai fallback systemd dengan allowlist tetap." && m en "Root helper is unavailable; using the fixed-allowlist systemd fallback.")"
     fi
   fi
 
-  # The root helper checks every allowlisted system and desktop-user unit,
-  # including missing and already-inactive units. The ecosystem manager below
-  # then stops non-systemd WebUI/OpenCode processes by their verified PID/state.
-  # Also clean up any manually launched SIFO processes tracked by this checkout.
-  if [ "$systemd_stopped" -eq 1 ]; then
-    SIFO_SYSTEMD_ALREADY_STOPPED=1 cmd_stop_core
+  if [[ "$systemd_stopped" -eq 1 ]]; then
+    # Root helper has already stopped and verified allowlisted systemd units.
+    SIFO_SYSTEMD_ALREADY_STOPPED=1 bash "$DIR/sifo-ecosystem.sh" stop || {
+      gal "$(m id "Sebagian proses pendamping non-systemd gagal dihentikan." && m en "Some non-systemd companion processes failed to stop.")"
+      result=1
+    }
+    SIFO_SYSTEMD_ALREADY_STOPPED=1 cmd_stop_core || result=1
   else
-    cmd_stop_core
+    # Fallback order: stop SIFO's web/core dependencies first, then companion
+    # user/system units and manager-tracked CLI processes. No broad pkill/port kill.
+    cmd_stop_core || result=1
+    bash "$DIR/sifo-ecosystem.sh" stop || {
+      gal "$(m id "Sebagian layanan pendamping gagal dihentikan atau tidak dapat diverifikasi." && m en "Some companion services failed to stop or could not be verified.")"
+      result=1
+    }
   fi
-  if [ "$result" -eq 0 ]; then
-    ok "$(m id "STOP ALL BERHASIL: seluruh layanan SIFO dan pendamping sudah dihentikan." && m en "STOP ALL SUCCESS: all SIFO and companion services have been stopped.")"
+
+  if [[ "$result" -eq 0 ]]; then
+    ok "$(m id "STOP ALL BERHASIL: seluruh unit SIFO yang dikenali dan proses manual terkelola sudah diverifikasi berhenti." && m en "STOP ALL SUCCESS: all recognized SIFO units and tracked manual processes are verified stopped.")"
   else
-    gal "$(m id "Sebagian layanan perlu diperiksa; lihat status systemd." && m en "Some services need inspection; check systemd status.")"
+    gal "$(m id "STOP ALL BELUM TERVERIFIKASI LENGKAP. Periksa peringatan dan status systemd di atas." && m en "STOP ALL IS NOT FULLY VERIFIED. Check the warnings and systemd states above.")"
   fi
   return "$result"
 }
