@@ -2585,7 +2585,7 @@ def hapus_custom_profile(profile_id):
         if was_active:
             try:
                 _clear_custom_provider_env()
-            except OSError as exc:
+            except Exception:
                 logger.exception("API profile deleted but legacy environment cleanup failed")
                 cleanup_warning = (
                     "Profil sudah dihapus, tetapi pembersihan konfigurasi Custom AI lama gagal. "
@@ -2593,7 +2593,7 @@ def hapus_custom_profile(profile_id):
                 )
             try:
                 simpan_konfig("litellm", "lfm3-nothink")
-            except (OSError, RuntimeError, ValueError) as exc:
+            except Exception:
                 logger.exception("API profile deleted but active model reset failed")
                 reset_warning = (
                     "Profil sudah dihapus, tetapi model aktif belum berhasil dialihkan ke LiteLLM."
