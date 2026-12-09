@@ -67,6 +67,31 @@ class CustomProviderRegistryTests(SimpleTestCase):
                 self.assertEqual(resolved_label, label)
                 self.assertEqual(resolved_endpoint, endpoint)
 
+    def test_deepseek_detection_uses_current_official_root_base_url(self):
+        provider, label, base_url = providers.detect_custom_provider(
+            "sk-deepseek-test", provider_hint="deepseek"
+        )
+        self.assertEqual(provider, "deepseek")
+        self.assertEqual(label, "DeepSeek")
+        self.assertEqual(base_url, "https://api.deepseek.com")
+        self.assertEqual(
+            providers._custom_provider_identity("https://api.deepseek.com/v1")[0],
+            "deepseek",
+        )
+
+    def test_deepseek_models_catalog_uses_documented_root_models_endpoint(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {"object": "list", "data": [
+            {"id": "deepseek-flash", "object": "model"},
+            {"id": "deepseek-v4-pro", "object": "model"},
+        ]}
+        with patch.object(providers.requests, "get", return_value=response) as get:
+            records = providers.discover_custom_provider_model_records(
+                "https://api.deepseek.com", "deepseek-test-key"
+            )
+        self.assertEqual([item["id"] for item in records], ["deepseek-flash", "deepseek-v4-pro"])
+        self.assertEqual(get.call_args.args[0], "https://api.deepseek.com/models")
+
     def test_modelscope_token_prefix_is_detected_automatically(self):
         provider, label, base_url = providers.detect_custom_provider("ms-test-modelscope-token")
         self.assertEqual(provider, "modelscope")
