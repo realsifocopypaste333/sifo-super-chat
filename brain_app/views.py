@@ -25,7 +25,7 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
-from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
+from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
 from . import skills as skill_engine
 from . import opencode_skills as opencode_skill_engine
@@ -463,6 +463,10 @@ def api_provider_openrouter_models(request):
     if data is None:
         return _bad("Body JSON tidak valid.")
     try:
+        # /models is intentionally public on OpenRouter unless account-level
+        # catalogue filtering is enabled. Verify this exact key first so a bad
+        # key cannot be reported as successfully detected from public data.
+        detected_tier, key_diagnostics = _detect_openrouter_funding_tier(data.get("api_key", ""))
         models = discover_openrouter_models(data.get("api_key", ""))
     except ValueError as exc:
         return _bad(str(exc))
@@ -470,6 +474,9 @@ def api_provider_openrouter_models(request):
         return _bad(str(exc), status=502)
     return JsonResponse({
         "status": "ok",
+        "authenticated": True,
+        "account_tier": detected_tier,
+        "key_diagnostics": key_diagnostics,
         "models": models,
         "total": len(models),
         "free_total": sum(1 for model in models if model.get("price_class") == "free"),
