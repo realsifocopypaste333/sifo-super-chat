@@ -96,11 +96,11 @@ class PublicBiographyResearchTests(SimpleTestCase):
     def test_accepts_only_complete_longer_biography_repair(self):
         original = "A short biography."
         complete = (
-            "# Ayumi Hamasaki\\n\\nA researched lead.\\n\\n"
-            "## Early life\\nDetails.\\n\\n"
-            "## Career\\nDetails.\\n\\n"
-            "## Music\\nDetails.\\n\\n"
-            "## Legacy\\n" + ("Documented facts. " * 120)
+            "# Ayumi Hamasaki\n\nA researched lead.\n\n"
+            "## Early life\nDetails.\n\n"
+            "## Career\nDetails.\n\n"
+            "## Music\nDetails.\n\n"
+            "## Legacy\n" + ("Documented facts. " * 120)
         )
         self.assertEqual(services._select_biography_repair(original, complete), complete)
         self.assertEqual(services._select_biography_repair(complete, original), complete)
