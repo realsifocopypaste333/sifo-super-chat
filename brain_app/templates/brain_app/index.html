@@ -2274,8 +2274,17 @@ $('custom-ai-edit-save')?.addEventListener('click',async()=>{
 });
 $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
  const button=event.target.closest('button[data-profile-action]');if(!button)return;
- if(!CAN_MANAGE_PROVIDER_KEYS)return;
  const action=button.dataset.profileAction,profileId=button.dataset.profileId,english=uiLanguage()==='en';
+ // Always send Delete to the server so stale page permissions cannot silently swallow it.
+ // The API remains the authority and returns an explicit 401/403 when access is denied.
+ if(action!=='delete'&&!CAN_MANAGE_PROVIDER_KEYS){
+  $('custom-ai-profiles-status').textContent=english?'Administrator or trusted local SIFO access is required for this action.':'Aksi ini memerlukan administrator atau sesi lokal SIFO yang tervalidasi.';
+  return;
+ }
+ if(action==='delete'&&(!profileId||!String(profileId).trim())){
+  $('custom-ai-profiles-status').textContent=english?'Cannot delete: profile ID is missing.':'Tidak bisa menghapus: ID profil tidak ditemukan.';
+  return;
+ }
  if(action==='edit'){
   const row=button.closest('.custom-ai-profile-row');
   if(!row)return;
@@ -2300,7 +2309,10 @@ $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
   else if(action==='activate')$('custom-ai-profiles-status').textContent=english
    ?'Profile '+d.label+' activated after endpoint and model verification.'
    :'Profil '+d.label+' aktif setelah verifikasi endpoint dan model.';
-  else $('custom-ai-profiles-status').textContent=english?'API key profile deleted.':'Profil API key berhasil dihapus.';
+  else if(action==='delete'){
+   if(d.deleted!==true)throw Error(english?'Server did not confirm profile deletion.':'Server belum mengonfirmasi penghapusan profil.');
+   $('custom-ai-profiles-status').textContent=(english?'API key profile deleted.':'Profil API key berhasil dihapus.')+(d.cleanup_warning?' '+d.cleanup_warning:'');
+  }
   await loadCustomProfiles();
   if(action==='activate'||action==='verify'){await loadModels();await loadCustomProvider()}
  }catch(e){$('custom-ai-profiles-status').textContent=(english?'Profile operation failed: ':'Operasi manager gagal: ')+e.message;button.disabled=false}
