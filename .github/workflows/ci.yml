@@ -47,6 +47,7 @@ jobs:
           bash -n sifo-control-center.sh
           bash -n sifo-ecosystem.sh
           bash -n sifo-system-stop.sh
+          bash -n tools/enable-git-orchestrator.sh
           bash uninstall.sh --help
 
       - name: Compile Python sources
