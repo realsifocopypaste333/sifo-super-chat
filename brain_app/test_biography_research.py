@@ -23,16 +23,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self, search, read_page
     ):
         search.return_value = (
-            "Judul: Official artist profile\\n"
-            "URL: https://artist.example/profile\\n"
-            "Ringkasan: Japanese singer\\n\\n"
-            "Judul: Music encyclopedia\\n"
-            "URL: https://music.example/artist\\n"
+            "Judul: Official artist profile\n"
+            "URL: https://artist.example/profile\n"
+            "Ringkasan: Japanese singer\n\n"
+            "Judul: Music encyclopedia\n"
+            "URL: https://music.example/artist\n"
             "Ringkasan: Career overview"
         )
         read_page.side_effect = [
-            "Judul: Official artist profile\\nURL sumber: https://artist.example/profile\\nBorn in Japan.",
-            "Judul: Music encyclopedia\\nURL sumber: https://music.example/artist\\nDebut album details.",
+            "Judul: Official artist profile\nURL sumber: https://artist.example/profile\nBorn in Japan.",
+            "Judul: Music encyclopedia\nURL sumber: https://music.example/artist\nDebut album details.",
         ]
 
         evidence = services._research_public_biography("Who is Ayumi Hamasaki?")
