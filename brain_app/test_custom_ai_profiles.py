@@ -1763,9 +1763,9 @@ class ProviderCredentialPermissionTests(SimpleTestCase):
         )
         request.user = AnonymousUser()
         self.assertTrue(views._can_manage_provider_credentials(request))
-        with patch.object(views, "hapus_custom_profile", return_value={"deleted": True, "was_active": False}) as delete, \\
-             patch.object(views, "daftar_custom_profiles", return_value=[]):
-            response = views.api_provider_profiles(request)
+        with patch.object(views, "hapus_custom_profile", return_value={"deleted": True, "was_active": False}) as delete:
+            with patch.object(views, "daftar_custom_profiles", return_value=[]):
+                response = views.api_provider_profiles(request)
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["deleted"])
         delete.assert_called_once_with("profile-test")
