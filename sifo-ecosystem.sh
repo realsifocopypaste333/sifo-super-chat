@@ -1046,6 +1046,18 @@ native_webui_prepare_local() {
   fi
   printf '%s\n' "$configure_result" | sed '/^SIFO_NATIVE_WEBAPP_CONFIG_CHANGED=/d'
 
+  # Build the upstream desktop-Webapp assets before checking Gateway readiness.
+  # Without this, a fresh Hermes install can have a healthy Gateway but no
+  # servable Webapp bundle; the later status check would fail before the CLI
+  # gets a chance to build it. This is build-only and never opens a browser.
+  local webapp_build_log=""
+  if ! webapp_build_log="$(run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --build-only' 2>&1)"; then
+    say "GAGAL: Hermes Webapp bundle gagal dibangun oleh perintah resmi hermes webapp --build-only."
+    printf '%s\n' "$webapp_build_log" | tail -n 30
+    return 1
+  fi
+  printf '%s\n' "$webapp_build_log" | tail -n 12
+
   # Keep the existing session-token intact; repair only ownership and mode.
   if (( EUID == 0 )); then
     chown "$USER_NAME:$(id -gn "$USER_NAME")" "$HERMES_HOME/webapp" 2>/dev/null || true
