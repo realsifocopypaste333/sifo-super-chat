@@ -230,6 +230,19 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertNotIn("scheduleCustomAiAutoDetect", template)
         self.assertNotIn("customAiAutoDetectTimer", template)
 
+    def test_custom_ai_has_explicit_clipboard_paste_and_connect_controls(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "templates" / "brain_app" / "index.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn('id="custom-provider-paste"', template)
+        self.assertIn('id="custom-provider-reveal"', template)
+        self.assertIn("navigator.clipboard.readText()", template)
+        self.assertIn("customAiKeyInput.dispatchEvent(new Event('input'", template)
+        self.assertIn("Deteksi & Hubungkan AI", template)
+        self.assertIn("await json('/api/provider/auto-configure/'", template)
+        self.assertIn("custom_profile_'+d.profile_id+'::'+d.model", template)
+
     def test_unknown_manual_provider_is_rejected_without_network_requests(self):
         with patch.object(providers.requests, "get") as get:
             with self.assertRaisesRegex(ValueError, "Provider belum didukung"):
