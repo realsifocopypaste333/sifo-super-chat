@@ -1105,11 +1105,11 @@ fi
 # bound to port 7779 and never stop Ollama just to install the web application.
 echo ""
 step "06" "Menyiapkan layanan sistem dan konfigurasi awal" "Preparing system services and first-run setup"
-$SUDO systemctl stop sifo-super-chat.service sifo-litellm.service 2>/dev/null || true
+$SUDO systemctl stop sifo-super-chat.service sifo-git-orchestrator.service sifo-litellm.service 2>/dev/null || true
 sleep 1
 
 # Back up existing SIFO-owned unit files before replacing them.
-for unit in sifo-litellm.service sifo-super-chat.service; do
+for unit in sifo-litellm.service sifo-super-chat.service sifo-git-orchestrator.service; do
   if $SUDO test -f "/etc/systemd/system/$unit"; then
     $SUDO cp -a "/etc/systemd/system/$unit" "/etc/systemd/system/$unit.backup.$(date +%Y%m%d-%H%M%S)"
   fi
@@ -1208,7 +1208,7 @@ User=$RUN_USER
 Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
-ExecStart=$DIR/venv/bin/python3 $DIR/manage.py sifo_git_orchestrator daemon --interval 15
+ExecStart=$DIR/venv/bin/python3 $DIR/manage.py sifo_git_orchestrator daemon --interval 15 --snapshot-interval 900
 Restart=always
 RestartSec=5
 TimeoutStopSec=20
@@ -1369,6 +1369,33 @@ run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator c
 
 $SUDO systemctl restart sifo-litellm
 $SUDO systemctl restart sifo-super-chat
+
+# Verify the unified lifecycle rather than merely trusting successful unit writes.
+MAIN_REQUIRES="$($SUDO systemctl show sifo-super-chat.service -p Requires --value)"
+MAIN_AFTER="$($SUDO systemctl show sifo-super-chat.service -p After --value)"
+MAIN_PROPAGATES="$($SUDO systemctl show sifo-super-chat.service -p PropagatesStopTo --value)"
+ORCH_PARTOF="$($SUDO systemctl show sifo-git-orchestrator.service -p PartOf --value)"
+case " $MAIN_REQUIRES " in *" sifo-git-orchestrator.service "*) ;; *)
+  error "Unit utama SIFO belum mewajibkan Git Orchestrator." "The main SIFO unit does not require the Git Orchestrator."
+  exit 1 ;;
+esac
+case " $MAIN_AFTER " in *" sifo-git-orchestrator.service "*) ;; *)
+  error "Urutan startup Git Orchestrator belum benar." "The Git Orchestrator startup ordering is incorrect."
+  exit 1 ;;
+esac
+case " $MAIN_PROPAGATES " in *" sifo-git-orchestrator.service "*) ;; *)
+  error "STOP/RESTART SIFO belum diteruskan ke Git Orchestrator." "SIFO STOP/RESTART is not propagated to the Git Orchestrator."
+  exit 1 ;;
+esac
+case " $ORCH_PARTOF " in *" sifo-super-chat.service "*) ;; *)
+  error "Git Orchestrator belum terikat pada lifecycle SIFO." "The Git Orchestrator is not attached to the SIFO lifecycle."
+  exit 1 ;;
+esac
+if ! $SUDO systemctl is-active --quiet sifo-git-orchestrator.service; then
+  error "Git Orchestrator tidak aktif setelah startup SIFO." "Git Orchestrator is not active after SIFO startup."
+  exit 1
+fi
+success "Lifecycle systemd SIFO dan Git Orchestrator terhubung dan aktif." "SIFO and Git Orchestrator systemd lifecycles are linked and active."
 
 # LiteLLM is a required core dependency and was enabled above in every mode.
 # Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
