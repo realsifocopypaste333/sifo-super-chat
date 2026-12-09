@@ -227,7 +227,7 @@ def _valid_custom_base_url(value):
 
 
 def discover_custom_provider_model_records(base_url, api_key=""):
-    """Fetch OpenAI-compatible model records and preserve vendor pricing metadata."""
+    """Fetch provider model records through the registered native or compatible API."""
     base_url = _valid_custom_base_url(base_url)
     if not isinstance(api_key, str) or len(api_key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in api_key):
         raise ValueError("API key tidak valid.")
@@ -1111,10 +1111,10 @@ def _annotate_catalog_for_account(provider_id, catalog, resolved_tier):
 
 
 def detect_custom_provider(api_key, provider_hint=""):
-    """Resolve common API-key formats to an OpenAI-compatible provider endpoint."""
-    # Registry for providers exposing the OpenAI Chat Completions + /models API.
-    # Native-only APIs (AWS Bedrock, Azure deployments, Cohere native, etc.) are
-    # intentionally not mislabeled as compatible; they need dedicated adapters.
+    """Resolve known API-key formats to registered provider endpoints and transports."""
+    # Providers use OpenAI-compatible endpoints unless a dedicated native adapter
+    # is registered (currently Google Gemini and Anthropic). Native-only APIs such
+    # as AWS Bedrock and Azure deployments are not mislabeled as compatible.
     # Keep auto-detection and the profile identity registry in sync. Only providers
     # listed here are treated as supported API endpoints; unknown keys can still
     # use an explicit provider hint or a custom OpenAI-compatible Base URL.
