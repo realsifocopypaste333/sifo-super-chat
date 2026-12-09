@@ -878,7 +878,7 @@ body{position:relative}
    <div><div class="eyebrow">01 · CUSTOM AI PROVIDER CONTROL</div><h2 class="section-title">Deteksi API key & hubungkan provider</h2><p class="muted">Gunakan deteksi otomatis berdasarkan format key, pilih provider secara manual jika prefix ambigu, atau masukkan endpoint sendiri. Setiap key diverifikasi terhadap provider dan katalog modelnya sebelum disimpan.</p></div>
    <span class="manager-step">01</span>
   </div>
-  <div class="manager-columns">
+  <div class="manager-columns" style="grid-template-columns:minmax(0,1fr)">
    <section class="manager-add-panel">
     <div class="manager-panel-title"><span class="manager-step">A</span><div><strong>API key detector</strong><small>Analisis prefix lokal dan verifikasi autentikasi provider</small></div></div>
     <div class="field"><label for="custom-provider-auto-key">API key / access token</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel API key atau access token"><small class="muted">Key tidak ditampilkan kembali. Deteksi otomatis memeriksa endpoint baca-saja yang relevan dan tidak mengirim completion berbayar hanya untuk mengenali key.</small></div>
@@ -1765,7 +1765,10 @@ $('custom-provider-preset')?.addEventListener('change',()=>{
   ];
   const match=known.find(([pattern])=>pattern.test(key));
   let provider='',label='',note='';
-  if(match){provider=match[1];label=match[2];}
+  if(match){
+   provider=match[1];label=match[2];
+   if(!provider)note='Prefix ini digunakan NVIDIA NIM dan Novita. Pilih salah satu secara manual, atau biarkan backend memeriksa endpoint keduanya.';
+  }
   else if(/^sk-/i.test(key)){
    label='Prefix sk- dipakai beberapa provider';
    note='Backend akan memverifikasi OpenAI, Requesty legacy, DeepSeek, dan SiliconFlow memakai GET /models. Jika lebih dari satu menerima key, pilih provider asal secara manual.';
