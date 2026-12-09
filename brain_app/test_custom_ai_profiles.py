@@ -177,10 +177,15 @@ class CustomProviderRegistryTests(SimpleTestCase):
         for provider_id in providers._CUSTOM_PROVIDER_ENDPOINTS:
             with self.subTest(provider=provider_id):
                 option = f'<option value="{provider_id}">'
-                # The provider is present in the auto-detection hint once; the
-                # Manual Setup selector is populated from OLLAMA_PRESETS at runtime.
+                # Every backend registry entry must be selectable in the visible
+                # API-key detector; both Manual Setup selectors use this same registry.
                 self.assertGreaterEqual(template.count(option), 1)
+                detector = template.split('id="custom-provider-card"', 1)[1].split(
+                    'id="custom-ai-catalog-card"', 1
+                )[0]
+                self.assertIn(option, detector)
                 self.assertIn('id="manager-profile-provider"', template)
+                self.assertIn('id="custom-provider-preset"', detector)
                 self.assertIn("Object.entries(OLLAMA_PRESETS)", template)
                 preset = (
                     f"'{provider_id}':{{label:"
@@ -188,6 +193,29 @@ class CustomProviderRegistryTests(SimpleTestCase):
                     else f"{provider_id}:{{label:"
                 )
                 self.assertIn(preset, template)
+
+    def test_custom_ai_detector_exposes_full_visible_auto_and_manual_controls(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "templates" / "brain_app" / "index.html"
+        ).read_text(encoding="utf-8")
+        detector = template.split('id="custom-provider-card"', 1)[1].split(
+            'id="custom-ai-catalog-card"', 1
+        )[0]
+        for control_id in (
+            "custom-provider-auto-key", "custom-provider-provider-search",
+            "custom-provider-auto-hint", "custom-provider-auto-tier",
+            "custom-provider-key-analyze", "custom-provider-auto-connect",
+            "custom-provider-preset-search", "custom-provider-preset",
+            "custom-provider-label", "custom-provider-url", "custom-provider-model",
+            "custom-provider-key", "custom-provider-refresh", "custom-provider-test",
+            "custom-provider-save", "custom-provider-profile-add",
+        ):
+            with self.subTest(control=control_id):
+                self.assertIn(f'id="{control_id}"', detector)
+        self.assertNotIn('aria-hidden="true"', detector)
+        self.assertNotIn("<div hidden", detector)
+        self.assertIn("Object.entries(OLLAMA_PRESETS)", template)
 
     def test_unknown_manual_provider_is_rejected_without_network_requests(self):
         with patch.object(providers.requests, "get") as get:
