@@ -1079,6 +1079,33 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             "https://generativelanguage.googleapis.com/v1beta/openai",
         )
 
+    def test_api_key_input_normalizes_bearer_and_environment_assignment_formats(self):
+        cases = {
+            'Bearer sk-or-v1-openrouter-test': 'sk-or-v1-openrouter-test',
+            'OPENROUTER_API_KEY="sk-or-v1-openrouter-test"': 'sk-or-v1-openrouter-test',
+            "export REQUESTY_API_KEY='sk-requesty-test'": 'sk-requesty-test',
+            'REQUESTY_API_KEY=Bearer sk-requesty-test': 'sk-requesty-test',
+        }
+        for raw, expected in cases.items():
+            with self.subTest(raw=raw):
+                self.assertEqual(providers.normalize_provider_api_key(raw), expected)
+        with self.assertRaisesRegex(ValueError, "satu API key"):
+            providers.normalize_provider_api_key("sk-one\nsk-two")
+
+    def test_requesty_current_documented_sk_key_can_be_selected_without_prefix_assumption(self):
+        provider, label, base_url = providers.detect_custom_provider(
+            'REQUESTY_API_KEY="sk-requesty-test"', provider_hint="requesty"
+        )
+        self.assertEqual(provider, "requesty")
+        self.assertEqual(label, "Requesty")
+        self.assertEqual(base_url, "https://router.requesty.ai/v1")
+
+    def test_requesty_current_rqy_prefix_is_detected_automatically(self):
+        provider, label, base_url = providers.detect_custom_provider("rqy_test-key")
+        self.assertEqual(provider, "requesty")
+        self.assertEqual(label, "Requesty")
+        self.assertEqual(base_url, "https://router.requesty.ai/v1")
+
     def test_requesty_current_rqsty_key_prefix_is_detected_automatically(self):
         provider, label, base_url = providers.detect_custom_provider("rqsty-test-key")
         self.assertEqual(provider, "requesty")
@@ -1168,6 +1195,21 @@ class CustomAIProfileManagerTests(SimpleTestCase):
                 ("provider/approved-model-no-pricing", "unknown"),
             ],
         )
+
+    def test_requesty_catalog_accepts_chat_completions_metadata_and_pricing_object(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {"object": "list", "data": [
+            {"api": "chat.completions", "id": "openai/gpt-test",
+             "pricing": {"input_price": 0.000001, "output_price": 0.000002}},
+            {"api": "embeddings", "id": "openai/embed-test",
+             "pricing": {"input_price": 0.000001, "output_price": 0}},
+        ]}
+        with patch.object(providers.requests, "get", return_value=response):
+            catalog = providers.discover_requesty_model_catalog("Bearer sk-requesty-test")
+        self.assertEqual([item["id"] for item in catalog], ["openai/gpt-test"])
+        self.assertEqual(catalog[0]["tier_class"], "paid")
+        self.assertEqual(catalog[0]["prompt_price"], 0.000001)
+        self.assertEqual(catalog[0]["completion_price"], 0.000002)
 
     def test_requesty_invalid_key_is_rejected_by_authenticated_model_list(self):
         response = Mock(status_code=403)
