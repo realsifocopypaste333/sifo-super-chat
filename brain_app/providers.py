@@ -1863,6 +1863,96 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
     return result
 
 
+
+def uji_akses_model_custom_profile(profile_id, model):
+    """Send an explicit one-output-token request to verify real model use for a saved key.
+
+    This is intentionally separate from read-only detection because inference probes
+    may incur provider charges. The caller must explicitly request this action.
+    """
+    profile_id = str(profile_id or "").strip()
+    model = str(model or "").strip()
+    if not profile_id or not model or len(model) > 200 or any(ch.isspace() for ch in model):
+        raise ValueError("Profil dan Model ID wajib dipilih untuk uji akses.")
+    checked = verifikasi_custom_profile(profile_id, model=model, raise_on_error=True)
+    data = _read_custom_profiles()
+    profile = next((
+        item for item in data.get("profiles", [])
+        if isinstance(item, dict) and item.get("id") == profile_id
+    ), None)
+    if profile is None:
+        raise ValueError("Profil Custom AI tidak ditemukan.")
+    api_key = str(profile.get("api_key") or "").strip()
+    base_url = _valid_custom_base_url(str(profile.get("base_url") or ""))
+    provider_id, provider_label = _custom_provider_identity(base_url)
+    if not api_key:
+        raise RuntimeError("API key profil ini kosong.")
+    if model not in (profile.get("models") or []):
+        raise RuntimeError("Model tidak termasuk katalog yang diizinkan untuk API key dan tier ini.")
+
+    if provider_id == "anthropic":
+        url = base_url.rstrip("/") + "/messages"
+        headers = {
+            "x-api-key": api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        payload = {
+            "model": model,
+            "max_tokens": 1,
+            "messages": [{"role": "user", "content": "Reply with OK."}],
+        }
+    else:
+        url = base_url.rstrip("/") + "/chat/completions"
+        headers = {"Authorization": "Bearer " + api_key, "Content-Type": "application/json"}
+        payload = {
+            "model": model,
+            "messages": [{"role": "user", "content": "Reply with OK."}],
+            "max_tokens": 1,
+            "stream": False,
+        }
+    try:
+        response = requests.post(url, headers=headers, json=payload, timeout=(5, 25))
+        if response.status_code >= 400:
+            detail = ""
+            try:
+                body = response.json()
+                error = body.get("error", body) if isinstance(body, dict) else {}
+                detail = str(error.get("message") or error.get("detail") or "") if isinstance(error, dict) else ""
+            except (ValueError, TypeError):
+                detail = ""
+            suffix = (": " + detail[:240]) if detail else ""
+            raise RuntimeError(
+                f"{provider_label} menolak uji model {model} (HTTP {response.status_code}){suffix}"
+            )
+        body = response.json()
+        if provider_id == "anthropic":
+            usable = isinstance(body, dict) and isinstance(body.get("content"), list) and bool(body["content"])
+        else:
+            usable = isinstance(body, dict) and isinstance(body.get("choices"), list) and bool(body["choices"])
+        if not usable:
+            raise RuntimeError("Provider merespons, tetapi tidak mengembalikan hasil inferensi yang valid.")
+    except requests.RequestException as exc:
+        raise RuntimeError(
+            f"Tidak dapat menguji model {model} ({exc.__class__.__name__})."
+        ) from exc
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Respons uji model tidak valid.") from exc
+
+    return {
+        "ok": True,
+        "profile_id": profile_id,
+        "provider_id": provider_id,
+        "provider_label": provider_label,
+        "model": model,
+        "http_status": response.status_code,
+        "max_output_tokens": 1,
+        "may_be_billable": True,
+        "message": "API key berhasil menjalankan model ini. Probe memakai maksimal 1 output token; provider masih dapat mengenakan biaya minimum atau biaya prompt.",
+        "verification": checked.get("verification_status", "valid"),
+    }
+
+
 def verifikasi_semua_custom_profiles():
     """Check all saved profiles without returning stored API keys."""
     data = _read_custom_profiles()
