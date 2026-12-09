@@ -129,6 +129,14 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
                 "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
                 ("local-session", 0, "Chat lokal baru"),
             )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?,?,?)",
+                ("legacy-session", "user", "Pesan lama"),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?,?,?)",
+                ("legacy-session", "assistant", "Jawaban lama"),
+            )
 
         request = self.factory.get(
             "/api/chat/history/",
@@ -151,6 +159,23 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
                 "SELECT DISTINCT owner_id FROM chat_sessions"
             ).fetchall()
         self.assertEqual(owners, [(42,)])
+
+        detail_request = self.factory.get(
+            "/api/chat/history/legacy-session/",
+            HTTP_HOST="127.0.0.1:7779",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        detail_request.user = AnonymousUser()
+        with patch("brain_app.views.get_db", side_effect=self._connect):
+            detail_response = views.api_chat_conversation_detail(
+                detail_request, "legacy-session"
+            )
+        self.assertEqual(detail_response.status_code, 200)
+        detail = json.loads(detail_response.content)
+        self.assertEqual(
+            [message["content"] for message in detail["messages"]],
+            ["Pesan lama", "Jawaban lama"],
+        )
 
     def test_multiple_legacy_accounts_are_never_merged_for_anonymous_local_access(self):
         with self._connect() as db:
