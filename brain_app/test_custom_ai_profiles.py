@@ -250,6 +250,26 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertNotIn('id="custom-provider-paste"', template)
         self.assertNotIn("navigator.clipboard.readText()", template)
 
+    def test_new_universal_ai_detector_is_separate_and_links_verified_models_to_manager(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "templates" / "brain_app" / "index.html"
+        ).read_text(encoding="utf-8")
+        for control in (
+            "custom-ai-universal-detector", "universal-ai-key",
+            "universal-ai-scope", "universal-ai-detect",
+            "universal-ai-results", "universal-ai-metadata",
+            "universal-ai-model-results", "universal-ai-model-search",
+        ):
+            with self.subTest(control=control):
+                self.assertIn(f'id="{control}"', template)
+        self.assertIn('id="custom-provider-card"', template)
+        self.assertIn('id="custom-ai-profiles-card"', template)
+        self.assertIn("action:'probe_model'", template)
+        self.assertIn("action:'activate'", template)
+        self.assertIn("custom_profile_'+result.profile_id+'::'+model.id", template)
+        self.assertIn("await loadCustomProfiles()", template)
+
     def test_unknown_manual_provider_is_rejected_without_network_requests(self):
         with patch.object(providers.requests, "get") as get:
             with self.assertRaisesRegex(ValueError, "Provider belum didukung"):
