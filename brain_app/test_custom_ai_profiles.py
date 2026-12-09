@@ -842,6 +842,30 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             with self.assertRaisesRegex(ValueError, "API key"):
                 providers._detect_openrouter_funding_tier("sk-or-v1-invalid")
 
+    def test_openrouter_management_key_is_not_accepted_as_inference_key(self):
+        management_key = Mock(status_code=200)
+        management_key.json.return_value = {"data": {
+            "is_free_tier": False, "is_management_key": True,
+            "limit": 100, "limit_remaining": 100,
+        }}
+        with patch.object(providers.requests, "get", return_value=management_key):
+            with self.assertRaisesRegex(ValueError, "Management API Key"):
+                providers._detect_openrouter_funding_tier("sk-or-v1-management-key")
+
+    def test_openrouter_key_endpoint_reports_daily_usage_and_reset_metadata(self):
+        response = Mock(status_code=200)
+        response.json.return_value = {"data": {
+            "is_free_tier": True, "is_management_key": False,
+            "free_model_daily_requests": {"used": 12, "limit": 50, "remaining": 38},
+            "limit_remaining": 4.5, "limit_reset": "weekly",
+        }}
+        with patch.object(providers.requests, "get", return_value=response):
+            tier, message = providers._detect_openrouter_funding_tier("sk-or-v1-usage-key")
+        self.assertEqual(tier, "free")
+        self.assertIn("Used today: 12", message)
+        self.assertIn("Key limit reset: weekly", message)
+        self.assertIn("API-key limit remaining: $4.5", message)
+
     def test_openrouter_free_key_cannot_be_promoted_to_paid_by_ui_selection(self):
         free_key = Mock(status_code=200)
         free_key.json.return_value = {"data": {"is_free_tier": True}}
