@@ -861,84 +861,78 @@ body{position:relative}
 <div id="voice-catalog-results" class="list"></div>
 <div class="divider"></div><h3 class="section-title">Voice terpasang</h3><div id="voice-list" class="list"></div><div id="voice-health" class="status" role="status" aria-live="polite">Memeriksa layanan suara…</div><div class="divider"></div><div id="voice-admin-tools"><h3 class="section-title">Tambah / perbarui profil</h3><div class="field"><label for="voice-label">Nama tampilan</label><input id="voice-label" maxlength="60" placeholder="Contoh: Indonesian Female Warm"/></div><div class="field"><label for="voice-language">Bahasa</label><input id="voice-language" maxlength="6" value="id" placeholder="id, en, ja, en-US"/></div><div class="field"><label for="voice-path">Path model relatif ke models/</label><input id="voice-path" placeholder="voices/id/voice-name.onnx"/></div><div class="actions"><button class="btn primary" id="voice-save">Simpan profil</button><button class="btn" id="voice-refresh-list">Muat ulang</button></div><small class="hint">Tidak mengunggah model melalui browser. Salin file model ke folder models/ di server terlebih dahulu. Hanya administrator yang dapat mengubah katalog.</small></div></div></div></section>
 <section class="page" id="page-custom-models">
- <div class="page-head"><div><div class="eyebrow">ONLINE AI · PROVIDER MANAGER</div><h1>Custom AI Manager</h1><p>Pusat kendali API key, akun provider, endpoint, dan model eksternal. / Manage API credentials, provider accounts, endpoints, and external models.</p></div></div>
- <div class="card custom-ai-manager" style="margin-top:14px" id="custom-ai-profiles-card">
-   <div class="manager-heading"><div><div class="eyebrow">CREDENTIAL VAULT · PROVIDER CONTROL</div><h2 class="section-title">Custom AI API Key Manager</h2><p class="muted">Kelola beberapa akun provider, endpoint, model, dan API key dari satu panel. Key disimpan server-side dan tidak pernah ditampilkan kembali.</p></div><button class="btn" id="custom-ai-profiles-refresh" type="button">↻ Segarkan</button></div>
-   <div class="manager-metrics"><div class="manager-metric"><strong id="custom-ai-profile-count">—</strong><span>Total profil</span></div><div class="manager-metric"><strong id="custom-ai-active-count">—</strong><span>Profil aktif</span></div><div class="manager-metric"><strong id="custom-ai-model-count">—</strong><span>Model terdaftar</span></div></div>
-   <div class="manager-columns">
-    <section class="manager-add-panel"><div class="manager-panel-title"><span class="manager-step">01</span><div><strong>Tambah kredensial provider</strong><small>Buat profil baru tanpa menimpa profil lain</small></div></div>
-     <div class="field"><label for="manager-profile-label">Nama profil</label><input id="manager-profile-label" maxlength="60" placeholder="Contoh: OpenRouter pribadi"></div>
-     <div class="field"><label for="manager-profile-url">Base URL API</label><input id="manager-profile-url" type="url" placeholder="https://api.example.com/v1"></div>
-     <div class="field"><label for="manager-profile-model">Model ID utama</label><input id="manager-profile-model" maxlength="160" placeholder="provider/model-name"></div>
-     <div class="field"><label for="manager-profile-tier">Account tier / billing project</label><select class="select" id="manager-profile-tier"><option value="auto">Auto · hanya model eligible Free; tier billing tidak terbaca dari key</option><option value="free">Free · hanya jika project/organization benar-benar Free</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
-     <div class="field"><label for="manager-profile-key">API key</label><input id="manager-profile-key" type="password" autocomplete="new-password" placeholder="Tempel API key di sini"></div>
-     <div class="manager-security-note">🔒 API key tidak ditampilkan di daftar profil. File kredensial server memakai izin terbatas dan dikecualikan dari Git.</div>
-     <button class="btn primary" id="manager-profile-add" type="button">＋ Simpan profil API</button>
-    </section>
-    <section class="manager-list-panel"><div class="manager-panel-title"><span class="manager-step">02</span><div><strong>Profil tersimpan</strong><small>Setiap API key diperiksa terhadap Base URL profilnya sebelum digunakan</small></div><div class="actions"><button class="btn" id="custom-ai-profiles-verify-all" type="button">Periksa semua key</button></div></div>
-     <div id="custom-ai-profiles-list" class="list"><div class="empty">Memuat profil API…</div></div>
-    </section>
-   </div>
-   <div id="custom-ai-profiles-status" class="status" role="status" aria-live="polite"></div>
+ <div class="page-head">
+  <div><div class="eyebrow">SIFO · EXTERNAL MODEL CONNECTOR</div><h1>Custom AI Control Center</h1><p>Hubungkan provider, validasi API key, temukan model, pahami biaya, dan kelola profil dalam satu alur kerja.</p></div>
+ </div>
+
+ <section class="card custom-ai-manager" id="custom-provider-card" style="margin-top:14px">
+  <div class="manager-heading">
+   <div><div class="eyebrow">01 · CONNECT PROVIDER</div><h2 class="section-title">Deteksi & hubungkan AI</h2><p class="muted">Masukkan API key. SIFO menganalisis prefix secara lokal, lalu memverifikasi key melalui endpoint baca-saja provider dan mengambil katalog model yang benar-benar tersedia untuk akun tersebut.</p></div>
+   <span class="manager-step">01</span>
   </div>
- <div class="card" style="margin-top:14px" id="custom-ai-model-card">
- <h3 class="section-title">Custom AI Model</h3>
- <p class="muted">Ollama lokal dan LiteLLM tetap menjadi pilihan utama di toolbar chat. Provider eksternal atau endpoint khusus hanya diaktifkan dari menu ini.</p>
- <div class="field custom-ai-model-picker-field"><label>Pilih provider / model eksternal</label><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model custom dalam dua kolom"><div class="empty custom-ai-model-empty">Memuat semua model custom…</div></div><select class="select" id="custom-ai-model-select" hidden aria-hidden="true" tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Semua model custom akan ditampilkan dalam dua kolom menurut profil API.</small></div>
- <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
-</div>
-<div class="card" style="margin-top:14px" id="custom-provider-card">
- <h3 class="section-title">Hubungkan Custom AI otomatis</h3>
- <p class="muted">Pusat deteksi dan verifikasi provider eksternal. Sistem mengenali prefix key yang unik, memeriksa kredensial lewat endpoint baca-saja yang sesuai, mengambil katalog model, dan memisahkan provider dengan format key serupa. Untuk key tanpa prefix publik yang unik, pilih provider asal secara manual agar kredensial tidak salah diarahkan.</p>
- <div class="field"><label for="custom-provider-auto-key">API key / Access token</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel API key atau access token provider di sini"><small class="muted">Analisis format key dilakukan lokal di browser. Key hanya dikirim ke server SIFO saat kamu menekan Hubungkan & verifikasi.</small></div>
-  <div class="field"><label for="custom-provider-provider-search">Cari provider</label><input id="custom-provider-provider-search" type="search" placeholder="Cari OpenAI, Gemini, Groq, Qwen, Kimi, ModelScope…"><small class="muted">Cari nama provider lalu pilih di daftar. Gunakan Deteksi otomatis hanya untuk format key yang memiliki prefix unik.</small></div>
- <div class="field"><label for="custom-provider-auto-hint">Provider (opsional jika key dikenali otomatis)</label><select class="select" id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari API key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty AI Gateway · app.requesty.ai</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic Claude</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot AI / Kimi</option><option value="zhipu">Zhipu AI / GLM</option><option value="dashscope">Alibaba Cloud Model Studio / Qwen</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope Inference</option><option value="baidu_qianfan">Baidu Qianfan</option><option value="volcengine">Volcengine Ark</option><option value="huggingface">Hugging Face Inference Providers</option></select></div>
- <div class="field"><label for="custom-provider-auto-tier">Account tier / tingkat billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · Gemini/Groq hanya model eligible Free Plan</option><option value="free">Free · project benar-benar pada Free Tier</option><option value="paid">Paid · billing aktif; pemakaian dapat ditagih</option></select></div>
- <div class="muted">OpenRouter memeriksa is_free_tier pada endpoint resmi /key. Requesty memakai katalog yang disetujui per API key dan harga per model. Google AI Studio mengenali key AQ. terbaru maupun AIza lama; Auto hanya mengaktifkan model dengan harga Free Tier resmi dan tidak mengirim generateContent untuk tes key. Namun API key Google tidak mengungkap billing project: pastikan status Free di AI Studio. Groq mengenali key gsk_ dan memverifikasi akses melalui GET /models. Auto hanya mengaktifkan model dalam daftar resmi Free Plan Limits; API key tidak mengungkap billing organisasi, jadi periksa plan organisasi di Groq Console.</div>
- <div class="actions"><button class="btn" id="custom-provider-key-analyze" type="button">⌕ Analisis format key</button><button class="btn primary" id="custom-provider-auto-connect" type="button">✦ Hubungkan, verifikasi & temukan model</button></div>
-  <div class="status" id="custom-provider-key-analysis" role="status" aria-live="polite">Belum ada analisis key. Prefix ambigu tidak akan ditebak.</div>
- <div class="status" id="custom-provider-status" role="status" aria-live="polite"></div>
- <div class="muted" id="custom-provider-current" style="font-size:12px"></div>
- <div class="divider" style="margin:18px 0"></div>
- <h3 class="section-title">Masukkan model custom sendiri / Manual custom model</h3>
- <p class="muted">Mode manual mendukung seluruh provider yang terdaftar dan endpoint OpenAI-compatible milik sendiri. Pilih preset untuk mengisi Base URL, tempel key, lalu deteksi katalog model. Untuk endpoint privat atau protokol khusus, isi Base URL dan Model ID secara eksplisit; jangan menganggap semua provider memakai format autentikasi yang sama.</p>
- <div class="field"><label for="custom-provider-preset-search">Cari provider preset</label><input id="custom-provider-preset-search" type="search" placeholder="Cari nama provider…"></div>
- <div class="field"><label for="custom-provider-preset">Pilih layanan / Provider preset</label><select class="select" id="custom-provider-preset">
-  <option value="">Pilih provider / Choose provider…</option>
-  <option value="openrouter">OpenRouter · banyak model dalam satu API</option>
-  <option value="requesty">Requesty AI Gateway · app.requesty.ai</option>
-  <option value="google">Google AI Studio · Gemini API</option>
-  <option value="openai">OpenAI API · GPT models</option>
-  <option value="anthropic">Anthropic Claude · native Messages API</option>
-  <option value="deepseek">DeepSeek API</option>
-  <option value="groq">Groq API</option>
-  <option value="mistral">Mistral API</option>
-  <option value="together">Together AI</option>
-  <option value="fireworks">Fireworks AI</option>
-  <option value="cerebras">Cerebras Inference</option>
-  <option value="xai">xAI API · Grok</option>
-  <option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot AI / Kimi</option><option value="zhipu">Zhipu AI / GLM</option><option value="dashscope">Alibaba Cloud Model Studio / Qwen</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope Inference</option><option value="baidu_qianfan">Baidu Qianfan</option><option value="volcengine">Volcengine Ark</option>
-  <option value="local">LM Studio / vLLM / llama.cpp / LocalAI</option>
-  <option value="custom">Endpoint lain / Other OpenAI-compatible endpoint</option>
- </select><small class="muted">Preset hanya mengisi alamat dan contoh. Kamu tetap bisa mengubah semua kolom secara manual.</small></div>
- <div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px">
-  <div class="field"><label for="custom-provider-label">Nama layanan / Display name</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh: Server AI Saya"></div>
-  <div class="field"><label for="custom-provider-model">Model ID / Nama model (WAJIB)</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="160" placeholder="Contoh: openai/gpt-4o-mini atau llama-3.3-70b"><datalist id="custom-provider-model-examples"></datalist><small class="muted">Ketik Model ID persis seperti yang diberikan provider. Tidak harus menunggu deteksi model.</small></div>
- </div>
- <div class="field"><label for="custom-provider-url">Base URL API / API base URL</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Jangan tambahkan /chat/completions. HTTPS diwajibkan untuk endpoint publik; HTTP boleh untuk localhost atau IP private.</small></div>
- <div class="field"><label for="custom-provider-key">API key <span class="muted">(opsional untuk server lokal)</span></label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan untuk mempertahankan key tersimpan"><small class="muted">Key disimpan di server dalam file .env dengan izin 0600 dan tidak dikirim kembali ke browser.</small></div>
- <div class="actions" style="align-items:center;flex-wrap:wrap">
-  <button class="btn" id="custom-provider-discover" type="button">↻ Deteksi daftar model</button>
-  <select class="select" id="openrouter-model-filter" aria-label="Filter katalog OpenRouter"><option value="free">OpenRouter: Free tier</option><option value="paid">OpenRouter: Paid models</option><option value="zero">Zero token price (credits may be required)</option><option value="all">OpenRouter: All models</option></select>
-  <select class="select" id="custom-provider-model-list" aria-label="Pilih model hasil deteksi" style="min-width:min(100%,340px)"><option value="">Model hasil deteksi akan tampil di sini</option></select>
- </div>
- <div id="openrouter-model-summary" class="muted" role="status" aria-live="polite">OpenRouter discovery uses live model pricing. Only the documented :free variants are guaranteed to be free without purchased credits; $0-priced non-free models are shown separately because account credits may still be required.</div>
- <div id="openrouter-model-details" class="muted" style="font-size:12px;line-height:1.5"></div>
- <div class="actions"><button class="btn primary" id="custom-provider-save" type="button">Simpan Model Custom</button><button class="btn" id="custom-provider-profile-add" type="button">＋ Simpan sebagai profil API key</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button></div>
- </div>
- 
- <div class="card" style="margin-top:14px"><h3 class="section-title">Panduan koneksi / Connection guide</h3><ol class="muted"><li>Hubungkan otomatis dengan API key, atau isi sendiri Nama layanan, Base URL, Model ID, dan API key.</li><li>Model ID boleh diketik langsung; tombol Deteksi daftar model hanya opsional.</li><li>Klik Simpan Model Custom, lalu pilih model di dropdown Custom AI pada toolbar chat.</li></ol><p class="muted">Catatan: langganan ChatGPT konsumen tidak otomatis memberi akses OpenAI API. / A consumer ChatGPT subscription does not automatically include OpenAI API access.</p></div>
+  <div class="manager-columns">
+   <section class="manager-add-panel">
+    <div class="manager-panel-title"><span class="manager-step">A</span><div><strong>API key detector</strong><small>Key tidak dikirim sebelum tombol verifikasi ditekan</small></div></div>
+    <div class="field"><label for="custom-provider-auto-key">API key / access token</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel API key atau access token"><small class="muted">Key hanya diproses di browser sampai kamu menekan Hubungkan & verifikasi. Key tidak pernah ditampilkan kembali.</small></div>
+    <div class="field"><label for="custom-provider-provider-search">Cari provider</label><input id="custom-provider-provider-search" type="search" placeholder="OpenAI, Gemini, Requesty, Groq, Qwen, Kimi…"></div>
+    <div class="field"><label for="custom-provider-auto-hint">Provider asal key</label><select class="select" id="custom-provider-auto-hint">
+     <option value="">Deteksi otomatis dari prefix key</option>
+     <option value="openrouter">OpenRouter</option><option value="requesty">Requesty AI Gateway</option><option value="google">Google AI Studio / Gemini</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic Claude</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks AI</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA NIM</option><option value="novita">Novita AI</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius AI Studio</option><option value="lambda">Lambda AI</option><option value="venice">Venice AI</option><option value="friendli">Friendli AI</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot AI / Kimi</option><option value="zhipu">Zhipu AI / GLM</option><option value="dashscope">Alibaba Cloud Model Studio / Qwen</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope Inference</option><option value="baidu_qianfan">Baidu Qianfan</option><option value="volcengine">Volcengine Ark</option><option value="huggingface">Hugging Face Inference Providers</option>
+    </select><small class="muted">Pilih manual jika prefix tidak unik atau tidak dikenali. Contoh sk- dapat dipakai beberapa layanan.</small></div>
+    <div class="field"><label for="custom-provider-auto-tier">Account tier / billing</label><select class="select" id="custom-provider-auto-tier"><option value="auto">Auto · hanya model yang aman untuk tier Auto</option><option value="free">Free · akun/project benar-benar Free</option><option value="paid">Paid · billing aktif, penggunaan dapat ditagih</option></select></div>
+    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="custom-provider-key-analyze" type="button">Analisis format key</button><button class="btn primary" id="custom-provider-auto-connect" type="button">Hubungkan, verifikasi & temukan model</button></div>
+    <div class="status" id="custom-provider-key-analysis" role="status" aria-live="polite">Belum ada analisis. Analisis prefix bukan bukti key valid.</div>
+   </section>
+   <section class="manager-list-panel">
+    <div class="manager-panel-title"><span class="manager-step">B</span><div><strong>Hasil deteksi & verifikasi</strong><small>Identitas provider, status key, tier, dan model terpilih</small></div></div>
+    <div class="status" id="custom-provider-status" role="status" aria-live="polite">Menunggu API key. Tidak ada permintaan jaringan sebelum kamu memilih Hubungkan.</div>
+    <div id="custom-provider-current" class="muted" style="font-size:12px"></div>
+    <div class="divider"></div>
+    <div class="field"><label for="custom-provider-label">Nama profil / layanan</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh: OpenRouter pribadi"></div>
+    <div class="field"><label for="custom-provider-url">Base URL API</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Endpoint publik wajib HTTPS. HTTP hanya untuk localhost atau IP private.</small></div>
+    <div class="field"><label for="custom-provider-model">Model ID utama</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="160" placeholder="Pilih dari katalog atau masukkan Model ID"><datalist id="custom-provider-model-examples"></datalist></div>
+    <div class="field"><label for="custom-provider-key">API key untuk endpoint manual</label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel key; kosongkan untuk memakai key tersimpan"></div>
+    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn primary" id="custom-provider-save" type="button">Simpan endpoint manual</button><button class="btn" id="custom-provider-profile-add" type="button">Simpan sebagai profil API</button></div>
+   </section>
+  </div>
+  <div class="muted" style="margin-top:14px;font-size:12px;line-height:1.6">Catatan keamanan billing: API key umumnya tidak dapat membuktikan status billing project/organisasi. Gemini dan Groq memerlukan konfirmasi tier dari dashboard akun. Anthropic API berbayar berdasarkan token. Requesty menampilkan biaya sesuai katalog model dan kebijakan akun.</div>
+ </section>
+
+ <section class="card" id="custom-ai-catalog-card" style="margin-top:14px">
+  <div class="manager-heading"><div><div class="eyebrow">02 · MODEL DISCOVERY</div><h2 class="section-title">Katalog model provider</h2><p class="muted">Temukan model dari endpoint yang sudah dihubungkan. Model OpenRouter menampilkan kategori harga dan kebutuhan kredit secara terpisah.</p></div></div>
+  <div class="actions" style="align-items:center;flex-wrap:wrap"><button class="btn primary" id="custom-provider-discover" type="button">Ambil katalog model</button><select class="select" id="openrouter-model-filter" aria-label="Filter katalog OpenRouter"><option value="free">Free tier</option><option value="paid">Paid models</option><option value="zero">Harga token $0 · kredit mungkin diperlukan</option><option value="all">Semua model</option></select><select class="select" id="custom-provider-model-list" aria-label="Pilih model hasil deteksi" style="min-width:min(100%,340px)"><option value="">Model akan tampil setelah katalog dimuat</option></select></div>
+  <div id="openrouter-model-summary" class="muted" role="status" aria-live="polite" style="margin-top:12px">Katalog belum dimuat.</div>
+  <div id="openrouter-model-details" class="muted" style="font-size:12px;line-height:1.5"></div>
+ </section>
+
+ <section class="card custom-ai-manager" id="custom-ai-profiles-card" style="margin-top:14px">
+  <div class="manager-heading"><div><div class="eyebrow">03 · CREDENTIAL VAULT</div><h2 class="section-title">Profil API tersimpan</h2><p class="muted">Setiap profil memiliki Base URL, API key, model, dan status verifikasi sendiri. Kredensial disimpan server-side dan tidak pernah dikirim kembali ke browser.</p></div><button class="btn" id="custom-ai-profiles-refresh" type="button">Segarkan</button></div>
+  <div class="manager-metrics"><div class="manager-metric"><strong id="custom-ai-profile-count">—</strong><span>Total profil</span></div><div class="manager-metric"><strong id="custom-ai-active-count">—</strong><span>Profil aktif</span></div><div class="manager-metric"><strong id="custom-ai-model-count">—</strong><span>Model tersedia</span></div></div>
+  <div class="manager-columns">
+   <section class="manager-add-panel"><div class="manager-panel-title"><span class="manager-step">A</span><div><strong>Tambah profil manual</strong><small>Untuk endpoint yang tidak terdeteksi otomatis</small></div></div>
+    <div class="field"><label for="manager-profile-label">Nama profil</label><input id="manager-profile-label" maxlength="60" placeholder="Contoh: Gemini kantor"></div>
+    <div class="field"><label for="manager-profile-url">Base URL API</label><input id="manager-profile-url" type="url" placeholder="https://api.example.com/v1"></div>
+    <div class="field"><label for="manager-profile-model">Model ID utama</label><input id="manager-profile-model" maxlength="160" placeholder="provider/model-name"></div>
+    <div class="field"><label for="manager-profile-tier">Account tier</label><select class="select" id="manager-profile-tier"><option value="auto">Auto · model eligible Free saja bila tier tak diketahui</option><option value="free">Free · akun/project benar-benar Free</option><option value="paid">Paid · billing aktif</option></select></div>
+    <div class="field"><label for="manager-profile-key">API key</label><input id="manager-profile-key" type="password" autocomplete="new-password" placeholder="Tempel API key"></div>
+    <button class="btn primary" id="manager-profile-add" type="button">Simpan profil API</button>
+   </section>
+   <section class="manager-list-panel"><div class="manager-panel-title"><div><strong>Semua profil</strong><small>Periksa, ubah tier, aktifkan, atau hapus profil</small></div><button class="btn" id="custom-ai-profiles-verify-all" type="button">Periksa semua key</button></div>
+    <div id="custom-ai-profiles-list" class="list"><div class="empty">Memuat profil API…</div></div>
+   </section>
+  </div>
+  <div id="custom-ai-profiles-status" class="status" role="status" aria-live="polite"></div>
+ </section>
+
+ <section class="card" id="custom-ai-model-card" style="margin-top:14px">
+  <div class="eyebrow">04 · ACTIVE MODEL PICKER</div><h2 class="section-title">Model Custom AI yang tersedia</h2>
+  <p class="muted">Pilih model yang sudah diverifikasi dan sesuai tier akun. Model yang belum lolos verifikasi tetap terlihat dengan alasan mengapa belum dapat dipilih.</p>
+  <div class="field custom-ai-model-picker-field"><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model custom dalam dua kolom"><div class="empty custom-ai-model-empty">Memuat model dari seluruh profil…</div></div><select class="select" id="custom-ai-model-select" hidden aria-hidden="true" tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Model akan dikelompokkan menurut profil API. Pemilih model di toolbar chat tidak diubah.</small></div>
+  <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
+ </section>
+ <section class="card" style="margin-top:14px"><h3 class="section-title">Cara kerja deteksi</h3><ol class="muted"><li>Analisis prefix key secara lokal untuk kandidat provider.</li><li>Verifikasi key menggunakan endpoint baca-saja resmi atau katalog khusus provider.</li><li>Ambil katalog model yang tersedia untuk akun dan tampilkan metadata tier/harga bila disediakan provider.</li><li>Simpan profil, periksa ulang kredensial, lalu aktifkan model yang memenuhi syarat.</li></ol><p class="muted">Prefix yang dipakai banyak provider tidak ditebak. Untuk key ambigu, pilih provider secara manual. Status Free/Paid tidak akan dikarang bila API provider tidak mengungkap informasi billing.</p></section>
 </section>
+
 <section class="page" id="page-settings"><div class="page-head"><div><div class="eyebrow">Workspace preferences</div><h1>Pengaturan</h1><p>Atur preferensi tampilan dan akses administrasi.</p></div></div><div class="card"><h3 class="section-title">Preferensi tampilan</h3><p class="muted">Gunakan tombol kustomisasi di kanan atas untuk mengatur tema, warna aksen, kepadatan, dan tata letak.</p><button class="btn" id="settings-customize">Buka Customizer ↗</button></div><div class="card" style="margin-top:14px" id="system-service-card">
   <h3 class="section-title">Kontrol Layanan Sistem</h3>
   <p class="muted">Matikan layanan systemd SIFO, LiteLLM (termasuk unit <code>litellm.service</code>) dan Ollama. Jika LiteLLM macet, helper akan mengirim SIGKILL setelah batas tunggu. Tindakan ini akan mematikan aplikasi dan semua pengguna akan terputus.</p>
