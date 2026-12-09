@@ -118,6 +118,13 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual([item["id"] for item in catalog], ["claude-sonnet-test", "claude-opus-test"])
         self.assertTrue(all(item["tier_class"] == "paid" for item in catalog))
 
+    def test_anthropic_auto_tier_defaults_to_paid_catalogue(self):
+        tier, reason = providers._resolve_profile_account_tier(
+            "anthropic", "auto", "sk-ant-test-key"
+        )
+        self.assertEqual(tier, "paid")
+        self.assertIn("billed per token", reason)
+
     def test_auto_detection_and_profile_identity_share_the_same_registry(self):
         for provider_id, (label, host, path) in providers._CUSTOM_PROVIDER_ENDPOINTS.items():
             with self.subTest(provider=provider_id):
