@@ -6,9 +6,10 @@ import tempfile
 from pathlib import Path
 from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
+from django.contrib.auth.models import AnonymousUser
 
-from . import providers
+from . import providers, views
 
 
 FREE_MODEL = "meta-llama/llama-3.3-70b-instruct:free"
@@ -1888,3 +1889,39 @@ class ProviderProfileDeletionRegressionTests(SimpleTestCase):
         providers._write_custom_profiles({"active_id": "", "profiles": []})
         with self.assertRaisesRegex(ValueError, "tidak ditemukan"):
             providers.hapus_custom_profile("missing-profile")
+
+
+class LocalProviderDetectorAuthenticationTests(SimpleTestCase):
+    """Local SIFO provider detection must honor the passwordless loopback policy."""
+
+    def setUp(self):
+        self.factory = RequestFactory()
+
+    def test_local_openrouter_auto_detector_does_not_require_django_login(self):
+        request = self.factory.post(
+            "/api/provider/auto-configure/",
+            data=json.dumps({"api_key": "sk-or-v1-test-key", "provider": "openrouter"}),
+            content_type="application/json",
+            HTTP_HOST="localhost",
+        )
+        request.META["REMOTE_ADDR"] = "127.0.0.1"
+        request.user = AnonymousUser()
+        expected = {"profile_id": "profile-test", "provider": "openrouter"}
+        with patch.object(views, "auto_configure_custom_provider", return_value=expected):
+            response = views.api_provider_auto_configure(request)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(json.loads(response.content)["profile_id"], "profile-test")
+
+    def test_remote_openrouter_auto_detector_still_requires_login(self):
+        request = self.factory.post(
+            "/api/provider/auto-configure/",
+            data=json.dumps({"api_key": "sk-or-v1-test-key", "provider": "openrouter"}),
+            content_type="application/json",
+            HTTP_HOST="sifo.example.test",
+        )
+        request.META["REMOTE_ADDR"] = "192.0.2.10"
+        request.user = AnonymousUser()
+        response = views.api_provider_auto_configure(request)
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("Login diperlukan", json.loads(response.content)["error"])
+
