@@ -1787,3 +1787,63 @@ class ProviderCredentialPermissionTests(SimpleTestCase):
         self.assertFalse(views._can_manage_provider_credentials(request))
         response = views.api_provider_profiles(request)
         self.assertEqual(response.status_code, 403)
+
+
+class ProviderProfileDeletionRegressionTests(SimpleTestCase):
+    def setUp(self):
+        self.tempdir = tempfile.TemporaryDirectory()
+        self.profile_path = str(Path(self.tempdir.name) / "custom_ai_profiles.json")
+        self.path_patch = patch.object(providers, "CUSTOM_PROFILES_PATH", self.profile_path)
+        self.path_patch.start()
+        self.addCleanup(self.path_patch.stop)
+        self.addCleanup(self.tempdir.cleanup)
+
+    def test_delete_inactive_profile_removes_secret_from_persisted_file(self):
+        providers._write_custom_profiles({
+            "active_id": "",
+            "profiles": [{"id": "inactive-123", "api_key": "secret-to-remove"}],
+        })
+        result = providers.hapus_custom_profile("inactive-123")
+        self.assertTrue(result["deleted"])
+        self.assertFalse(result["was_active"])
+        saved = providers._read_custom_profiles()
+        self.assertEqual(saved["profiles"], [])
+        self.assertNotIn("secret-to-remove", Path(self.profile_path).read_text(encoding="utf-8"))
+
+    def test_delete_active_profile_persists_removal_and_resets_runtime(self):
+        providers._write_custom_profiles({
+            "active_id": "active-123",
+            "profiles": [{"id": "active-123", "api_key": "active-secret"}],
+        })
+        with patch.object(providers, "_clear_custom_provider_env") as clear_env, \\
+             patch.object(providers, "simpan_konfig") as save_config:
+            result = providers.hapus_custom_profile("active-123")
+        self.assertTrue(result["deleted"])
+        self.assertTrue(result["was_active"])
+        self.assertEqual(providers._read_custom_profiles()["profiles"], [])
+        self.assertEqual(providers._read_custom_profiles()["active_id"], "")
+        clear_env.assert_called_once_with()
+        save_config.assert_called_once_with("litellm", "lfm3-nothink")
+
+    def test_delete_active_profile_succeeds_when_runtime_cleanup_fails(self):
+        providers._write_custom_profiles({
+            "active_id": "active-456",
+            "profiles": [{"id": "active-456", "api_key": "active-secret"}],
+        })
+        with patch.object(providers, "_clear_custom_provider_env", side_effect=PermissionError("read only")), \\
+             patch.object(providers, "simpan_konfig", side_effect=OSError("read only")):
+            result = providers.hapus_custom_profile("active-456")
+        self.assertTrue(result["deleted"])
+        self.assertTrue(result["cleanup_warning"])
+        self.assertEqual(providers._read_custom_profiles()["profiles"], [])
+
+    def test_delete_rejects_blank_or_missing_profile_id(self):
+        with self.assertRaisesRegex(ValueError, "ID profil"):
+            providers.hapus_custom_profile("")
+        with self.assertRaisesRegex(ValueError, "ID profil"):
+            providers.hapus_custom_profile(None)
+
+    def test_delete_missing_profile_returns_clear_error(self):
+        providers._write_custom_profiles({"active_id": "", "profiles": []})
+        with self.assertRaisesRegex(ValueError, "tidak ditemukan"):
+            providers.hapus_custom_profile("missing-profile")
