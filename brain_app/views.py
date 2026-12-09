@@ -103,6 +103,25 @@ def _authenticated_api_required(view):
     return wrapped
 
 
+
+
+def _chat_owner_id(request):
+    """Return a stable owner for chat history, including passwordless loopback use.
+
+    The React/Django workspace intentionally permits local loopback access without
+    a Django login. SQLite chat_sessions.owner_id is NOT NULL, so anonymous local
+    chats use reserved owner 0; authenticated users keep their own primary key.
+    Remote anonymous clients are never assigned this local owner.
+    """
+    user = getattr(request, "user", None)
+    owner_id = getattr(user, "pk", None) if user and getattr(user, "is_authenticated", False) else None
+    if owner_id is not None:
+        return int(owner_id)
+    if _is_local_sifo_client(request):
+        return 0
+    raise PermissionError("Login diperlukan untuk mengakses riwayat chat.")
+
+
 def _staff_api_required(view):
     """Require a logged-in Django staff account for privileged API actions."""
     @wraps(view)
@@ -132,6 +151,7 @@ def _provider_management_api_required(view):
 @_authenticated_api_required
 def api_chat_history(request):
     """Daftar percakapan milik pengguna yang sedang login."""
+    owner_id = _chat_owner_id(request)
     db = get_db()
     try:
         rows = db.execute(
@@ -142,7 +162,7 @@ def api_chat_history(request):
                        WHERE m.conversation_id=s.id) AS message_count
                FROM chat_sessions s WHERE s.owner_id=?
                ORDER BY s.updated_at DESC, s.created_at DESC""",
-            (request.user.id,),
+            (owner_id,),
         ).fetchall()
     finally:
         db.close()
@@ -155,11 +175,12 @@ def api_chat_history(request):
 @require_GET
 @_authenticated_api_required
 def api_chat_conversation_detail(request, conversation_id):
+    owner_id = _chat_owner_id(request)
     db = get_db()
     try:
         session = db.execute(
             "SELECT id, title FROM chat_sessions WHERE id=? AND owner_id=?",
-            (conversation_id, request.user.id),
+            (conversation_id, owner_id),
         ).fetchone()
         if not session:
             return _bad("Percakapan tidak ditemukan.", status=404)
@@ -192,11 +213,12 @@ def api_chat_conversation_detail(request, conversation_id):
 @_authenticated_api_required
 def api_chat_conversation_delete(request, conversation_id):
     """Hapus hanya sesi dan pesan chat; tabel Knowledge Base tidak disentuh."""
+    owner_id = _chat_owner_id(request)
     db = get_db()
     try:
         cur = db.execute(
             "DELETE FROM chat_sessions WHERE id=? AND owner_id=?",
-            (conversation_id, request.user.id),
+            (conversation_id, owner_id),
         )
         if cur.rowcount == 0:
             db.rollback()
@@ -1161,13 +1183,14 @@ def api_stats(request):
 @require_POST
 @_authenticated_api_required
 def api_chat_stop(request):
+    owner_id = _chat_owner_id(request)
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
     request_id = data.get("request_id")
     if not isinstance(request_id, str) or not request_id or len(request_id) > 80:
         return _bad("ID permintaan chat tidak valid.")
-    stopped = cancel_ollama_request(request.user.id, request_id)
+    stopped = cancel_ollama_request(owner_id, request_id)
     return JsonResponse({
         "status": "stopping" if stopped else "not-running",
         "cancelled": stopped,
@@ -1178,6 +1201,7 @@ def api_chat_stop(request):
 @_authenticated_api_required
 def api_chat_upload(request):
     """Proses pesan chat dan simpan transkrip secara terpisah dari Knowledge Base."""
+    owner_id = _chat_owner_id(request)
     pesan = (request.POST.get("message") or "").strip()
     original_message = pesan
     conversation_id = (request.POST.get("conversation_id") or "").strip()
@@ -1196,7 +1220,7 @@ def api_chat_upload(request):
         try:
             owned = db.execute(
                 "SELECT id FROM chat_sessions WHERE id=? AND owner_id=?",
-                (conversation_id, request.user.id),
+                (conversation_id, owner_id),
             ).fetchone()
             if not owned:
                 return _bad("Percakapan tidak ditemukan.", status=404)
