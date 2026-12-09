@@ -1346,6 +1346,8 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     jejak_proses = []
     konteks_terkumpul = ""
     skills_used = list(automatic_skill_ids)
+    if biography_evidence:
+        jejak_proses.append("🔎 Riset biografi otomatis: sumber web diperiksa")
     if automatic_skill_ids:
         jejak_proses.append("🧩 Alur skill otomatis: " + ", ".join(automatic_skill_ids))
 
