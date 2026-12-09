@@ -305,6 +305,7 @@ PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER=0
 PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY=0
 SYSTEMD_SYSTEM_UNITS=(
   sifo-super-chat.service
+  sifo-git-orchestrator.service
   sifo-litellm.service
   litellm.service
   hermes-gateway.service
@@ -1167,9 +1168,9 @@ SEOF
 $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
-After=network.target ollama.service sifo-litellm.service
-Requires=ollama.service
-PropagatesStopTo=sifo-litellm.service litellm.service ollama.service
+After=network.target ollama.service sifo-litellm.service sifo-git-orchestrator.service
+Requires=ollama.service sifo-git-orchestrator.service
+PropagatesStopTo=sifo-litellm.service litellm.service ollama.service sifo-git-orchestrator.service
 
 [Service]
 Type=simple
@@ -1194,8 +1195,33 @@ StandardError=journal
 WantedBy=multi-user.target
 SEOF
 
+$SUDO tee /etc/systemd/system/sifo-git-orchestrator.service > /dev/null <<SEOF
+[Unit]
+Description=SIFO Three-Store Git and SQLite Orchestrator
+After=local-fs.target
+Before=sifo-super-chat.service
+PartOf=sifo-super-chat.service
+
+[Service]
+Type=simple
+User=$RUN_USER
+Group=$RUN_GROUP
+WorkingDirectory=$DIR
+EnvironmentFile=-$DIR/.env
+ExecStart=$DIR/venv/bin/python3 $DIR/manage.py sifo_git_orchestrator daemon --interval 15
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+SEOF
+
 $SUDO systemctl daemon-reload
-$SUDO systemctl enable ollama sifo-super-chat
+$SUDO systemctl enable ollama sifo-git-orchestrator sifo-super-chat
 if [ "$EXTERNAL_LITELLM_USER_UNIT" -eq 1 ]; then
   # LiteLLM is a REQUIRED SIFO core dependency, never an optional component.
   # Reuse the existing user unit without rewriting its configuration.
