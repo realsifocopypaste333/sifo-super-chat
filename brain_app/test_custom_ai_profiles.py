@@ -319,6 +319,33 @@ class ModelPickerVisibilityTests(SimpleTestCase):
         self.assertNotIn("api_key", edited)
         self.assertNotIn("sk-original-secret", repr(edited))
 
+    def test_edit_rejects_credentials_owned_by_another_profile_without_mutating_either(self):
+        model = FREE_MODEL
+        catalog = [catalog_item(model, "free", "0", "0")]
+        with patch.object(providers, "_detect_openrouter_funding_tier", return_value=("paid", "test tier")), \\
+             patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            first = providers.tambah_custom_profile(
+                "Personal", "https://openrouter.ai/api/v1", "sk-first-secret",
+                model, account_tier="free",
+            )
+            second = providers.tambah_custom_profile(
+                "Work", "https://openrouter.ai/api/v1", "sk-second-secret",
+                model, account_tier="free",
+            )
+            with self.assertRaisesRegex(ValueError, "sudah dipakai profil lain"):
+                providers.edit_custom_profile(
+                    first["id"], label="Personal renamed",
+                    api_key="sk-second-secret", account_tier="free",
+                )
+
+        stored = providers._read_custom_profiles()["profiles"]
+        self.assertEqual(len(stored), 2)
+        by_id = {item["id"]: item for item in stored}
+        self.assertEqual(by_id[first["id"]]["label"], "Personal")
+        self.assertEqual(by_id[first["id"]]["api_key"], "sk-first-secret")
+        self.assertEqual(by_id[second["id"]]["label"], "Work")
+        self.assertEqual(by_id[second["id"]]["api_key"], "sk-second-secret")
+
     def test_unresolved_api_key_profile_stays_visible_with_disabled_models(self):
         model = "gemini-3.8-flash"
         catalog = [catalog_item(model, "free")]
