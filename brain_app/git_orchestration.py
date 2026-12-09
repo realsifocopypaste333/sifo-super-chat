@@ -356,6 +356,26 @@ def search_context(query: str, limit: int = 8) -> dict:
 
 
 
+def ensure_active_work(project_root: str, goal: str) -> dict:
+    """Reuse one active project session or create it for an incoming coding task."""
+    root = Path(project_root).expanduser().resolve()
+    if not root.is_dir():
+        raise OrchestrationError("project_root harus berupa direktori lokal yang ada.")
+    initialize()
+    with _database(WORKING_DB) as db:
+        row = db.execute(
+            "SELECT session_id,goal,started_at FROM work_sessions "
+            "WHERE project_root=? AND status='active' ORDER BY started_at DESC LIMIT 1",
+            (str(root),),
+        ).fetchone()
+    if row:
+        return {"session_id": row["session_id"], "project_root": str(root),
+                "goal": row["goal"], "started_at": row["started_at"], "reused": True}
+    result = start_work(str(root), goal)
+    result["reused"] = False
+    return result
+
+
 def start_work(project_root: str, goal: str) -> dict:
     root = Path(project_root).expanduser().resolve()
     if not root.is_dir():
@@ -481,6 +501,18 @@ def record_file_change(session_id: str, relative_path: str,
 
 
 
+def _already_captured(session_id: str, relative_path: str,
+                       operation: str, digest: str | None) -> bool:
+    with _database(WORKING_DB) as db:
+        row = db.execute(
+            "SELECT operation,content_sha256 FROM file_changes "
+            "WHERE session_id=? AND relative_path=? ORDER BY recorded_at DESC LIMIT 1",
+            (session_id, relative_path),
+        ).fetchone()
+    return bool(row and row["operation"] == operation
+                and row["content_sha256"] == digest)
+
+
 def capture_workspace(session_id: str, max_files: int = 500) -> dict:
     """Automatically capture real Git working-tree changes for an active session."""
     initialize()
@@ -518,6 +550,19 @@ def capture_workspace(session_id: str, max_files: int = 500) -> dict:
                      "created" if "?" in status_code or "A" in status_code else
                      "modified")
         try:
+            digest = None
+            if operation != "deleted":
+                target = (root / relative).resolve()
+                target.relative_to(root)
+                with target.open("rb") as stream:
+                    content = stream.read(MAX_WORK_FILE_BYTES + 1)
+                if len(content) > MAX_WORK_FILE_BYTES:
+                    raise OrchestrationError(
+                        f"Snapshot dibatasi {MAX_WORK_FILE_BYTES} byte per file."
+                    )
+                digest = hashlib.sha256(content).hexdigest()
+            if _already_captured(session_id, relative, operation, digest):
+                continue
             item = record_file_change(session_id, relative, operation, sync=False)
             captured.append({"path": relative, **item})
         except (OrchestrationError, OSError) as exc:
@@ -660,6 +705,7 @@ def context_prompt(query: str, limit: int = 6, max_chars: int = 8_000) -> str:
     if not re.search(coding_terms, text_query, re.IGNORECASE):
         return ""
     try:
+        ensure_active_work(str(settings.BASE_DIR), text_query[:2_000])
         found = search_context(text_query, limit=limit)
     except Exception:
         return ""
