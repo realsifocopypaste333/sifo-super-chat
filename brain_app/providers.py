@@ -1097,6 +1097,9 @@ def detect_custom_provider(api_key, provider_hint=""):
             # Hugging Face user access tokens use the hf_ prefix and the official
             # Inference Providers OpenAI-compatible router.
             provider = "huggingface"
+        elif key.startswith("bce-v3/"):
+            # Baidu Qianfan's documented API-key authorization token format.
+            provider = "baidu_qianfan"
         elif key.startswith("nvapi-"):
             # NVIDIA NIM and Novita may issue the same nvapi- prefix. Identify
             # the owner with read-only /models requests instead of stopping at
