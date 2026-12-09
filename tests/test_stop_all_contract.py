@@ -74,6 +74,14 @@ class StopAllContractTests(unittest.TestCase):
         self.assertIn("managed_companion_unit()", self.ecosystem)
         self.assertIn("stop_companion_unit()", self.ecosystem)
 
+    def test_stop_all_verifies_known_ports_without_killing_by_port(self):
+        self.assertIn("verify_sifo_ports_stopped()", self.ctl)
+        self.assertIn("port_listening()", self.ctl)
+        self.assertIn("ss -H -ltn", self.ctl)
+        self.assertIn("Listener tidak dibunuh otomatis", self.ctl)
+        self.assertNotIn("fuser -k", self.ctl)
+        self.assertNotIn("kill $(lsof", self.ctl)
+
     def test_companion_stop_propagates_failures(self):
         start = self.ecosystem.index("cmd_stop() {")
         end = self.ecosystem.index("\n}\n", start) + 3
