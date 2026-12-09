@@ -387,23 +387,36 @@ def start_work(project_root: str, goal: str) -> dict:
         raise OrchestrationError("Tujuan sesi kerja wajib diisi.")
     session_id, stamp = str(uuid.uuid4()), _now()
     initialize()
+    reused = None
     with _database(WORKING_DB) as db:
         db.execute("BEGIN IMMEDIATE")
         try:
-            db.execute(
-                "INSERT INTO work_sessions(session_id,project_root,goal,status,started_at) "
-                "VALUES(?,?,?,'active',?)", (session_id, str(root), goal, stamp),
-            )
-            _queue_event(db, "working_session.started", session_id,
-                         {"project_root": str(root), "goal": goal})
+            reused = db.execute(
+                "SELECT session_id,goal,started_at FROM work_sessions "
+                "WHERE project_root=? AND status='active' ORDER BY started_at DESC LIMIT 1",
+                (str(root),),
+            ).fetchone()
+            if not reused:
+                db.execute(
+                    "INSERT INTO work_sessions(session_id,project_root,goal,status,started_at) "
+                    "VALUES(?,?,?,'active',?)", (session_id, str(root), goal, stamp),
+                )
+                _queue_event(db, "working_session.started", session_id,
+                             {"project_root": str(root), "goal": goal})
             db.commit()
         except Exception:
             db.rollback()
             raise
+    if reused:
+        return {
+            "session_id": reused["session_id"], "project_root": str(root),
+            "started_at": reused["started_at"], "goal": reused["goal"],
+            "reused": True, "related_context": search_context(goal, limit=8),
+        }
     sync_outboxes()
     related_context = search_context(goal, limit=8)
     return {"session_id": session_id, "project_root": str(root), "started_at": stamp,
-            "related_context": related_context}
+            "reused": False, "related_context": related_context}
 
 
 def work_session_status(session_id: str) -> dict:
