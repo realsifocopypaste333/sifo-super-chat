@@ -1763,7 +1763,9 @@ _CUSTOM_PROVIDER_ENDPOINTS = {
     "requesty": ("Requesty", "router.requesty.ai", "/v1"),
     "google": ("Google AI Studio / Gemini", "generativelanguage.googleapis.com", "/v1beta/openai"),
     "openai": ("OpenAI", "api.openai.com", "/v1"),
-    "deepseek": ("DeepSeek", "api.deepseek.com", "/v1"),
+    # DeepSeek's current official API reference uses https://api.deepseek.com
+    # as the base URL (GET /models, POST /chat/completions), without /v1.
+    "deepseek": ("DeepSeek", "api.deepseek.com", ""),
     "groq": ("Groq", "api.groq.com", "/openai/v1"),
     "mistral": ("Mistral AI", "api.mistral.ai", "/v1"),
     "together": ("Together AI", "api.together.xyz", "/v1"),
@@ -1805,6 +1807,11 @@ def _custom_provider_identity(base_url):
     path = (parsed.path or "").rstrip("/")
     if host in {"router.requesty.ai", "router.eu.requesty.ai"} and path == "/v1":
         return "requesty", "Requesty"
+    # Existing saved profiles may still carry the older /v1 suffix. Keep them
+    # recognized, while newly detected keys use DeepSeek's current documented
+    # root base URL.
+    if host == "api.deepseek.com" and path in {"", "/v1"}:
+        return "deepseek", "DeepSeek"
     for provider_id, (label, expected_host, expected_path) in _CUSTOM_PROVIDER_ENDPOINTS.items():
         if host == expected_host and path == expected_path:
             return provider_id, label
