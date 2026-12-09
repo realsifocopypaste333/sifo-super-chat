@@ -208,32 +208,34 @@ mulai_litellm() {
 }
 
 mulai_web() {
-  # If Node is already serving the current frontend build, leave it running.
-  if frontend_node_ready; then
+  local refresh="${1:-0}"
+
+  # A normal start is idempotent. Explicit start-all passes refresh=1 so an
+  # already healthy Node/Gunicorn process is restarted and loads newly pulled code.
+  if frontend_node_ready && [[ "$refresh" != "1" ]]; then
     ok "$(m id "web: React + PlayCanvas aktif di http://127.0.0.1:$PORT_WEB" && m en "web: React + PlayCanvas is active at http://127.0.0.1:$PORT_WEB")"
     return 0
   fi
 
-  # An unrelated/legacy server on the same port must never be mistaken for
-  # the new UI and must never be killed by this launcher.
-  if port_aktif "$PORT_WEB"; then
-    gal "$(m id "Port $PORT_WEB sudah dipakai server lain atau UI lama. Tidak akan menimpa proses tersebut. Periksa: sudo ss -ltnp | grep :$PORT_WEB" && m en "Port $PORT_WEB is already used by another server or legacy UI. It will not be overwritten. Check: sudo ss -ltnp | grep :$PORT_WEB")"
-    return 1
-  fi
-
-  # Normal installations always use the systemd unit created by install.sh.
-  # Its ExecStart launches frontend/server.mjs (Node + Gunicorn), not Django's
-  # legacy runserver route.
+  # Prefer the systemd-owned Node + Gunicorn process. Restart only this SIFO
+  # unit when refresh was explicitly requested; do not restart Ollama, LiteLLM,
+  # or unrelated services directly from this function.
   if unit_ada sifo-super-chat.service; then
-    mulai_spin "$(m id "memulai UI Node React + PlayCanvas melalui systemd..." && m en "starting the Node React + PlayCanvas UI through systemd...")"
-    if ! systemctl_root start sifo-super-chat.service 2>/dev/null; then
+    local action="start"
+    if [[ "$refresh" == "1" ]] && unit_aktif sifo-super-chat.service; then
+      action="restart"
+      mulai_spin "$(m id "memuat ulang SIFO Node + Gunicorn melalui systemd..." && m en "restarting SIFO Node + Gunicorn through systemd...")"
+    else
+      mulai_spin "$(m id "memulai UI Node React + PlayCanvas melalui systemd..." && m en "starting the Node React + PlayCanvas UI through systemd...")"
+    fi
+    if ! systemctl_root "$action" sifo-super-chat.service 2>/dev/null; then
       henti_spin
-      gal "$(m id "Gagal memulai sifo-super-chat.service. Periksa: sudo journalctl -u sifo-super-chat.service -b -n 100" && m en "Could not start sifo-super-chat.service. Inspect: sudo journalctl -u sifo-super-chat.service -b -n 100")"
+      gal "$(m id "Gagal $action sifo-super-chat.service. Periksa: sudo journalctl -u sifo-super-chat.service -b -n 100" && m en "Could not $action sifo-super-chat.service. Inspect: sudo journalctl -u sifo-super-chat.service -b -n 100")"
       return 1
     fi
     if tunggu_frontend_node; then
       henti_spin
-      ok "$(m id "UI terbaru Node React + PlayCanvas aktif di http://127.0.0.1:$PORT_WEB" && m en "Latest Node React + PlayCanvas UI is active at http://127.0.0.1:$PORT_WEB")"
+      ok "$(m id "UI terbaru Node React + PlayCanvas aktif setelah $action di http://127.0.0.1:$PORT_WEB" && m en "Latest Node React + PlayCanvas UI is healthy after $action at http://127.0.0.1:$PORT_WEB")"
       return 0
     fi
     henti_spin
@@ -241,7 +243,24 @@ mulai_web() {
     return 1
   fi
 
-  # Development/checkouts without a system unit still use the same production
+  # Development/checkouts without a system unit use the same production Node
+  # server. On explicit refresh, stop only a process previously tracked by this
+  # checkout; refuse to kill an untracked or unrelated listener.
+  if frontend_node_ready && [[ "$refresh" == "1" ]]; then
+    if ! stop_tracked_process web "SIFO Web"; then
+      gal "$(m id "Proses web manual tidak dapat diverifikasi; tidak akan dihentikan." && m en "The manual web process could not be verified; it will not be stopped.")"
+      return 1
+    fi
+  fi
+
+  # An unrelated/legacy server on the same port must never be mistaken for
+  # the new UI and must never be killed by this launcher.
+  if port_aktif "$PORT_WEB"; then
+    gal "$(m id "Port $PORT_WEB sudah dipakai server lain atau proses yang tidak dikelola SIFO. Tidak akan menimpa proses tersebut. Periksa: sudo ss -ltnp | grep :$PORT_WEB" && m en "Port $PORT_WEB is used by another server or an untracked process. It will not be overwritten. Check: sudo ss -ltnp | grep :$PORT_WEB")"
+    return 1
+  fi
+
+  # Development/checkouts without a system unit still use the production
   # Node server and generated Vite assets. Never fall back to manage.py runserver.
   if ! command -v node >/dev/null 2>&1 || \
      [ ! -s "$DIR/frontend/server.mjs" ] || \
@@ -286,8 +305,13 @@ cmd_start() {
     gal "$(m id "Sebagian service gagal start; periksa status dan journal masing-masing." && m en "Some services failed to start; inspect their status and journals.")"
     result=1
   fi
-  # Start the primary SIFO React + PlayCanvas service after its dependencies.
-  if ! mulai_web; then result=1; fi
+  # start-all explicitly refreshes the primary SIFO process so Django/Gunicorn
+  # reloads code pulled from Git. Plain "start" remains idempotent.
+  local refresh_main="${1:-0}"
+  if [[ "$refresh_main" == "1" ]]; then
+    info "$(m id "Memuat ulang service utama SIFO agar kode terbaru dari Git aktif..." && m en "Refreshing the primary SIFO service so the latest Git code is loaded...")"
+  fi
+  if ! mulai_web "$refresh_main"; then result=1; fi
   if ! frontend_node_ready; then
     gal "$(m id "SIFO Web UI belum siap; periksa journal sifo-super-chat.service." && m en "SIFO Web UI is not ready; inspect the sifo-super-chat.service journal.")"
     result=1
@@ -556,7 +580,8 @@ cmd_open() {
 }
 
 case "${1:-status}" in
-  start|start-all) cmd_start ;;
+  start)      cmd_start ;;
+  start-all)  cmd_start 1 ;;
   stop)       cmd_stop ;;
   stop-all)   cmd_stop_all ;;
   stop-deps)  cmd_stop_deps ;;
