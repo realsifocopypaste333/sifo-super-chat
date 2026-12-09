@@ -3,6 +3,7 @@
 # Lisensi kode teks & komentar / License for text & comments: CC BY-SA 4.0 (lihat / see LICENSE.md)
 # Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
+import hashlib
 import json
 import logging
 import os
@@ -2256,6 +2257,18 @@ def _write_custom_profiles(data):
                 os.remove(temp_path)
 
 
+def _legacy_profile_fingerprint(api_key, base_url):
+    """Non-secret identity for a legacy key deliberately removed from the manager."""
+    if not isinstance(api_key, str) or not api_key.strip():
+        return ""
+    try:
+        normalized_base_url = _valid_custom_base_url(base_url)
+    except ValueError:
+        return ""
+    payload = normalized_base_url + "\0" + api_key.strip()
+    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+
+
 def _import_legacy_custom_profile(data):
     """Import the already configured Custom OpenAI-compatible credential into the manager."""
     api_key = os.environ.get("SIFO_CUSTOM_API_KEY", "").strip()
@@ -2268,6 +2281,14 @@ def _import_legacy_custom_profile(data):
         base_url = _valid_custom_base_url(base_url)
     except ValueError:
         return data, False
+
+    # A deleted legacy credential must not be resurrected by the automatic
+    # migration that runs every time the saved-profile list is loaded.
+    fingerprint = _legacy_profile_fingerprint(api_key, base_url)
+    suppressed = data.get("legacy_deleted_fingerprints", [])
+    if fingerprint and isinstance(suppressed, list) and fingerprint in suppressed:
+        return data, False
+
     models = _custom_models()
     profiles = data.setdefault("profiles", [])
     # Match the exact credential pair. Two users may store different keys for the same host/model.
@@ -2524,26 +2545,31 @@ def _clear_custom_provider_env():
     keys = {"SIFO_CUSTOM_API_LABEL", "SIFO_CUSTOM_API_BASE_URL", "SIFO_CUSTOM_API_MODEL",
             "SIFO_CUSTOM_API_MODELS", "SIFO_CUSTOM_API_KEY"}
     try:
-        with open(env_path, "r", encoding="utf-8") as stream:
-            lines = [line for line in stream if line.split("=", 1)[0].strip() not in keys or "=" not in line or line.lstrip().startswith("#")]
-        fd, temp_path = tempfile.mkstemp(prefix=".sifo-env-", dir=settings.BASE_DIR, text=True)
         try:
-            os.fchmod(fd, 0o600)
-            with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                stream.writelines(lines)
-                stream.flush()
-                os.fsync(stream.fileno())
-            os.replace(temp_path, env_path)
-            os.chmod(env_path, 0o600)
-        finally:
-            if os.path.exists(temp_path):
-                os.remove(temp_path)
-    except FileNotFoundError:
-        pass
-    for key in keys:
-        os.environ.pop(key, None)
-    PROVIDERS["custom_openai"]["base_url"] = ""
-    PROVIDERS["custom_openai"]["models"] = []
+            with open(env_path, "r", encoding="utf-8") as stream:
+                lines = [line for line in stream if line.split("=", 1)[0].strip() not in keys or "=" not in line or line.lstrip().startswith("#")]
+            fd, temp_path = tempfile.mkstemp(prefix=".sifo-env-", dir=settings.BASE_DIR, text=True)
+            try:
+                os.fchmod(fd, 0o600)
+                with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                    stream.writelines(lines)
+                    stream.flush()
+                    os.fsync(stream.fileno())
+                os.replace(temp_path, env_path)
+                os.chmod(env_path, 0o600)
+            finally:
+                if os.path.exists(temp_path):
+                    os.remove(temp_path)
+        except FileNotFoundError:
+            pass
+    finally:
+        # Stop using the credential in this worker even when the on-disk .env
+        # cannot be rewritten. The persisted deletion marker prevents import
+        # from bringing the same legacy key back into the manager.
+        for key in keys:
+            os.environ.pop(key, None)
+        PROVIDERS["custom_openai"]["base_url"] = ""
+        PROVIDERS["custom_openai"]["models"] = []
 
 
 def hapus_custom_profile(profile_id):
@@ -2565,12 +2591,37 @@ def hapus_custom_profile(profile_id):
             raise ValueError("Profil Custom AI tidak ditemukan atau sudah dihapus.")
 
         was_active = data.get("active_id") == profile_id
+        target_fingerprint = _legacy_profile_fingerprint(
+            target.get("api_key", ""), target.get("base_url", "")
+        )
+        legacy_env_fingerprint = _legacy_profile_fingerprint(
+            os.environ.get("SIFO_CUSTOM_API_KEY", ""),
+            _custom_base_url(),
+        )
+        legacy_env_matches = bool(
+            target_fingerprint and target_fingerprint == legacy_env_fingerprint
+        )
+
         data["profiles"] = [
             item for item in profiles
             if not (isinstance(item, dict) and str(item.get("id", "")) == profile_id)
         ]
         if was_active:
             data["active_id"] = ""
+
+        # Keep a digest (never the secret itself) so the legacy migration cannot
+        # recreate this profile on the immediate response or the next page load.
+        if target_fingerprint:
+            deleted_fingerprints = data.get("legacy_deleted_fingerprints", [])
+            if not isinstance(deleted_fingerprints, list):
+                deleted_fingerprints = []
+            deleted_fingerprints = [
+                value for value in deleted_fingerprints
+                if isinstance(value, str) and len(value) == 64
+            ]
+            data["legacy_deleted_fingerprints"] = list(dict.fromkeys(
+                deleted_fingerprints + [target_fingerprint]
+            ))[-256:]
 
         # Persist the removal before touching the active provider environment.
         # A failure to reset the active model must never resurrect/retain the key.
@@ -2582,7 +2633,10 @@ def hapus_custom_profile(profile_id):
             ) from exc
 
         cleanup_warning = ""
-        if was_active:
+        # A profile imported from the legacy .env can be inactive in the JSON
+        # manager while still being the credential used by custom_openai. Clear
+        # that exact legacy pair as well as an explicitly active profile.
+        if was_active or legacy_env_matches:
             try:
                 _clear_custom_provider_env()
             except Exception:
@@ -2592,7 +2646,9 @@ def hapus_custom_profile(profile_id):
                     "Periksa izin tulis file .env."
                 )
             try:
-                simpan_konfig("litellm", "lfm3-nothink")
+                active_provider, _active_model = konfig_aktif()
+                if was_active or active_provider == "custom_openai":
+                    simpan_konfig("litellm", "lfm3-nothink")
             except Exception:
                 logger.exception("API profile deleted but active model reset failed")
                 reset_warning = (
