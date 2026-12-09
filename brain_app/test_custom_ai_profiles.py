@@ -232,6 +232,42 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual(get.call_count, 4)
 
 
+class CustomProviderFormProbeTests(SimpleTestCase):
+    def test_manual_connection_test_checks_exact_unsaved_endpoint_without_saving(self):
+        catalogue = [catalog_item("provider/model-a", "unknown")]
+        with patch.object(providers, "_custom_provider_identity", return_value=("custom", "Custom Endpoint")), \\
+             patch.object(providers, "discover_profile_model_catalog", return_value=catalogue) as discover, \\
+             patch.object(providers, "simpan_custom_provider") as save:
+            result = providers.uji_custom_provider_config(
+                "https://api.example.test/v1", "provider/model-a", "manual-secret"
+            )
+        discover.assert_called_once_with("custom", "https://api.example.test/v1", "manual-secret")
+        save.assert_not_called()
+        self.assertTrue(result["ok"])
+        self.assertTrue(result["model_available"])
+        self.assertEqual(result["model_total"], 1)
+        self.assertNotIn("manual-secret", repr(result))
+        self.assertEqual(result["probe"], "read_only_model_catalogue")
+
+    def test_manual_connection_test_reports_model_not_in_catalogue(self):
+        catalogue = [catalog_item("provider/other-model", "unknown")]
+        with patch.object(providers, "_custom_provider_identity", return_value=("custom", "Custom Endpoint")), \\
+             patch.object(providers, "discover_profile_model_catalog", return_value=catalogue):
+            result = providers.uji_custom_provider_config(
+                "https://api.example.test/v1", "provider/missing-model", "manual-secret"
+            )
+        self.assertTrue(result["ok"])
+        self.assertFalse(result["model_available"])
+
+    def test_manual_connection_test_rejects_invalid_model_before_network(self):
+        with patch.object(providers, "discover_profile_model_catalog") as discover:
+            with self.assertRaisesRegex(ValueError, "Model ID wajib"):
+                providers.uji_custom_provider_config(
+                    "https://api.example.test/v1", "model with spaces", "secret"
+                )
+        discover.assert_not_called()
+
+
 class ModelPickerVisibilityTests(SimpleTestCase):
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
