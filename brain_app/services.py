@@ -1099,6 +1099,9 @@ def _dispatch_opencode_skill_tool(tool_name, explicit_skill_ids):
 def _public_biography_subject(query):
     """Recognize biography questions, tolerating a small typo in 'who'."""
     text = re.sub(r"\s+", " ", str(query or "")).strip()
+    # A question mark closes the subject question; ignore trailing source requests
+    # such as "check English Wikipedia" instead of searching for them as part of a name.
+    text = text.split("?", 1)[0].strip()
     # Correct only the leading interrogative token; do not rewrite the subject.
     leading = re.match(r"^([A-Za-z]+)(\s+(?:is|was)\b\s+)", text, re.I)
     if leading and difflib.get_close_matches(
