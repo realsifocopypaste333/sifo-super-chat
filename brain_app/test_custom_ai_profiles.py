@@ -269,6 +269,16 @@ class CustomProviderFormProbeTests(SimpleTestCase):
 
 
 class ModelPickerVisibilityTests(SimpleTestCase):
+    def test_custom_ai_picker_is_revealed_for_saved_profiles_and_uses_one_column(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "templates" / "brain_app" / "index.html"
+        ).read_text(encoding="utf-8")
+        self.assertIn("customModelCard.hidden=customProviders.length===0", template)
+        self.assertIn("grid-template-columns:minmax(0,1fr);gap:9px", template)
+        self.assertNotIn("shown in two columns", template)
+        self.assertNotIn("dalam dua kolom", template)
+
     def setUp(self):
         self.tempdir = tempfile.TemporaryDirectory()
         self.path_patch = patch.object(
