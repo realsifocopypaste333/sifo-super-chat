@@ -325,13 +325,13 @@ def discover_custom_provider_model_records(base_url, api_key=""):
                 f"{provider_label} terhubung, tetapi katalog tidak mengembalikan model chat yang dapat dipilih."
             )
         return records[:1000]
+    except (AccountTierMismatch, ModelAccessUncertain, RuntimeError):
+        raise
     except requests.RequestException as exc:
         raise ModelAccessUncertain(
             f"Tidak dapat menghubungi {provider_label} Models API: {exc.__class__.__name__}. Periksa Base URL dan jaringan."
         ) from exc
     except (ValueError, TypeError) as exc:
-        if isinstance(exc, RuntimeError):
-            raise
         raise RuntimeError("Respons endpoint tidak valid atau bukan JSON katalog model.") from exc
 
 
