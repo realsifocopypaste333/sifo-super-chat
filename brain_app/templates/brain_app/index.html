@@ -2311,10 +2311,17 @@ $('custom-ai-profiles-list')?.addEventListener('click',async event=>{
    :'Profil '+d.label+' aktif setelah verifikasi endpoint dan model.';
   else if(action==='delete'){
    if(d.deleted!==true)throw Error(english?'Server did not confirm profile deletion.':'Server belum mengonfirmasi penghapusan profil.');
-   $('custom-ai-profiles-status').textContent=(english?'API key profile deleted.':'Profil API key berhasil dihapus.')+(d.cleanup_warning?' '+d.cleanup_warning:'');
+   if(Array.isArray(d.profiles)&&d.profiles.some(profile=>String(profile.id)===String(profileId))){
+    throw Error(english?'The server still lists this API key after deletion. The profile was not removed from persistent storage.':'Server masih mengembalikan API key ini setelah penghapusan. Profil belum benar-benar hilang dari penyimpanan.');
+   }
+   $('custom-ai-profiles-status').textContent=(english?'API key profile deleted and verified absent from the manager.':'Profil API key berhasil dihapus dan dipastikan tidak muncul lagi di manager.')+(d.cleanup_warning?' '+d.cleanup_warning:'');
   }
   await loadCustomProfiles();
-  if(action==='activate'||action==='verify'){await loadModels();await loadCustomProvider()}
+  if(action==='delete'){
+   // Refresh every model surface so a removed profile cannot remain selectable
+   // from a stale model catalogue or AI Model Manager view.
+   await loadModels();await loadModelsCenter();await loadCustomProvider();
+  }else if(action==='activate'||action==='verify'){await loadModels();await loadCustomProvider()}
  }catch(e){$('custom-ai-profiles-status').textContent=(english?'Profile operation failed: ':'Operasi manager gagal: ')+e.message;button.disabled=false}
 });
 let openRouterCatalogue=[];
