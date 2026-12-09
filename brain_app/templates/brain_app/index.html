@@ -1744,11 +1744,11 @@ const analyze=$('custom-provider-key-analyze');
   if(!key){output.textContent='Tempel API key terlebih dahulu.';return}
   const known=[
    [/^sk-or-v1-/i,'openrouter','OpenRouter'],[/^rqsty-/i,'requesty','Requesty AI Gateway'],[/^gsk_/i,'groq','Groq'],
-   [/^(?:AQ\\.|AIza)/i,'google','Google AI Studio / Gemini'],[/^sk-ant-/i,'anthropic','Anthropic Claude'],
+   [/^(?:AQ\.|AIza)/i,'google','Google AI Studio / Gemini'],[/^sk-ant-/i,'anthropic','Anthropic Claude'],
    [/^sk-proj-/i,'openai','OpenAI'],[/^sk-svcacct-/i,'openai','OpenAI service account'],[/^xai[-_]/i,'xai','xAI'],
    [/^csk[-_]/i,'cerebras','Cerebras'],[/^fw_/i,'fireworks','Fireworks AI'],[/^pplx-/i,'perplexity','Perplexity'],
    [/^ms-/i,'modelscope','ModelScope Inference'],[/^hf_/i,'huggingface','Hugging Face Inference Providers'],
-   [/^bce-v3\\//i,'baidu_qianfan','Baidu Qianfan'],[/^nvapi-/i,'','NVIDIA NIM / Novita (ambiguous prefix)']
+   [/^bce-v3\//i,'baidu_qianfan','Baidu Qianfan'],[/^nvapi-/i,'','NVIDIA NIM / Novita (ambiguous prefix)']
   ];
   const match=known.find(([pattern])=>pattern.test(key));
   let provider='',label='',note='';
@@ -1759,7 +1759,6 @@ const analyze=$('custom-provider-key-analyze');
   else if(hint&&label.includes('ambiguous'))hint.value='';
   output.textContent='Hasil analisis lokal: '+label+'. '+note+' Analisis format belum membuktikan bahwa key valid; autentikasi dan katalog model tetap harus diverifikasi.';
  });
-})();
 async function loadCustomProvider(){
  try{const d=await(await api('/api/konfig/')).json();const x=d.custom||{};$('custom-provider-label').value=x.label||'';$('custom-provider-model').value=x.model||'';$('custom-provider-url').value=x.base_url||'';$('custom-provider-key').value='';$('custom-provider-current').textContent=x.model?'Tersimpan: '+x.label+' · '+x.model+' · '+(x.key_ada?'API key tersimpan':'tanpa API key'):'Belum ada Custom API tersimpan.'}
  catch(e){$('custom-provider-status').textContent='Gagal memuat: '+e.message}
