@@ -1301,6 +1301,77 @@ cmd_companion_ui_stop() {
   say "Companion WebUIs are stopped; Hermes configuration, credentials, session token and user data are preserved."
 }
 
+
+repair_systemd_one() {
+  local component="$1" execstart=""
+  case "$component" in
+    ollama)
+      has_sys_unit ollama.service || { say "SKIP: ollama.service tidak ditemukan."; return 1; }
+      systemctl_root daemon-reload && systemctl_root enable ollama.service && systemctl_root restart ollama.service && systemctl_root is-active --quiet ollama.service || return 1
+      say "OK: ollama.service aktif (port 11434)." ;;
+    agent)
+      if user_has_command hermes; then say "OK: Hermes Agent CLI tersedia. Tidak ada unit mandiri; daemon-nya Hermes Gateway."; else say "SKIP: Hermes Agent belum terpasang."; return 1; fi ;;
+    gateway)
+      user_has_command hermes || { say "ERROR: Hermes Agent CLI belum tersedia."; return 1; }
+      run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes gateway install' || return 1
+      if has_user_unit hermes-gateway.service; then user_systemctl daemon-reload && user_systemctl enable --now hermes-gateway.service
+      elif has_sys_unit hermes-gateway.service; then systemctl_root daemon-reload && systemctl_root enable --now hermes-gateway.service
+      else say "ERROR: hermes-gateway.service tidak ditemukan."; return 1; fi
+      say "OK: Hermes Gateway/native WebUI aktif (port 8000)." ;;
+    opencode)
+      user_has_command opencode || { say "SKIP: OpenCode CLI belum terpasang."; return 1; }
+      start_opencode_web || return 1
+      user_systemctl daemon-reload && user_systemctl enable opencode-web.service && user_systemctl is-active --quiet opencode-web.service || return 1
+      say "OK: opencode-web.service aktif (port $OPENCODE_PORT)." ;;
+    litellm)
+      if has_sys_unit sifo-litellm.service; then systemctl_root daemon-reload && systemctl_root enable sifo-litellm.service && systemctl_root restart sifo-litellm.service && systemctl_root is-active --quiet sifo-litellm.service || return 1
+      elif has_user_unit litellm.service; then user_systemctl daemon-reload && user_systemctl enable litellm.service && user_systemctl restart litellm.service && user_systemctl is-active --quiet litellm.service || return 1
+      else say "SKIP: unit LiteLLM tidak ditemukan; tidak membuat proxy kedua."; return 1; fi
+      say "OK: LiteLLM aktif (port 4000)." ;;
+    webui)
+      if has_user_unit hermes-webui.service; then user_systemctl daemon-reload && user_systemctl enable hermes-webui.service && user_systemctl restart hermes-webui.service && user_systemctl is-active --quiet hermes-webui.service || return 1
+      elif has_sys_unit hermes-webui.service; then systemctl_root daemon-reload && systemctl_root enable hermes-webui.service && systemctl_root restart hermes-webui.service && systemctl_root is-active --quiet hermes-webui.service || return 1
+      elif d="$(webui_dir 2>/dev/null)"; then say "Checkout $d ada tetapi tidak ada unit systemd. Gunakan ctl.sh; tidak membuat unit spekulatif."; return 1
+      else say "SKIP: Hermes WebUI modifan/unit tidak ditemukan."; return 1; fi
+      say "OK: Hermes WebUI modifan aktif (port $WEBUI_PORT)." ;;
+    bridge)
+      has_sys_unit hermes-lan-bridge.service || { say "SKIP: hermes-lan-bridge.service tidak ditemukan."; return 1; }
+      execstart="$(systemctl_root show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
+      if [[ "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || "$execstart" != *"TCP:127.0.0.1:8787"* ]]; then say "ERROR: unit bukan SIFO LAN Bridge 8888 -> 8787; tidak ditimpa."; return 1; fi
+      systemctl_root daemon-reload && systemctl_root enable hermes-lan-bridge.service && systemctl_root restart hermes-lan-bridge.service && systemctl_root is-active --quiet hermes-lan-bridge.service || return 1
+      say "OK: LAN Bridge aktif (8888 -> 8787)." ;;
+    sifo)
+      systemctl_root daemon-reload && systemctl_root enable sifo-git-orchestrator.service sifo-litellm.service sifo-super-chat.service && systemctl_root restart sifo-super-chat.service || return 1
+      for unit in sifo-git-orchestrator.service sifo-litellm.service sifo-super-chat.service; do systemctl_root is-active --quiet "$unit" || return 1; done
+      say "OK: SIFO, Git Orchestrator, LiteLLM aktif (7779 + internal + 4000)." ;;
+    *) return 2 ;;
+  esac
+}
+cmd_systemd_repair_menu() {
+  local component answer
+  local -a components=(ollama agent gateway opencode litellm webui bridge sifo)
+  local -a labels=("Ollama" "Hermes Agent CLI" "Hermes Gateway/native WebUI" "OpenCode Web" "LiteLLM Proxy" "Hermes WebUI modifan" "Hermes LAN Bridge" "SIFO + Git Orchestrator")
+  local -a purposes=("Local inference runtime" "Agent CLI dependency; no standalone systemd unit" "Agent gateway dan official browser handoff" "Coding agent web server" "AI provider proxy" "Modified Hermes browser interface" "LAN forwarder ke WebUI modifan" "Main web app dan orchestration")
+  local -a ports=("11434" "Tidak ada" "8000" "$OPENCODE_PORT" "4000" "$WEBUI_PORT" "8888 -> 8787" "7779 + internal")
+  say ""
+  say "=== REPAIR SYSTEMD SATU PER SATU ==="
+  say "Y = repair unit; N = tidak mengubah komponen."
+  for i in "${!components[@]}"; do
+    component="${components[$i]}"
+    say ""
+    say "[$((i+1))/${#components[@]}] ${labels[$i]}"
+    say "  Fungsi: ${purposes[$i]}"
+    say "  Port: ${ports[$i]}"
+    printf '  Repair unit ini? [y/N]: '
+    read -r answer || answer="n"
+    case "$answer" in
+      y|Y|yes|YES|ya|YA) if repair_systemd_one "$component"; then say "  HASIL: BERHASIL"; else say "  HASIL: GAGAL/DILEWATI; lanjut ke komponen berikutnya."; fi ;;
+      *) say "  HASIL: DILEWATI; tidak ada perubahan." ;;
+    esac
+  done
+  say "Menu repair systemd selesai."
+}
+
 usage() {
   cat <<'EOF'
 SIFO Ecosystem Manager
@@ -1315,6 +1386,7 @@ SIFO Ecosystem Manager
   sudo ./sifo-ecosystem.sh bridge-fix
   ./sifo-ecosystem.sh install <agent|webui|gateway|opencode|litellm>
   ./sifo-ecosystem.sh install-menu
+  ./sifo-ecosystem.sh repair-systemd-menu
   ./sifo-ecosystem.sh auto
 
 Perintah auto mendeteksi komponen existing dan menawarkan instalasi komponen yang hilang satu per satu.
@@ -1332,6 +1404,7 @@ case "${1:-status}" in
   companion-ui-stop) cmd_companion_ui_stop ;;
   bridge-fix) bridge_fix ;;
   install) [[ $# -eq 2 ]] || { usage; exit 2; }; install_one "$2" ;;
+  repair-systemd-menu) cmd_systemd_repair_menu ;;
   install-menu)
     say "=== PILIH INSTALASI KOMPONEN ==="
     say "Mau install komponen satu per satu?"
