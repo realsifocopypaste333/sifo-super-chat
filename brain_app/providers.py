@@ -1058,38 +1058,12 @@ def detect_custom_provider(api_key, provider_hint=""):
     # Registry for providers exposing the OpenAI Chat Completions + /models API.
     # Native-only APIs (AWS Bedrock, Azure deployments, Cohere native, etc.) are
     # intentionally not mislabeled as compatible; they need dedicated adapters.
+    # Keep auto-detection and the profile identity registry in sync. Only providers
+    # listed here are treated as supported API endpoints; unknown keys can still
+    # use an explicit provider hint or a custom OpenAI-compatible Base URL.
     presets = {
-        "openrouter": ("OpenRouter", "https://openrouter.ai/api/v1"),
-        "requesty": ("Requesty", "https://router.requesty.ai/v1"),
-        "google": ("Google AI Studio / Gemini", "https://generativelanguage.googleapis.com/v1beta/openai"),
-        "openai": ("OpenAI API", "https://api.openai.com/v1"),
-        "deepseek": ("DeepSeek", "https://api.deepseek.com/v1"),
-        "groq": ("Groq", "https://api.groq.com/openai/v1"),
-        "mistral": ("Mistral AI", "https://api.mistral.ai/v1"),
-        "together": ("Together AI", "https://api.together.xyz/v1"),
-        "fireworks": ("Fireworks AI", "https://api.fireworks.ai/inference/v1"),
-        "cerebras": ("Cerebras", "https://api.cerebras.ai/v1"),
-        "xai": ("xAI", "https://api.x.ai/v1"),
-        "perplexity": ("Perplexity", "https://api.perplexity.ai"),
-        "nvidia": ("NVIDIA NIM", "https://integrate.api.nvidia.com/v1"),
-        "novita": ("Novita AI", "https://api.novita.ai/v3/openai"),
-        "sambanova": ("SambaNova", "https://api.sambanova.ai/v1"),
-        "deepinfra": ("DeepInfra", "https://api.deepinfra.com/v1/openai"),
-        "siliconflow": ("SiliconFlow", "https://api.siliconflow.com/v1"),
-        "hyperbolic": ("Hyperbolic", "https://api.hyperbolic.xyz/v1"),
-        "nebius": ("Nebius AI Studio", "https://api.studio.nebius.ai/v1"),
-        "lambda": ("Lambda AI", "https://api.lambdalabs.com/v1"),
-        "venice": ("Venice AI", "https://api.venice.ai/api/v1"),
-        "friendli": ("Friendli AI", "https://api.friendli.ai/serverless/v1"),
-        "inference_net": ("Inference.net", "https://api.inference.net/v1"),
-        "01ai": ("01.AI", "https://api.01.ai/v1"),
-        "moonshot": ("Moonshot AI / Kimi", "https://api.moonshot.ai/v1"),
-        "zhipu": ("Zhipu AI / GLM", "https://open.bigmodel.cn/api/paas/v4"),
-        "dashscope": ("Alibaba Cloud Model Studio / Qwen", "https://dashscope-intl.aliyuncs.com/compatible-mode/v1"),
-        "minimax": ("MiniMax", "https://api.minimax.io/v1"),
-        "modelscope": ("ModelScope Inference", "https://api-inference.modelscope.cn/v1"),
-        "baidu_qianfan": ("Baidu Qianfan", "https://qianfan.baidubce.com/v2"),
-        "volcengine": ("Volcengine Ark", "https://ark.cn-beijing.volces.com/api/v3"),
+        provider_id: (label, f"https://{host}{path}")
+        for provider_id, (label, host, path) in _CUSTOM_PROVIDER_ENDPOINTS.items()
     }
     if not isinstance(api_key, str) or not api_key.strip() or len(api_key) > 4096:
         raise ValueError("Tempel API key terlebih dahulu.")
@@ -1119,6 +1093,10 @@ def detect_custom_provider(api_key, provider_hint=""):
         elif key.startswith("ms-"):
             # ModelScope inference access tokens use the documented ms- prefix.
             provider = "modelscope"
+        elif key.startswith("hf_"):
+            # Hugging Face user access tokens use the hf_ prefix and the official
+            # Inference Providers OpenAI-compatible router.
+            provider = "huggingface"
         elif key.startswith("nvapi-"):
             # NVIDIA NIM and Novita may issue the same nvapi- prefix. Identify
             # the owner with read-only /models requests instead of stopping at
@@ -1470,6 +1448,7 @@ _CUSTOM_PROVIDER_ENDPOINTS = {
     "modelscope": ("ModelScope Inference", "api-inference.modelscope.cn", "/v1"),
     "baidu_qianfan": ("Baidu Qianfan", "qianfan.baidubce.com", "/v2"),
     "volcengine": ("Volcengine Ark", "ark.cn-beijing.volces.com", "/api/v3"),
+    "huggingface": ("Hugging Face Inference Providers", "router.huggingface.co", "/v1"),
 }
 
 
