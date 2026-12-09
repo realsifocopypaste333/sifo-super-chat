@@ -88,6 +88,22 @@ class CustomProviderRegistryTests(SimpleTestCase):
                 )
                 self.assertEqual(detected, (provider_id, label, expected))
 
+    def test_every_registered_provider_is_exposed_in_both_custom_ai_selectors_and_presets(self):
+        template = (
+            Path(__file__).resolve().parent
+            / "templates" / "brain_app" / "index.html"
+        ).read_text(encoding="utf-8")
+        for provider_id in providers._CUSTOM_PROVIDER_ENDPOINTS:
+            with self.subTest(provider=provider_id):
+                option = f'<option value="{provider_id}">'
+                self.assertGreaterEqual(template.count(option), 2)
+                preset = (
+                    f"'{provider_id}':{{label:"
+                    if provider_id == "01ai"
+                    else f"{provider_id}:{{label:"
+                )
+                self.assertIn(preset, template)
+
     def test_unknown_manual_provider_is_rejected_without_network_requests(self):
         with patch.object(providers.requests, "get") as get:
             with self.assertRaisesRegex(ValueError, "Provider belum didukung"):
