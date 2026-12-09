@@ -484,6 +484,42 @@ cmd_stop_deps() {
   return 0
 }
 
+port_listening() {
+  local port="$1"
+  if command -v ss >/dev/null 2>&1; then
+    ss -H -ltn "sport = :$port" 2>/dev/null | grep -q .
+  else
+    port_aktif "$port"
+  fi
+}
+
+verify_sifo_ports_stopped() {
+  local port result=0
+  local ports=(
+    "$PORT_WEB"
+    "${SIFO_DJANGO_PORT:-7780}"
+    "$PORT_LITELLM"
+    "$PORT_OLLAMA"
+    "8000"
+    "${SIFO_MODIFIED_WEBUI_PORT:-8787}"
+    "${SIFO_LAN_BRIDGE_PORT:-8888}"
+    "${SIFO_OPENCODE_PORT:-49374}"
+  )
+  local checked=" "
+  for port in "${ports[@]}"; do
+    [[ "$port" =~ ^[0-9]{1,5}$ ]] || continue
+    [[ " $checked " == *" $port "* ]] && continue
+    checked+="$port "
+    if port_listening "$port"; then
+      gal "$(m id "Port $port masih LISTEN setelah STOP ALL. Listener tidak dibunuh otomatis; periksa: sudo ss -ltnp 'sport = :$port'" && m en "Port $port is still LISTEN after STOP ALL. The listener was not killed automatically; inspect: sudo ss -ltnp 'sport = :$port'")"
+      result=1
+    else
+      ok "$(m id "Port layanan $port sudah tertutup." && m en "Service port $port is closed.")"
+    fi
+  done
+  return "$result"
+}
+
 cmd_stop_all() {
   banner_action "✦  STOP ALL  ✦" "$MERAH"
   info "$(m id "Menghentikan dan memverifikasi seluruh layanan SIFO, Hermes, OpenCode, dan pendamping yang dikenali..." && m en "Stopping and verifying all recognized SIFO, Hermes, OpenCode, and companion services...")"
@@ -539,6 +575,11 @@ cmd_stop_all() {
       result=1
     }
   fi
+
+  # Detect orphan/manual listeners after unit and PID cleanup. This is a
+  # verification-only pass: never kill an unknown process just because it
+  # owns one of SIFO's conventional ports.
+  verify_sifo_ports_stopped || result=1
 
   if [[ "$result" -eq 0 ]]; then
     ok "$(m id "STOP ALL BERHASIL: seluruh unit SIFO yang dikenali dan proses manual terkelola sudah diverifikasi berhenti." && m en "STOP ALL SUCCESS: all recognized SIFO units and tracked manual processes are verified stopped.")"
