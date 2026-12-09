@@ -19,32 +19,65 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
     @patch("brain_app.services.tool_baca_url")
     @patch("brain_app.services.tool_web_search")
-    def test_biography_research_fetches_pages_and_returns_citable_sources(
+    def test_biography_research_uses_multiple_angles_and_citable_sources(
         self, search, read_page
     ):
-        search.return_value = (
-            "Judul: Official artist profile\n"
-            "URL: https://artist.example/profile\n"
-            "Ringkasan: Japanese singer\n\n"
-            "Judul: Music encyclopedia\n"
-            "URL: https://music.example/artist\n"
-            "Ringkasan: Career overview"
-        )
+        search.side_effect = [
+            (
+                "Judul: Official artist profile\n"
+                "URL: https://artist.example/profile\n"
+                "Ringkasan: Japanese singer\n\n"
+                "Judul: Music encyclopedia\n"
+                "URL: https://music.example/artist\n"
+                "Ringkasan: Career overview"
+            ),
+            (
+                "Judul: Official discography\n"
+                "URL: https://artist.example/discography\n"
+                "Ringkasan: Albums"
+            ),
+            (
+                "Judul: Awards profile\n"
+                "URL: https://awards.example/artist\n"
+                "Ringkasan: Awards"
+            ),
+            (
+                "Judul: Music analysis\n"
+                "URL: https://analysis.example/artist\n"
+                "Ringkasan: Musical style"
+            ),
+        ]
         read_page.side_effect = [
-            "Judul: Official artist profile\nURL sumber: https://artist.example/profile\nBorn in Japan.",
-            "Judul: Music encyclopedia\nURL sumber: https://music.example/artist\nDebut album details.",
+            f"Judul: Source {index}\nURL sumber: https://source{index}.example/page\nSupported facts."
+            for index in range(5)
         ]
 
         evidence = services._research_public_biography("Who is Ayumi Hamasaki?")
 
-        search.assert_called_once_with(
-            '"Ayumi Hamasaki" official biography career discography'
-        )
-        self.assertEqual(read_page.call_count, 2)
+        self.assertEqual(search.call_count, 4)
+        self.assertIn("official biography profile early life career", search.call_args_list[0].args[0])
+        self.assertIn("discography albums singles", search.call_args_list[1].args[0])
+        self.assertEqual(read_page.call_count, 5)
         self.assertIn("https://artist.example/profile", evidence)
         self.assertIn("https://music.example/artist", evidence)
+        self.assertIn("https://artist.example/discography", evidence)
         self.assertIn("do not invent dates", evidence)
+        self.assertIn("6–9 meaningful sections", evidence)
         self.assertIn("Markdown links", evidence)
+
+    def test_biography_quality_gate_and_tool_artifact_cleanup(self):
+        self.assertTrue(services._biography_answer_needs_expansion("A short paragraph."))
+        self.assertFalse(services._biography_answer_needs_expansion(
+            "# Biography\n\nLead paragraph.\n\n## Early life\nText.\n\n"
+            "## Career\nText.\n\n## Works\nText.\n\n## Legacy\nText.\n"
+            + ("Documented detail " * 500)
+        ))
+        self.assertEqual(
+            services._clean_model_response_artifacts(
+                "Answer text. </parameter> </function> </tool_call>"
+            ),
+            "Answer text.",
+        )
 
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
