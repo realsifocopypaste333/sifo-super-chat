@@ -1867,6 +1867,10 @@ async function loadCustomProfiles(){
    const tierSelect=document.createElement('select');tierSelect.className='select custom-ai-tier-select';tierSelect.title=english?'Change this profile billing tier':'Ubah tier billing profil ini';
    [['auto',english?'Auto (Free-eligible models only)':'Auto (hanya model eligible Free)'],['free','Free'],['paid','Paid']].forEach(([value,label])=>tierSelect.add(new Option(label,value)));
    tierSelect.value=profile.account_tier||'auto';
+   if(profile.provider_id==='anthropic'){
+    const freeOption=[...tierSelect.options].find(option=>option.value==='free');
+    if(freeOption){freeOption.disabled=true;freeOption.textContent=english?'Free (not available)':'Free (tidak tersedia)';}
+   }
    tierSelect.addEventListener('change',async()=>{
     const selected=tierSelect.value,providerId=profile.provider_id||'custom';
     if(['google','groq'].includes(providerId)&&selected!=='auto'){
