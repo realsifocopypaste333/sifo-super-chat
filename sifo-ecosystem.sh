@@ -967,7 +967,7 @@ native_webui_prepare_local() {
     return 1
   fi
   if ! run_as_user env HOME="$USER_HOME" HERMES_HOME="$HERMES_HOME" bash -lc 'hermes webapp --help >/dev/null 2>&1'; then
-    say "GAGAL: versi Hermes Agent yang terpasang belum menyediakan perintah hermes webapp. Perbarui Hermes Agent melalui: sifo-ecosystem install agent"
+    say "GAGAL: versi Hermes Agent yang terpasang belum menyediakan perintah hermes webapp. Perbarui Hermes Agent melalui: sifo-ecosystem auto, lalu pilih UPDATE/INSTALL ULANG Hermes Agent"
     return 1
   fi
 
