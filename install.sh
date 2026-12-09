@@ -1698,6 +1698,34 @@ else
   warning "sifo-ecosystem belum terpasang; menu repair systemd dilewati." "sifo-ecosystem is not installed; systemd repair menu skipped."
 fi
 
+# A bare loopback address is not a login URL. Offer Hermes' official one-time
+# browser handoff, which also prepares/starts the Gateway and verifies the port.
+if [ "$INSTALL_SELECTION_MODE" != "core" ] &&
+  run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
+  printf '\n%bHERMES WEBAPP ASLI / BUILT-IN HERMES WEBAPP%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
+  info "Alamat mentah http://127.0.0.1:8000/ bukan link login. Hermes membuat link login satu-kali melalui perintah resmi hermes webapp." "The raw http://127.0.0.1:8000/ address is not a login link. Hermes creates a one-time login link through its official hermes webapp command."
+  prompt "Siapkan Gateway, verifikasi Webapp, dan buka link login Hermes sekarang? [y/N]: " "Prepare Gateway, verify the Webapp, and open the Hermes sign-in link now? [y/N]: "
+  read -r OPEN_NATIVE_HERMES_WEBAPP || OPEN_NATIVE_HERMES_WEBAPP="n"
+  case "$OPEN_NATIVE_HERMES_WEBAPP" in
+    y|Y|yes|YES|ya|YA)
+      native_hermes_env=("SUDO_USER=$RUN_USER" "HOME=$APP_HOME" "HERMES_HOME=${HERMES_HOME:-$APP_HOME/.hermes}")
+      if [ -n "$INSTALL_DESKTOP_DISPLAY" ]; then native_hermes_env+=("DISPLAY=$INSTALL_DESKTOP_DISPLAY"); fi
+      if [ -n "$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]; then native_hermes_env+=("WAYLAND_DISPLAY=$INSTALL_DESKTOP_WAYLAND_DISPLAY"); fi
+      if [ -n "$INSTALL_DESKTOP_XAUTHORITY" ]; then native_hermes_env+=("XAUTHORITY=$INSTALL_DESKTOP_XAUTHORITY"); fi
+      if $SUDO env "${native_hermes_env[@]}" /usr/local/bin/sifo-ecosystem native-webui-open; then
+        success "Hermes Webapp disiapkan; gunakan tab yang dibuka dari link login satu-kali." "Hermes Webapp is ready; use the browser tab opened from its one-time sign-in link."
+      else
+        warning "Hermes Webapp belum siap. Jalankan sifo-ecosystem native-webui-diagnose untuk melihat alasan dan log." "Hermes Webapp is not ready. Run sifo-ecosystem native-webui-diagnose to inspect the reason and logs."
+      fi
+      ;;
+    *)
+      info "Hermes Webapp tidak dijalankan. Nanti gunakan: sifo-ecosystem native-webui-open (jangan membuka alamat mentah :8000 untuk login)." "Hermes Webapp was not started. Later run: sifo-ecosystem native-webui-open (do not use the bare :8000 address to sign in)."
+      ;;
+  esac
+elif [ "$INSTALL_SELECTION_MODE" != "core" ]; then
+  info "Hermes Agent belum terpasang; Webapp asli dilewati." "Hermes Agent is not installed; the built-in Webapp is skipped."
+fi
+
 success "$M_DONE" "$M_DONE"
 info "Akses lokal: http://127.0.0.1:7779" "Local access: http://127.0.0.1:7779"
 info "Akses LAN: http://<IP-SERVER-LAN>:7779" "LAN access: http://<SERVER-LAN-IP>:7779"
