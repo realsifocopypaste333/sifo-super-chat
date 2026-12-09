@@ -1049,9 +1049,16 @@ else
   fi
   run_as_app_user python3 -m venv --upgrade "$DIR/venv"
 fi
-run_as_app_user "$DIR/venv/bin/python3" -m pip install --upgrade pip
-# pip skips distributions that already satisfy requirements; no forced reinstall.
+# Do not upgrade/reinstall pip on every installer run. Bootstrap it only if missing.
+if ! run_as_app_user "$DIR/venv/bin/python3" -m pip --version >/dev/null 2>&1; then
+  run_as_app_user "$DIR/venv/bin/python3" -m ensurepip --upgrade
+fi
+# pip keeps every installed distribution that already satisfies requirements.
 run_as_app_user "$DIR/venv/bin/python3" -m pip install -r "$DIR/requirements.txt"
+if ! run_as_app_user test -x "$DIR/venv/bin/litellm"; then
+  error "LiteLLM tidak ditemukan di virtualenv utama SIFO setelah instalasi dependensi." "LiteLLM is missing from the primary SIFO virtual environment after dependency installation."
+  exit 1
+fi
 
 # Node.js powers the React + PlayCanvas interface. Build output is served by the
 # same SIFO service; Django remains the authenticated API/data backend.
