@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+import json
 """Tests for provider-aware Free/Paid model eligibility and saved API profiles."""
 import os
 import tempfile
@@ -1767,7 +1768,7 @@ class ProviderCredentialPermissionTests(SimpleTestCase):
             with patch.object(views, "daftar_custom_profiles", return_value=[]):
                 response = views.api_provider_profiles(request)
         self.assertEqual(response.status_code, 200)
-        self.assertTrue(response.json()["deleted"])
+        self.assertTrue(json.loads(response.content.decode("utf-8"))["deleted"])
         delete.assert_called_once_with("profile-test")
 
     def test_remote_anonymous_client_cannot_delete_provider_profile(self):
