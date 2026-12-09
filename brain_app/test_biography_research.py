@@ -15,6 +15,18 @@ class PublicBiographyResearchTests(SimpleTestCase):
             services._public_biography_subject("Siapa Ayumi Hamasaki?"),
             "Ayumi Hamasaki",
         )
+        self.assertEqual(
+            services._public_biography_subject(
+                "Siapa Ayumi Hamasaki? cek Wikipedia English dan sumber lain"
+            ),
+            "Ayumi Hamasaki",
+        )
+        self.assertEqual(
+            services._public_biography_subject(
+                "Who is Ayumi Hamasaki? Check English Wikipedia and other sources."
+            ),
+            "Ayumi Hamasaki",
+        )
         self.assertIsNone(services._public_biography_subject("Hello, how are you?"))
 
     def test_detects_common_typo_in_english_biography_question(self):
