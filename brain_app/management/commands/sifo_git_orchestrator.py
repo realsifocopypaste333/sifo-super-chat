@@ -77,6 +77,7 @@ class Command(BaseCommand):
         stopping = False
         last_snapshot_revision = None
         last_snapshot_at = 0.0
+        last_snapshot_attempt = 0.0
 
         def request_stop(signum, frame):
             nonlocal stopping
@@ -97,12 +98,17 @@ class Command(BaseCommand):
                     revision = orchestration._store_revision_token()
                     now = time.monotonic()
                     if (revision != last_snapshot_revision
+                            and now - last_snapshot_attempt >= min(int(snapshot_interval), 300)
                             and (last_snapshot_revision is None
                                  or now - last_snapshot_at >= int(snapshot_interval))):
-                        snapshot = orchestration.snapshot_all_stores()
-                        last_snapshot_revision = snapshot["revision"]
-                        last_snapshot_at = time.monotonic()
-                        logger.info("All three SQLite stores snapshotted to Git: %s", snapshot)
+                        last_snapshot_attempt = now
+                        try:
+                            snapshot = orchestration.snapshot_all_stores()
+                            last_snapshot_revision = snapshot["revision"]
+                            last_snapshot_at = time.monotonic()
+                            logger.info("All three SQLite stores snapshotted to Git: %s", snapshot)
+                        except Exception:
+                            logger.exception("Git snapshot failed; it will be retried after the backoff.")
                 except Exception:
                     logger.exception("Orchestration maintenance tick failed; retrying next interval.")
                 for _ in range(int(interval)):
