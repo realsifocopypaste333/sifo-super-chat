@@ -177,7 +177,11 @@ class CustomProviderRegistryTests(SimpleTestCase):
         for provider_id in providers._CUSTOM_PROVIDER_ENDPOINTS:
             with self.subTest(provider=provider_id):
                 option = f'<option value="{provider_id}">'
-                self.assertGreaterEqual(template.count(option), 2)
+                # The provider is present in the auto-detection hint once; the
+                # Manual Setup selector is populated from OLLAMA_PRESETS at runtime.
+                self.assertGreaterEqual(template.count(option), 1)
+                self.assertIn('id="manager-profile-provider"', template)
+                self.assertIn("Object.entries(OLLAMA_PRESETS)", template)
                 preset = (
                     f"'{provider_id}':{{label:"
                     if provider_id == "01ai"
@@ -220,6 +224,26 @@ class ModelPickerVisibilityTests(SimpleTestCase):
         self.env_patch.start()
         self.addCleanup(self.env_patch.stop)
         self.addCleanup(self.tempdir.cleanup)
+
+    def test_edit_profile_preserves_identity_and_existing_key_when_key_field_is_blank(self):
+        model = FREE_MODEL
+        catalog = [catalog_item(model, "free", "0", "0")]
+        with patch.object(providers, "_detect_openrouter_funding_tier", return_value=("paid", "test tier")), \\
+             patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            created = providers.tambah_custom_profile(
+                "Before edit", "https://openrouter.ai/api/v1", "sk-original-secret",
+                model, account_tier="free",
+            )
+            edited = providers.edit_custom_profile(
+                created["id"], label="After edit", api_key="", account_tier="free"
+            )
+        stored = providers._read_custom_profiles()["profiles"]
+        self.assertEqual(len(stored), 1)
+        self.assertEqual(stored[0]["id"], created["id"])
+        self.assertEqual(stored[0]["label"], "After edit")
+        self.assertEqual(stored[0]["api_key"], "sk-original-secret")
+        self.assertNotIn("api_key", edited)
+        self.assertNotIn("sk-original-secret", repr(edited))
 
     def test_unresolved_api_key_profile_stays_visible_with_disabled_models(self):
         model = "gemini-3.8-flash"
