@@ -357,6 +357,37 @@ class ModelPickerVisibilityTests(SimpleTestCase):
         self.assertEqual(by_id[second["id"]]["label"], "Work")
         self.assertEqual(by_id[second["id"]]["api_key"], "sk-second-secret")
 
+    def test_edit_profile_works_when_manager_is_at_maximum_capacity(self):
+        model = FREE_MODEL
+        catalog = [catalog_item(model, "free", "0", "0")]
+        with patch.object(providers, "_detect_openrouter_funding_tier", return_value=("paid", "test tier")), \
+             patch.object(providers, "discover_profile_model_catalog", return_value=catalog):
+            created = providers.tambah_custom_profile(
+                "At capacity", "https://openrouter.ai/api/v1", "sk-before-edit",
+                model, account_tier="free",
+            )
+            data = providers._read_custom_profiles()
+            for index in range(99):
+                data["profiles"].append({
+                    "id": f"reserved-{index:03d}", "label": f"Reserved {index}",
+                    "base_url": f"https://reserved-{index}.example.test/v1",
+                    "api_key": f"reserved-key-{index}", "model": "reserved/model",
+                    "models": ["reserved/model"], "account_tier": "auto",
+                })
+            providers._write_custom_profiles(data)
+            edited = providers.edit_custom_profile(
+                created["id"], label="At capacity edited",
+                api_key="sk-after-edit", account_tier="free",
+            )
+
+        stored = providers._read_custom_profiles()["profiles"]
+        self.assertEqual(len(stored), 100)
+        updated = next(item for item in stored if item["id"] == created["id"])
+        self.assertEqual(updated["label"], "At capacity edited")
+        self.assertEqual(updated["api_key"], "sk-after-edit")
+        self.assertEqual(edited["id"], created["id"])
+        self.assertNotIn("api_key", edited)
+
     def test_unresolved_api_key_profile_stays_visible_with_disabled_models(self):
         model = "gemini-3.8-flash"
         catalog = [catalog_item(model, "free")]
