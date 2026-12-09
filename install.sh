@@ -1681,6 +1681,23 @@ else
 fi
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
+# Optional final menu: repair/reinstall each systemd component separately.
+if [ -x /usr/local/bin/sifo-ecosystem ]; then
+  printf '\n%bSYSTEMD REPAIR / PERBAIKAN SYSTEMD%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
+  prompt "Tampilkan menu khusus repair/reinstall unit systemd satu per satu? [y/N]: " "Open the dedicated systemd repair/reinstall menu, one component at a time? [y/N]: "
+  read -r OPEN_SYSTEMD_REPAIR_MENU || OPEN_SYSTEMD_REPAIR_MENU="n"
+  case "$OPEN_SYSTEMD_REPAIR_MENU" in
+    y|Y|yes|YES|ya|YA)
+      $SUDO env SUDO_USER="$RUN_USER" SIFO_ROOT="$DIR" /usr/local/bin/sifo-ecosystem repair-systemd-menu
+      ;;
+    *)
+      info "Menu repair systemd dilewati; tidak ada unit tambahan yang diubah." "Systemd repair menu skipped; no additional units were changed."
+      ;;
+  esac
+else
+  warning "sifo-ecosystem belum terpasang; menu repair systemd dilewati." "sifo-ecosystem is not installed; systemd repair menu skipped."
+fi
+
 success "$M_DONE" "$M_DONE"
 info "Akses lokal: http://127.0.0.1:7779" "Local access: http://127.0.0.1:7779"
 info "Akses LAN: http://<IP-SERVER-LAN>:7779" "LAN access: http://<SERVER-LAN-IP>:7779"
