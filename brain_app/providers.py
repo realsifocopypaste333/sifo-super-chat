@@ -247,7 +247,7 @@ def _provider_models_http_error(response, provider_label, api_key=""):
     except (ValueError, TypeError, AttributeError):
         pass
     if status == 401:
-        raise ValueError(
+        raise ProviderAuthenticationError(
             f"{provider_label} menolak API key (HTTP 401). Key mungkin salah, dicabut, kedaluwarsa, atau memakai format autentikasi yang tidak sesuai."
             + detail
         )
@@ -325,7 +325,7 @@ def discover_custom_provider_model_records(base_url, api_key=""):
                 f"{provider_label} terhubung, tetapi katalog tidak mengembalikan model chat yang dapat dipilih."
             )
         return records[:1000]
-    except (AccountTierMismatch, ModelAccessUncertain, RuntimeError):
+    except (ProviderAuthenticationError, AccountTierMismatch, ModelAccessUncertain, RuntimeError):
         raise
     except requests.RequestException as exc:
         raise ModelAccessUncertain(
@@ -928,6 +928,11 @@ class ModelAccessUncertain(RuntimeError):
 
 class ModelUnavailable(RuntimeError):
     """Provider catalogue listed a model but inference returned model not found."""
+
+class ProviderAuthenticationError(ValueError):
+    """Provider rejected a credential on its authenticated model-list endpoint."""
+
+
 
 def verify_requesty_api_key(api_key, catalog, model=None):
     """Verify selection against the authenticated Requesty /v1/models catalogue.
