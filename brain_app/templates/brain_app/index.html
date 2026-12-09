@@ -1664,7 +1664,11 @@ const OLLAMA_PRESETS={
 function applyProviderPreset(){
  const key=$('custom-provider-preset')?.value,p=OLLAMA_PRESETS[key];
  if(!key)return;
- if(p){$('custom-provider-label').value=p.label;$('custom-provider-url').value=p.url;$('custom-provider-model').value=p.model}
+ if(p){
+  $('custom-provider-label').value=p.label;$('custom-provider-url').value=p.url;$('custom-provider-model').value=p.model;
+  const autoHint=$('custom-provider-auto-hint');
+  if(autoHint&&[...autoHint.options].some(option=>option.value===key))autoHint.value=key;
+ }
  else if(key==='custom'){$('custom-provider-label').value='My Custom API';$('custom-provider-url').value='https://api.example.com/v1';$('custom-provider-model').value='your-model-id'}
  const list=$('custom-provider-model-examples');if(list){list.replaceChildren();(p?.models||[]).forEach(m=>list.append(new Option('',m)))}
  $('custom-provider-status').textContent=key==='custom'?'Masukkan Base URL, Model ID, dan API key provider Anda. / Enter your endpoint, model ID, and API key.':'Preset terisi. Periksa Model ID dan tempel API key dari dashboard provider. / Preset filled. Verify the model ID and paste your provider API key.';
