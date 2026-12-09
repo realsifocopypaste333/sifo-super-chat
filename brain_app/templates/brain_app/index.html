@@ -875,28 +875,33 @@ body{position:relative}
 
  <section class="card custom-ai-manager" id="custom-provider-card" style="margin-top:14px">
   <div class="manager-heading">
-   <div><div class="eyebrow">01 · CONNECT PROVIDER</div><h2 class="section-title">Deteksi & hubungkan AI</h2><p class="muted">Masukkan API key. SIFO menganalisis prefix secara lokal, lalu memverifikasi key melalui endpoint baca-saja provider dan mengambil katalog model yang benar-benar tersedia untuk akun tersebut.</p></div>
+   <div><div class="eyebrow">01 · CUSTOM AI PROVIDER CONTROL</div><h2 class="section-title">Deteksi API key & hubungkan provider</h2><p class="muted">Gunakan deteksi otomatis berdasarkan format key, pilih provider secara manual jika prefix ambigu, atau masukkan endpoint sendiri. Setiap key diverifikasi terhadap provider dan katalog modelnya sebelum disimpan.</p></div>
    <span class="manager-step">01</span>
   </div>
-  <section class="manager-add-panel" style="max-width:760px">
-   <div class="manager-panel-title"><div><strong>Masukkan API key</strong><small>Deteksi dan impor model berjalan otomatis setelah key ditempel</small></div></div>
-   <div class="field"><label for="custom-provider-auto-key">API key / access token</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel API key di sini"><small class="muted">Key dikirim ke server SIFO hanya untuk verifikasi read-only ke endpoint provider dan pengambilan katalog model. Key tidak ditampilkan kembali.</small></div>
-   <div class="status" id="custom-provider-status" role="status" aria-live="polite">Menunggu API key. Tempel key untuk mulai deteksi otomatis.</div>
-   <div id="custom-provider-current" class="muted" style="font-size:12px"></div>
-   <div class="status" id="custom-provider-key-analysis" role="status" aria-live="polite" hidden></div>
-  </section>
-  <div hidden aria-hidden="true">
-   <input id="custom-provider-provider-search" type="search">
-   <select id="custom-provider-auto-hint"><option value="">Deteksi otomatis dari prefix key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty</option><option value="google">Google</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together</option><option value="fireworks">Fireworks</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA</option><option value="novita">Novita</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius</option><option value="lambda">Lambda</option><option value="venice">Venice</option><option value="friendli">Friendli</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot</option><option value="zhipu">Zhipu</option><option value="dashscope">DashScope</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope</option><option value="baidu_qianfan">Baidu</option><option value="volcengine">Volcengine</option><option value="huggingface">Hugging Face</option></select>
-   <select id="custom-provider-auto-tier"><option value="auto" selected>Auto</option><option value="free">Free</option><option value="paid">Paid</option></select>
-   <button id="custom-provider-key-analyze" type="button">Analisis</button>
-   <button id="custom-provider-auto-connect" type="button">Deteksi otomatis</button>
-   <input id="custom-provider-preset-search" type="search">
-   <select id="custom-provider-preset"><option value="">Pilih provider</option><option value="requesty">Requesty</option></select>
-   <input id="custom-provider-label"><input id="custom-provider-url"><input id="custom-provider-model"><datalist id="custom-provider-model-examples"></datalist><input id="custom-provider-key">
-   <button id="custom-provider-refresh" type="button"></button><button id="custom-provider-test" type="button"></button><button id="custom-provider-save" type="button"></button><button id="custom-provider-profile-add" type="button"></button>
+  <div class="manager-columns">
+   <section class="manager-add-panel">
+    <div class="manager-panel-title"><span class="manager-step">A</span><div><strong>API key detector</strong><small>Analisis prefix lokal dan verifikasi autentikasi provider</small></div></div>
+    <div class="field"><label for="custom-provider-auto-key">API key / access token</label><input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" placeholder="Tempel API key atau access token"><small class="muted">Key tidak ditampilkan kembali. Deteksi otomatis memeriksa endpoint baca-saja yang relevan dan tidak mengirim completion berbayar hanya untuk mengenali key.</small></div>
+    <div class="field"><label for="custom-provider-provider-search">Cari provider</label><input id="custom-provider-provider-search" type="search" placeholder="Cari OpenAI, Gemini, Requesty, Groq, Qwen, Kimi, Hugging Face…"></div>
+    <div class="field"><label for="custom-provider-auto-hint">Provider asal key</label><select class="select" id="custom-provider-auto-hint" aria-label="Provider asal API key"><option value="">Deteksi otomatis dari prefix key</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty</option><option value="google">Google</option><option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together</option><option value="fireworks">Fireworks</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA</option><option value="novita">Novita</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius</option><option value="lambda">Lambda</option><option value="venice">Venice</option><option value="friendli">Friendli</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot</option><option value="zhipu">Zhipu</option><option value="dashscope">DashScope</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope</option><option value="baidu_qianfan">Baidu</option><option value="volcengine">Volcengine</option><option value="huggingface">Hugging Face</option></select><small class="muted">Biarkan deteksi otomatis untuk prefix unik. Untuk format bersama seperti <code>sk-</code> atau <code>nvapi-</code>, pilih provider yang benar secara manual.</small></div>
+    <div class="field"><label for="custom-provider-auto-tier">Account tier / billing</label><select class="select" id="custom-provider-auto-tier" aria-label="Account billing tier"><option value="auto" selected>Auto</option><option value="free">Free</option><option value="paid">Paid</option></select><small class="muted">Auto memakai daftar model Free yang dapat dibuktikan. Pilih Free/Paid hanya setelah memastikan billing project atau organisasi di dashboard provider.</small></div>
+    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="custom-provider-key-analyze" type="button">Analisis format key</button><button class="btn primary" id="custom-provider-auto-connect" type="button">Hubungkan, verifikasi & temukan model</button></div>
+    <div class="status" id="custom-provider-key-analysis" role="status" aria-live="polite">Belum ada analisis. Analisis prefix bukan bukti bahwa API key valid.</div>
+   </section>
+   <section class="manager-list-panel">
+    <div class="manager-panel-title"><span class="manager-step">B</span><div><strong>Manual endpoint & provider preset</strong><small>Untuk key tanpa prefix unik, custom endpoint, server lokal, atau pengaturan endpoint khusus</small></div></div>
+    <div class="field"><label for="custom-provider-preset-search">Cari provider preset</label><input id="custom-provider-preset-search" type="search" placeholder="Cari nama layanan atau provider…"></div>
+    <div class="field"><label for="custom-provider-preset">Provider preset</label><select class="select" id="custom-provider-preset"><option value="">Pilih provider / endpoint…</option></select><small class="muted">Preset mengisi Base URL, nama layanan, dan contoh Model ID. Nilai tetap dapat diedit secara manual.</small></div>
+    <div class="field"><label for="custom-provider-label">Nama profil / layanan</label><input id="custom-provider-label" maxlength="60" placeholder="Contoh: OpenRouter pribadi"></div>
+    <div class="field"><label for="custom-provider-url">Base URL API</label><input id="custom-provider-url" type="url" placeholder="https://api.example.com/v1"><small class="muted">Endpoint publik wajib HTTPS. HTTP hanya diizinkan untuk localhost atau IP private.</small></div>
+    <div class="field"><label for="custom-provider-model">Model ID utama</label><input id="custom-provider-model" list="custom-provider-model-examples" maxlength="200" placeholder="Pilih dari katalog atau masukkan Model ID"><datalist id="custom-provider-model-examples"></datalist></div>
+    <div class="field"><label for="custom-provider-key">API key untuk endpoint manual</label><input id="custom-provider-key" type="password" autocomplete="new-password" placeholder="Tempel API key; kosongkan hanya bila endpoint lokal tidak memerlukan key"></div>
+    <div class="actions" style="flex-wrap:wrap"><button class="btn" id="custom-provider-refresh" type="button">Muat konfigurasi</button><button class="btn" id="custom-provider-test" type="button">Tes koneksi</button><button class="btn primary" id="custom-provider-save" type="button">Simpan konfigurasi endpoint</button><button class="btn" id="custom-provider-profile-add" type="button">Simpan sebagai profil API key</button></div>
+   </section>
   </div>
-  <div class="muted" style="margin-top:14px;font-size:12px;line-height:1.6">Catatan keamanan billing: API key umumnya tidak dapat membuktikan status billing project/organisasi. Gemini dan Groq memerlukan konfirmasi tier dari dashboard akun. Anthropic API berbayar berdasarkan token. Requesty menampilkan biaya sesuai katalog model dan kebijakan akun.</div>
+  <div class="status" id="custom-provider-status" role="status" aria-live="polite">Menunggu API key atau konfigurasi endpoint. Pilih deteksi otomatis atau isi endpoint manual.</div>
+  <div id="custom-provider-current" class="muted" style="font-size:12px"></div>
+  <div class="muted" style="margin-top:12px;font-size:12px;line-height:1.6">Catatan billing: prefix API key tidak membuktikan status Free/Paid. Gemini dan Groq tidak mengungkap billing project/organisasi melalui key; Requesty menilai biaya per model; Anthropic direct API bersifat berbayar. Model dengan harga tidak diketahui tidak akan dilabeli Free.</div>
  </section>
 
  <section class="card" id="custom-ai-catalog-card" style="margin-top:14px">
@@ -1670,6 +1675,15 @@ const OLLAMA_PRESETS={
  '01ai':{label:'01.AI',url:'https://api.01.ai/v1',model:'',models:[]},
  local:{label:'Local OpenAI-compatible server',url:'http://127.0.0.1:1234/v1',model:'local-model',models:['local-model']}
 };
+const manualPresetSelect=$('custom-provider-preset');
+if(manualPresetSelect){
+ Object.entries(OLLAMA_PRESETS).forEach(([id,preset])=>{
+  if(![...manualPresetSelect.options].some(option=>option.value===id))
+   manualPresetSelect.add(new Option(preset.label,id));
+ });
+ if(![...manualPresetSelect.options].some(option=>option.value==='custom'))
+  manualPresetSelect.add(new Option('Custom OpenAI-compatible endpoint','custom'));
+}
 const managerProviderSelect=$('manager-profile-provider');
 if(managerProviderSelect){
  Object.entries(OLLAMA_PRESETS).filter(([id])=>id!=='local').forEach(([id,preset])=>{
@@ -1695,7 +1709,14 @@ function applyProviderPreset(){
  const list=$('custom-provider-model-examples');if(list){list.replaceChildren();(p?.models||[]).forEach(m=>list.append(new Option('',m)))}
  $('custom-provider-status').textContent=key==='custom'?'Masukkan Base URL, Model ID, dan API key provider Anda. / Enter your endpoint, model ID, and API key.':'Preset terisi. Periksa Model ID dan tempel API key dari dashboard provider. / Preset filled. Verify the model ID and paste your provider API key.';
 }
-$('custom-provider-preset')?.addEventListener('change',applyProviderPreset);
+$('custom-provider-preset')?.addEventListener('change',()=>{
+ applyProviderPreset();
+ const selected=$('custom-provider-preset').value;
+ const hint=$('custom-provider-auto-hint');
+ if(hint&&selected&&selected!=='custom'&&selected!=='local'&&[...hint.options].some(option=>option.value===selected))
+  hint.value=selected;
+ else if(hint)hint.value='';
+});
 (function initCustomProviderDiscovery(){
  const search=$('custom-provider-provider-search'),select=$('custom-provider-auto-hint');
  const presetSearch=$('custom-provider-preset-search'),presetSelect=$('custom-provider-preset');
@@ -1723,25 +1744,38 @@ $('custom-provider-preset')?.addEventListener('change',applyProviderPreset);
  if(analyze)analyze.addEventListener('click',()=>{
   const key=$('custom-provider-auto-key')?.value.trim()||'';
   const output=$('custom-provider-key-analysis');
+  const hint=$('custom-provider-auto-hint');
   if(!key){output.textContent='Tempel API key terlebih dahulu.';return}
-  let provider='',note='';
-  if(key.startsWith('sk-or-v1-'))provider='OpenRouter';
-  else if(key.startsWith('rqsty-'))provider='Requesty';
-  else if(key.startsWith('gsk_'))provider='Groq';
-  else if(key.startsWith('AQ.')||key.startsWith('AIza'))provider='Google AI Studio / Gemini';
-  else if(key.startsWith('xai-')||key.startsWith('xai_'))provider='xAI';
-  else if(key.startsWith('csk-')||key.startsWith('csk_'))provider='Cerebras';
-  else if(key.startsWith('fw_'))provider='Fireworks AI';
-  else if(key.startsWith('pplx-'))provider='Perplexity';
-  else if(key.startsWith('ms-'))provider='ModelScope Inference';
-  else if(key.startsWith('hf_'))provider='Hugging Face Inference Providers';
-  else if(key.startsWith('bce-v3/'))provider='Baidu Qianfan';
-  else if(key.startsWith('sk-ant-'))provider='Anthropic Claude';
-  else if(key.startsWith('sk-proj-')||key.startsWith('sk-svcacct-'))provider='OpenAI';
-  else if(key.startsWith('nvapi-')){provider='NVIDIA NIM / Novita';note='Prefix dipakai lebih dari satu layanan. Pilih provider manual atau biarkan server memeriksa keduanya dengan GET /models.'}
-  else if(key.startsWith('sk-')){provider='Belum pasti · format sk- dipakai banyak provider';note='Pilih asal key secara manual. Jangan menebak OpenAI, Requesty, DeepSeek, atau provider lain.'}
-  else{provider='Prefix tidak dikenali';note='Pilih provider asal key secara manual. Key tanpa prefix unik tidak bisa diidentifikasi hanya dari bentuknya.'}
-  output.textContent='Hasil analisis lokal: '+provider+'. '+note+' Analisis ini belum membuktikan key valid; verifikasi server diperlukan.';
+  const known=[
+   [/^sk-or-v1-/i,'openrouter','OpenRouter'],
+   [/^rqsty-/i,'requesty','Requesty AI Gateway'],
+   [/^gsk_/i,'groq','Groq'],
+   [/^(?:AQ\.|AIza)/i,'google','Google AI Studio / Gemini'],
+   [/^sk-ant-/i,'anthropic','Anthropic Claude'],
+   [/^sk-proj-/i,'openai','OpenAI'],
+   [/^sk-svcacct-/i,'openai','OpenAI service account'],
+   [/^xai[-_]/i,'xai','xAI'],
+   [/^csk[-_]/i,'cerebras','Cerebras'],
+   [/^fw_/i,'fireworks','Fireworks AI'],
+   [/^pplx-/i,'perplexity','Perplexity'],
+   [/^ms-/i,'modelscope','ModelScope Inference'],
+   [/^hf_/i,'huggingface','Hugging Face Inference Providers'],
+   [/^bce-v3\//i,'baidu_qianfan','Baidu Qianfan'],
+   [/^nvapi-/i,'','NVIDIA NIM / Novita (ambiguous prefix)']
+  ];
+  const match=known.find(([pattern])=>pattern.test(key));
+  let provider='',label='',note='';
+  if(match){provider=match[1];label=match[2];}
+  else if(/^sk-/i.test(key)){
+   label='Prefix sk- dipakai beberapa provider';
+   note='Backend akan memverifikasi OpenAI, Requesty legacy, DeepSeek, dan SiliconFlow memakai GET /models. Jika lebih dari satu menerima key, pilih provider asal secara manual.';
+  }else{
+   label='Prefix tidak dikenal atau tidak unik';
+   note='Pilih provider asal secara manual, atau gunakan Manual endpoint & provider preset untuk memasukkan Base URL sendiri.';
+  }
+  if(provider&&hint&&[...hint.options].some(option=>option.value===provider))hint.value=provider;
+  else if(hint&&label.includes('ambiguous'))hint.value='';
+  output.textContent='Hasil analisis lokal: '+label+'. '+note+' Analisis format belum membuktikan bahwa key valid; autentikasi dan katalog model tetap harus diverifikasi.';
  });
 })();
 async function loadCustomProvider(){
