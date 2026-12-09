@@ -802,6 +802,41 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         self.assertEqual(provider, "openai")
         self.assertEqual(base_url, "https://api.openai.com/v1")
 
+    @patch("brain_app.providers.requests.get")
+    def test_legacy_sk_key_detects_requesty_only_after_authenticated_catalogue(self, mock_get):
+        openai_response = Mock(status_code=401)
+        requesty_response = Mock(status_code=200)
+        requesty_response.json.return_value = {"data": [{"id": "vendor/model"}]}
+        mock_get.side_effect = [openai_response, requesty_response]
+
+        provider, label, base_url = provider_engine.detect_custom_provider("sk-legacy-requesty")
+
+        self.assertEqual(provider, "requesty")
+        self.assertEqual(base_url, "https://router.requesty.ai/v1")
+        self.assertEqual(mock_get.call_count, 2)
+        self.assertTrue(all(call.kwargs["headers"]["Authorization"] == "Bearer sk-legacy-requesty"
+                            for call in mock_get.call_args_list))
+
+    @patch("brain_app.providers.requests.get")
+    def test_nvapi_key_selects_only_endpoint_that_authenticates(self, mock_get):
+        nvidia_response = Mock(status_code=401)
+        novita_response = Mock(status_code=200)
+        novita_response.json.return_value = {"data": [{"id": "vendor/model"}]}
+        mock_get.side_effect = [nvidia_response, novita_response]
+
+        provider, label, base_url = provider_engine.detect_custom_provider("nvapi-test-key")
+
+        self.assertEqual(provider, "novita")
+        self.assertEqual(base_url, "https://api.novita.ai/v3/openai")
+        self.assertEqual(mock_get.call_count, 2)
+
+    def test_explicit_provider_selection_resolves_generic_key_format(self):
+        provider, label, base_url = provider_engine.detect_custom_provider(
+            "provider-specific-secret", "mistral"
+        )
+        self.assertEqual(provider, "mistral")
+        self.assertEqual(base_url, "https://api.mistral.ai/v1")
+
     @patch("brain_app.providers.requests.post")
     def test_requesty_key_verification_is_read_only_and_uses_authenticated_catalog(self, mock_post):
         catalog = [{"id": "model-free", "tier_class": "free"}]
