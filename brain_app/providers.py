@@ -469,13 +469,15 @@ def _number_or_none(value):
 
 
 def _catalog_record(model_id, tier_class, name=None, source="", prompt_price=None, completion_price=None):
+    # Preserve the provider's numeric JSON values. Converting floats to strings
+    # makes the API response inconsistent and breaks price sorting/formatting.
     return {
         "id": model_id,
         "name": str(name or model_id)[:240],
         "tier_class": tier_class,
         "source": source,
-        "prompt_price": str(prompt_price) if prompt_price is not None else None,
-        "completion_price": str(completion_price) if completion_price is not None else None,
+        "prompt_price": prompt_price,
+        "completion_price": completion_price,
     }
 
 
@@ -989,45 +991,111 @@ def discover_profile_model_catalog(provider_id, base_url, api_key):
     ))
 
 
+def _openrouter_error_context(response, api_key=""):
+    """Return safe, concise context from OpenRouter's documented error envelope."""
+    message = ""
+    metadata = {}
+    try:
+        payload = response.json()
+        error = payload.get("error", {}) if isinstance(payload, dict) else {}
+        if isinstance(error, dict):
+            raw_message = error.get("message")
+            if isinstance(raw_message, str):
+                message = raw_message.strip()[:500]
+            raw_metadata = error.get("metadata")
+            if isinstance(raw_metadata, dict):
+                metadata = raw_metadata
+    except (ValueError, TypeError, AttributeError):
+        pass
+    if api_key and message:
+        message = message.replace(api_key, "[redacted]")
+    context = []
+    for field in ("limit_source", "provider_code", "provider_name"):
+        value = metadata.get(field)
+        if isinstance(value, (str, int, float)) and str(value).strip():
+            context.append(f"{field}={str(value)[:120]}")
+    retry_after = getattr(response, "headers", {}).get("Retry-After")
+    if retry_after:
+        context.append(f"Retry-After={str(retry_after)[:80]}")
+    suffix = (" Detail: " + message) if message else ""
+    if context:
+        suffix += " (" + "; ".join(context) + ")"
+    return suffix
+
+
+def _raise_openrouter_http_error(response, endpoint, api_key=""):
+    """Translate OpenRouter HTTP errors into actionable, non-secret diagnostics."""
+    status = response.status_code
+    detail = _openrouter_error_context(response, api_key)
+    if status == 401:
+        raise ValueError(
+            f"OpenRouter {endpoint} menolak autentikasi (HTTP 401). "
+            "Key tidak valid, sudah dicabut/kedaluwarsa, atau bukan inference key."
+            + detail
+        )
+    if status == 402:
+        raise RuntimeError(
+            f"OpenRouter {endpoint} menolak permintaan (HTTP 402): saldo/kredit atau anggaran permintaan tidak mencukupi. "
+            "Periksa balance, limit key, dan effective budget."
+            + detail
+        )
+    if status == 403:
+        raise RuntimeError(
+            f"OpenRouter {endpoint} menolak akses (HTTP 403). Ini dapat berarti budget/guardrail key atau workspace habis, "
+            "key dibatasi, atau izin endpoint tidak mencukupi; bukan otomatis berarti token salah."
+            + detail
+        )
+    if status == 429:
+        raise ModelAccessUncertain(
+            f"OpenRouter {endpoint} terkena rate limit (HTTP 429). Tunggu sesuai Retry-After lalu coba lagi."
+            + detail
+        )
+    if status >= 500:
+        raise ModelAccessUncertain(
+            f"OpenRouter {endpoint} sedang mengalami gangguan server (HTTP {status}); coba lagi nanti."
+            + detail
+        )
+    raise RuntimeError(f"OpenRouter {endpoint} gagal (HTTP {status})." + detail)
+
+
 def _detect_openrouter_funding_tier(api_key):
-    """Read the current authenticated API key's actual Free/Paid tier."""
+    """Authenticate an inference key and read its official usage/budget metadata."""
     api_key = normalize_provider_api_key(api_key)
     try:
         response = requests.get(
             "https://openrouter.ai/api/v1/key",
-            headers={"Authorization": f"Bearer {api_key.strip()}", "Accept": "application/json"},
-            timeout=(4, 10),
+            headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+            timeout=(5, 15),
         )
-        if response.status_code == 401:
-            raise ValueError("OpenRouter menolak API key (HTTP 401). Periksa key yang tersimpan.")
-        if response.status_code == 403:
-            raise AccountTierMismatch("OpenRouter menolak akses informasi API key (HTTP 403).")
-        if response.status_code == 429 or response.status_code >= 500:
-            raise ModelAccessUncertain(
-                f"OpenRouter /key sementara tidak tersedia (HTTP {response.status_code})."
-            )
         if response.status_code >= 400:
-            raise RuntimeError(f"OpenRouter /key gagal (HTTP {response.status_code}).")
+            _raise_openrouter_http_error(response, "/key", api_key)
         try:
             payload = response.json()
         except ValueError as exc:
             raise ModelAccessUncertain("OpenRouter /key mengembalikan JSON yang tidak valid.") from exc
         data = payload.get("data") if isinstance(payload, dict) else None
         if not isinstance(data, dict):
-            raise ModelAccessUncertain("OpenRouter /key tidak mengembalikan metadata key yang valid.")
+            raise ModelAccessUncertain(
+                "OpenRouter /key tidak mengembalikan objek data metadata key yang valid."
+            )
         if data.get("is_management_key") is True:
             raise ValueError(
                 "Key OpenRouter ini adalah Management API Key, bukan inference API key. "
-                "Buat/gunakan key biasa dengan prefix sk-or-v1- untuk mengakses model."
+                "Buat key inference biasa dengan prefix sk-or-v1-."
             )
         if not isinstance(data.get("is_free_tier"), bool):
             raise ModelAccessUncertain(
-                "OpenRouter /key tidak mengembalikan is_free_tier; tier key tidak dapat dipastikan."
+                "OpenRouter /key tidak mengembalikan is_free_tier bertipe boolean; autentikasi belum dapat dipastikan."
             )
+
+        # Official docs define is_free_tier as whether the user has purchased
+        # credits before. It is not a live balance or a guarantee that a paid
+        # request can currently be funded.
         tier = "free" if data["is_free_tier"] else "paid"
         detail = (
-            "Detected from authenticated OpenRouter /key: "
-            + "is_free_tier=" + str(data["is_free_tier"]).lower() + "."
+            "Authenticated with OpenRouter GET /api/v1/key; "
+            "is_free_tier=" + str(data["is_free_tier"]).lower()
+            + " (indikator riwayat pembelian kredit, bukan saldo saat ini)."
         )
         free_limits = data.get("free_model_daily_requests")
         if isinstance(free_limits, dict):
@@ -1035,25 +1103,45 @@ def _detect_openrouter_funding_tier(api_key):
             limit = free_limits.get("limit")
             used = free_limits.get("used")
             if isinstance(remaining, (int, float)) and isinstance(limit, (int, float)):
-                detail += " Free-model daily requests remaining: " + str(remaining) + "/" + str(limit) + "."
+                detail += f" Free-model daily requests remaining: {remaining}/{limit}."
             if isinstance(used, (int, float)):
-                detail += " Used today: " + str(used) + "."
+                detail += f" Used today: {used}."
         limit_remaining = _number_or_none(data.get("limit_remaining"))
         if limit_remaining is not None:
             detail += " API-key limit remaining: $" + format(limit_remaining, "g") + "."
+        effective_budget = data.get("effective_budget")
+        if isinstance(effective_budget, dict):
+            budget_remaining = _number_or_none(effective_budget.get("remaining_usd"))
+            if budget_remaining is not None:
+                detail += " Effective budget remaining: $" + format(budget_remaining, "g") + "."
+            budget_scope = effective_budget.get("scope")
+            if isinstance(budget_scope, str) and budget_scope.strip():
+                detail += " Effective budget scope: " + budget_scope.strip()[:80] + "."
         limit_reset = data.get("limit_reset")
         if isinstance(limit_reset, str) and limit_reset.strip():
             detail += " Key limit reset: " + limit_reset.strip() + "."
+        expires_at = data.get("expires_at")
+        if isinstance(expires_at, str) and expires_at.strip():
+            try:
+                expiry = datetime.fromisoformat(expires_at.strip().replace("Z", "+00:00"))
+                if expiry.tzinfo is None:
+                    expiry = expiry.replace(tzinfo=timezone.utc)
+                if expiry <= datetime.now(timezone.utc):
+                    raise ValueError("API key OpenRouter sudah kedaluwarsa menurut expires_at.")
+                detail += " Key expires at: " + expires_at.strip() + "."
+            except ValueError as exc:
+                if "kedaluwarsa" in str(exc):
+                    raise
+                detail += " Key expiry metadata could not be parsed."
         return tier, detail
     except (ValueError, RuntimeError, AccountTierMismatch, ModelAccessUncertain):
         raise
     except requests.RequestException as exc:
         raise ModelAccessUncertain(
-            f"Tidak dapat memeriksa OpenRouter /key ({exc.__class__.__name__})."
+            f"Tidak dapat menghubungi OpenRouter /key ({exc.__class__.__name__})."
         ) from exc
     except (TypeError, AttributeError) as exc:
         raise ModelAccessUncertain("Respons OpenRouter /key tidak valid.") from exc
-
 
 
 def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
