@@ -874,6 +874,25 @@ body{position:relative}
   <div><div class="eyebrow">SIFO · CUSTOM AI</div><h1>Tambah AI dengan API key</h1><p>Tempel API key. SIFO otomatis mendeteksi provider, mengambil model yang tersedia, lalu memasukkannya ke pemilihan AI di toolbar chat berdasarkan profil key.</p></div>
  </div>
 
+ <section class="card custom-ai-manager" id="custom-ai-universal-detector" style="margin-top:14px">
+  <div class="manager-heading"><div><div class="eyebrow">NEW · UNIVERSAL AI KEY DETECTOR</div><h2 class="section-title">Detektor AI Universal</h2><p class="muted">Panel baru yang berdiri sendiri. Tempel API key, tentukan cakupan AI, lalu deteksi. Profil dan model yang lolos akan disimpan ke Manager dan pilihan model utama.</p></div></div>
+  <div class="manager-add-panel">
+   <div class="field"><label for="universal-ai-key">Tempel API key</label><input id="universal-ai-key" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Tempel API key di sini"></div>
+   <div class="field"><label for="universal-ai-scope">Pilihan AI / cakupan deteksi</label><select class="select" id="universal-ai-scope" style="width:100%;max-width:none">
+    <option value="">Semua AI · deteksi otomatis berdasarkan API key</option>
+    <option value="openai">OpenAI</option><option value="anthropic">Anthropic</option><option value="google">Google Gemini</option><option value="openrouter">OpenRouter</option><option value="requesty">Requesty</option><option value="deepseek">DeepSeek</option><option value="groq">Groq</option><option value="mistral">Mistral</option><option value="together">Together AI</option><option value="fireworks">Fireworks</option><option value="cerebras">Cerebras</option><option value="xai">xAI</option><option value="perplexity">Perplexity</option><option value="nvidia">NVIDIA</option><option value="novita">Novita</option><option value="sambanova">SambaNova</option><option value="deepinfra">DeepInfra</option><option value="siliconflow">SiliconFlow</option><option value="hyperbolic">Hyperbolic</option><option value="nebius">Nebius</option><option value="lambda">Lambda</option><option value="venice">Venice</option><option value="friendli">Friendli</option><option value="inference_net">Inference.net</option><option value="01ai">01.AI</option><option value="moonshot">Moonshot</option><option value="zhipu">Zhipu</option><option value="dashscope">DashScope</option><option value="minimax">MiniMax</option><option value="modelscope">ModelScope</option><option value="baidu_qianfan">Baidu Qianfan</option><option value="volcengine">Volcengine</option><option value="huggingface">Hugging Face</option>
+   </select><small class="muted">Semua AI memakai deteksi otomatis yang mengenali format key dan menguji endpoint kandidat yang relevan. Pilih provider tertentu bila ingin memaksa endpoint.</small></div>
+   <div class="actions"><button class="btn primary" id="universal-ai-detect" type="button">Deteksi AI</button></div>
+   <div class="status" id="universal-ai-status" role="status" aria-live="polite">Belum ada pemeriksaan. API key tidak dikirim sebelum tombol Deteksi AI ditekan.</div>
+  </div>
+  <section id="universal-ai-results" class="manager-list-panel" hidden style="margin-top:14px">
+   <div class="manager-panel-title"><div><strong>Hasil deteksi lengkap</strong><small id="universal-ai-summary">Menunggu hasil pemeriksaan…</small></div></div>
+   <div id="universal-ai-metadata" class="context-monitor-grid"></div>
+   <div class="field"><label for="universal-ai-model-search">Cari model yang ditemukan</label><input id="universal-ai-model-search" type="search" placeholder="Cari provider atau model ID…"></div>
+   <div id="universal-ai-model-results" class="list" aria-live="polite"></div>
+  </section>
+ </section>
+
  <section class="card custom-ai-manager" id="custom-provider-card" style="margin-top:14px">
   <div class="manager-heading">
    <div><div class="eyebrow">CUSTOM AI · API KEY DETECTOR</div><h2 class="section-title">Tambah AI dari API key</h2><p class="muted">Masukkan API key lalu klik Deteksi. SIFO akan mengenali provider, memeriksa akses, mengambil model untuk key ini, menyimpan profil, dan mengaktifkan pilihan Auto.</p></div>
@@ -1909,6 +1928,81 @@ $('custom-provider-auto-connect').onclick=async()=>{
 };
 // Pasting or typing a credential never triggers a network request by itself.
 // The user explicitly starts detection with the button (or Enter in the key field).
+// Standalone Universal AI detector: separate from the legacy Custom AI panel.
+const universalAiKey=$('universal-ai-key');
+const universalAiResults=$('universal-ai-results');
+let universalAiDetectedModels=[];
+function renderUniversalAiResults(result,profile){
+ const meta=$('universal-ai-metadata'),list=$('universal-ai-model-results');
+ meta.replaceChildren();list.replaceChildren();
+ const fields=[
+  ['Provider',result.provider_label||result.label||result.provider],
+  ['Provider ID',result.provider],
+  ['Status API key',result.verification_status||'valid'],
+  ['Endpoint',result.base_url],
+  ['Tier akun',result.resolved_tier||result.account_tier||'auto'],
+  ['Model otomatis',result.model],
+  ['Total model ditemukan',String((profile.model_catalog||profile.models||result.models||[]).length)],
+  ['Profil tersimpan',result.profile_id]
+ ];
+ fields.forEach(([label,value])=>{const item=document.createElement('div');item.className='context-metric';const a=document.createElement('span');a.textContent=label;const b=document.createElement('strong');b.textContent=value||'—';item.append(a,b);meta.append(item)});
+ const records=Array.isArray(profile.model_catalog)?profile.model_catalog:[];
+ const ids=records.length?records.map(x=>typeof x==='string'?x:x.id).filter(Boolean):(profile.models||result.models||[]);
+ universalAiDetectedModels=ids.map(id=>typeof id==='string'?{id}:id).filter(x=>x&&x.id);
+ $('universal-ai-summary').textContent=universalAiDetectedModels.length+' model ditemukan. Model Auto sudah disimpan; pilih model lain untuk menguji akses nyata dan mengaktifkannya.';
+ universalAiDetectedModels.forEach(model=>{
+  const row=document.createElement('div');row.className='list-item';
+  const info=document.createElement('span');const title=document.createElement('strong');title.textContent=model.id;const detail=document.createElement('small');
+  const tier=model.tier_class||model.price_class||'tier belum diketahui';
+  const price=(model.prompt_price!=null?'Input: '+model.prompt_price:'')+(model.completion_price!=null?' · Output: '+model.completion_price:'');
+  detail.textContent=tier+(price?' · '+price:'')+(model.context_length?' · Context '+model.context_length:'');
+  info.append(title,detail);
+  const activate=document.createElement('button');activate.type='button';activate.className='btn';activate.textContent=model.id===result.model?'Aktif · Auto':'Uji & aktifkan';
+  activate.disabled=model.id===result.model;
+  activate.addEventListener('click',async()=>{
+   activate.disabled=true;activate.textContent='Memeriksa…';
+   try{
+    const probe=await json('/api/provider/profiles/',{action:'probe_model',profile_id:result.profile_id,model:model.id});
+    if(probe.status!=='ok')throw Error(probe.error||'Uji akses gagal');
+    const active=await json('/api/provider/profiles/',{action:'activate',profile_id:result.profile_id,model:model.id});
+    if(active.status!=='ok')throw Error(active.error||'Aktivasi gagal');
+    await loadModels();await loadCustomProvider();await loadCustomProfiles();
+    const choice='custom_profile_'+result.profile_id+'::'+model.id;
+    const main=$('model-select');if(main&&[...main.options].some(o=>o.value===choice))main.value=choice;
+    const manager=$('custom-ai-model-select');if(manager)manager.value=choice;
+    activate.textContent='Aktif';activate.disabled=true;
+    $('universal-ai-status').textContent='Berhasil: '+model.id+' lolos uji akses dan aktif di pilihan model serta AI Model Manager.';
+   }catch(error){activate.disabled=false;activate.textContent='Coba lagi';$('universal-ai-status').textContent='Model '+model.id+': '+error.message}
+  });
+  row.append(info,activate);list.append(row);
+ });
+ $('universal-ai-model-search').value='';
+}
+$('universal-ai-model-search')?.addEventListener('input',()=>{
+ const q=$('universal-ai-model-search').value.trim().toLocaleLowerCase();
+ $('universal-ai-model-results')?.querySelectorAll('.list-item').forEach(row=>{row.hidden=!row.textContent.toLocaleLowerCase().includes(q)});
+});
+$('universal-ai-detect')?.addEventListener('click',async()=>{
+ const key=(universalAiKey?.value||'').trim(),scope=$('universal-ai-scope')?.value||'';
+ if(!key){$('universal-ai-status').textContent='Tempel API key terlebih dahulu.';universalAiKey?.focus();return}
+ const button=$('universal-ai-detect');button.disabled=true;$('universal-ai-status').textContent='Menguji provider, memeriksa autentikasi, mengambil katalog, dan menyimpan profil…';
+ universalAiResults.hidden=true;
+ try{
+  const result=await json('/api/provider/auto-configure/',{api_key:key,provider:scope,account_tier:'auto'});
+  universalAiKey.value='';
+  const response=await(await api('/api/provider/profiles/')).json();
+  const profile=(response.profiles||[]).find(p=>String(p.id)===String(result.profile_id));
+  if(!profile)throw Error('Profil tersimpan tetapi ringkasan Manager tidak ditemukan. Segarkan AI Model Manager.');
+  renderUniversalAiResults(result,profile);universalAiResults.hidden=false;
+  await loadModels();await loadCustomProvider();await loadCustomProfiles();
+  const choice='custom_profile_'+result.profile_id+'::'+result.model;
+  const main=$('model-select');if(main&&[...main.options].some(o=>o.value===choice))main.value=choice;
+  const manager=$('custom-ai-model-select');if(manager)manager.value=choice;
+  $('universal-ai-status').textContent='Deteksi berhasil: '+result.provider_label+' · '+result.total+' model ditemukan. Profil tersimpan dan model Auto diaktifkan.';
+ }catch(error){$('universal-ai-status').textContent='Deteksi belum berhasil: '+error.message}
+ finally{button.disabled=false}
+});
+universalAiKey?.addEventListener('keydown',event=>{if(event.key==='Enter'){event.preventDefault();$('universal-ai-detect')?.click()}});
 const customAiKeyInput=$('custom-provider-auto-key');
 let customAiLastKeyForHint='';
 customAiKeyInput?.addEventListener('input',()=>{
