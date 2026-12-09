@@ -184,10 +184,41 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));text-align:left;font-weight:750}
 #page-chat .article-body th,#page-chat .article-body td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
 #page-chat .article-body tr:last-child td{border-bottom:0}
-#page-chat .article-toc{float:right;width:min(290px,36%);margin:0 0 1.2em 1.5em;padding:12px 15px;border:1px solid var(--line);border-radius:12px;background:var(--surface-2);font-size:.88em}
-#page-chat .article-toc>strong{display:block;margin-bottom:6px}#page-chat .article-toc ol{margin:0;padding-left:1.35em}#page-chat .article-toc li{padding:2px 0}#page-chat .article-toc .toc-sub{margin-left:10px;font-size:.95em}
+/* Classic encyclopedia TOC: a distinct, compact bordered box. */
+#page-chat .article-toc{
+ float:left;
+ width:max-content;
+ min-width:245px;
+ max-width:min(360px,100%);
+ box-sizing:border-box;
+ margin:0 1.35em 1.15em 0;
+ padding:11px 16px 12px;
+ border:1px solid color-mix(in srgb,var(--muted) 58%,var(--line));
+ border-radius:7px;
+ background:color-mix(in srgb,var(--surface-2) 94%,var(--bg));
+ color:var(--text);
+ font-size:.88em;
+ line-height:1.55;
+ box-shadow:0 2px 7px rgba(0,0,0,.12);
+}
+#page-chat .article-toc>strong{
+ display:block;
+ margin:0 0 7px;
+ padding:0 0 7px;
+ border-bottom:1px solid var(--line);
+ text-align:center;
+ font-size:1.02em;
+ font-weight:800;
+ letter-spacing:.01em;
+}
+#page-chat .article-toc ol{margin:0;padding-left:1.55em;list-style:decimal}
+#page-chat .article-toc li{padding:2px 0}
+#page-chat .article-toc li::marker{color:var(--muted)}
+#page-chat .article-toc .toc-sub{margin-left:15px;font-size:.94em;list-style:lower-alpha}
+#page-chat .article-toc a{color:var(--accent);text-decoration:none}
+#page-chat .article-toc a:hover{text-decoration:underline;text-underline-offset:2px}
 #page-chat .article-body::after{content:"";display:block;clear:both}
-@media(max-width:760px){#page-chat .article-toc{float:none;width:100%;margin:0 0 1em}#page-chat .article-body .article-section-title{font-size:1.45em}#page-chat .article-body h2{font-size:1.25em}#page-chat .article-body th,#page-chat .article-body td{padding:8px}}
+@media(max-width:760px){#page-chat .article-toc{float:none;width:min(100%,420px);min-width:0;max-width:100%;margin:0 0 1em}#page-chat .article-body .article-section-title{font-size:1.45em}#page-chat .article-body h2{font-size:1.25em}#page-chat .article-body th,#page-chat .article-body td{padding:8px}}
 
 .user .bubble{border-color:color-mix(in srgb,var(--accent) 35%,var(--line));background:color-mix(in srgb,var(--accent) 12%,var(--surface))}
 .meta{color:var(--muted);font-size:10px}.file-tag{display:block;margin-bottom:5px;color:var(--accent);font-size:11px}
@@ -1366,7 +1397,7 @@ function renderMarkdownArticle(container,raw){
  if(/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const ordered=/^\s*\d+[.)]/.test(lines[i]),list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const m=lines[i++].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/),li=document.createElement('li');appendInlineMarkdown(li,m[3]);list.append(li)}container.append(list);continue}
  const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\s|^~~~|^>\s?|^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}const p=document.createElement('p');appendInlineMarkdown(p,para.join(' '));container.append(p)
  }
- const tocLabel=uiLanguage()==='en'?'Table of Contents':'Daftar isi';if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label',tocLabel);const strong=document.createElement('strong');strong.textContent=tocLabel;nav.append(strong);const ol=document.createElement('ol');heads.forEach(x=>{const li=document.createElement('li'),a=document.createElement('a');if(x.level===2)li.className='toc-sub';a.href='#'+x.id;a.textContent=x.label;li.append(a);ol.append(li)});nav.append(ol);container.insertBefore(nav,container.firstChild)}
+ const tocLabel=uiLanguage()==='en'?'Table of Contents':'Daftar isi';if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label',tocLabel);const strong=document.createElement('strong');strong.textContent=tocLabel;nav.append(strong);const ol=document.createElement('ol');heads.forEach(x=>{const li=document.createElement('li'),a=document.createElement('a');if(x.level>1)li.className='toc-sub';a.href='#'+x.id;a.textContent=x.label;li.append(a);ol.append(li)});nav.append(ol);container.insertBefore(nav,container.firstChild)}
  if(first){first.classList.add('article-section-title');container.classList.add('has-article-title')}
 }
 function addMessage(text,role,fileName){
