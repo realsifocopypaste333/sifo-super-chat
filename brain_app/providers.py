@@ -4,6 +4,7 @@
 # Komponen pihak ketiga mempertahankan lisensinya sendiri / Third-party components keep
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
 import json
+import logging
 import os
 import ipaddress
 import tempfile
@@ -16,6 +17,8 @@ from urllib.parse import quote, urlsplit
 
 import requests
 from django.conf import settings
+
+logger = logging.getLogger(__name__)
 
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 CONFIG_PATH = os.path.join(settings.BASE_DIR, "brain_config.json")
