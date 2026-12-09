@@ -833,6 +833,53 @@ def verify_requesty_api_key(api_key, catalog, model=None):
     )
 
 
+def _anthropic_model_catalog(base_url, api_key):
+    """Read Anthropic's native model catalogue without sending a billable message."""
+    base_url = _valid_custom_base_url(base_url)
+    key = str(api_key or "").strip()
+    if not key or len(key) > 4096 or any(ord(ch) < 32 or ord(ch) == 127 for ch in key):
+        raise ValueError("API key Anthropic tidak valid.")
+    try:
+        response = requests.get(
+            f"{base_url}/models",
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01", "Accept": "application/json"},
+            params={"limit": 100},
+            timeout=(5, 20),
+        )
+    except requests.RequestException as exc:
+        raise ModelAccessUncertain(
+            f"Tidak dapat menghubungi Anthropic Models API ({exc.__class__.__name__})."
+        ) from exc
+    if response.status_code == 401:
+        raise ValueError("Anthropic menolak API key (HTTP 401). Periksa key atau buat key baru.")
+    if response.status_code == 403:
+        raise AccountTierMismatch("Anthropic menolak akses katalog model (HTTP 403). Periksa izin workspace dan API key.")
+    if response.status_code >= 400:
+        raise RuntimeError(f"Anthropic Models API gagal (HTTP {response.status_code}).")
+    try:
+        payload = response.json()
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Anthropic Models API tidak mengembalikan JSON valid.") from exc
+    entries = payload.get("data") if isinstance(payload, dict) else None
+    if not isinstance(entries, list):
+        raise RuntimeError("Anthropic Models API tidak mengembalikan array data.")
+    records, seen = [], set()
+    for item in entries:
+        if not isinstance(item, dict) or not isinstance(item.get("id"), str):
+            continue
+        model_id = item["id"].strip()
+        if not model_id or model_id in seen or len(model_id) > 200:
+            continue
+        seen.add(model_id)
+        records.append(_catalog_record(
+            model_id, "paid", item.get("display_name") or model_id,
+            "Anthropic authenticated native GET /v1/models",
+        ))
+    if not records:
+        raise RuntimeError("Anthropic terhubung, tetapi tidak mengembalikan model yang dapat dipilih.")
+    return records
+
+
 def discover_profile_model_catalog(provider_id, base_url, api_key):
     """Classify models only from current provider catalogues or explicit price evidence."""
     provider_id = str(provider_id or "custom").strip().lower()
@@ -850,6 +897,8 @@ def discover_profile_model_catalog(provider_id, base_url, api_key):
         return discover_requesty_model_catalog(api_key, base_url=base_url)
     if provider_id == "google":
         return _gemini_model_catalog(api_key)
+    if provider_id == "anthropic":
+        return _anthropic_model_catalog(base_url, api_key)
     if provider_id == "groq":
         records = _groq_model_records(base_url, api_key)
     else:
@@ -1100,6 +1149,9 @@ def detect_custom_provider(api_key, provider_hint=""):
         elif key.startswith("bce-v3/"):
             # Baidu Qianfan's documented API-key authorization token format.
             provider = "baidu_qianfan"
+        elif key.startswith("sk-ant-"):
+            # Anthropic API keys have a provider-specific sk-ant- prefix.
+            provider = "anthropic"
         elif key.startswith("nvapi-"):
             # NVIDIA NIM and Novita may issue the same nvapi- prefix. Identify
             # the owner with read-only /models requests instead of stopping at
@@ -1452,6 +1504,7 @@ _CUSTOM_PROVIDER_ENDPOINTS = {
     "baidu_qianfan": ("Baidu Qianfan", "qianfan.baidubce.com", "/v2"),
     "volcengine": ("Volcengine Ark", "ark.cn-beijing.volces.com", "/api/v3"),
     "huggingface": ("Hugging Face Inference Providers", "router.huggingface.co", "/v1"),
+    "anthropic": ("Anthropic Claude", "api.anthropic.com", "/v1"),
 }
 
 
@@ -2703,9 +2756,15 @@ def _chat_openai(provider, model, messages, tools, max_tokens=None):
         profile = _active_custom_profile_for_model(model)
         if profile:
             token_args = {"max_tokens": max_tokens} if max_tokens is not None else {}
-            if _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
+            profile_provider = _custom_provider_identity(profile.get("base_url", ""))[0]
+            if profile_provider == "google":
                 return _chat_gemini(
                     model, messages, tools, api_key=profile.get("api_key", ""), **token_args
+                )
+            if profile_provider == "anthropic":
+                return _chat_anthropic(
+                    model, messages, tools, api_key=profile.get("api_key", ""),
+                    base_url=profile.get("base_url", ""), **token_args
                 )
             return _chat_openai_endpoint(
                 profile["base_url"], profile["api_key"], model, messages, tools, **token_args
@@ -2737,17 +2796,24 @@ def _chat_custom_profile(profile_id, model, messages, tools, max_tokens=None):
     if model not in available:
         raise RuntimeError("Model tidak terdaftar pada katalog API key profil Custom AI yang dipilih.")
     token_args = {"max_tokens": max_tokens} if max_tokens is not None else {}
-    if _custom_provider_identity(profile.get("base_url", ""))[0] == "google":
+    profile_provider = _custom_provider_identity(profile.get("base_url", ""))[0]
+    if profile_provider == "google":
         return _chat_gemini(
             model, messages, tools, api_key=profile.get("api_key", ""), **token_args
+        )
+    if profile_provider == "anthropic":
+        return _chat_anthropic(
+            model, messages, tools, api_key=profile.get("api_key", ""),
+            base_url=profile.get("base_url", ""), **token_args
         )
     return _chat_openai_endpoint(
         profile["base_url"], profile["api_key"], model, messages, tools, **token_args
     )
 
 
-def _chat_anthropic(model, messages, tools, max_tokens=None):
-    key = _api_key("anthropic")
+def _chat_anthropic(model, messages, tools, max_tokens=None, api_key=None, base_url=None):
+    key = str(api_key if api_key is not None else _api_key("anthropic")).strip()
+    endpoint = _valid_custom_base_url(base_url) if base_url else "https://api.anthropic.com/v1"
     system, wire = _to_anthropic(messages)
     payload = {"model": model, "max_tokens": max(1, int(max_tokens)) if max_tokens is not None else 2048, "messages": wire}
     if system:
@@ -2759,7 +2825,7 @@ def _chat_anthropic(model, messages, tools, max_tokens=None):
             "input_schema": t["function"]["parameters"],
         } for t in tools]
     res = requests.post(
-        "https://api.anthropic.com/v1/messages", json=payload,
+        f"{endpoint}/messages", json=payload,
         headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=180,
     )
     res.raise_for_status()
