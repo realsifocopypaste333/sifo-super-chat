@@ -1819,10 +1819,19 @@ $('custom-provider-auto-connect').onclick=async()=>{
 // Pasting or typing a credential never triggers a network request by itself.
 // The user explicitly starts detection with the button (or Enter in the key field).
 const customAiKeyInput=$('custom-provider-auto-key');
+let customAiLastKeyForHint='';
 customAiKeyInput?.addEventListener('input',()=>{
+ const currentKey=customAiKeyInput.value.trim();
+ if(currentKey!==customAiLastKeyForHint){
+  // A provider hint selected for a previous credential must never silently
+  // constrain detection of a different key.
+  const hint=$('custom-provider-auto-hint');
+  if(hint)hint.value='';
+  customAiLastKeyForHint=currentKey;
+ }
  const output=$('custom-provider-key-analysis');
  if(!output)return;
- const ready=!!customAiKeyInput.value.trim();
+ const ready=!!currentKey;
  output.textContent=ready
   ?(uiLanguage()==='en'
     ?'API key entered. Click Detect, verify & save to validate it and add the profile to the manager.'
