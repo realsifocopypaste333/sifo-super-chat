@@ -1467,3 +1467,58 @@ class CustomAIProfileManagerTests(SimpleTestCase):
             catalog = providers.daftar_provider()
         self.assertEqual([item["id"] for item in catalog], ["ollama", "litellm"])
 
+    def test_explicit_model_probe_uses_selected_model_and_one_output_token(self):
+        profile = {
+            "id": "probe-profile",
+            "label": "OpenAI test",
+            "base_url": "https://api.openai.com/v1",
+            "api_key": "secret-test-key",
+            "models": ["gpt-4.1-mini"],
+        }
+        response = Mock(status_code=200)
+        response.json.return_value = {"choices": [{"message": {"content": "O"}}]}
+        with patch.object(
+            providers, "verifikasi_custom_profile",
+            return_value={"verification_status": "valid"},
+        ), patch.object(
+            providers, "_read_custom_profiles",
+            return_value={"profiles": [profile]},
+        ), patch.object(
+            providers.requests, "post", return_value=response,
+        ) as post:
+            result = providers.uji_akses_model_custom_profile(
+                "probe-profile", "gpt-4.1-mini"
+            )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["model"], "gpt-4.1-mini")
+        self.assertTrue(result["may_be_billable"])
+        self.assertEqual(post.call_args.args[0], "https://api.openai.com/v1/chat/completions")
+        self.assertEqual(post.call_args.kwargs["json"]["model"], "gpt-4.1-mini")
+        self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 1)
+
+    def test_explicit_anthropic_model_probe_uses_native_messages_endpoint(self):
+        profile = {
+            "id": "anthropic-probe",
+            "label": "Claude test",
+            "base_url": "https://api.anthropic.com/v1",
+            "api_key": "anthropic-secret",
+            "models": ["claude-test-model"],
+        }
+        response = Mock(status_code=200)
+        response.json.return_value = {"content": [{"type": "text", "text": "O"}]}
+        with patch.object(
+            providers, "verifikasi_custom_profile",
+            return_value={"verification_status": "valid"},
+        ), patch.object(
+            providers, "_read_custom_profiles",
+            return_value={"profiles": [profile]},
+        ), patch.object(
+            providers.requests, "post", return_value=response,
+        ) as post:
+            result = providers.uji_akses_model_custom_profile(
+                "anthropic-probe", "claude-test-model"
+            )
+        self.assertTrue(result["ok"])
+        self.assertEqual(post.call_args.args[0], "https://api.anthropic.com/v1/messages")
+        self.assertEqual(post.call_args.kwargs["headers"]["x-api-key"], "anthropic-secret")
+        self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 1)
