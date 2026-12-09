@@ -2550,10 +2550,9 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
     try:
         data = _ollama_post_json("/api/chat", payload)
     except requests.HTTPError as exc:
-        # Some Ollama model templates (including certain LFM builds) reject
-        # otherwise-valid OpenAI-style tool schemas before inference starts.
-        # Retry only this recognizable template/parser failure without tools;
-        # ordinary HTTP errors must remain visible to the caller.
+        # Some GGUF/LFM chat templates reject tool schemas with inconsistent
+        # or generic HTTP 400 messages. Retry once without tools only when the
+        # original request actually contained tools; other errors still surface.
         if not tools or not _ollama_tool_template_error(exc):
             raise
         fallback = dict(payload)
