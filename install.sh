@@ -489,14 +489,14 @@ if command -v systemctl >/dev/null 2>&1; then
   if [ "$INSTALL_SELECTION_MODE" = "all" ]; then fix_existing_hermes_bridge_unit; fi
   for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do
     case "$INSTALL_SELECTION_MODE:$unit" in
-      manual:hermes-gateway.service|manual:hermes-webui.service|manual:hermes-lan-bridge.service|manual:litellm.service|skip:hermes-gateway.service|skip:hermes-webui.service|skip:hermes-lan-bridge.service|skip:litellm.service) continue ;;
+      manual:hermes-gateway.service|manual:hermes-webui.service|manual:hermes-lan-bridge.service|skip:hermes-gateway.service|skip:hermes-webui.service|skip:hermes-lan-bridge.service) continue ;;
     esac
     stop_system_unit "$unit" || exit 1
   done
   if [ -S "$USER_RUNTIME/bus" ]; then
     for unit in "${SYSTEMD_USER_UNITS[@]}"; do
       case "$INSTALL_SELECTION_MODE:$unit" in
-        manual:hermes-webui.service|manual:hermes-gateway.service|manual:litellm.service|skip:hermes-webui.service|skip:hermes-gateway.service|skip:litellm.service) continue ;;
+        manual:hermes-webui.service|manual:hermes-gateway.service|skip:hermes-webui.service|skip:hermes-gateway.service) continue ;;
       esac
       stop_user_unit "$unit" || exit 1
     done
@@ -1042,6 +1042,11 @@ if ! run_as_app_user test -x "$DIR/venv/bin/python3"; then
   run_as_app_user python3 -m venv "$DIR/venv"
 else
   info "Memakai virtualenv SIFO yang sudah ada; tidak membuat environment baru." "Reusing the existing SIFO virtual environment; no new environment will be created."
+  # Earlier installer versions ran pip as root. Repair ownership only inside
+  # this SIFO-owned venv so the application account can safely maintain it.
+  if [ "$(id -u)" -eq 0 ] && [ -d "$DIR/venv" ] && [ ! -L "$DIR/venv" ]; then
+    chown -R "$RUN_USER:$RUN_GROUP" "$DIR/venv"
+  fi
   run_as_app_user python3 -m venv --upgrade "$DIR/venv"
 fi
 run_as_app_user "$DIR/venv/bin/python3" -m pip install --upgrade pip
@@ -1140,14 +1145,29 @@ rm -f "$SUDOERS_TMP"
 SUDOERS_TMP=""
 
 # SIFO uses one managed LiteLLM runtime: $DIR/venv/bin/litellm.
-# Retire the old user-level unit (without deleting its unit file or user data)
-# so it cannot launch a second proxy from ~/litellm_env or another environment.
-if [ -S "$USER_RUNTIME/bus" ] && run_user_systemctl cat litellm.service >/dev/null 2>&1; then
-  if ! run_user_systemctl disable --now litellm.service; then
-    error "Unit user litellm.service gagal dihentikan/dinonaktifkan. Instalasi dihentikan agar tidak ada dua proxy pada port 4000." "The user litellm.service could not be stopped/disabled. Installation is stopping to prevent two proxies on port 4000."
+# Disable legacy system/user units without deleting their unit files or data.
+LEGACY_SYSTEM_LITELLM_EXECSTART="$($SUDO systemctl show litellm.service -p ExecStart --value 2>/dev/null || true)"
+if $SUDO systemctl cat litellm.service >/dev/null 2>&1 && [[ "$LEGACY_SYSTEM_LITELLM_EXECSTART" == *litellm* ]]; then
+  if ! $SUDO systemctl disable --now litellm.service; then
+    error "Unit system litellm.service gagal dihentikan/dinonaktifkan. Instalasi dihentikan agar tidak ada dua proxy pada port 4000." "The system litellm.service could not be stopped/disabled. Installation is stopping to prevent two proxies on port 4000."
     exit 1
   fi
-  info "Unit user litellm.service dinonaktifkan (file konfigurasi dipertahankan); LiteLLM akan memakai venv SIFO." "The user litellm.service is disabled (its unit file is preserved); LiteLLM will use the SIFO venv."
+  info "Unit system litellm.service lama dinonaktifkan; file konfigurasi dipertahankan." "The legacy system litellm.service is disabled; its unit file is preserved."
+fi
+
+LEGACY_USER_LITELLM_FILE="$APP_HOME/.config/systemd/user/litellm.service"
+if [ -e "$LEGACY_USER_LITELLM_FILE" ] || [ -L "$LEGACY_USER_LITELLM_FILE" ]; then
+  if [ ! -S "$USER_RUNTIME/bus" ]; then
+    error "Unit user litellm.service ada tetapi user systemd bus tidak tersedia. Login ke sesi desktop lalu jalankan installer lagi; proxy lama tidak akan dibiarkan aktif bersamaan." "A user litellm.service exists but the user systemd bus is unavailable. Log into the desktop session and rerun the installer; the old proxy will not be left alongside the new one."
+    exit 1
+  fi
+  if run_user_systemctl cat litellm.service >/dev/null 2>&1; then
+    if ! run_user_systemctl disable --now litellm.service; then
+      error "Unit user litellm.service gagal dihentikan/dinonaktifkan. Instalasi dihentikan agar tidak ada dua proxy pada port 4000." "The user litellm.service could not be stopped/disabled. Installation is stopping to prevent two proxies on port 4000."
+      exit 1
+    fi
+    info "Unit user litellm.service lama dinonaktifkan; file konfigurasi dipertahankan. LiteLLM memakai venv SIFO." "The legacy user litellm.service is disabled; its unit file is preserved. LiteLLM uses the SIFO venv."
+  fi
 fi
 
 # Create Clean Services
@@ -1387,6 +1407,10 @@ case " $MAIN_AFTER " in *" sifo-git-orchestrator.service "*) ;; *)
   error "Urutan startup Git Orchestrator belum benar." "The Git Orchestrator startup ordering is incorrect."
   exit 1 ;;
 esac
+case " $MAIN_AFTER " in *" sifo-litellm.service "*) ;; *)
+  error "Urutan startup LiteLLM belum benar." "The LiteLLM startup ordering is incorrect."
+  exit 1 ;;
+esac
 case " $MAIN_PROPAGATES " in *" sifo-git-orchestrator.service "*) ;; *)
   error "STOP/RESTART SIFO belum diteruskan ke Git Orchestrator." "SIFO STOP/RESTART is not propagated to the Git Orchestrator."
   exit 1 ;;
@@ -1403,7 +1427,11 @@ if ! $SUDO systemctl is-active --quiet sifo-git-orchestrator.service; then
   error "Git Orchestrator tidak aktif setelah startup SIFO." "Git Orchestrator is not active after SIFO startup."
   exit 1
 fi
-success "Lifecycle systemd SIFO dan Git Orchestrator terhubung dan aktif." "SIFO and Git Orchestrator systemd lifecycles are linked and active."
+if ! $SUDO systemctl is-active --quiet sifo-litellm.service; then
+  error "LiteLLM tidak aktif setelah startup SIFO." "LiteLLM is not active after SIFO startup."
+  exit 1
+fi
+success "Lifecycle systemd SIFO, Git Orchestrator, dan LiteLLM terhubung dan aktif." "SIFO, Git Orchestrator, and LiteLLM systemd lifecycles are linked and active."
 
 # LiteLLM is a required SIFO core dependency and is managed only by
 # sifo-litellm.service. Do not auto-start the retired user-level litellm.service.
