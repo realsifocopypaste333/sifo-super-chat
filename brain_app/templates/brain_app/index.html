@@ -1792,7 +1792,7 @@ const analyze=$('custom-provider-key-analyze');
   const hint=$('custom-provider-auto-hint');
   if(!key){output.textContent='Tempel API key terlebih dahulu.';return}
   const known=[
-   [/^sk-or-v1-/i,'openrouter','OpenRouter'],[/^rqsty-/i,'requesty','Requesty AI Gateway'],[/^gsk_/i,'groq','Groq'],
+   [/^sk-or-v1-/i,'openrouter','OpenRouter'],[/^(?:rqsty-|rqy_)/i,'requesty','Requesty AI Gateway'],[/^gsk_/i,'groq','Groq'],
    [/^(?:AQ\.|AIza)/i,'google','Google AI Studio / Gemini'],[/^sk-ant-/i,'anthropic','Anthropic Claude'],
    [/^sk-proj-/i,'openai','OpenAI'],[/^sk-svcacct-/i,'openai','OpenAI service account'],[/^xai[-_]/i,'xai','xAI'],
    [/^csk[-_]/i,'cerebras','Cerebras'],[/^fw_/i,'fireworks','Fireworks AI'],[/^pplx-/i,'perplexity','Perplexity'],
@@ -1802,7 +1802,7 @@ const analyze=$('custom-provider-key-analyze');
   const match=known.find(([pattern])=>pattern.test(key));
   let provider='',label='',note='';
   if(match){provider=match[1];label=match[2];if(!provider)note='Prefix ini digunakan NVIDIA NIM dan Novita. Pilih salah satu secara manual, atau biarkan backend memeriksa endpoint keduanya.';}
-  else if(/^sk-/i.test(key)){label='Prefix sk- dipakai beberapa provider';note='Backend akan memverifikasi OpenAI, Requesty legacy, DeepSeek, dan SiliconFlow memakai GET /models. Jika lebih dari satu menerima key, pilih provider asal secara manual.';}
+  else if(/^sk-/i.test(key)){label='Prefix sk- dipakai beberapa provider termasuk Requesty';note='Dokumentasi resmi Requesty juga menggunakan key sk-... Backend akan memverifikasi endpoint /models masing-masing provider. Jika lebih dari satu menerima key, pilih provider asal secara manual.';}
   else{label='Prefix tidak dikenal atau tidak unik';note='Pilih provider asal secara manual, atau gunakan Manual endpoint & provider preset untuk memasukkan Base URL sendiri.';}
   if(provider&&hint&&[...hint.options].some(option=>option.value===provider))hint.value=provider;
   else if(hint&&label.includes('ambiguous'))hint.value='';
