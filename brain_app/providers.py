@@ -1275,11 +1275,15 @@ def detect_custom_provider(api_key, provider_hint=""):
                     statuses[candidate] = probe.status_code
                     payload = probe.json() if probe.status_code == 200 else {}
                     entries = payload.get("data") if isinstance(payload, dict) else None
-                    if (
-                        probe.status_code == 200 and isinstance(entries, list)
-                        and any(isinstance(item, dict) and isinstance(item.get("id"), str)
-                                and item["id"].strip() for item in entries)
-                    ):
+                    has_model_list = probe.status_code == 200 and isinstance(entries, list)
+                    has_model_ids = has_model_list and any(
+                        isinstance(item, dict) and isinstance(item.get("id"), str)
+                        and item["id"].strip() for item in entries
+                    )
+                    # Requesty's official /v1/models endpoint is authenticated.
+                    # An empty list can still prove which gateway answered; the
+                    # catalogue stage then reports that no models are approved.
+                    if has_model_list and (candidate == "requesty" or has_model_ids):
                         matches.append(candidate)
                 except (requests.RequestException, ValueError, TypeError, AttributeError):
                     statuses[candidate] = "network_or_invalid_response"
