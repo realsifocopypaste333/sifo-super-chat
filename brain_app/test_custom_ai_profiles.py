@@ -79,6 +79,14 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual(label, "Hugging Face Inference Providers")
         self.assertEqual(base_url, "https://router.huggingface.co/v1")
 
+    def test_baidu_qianfan_bce_v3_key_is_detected_automatically(self):
+        provider, label, base_url = providers.detect_custom_provider(
+            "bce-v3/ALTAK-example/secret"
+        )
+        self.assertEqual(provider, "baidu_qianfan")
+        self.assertEqual(label, "Baidu Qianfan")
+        self.assertEqual(base_url, "https://qianfan.baidubce.com/v2")
+
     def test_auto_detection_and_profile_identity_share_the_same_registry(self):
         for provider_id, (label, host, path) in providers._CUSTOM_PROVIDER_ENDPOINTS.items():
             with self.subTest(provider=provider_id):
