@@ -22,6 +22,14 @@ The installer creates and enables `sifo-git-orchestrator.service`. The main
 `sifo-super-chat.service` requires it, and the complete STOP ALL helper and
 uninstaller manage it as a SIFO-owned service.
 
+For an existing installation after pulling an update, install and enable the
+dedicated worker once without rerunning the full installer:
+
+```bash
+sudo bash tools/enable-git-orchestrator.sh
+sudo bash sifo-ctl.sh restart-all
+```
+
 The worker runs a deterministic maintenance cycle every 15 seconds:
 
 1. Initialize/migrate the three SQLite schemas safely.
