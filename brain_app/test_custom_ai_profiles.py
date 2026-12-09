@@ -118,6 +118,17 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual([item["id"] for item in catalog], ["claude-sonnet-test", "claude-opus-test"])
         self.assertTrue(all(item["tier_class"] == "paid" for item in catalog))
 
+    def test_generic_model_discovery_dispatches_anthropic_to_native_catalogue(self):
+        records = [{"id": "claude-sonnet-test", "tier_class": "paid"}]
+        with patch.object(providers, "_anthropic_model_catalog", return_value=records) as discover:
+            models = providers.discover_custom_provider_models(
+                "https://api.anthropic.com/v1", "sk-ant-profile-key"
+            )
+        discover.assert_called_once_with(
+            "https://api.anthropic.com/v1", "sk-ant-profile-key"
+        )
+        self.assertEqual(models, ["claude-sonnet-test"])
+
     def test_anthropic_auto_tier_defaults_to_paid_catalogue(self):
         tier, reason = providers._resolve_profile_account_tier(
             "anthropic", "auto", "sk-ant-test-key"
