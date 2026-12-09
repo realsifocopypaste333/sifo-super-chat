@@ -136,6 +136,12 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertEqual(tier, "paid")
         self.assertIn("billed per token", reason)
 
+    def test_anthropic_cannot_be_marked_as_free(self):
+        with self.assertRaisesRegex(providers.AccountTierMismatch, "tidak menyediakan tier inference Free"):
+            providers._resolve_profile_account_tier(
+                "anthropic", "free", "sk-ant-test-key"
+            )
+
     def test_anthropic_custom_transport_uses_native_messages_authentication(self):
         response = Mock(status_code=200)
         response.json.return_value = {
