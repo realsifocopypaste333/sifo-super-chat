@@ -79,7 +79,7 @@ unit_needs_stop() {
   local state
   state="$(unit_active_state "$1" "$2")"
   case "$state" in
-    ""|inactive|failed) return 1 ;;
+    inactive|failed) return 1 ;;
     *) return 0 ;;
   esac
 }
