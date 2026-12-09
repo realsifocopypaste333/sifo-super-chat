@@ -115,6 +115,18 @@ def _staff_api_required(view):
         return view(request, *args, **kwargs)
     return wrapped
 
+def _provider_management_api_required(view):
+    """Allow staff remotely and the already-validated loopback SIFO session locally."""
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if not _can_manage_provider_credentials(request):
+            user = getattr(request, "user", None)
+            if user and user.is_authenticated:
+                return _bad("Pengelolaan API key hanya untuk administrator SIFO.", status=403)
+            return _bad("Login diperlukan untuk mengelola API key dari klien jarak jauh.", status=401)
+        return view(request, *args, **kwargs)
+    return wrapped
+
 
 @require_GET
 @_authenticated_api_required
@@ -443,8 +455,7 @@ def api_provider_profiles(request):
     return JsonResponse({"status": "ok", **result, "profiles": daftar_custom_profiles()})
 
 
-@_staff_api_required
-@_authenticated_api_required
+@_provider_management_api_required
 @require_POST
 def api_provider_auto_configure(request):
     """Connect an API key, discover models, save and activate a usable model."""
@@ -463,8 +474,7 @@ def api_provider_auto_configure(request):
     return JsonResponse({"status": "ok", **result})
 
 
-@_staff_api_required
-@_authenticated_api_required
+@_provider_management_api_required
 @require_POST
 def api_provider_openrouter_models(request):
     """Return all OpenRouter models with free/paid metadata; API key is never returned."""
@@ -496,8 +506,7 @@ def api_provider_openrouter_models(request):
     })
 
 
-@_staff_api_required
-@_authenticated_api_required
+@_provider_management_api_required
 @require_POST
 def api_provider_discover(request):
     """Discover available models using an endpoint/key supplied by an administrator."""
@@ -513,8 +522,7 @@ def api_provider_discover(request):
     return JsonResponse({"status": "ok", "models": models, "total": len(models)})
 
 
-@_staff_api_required
-@_authenticated_api_required
+@_provider_management_api_required
 @require_POST
 def api_provider_test(request):
     data = _json_body(request)
