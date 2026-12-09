@@ -380,6 +380,7 @@ cmd_stop_core() {
   else
     info "$(m id "Menghentikan layanan SIFO (yang dikelola SIFO saja)..." && m en "Stopping SIFO-managed services only...")"
     hentikan_unit sifo-super-chat.service "web" "web"
+    hentikan_unit sifo-git-orchestrator.service "Git/SQLite orchestrator" "orchestrator"
     hentikan_unit sifo-litellm.service "litellm" "litellm"
     if [ -f "$RUN/ollama.kita" ] && [ -f "$RUN/ollama.pid" ]; then
       hentikan_unit ollama.service "ollama (diluncurkan SIFO / SIFO-launched)" "ollama"
