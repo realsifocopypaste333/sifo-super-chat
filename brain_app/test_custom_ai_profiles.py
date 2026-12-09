@@ -866,6 +866,53 @@ class CustomAIProfileManagerTests(SimpleTestCase):
         self.assertIn("Key limit reset: weekly", message)
         self.assertIn("API-key limit remaining: $4.5", message)
 
+    def test_openrouter_key_metadata_explains_credit_history_and_effective_budget(self):
+        response = Mock(status_code=200)
+        response.headers = {}
+        response.json.return_value = {"data": {
+            "is_free_tier": False, "is_management_key": False,
+            "limit_remaining": 12.5, "limit_reset": "weekly",
+            "effective_budget": {
+                "remaining_usd": 8.25, "scope": "key_limit",
+                "limit_usd": 20, "spend_usd": 11.75,
+            },
+            "free_model_daily_requests": {"used": 5, "limit": 100, "remaining": 95},
+            "expires_at": "2099-01-01T00:00:00Z",
+        }}
+        with patch.object(providers.requests, "get", return_value=response):
+            tier, message = providers._detect_openrouter_funding_tier("sk-or-v1-metadata")
+        self.assertEqual(tier, "paid")
+        self.assertIn("riwayat pembelian kredit", message)
+        self.assertIn("Effective budget remaining: $8.25", message)
+        self.assertIn("Free-model daily requests remaining: 95/100", message)
+        self.assertIn("Key expires at: 2099-01-01", message)
+
+    def test_openrouter_budget_403_is_not_misreported_as_invalid_key(self):
+        response = Mock(status_code=403)
+        response.headers = {}
+        response.json.return_value = {"error": {
+            "message": "Key budget exceeded",
+            "metadata": {"limit_source": "openrouter_key_limit"},
+        }}
+        with patch.object(providers.requests, "get", return_value=response):
+            with self.assertRaises(RuntimeError) as raised:
+                providers._detect_openrouter_funding_tier("sk-or-v1-budget")
+        self.assertIn("HTTP 403", str(raised.exception))
+        self.assertIn("budget/guardrail", str(raised.exception))
+        self.assertIn("openrouter_key_limit", str(raised.exception))
+        self.assertNotIn("token salah", str(raised.exception).lower())
+
+    def test_openrouter_expired_key_is_rejected_from_official_expiry_metadata(self):
+        response = Mock(status_code=200)
+        response.headers = {}
+        response.json.return_value = {"data": {
+            "is_free_tier": True, "is_management_key": False,
+            "expires_at": "2000-01-01T00:00:00Z",
+        }}
+        with patch.object(providers.requests, "get", return_value=response):
+            with self.assertRaisesRegex(ValueError, "kedaluwarsa"):
+                providers._detect_openrouter_funding_tier("sk-or-v1-expired")
+
     def test_openrouter_free_key_cannot_be_promoted_to_paid_by_ui_selection(self):
         free_key = Mock(status_code=200)
         free_key.json.return_value = {"data": {"is_free_tier": True}}
