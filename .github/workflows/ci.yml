@@ -38,17 +38,21 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Compile SQLite-Git implementation
+      - name: Compile SQLite-Git and chat-memory implementation
         run: |
           python -m py_compile \
             brain_app/orchestrator.py \
             brain_app/git_orchestration.py \
             brain_app/orchestration_recovery.py \
+            brain_app/chat_memory.py \
+            brain_app/services.py \
+            brain_app/views.py \
             brain_app/management/commands/sifo_git_orchestrator.py \
-            brain_app/test_git_orchestration.py
+            brain_app/test_git_orchestration.py \
+            brain_app/test_chat_memory.py
 
-      - name: Run only SQLite-Git integration tests
+      - name: Run only SQLite-Git and offline chat-memory tests
         env:
           DJANGO_SECRET_KEY: ci-only-not-for-production
           DJANGO_DEBUG: "1"
-        run: python manage.py test brain_app.test_git_orchestration --verbosity 2
+        run: python manage.py test brain_app.test_git_orchestration brain_app.test_chat_memory --verbosity 2

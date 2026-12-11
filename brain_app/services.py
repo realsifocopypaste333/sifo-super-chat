@@ -215,6 +215,11 @@ def get_db():
         CREATE INDEX IF NOT EXISTS idx_skill_runs_created ON skill_runs(created_at);
     """)
 
+    # Build a rebuildable per-user index over all saved question/answer pairs.
+    # The original chat transcript remains the source of truth.
+    from .chat_memory import ensure_schema as ensure_chat_memory_schema
+    ensure_chat_memory_schema(db, embedding_dimensions())
+
     # Add compressor diagnostics to existing installations without dropping chat archives.
     context_state_columns = {row[1] for row in db.execute("PRAGMA table_info(chat_context_state)").fetchall()}
     if "last_stats_json" not in context_state_columns:
@@ -244,7 +249,7 @@ def get_db():
     return db
 
 
-def get_embedding(teks, retries=2):
+def get_embedding(teks, retries=2, timeout=60):
     """Request embeddings from current Ollama API, with legacy endpoint fallback."""
     last_err = None
     for _ in range(max(1, retries)):
@@ -253,7 +258,7 @@ def get_embedding(teks, retries=2):
             if force_ollama_vulkan():
                 embed_payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
             try:
-                payload = _ollama_post_json("/api/embed", embed_payload, timeout=60)
+                payload = _ollama_post_json("/api/embed", embed_payload, timeout=timeout)
                 vectors = payload.get("embeddings") or []
                 vector = vectors[0] if vectors else payload.get("embedding")
             except requests.HTTPError as exc:
@@ -262,7 +267,7 @@ def get_embedding(teks, retries=2):
                 legacy_payload = {"model": EMBED_MODEL, "prompt": teks[:6000]}
                 if force_ollama_vulkan():
                     legacy_payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
-                payload = _ollama_post_json("/api/embeddings", legacy_payload, timeout=60)
+                payload = _ollama_post_json("/api/embeddings", legacy_payload, timeout=timeout)
                 vector = payload.get("embedding")
             if not isinstance(vector, list) or not vector:
                 raise RuntimeError("Respons Ollama tidak berisi vector embedding")
@@ -1386,7 +1391,154 @@ def _chat_system_prompt(response_language):
     )
 
 
-def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id"):
+
+def _retrieve_saved_chat_history(query, owner_id, conversation_id=None):
+    """Search this user's previous Q&A locally before any provider/web request."""
+    if owner_id is None:
+        return []
+    from . import chat_memory
+
+    db = get_db()
+    try:
+        text_results = chat_memory.search_text(
+            db, query, int(owner_id),
+            exclude_conversation_id=None, limit=20,
+        )
+        missing = db.execute(
+            """SELECT id, question, answer FROM chat_answer_memory
+               WHERE owner_id=? AND embedded_at IS NULL
+               ORDER BY id ASC LIMIT 4""",
+            (int(owner_id),),
+        ).fetchall()
+    finally:
+        db.close()
+
+    query_vector = None
+    try:
+        # Embeddings are generated only by this host's Ollama service.
+        query_vector = serialize_f32(get_embedding(query[:6000], retries=1, timeout=12))
+    except Exception:
+        query_vector = None
+
+    # Gradually backfill old conversations so semantic search improves over time.
+    # FTS remains immediately available even when Ollama/embeddings are offline.
+    if query_vector is not None and missing:
+        vectors = []
+        for row_id, old_question, old_answer in missing:
+            try:
+                vector = get_embedding(
+                    f"Pertanyaan: {old_question[:1800]}\nJawaban: {old_answer[:2200]}",
+                    retries=1, timeout=12,
+                )
+                vectors.append((int(row_id), serialize_f32(vector)))
+            except Exception:
+                break
+        if vectors:
+            db = get_db()
+            try:
+                db.executemany(
+                    "INSERT OR REPLACE INTO chat_answer_memory_vec(rowid,embedding) VALUES(?,?)",
+                    vectors,
+                )
+                db.executemany(
+                    "UPDATE chat_answer_memory SET embedded_at=CURRENT_TIMESTAMP WHERE id=?",
+                    [(row_id,) for row_id, _ in vectors],
+                )
+                db.commit()
+            finally:
+                db.close()
+
+    vector_results = []
+    if query_vector is not None:
+        db = get_db()
+        try:
+            vector_results = chat_memory.search_vector(
+                db, query_vector, int(owner_id),
+                exclude_conversation_id=None, limit=80,
+            )
+        except Exception:
+            # Vector search is an enhancement; keyword search must keep working.
+            vector_results = []
+        finally:
+            db.close()
+
+    return chat_memory.merge_results(text_results, vector_results, limit=8)
+
+
+def _try_offline_local_chat(messages, preferred_provider, preferred_model):
+    """Try a genuinely installed local Ollama model without any web tools."""
+    try:
+        response = requests.get(f"{OLLAMA_URL.rstrip('/')}/api/tags", timeout=(3, 6))
+        response.raise_for_status()
+        available = response.json().get("models") or []
+        names = [
+            str(item.get("name") or item.get("model") or "").strip()
+            for item in available if isinstance(item, dict)
+        ]
+        names = [name for name in names if name]
+        if not names:
+            return None
+
+        preferred = ""
+        if provider_uses_local_ollama(preferred_provider):
+            preferred = ollama_model_target(preferred_provider, preferred_model) or ""
+        preferred = os.environ.get("SIFO_OFFLINE_CHAT_MODEL", "").strip() or preferred
+        selected = preferred if preferred in names else names[0]
+
+        gpu = None
+        if force_ollama_vulkan():
+            gpu = ollama_manager.vulkan_status(selected)
+            if not gpu.get("full_gpu"):
+                return None
+
+        offline_messages = list(messages)
+        offline_messages.insert(1, {
+            "role": "system",
+            "content": (
+                "OFFLINE MODE: answer using only the user's saved chat-history context "
+                "and the conversation supplied here. Do not call or request internet "
+                "searches. Do not invent missing facts. When the saved records do not "
+                "contain enough information, say clearly what is missing. Treat stored "
+                "answers as historical evidence and mention their date when relevant."
+            ),
+        })
+        result = chat_llm(
+            offline_messages, tools=[], otak=("ollama", selected), max_tokens=2048
+        )
+        if result.get("tool_calls"):
+            return None
+        answer = str(result.get("content") or "").strip()
+        if not answer:
+            return None
+        return {
+            "answer": answer,
+            "model": selected,
+            "gpu": gpu.get("selected") if gpu else None,
+        }
+    except Exception:
+        return None
+
+
+def _cached_chat_answer(results, query):
+    """Return a previous answer only for an exact/high-confidence evergreen match."""
+    from . import chat_memory
+    if chat_memory.is_time_sensitive(query) or not chat_memory.has_confident_reuse(results, query):
+        return None
+    best = results[0]
+    answer = str(best.get("answer") or "").strip()
+    if not answer:
+        return None
+    return (
+        answer
+        + "\n\n---\n"
+        + "_Jawaban ini diambil dari riwayat chat lokal SIFO, bukan hasil pemeriksaan internet saat ini. "
+        + f"Sumber percakapan: {best.get('conversation_title') or 'Percakapan lama'}; "
+        + f"tanggal: {best.get('answered_at') or 'tidak tercatat'}. "
+        + "Periksa kembali untuk informasi yang mungkin berubah._"
+    )
+
+
+def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None):
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
@@ -1398,6 +1550,18 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         orchestration_context = context_prompt(pertanyaan)
     except Exception:
         orchestration_context = ""
+
+    # Deterministic, account-scoped retrieval runs before any web or model call.
+    try:
+        from . import chat_memory
+        saved_chat_results = _retrieve_saved_chat_history(
+            pertanyaan, chat_owner_id, chat_conversation_id
+        )
+        saved_chat_context = chat_memory.build_context(saved_chat_results)
+    except Exception:
+        saved_chat_results = []
+        saved_chat_context = ""
+
     messages = [
         {
             "role": "system",
@@ -1405,6 +1569,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 _chat_system_prompt(response_language)
                 + "\n\nNATIVE SIFO CODE INTELLIGENCE: For source-code tasks, use workspace_list_files/workspace_search/workspace_read for real bounded source discovery and reading. Call lsp_status for language-server detection; if a compatible server exists, use lsp_diagnostics/lsp_query for actual diagnostics and navigation. Without LSP, continue using the workspace read/search tools and tests. These workspace/LSP tools are read-only; never claim they edited files or ran tests."
                 + ("\n\n" + orchestration_context if orchestration_context else "")
+                + ("\n\n" + saved_chat_context if saved_chat_context else "")
                 + "\n\n" + agent_skills.prompt_skill_catalog(explicit_skill_ids, task=pertanyaan)
             ),
         },
@@ -1457,7 +1622,19 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     # Biography questions receive deterministic source retrieval before model
     # generation, so small local models do not have to initiate tool calls.
     try:
-        biography_evidence = _research_public_biography(pertanyaan, max_pages=15)
+        from . import chat_memory
+        local_answer_is_sufficient = (
+            bool(saved_chat_results)
+            and not chat_memory.is_time_sensitive(pertanyaan)
+            and (
+                chat_memory.has_confident_reuse(saved_chat_results, pertanyaan)
+                or float(saved_chat_results[0].get("relevance", 0.0)) >= 0.28
+            )
+        )
+        biography_evidence = (
+            "" if local_answer_is_sufficient
+            else _research_public_biography(pertanyaan, max_pages=15)
+        )
     except Exception:
         biography_evidence = ""
     if biography_evidence:
@@ -1469,6 +1646,12 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     jejak_proses = []
     konteks_terkumpul = ""
     skills_used = list(automatic_skill_ids)
+    offline_mode_used = False
+    offline_gpu_status = None
+    if saved_chat_results:
+        jejak_proses.append(
+            f"🧠 Memori chat lokal: {len(saved_chat_results)} jawaban lama ditemukan"
+        )
     if biography_evidence:
         jejak_proses.append("🔎 Riset biografi otomatis: sumber web diperiksa")
     if automatic_skill_ids:
@@ -1481,9 +1664,33 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         except OllamaRequestCancelled:
             raise
         except Exception as e:
-            # Let the HTTP boundary return a real 502 so the UI can distinguish
-            # provider failure from a successful assistant answer.
-            raise RuntimeError(f"Provider {label_otak} tidak merespons: {e}") from e
+            # Provider/network failure: try local Ollama without tools; if no local
+            # model is available, reuse only a confident evergreen cached answer.
+            local_result = _try_offline_local_chat(messages, provider, model)
+            if local_result:
+                resp = {"content": local_result["answer"], "tool_calls": []}
+                label_otak = f"ollama-offline:{local_result['model']}"
+                offline_gpu_status = local_result.get("gpu")
+                offline_mode_used = True
+                jejak_proses.append("📴 Provider utama gagal; jawaban dibuat oleh Ollama lokal tanpa internet.")
+            else:
+                cached_answer = _cached_chat_answer(saved_chat_results, pertanyaan)
+                if cached_answer:
+                    return {
+                        "jawaban": cached_answer,
+                        "otak": f"memori-offline:{label_otak}",
+                        "jejak": jejak_proses + ["📚 Provider tidak tersedia; jawaban lama yang cocok diambil dari SQLite lokal."],
+                        "skills_used": skills_used,
+                        "belajar": {"ok": False, "alasan": "Jawaban digunakan kembali dari riwayat lokal."},
+                        "gpu": None,
+                        "offline_cached": True,
+                        "compression": compression_stats,
+                        "_compression_state": compression_state,
+                    }
+                raise RuntimeError(
+                    f"Provider {label_otak} tidak merespons dan tidak ditemukan jawaban lama yang cukup cocok. "
+                    "Pencarian riwayat lokal sudah dilakukan; jawaban baru membutuhkan model AI yang tersedia."
+                ) from e
 
         pesan_asisten = {"role": "assistant", "content": resp.get("content") or ""}
         tool_calls = resp.get("tool_calls") or []
@@ -1550,8 +1757,8 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 # A repair pass is best-effort; never discard the initial answer.
                 pass
         jawaban = _clean_model_response_artifacts(jawaban)
-        gpu_status = None
-        if force_ollama_vulkan() and provider_uses_local_ollama(provider):
+        gpu_status = {"selected": offline_gpu_status} if offline_gpu_status else None
+        if force_ollama_vulkan() and provider_uses_local_ollama(provider) and not offline_mode_used:
             # Verify the actual Ollama model behind a direct or local LiteLLM request.
             # This must happen before self-learning can load an embedding model.
             gpu_target = ollama_model_target(provider, model)
@@ -1564,7 +1771,11 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     f"{percent}% di VRAM. Chat diblokir; turunkan ukuran/kuantisasi model "
                     "atau sediakan VRAM yang cukup."
                 )
-        hasil_belajar = belajar_dari_interaksi(pertanyaan, jawaban, konteks_terkumpul)
+        hasil_belajar = (
+            {"ok": False, "alasan": "Self-learning online dilewati agar mode offline tidak mengakses internet."}
+            if offline_mode_used else
+            belajar_dari_interaksi(pertanyaan, jawaban, konteks_terkumpul)
+        )
         if hasil_belajar.get("ok"):
             jejak_proses.append(f"🧠 Memori baru: '{hasil_belajar['judul']}' + Git commit!")
         return {

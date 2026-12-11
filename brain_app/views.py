@@ -254,6 +254,10 @@ def api_chat_conversation_delete(request, conversation_id):
 
 
 def _require_full_vulkan_gpu(result):
+    # Reusing a saved answer performs no inference and must remain available
+    # even when the local GPU/Ollama service is unavailable.
+    if result.get("offline_cached"):
+        return None
     # Only local Ollama inference is subject to local Vulkan/VRAM verification.
     # Cloud and custom providers stay available and are not falsely reported as CPU.
     provider, _model = konfig_aktif()
@@ -292,7 +296,15 @@ def api_chat(request):
                and m.get("role") in {"user", "assistant"}
                and isinstance(m.get("content"), str) and m.get("content")][:6]
     try:
-        hasil = proses_chat_ai(pesan, riwayat, response_language=data.get("language", "id"))
+        try:
+            memory_owner_id = _chat_owner_id(request)
+        except PermissionError:
+            memory_owner_id = None
+        hasil = proses_chat_ai(
+            pesan, riwayat,
+            response_language=data.get("language", "id"),
+            chat_owner_id=memory_owner_id,
+        )
     except Exception as exc:
         return _bad(f"Chat gagal diproses: {exc}", status=502)
     gpu_error = _require_full_vulkan_gpu(hasil)
@@ -1309,6 +1321,8 @@ def api_chat_upload(request):
             hasil = proses_chat_ai(
                 pesan, riwayat, summary_context, summary_through,
                 response_language=request.POST.get("language", "id"),
+                chat_owner_id=owner_id,
+                chat_conversation_id=conversation_id,
             )
     except OllamaRequestCancelled:
         return JsonResponse({"cancelled": True, "error": "Generasi dihentikan."}, status=409)
