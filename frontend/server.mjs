@@ -53,8 +53,8 @@ const proxy = createProxyMiddleware({
   changeOrigin: false,
   xfwd: true,
   ws: true,
-  proxyTimeout: 1800000,
-  timeout: 1800000,
+  proxyTimeout: 1860000,
+  timeout: 1860000,
   on: {
     proxyReq(proxyReq, req) {
       proxyReq.setHeader("x-sifo-client-address", req.socket.remoteAddress || "");
