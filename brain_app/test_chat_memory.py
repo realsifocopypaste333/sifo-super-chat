@@ -27,6 +27,7 @@ class SavedChatMemoryTests(unittest.TestCase):
                 conversation_id TEXT NOT NULL,
                 role TEXT NOT NULL CHECK(role IN ('user','assistant')),
                 content TEXT NOT NULL DEFAULT '',
+                attachment_name TEXT,
                 created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
                 FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
             );
@@ -57,6 +58,11 @@ class SavedChatMemoryTests(unittest.TestCase):
         self.assertIn("penyanyi", results[0]["answer"])
         self.assertEqual(results[0]["conversation_title"], "Diskusi Jepang")
         self.assertTrue(results[0]["exact"])
+        shared = chat_memory.search_shared_text(self.db, "Ayumi Hamasaki")
+        self.assertEqual(len(shared), 1)
+        self.assertEqual(shared[0]["scope"], "shared")
+        self.assertIn("penyanyi", shared[0]["answer"])
+        self.assertNotIn("conversation_title", shared[0])
 
     def test_new_question_answer_pair_is_indexed_by_sqlite_trigger(self):
         self._ensure()
@@ -208,6 +214,165 @@ class SavedChatMemoryTests(unittest.TestCase):
                 "SELECT archived_at FROM chat_sessions WHERE id='archive-chat'"
             ).fetchone()[0]
         )
+
+    def _add_answer(self, conversation, owner, question, answer, attachment_name=None):
+        self.db.execute(
+            "INSERT INTO chat_sessions(id,owner_id,title) VALUES(?,?,?)",
+            (conversation, owner, "Judul privat jangan dibagikan"),
+        )
+        self.db.execute(
+            """INSERT INTO chat_messages(conversation_id,role,content,attachment_name)
+               VALUES(?,'user',?,?)""",
+            (conversation, question, attachment_name),
+        )
+        cursor = self.db.execute(
+            "INSERT INTO chat_messages(conversation_id,role,content) VALUES(?,'assistant',?)",
+            (conversation, answer),
+        )
+        return int(cursor.lastrowid)
+
+    def test_shared_knowledge_is_searchable_by_a_different_user(self):
+        self._ensure()
+        assistant_id = self._add_answer(
+            "shared-origin", 100, "Apa fungsi PostgreSQL?", 
+            "PostgreSQL adalah sistem basis data relasional open source."
+        )
+        self.assertTrue(chat_memory.sync_shared_answer_for_assistant(self.db, assistant_id))
+
+        # The private index remains inaccessible to other accounts.
+        self.assertEqual(
+            chat_memory.search_text(self.db, "PostgreSQL", 999),
+            [],
+        )
+        # The sanitized shared knowledge is available without an owner ID.
+        shared = chat_memory.search_shared_text(self.db, "PostgreSQL")
+        self.assertEqual(len(shared), 1)
+        self.assertEqual(shared[0]["scope"], "shared")
+        self.assertIn("relasional", shared[0]["answer"])
+        self.assertNotIn("conversation_title", shared[0])
+        self.assertNotIn("owner_id", shared[0])
+
+    def test_personal_and_credential_answers_are_not_shared(self):
+        self._ensure()
+        personal_id = self._add_answer(
+            "private-personal", 12,
+            "Nama saya Budi, bagaimana membuat profil?",
+            "Untuk membuat profil, isi informasi yang relevan."
+        )
+        credential_id = self._add_answer(
+            "private-token", 13,
+            "Simpan token ini: sk-" + ("a" * 40),
+            "Token sudah diterima."
+        )
+        medical_id = self._add_answer(
+            "private-medical", 14,
+            "Saya punya diagnosis diabetes, apa yang perlu ditanyakan ke dokter?",
+            "Diskusikan pilihan perawatan dengan tenaga medis."
+        )
+        self.assertFalse(chat_memory.sync_shared_answer_for_assistant(self.db, personal_id))
+        self.assertFalse(chat_memory.sync_shared_answer_for_assistant(self.db, credential_id))
+        self.assertFalse(chat_memory.sync_shared_answer_for_assistant(self.db, medical_id))
+        self.assertEqual(chat_memory.search_shared_text(self.db, "profil Budi"), [])
+        self.assertEqual(chat_memory.search_shared_text(self.db, "token sk"), [])
+        self.assertEqual(chat_memory.search_shared_text(self.db, "diagnosis diabetes"), [])
+
+    def test_attachment_based_answers_are_never_shared(self):
+        self._ensure()
+        assistant_id = self._add_answer(
+            "private-file", 15, "Ringkas dokumen ini",
+            "Dokumen tersebut membahas kebijakan perusahaan.",
+            attachment_name="internal-document.pdf",
+        )
+        self.assertFalse(chat_memory.sync_shared_answer_for_assistant(self.db, assistant_id))
+        self.assertEqual(chat_memory.search_shared_text(self.db, "kebijakan perusahaan"), [])
+
+    def test_retry_replaces_the_shared_answer_without_losing_private_history(self):
+        self._ensure()
+        assistant_id = self._add_answer(
+            "shared-retry", 16, "Apa itu WAL?",
+            "WAL adalah metode pencatatan lama."
+        )
+        self.assertTrue(chat_memory.sync_shared_answer_for_assistant(self.db, assistant_id))
+        self.db.execute(
+            "UPDATE chat_messages SET content=? WHERE id=?",
+            ("Write-Ahead Logging mencatat perubahan sebelum checkpoint.", assistant_id),
+        )
+        self.assertTrue(chat_memory.sync_shared_answer_for_assistant(self.db, assistant_id))
+        shared = chat_memory.search_shared_text(self.db, "Write-Ahead Logging checkpoint")
+        self.assertEqual(len(shared), 1)
+        self.assertIn("checkpoint", shared[0]["answer"])
+        self.assertEqual(
+            chat_memory.search_shared_text(self.db, "metode pencatatan lama"),
+            [],
+        )
+        self.assertEqual(
+            len(chat_memory.search_text(self.db, "WAL", 16)),
+            1,
+        )
+
+    def test_shared_vector_search_is_global_and_has_no_owner_filter(self):
+        self._ensure()
+        assistant_id = self._add_answer(
+            "shared-vector", 17, "Apa itu embeddings?",
+            "Embeddings mengubah teks menjadi representasi vektor."
+        )
+        self.assertTrue(chat_memory.sync_shared_answer_for_assistant(self.db, assistant_id))
+        shared_id = self.db.execute(
+            "SELECT id FROM chat_shared_answer_memory"
+        ).fetchone()[0]
+        vector = struct.pack("4f", 1.0, 0.0, 0.0, 0.0)
+        self.db.execute(
+            "INSERT INTO chat_shared_answer_memory_vec(rowid,embedding) VALUES(?,?)",
+            (shared_id, vector),
+        )
+        results = chat_memory.search_shared_vector(self.db, vector)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["scope"], "shared")
+        self.assertIn("representasi vektor", results[0]["answer"])
+
+    def test_shared_knowledge_cannot_be_physically_deleted(self):
+        self._ensure()
+        assistant_id = self._add_answer(
+            "shared-retention", 18, "Apa itu FTS5?",
+            "FTS5 adalah modul pencarian teks penuh SQLite."
+        )
+        self.assertTrue(chat_memory.sync_shared_answer_for_assistant(self.db, assistant_id))
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM chat_shared_answer_memory")
+        self.assertEqual(
+            len(chat_memory.search_shared_text(self.db, "FTS5 SQLite")),
+            1,
+        )
+
+    def test_retrieval_combines_private_memory_with_shared_knowledge_for_any_owner(self):
+        from unittest.mock import patch
+        from brain_app import services
+
+        self._ensure()
+        assistant_id = self._add_answer(
+            "shared-retrieval", 19, "Apa fungsi NATS?",
+            "NATS adalah sistem messaging untuk komunikasi antar layanan."
+        )
+        self.assertTrue(chat_memory.sync_shared_answer_for_assistant(self.db, assistant_id))
+
+        class NonClosingConnection:
+            def __init__(self, connection):
+                self.connection = connection
+
+            def __getattr__(self, name):
+                return getattr(self.connection, name)
+
+            def close(self):
+                return None
+
+        proxy = NonClosingConnection(self.db)
+        with patch("brain_app.services.get_db", return_value=proxy), \\
+             patch("brain_app.services.get_embedding", side_effect=RuntimeError("offline")):
+            results = services._retrieve_saved_chat_history(
+                "Apa fungsi NATS?", owner_id=999
+            )
+        self.assertTrue(any(item.get("scope") == "shared" for item in results))
+        self.assertIn("NATS adalah sistem messaging", results[0]["answer"])
 
     def test_chat_pipeline_injects_saved_answers_and_skips_unneeded_web_search(self):
         from unittest.mock import Mock, patch

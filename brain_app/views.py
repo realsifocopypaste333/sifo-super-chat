@@ -285,6 +285,51 @@ def api_chat_archived_history(request):
     ]})
 
 
+@require_GET
+@_authenticated_api_required
+def api_chat_shared_knowledge(request):
+    """Search/list the safe answer-only knowledge layer shared by all users."""
+    query = (request.GET.get("q") or "").strip()
+    if len(query) > 6000:
+        return _bad("Kata pencarian terlalu panjang.", status=413)
+    try:
+        limit = int(request.GET.get("limit") or 20)
+    except (TypeError, ValueError):
+        return _bad("Parameter limit tidak valid.")
+    limit = max(1, min(limit, 50))
+
+    from . import chat_memory
+    db = get_db()
+    try:
+        if query:
+            results = chat_memory.search_shared_text(db, query, limit=limit)
+            items = [{
+                "topic": item["question"],
+                "answer": item["answer"],
+                "answered_at": item.get("answered_at"),
+            } for item in results]
+        else:
+            rows = db.execute(
+                """SELECT topic, answer, answered_at
+                   FROM chat_shared_answer_memory
+                   WHERE eligible=1
+                   ORDER BY id DESC LIMIT ?""",
+                (limit,),
+            ).fetchall()
+            items = [
+                {"topic": row[0], "answer": row[1], "answered_at": row[2]}
+                for row in rows
+            ]
+    finally:
+        db.close()
+    return JsonResponse({
+        "scope": "all_users",
+        "knowledge": items,
+        "total": len(items),
+        "full_transcripts_exposed": False,
+    })
+
+
 @require_POST
 @_authenticated_api_required
 def api_chat_conversation_restore(request, conversation_id):
@@ -1411,16 +1456,18 @@ def api_chat_upload(request):
             )
             if updated.rowcount != 1:
                 return _bad("Jawaban terakhir berubah sebelum retry selesai. Muat ulang percakapan.", status=409)
+            assistant_message_id = int(retry_assistant_id)
         else:
             db.execute(
                 """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
                    VALUES(?, 'user', ?, ?)""",
                 (conversation_id, stored_user_message, berkas.name if berkas else None),
             )
-            db.execute(
+            assistant_cursor = db.execute(
                 "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
                 (conversation_id, answer),
             )
+            assistant_message_id = int(assistant_cursor.lastrowid)
         compression_stats = dict(hasil.get("compression") or {})
         compression_stats["chat_model"] = hasil.get("otak")
         compression_stats["chat_gpu"] = hasil.get("gpu")
@@ -1457,10 +1504,26 @@ def api_chat_upload(request):
                 "UPDATE chat_sessions SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
                 (conversation_id, owner_id),
             )
+        # Commit the private transcript first. If shared indexing fails, the
+        # original chat answer remains safely saved and usable by its owner.
         db.commit()
+        shared_knowledge_indexed = False
+        try:
+            from . import chat_memory
+            shared_knowledge_indexed = chat_memory.sync_shared_answer_for_assistant(
+                db, assistant_message_id
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            logger.exception("Could not update the shared chat-knowledge index")
     finally:
         db.close()
     hasil["conversation_id"] = conversation_id
+    hasil["memori_bersama"] = {
+        "diindeks": bool(shared_knowledge_indexed),
+        "cakupan": "semua pengguna" if shared_knowledge_indexed else "privat atau belum layak dibagikan",
+    }
     return JsonResponse(hasil)
 
 

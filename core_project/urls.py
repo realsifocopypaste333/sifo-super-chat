@@ -32,6 +32,7 @@ urlpatterns = [
     path("api/code/tasks/run/", views.api_code_task_run, name="api_code_task_run"),
     path("api/chat/", views.api_chat, name="api_chat"),
     path("api/chat/stop/", views.api_chat_stop, name="api_chat_stop"),
+    path("api/chat/knowledge/shared/", views.api_chat_shared_knowledge, name="api_chat_shared_knowledge"),
     path("api/peta/", views.api_peta, name="api_peta"),
     path("api/sync/", views.api_sync, name="api_sync"),
     path("api/tambah/", views.api_tambah, name="api_tambah"),

@@ -83,6 +83,46 @@ class ChatHistoryDeletionTests(SimpleTestCase):
             archived = views.api_chat_archived_history(archived_request)
         self.assertEqual(len(__import__("json").loads(archived.content)["conversations"]), 1)
 
+    def test_shared_knowledge_endpoint_exposes_only_answer_records_to_any_user(self):
+        with self.connect() as db:
+            db.executescript("""
+                CREATE TABLE chat_shared_answer_memory (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    source_memory_id INTEGER NOT NULL UNIQUE,
+                    topic TEXT NOT NULL DEFAULT '',
+                    answer TEXT NOT NULL DEFAULT '',
+                    answered_at TEXT,
+                    embedded_at TEXT,
+                    eligible INTEGER NOT NULL DEFAULT 1
+                );
+                CREATE VIRTUAL TABLE chat_shared_answer_fts USING fts5(
+                    topic, answer,
+                    content='chat_shared_answer_memory',
+                    content_rowid='id'
+                );
+                INSERT INTO chat_shared_answer_memory(
+                    source_memory_id,topic,answer,answered_at,eligible
+                ) VALUES(
+                    55,'Apa itu SQLite?','SQLite adalah basis data embedded.','2026-12-12',1
+                );
+                INSERT INTO chat_shared_answer_fts(rowid,topic,answer)
+                SELECT id,topic,answer FROM chat_shared_answer_memory;
+            """)
+
+        request = RequestFactory().get("/api/chat/knowledge/shared/?q=SQLite")
+        request.user = SimpleNamespace(pk=999, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            response = views.api_chat_shared_knowledge(request)
+
+        self.assertEqual(response.status_code, 200)
+        payload = __import__("json").loads(response.content)
+        self.assertEqual(payload["scope"], "all_users")
+        self.assertFalse(payload["full_transcripts_exposed"])
+        self.assertEqual(len(payload["knowledge"]), 1)
+        self.assertEqual(payload["knowledge"][0]["topic"], "Apa itu SQLite?")
+        self.assertNotIn("conversation_id", payload["knowledge"][0])
+        self.assertNotIn("owner_id", payload["knowledge"][0])
+
     def test_archived_chat_can_be_restored_without_losing_messages(self):
         with patch("brain_app.views.get_db", side_effect=self.connect):
             views.api_chat_conversation_delete(self.request(7), "owned-chat")

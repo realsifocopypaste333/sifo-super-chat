@@ -1401,77 +1401,124 @@ def _chat_system_prompt(response_language):
 
 
 def _retrieve_saved_chat_history(query, owner_id, conversation_id=None):
-    """Search this user's previous Q&A locally before any provider/web request."""
-    if owner_id is None:
-        return []
+    """Combine this user's private answers with privacy-screened shared SIFO knowledge."""
     from . import chat_memory
 
     db = get_db()
+    private_text_results = []
+    shared_text_results = []
+    private_missing = []
+    shared_missing = []
     try:
-        text_results = chat_memory.search_text(
-            db, query, int(owner_id),
-            exclude_conversation_id=None, limit=20,
-        )
-        missing = db.execute(
-            """SELECT id, question, answer FROM chat_answer_memory
-               WHERE owner_id=? AND embedded_at IS NULL
-               ORDER BY id ASC LIMIT 4""",
-            (int(owner_id),),
+        if owner_id is not None:
+            private_text_results = chat_memory.search_text(
+                db, query, int(owner_id),
+                exclude_conversation_id=None, limit=20,
+            )
+            private_missing = db.execute(
+                """SELECT id, question, answer FROM chat_answer_memory
+                   WHERE owner_id=? AND embedded_at IS NULL
+                   ORDER BY id ASC LIMIT 4""",
+                (int(owner_id),),
+            ).fetchall()
+
+        # Shared memory has no owner filter by design. Its source layer contains
+        # only screened answer outputs, never full transcripts or attachments.
+        shared_text_results = chat_memory.search_shared_text(db, query, limit=20)
+        shared_missing = db.execute(
+            """SELECT id, topic, answer FROM chat_shared_answer_memory
+               WHERE eligible=1 AND embedded_at IS NULL
+               ORDER BY id ASC LIMIT 4"""
         ).fetchall()
     finally:
         db.close()
 
     query_vector = None
     try:
-        # Embeddings are generated only by this host's Ollama service.
+        # One query embedding is reused against both private and shared indexes.
         query_vector = serialize_f32(get_embedding(query[:6000], retries=1, timeout=12))
     except Exception:
         query_vector = None
 
-    # Gradually backfill old conversations so semantic search improves over time.
-    # FTS remains immediately available even when Ollama/embeddings are offline.
-    if query_vector is not None and missing:
-        vectors = []
-        for row_id, old_question, old_answer in missing:
+    if query_vector is not None and (private_missing or shared_missing):
+        private_vectors = []
+        for row_id, old_question, old_answer in private_missing:
             try:
                 vector = get_embedding(
                     f"Pertanyaan: {old_question[:1800]}\nJawaban: {old_answer[:2200]}",
                     retries=1, timeout=12,
                 )
-                vectors.append((int(row_id), serialize_f32(vector)))
+                private_vectors.append((int(row_id), serialize_f32(vector)))
             except Exception:
                 break
-        if vectors:
+        shared_vectors = []
+        for row_id, topic, answer in shared_missing:
+            try:
+                vector = get_embedding(
+                    f"Topik: {topic[:1800]}\nJawaban: {answer[:2200]}",
+                    retries=1, timeout=12,
+                )
+                shared_vectors.append((int(row_id), serialize_f32(vector)))
+            except Exception:
+                break
+
+        if private_vectors or shared_vectors:
             db = get_db()
             try:
-                db.executemany(
-                    "INSERT OR REPLACE INTO chat_answer_memory_vec(rowid,embedding) VALUES(?,?)",
-                    vectors,
-                )
-                db.executemany(
-                    "UPDATE chat_answer_memory SET embedded_at=CURRENT_TIMESTAMP WHERE id=?",
-                    [(row_id,) for row_id, _ in vectors],
-                )
+                if private_vectors:
+                    db.executemany(
+                        "INSERT OR REPLACE INTO chat_answer_memory_vec(rowid,embedding) VALUES(?,?)",
+                        private_vectors,
+                    )
+                    db.executemany(
+                        "UPDATE chat_answer_memory SET embedded_at=CURRENT_TIMESTAMP WHERE id=?",
+                        [(row_id,) for row_id, _ in private_vectors],
+                    )
+                if shared_vectors:
+                    db.executemany(
+                        "INSERT OR REPLACE INTO chat_shared_answer_memory_vec(rowid,embedding) VALUES(?,?)",
+                        shared_vectors,
+                    )
+                    db.executemany(
+                        "UPDATE chat_shared_answer_memory SET embedded_at=CURRENT_TIMESTAMP WHERE id=?",
+                        [(row_id,) for row_id, _ in shared_vectors],
+                    )
                 db.commit()
             finally:
                 db.close()
 
-    vector_results = []
-    if query_vector is not None:
+    private_vector_results = []
+    if query_vector is not None and owner_id is not None:
         db = get_db()
         try:
-            vector_results = chat_memory.search_vector(
+            private_vector_results = chat_memory.search_vector(
                 db, query_vector, int(owner_id),
                 exclude_conversation_id=None, limit=80,
             )
         except Exception:
-            # Vector search is an enhancement; keyword search must keep working.
-            vector_results = []
+            # Semantic search is an enhancement; private FTS remains available.
+            private_vector_results = []
         finally:
             db.close()
 
-    return chat_memory.merge_results(text_results, vector_results, limit=8)
+    shared_vector_results = []
+    if query_vector is not None:
+        db = get_db()
+        try:
+            shared_vector_results = chat_memory.search_shared_vector(
+                db, query_vector, limit=80,
+            )
+        except Exception:
+            # Shared FTS remains available if vector search is unavailable.
+            shared_vector_results = []
+        finally:
+            db.close()
 
+    return chat_memory.merge_results(
+        private_text_results + shared_text_results,
+        private_vector_results + shared_vector_results,
+        limit=8,
+    )
 
 def _try_offline_local_chat(messages, preferred_provider, preferred_model):
     """Try a genuinely installed local Ollama model without any web tools."""
@@ -1499,7 +1546,7 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
         offline_messages.insert(1, {
             "role": "system",
             "content": (
-                "OFFLINE MODE: answer using only the user's saved chat-history context "
+                "OFFLINE MODE: answer using only SIFO's saved-memory context "
                 "and the conversation supplied here. Do not call or request internet "
                 "searches. Do not invent missing facts. When the saved records do not "
                 "contain enough information, say clearly what is missing. Treat stored "
@@ -1535,7 +1582,7 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
 
 
 def _cached_chat_answer(results, query):
-    """Return a previous answer only for an exact/high-confidence evergreen match."""
+    """Return a prior answer only for a confident, evergreen match."""
     from . import chat_memory
     if chat_memory.is_time_sensitive(query) or not chat_memory.has_confident_reuse(results, query):
         return None
@@ -1543,14 +1590,18 @@ def _cached_chat_answer(results, query):
     answer = str(best.get("answer") or "").strip()
     if not answer:
         return None
-    return (
-        answer
-        + "\n\n---\n"
-        + "_Jawaban ini diambil dari riwayat chat lokal SIFO, bukan hasil pemeriksaan internet saat ini. "
-        + f"Sumber percakapan: {best.get('conversation_title') or 'Percakapan lama'}; "
-        + f"tanggal: {best.get('answered_at') or 'tidak tercatat'}. "
-        + "Periksa kembali untuk informasi yang mungkin berubah._"
-    )
+    if best.get("scope") == "shared":
+        source_note = (
+            "_Jawaban ini diambil dari basis pengetahuan bersama SIFO yang berisi hasil "
+            "jawaban umum yang telah disaring, bukan transkrip pribadi dan bukan pemeriksaan "
+            "internet saat ini. Periksa tanggal dan verifikasi kembali informasi yang dapat berubah._"
+        )
+    else:
+        source_note = (
+            "_Jawaban ini diambil dari riwayat chat pribadi milik akun ini, bukan hasil "
+            "pemeriksaan internet saat ini. Periksa kembali informasi yang mungkin berubah._"
+        )
+    return answer + "\n\n---\n" + source_note
 
 
 def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None):
@@ -1566,7 +1617,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     except Exception:
         orchestration_context = ""
 
-    # Deterministic, account-scoped retrieval runs before any web or model call.
+    # Private answers remain account-scoped; screened shared knowledge is available to every user.
     try:
         from . import chat_memory
         saved_chat_results = _retrieve_saved_chat_history(
@@ -1661,7 +1712,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     offline_gpu_status = None
     if saved_chat_results:
         jejak_proses.append(
-            f"🧠 Memori chat lokal: {len(saved_chat_results)} jawaban lama ditemukan"
+            f"🧠 Memori chat lokal + bersama: {len(saved_chat_results)} jawaban lama ditemukan"
         )
     if biography_evidence:
         jejak_proses.append("🔎 Riset biografi otomatis: sumber web diperiksa")
@@ -1726,8 +1777,8 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     fungsi = TOOL_DISPATCH.get(fname)
                 if fname in {"cari_di_internet", "baca_halaman_web"} and local_answer_is_sufficient:
                     hasil = (
-                        "Pencarian web dilewati: jawaban yang relevan sudah ditemukan di riwayat "
-                        "chat lokal milik pengguna. Jawab berdasarkan konteks riwayat lokal yang "
+                        "Pencarian web dilewati: jawaban yang relevan sudah ditemukan di memori "
+                        "SIFO. Jawab berdasarkan konteks pengetahuan bersama atau riwayat privat yang "
                         "disediakan. Jangan menyatakan bahwa sumber web baru telah diperiksa."
                     )
                 else:
