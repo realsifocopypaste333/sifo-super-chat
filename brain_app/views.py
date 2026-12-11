@@ -377,7 +377,7 @@ def api_chat_job_status(request, job_id):
     return JsonResponse({
         "status": "completed", "job_id": job_id,
         "conversation_id": conversation_id,
-        "jawaban": answer, "response": answer,
+        "jawaban": answer,
         "word_count": word_count, "section_count": section_count,
         "compression": stats,
     })
