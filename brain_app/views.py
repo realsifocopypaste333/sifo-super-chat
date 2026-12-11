@@ -29,6 +29,7 @@ from .services import (
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename, _public_biography_subject
 from .article_pack import pack_article, unpack_article, pack_job_payload, unpack_job_payload
+from .git_orchestration import store_article_pack, load_article_pack
 from . import skills as skill_engine
 from . import opencode_skills as opencode_skill_engine
 from . import media as media_engine
@@ -202,19 +203,12 @@ def _run_article_generation_job(job_id, payload):
         saved_summary = compression_state["summary"] if compression_state else payload.get("summary_context", "")
         saved_through = compression_state["through_message_id"] if compression_state else payload.get("summary_through", 0)
 
+        # Store packed chunks in the existing SQLite-Git orchestration vault.
+        store_article_pack(job_id, packed, project="sifo-super-chat",
+                           title=str(payload.get("message") or "Artikel")[:300])
+
         db = get_db()
         try:
-            db.execute("DELETE FROM article_pack_chunks WHERE job_id=?", (job_id,))
-            for chunk in packed["chunks"]:
-                db.execute(
-                    """INSERT INTO article_pack_chunks(
-                           job_id, sequence, heading, codec, raw_size, compressed, sha256
-                       ) VALUES(?,?,?,?,?,?,?)""",
-                    (
-                        job_id, chunk["sequence"], chunk["heading"], chunk["codec"],
-                        chunk["raw_size"], chunk["compressed"], chunk["sha256"],
-                    ),
-                )
             db.execute(
                 "UPDATE chat_messages SET content=? WHERE id=? AND conversation_id=? AND role='assistant'",
                 (answer, int(payload["assistant_message_id"]), payload["conversation_id"]),
@@ -350,23 +344,13 @@ def api_chat_job_status(request, job_id):
                 "conversation_id": conversation_id,
                 "error": error or "Generasi artikel tidak selesai.",
             }, status=409)
-        chunks = db.execute(
-            """SELECT sequence, heading, codec, raw_size, compressed, sha256
-               FROM article_pack_chunks WHERE job_id=? ORDER BY sequence""",
-            (job_id,),
-        ).fetchall()
     finally:
         db.close()
 
-    packed_chunks = [
-        {
-            "sequence": item[0], "heading": item[1], "codec": item[2],
-            "raw_size": item[3], "compressed": item[4], "sha256": item[5],
-        }
-        for item in chunks
-    ]
     try:
-        answer = unpack_article(packed_chunks, digest)
+        orchestration_pack = load_article_pack(job_id)
+        packed_chunks = orchestration_pack["chunks"]
+        answer = unpack_article(packed_chunks, digest or orchestration_pack["sha256"])
     except Exception as exc:
         logger.exception("Article pack integrity check failed: %s", job_id)
         return _bad("Paket artikel gagal diverifikasi: " + str(exc), status=500)
