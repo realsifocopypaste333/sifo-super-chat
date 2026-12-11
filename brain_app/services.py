@@ -1193,8 +1193,6 @@ def _research_public_biography(query, max_pages=5):
 def _biography_answer_needs_expansion(answer):
     """Detect an obviously undersized answer to a researched biography request."""
     text = str(answer or "").strip()
-    # Normalize common HTML line-break artifacts emitted by local instruct models.
-    text = re.sub(r"(?i)<br\\s*/?>", "  \\n", text)
     words = re.findall(r"\b[\w’'-]+\b", text, flags=re.UNICODE)
     headings = re.findall(r"(?m)^#{2,3}\s+.+$", text)
     return len(words) < 450 or len(headings) < 4
@@ -1216,6 +1214,8 @@ def _select_biography_repair(original, repaired):
 def _clean_model_response_artifacts(answer):
     """Remove leaked tool-protocol wrappers without altering normal prose."""
     text = str(answer or "").strip()
+    # Convert common HTML line-break artifacts from local instruct models to Markdown.
+    text = re.sub(r"(?i)<br\s*/?>", "  \n", text)
     text = re.sub(
         r"(?is)\s*(?:</?(?:parameter|function|tool_call|toolcall|arguments)>\s*)+$",
         "",
