@@ -13,7 +13,7 @@ import re
 
 _CODEC = "xz-lzma2"
 _DEFAULT_CHUNK_CHARS = 24000
-_HEADING_RE = re.compile(r"(?m)^#{1,6}\\s+(.+?)\\s*$")
+_HEADING_RE = re.compile(r"(?m)^#{1,6}\s+(.+?)\s*$")
 
 
 def _split_losslessly(text, max_chars=_DEFAULT_CHUNK_CHARS):
@@ -21,17 +21,19 @@ def _split_losslessly(text, max_chars=_DEFAULT_CHUNK_CHARS):
     text = str(text or "")
     if not text:
         return []
+    if not isinstance(max_chars, int) or max_chars < 256:
+        raise ValueError("Batas chunk artikel minimal 256 karakter.")
     chunks = []
     start = 0
     length = len(text)
     while start < length:
         end = min(length, start + max_chars)
         if end < length:
-            boundary = text.rfind("\\n\\n", start + max_chars // 2, end)
+            boundary = text.rfind("\n\n", start + max_chars // 2, end)
             if boundary > start:
                 end = boundary + 2
             else:
-                newline = text.rfind("\\n", start + max_chars // 2, end)
+                newline = text.rfind("\n", start + max_chars // 2, end)
                 if newline > start:
                     end = newline + 1
         if end <= start:
@@ -60,11 +62,12 @@ def pack_article(text, max_chars=_DEFAULT_CHUNK_CHARS, preset=3):
             "compressed": compressed,
             "sha256": hashlib.sha256(raw).hexdigest(),
         })
+    raw_source = source.encode("utf-8")
     return {
         "codec": _CODEC,
-        "raw_size": len(source.encode("utf-8")),
+        "raw_size": len(raw_source),
         "compressed_size": sum(len(item["compressed"]) for item in chunks),
-        "sha256": hashlib.sha256(source.encode("utf-8")).hexdigest(),
+        "sha256": hashlib.sha256(raw_source).hexdigest(),
         "chunk_count": len(chunks),
         "chunks": chunks,
     }
