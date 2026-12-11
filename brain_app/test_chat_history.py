@@ -21,7 +21,8 @@ class ChatHistoryDeletionTests(SimpleTestCase):
                     id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL,
                     title TEXT NOT NULL DEFAULT 'Percakapan baru',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    archived_at TIMESTAMP
                 );
                 CREATE TABLE chat_messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -51,20 +52,57 @@ class ChatHistoryDeletionTests(SimpleTestCase):
         request.user = SimpleNamespace(id=user_id, is_authenticated=True)
         return request
 
-    def test_deleting_chat_keeps_knowledge_base_records(self):
+    def test_archiving_chat_hides_it_but_preserves_transcript_and_knowledge(self):
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id,role,content) VALUES(?,?,?)",
+                ("owned-chat", "assistant", "Jawaban harus tetap tersimpan."),
+            )
         with patch("brain_app.views.get_db", side_effect=self.connect):
             response = views.api_chat_conversation_delete(self.request(7), "owned-chat")
         self.assertEqual(response.status_code, 200)
+        self.assertTrue(__import__("json").loads(response.content)["data_preserved"])
         with self.connect() as db:
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM chat_sessions").fetchone()[0], 0)
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM chat_messages").fetchone()[0], 0)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM chat_sessions").fetchone()[0], 1)
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM chat_messages").fetchone()[0], 2)
+            self.assertIsNotNone(db.execute(
+                "SELECT archived_at FROM chat_sessions WHERE id='owned-chat'"
+            ).fetchone()[0])
             self.assertEqual(db.execute("SELECT teks FROM catatan WHERE id=1").fetchone()[0], "Tetap ada")
             self.assertEqual(db.execute("SELECT cabang FROM mind_map WHERE id=1").fetchone()[0], "Konsep B")
 
-    def test_user_cannot_delete_another_users_chat(self):
+        history_request = RequestFactory().get("/api/chat/history/")
+        history_request.user = SimpleNamespace(id=7, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            history = views.api_chat_history(history_request)
+        self.assertEqual(__import__("json").loads(history.content)["conversations"], [])
+
+        archived_request = RequestFactory().get("/api/chat/history/archived/")
+        archived_request.user = SimpleNamespace(id=7, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            archived = views.api_chat_archived_history(archived_request)
+        self.assertEqual(len(__import__("json").loads(archived.content)["conversations"]), 1)
+
+    def test_archived_chat_can_be_restored_without_losing_messages(self):
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            views.api_chat_conversation_delete(self.request(7), "owned-chat")
+            request = RequestFactory().post("/api/chat/history/owned-chat/restore/")
+            request.user = SimpleNamespace(id=7, is_authenticated=True)
+            response = views.api_chat_conversation_restore(request, "owned-chat")
+        self.assertEqual(response.status_code, 200)
+        with self.connect() as db:
+            self.assertIsNone(db.execute(
+                "SELECT archived_at FROM chat_sessions WHERE id='owned-chat'"
+            ).fetchone()[0])
+            self.assertEqual(db.execute("SELECT COUNT(*) FROM chat_messages").fetchone()[0], 1)
+
+    def test_user_cannot_archive_another_users_chat(self):
         with patch("brain_app.views.get_db", side_effect=self.connect):
             response = views.api_chat_conversation_delete(self.request(8), "owned-chat")
         self.assertEqual(response.status_code, 404)
         with self.connect() as db:
             self.assertEqual(db.execute("SELECT COUNT(*) FROM chat_sessions").fetchone()[0], 1)
+            self.assertIsNone(db.execute(
+                "SELECT archived_at FROM chat_sessions WHERE id='owned-chat'"
+            ).fetchone()[0])
             self.assertEqual(db.execute("SELECT COUNT(*) FROM chat_messages").fetchone()[0], 1)

@@ -756,7 +756,7 @@ body{position:relative}
 </aside>
 <div id="sidebar-resizer" role="separator" aria-orientation="vertical" aria-label="Ubah lebar menu kiri" tabindex="0" title="Seret untuk memperlebar atau memperkecil menu kiri"></div>
 <aside class="chat-history chat-history-panel" id="chat-history" aria-label="Riwayat percakapan">
- <div class="chat-history-heading"><span>Riwayat Chat</span><div class="chat-history-actions"><button id="sidebar-new-chat" type="button" title="Chat baru" aria-label="Chat baru">＋</button><button id="chat-history-refresh" type="button" title="Segarkan riwayat" aria-label="Segarkan riwayat">↻</button><button id="history-panel-close" type="button" title="Tutup riwayat" aria-label="Tutup riwayat">×</button></div></div>
+ <div class="chat-history-heading"><span>Riwayat Chat</span><div class="chat-history-actions"><button id="sidebar-new-chat" type="button" title="Chat baru" aria-label="Chat baru">＋</button><button id="chat-history-archive" type="button" title="Lihat arsip percakapan" aria-label="Lihat arsip percakapan">▣</button><button id="chat-history-refresh" type="button" title="Segarkan riwayat" aria-label="Segarkan riwayat">↻</button><button id="history-panel-close" type="button" title="Tutup riwayat" aria-label="Tutup riwayat">×</button></div></div>
  <div class="chat-history-list" id="chat-history-list"><div class="chat-history-empty">Memuat riwayat…</div></div>
 </aside>
 <main class="workspace">
@@ -1507,19 +1507,37 @@ function extractSpeechText(content){
  };
  return read(root).replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();
 }
-function renderChatHistory(items){
+let showingArchivedChatHistory=false;
+function renderChatHistory(items,archived=false){
  const root=$('chat-history-list');if(!root)return;root.replaceChildren();
- if(!items.length){const empty=document.createElement('div');empty.className='chat-history-empty';empty.textContent='Belum ada percakapan tersimpan.';root.append(empty);return}
+ if(!items.length){const empty=document.createElement('div');empty.className='chat-history-empty';empty.textContent=archived?'Belum ada percakapan di arsip.':'Belum ada percakapan tersimpan.';root.append(empty);return}
  items.forEach(item=>{
-  const row=document.createElement('div');row.className='chat-history-item'+(item.id===conversationId?' active':'');
-  const open=document.createElement('button');open.type='button';open.className='chat-history-open';open.textContent=item.title||'Percakapan baru';open.title=(item.preview||item.title||'Percakapan');open.onclick=()=>openChatConversation(item.id);
-  const del=document.createElement('button');del.type='button';del.className='chat-history-delete';del.textContent='×';del.title='Hapus percakapan';del.setAttribute('aria-label','Hapus '+(item.title||'percakapan'));del.onclick=()=>deleteChatConversation(item.id);
-  row.append(open,del);root.append(row);
+  const row=document.createElement('div');row.className='chat-history-item'+(!archived&&item.id===conversationId?' active':'');
+  const open=document.createElement('button');open.type='button';open.className='chat-history-open';open.textContent=item.title||'Percakapan baru';open.title=(item.preview||item.title||'Percakapan');
+  if(archived){open.disabled=true;open.title='Pulihkan percakapan untuk membukanya';}
+  else{open.onclick=()=>openChatConversation(item.id);}
+  const action=document.createElement('button');action.type='button';action.className='chat-history-delete';
+  if(archived){action.textContent='↶';action.title='Pulihkan percakapan';action.setAttribute('aria-label','Pulihkan '+(item.title||'percakapan'));action.onclick=()=>restoreChatConversation(item.id);}
+  else{action.textContent='×';action.title='Arsipkan percakapan';action.setAttribute('aria-label','Arsipkan '+(item.title||'percakapan'));action.onclick=()=>deleteChatConversation(item.id);}
+  row.append(open,action);root.append(row);
  });
 }
 async function refreshChatHistory(){
- try{const d=await(await api('/api/chat/history/')).json();renderChatHistory(d.conversations||[])}
+ showingArchivedChatHistory=false;
+ try{const d=await(await api('/api/chat/history/')).json();renderChatHistory(d.conversations||[],false);const button=$('chat-history-archive');if(button)button.title='Lihat arsip percakapan'}
  catch(e){const root=$('chat-history-list');if(root)root.textContent='Riwayat gagal dimuat: '+e.message}
+}
+async function refreshArchivedChatHistory(){
+ showingArchivedChatHistory=true;
+ try{const d=await(await api('/api/chat/history/archived/')).json();renderChatHistory(d.conversations||[],true);const button=$('chat-history-archive');if(button)button.title='Kembali ke riwayat aktif'}
+ catch(e){const root=$('chat-history-list');if(root)root.textContent='Arsip gagal dimuat: '+e.message}
+}
+async function restoreChatConversation(id){
+ try{
+  await api('/api/chat/history/'+encodeURIComponent(id)+'/restore/',{method:'POST'});
+  await refreshChatHistory();
+  status('Percakapan dipulihkan. Seluruh pesan dan memorinya tetap utuh.');
+ }catch(e){status('Gagal memulihkan percakapan: '+e.message)}
 }
 function resetChatView(message='Chat baru siap'){
  stopKaraokePlayback(false);
@@ -1550,14 +1568,16 @@ async function openChatConversation(id){
  }catch(e){status('Gagal membuka chat: '+e.message)}
 }
 async function deleteChatConversation(id){
- if(!confirm('Hapus riwayat percakapan ini? Catatan dan data Knowledge Base tidak akan dihapus.'))return;
+ if(!confirm('Sembunyikan percakapan ini dari daftar? Pesan, jawaban, dan memori tetap disimpan di arsip SQLite-Git dan masih dapat dicari AI.'))return;
  try{
   await api('/api/chat/history/'+encodeURIComponent(id)+'/delete/',{method:'DELETE'});
-  if(conversationId===id)resetChatView('Riwayat chat dihapus');
-  await refreshChatHistory();status('Riwayat chat dihapus. Data Knowledge Base tetap tersimpan.');
- }catch(e){status('Gagal menghapus chat: '+e.message)}
+  if(conversationId===id)resetChatView('Percakapan dipindahkan ke arsip');
+  if(showingArchivedChatHistory)await refreshArchivedChatHistory();else await refreshChatHistory();
+  status('Percakapan diarsipkan. Tidak ada pesan atau memori yang dihapus.');
+ }catch(e){status('Gagal mengarsipkan chat: '+e.message)}
 }
-$('chat-history-refresh').onclick=refreshChatHistory;
+$('chat-history-archive').onclick=()=>showingArchivedChatHistory?refreshChatHistory():refreshArchivedChatHistory();
+$('chat-history-refresh').onclick=()=>showingArchivedChatHistory?refreshArchivedChatHistory():refreshChatHistory();
 async function retryLastAnswer(){
  if(!conversationId||activeChatRequestId){status('Tidak ada jawaban yang bisa diulang.');return}
  const rows=[...$('chat-container').querySelectorAll('.msg-row')];const lastAi=[...rows].reverse().find(x=>x.classList.contains('ai'));

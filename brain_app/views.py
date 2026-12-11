@@ -182,7 +182,7 @@ def api_chat_history(request):
                        WHERE m.conversation_id=s.id ORDER BY m.id DESC LIMIT 1) AS preview,
                       (SELECT COUNT(*) FROM chat_messages m
                        WHERE m.conversation_id=s.id) AS message_count
-               FROM chat_sessions s WHERE s.owner_id=?
+               FROM chat_sessions s WHERE s.owner_id=? AND s.archived_at IS NULL
                ORDER BY s.updated_at DESC, s.created_at DESC""",
             (owner_id,),
         ).fetchall()
@@ -201,7 +201,7 @@ def api_chat_conversation_detail(request, conversation_id):
     db = get_db()
     try:
         session = db.execute(
-            "SELECT id, title FROM chat_sessions WHERE id=? AND owner_id=?",
+            "SELECT id, title FROM chat_sessions WHERE id=? AND owner_id=? AND archived_at IS NULL",
             (conversation_id, owner_id),
         ).fetchone()
         if not session:
@@ -234,23 +234,81 @@ def api_chat_conversation_detail(request, conversation_id):
 @require_http_methods(["DELETE"])
 @_authenticated_api_required
 def api_chat_conversation_delete(request, conversation_id):
-    """Hapus hanya sesi dan pesan chat; tabel Knowledge Base tidak disentuh."""
+    """Hide a chat from the normal history list without deleting any stored data."""
     owner_id = _chat_owner_id(request)
     db = get_db()
     try:
         cur = db.execute(
-            "DELETE FROM chat_sessions WHERE id=? AND owner_id=?",
+            """UPDATE chat_sessions
+               SET archived_at=COALESCE(archived_at,CURRENT_TIMESTAMP),
+                   updated_at=CURRENT_TIMESTAMP
+               WHERE id=? AND owner_id=?""",
             (conversation_id, owner_id),
         )
         if cur.rowcount == 0:
             db.rollback()
             return _bad("Percakapan tidak ditemukan.", status=404)
-        db.execute("DELETE FROM chat_messages WHERE conversation_id=?", (conversation_id,))
         db.commit()
     finally:
         db.close()
-    return JsonResponse({"status": "ok", "deleted": conversation_id,
-                         "knowledge_base_untouched": True})
+    return JsonResponse({
+        "status": "ok",
+        "archived": conversation_id,
+        "data_preserved": True,
+        "knowledge_base_untouched": True,
+    })
+
+
+@require_GET
+@_authenticated_api_required
+def api_chat_archived_history(request):
+    """List archived chats; their transcript and local-memory index stay intact."""
+    owner_id = _chat_owner_id(request)
+    db = get_db()
+    try:
+        rows = db.execute(
+            """SELECT s.id, s.title, s.created_at, s.updated_at,
+                      (SELECT content FROM chat_messages m
+                       WHERE m.conversation_id=s.id ORDER BY m.id DESC LIMIT 1) AS preview,
+                      (SELECT COUNT(*) FROM chat_messages m
+                       WHERE m.conversation_id=s.id) AS message_count
+               FROM chat_sessions s
+               WHERE s.owner_id=? AND s.archived_at IS NOT NULL
+               ORDER BY s.archived_at DESC, s.updated_at DESC""",
+            (owner_id,),
+        ).fetchall()
+    finally:
+        db.close()
+    return JsonResponse({"conversations": [
+        {"id": r[0], "title": r[1], "created_at": r[2], "updated_at": r[3],
+         "preview": r[4] or "", "message_count": r[5]} for r in rows
+    ]})
+
+
+@require_POST
+@_authenticated_api_required
+def api_chat_conversation_restore(request, conversation_id):
+    """Restore an archived chat without rebuilding or deleting its memory index."""
+    owner_id = _chat_owner_id(request)
+    db = get_db()
+    try:
+        cur = db.execute(
+            """UPDATE chat_sessions
+               SET archived_at=NULL, updated_at=CURRENT_TIMESTAMP
+               WHERE id=? AND owner_id=? AND archived_at IS NOT NULL""",
+            (conversation_id, owner_id),
+        )
+        if cur.rowcount == 0:
+            db.rollback()
+            return _bad("Percakapan arsip tidak ditemukan.", status=404)
+        db.commit()
+    finally:
+        db.close()
+    return JsonResponse({
+        "status": "ok",
+        "restored": conversation_id,
+        "data_preserved": True,
+    })
 
 
 def _require_full_vulkan_gpu(result):
@@ -1253,7 +1311,7 @@ def api_chat_upload(request):
         db = get_db()
         try:
             owned = db.execute(
-                "SELECT id FROM chat_sessions WHERE id=? AND owner_id=?",
+                "SELECT id FROM chat_sessions WHERE id=? AND owner_id=? AND archived_at IS NULL",
                 (conversation_id, owner_id),
             ).fetchone()
             if not owned:

@@ -162,7 +162,8 @@ def get_db():
             owner_id INTEGER NOT NULL,
             title TEXT NOT NULL DEFAULT 'Percakapan baru',
             created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+            archived_at TIMESTAMP
         );
         CREATE TABLE IF NOT EXISTS chat_messages (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -219,6 +220,13 @@ def get_db():
     # The original chat transcript remains the source of truth.
     from .chat_memory import ensure_schema as ensure_chat_memory_schema
     ensure_chat_memory_schema(db, embedding_dimensions())
+
+    # Chat history is archived, never physically deleted by the chat UI.
+    session_columns = {
+        row[1] for row in db.execute("PRAGMA table_info(chat_sessions)").fetchall()
+    }
+    if "archived_at" not in session_columns:
+        db.execute("ALTER TABLE chat_sessions ADD COLUMN archived_at TIMESTAMP")
 
     # Add compressor diagnostics to existing installations without dropping chat archives.
     context_state_columns = {row[1] for row in db.execute("PRAGMA table_info(chat_context_state)").fetchall()}

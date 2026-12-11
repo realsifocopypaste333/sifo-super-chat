@@ -19,7 +19,8 @@ class SavedChatMemoryTests(unittest.TestCase):
             CREATE TABLE chat_sessions (
                 id TEXT PRIMARY KEY,
                 owner_id INTEGER NOT NULL,
-                title TEXT NOT NULL DEFAULT 'Percakapan baru'
+                title TEXT NOT NULL DEFAULT 'Percakapan baru',
+                archived_at TEXT
             );
             CREATE TABLE chat_messages (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -139,21 +140,33 @@ class SavedChatMemoryTests(unittest.TestCase):
             [],
         )
 
-    def test_deleted_conversation_is_removed_from_search_index(self):
+    def test_archived_conversation_remains_searchable_and_keeps_transcript(self):
         self._ensure()
         self.db.execute(
-            "INSERT INTO chat_sessions(id,owner_id,title) VALUES('delete-chat',3,'Delete')"
+            "INSERT INTO chat_sessions(id,owner_id,title) VALUES('archive-chat',3,'Arsip')"
         )
         self.db.execute(
-            "INSERT INTO chat_messages(conversation_id,role,content) VALUES('delete-chat','user','Apa itu NATS messaging?')"
+            "INSERT INTO chat_messages(conversation_id,role,content) VALUES('archive-chat','user','Apa itu NATS messaging?')"
         )
         self.db.execute(
-            "INSERT INTO chat_messages(conversation_id,role,content) VALUES('delete-chat','assistant','NATS adalah sistem messaging.')"
+            "INSERT INTO chat_messages(conversation_id,role,content) VALUES('archive-chat','assistant','NATS adalah sistem messaging.')"
         )
-        self.db.execute("DELETE FROM chat_sessions WHERE id='delete-chat'")
+        self.db.execute(
+            "UPDATE chat_sessions SET archived_at=CURRENT_TIMESTAMP WHERE id='archive-chat'"
+        )
+        results = chat_memory.search_text(self.db, "NATS messaging", 3)
+        self.assertEqual(len(results), 1)
+        self.assertIn("NATS adalah", results[0]["answer"])
         self.assertEqual(
-            chat_memory.search_text(self.db, "NATS messaging", 3),
-            [],
+            self.db.execute(
+                "SELECT COUNT(*) FROM chat_messages WHERE conversation_id='archive-chat'"
+            ).fetchone()[0],
+            2,
+        )
+        self.assertIsNotNone(
+            self.db.execute(
+                "SELECT archived_at FROM chat_sessions WHERE id='archive-chat'"
+            ).fetchone()[0]
         )
 
     def test_chat_pipeline_injects_saved_answers_and_skips_unneeded_web_search(self):

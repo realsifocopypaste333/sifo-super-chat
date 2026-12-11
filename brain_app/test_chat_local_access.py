@@ -24,7 +24,8 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
                     owner_id INTEGER NOT NULL,
                     title TEXT NOT NULL DEFAULT 'Percakapan baru',
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    archived_at TIMESTAMP
                 );
                 CREATE TABLE chat_messages (
                     id INTEGER PRIMARY KEY AUTOINCREMENT,
