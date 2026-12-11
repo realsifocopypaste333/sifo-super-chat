@@ -3127,7 +3127,7 @@ def generate_llm(prompt, json_mode=False):
 # ==========================================
 # ADAPTER PER PROVIDER (CHAT + TOOL CALLING)
 # ==========================================
-def _ollama_post_json(path, payload, timeout=180):
+def _ollama_post_json(path, payload, timeout=600):
     """POST one Ollama JSON request and make it interruptible by the Stop endpoint."""
     check_ollama_cancelled()
     try:
