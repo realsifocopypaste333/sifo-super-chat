@@ -1471,8 +1471,7 @@ def detect_custom_provider(api_key, provider_hint=""):
                 raise ValueError(
                     "Key sk- belum terverifikasi. Status pemeriksaan read-only: "
                     + ", ".join(f"{name}={status}" for name, status in statuses.items())
-                    + ". Pilih provider asal secara manual bila key berasal dari Requesty, "
-                    "OpenAI, DeepSeek, atau SiliconFlow."
+                    + ". Pilih provider asal key secara manual (Requesty, OpenAI, DeepSeek, atau SiliconFlow)."
                 )
         else:
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
