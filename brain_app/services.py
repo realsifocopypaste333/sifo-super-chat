@@ -1201,7 +1201,7 @@ def _research_public_biography(query, max_pages=15):
         if len(candidates) >= max(1, min(int(max_pages), 20)):
             break
 
-    def _map_reconstruct_biography_passages(page, subject, max_chars=3200):
+    def _map_reconstruct_biography_passages(page, subject, max_chars=5200):
         """Map source paragraphs by character offsets, rank them, then reconstruct in source order."""
         raw = str(page or "")
         body_match = re.search(r"(?m)^Isi halaman:\s*\n?(.*)$", raw, re.S)
@@ -1269,7 +1269,7 @@ def _research_public_biography(query, max_pages=15):
         ):
             mapped = _map_reconstruct_biography_passages(page, subject)
             return f"SOURCE: {title}\nURL: {url}\n{mapped}"
-        return f"SOURCE: {title}\nURL: {url}\n{block[:2200]}"
+        return f"SOURCE: {title}\nURL: {url}\n{block[:3200]}"
 
     # Fetch selected source pages concurrently; map preserves citation order.
     with ThreadPoolExecutor(max_workers=min(8, len(candidates)) or 1) as executor:
@@ -1306,7 +1306,7 @@ def _biography_answer_needs_expansion(answer):
     text = re.sub(r"(?i)<br\s*/?>", "  \n", text)
     words = re.findall(r"\b[\w’'-]+\b", text, flags=re.UNICODE)
     headings = re.findall(r"(?m)^#{2,3}\s+.+$", text)
-    return len(words) < 4500 or len(headings) < 8
+    return len(words) < 6500 or len(headings) < 12
 
 
 def _select_biography_repair(original, repaired):
@@ -1587,12 +1587,14 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             repair_messages = messages + [{
                 "role": "user",
                 "content": (
-                    "QUALITY CHECK FAILED: this biography is too short or lacks "
-                    "section structure. Rewrite it as a complete, professional "
+                    "QUALITY CHECK FAILED: this biography is abbreviated or lacks sufficient depth. "
+                    "Expand it into a complete, professional, Wikipedia-level "
                     "encyclopedia article using ONLY the research evidence already "
-                    "provided in this conversation. Include a substantial lead "
-                    "and at least 12 relevant, clearly explained sections (normally "
-                    "7000–11000 words when sources support that depth). Cover the "
+                    "provided in this conversation. Preserve all supported detail; "
+                    "do not summarize away chronology, examples, works, or context. "
+                    "Include a substantial lead and at least 15 relevant, clearly "
+                    "explained sections, with nested subsections where useful "
+                    "(target 7000–11000 words when sources support that depth). Cover the "
                     "subject's background, career chronology, major works, style/"
                     "influence, and documented recognition as relevant. Add inline "
                     "Markdown source links to factual claims. Do not pad, speculate, "
