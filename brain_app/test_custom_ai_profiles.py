@@ -267,7 +267,7 @@ class CustomProviderRegistryTests(SimpleTestCase):
             / "templates" / "brain_app" / "index.html"
         ).read_text(encoding="utf-8")
         detector = template.split('id="custom-provider-card"', 1)[1].split(
-            'id="custom-ai-catalog-card"', 1
+            'id="custom-ai-profiles-card"', 1
         )[0]
         for control_id in (
             "custom-provider-auto-key", "custom-provider-provider-search",
