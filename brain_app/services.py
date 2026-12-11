@@ -1556,22 +1556,29 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
         for selected in candidates[:8]:
             gpu = None
             try:
-                if force_ollama_vulkan():
-                    gpu = ollama_manager.vulkan_status(selected)
-                    if not gpu.get("full_gpu"):
-                        continue
+                # /api/ps reports only models that are already loaded. Checking it
+                # before inference incorrectly skips installed-but-cold models.
+                # Let Ollama load the tag first; _chat_ollama still sends the
+                # configured Vulkan num_gpu option, then verify actual residency.
                 result = chat_llm(
                     offline_messages, tools=[], otak=("ollama", selected), max_tokens=2048
                 )
                 if result.get("tool_calls"):
                     continue
                 answer = str(result.get("content") or "").strip()
-                if answer:
-                    return {
-                        "answer": answer,
-                        "model": selected,
-                        "gpu": gpu.get("selected") if gpu else None,
-                    }
+                if not answer:
+                    continue
+                if force_ollama_vulkan():
+                    gpu = ollama_manager.vulkan_status(selected)
+                    if not gpu.get("full_gpu"):
+                        # Keep strict Vulkan enforcement: never return an answer
+                        # from a fallback model that did not land fully in VRAM.
+                        continue
+                return {
+                    "answer": answer,
+                    "model": selected,
+                    "gpu": gpu.get("selected") if gpu else None,
+                }
             except Exception:
                 # A tagged model may be embedding-only or incompatible with chat.
                 # Try the next installed local model without any external request.
