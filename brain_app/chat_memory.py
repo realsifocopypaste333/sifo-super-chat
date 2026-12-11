@@ -557,10 +557,11 @@ def is_time_sensitive(query: str) -> bool:
 
 
 def should_prefer_local(results: list[dict], query: str) -> bool:
-    """Avoid web calls when a strong, non-current answer already exists locally."""
-    if not results or is_time_sensitive(query):
+    """Only the current user's private history may suppress an unneeded web lookup."""
+    private_results = [item for item in results if item.get("scope") != "shared"]
+    if not private_results or is_time_sensitive(query):
         return False
-    best = results[0]
+    best = private_results[0]
     return (
         has_confident_reuse(results, query)
         or float(best.get("relevance", 0.0)) >= 0.45

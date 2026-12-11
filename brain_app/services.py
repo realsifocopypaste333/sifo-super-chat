@@ -1582,11 +1582,12 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
 
 
 def _cached_chat_answer(results, query):
-    """Return a prior answer only for a confident, evergreen match."""
+    """Return only this account's own confident evergreen answer as a direct fallback."""
     from . import chat_memory
-    if chat_memory.is_time_sensitive(query) or not chat_memory.has_confident_reuse(results, query):
+    private_results = [item for item in results if item.get("scope") != "shared"]
+    if chat_memory.is_time_sensitive(query) or not chat_memory.has_confident_reuse(private_results, query):
         return None
-    best = results[0]
+    best = private_results[0]
     answer = str(best.get("answer") or "").strip()
     if not answer:
         return None
