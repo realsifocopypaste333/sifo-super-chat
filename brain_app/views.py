@@ -282,9 +282,39 @@ def _schedule_article_job(job_id, payload):
         if job_id in _ARTICLE_ACTIVE_JOBS:
             return False
         _ARTICLE_ACTIVE_JOBS.add(job_id)
+    claimed = False
     try:
+        # The database claim is shared by all Gunicorn workers. The in-memory
+        # lock alone is insufficient because each worker has its own process.
+        db = get_db()
+        try:
+            cursor = db.execute(
+                """UPDATE chat_generation_jobs
+                   SET status='running', error='', updated_at=CURRENT_TIMESTAMP
+                   WHERE id=? AND status='queued'""",
+                (job_id,),
+            )
+            db.commit()
+            claimed = cursor.rowcount == 1
+        finally:
+            db.close()
+        if not claimed:
+            with _ARTICLE_ACTIVE_LOCK:
+                _ARTICLE_ACTIVE_JOBS.discard(job_id)
+            return False
         _ARTICLE_EXECUTOR.submit(_run_article_generation_job, job_id, payload)
     except Exception:
+        if claimed:
+            db = get_db()
+            try:
+                db.execute(
+                    """UPDATE chat_generation_jobs SET status='queued',
+                           updated_at=CURRENT_TIMESTAMP WHERE id=? AND status='running'""",
+                    (job_id,),
+                )
+                db.commit()
+            finally:
+                db.close()
         with _ARTICLE_ACTIVE_LOCK:
             _ARTICLE_ACTIVE_JOBS.discard(job_id)
         raise
