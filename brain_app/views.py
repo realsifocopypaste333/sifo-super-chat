@@ -318,6 +318,16 @@ def api_chat_job_status(request, job_id):
     owner_id = _chat_owner_id(request)
     db = get_db()
     try:
+        # Do not let every Gunicorn worker enqueue the same running job.
+        # A stale running job is recoverable after a full day without heartbeat;
+        # active long-form generation is never duplicated by ordinary polling.
+        db.execute(
+            """UPDATE chat_generation_jobs
+               SET status='queued', updated_at=CURRENT_TIMESTAMP
+               WHERE id=? AND owner_id=? AND status='running'
+                 AND updated_at < datetime('now', '-24 hours')""",
+            (job_id, owner_id),
+        )
         row = db.execute(
             """SELECT status, payload, error, word_count, section_count,
                       article_sha256, stats_json, conversation_id
@@ -332,7 +342,8 @@ def api_chat_job_status(request, job_id):
                 payload = unpack_job_payload(payload_blob)
             except Exception:
                 return _bad("Data pemulihan pekerjaan artikel rusak.", status=500)
-            _schedule_article_job(job_id, payload)
+            if status_value == "queued":
+                _schedule_article_job(job_id, payload)
             return JsonResponse({
                 "status": status_value, "job_id": job_id,
                 "conversation_id": conversation_id,
