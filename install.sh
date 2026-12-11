@@ -1178,6 +1178,11 @@ if [ -e "$LEGACY_USER_LITELLM_FILE" ] || [ -L "$LEGACY_USER_LITELLM_FILE" ]; the
 fi
 
 # Create Clean Services
+LITELLM_CONFIG_PATH="${SIFO_LITELLM_CONFIG:-$DIR/deploy/litellm_config.yaml}"
+if [ ! -s "$LITELLM_CONFIG_PATH" ]; then
+  error "Konfigurasi LiteLLM tidak ditemukan: %s" "LiteLLM config was not found: %s" "$LITELLM_CONFIG_PATH"
+  exit 1
+fi
 $SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO LiteLLM Proxy
@@ -1190,7 +1195,7 @@ User=$RUN_USER
 Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
-ExecStart=$DIR/venv/bin/litellm --config $DIR/deploy/litellm_config.yaml --host 0.0.0.0 --port 4000
+ExecStart=$DIR/venv/bin/litellm --config $LITELLM_CONFIG_PATH --host 0.0.0.0 --port 4000
 Restart=on-failure
 RestartSec=5
 
@@ -1264,18 +1269,24 @@ sleep 3
 # Required runtime models for deploy/litellm_config.yaml and SIFO embeddings.
 # Download unique model payloads only. The two LFM3 variants are local Ollama tags
 # created with "ollama cp" from lfm3:latest, so clean installs download LFM3 once.
-OLLAMA_REQUIRED_PULL_MODELS=(
-  "lfm3:latest"
-  "hf.co/ReStranger/LFM3-1.7B-Claude-Code-Abliterated-GGUF:Q4_K_M"
-  "hf.co/unsloth/granite-4.0-micro-GGUF:Q3_K_S"
-  "hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q3_K_S"
-  "hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS"
-  "nomic-embed-text:latest"
-)
-OLLAMA_REQUIRED_ALIASES=(
-  "lfm3-fast:latest"
-  "lfm3-nothink:latest"
-)
+if [[ "${SIFO_LIQUIDAI_ONLY:-0}" == "1" ]]; then
+  # Dedicated lightweight installer: exactly one Ollama payload, no aliases.
+  OLLAMA_REQUIRED_PULL_MODELS=("lfm3:latest")
+  OLLAMA_REQUIRED_ALIASES=()
+else
+  OLLAMA_REQUIRED_PULL_MODELS=(
+    "lfm3:latest"
+    "hf.co/ReStranger/LFM3-1.7B-Claude-Code-Abliterated-GGUF:Q4_K_M"
+    "hf.co/unsloth/granite-4.0-micro-GGUF:Q3_K_S"
+    "hf.co/unsloth/Qwen3-4B-Instruct-2507-GGUF:Q3_K_S"
+    "hf.co/unsloth/Ministral-3-3B-Instruct-2512-GGUF:UD-IQ3_XXS"
+    "nomic-embed-text:latest"
+  )
+  OLLAMA_REQUIRED_ALIASES=(
+    "lfm3-fast:latest"
+    "lfm3-nothink:latest"
+  )
+fi
 OLLAMA_MODEL_FAILURES=()
 
 ollama_model_exists() {
