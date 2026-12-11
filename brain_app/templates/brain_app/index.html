@@ -1642,7 +1642,12 @@ async function send(options={}){
   const speechText=extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;
   renderKaraokeLine($('karaoke-display'),isEnglishUi?'Use the Play button in the Karaoke TTS panel.':'Gunakan tombol Putar di panel Karaoke TTS.');
   $('subtitle-live-state').textContent=isEnglishUi?'Ready to play':'Siap diputar';$('audio-play').disabled=!speechText;
-  await refreshChatHistory();status(isEnglishUi?'Done · Ollama Vulkan':'Selesai · Ollama Vulkan');
+  await refreshChatHistory();
+  const articleDone=Number(d.word_count)>0
+   ?(isEnglishUi?' · '+Number(d.word_count).toLocaleString('en-US')+' words · '+Number(d.section_count||0).toLocaleString('en-US')+' packed sections'
+    :' · '+Number(d.word_count).toLocaleString('id-ID')+' kata · '+Number(d.section_count||0).toLocaleString('id-ID')+' bagian terkompresi')
+   :'';
+  status((isEnglishUi?'Done · Ollama Vulkan':'Selesai · Ollama Vulkan')+articleDone);
  }catch(e){
   pending.content.textContent=(isEnglishUi?'Error: ':'Gagal: ')+e.message;
   pending.row.dataset.failed='1';
