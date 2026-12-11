@@ -49,10 +49,13 @@ jobs:
             brain_app/views.py \
             brain_app/management/commands/sifo_git_orchestrator.py \
             brain_app/test_git_orchestration.py \
-            brain_app/test_chat_memory.py
+            brain_app/test_chat_memory.py \
+            brain_app/test_chat_history.py \
+            brain_app/test_chat_local_access.py \
+            core_project/urls.py
 
-      - name: Run only SQLite-Git and offline chat-memory tests
+      - name: Run only SQLite-Git and chat-memory/history tests
         env:
           DJANGO_SECRET_KEY: ci-only-not-for-production
           DJANGO_DEBUG: "1"
-        run: python manage.py test brain_app.test_git_orchestration brain_app.test_chat_memory --verbosity 2
+        run: python manage.py test brain_app.test_git_orchestration brain_app.test_chat_memory brain_app.test_chat_history brain_app.test_chat_local_access --verbosity 2
