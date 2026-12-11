@@ -351,9 +351,31 @@ def api_chat_job_status(request, job_id):
         orchestration_pack = load_article_pack(job_id)
         packed_chunks = orchestration_pack["chunks"]
         answer = unpack_article(packed_chunks, digest or orchestration_pack["sha256"])
-    except Exception as exc:
-        logger.exception("Article pack integrity check failed: %s", job_id)
-        return _bad("Paket artikel gagal diverifikasi: " + str(exc), status=500)
+    except Exception as orchestration_exc:
+        # Backward compatibility: read packs created before the SQLite-Git
+        # integration from the legacy application database without deleting them.
+        legacy_db = get_db()
+        try:
+            legacy_chunks = legacy_db.execute(
+                """SELECT sequence, heading, codec, raw_size, compressed, sha256
+                   FROM article_pack_chunks WHERE job_id=? ORDER BY sequence""",
+                (job_id,),
+            ).fetchall()
+        finally:
+            legacy_db.close()
+        if not legacy_chunks:
+            logger.exception("Article pack unavailable in orchestration and legacy stores: %s", job_id)
+            return _bad("Paket artikel tidak ditemukan di SQLite-Git maupun penyimpanan lama: "
+                        + str(orchestration_exc), status=500)
+        packed_chunks = [{
+            "sequence": item[0], "heading": item[1], "codec": item[2],
+            "raw_size": item[3], "compressed": item[4], "sha256": item[5],
+        } for item in legacy_chunks]
+        try:
+            answer = unpack_article(packed_chunks, digest)
+        except Exception as exc:
+            logger.exception("Legacy article pack integrity check failed: %s", job_id)
+            return _bad("Paket artikel lama gagal diverifikasi: " + str(exc), status=500)
     try:
         stats = json.loads(stats_json or "{}")
     except (TypeError, ValueError):
