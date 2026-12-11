@@ -70,6 +70,39 @@ class ProviderConfigurationTests(SimpleTestCase):
             with self.assertRaises(providers.OllamaRequestCancelled):
                 providers.check_ollama_cancelled()
 
+    def test_litellm_retries_only_live_catalogued_aliases_after_model_failure(self):
+        failed = providers.requests.Response()
+        failed.status_code = 404
+        failed._content = b'{"error":"model not found"}'
+        success = providers.requests.Response()
+        success.status_code = 200
+        success._content = b'{"choices":[{"message":{"content":"fallback answer"}}]}'
+        catalogue = providers.requests.Response()
+        catalogue.status_code = 200
+        catalogue._content = b'{"data":[{"id":"lfm3-agent"},{"id":"granite-agent"}]}'
+        with patch.dict(providers.PROVIDERS["litellm"], {"base_url": "http://127.0.0.1:4000/v1"}), \
+             patch.object(providers, "_api_key", return_value="test-key"), \
+             patch("brain_app.providers.requests.get", return_value=catalogue), \
+             patch("brain_app.providers.requests.post", side_effect=[
+                 providers.requests.HTTPError("model not found", response=failed), success,
+             ]) as post:
+            result = providers._chat_openai("litellm", "lfm3-nothink", [{"role": "user", "content": "hello"}], [])
+        self.assertEqual(result["content"], "fallback answer")
+        self.assertEqual(post.call_args_list[0].kwargs["json"]["model"], "lfm3-nothink")
+        self.assertEqual(post.call_args_list[1].kwargs["json"]["model"], "lfm3-agent")
+
+    def test_litellm_does_not_hide_authentication_or_quota_failures(self):
+        denied = providers.requests.Response()
+        denied.status_code = 401
+        denied._content = b'{"error":"unauthorized"}'
+        with patch.dict(providers.PROVIDERS["litellm"], {"base_url": "http://127.0.0.1:4000/v1"}), \
+             patch.object(providers, "_api_key", return_value="test-key"), \
+             patch("brain_app.providers.requests.get") as get, \
+             patch("brain_app.providers.requests.post", side_effect=providers.requests.HTTPError("unauthorized", response=denied)):
+            with self.assertRaises(providers.requests.HTTPError):
+                providers._chat_openai("litellm", "lfm3-nothink", [{"role": "user", "content": "hello"}], [])
+        get.assert_not_called()
+
     def test_strict_ollama_generate_uses_vulkan_gpu_layers(self):
         with patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"}):
             with patch.object(providers, "konfig_aktif", return_value=("ollama", "fm3-nothink:latest")):
