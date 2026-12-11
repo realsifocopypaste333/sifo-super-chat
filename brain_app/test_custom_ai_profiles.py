@@ -315,7 +315,9 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertIn("action:'activate',profile_id:profileId,model", template)
         self.assertIn('id="custom-ai-profiles-card"', template)
         self.assertNotIn('id="custom-provider-paste"', template)
-        self.assertNotIn("navigator.clipboard.readText()", template)
+        # Clipboard support belongs to the chat composer, not credential input.
+        self.assertIn("navigator.clipboard.read()", template)
+        self.assertIn("custom-provider-auto-connect", template)
 
     def test_new_universal_ai_detector_is_separate_and_links_verified_models_to_manager(self):
         template = (
