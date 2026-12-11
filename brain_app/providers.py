@@ -3093,7 +3093,7 @@ def generate_llm(prompt, json_mode=False):
             payload["response_format"] = {"type": "json_object"}
         res = requests.post(
             f"{base_url.rstrip('/')}/chat/completions", json=payload,
-            headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
+            headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=600,
         )
         res.raise_for_status()
         return res.json()["choices"][0]["message"]["content"] or ""
@@ -3103,7 +3103,7 @@ def generate_llm(prompt, json_mode=False):
         res = requests.post(
             "https://api.anthropic.com/v1/messages",
             json={"model": model, "max_tokens": 2048, "messages": [{"role": "user", "content": prompt}]},
-            headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=180,
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=600,
         )
         res.raise_for_status()
         return "".join(b["text"] for b in res.json().get("content", []) if b.get("type") == "text")
@@ -3310,7 +3310,7 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
         payload["max_tokens"] = max(1, int(max_tokens))
     res = requests.post(
         f"{base_url.rstrip('/')}/chat/completions", json=payload,
-        headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
+        headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=600,
     )
     res.raise_for_status()
     msg = res.json()["choices"][0]["message"]
@@ -3404,7 +3404,7 @@ def _chat_anthropic(model, messages, tools, max_tokens=None, api_key=None, base_
         } for t in tools]
     res = requests.post(
         f"{endpoint}/messages", json=payload,
-        headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=180,
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=600,
     )
     res.raise_for_status()
     content, tool_calls = "", []
