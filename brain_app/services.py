@@ -1204,14 +1204,14 @@ def _research_public_biography(query, max_pages=15):
     def _map_reconstruct_biography_passages(page, subject, max_chars=3200):
         """Map source paragraphs by character offsets, rank them, then reconstruct in source order."""
         raw = str(page or "")
-        body_match = re.search(r"(?m)^Isi halaman:\\s*\\n?(.*)$", raw, re.S)
+        body_match = re.search(r"(?m)^Isi halaman:\s*\n?(.*)$", raw, re.S)
         body = body_match.group(1) if body_match else raw
-        body = re.sub(r"\\s+", " ", body).strip()
+        body = re.sub(r"\s+", " ", body).strip()
         if not body:
             return raw[:max_chars]
 
         subject_terms = {
-            token.casefold() for token in re.findall(r"[\\w'-]{3,}", subject, re.UNICODE)
+            token.casefold() for token in re.findall(r"[\w'-]{3,}", subject, re.UNICODE)
         }
         topic_terms = {
             "born", "birth", "education", "career", "work", "works", "award", "awards",
@@ -1220,19 +1220,18 @@ def _research_public_biography(query, max_pages=15):
             "penghargaan", "kontribusi", "pengaruh", "menjabat", "didirikan",
         }
         paragraphs = []
-        cursor = 0
         # Paragraph boundaries are approximated from sentence endings after HTML text extraction.
-        for match in re.finditer(r".+?(?:[.!?](?:[”’\"')\\]]*)\\s+|$)", body):
+        for match in re.finditer(r".+?(?:[.!?](?:[”’\"')\]]*)\s+|$)", body):
             text = match.group(0).strip()
             if not text:
                 continue
             start = match.start()
             end = match.end()
-            words = [w.casefold() for w in re.findall(r"[\\w'-]{3,}", text, re.UNICODE)]
+            words = [w.casefold() for w in re.findall(r"[\w'-]{3,}", text, re.UNICODE)]
             score = sum(4 for word in words if word in subject_terms)
             score += sum(1.5 for word in words if word in topic_terms)
-            score += min(3, len(re.findall(r"\\b(?:18|19|20)\\d{2}\\b", text)))
-            score += min(2, len(re.findall(r"\\b[A-Z][a-z]+\\b", text)))
+            score += min(3, len(re.findall(r"\b(?:18|19|20)\d{2}\b", text)))
+            score += min(2, len(re.findall(r"\b[A-Z][a-z]+\b", text)))
             if len(text) > 45:
                 score += 1
             paragraphs.append({"start": start, "end": end, "text": text, "score": score})
@@ -1241,7 +1240,6 @@ def _research_public_biography(query, max_pages=15):
             return body[:max_chars]
         # Keep the opening for identity/context, then fill the character budget with
         # the strongest evidence passages. Offsets allow exact source-order reconstruction.
-        chosen = {0}
         used = len(paragraphs[0]["text"])
         ranked = sorted(
             (item for index, item in enumerate(paragraphs) if index != 0),
@@ -1255,11 +1253,11 @@ def _research_public_biography(query, max_pages=15):
                 selected.append(item)
                 used += cost
         selected.sort(key=lambda item: item["start"])
-        reconstructed = "\\n".join(item["text"] for item in selected)
+        reconstructed = "\n".join(item["text"] for item in selected)
         offsets = ",".join(f"{item['start']}:{item['end']}" for item in selected)
         return (
             f"[CHARACTER MAP: source_chars={len(body)}; passages={len(paragraphs)}; "
-            f"selected_chars={len(reconstructed)}; source_offsets={offsets}]\\n"
+            f"selected_chars={len(reconstructed)}; source_offsets={offsets}]\n"
             f"{reconstructed}"
         )
 
@@ -1270,8 +1268,8 @@ def _research_public_biography(query, max_pages=15):
             ("Gagal membaca", "Akses ke", "URL bukan", "Redirect tidak", "Hostname")
         ):
             mapped = _map_reconstruct_biography_passages(page, subject)
-            return f"SOURCE: {title}\\nURL: {url}\\n{mapped}"
-        return f"SOURCE: {title}\\nURL: {url}\\n{block[:2200]}"
+            return f"SOURCE: {title}\nURL: {url}\n{mapped}"
+        return f"SOURCE: {title}\nURL: {url}\n{block[:2200]}"
 
     # Fetch selected source pages concurrently; map preserves citation order.
     with ThreadPoolExecutor(max_workers=min(8, len(candidates)) or 1) as executor:
