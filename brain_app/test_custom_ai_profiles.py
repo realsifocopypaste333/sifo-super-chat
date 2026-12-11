@@ -267,7 +267,7 @@ class CustomProviderRegistryTests(SimpleTestCase):
             / "templates" / "brain_app" / "index.html"
         ).read_text(encoding="utf-8")
         detector = template.split('id="custom-provider-card"', 1)[1].split(
-            'id="custom-ai-profiles-card"', 1
+            'id="custom-ai-catalog-card"', 1
         )[0]
         for control_id in (
             "custom-provider-auto-key", "custom-provider-provider-search",
@@ -315,13 +315,7 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertIn("action:'activate',profile_id:profileId,model", template)
         self.assertIn('id="custom-ai-profiles-card"', template)
         self.assertNotIn('id="custom-provider-paste"', template)
-        # Clipboard support remains on the chat composer, independently of the
-        # credential detector; pasting a key must never auto-submit a probe.
-        paste_handler = template.split("$('paste-btn')?.addEventListener", 1)[1].split(
-            "$('sidebar-new-chat')", 1
-        )[0]
-        self.assertIn("navigator.clipboard.readText()", paste_handler)
-        self.assertIn("custom-provider-auto-connect", template)
+        self.assertNotIn("navigator.clipboard.readText()", template)
 
     def test_new_universal_ai_detector_is_separate_and_links_verified_models_to_manager(self):
         template = (

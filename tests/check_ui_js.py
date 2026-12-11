@@ -118,52 +118,13 @@ if missing:
 urls = (ROOT / "core_project/urls.py").read_text(encoding="utf-8")
 views = (ROOT / "brain_app/views.py").read_text(encoding="utf-8")
 routes = set("/" + value for value in re.findall(r"""path\(["']([^"']+)["'],\s*views\.\w+""", urls))
-
-
-def api_path_matches_route_prefix(api_path, route):
-    """Match a literal JS URL prefix to a Django route with a dynamic next segment."""
-    api_segments = [segment for segment in api_path.strip("/").split("/") if segment]
-    route_segments = [segment for segment in route.strip("/").split("/") if segment]
-    if route_segments == api_segments:
-        return True
-    if route_segments[:len(api_segments)] != api_segments:
-        return False
-    next_segment = route_segments[len(api_segments)]
-    return bool(re.fullmatch(
-        r"<(?:str|int|slug|uuid|path):[A-Za-z_]\\w*>",
-        next_segment,
-    ))
-
-
-# Guard the route matcher itself: a dynamic parameter immediately after the
-# literal UI prefix is valid, but an unrelated static child route is not.
-if not api_path_matches_route_prefix(
-    "/api/chat/jobs/by-request/",
-    "/api/chat/jobs/by-request/<str:request_id>/",
-):
-    raise SystemExit("Dynamic Django route prefix was not recognized.")
-if not api_path_matches_route_prefix(
-    "/api/chat/jobs/",
-    "/api/chat/jobs/<str:job_id>/",
-):
-    raise SystemExit("Dynamic Django job-status route prefix was not recognized.")
-if api_path_matches_route_prefix(
-    "/api/chat/jobs/",
-    "/api/chat/jobs/by-request/<str:request_id>/",
-):
-    raise SystemExit("Dynamic route matcher accepted an unrelated static child path.")
-
-
 view_names = re.findall(r"""path\(["'][^"']+["'],\s*views\.(\w+)""", urls)
 undefined = [name for name in view_names if not re.search(r"\ndef " + re.escape(name) + r"\s*\(", views)]
 if undefined:
     raise SystemExit("URL views not defined: " + ", ".join(undefined))
 
 api_paths = set(re.findall(r"""(?:api|json)\(['"](/api/[^'"]+)['"]""", js))
-unmatched = sorted(
-    path for path in api_paths
-    if not any(api_path_matches_route_prefix(path.split("?", 1)[0], route) for route in routes)
-)
+unmatched = sorted(path.split("?", 1)[0] for path in api_paths if path.split("?", 1)[0] not in routes)
 if unmatched:
     raise SystemExit("UI API routes not registered: " + ", ".join(unmatched))
 
@@ -220,10 +181,7 @@ studio_script = '<script src="{% static \'brain_app/code_studio.js\' %}" defer><
 if monaco_script not in studio_html or studio_script not in studio_html or studio_html.index(monaco_script) > studio_html.index(studio_script):
     raise SystemExit("Monaco adapter must load before the Code Studio controller.")
 studio_api_paths = set(re.findall(r"""(?:api|post)\(['"](/api/[^'"]+)['"]""", studio_js))
-studio_unmatched = sorted(
-    path for path in studio_api_paths
-    if not any(api_path_matches_route_prefix(path.split("?", 1)[0], route) for route in routes)
-)
+studio_unmatched = sorted(path.split("?", 1)[0] for path in studio_api_paths if path.split("?", 1)[0] not in routes)
 if studio_unmatched:
     raise SystemExit("Code Studio API routes not registered: " + ", ".join(studio_unmatched))
 studio_contract = [

@@ -210,16 +210,11 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-toc-list li{display:flex;align-items:flex-start;gap:9px;min-width:0;padding:4px 6px;border-radius:7px}
 #page-chat .article-toc-list li:hover{background:color-mix(in srgb,var(--accent) 8%,transparent)}
 #page-chat .article-toc-list .toc-number{flex:none;min-width:21px;padding-top:1px;color:var(--muted);font-size:.76em;font-variant-numeric:tabular-nums;font-weight:800}
-#page-chat .article-toc-list .toc-level-1{padding-left:6px}
-#page-chat .article-toc-list .toc-level-2{padding-left:25px}
-#page-chat .article-toc-list .toc-level-3{padding-left:44px}
-#page-chat .article-toc-list .toc-number{min-width:34px;text-align:right}
-#page-chat .article-toc-list a{display:block;min-width:0;flex:1}
+#page-chat .article-toc-list .toc-sub{padding-left:20px}
+#page-chat .article-toc-list .toc-sub .toc-number{min-width:21px}
 #page-chat .article-toc a{color:var(--text);text-decoration:none;overflow-wrap:anywhere}
 #page-chat .article-toc a:hover{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 #page-chat .article-toc-list[hidden]{display:none}
-#page-chat .article-toc-nested{margin:3px 0 2px 12px;padding-left:10px;border-left:1px solid color-mix(in srgb,var(--accent) 28%,var(--line))}
-#page-chat .article-toc-nested>li{padding-top:3px;padding-bottom:3px}
 #page-chat .article-body::after{content:"";display:block;clear:both}
 @media(max-width:760px){#page-chat .article-toc{float:none;width:min(100%,480px);min-width:0;max-width:100%;margin:0 0 1.1em}#page-chat .article-body .article-section-title{font-size:1.45em}#page-chat .article-body h2{font-size:1.25em}#page-chat .article-body th,#page-chat .article-body td{padding:8px}}
 
@@ -916,7 +911,7 @@ body{position:relative}
    <div class="field">
     <label for="custom-provider-auto-key">API key / access token</label>
     <input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Tempel atau masukkan API key di sini">
-    <small class="muted">Deteksi otomatis, verifikasi & simpan ke manager. Key tidak ditampilkan kembali. Deteksi memakai pemeriksaan autentikasi dan katalog provider yang relevan. Tidak mengirim chat berbayar hanya untuk mengenali key.</small>
+    <small class="muted">Key tidak ditampilkan kembali. Deteksi memakai pemeriksaan autentikasi dan katalog provider yang relevan. Tidak mengirim chat berbayar hanya untuk mengenali key.</small>
    </div>
    <div class="actions" style="flex-wrap:wrap">
     <button class="btn primary" id="custom-provider-auto-connect" type="button">Deteksi</button>
@@ -999,7 +994,7 @@ body{position:relative}
  <section class="card" id="custom-ai-model-card" style="margin-top:14px" hidden>
   <div class="eyebrow">04 · ACTIVE MODEL PICKER</div><h2 class="section-title">Model Custom AI yang tersedia</h2>
   <p class="muted">Pilih model yang sudah diverifikasi dan sesuai tier akun. Model yang belum lolos verifikasi tetap terlihat dengan alasan mengapa belum dapat dipilih.</p>
-  <div class="field custom-ai-model-picker-field"><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model Custom AI dalam satu kolom"><div class="empty custom-ai-model-empty">Memuat model dari seluruh profil…</div></div><select class="select" id="custom-ai-model-select" hidden tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Model akan dikelompokkan menurut profil API. Pemilih model di toolbar chat tidak diubah.</small></div>
+  <div class="field custom-ai-model-picker-field"><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model Custom AI dalam satu kolom"><div class="empty custom-ai-model-empty">Memuat model dari seluruh profil…</div></div><select class="select" id="custom-ai-model-select" hidden aria-hidden="true" tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Model akan dikelompokkan menurut profil API. Pemilih model di toolbar chat tidak diubah.</small></div>
   <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
  </section>
  <section class="card" style="margin-top:14px"><h3 class="section-title">Cara kerja deteksi & keamanan</h3><ol class="muted"><li>Analisis format/prefix key secara lokal untuk menyusun kandidat provider tanpa menampilkan atau membocorkan secret.</li><li>Jika format key dipakai beberapa provider, lakukan probe verifikasi baca-saja hanya ke kandidat yang relevan; SIFO tidak mengirim key secara membabi buta ke semua endpoint.</li><li>Ambil katalog model aktual dari provider/profil, termasuk metadata harga, konteks, kemampuan, dan status ketersediaan bila API menyediakannya.</li><li>Simpan setiap API key sebagai profil terpisah, dengan identitas profil yang aman, status verifikasi, tier akun, dan katalog masing-masing.</li><li>Masukkan model profil yang lolos kebijakan tier ke pemilih AI utama secara otomatis, dikelompokkan berdasarkan provider dan profil API key.</li><li>Verifikasi ulang profil yang kedaluwarsa, tampilkan alasan kegagalan, dan izinkan pemeriksaan semua key dari panel profil.</li></ol><p class="muted">Tidak semua provider mengungkap status billing atau harga secara lengkap melalui API. Jika identitas key tidak dapat dipastikan dengan aman, SIFO harus menampilkan alasan yang jelas dan tidak menebak provider. API key tidak pernah ditampilkan kembali atau dimasukkan ke label grup model.</p></section>
@@ -1469,7 +1464,7 @@ function renderMarkdownArticle(container,raw){
  if(/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const ordered=/^\s*\d+[.)]/.test(lines[i]),list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const m=lines[i++].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/),li=document.createElement('li');appendInlineMarkdown(li,m[3]);list.append(li)}container.append(list);continue}
  const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\s|^~~~|^>\s?|^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}const p=document.createElement('p');appendInlineMarkdown(p,para.join(' '));container.append(p)
  }
- const tocLabel=uiLanguage()==='en'?'Table of Contents':'Daftar isi';if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label',tocLabel);const head=document.createElement('div');head.className='article-toc-head';const title=document.createElement('strong');title.textContent=tocLabel;const toggle=document.createElement('button');toggle.type='button';toggle.className='article-toc-toggle';toggle.textContent=uiLanguage()==='en'?'Hide':'Sembunyikan';toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label',uiLanguage()==='en'?'Collapse table of contents':'Ciutkan daftar isi');head.append(title,toggle);nav.append(head);const ol=document.createElement('ol');ol.className='article-toc-list';const counters=[],listStack=[ol];heads.forEach((x)=>{const requestedDepth=Math.max(1,Math.min(3,x.level-1));const depth=Math.min(requestedDepth,listStack.length+1);while(listStack.length<depth){const parentList=listStack[listStack.length-1],parentItem=parentList.lastElementChild;if(!parentItem)break;const nested=document.createElement('ol');nested.className='article-toc-list article-toc-nested';parentItem.append(nested);listStack.push(nested)}listStack.length=depth;counters.length=depth;counters[depth-1]=(counters[depth-1]||0)+1;const number=counters.slice(0,depth).join('.');const li=document.createElement('li'),a=document.createElement('a'),num=document.createElement('span');li.className='toc-level-'+depth;num.className='toc-number';num.textContent=number;a.href='#'+x.id;a.textContent=x.label;li.append(num,a);listStack[depth-1].append(li)});nav.append(ol);toggle.addEventListener('click',()=>{const expanded=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!expanded));ol.hidden=expanded;toggle.textContent=expanded?(uiLanguage()==='en'?'Show':'Tampilkan'):(uiLanguage()==='en'?'Hide':'Sembunyikan')});container.insertBefore(nav,container.firstChild)}
+ const tocLabel=uiLanguage()==='en'?'Table of Contents':'Daftar isi';if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label',tocLabel);const head=document.createElement('div');head.className='article-toc-head';const title=document.createElement('strong');title.textContent=tocLabel;const toggle=document.createElement('button');toggle.type='button';toggle.className='article-toc-toggle';toggle.textContent=uiLanguage()==='en'?'Hide':'Sembunyikan';toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label',uiLanguage()==='en'?'Collapse table of contents':'Ciutkan daftar isi');head.append(title,toggle);nav.append(head);const ol=document.createElement('ol');ol.className='article-toc-list';heads.forEach((x,index)=>{const li=document.createElement('li'),a=document.createElement('a'),num=document.createElement('span');if(x.level>1)li.className='toc-sub';num.className='toc-number';num.textContent=String(index+1).padStart(2,'0');a.href='#'+x.id;a.textContent=x.label;li.append(num,a);ol.append(li)});nav.append(ol);toggle.addEventListener('click',()=>{const expanded=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!expanded));ol.hidden=expanded;toggle.textContent=expanded?(uiLanguage()==='en'?'Show':'Tampilkan'):(uiLanguage()==='en'?'Hide':'Sembunyikan')});container.insertBefore(nav,container.firstChild)}
  if(first){first.classList.add('article-section-title');container.classList.add('has-article-title')}
 }
 function addMessage(text,role,fileName){
@@ -1590,64 +1585,14 @@ async function send(options={}){
  $('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();
  status(isEnglishUi?'Contacting Ollama Vulkan…':'Menghubungi Ollama Vulkan…');
  try{
-  let d;
-  try{
-   const r=await api('/api/chat/upload/',{method:'POST',body:data});d=await r.json();
-  }catch(initialError){
-   if(!/NetworkError|Failed to fetch|Load failed|fetch resource/i.test(String(initialError.message||initialError)))throw initialError;
-   status(isEnglishUi?'Checking whether the server accepted the article job…':'Memeriksa apakah server sudah menerima pekerjaan artikel…');
-   let recovered=null;
-   for(let attempt=0;attempt<20&&!recovered;attempt++){
-    await new Promise(resolve=>setTimeout(resolve,Math.min(5000,800+attempt*250)));
-    try{
-     const lookup=await api('/api/chat/jobs/by-request/'+encodeURIComponent(requestId)+'/');
-     recovered=await lookup.json();
-    }catch(lookupError){
-     if(/HTTP 404|belum ditemukan/i.test(String(lookupError.message||lookupError)))continue;
-     if(/NetworkError|Failed to fetch|Load failed|fetch resource/i.test(String(lookupError.message||lookupError)))continue;
-     throw lookupError;
-    }
-   }
-   if(!recovered)throw Error(isEnglishUi?'Connection was lost before the server confirmed the article job. Please check chat history before resending.':'Koneksi terputus sebelum server mengonfirmasi pekerjaan artikel. Periksa riwayat chat sebelum mengirim ulang.');
-   d=recovered;
-  }
-  if(d.async_job){
-   if(d.conversation_id)conversationId=d.conversation_id;
-   status(isEnglishUi?'Researching and writing the full article in the background…':'Meneliti dan menulis artikel lengkap di latar belakang…');
-   let delay=1200;
-   while(true){
-    await new Promise(resolve=>setTimeout(resolve,delay));
-    try{
-     const poll=await api('/api/chat/jobs/'+encodeURIComponent(d.job_id)+'/');d=await poll.json();
-     if(d.status==='completed')break;
-     if(d.status==='failed'||d.status==='cancelled')throw Error(d.error||'Generasi artikel gagal.');
-     pending.content.textContent=isEnglishUi
-      ?'SIFO is researching sources and writing the article in the background. This can take several minutes; you can keep this page open.'
-      :'SIFO sedang meneliti sumber dan menulis artikel di latar belakang. Proses dapat berlangsung beberapa menit; halaman ini boleh tetap terbuka.';
-     status(isEnglishUi?'Long-form article generation · running':'Penulisan artikel panjang · berjalan');
-     delay=Math.min(7000,Math.round(delay*1.35));
-    }catch(pollError){
-     if(/NetworkError|Failed to fetch|Load failed|fetch resource/i.test(String(pollError.message||pollError))){
-      status(isEnglishUi?'Connection interrupted; reconnecting to the saved article job…':'Koneksi terputus; menyambungkan kembali ke pekerjaan artikel tersimpan…');
-      delay=Math.min(10000,Math.round(delay*1.5));continue;
-     }
-     throw pollError;
-    }
-   }
-  }
-  renderCompressionStatus(d.compression,d);
+  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();renderCompressionStatus(d.compression,d);
   const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
   tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));
   const speechText=extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;
   renderKaraokeLine($('karaoke-display'),isEnglishUi?'Use the Play button in the Karaoke TTS panel.':'Gunakan tombol Putar di panel Karaoke TTS.');
   $('subtitle-live-state').textContent=isEnglishUi?'Ready to play':'Siap diputar';$('audio-play').disabled=!speechText;
-  await refreshChatHistory();
-  const articleDone=Number(d.word_count)>0
-   ?(isEnglishUi?' · '+Number(d.word_count).toLocaleString('en-US')+' words · '+Number(d.section_count||0).toLocaleString('en-US')+' packed sections'
-    :' · '+Number(d.word_count).toLocaleString('id-ID')+' kata · '+Number(d.section_count||0).toLocaleString('id-ID')+' bagian terkompresi')
-   :'';
-  status((isEnglishUi?'Done · Ollama Vulkan':'Selesai · Ollama Vulkan')+articleDone);
+  await refreshChatHistory();status(isEnglishUi?'Done · Ollama Vulkan':'Selesai · Ollama Vulkan');
  }catch(e){
   pending.content.textContent=(isEnglishUi?'Error: ':'Gagal: ')+e.message;
   pending.row.dataset.failed='1';

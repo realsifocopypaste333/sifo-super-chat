@@ -26,7 +26,7 @@ if (!fs.existsSync(python)) {
 
 const backend = spawn(python, [
   "--workers", "1", "--worker-class", "gthread", "--threads", "8",
-  "--timeout", "1800", "--bind", `${backendBindHost}:${backendPort}`,
+  "--timeout", "630", "--bind", `${backendBindHost}:${backendPort}`,
   "--access-logfile", "-", "--error-logfile", "-", "core_project.wsgi:application"
 ], { cwd: root, env: process.env, stdio: ["ignore", "inherit", "inherit"] });
 
@@ -53,8 +53,8 @@ const proxy = createProxyMiddleware({
   changeOrigin: false,
   xfwd: true,
   ws: true,
-  proxyTimeout: 1860000,
-  timeout: 1860000,
+  proxyTimeout: 650000,
+  timeout: 650000,
   on: {
     proxyReq(proxyReq, req) {
       proxyReq.setHeader("x-sifo-client-address", req.socket.remoteAddress || "");

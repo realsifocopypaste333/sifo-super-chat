@@ -41,22 +41,6 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
                     last_stats_json TEXT NOT NULL DEFAULT '{}',
                     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
                 );
-                CREATE TABLE chat_generation_jobs (
-                    id TEXT PRIMARY KEY,
-                    owner_id INTEGER NOT NULL,
-                    conversation_id TEXT NOT NULL,
-                    assistant_message_id INTEGER NOT NULL,
-                    request_id TEXT NOT NULL UNIQUE,
-                    status TEXT NOT NULL DEFAULT 'queued',
-                    payload BLOB NOT NULL,
-                    error TEXT NOT NULL DEFAULT '',
-                    word_count INTEGER NOT NULL DEFAULT 0,
-                    section_count INTEGER NOT NULL DEFAULT 0,
-                    article_sha256 TEXT NOT NULL DEFAULT '',
-                    stats_json TEXT NOT NULL DEFAULT '{}',
-                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
-                );
                 """
             )
 
@@ -67,6 +51,7 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
         request = self.factory.post(
             path,
             data or {},
+            content_type="application/x-www-form-urlencoded",
             HTTP_HOST="127.0.0.1:7779",
             REMOTE_ADDR="127.0.0.1",
         )
@@ -82,17 +67,23 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
                 "request_id": "local-anonymous-chat-1",
             },
         )
+        model_result = {
+            "jawaban": "Ayumi Hamasaki adalah penyanyi J-pop asal Jepang.",
+            "otak": "custom_openai:test-model",
+            "compression": {},
+            "gpu": None,
+            "_compression_state": None,
+        }
         with patch("brain_app.views.get_db", side_effect=self._connect), \
-             patch("brain_app.views._schedule_article_job") as schedule_job:
+             patch("brain_app.views.proses_chat_ai", return_value=model_result), \
+             patch("brain_app.views._require_full_vulkan_gpu", return_value=None), \
+             patch("brain_app.views.ollama_request_scope") as request_scope:
             response = views.api_chat_upload(request)
 
-        self.assertEqual(response.status_code, 202, response.content.decode("utf-8"))
+        request_scope.assert_called_once_with(0, "local-anonymous-chat-1")
+        self.assertEqual(response.status_code, 200, response.content.decode("utf-8"))
         payload = json.loads(response.content)
-        self.assertTrue(payload["async_job"])
         self.assertIn("conversation_id", payload)
-        schedule_job.assert_called_once()
-        self.assertEqual(schedule_job.call_args.args[0], payload["job_id"])
-        self.assertEqual(schedule_job.call_args.args[1]["owner_id"], 0)
 
         with self._connect() as db:
             session = db.execute(
@@ -110,7 +101,7 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
             [row[0] for row in messages],
             ["user", "assistant"],
         )
-        self.assertIn("diteliti dan ditulis", messages[-1][1])
+        self.assertEqual(messages[-1][1], model_result["jawaban"])
 
         history_request = self.factory.get(
             "/api/chat/history/",

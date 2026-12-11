@@ -181,38 +181,6 @@ def get_db():
             updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
             FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
         );
-        CREATE TABLE IF NOT EXISTS chat_generation_jobs (
-            id TEXT PRIMARY KEY,
-            owner_id INTEGER NOT NULL,
-            conversation_id TEXT NOT NULL,
-            assistant_message_id INTEGER NOT NULL,
-            request_id TEXT NOT NULL UNIQUE,
-            status TEXT NOT NULL DEFAULT 'queued'
-                CHECK(status IN ('queued','running','completed','failed','cancelled')),
-            payload BLOB NOT NULL,
-            error TEXT NOT NULL DEFAULT '',
-            word_count INTEGER NOT NULL DEFAULT 0,
-            section_count INTEGER NOT NULL DEFAULT 0,
-            article_sha256 TEXT NOT NULL DEFAULT '',
-            stats_json TEXT NOT NULL DEFAULT '{}',
-            created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE,
-            FOREIGN KEY(assistant_message_id) REFERENCES chat_messages(id) ON DELETE CASCADE
-        );
-        CREATE INDEX IF NOT EXISTS idx_chat_generation_jobs_owner
-            ON chat_generation_jobs(owner_id, created_at DESC);
-        CREATE TABLE IF NOT EXISTS article_pack_chunks (
-            job_id TEXT NOT NULL,
-            sequence INTEGER NOT NULL,
-            heading TEXT NOT NULL DEFAULT 'Artikel',
-            codec TEXT NOT NULL,
-            raw_size INTEGER NOT NULL,
-            compressed BLOB NOT NULL,
-            sha256 TEXT NOT NULL,
-            PRIMARY KEY(job_id, sequence),
-            FOREIGN KEY(job_id) REFERENCES chat_generation_jobs(id) ON DELETE CASCADE
-        );
         CREATE INDEX IF NOT EXISTS idx_chat_sessions_owner_updated
             ON chat_sessions(owner_id, updated_at DESC);
         CREATE INDEX IF NOT EXISTS idx_chat_messages_conversation
@@ -1502,7 +1470,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     konteks_terkumpul = ""
     skills_used = list(automatic_skill_ids)
     if biography_evidence:
-        jejak_proses.append("🔎 Riset biografi otomatis: hingga 15 sumber diperiksa")
+        jejak_proses.append("🔎 Riset biografi otomatis: sumber web diperiksa")
     if automatic_skill_ids:
         jejak_proses.append("🧩 Alur skill otomatis: " + ", ".join(automatic_skill_ids))
 

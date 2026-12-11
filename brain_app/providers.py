@@ -1111,7 +1111,7 @@ def _raise_openrouter_http_error(response, endpoint, api_key=""):
     if status == 401:
         raise ValueError(
             f"OpenRouter {endpoint} menolak autentikasi (HTTP 401). "
-            "API key tidak valid, sudah dicabut/kedaluwarsa, atau bukan inference key."
+            "Key tidak valid, sudah dicabut/kedaluwarsa, atau bukan inference key."
             + detail
         )
     if status == 402:
@@ -1123,7 +1123,7 @@ def _raise_openrouter_http_error(response, endpoint, api_key=""):
     if status == 403:
         raise RuntimeError(
             f"OpenRouter {endpoint} menolak akses (HTTP 403). Ini dapat berarti budget/guardrail key atau workspace habis, "
-            "key dibatasi, atau izin endpoint tidak mencukupi. Periksa limit dan kebijakan akses akun."
+            "key dibatasi, atau izin endpoint tidak mencukupi; bukan otomatis berarti token salah."
             + detail
         )
     if status == 429:
@@ -1469,9 +1469,10 @@ def detect_custom_provider(api_key, provider_hint=""):
                 provider = "requesty"
             else:
                 raise ValueError(
-                    "Key sk- belum terverifikasi. Status pemeriksaan read-only: "
+                    "Key berformat sk- belum terverifikasi. Status pemeriksaan read-only: "
                     + ", ".join(f"{name}={status}" for name, status in statuses.items())
-                    + ". Pilih provider asal key secara manual (Requesty, OpenAI, DeepSeek, atau SiliconFlow)."
+                    + ". Pilih provider asal secara manual bila key berasal dari Requesty, "
+                    "OpenAI, DeepSeek, atau SiliconFlow."
                 )
         else:
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
@@ -3092,7 +3093,7 @@ def generate_llm(prompt, json_mode=False):
             payload["response_format"] = {"type": "json_object"}
         res = requests.post(
             f"{base_url.rstrip('/')}/chat/completions", json=payload,
-            headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=600,
+            headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
         )
         res.raise_for_status()
         return res.json()["choices"][0]["message"]["content"] or ""
@@ -3102,7 +3103,7 @@ def generate_llm(prompt, json_mode=False):
         res = requests.post(
             "https://api.anthropic.com/v1/messages",
             json={"model": model, "max_tokens": 2048, "messages": [{"role": "user", "content": prompt}]},
-            headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=600,
+            headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=180,
         )
         res.raise_for_status()
         return "".join(b["text"] for b in res.json().get("content", []) if b.get("type") == "text")
@@ -3126,7 +3127,7 @@ def generate_llm(prompt, json_mode=False):
 # ==========================================
 # ADAPTER PER PROVIDER (CHAT + TOOL CALLING)
 # ==========================================
-def _ollama_post_json(path, payload, timeout=1800):
+def _ollama_post_json(path, payload, timeout=600):
     """POST one Ollama JSON request and make it interruptible by the Stop endpoint."""
     check_ollama_cancelled()
     try:
@@ -3173,8 +3174,7 @@ def _ollama_tool_template_error(exc):
     return any(marker in detail for marker in (
         "template", "tool", "function", "num_gpu", "num_ctx",
         "unsupported option", "unknown option", "invalid option",
-        "does not support", "not supported", "looks like object",
-        "closing", "can't find", "cannot find",
+        "does not support", "not supported",
     ))
 
 
@@ -3310,7 +3310,7 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
         payload["max_tokens"] = max(1, int(max_tokens))
     res = requests.post(
         f"{base_url.rstrip('/')}/chat/completions", json=payload,
-        headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=600,
+        headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
     )
     res.raise_for_status()
     msg = res.json()["choices"][0]["message"]
@@ -3404,7 +3404,7 @@ def _chat_anthropic(model, messages, tools, max_tokens=None, api_key=None, base_
         } for t in tools]
     res = requests.post(
         f"{endpoint}/messages", json=payload,
-        headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=600,
+        headers={"x-api-key": key, "anthropic-version": "2023-06-01"}, timeout=180,
     )
     res.raise_for_status()
     content, tool_calls = "", []
