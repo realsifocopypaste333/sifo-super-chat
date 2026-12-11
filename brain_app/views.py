@@ -1545,7 +1545,7 @@ def api_chat_upload(request):
 
     # Public biographies are long-running, so enqueue them and return immediately.
     # Ordinary chat and retries retain the existing synchronous path unchanged.
-    if not is_retry and not berkas and _public_biography_subject(pesan):
+    if not berkas and _public_biography_subject(pesan):
         job_id = uuid.uuid4().hex
         stored_user_message = original_message
         db = get_db()
@@ -1555,16 +1555,23 @@ def api_chat_upload(request):
                     "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
                     (conversation_id, owner_id, "Percakapan baru"),
                 )
-            db.execute(
-                """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
-                   VALUES(?, 'user', ?, NULL)""",
-                (conversation_id, stored_user_message),
-            )
-            assistant_cursor = db.execute(
-                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
-                (conversation_id, "Artikel sedang diteliti dan ditulis oleh SIFO…"),
-            )
-            assistant_message_id = assistant_cursor.lastrowid
+            if is_retry:
+                assistant_message_id = retry_assistant_id
+                db.execute(
+                    "UPDATE chat_messages SET content=? WHERE id=? AND conversation_id=? AND role='assistant'",
+                    ("Artikel sedang diteliti dan ditulis ulang oleh SIFO…", assistant_message_id, conversation_id),
+                )
+            else:
+                db.execute(
+                    """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
+                       VALUES(?, 'user', ?, NULL)""",
+                    (conversation_id, stored_user_message),
+                )
+                assistant_cursor = db.execute(
+                    "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
+                    (conversation_id, "Artikel sedang diteliti dan ditulis oleh SIFO…"),
+                )
+                assistant_message_id = assistant_cursor.lastrowid
             title_row = db.execute(
                 "SELECT title FROM chat_sessions WHERE id=? AND owner_id=?",
                 (conversation_id, owner_id),
