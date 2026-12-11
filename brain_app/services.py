@@ -1169,14 +1169,18 @@ def _research_public_biography(query, max_pages=15):
     if cached_evidence is not None:
         return cached_evidence
     search_queries = (
-        f'"{subject}" official biography profile early life career',
-        f'"{subject}" major works projects publications contributions',
-        f'"{subject}" awards achievements recognition career interview',
-        f'"{subject}" ideas influence legacy historical significance',
+        f'"{subject}" official biography profile early life education',
+        f'"{subject}" complete career chronology timeline positions',
+        f'"{subject}" major works projects publications discoveries',
+        f'"{subject}" interviews speeches letters primary sources archive',
+        f'"{subject}" awards honors recognition institutions',
+        f'"{subject}" influence legacy historical impact criticism',
+        f'"{subject}" bibliography filmography discography patents publications',
+        f'"{subject}" official website archive museum university biography',
     )
     blocks = []
-    # Run independent searches concurrently while retaining query/result order.
-    with ThreadPoolExecutor(max_workers=4) as executor:
+    # Search independent biographical angles concurrently, retaining query order.
+    with ThreadPoolExecutor(max_workers=8) as executor:
         search_results = executor.map(tool_web_search, search_queries)
         for search_text in search_results:
             if not search_text or search_text.startswith(("Gagal mencari", "Tidak ada hasil")):
@@ -1385,7 +1389,7 @@ def _generate_full_biography_in_parts(query, evidence, response_language="id"):
     article = "\n\n".join(parts).strip()
     words = re.findall(r"\b[\w’'-]+\b", article, flags=re.UNICODE)
     headings = re.findall(r"(?m)^#{2,3}\s+.+$", article)
-    if len(words) < 3500 or len(headings) < 12:
+    if len(words) < 5000 or len(headings) < 15:
         return ""
     return article
 
