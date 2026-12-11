@@ -9,7 +9,7 @@ from unittest.mock import patch
 
 from django.test import SimpleTestCase
 
-from brain_app import providers, debat, media
+from brain_app import providers, debat, media, services
 
 
 class ProviderConfigurationTests(SimpleTestCase):
@@ -90,6 +90,71 @@ class ProviderConfigurationTests(SimpleTestCase):
         self.assertEqual(result["content"], "fallback answer")
         self.assertEqual(post.call_args_list[0].kwargs["json"]["model"], "lfm3-nothink")
         self.assertEqual(post.call_args_list[1].kwargs["json"]["model"], "lfm3-agent")
+
+    def test_litellm_falls_back_when_http_200_has_empty_choices(self):
+        malformed = Mock()
+        malformed.raise_for_status.return_value = None
+        malformed.json.return_value = {"choices": []}
+        success = Mock()
+        success.raise_for_status.return_value = None
+        success.json.return_value = {
+            "choices": [{"message": {"content": "recovered answer"}}]
+        }
+        catalogue = Mock()
+        catalogue.raise_for_status.return_value = None
+        catalogue.json.return_value = {"data": [{"id": "lfm3-agent"}]}
+        with patch.dict(providers.PROVIDERS["litellm"], {"base_url": "http://127.0.0.1:4000/v1"}), \
+             patch.object(providers, "_api_key", return_value="test-key"), \
+             patch("brain_app.providers.requests.get", return_value=catalogue), \
+             patch("brain_app.providers.requests.post", side_effect=[malformed, success]) as post:
+            result = providers._chat_openai(
+                "litellm", "lfm3-nothink",
+                [{"role": "user", "content": "hello"}], [],
+            )
+        self.assertEqual(result["content"], "recovered answer")
+        self.assertEqual(post.call_args_list[1].kwargs["json"]["model"], "lfm3-agent")
+
+    def test_litellm_does_not_retry_non_model_bad_request(self):
+        invalid = providers.requests.Response()
+        invalid.status_code = 400
+        invalid._content = b'{"error":{"message":"invalid messages payload"}}'
+        with patch.dict(providers.PROVIDERS["litellm"], {"base_url": "http://127.0.0.1:4000/v1"}), \
+             patch.object(providers, "_api_key", return_value="test-key"), \
+             patch("brain_app.providers.requests.get") as get, \
+             patch("brain_app.providers.requests.post", side_effect=providers.requests.HTTPError("bad request", response=invalid)):
+            with self.assertRaises(providers.requests.HTTPError):
+                providers._chat_openai(
+                    "litellm", "lfm3-nothink",
+                    [{"role": "user", "content": "hello"}], [],
+                )
+        get.assert_not_called()
+
+    def test_ollama_single_liquid_model_alias_mapping_is_unchanged(self):
+        self.assertEqual(
+            providers.ollama_model_target("litellm", "lfm3-agent"),
+            "lfm3:latest",
+        )
+        self.assertEqual(
+            providers.ollama_model_target("litellm", "lfm3-nothink"),
+            "lfm3-nothink:latest",
+        )
+
+    def test_litellm_offline_recovery_uses_installed_liquidai_ollama_model(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"models": [{"name": "lfm3:latest"}]}
+        with patch("brain_app.services.requests.get", return_value=response), \
+             patch.object(services, "force_ollama_vulkan", return_value=False), \
+             patch.object(services, "chat_llm", return_value={
+                 "content": "local answer", "tool_calls": [],
+             }) as chat:
+            result = services._try_offline_local_chat(
+                [{"role": "user", "content": "hello"}],
+                "litellm",
+                "lfm3-nothink",
+            )
+        self.assertEqual(result["answer"], "local answer")
+        self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3:latest"))
 
     def test_litellm_does_not_hide_authentication_or_quota_failures(self):
         denied = providers.requests.Response()
