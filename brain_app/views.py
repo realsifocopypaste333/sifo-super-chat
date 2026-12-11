@@ -149,7 +149,7 @@ def _chat_owner_id(request):
 
 # Long-form biography requests run as durable background jobs. The browser only
 # polls a short status endpoint; a dropped HTTP connection does not stop inference.
-_ARTICLE_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="sifo-article")
+_ARTICLE_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="sifo-article")
 _ARTICLE_ACTIVE_JOBS = set()
 _ARTICLE_ACTIVE_LOCK = threading.Lock()
 
