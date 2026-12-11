@@ -127,6 +127,19 @@ CREATE TABLE IF NOT EXISTS notes (
     updated_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_notes_project ON notes(project, updated_at);
+CREATE TABLE IF NOT EXISTS article_packs (
+    pack_id TEXT PRIMARY KEY, project TEXT NOT NULL, title TEXT NOT NULL,
+    source_path TEXT NOT NULL, content_sha256 TEXT NOT NULL, raw_size INTEGER NOT NULL,
+    compressed_size INTEGER NOT NULL, chunk_count INTEGER NOT NULL, codec TEXT NOT NULL,
+    created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_article_packs_project ON article_packs(project, updated_at);
+CREATE TABLE IF NOT EXISTS article_pack_chunks (
+    pack_id TEXT NOT NULL REFERENCES article_packs(pack_id) ON DELETE CASCADE,
+    sequence INTEGER NOT NULL, heading TEXT NOT NULL, codec TEXT NOT NULL,
+    raw_size INTEGER NOT NULL, compressed BLOB NOT NULL, sha256 TEXT NOT NULL,
+    PRIMARY KEY(pack_id, sequence)
+);
 CREATE TABLE IF NOT EXISTS outbox (
     event_id TEXT PRIMARY KEY,
     event_type TEXT NOT NULL,
@@ -295,6 +308,125 @@ def add_coding_note(project: str, title: str, body: str) -> dict:
     sync_outboxes()
     return {"note_id": note_id, "git_path": str(note_path),
             "sha256": digest, "created_at": stamp}
+
+
+def store_article_pack(pack_id: str, packed: dict, project: str = "sifo-super-chat",
+                       title: str = "Artikel chat") -> dict:
+    """Persist ArticlePack in the existing coding SQLite store and Git vault."""
+    initialize()
+    pack_id = str(pack_id or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{1,80}", pack_id):
+        raise OrchestrationError("ID ArticlePack tidak valid.")
+    chunks = list(packed.get("chunks") or [])
+    if len(chunks) != int(packed.get("chunk_count", -1)):
+        raise OrchestrationError("Jumlah chunk ArticlePack tidak konsisten.")
+    if not packed.get("sha256") or not packed.get("codec"):
+        raise OrchestrationError("Metadata integritas ArticlePack tidak lengkap.")
+    safe_project = re.sub(r"[^A-Za-z0-9._-]+", "-", str(project or "sifo-super-chat")).strip("-.") or "project"
+    pack_dir = CODING_GIT / "article-packs" / safe_project / pack_id
+    pack_dir.mkdir(parents=True, exist_ok=True)
+    from .orchestrator import atomic_write, atomic_write_bytes, commit_repo, ensure_repo
+    ensure_repo(CODING_GIT)
+    stamp = _now()
+    manifest_chunks = []
+    for item in chunks:
+        sequence = int(item["sequence"])
+        filename = f"{sequence:06d}.xz"
+        atomic_write_bytes(pack_dir / filename, bytes(item["compressed"]))
+        manifest_chunks.append({
+            "sequence": sequence, "heading": str(item.get("heading") or "Artikel"),
+            "codec": str(item["codec"]), "raw_size": int(item["raw_size"]),
+            "sha256": str(item["sha256"]), "file": filename,
+        })
+    manifest = {
+        "pack_id": pack_id, "project": project, "title": title,
+        "codec": packed["codec"], "raw_size": int(packed["raw_size"]),
+        "compressed_size": int(packed["compressed_size"]),
+        "chunk_count": len(chunks), "sha256": packed["sha256"],
+        "chunks": manifest_chunks, "created_at": stamp,
+    }
+    atomic_write(pack_dir / "manifest.json",
+                 json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\\n")
+    relative_manifest = str((pack_dir / "manifest.json").relative_to(CODING_GIT))
+    with _database(CODING_DB) as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            db.execute(
+                """INSERT INTO article_packs(
+                       pack_id,project,title,source_path,content_sha256,raw_size,
+                       compressed_size,chunk_count,codec,created_at,updated_at
+                   ) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                   ON CONFLICT(pack_id) DO UPDATE SET
+                       project=excluded.project,title=excluded.title,
+                       source_path=excluded.source_path,content_sha256=excluded.content_sha256,
+                       raw_size=excluded.raw_size,compressed_size=excluded.compressed_size,
+                       chunk_count=excluded.chunk_count,codec=excluded.codec,
+                       updated_at=excluded.updated_at""",
+                (pack_id, str(project), str(title), relative_manifest,
+                 str(packed["sha256"]), int(packed["raw_size"]),
+                 int(packed["compressed_size"]), len(chunks), str(packed["codec"]), stamp, stamp),
+            )
+            db.execute("DELETE FROM article_pack_chunks WHERE pack_id=?", (pack_id,))
+            for item in chunks:
+                db.execute(
+                    """INSERT INTO article_pack_chunks(
+                           pack_id,sequence,heading,codec,raw_size,compressed,sha256
+                       ) VALUES(?,?,?,?,?,?,?)""",
+                    (pack_id, int(item["sequence"]), str(item.get("heading") or "Artikel"),
+                     str(item["codec"]), int(item["raw_size"]),
+                     sqlite3.Binary(item["compressed"]), str(item["sha256"])),
+                )
+            _queue_event(db, "article_pack.stored", pack_id, {
+                "project": str(project), "title": str(title),
+                "content_sha256": str(packed["sha256"]),
+                "raw_size": int(packed["raw_size"]),
+                "compressed_size": int(packed["compressed_size"]),
+                "chunk_count": len(chunks), "source_path": relative_manifest,
+            })
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+    committed = commit_repo(CODING_GIT, f"Store ArticlePack: {title}")
+    sync_outboxes()
+    return {"pack_id": pack_id, "sha256": packed["sha256"],
+            "chunk_count": len(chunks), "git_path": str(pack_dir),
+            "git_commit_created": committed, "stored_at": stamp}
+
+
+def load_article_pack(pack_id: str) -> dict:
+    """Load ordered ArticlePack chunks from the orchestration coding store."""
+    initialize()
+    with _database(CODING_DB) as db:
+        row = db.execute(
+            "SELECT content_sha256,raw_size,compressed_size,chunk_count,codec "
+            "FROM article_packs WHERE pack_id=?", (str(pack_id),)
+        ).fetchone()
+        if not row:
+            raise OrchestrationError("ArticlePack tidak ditemukan di coding vault.")
+        chunks = db.execute(
+            "SELECT sequence,heading,codec,raw_size,compressed,sha256 "
+            "FROM article_pack_chunks WHERE pack_id=? ORDER BY sequence",
+            (str(pack_id),),
+        ).fetchall()
+    return {
+        "sha256": row["content_sha256"], "raw_size": row["raw_size"],
+        "compressed_size": row["compressed_size"], "chunk_count": row["chunk_count"],
+        "codec": row["codec"],
+        "chunks": [{
+            "sequence": item["sequence"], "heading": item["heading"],
+            "codec": item["codec"], "raw_size": item["raw_size"],
+            "compressed": bytes(item["compressed"]), "sha256": item["sha256"],
+        } for item in chunks],
+    }
+
+
+def verify_article_pack(pack_id: str) -> dict:
+    from .article_pack import unpack_article
+    packed = load_article_pack(pack_id)
+    article = unpack_article(packed["chunks"], packed["sha256"])
+    return {"pack_id": pack_id, "valid": True, "sha256": packed["sha256"],
+            "raw_size": len(article.encode("utf-8")), "chunk_count": packed["chunk_count"]}
 
 
 
