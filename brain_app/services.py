@@ -1340,7 +1340,7 @@ def _biography_answer_needs_expansion(answer):
     headings = re.findall(r"(?m)^#{2,3}\s+.+$", text)
     # A substantial lead plus four meaningful sections is a complete article;
     # do not reject it merely because it has fewer than five subheadings.
-    return len(words) < 200 or len(headings) < 4
+    return len(words) < 500 or len(headings) < 4
 
 
 def _select_biography_repair(original, repaired):
@@ -1742,8 +1742,8 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     "encyclopedia article using ONLY the research evidence already "
                     "provided in this conversation. Preserve all supported detail; "
                     "do not summarize away chronology, examples, works, or context. "
-                    "Include a substantial lead and at least 15 relevant, clearly "
-                    "explained sections, with nested subsections where useful "
+                    "Include a substantial lead and 6–9 relevant, clearly explained "
+                    "sections, with nested subsections where useful "
                     "(target roughly 700–1,500 words when sources support that depth). Cover the "
                     "subject's background, career chronology, major works, style/"
                     "influence, and documented recognition as relevant. Add inline "
