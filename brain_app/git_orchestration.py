@@ -466,7 +466,7 @@ def load_article_pack(pack_id: str) -> dict:
             "FROM article_pack_chunks WHERE pack_id=? ORDER BY sequence",
             (str(pack_id),),
         ).fetchall()
-    return {
+    packed = {
         "sha256": row["content_sha256"], "raw_size": row["raw_size"],
         "compressed_size": row["compressed_size"], "chunk_count": row["chunk_count"],
         "codec": row["codec"],
@@ -476,14 +476,24 @@ def load_article_pack(pack_id: str) -> dict:
             "compressed": bytes(item["compressed"]), "sha256": item["sha256"],
         } for item in chunks],
     }
+    if len(packed["chunks"]) != int(packed["chunk_count"]):
+        raise OrchestrationError("Jumlah chunk tersimpan tidak cocok dengan metadata.")
+    if sum(len(item["compressed"]) for item in packed["chunks"]) != int(packed["compressed_size"]):
+        raise OrchestrationError("Ukuran kompresi tersimpan tidak cocok dengan metadata.")
+    if sum(int(item["raw_size"]) for item in packed["chunks"]) != int(packed["raw_size"]):
+        raise OrchestrationError("Ukuran asli tersimpan tidak cocok dengan metadata.")
+    return packed
 
 
 def verify_article_pack(pack_id: str) -> dict:
     from .article_pack import unpack_article
     packed = load_article_pack(pack_id)
     article = unpack_article(packed["chunks"], packed["sha256"])
+    actual_size = len(article.encode("utf-8"))
+    if actual_size != int(packed["raw_size"]):
+        raise OrchestrationError("Ukuran hasil rekonstruksi tidak cocok dengan metadata.")
     return {"pack_id": pack_id, "valid": True, "sha256": packed["sha256"],
-            "raw_size": len(article.encode("utf-8")), "chunk_count": packed["chunk_count"]}
+            "raw_size": actual_size, "chunk_count": packed["chunk_count"]}
 
 
 
