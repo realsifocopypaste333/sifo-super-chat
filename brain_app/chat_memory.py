@@ -71,6 +71,10 @@ def ensure_schema(db: sqlite3.Connection, dimensions: int) -> None:
             INSERT INTO chat_answer_fts(rowid, question, answer)
             VALUES(new.id, new.question, new.answer);
         END;
+        CREATE TRIGGER IF NOT EXISTS prevent_chat_answer_memory_delete
+        BEFORE DELETE ON chat_answer_memory BEGIN
+            SELECT RAISE(ABORT, 'Saved chat memory is retained; it cannot be deleted.');
+        END;
         CREATE TRIGGER IF NOT EXISTS chat_answer_memory_ad
         AFTER DELETE ON chat_answer_memory BEGIN
             INSERT INTO chat_answer_fts(chat_answer_fts, rowid, question, answer)

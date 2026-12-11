@@ -162,6 +162,24 @@ class SavedChatMemoryTests(unittest.TestCase):
             1,
         )
 
+    def test_saved_chat_memory_index_cannot_be_physically_deleted(self):
+        self._ensure()
+        self.db.execute(
+            "INSERT INTO chat_sessions(id,owner_id,title) VALUES('protected-memory',23,'Protected')"
+        )
+        self.db.execute(
+            "INSERT INTO chat_messages(conversation_id,role,content) VALUES('protected-memory','user','Apa itu backup SQLite?')"
+        )
+        self.db.execute(
+            "INSERT INTO chat_messages(conversation_id,role,content) VALUES('protected-memory','assistant','Backup SQLite memakai online backup API.')"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM chat_answer_memory")
+        self.assertEqual(
+            len(chat_memory.search_text(self.db, "backup SQLite", 23)),
+            1,
+        )
+
     def test_archived_conversation_remains_searchable_and_keeps_transcript(self):
         self._ensure()
         self.db.execute(

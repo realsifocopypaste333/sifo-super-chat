@@ -49,7 +49,7 @@ class ChatHistoryDeletionTests(SimpleTestCase):
 
     def request(self, user_id):
         request = RequestFactory().delete("/api/chat/history/owned-chat/delete/")
-        request.user = SimpleNamespace(id=user_id, is_authenticated=True)
+        request.user = SimpleNamespace(pk=user_id, is_authenticated=True)
         return request
 
     def test_archiving_chat_hides_it_but_preserves_transcript_and_knowledge(self):
@@ -72,13 +72,13 @@ class ChatHistoryDeletionTests(SimpleTestCase):
             self.assertEqual(db.execute("SELECT cabang FROM mind_map WHERE id=1").fetchone()[0], "Konsep B")
 
         history_request = RequestFactory().get("/api/chat/history/")
-        history_request.user = SimpleNamespace(id=7, is_authenticated=True)
+        history_request.user = SimpleNamespace(pk=7, is_authenticated=True)
         with patch("brain_app.views.get_db", side_effect=self.connect):
             history = views.api_chat_history(history_request)
         self.assertEqual(__import__("json").loads(history.content)["conversations"], [])
 
         archived_request = RequestFactory().get("/api/chat/history/archived/")
-        archived_request.user = SimpleNamespace(id=7, is_authenticated=True)
+        archived_request.user = SimpleNamespace(pk=7, is_authenticated=True)
         with patch("brain_app.views.get_db", side_effect=self.connect):
             archived = views.api_chat_archived_history(archived_request)
         self.assertEqual(len(__import__("json").loads(archived.content)["conversations"]), 1)
@@ -87,7 +87,7 @@ class ChatHistoryDeletionTests(SimpleTestCase):
         with patch("brain_app.views.get_db", side_effect=self.connect):
             views.api_chat_conversation_delete(self.request(7), "owned-chat")
             request = RequestFactory().post("/api/chat/history/owned-chat/restore/")
-            request.user = SimpleNamespace(id=7, is_authenticated=True)
+            request.user = SimpleNamespace(pk=7, is_authenticated=True)
             response = views.api_chat_conversation_restore(request, "owned-chat")
         self.assertEqual(response.status_code, 200)
         with self.connect() as db:
