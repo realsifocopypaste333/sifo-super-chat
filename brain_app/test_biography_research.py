@@ -112,7 +112,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "## Early life\nDetails.\n\n"
             "## Career\nDetails.\n\n"
             "## Music\nDetails.\n\n"
-            "## Legacy\n" + ("Documented facts. " * 120)
+            "## Legacy\n" + ("Documented facts. " * 260)
         )
         cleaned_complete = services._clean_model_response_artifacts(complete)
         self.assertEqual(
