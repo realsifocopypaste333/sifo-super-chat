@@ -13,6 +13,8 @@ import hashlib
 import ipaddress
 import socket
 import difflib
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from urllib.parse import urlparse
 import subprocess
@@ -1121,6 +1123,37 @@ def _public_biography_subject(query):
                 return subject[:180]
     return None
 
+_BIOGRAPHY_RESEARCH_CACHE = {}
+_BIOGRAPHY_RESEARCH_CACHE_LOCK = threading.Lock()
+_BIOGRAPHY_RESEARCH_CACHE_TTL = 900
+
+
+def _biography_research_cache_get(subject, max_pages):
+    key = (re.sub(r"\s+", " ", str(subject or "")).strip().casefold(), int(max_pages))
+    now = time.monotonic()
+    with _BIOGRAPHY_RESEARCH_CACHE_LOCK:
+        cached = _BIOGRAPHY_RESEARCH_CACHE.get(key)
+        if cached and cached[0] > now:
+            return cached[1]
+        if cached:
+            _BIOGRAPHY_RESEARCH_CACHE.pop(key, None)
+    return None
+
+
+def _biography_research_cache_put(subject, max_pages, evidence):
+    if not evidence:
+        return
+    key = (re.sub(r"\s+", " ", str(subject or "")).strip().casefold(), int(max_pages))
+    now = time.monotonic()
+    with _BIOGRAPHY_RESEARCH_CACHE_LOCK:
+        expired = [item for item, value in _BIOGRAPHY_RESEARCH_CACHE.items() if value[0] <= now]
+        for item in expired:
+            _BIOGRAPHY_RESEARCH_CACHE.pop(item, None)
+        if key not in _BIOGRAPHY_RESEARCH_CACHE and len(_BIOGRAPHY_RESEARCH_CACHE) >= 32:
+            _BIOGRAPHY_RESEARCH_CACHE.pop(next(iter(_BIOGRAPHY_RESEARCH_CACHE)))
+        _BIOGRAPHY_RESEARCH_CACHE[key] = (now + _BIOGRAPHY_RESEARCH_CACHE_TTL, evidence)
+
+
 def _research_public_biography(query, max_pages=15):
     """Gather broader, deterministic evidence for clear biography questions.
 
@@ -1131,6 +1164,10 @@ def _research_public_biography(query, max_pages=15):
     subject = _public_biography_subject(query)
     if not subject:
         return ""
+    max_pages = max(1, min(int(max_pages), 20))
+    cached_evidence = _biography_research_cache_get(subject, max_pages)
+    if cached_evidence is not None:
+        return cached_evidence
     search_queries = (
         f'"{subject}" official biography profile early life career',
         f'"{subject}" major works projects publications contributions',
@@ -1170,7 +1207,7 @@ def _research_public_biography(query, max_pages=15):
         if page and not page.startswith(
             ("Gagal membaca", "Akses ke", "URL bukan", "Redirect tidak", "Hostname")
         ):
-            return f"SOURCE: {title}\nURL: {url}\n{page[:8500]}"
+            return f"SOURCE: {title}\nURL: {url}\n{page[:1200]}"
         return f"SOURCE: {title}\nURL: {url}\n{block[:2200]}"
 
     # Fetch selected source pages concurrently; map preserves citation order.
@@ -1178,7 +1215,7 @@ def _research_public_biography(query, max_pages=15):
         evidence = list(executor.map(read_candidate, candidates))
     if not evidence:
         return ""
-    return (
+    result = (
         "WEB RESEARCH EVIDENCE FOR THE CURRENT BIOGRAPHICAL QUESTION\n"
         "SIFO performed focused searches covering identity/background, career, "
         "major works or contributions, recognition, and influence. The following "
@@ -1198,6 +1235,8 @@ def _research_public_biography(query, max_pages=15):
         "source disagreements.\n\n"
         + "\n\n---\n\n".join(evidence)
     )
+    _biography_research_cache_put(subject, max_pages, result)
+    return result
 
 
 def _biography_answer_needs_expansion(answer):
