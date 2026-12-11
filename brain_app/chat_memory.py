@@ -89,6 +89,14 @@ def ensure_schema(db: sqlite3.Connection, dimensions: int) -> None:
             UPDATE chat_answer_memory SET owner_id=new.owner_id
             WHERE conversation_id=new.id;
         END;
+        CREATE TRIGGER IF NOT EXISTS prevent_chat_session_delete
+        BEFORE DELETE ON chat_sessions BEGIN
+            SELECT RAISE(ABORT, 'Chat history is retained; archive the conversation instead.');
+        END;
+        CREATE TRIGGER IF NOT EXISTS prevent_chat_message_delete
+        BEFORE DELETE ON chat_messages BEGIN
+            SELECT RAISE(ABORT, 'Chat messages are retained; archive the conversation instead.');
+        END;
         CREATE TRIGGER IF NOT EXISTS chat_memory_answer_insert
         AFTER INSERT ON chat_messages
         WHEN new.role='assistant' AND length(trim(new.content))>0 BEGIN

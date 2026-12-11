@@ -1545,7 +1545,7 @@ function resetChatView(message='Chat baru siap'){
  const welcome=document.createElement('div');welcome.className='welcome';welcome.id = 'welcome';
  const mark=document.createElement('div');mark.className='welcome-mark';mark.textContent='✦';
  const heading=document.createElement('h2');heading.textContent=message;
- const description=document.createElement('p');description.textContent='Mulai percakapan baru. Riwayat sebelumnya tetap tersimpan sampai Anda menghapusnya.';
+ const description=document.createElement('p');description.textContent='Mulai percakapan baru. Percakapan yang disembunyikan masuk arsip dan seluruh pesan tetap disimpan.';
  welcome.append(mark,heading,description);$('chat-container').append(welcome);
  $('chat-title').textContent='Ruang percakapan baru';$('msg-input').value='';$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
  updateTokenMeter();$('audio-time').textContent='00:00 / 00:00';refreshChatHistory();

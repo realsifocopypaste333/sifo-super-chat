@@ -140,6 +140,28 @@ class SavedChatMemoryTests(unittest.TestCase):
             [],
         )
 
+    def test_physical_chat_deletion_is_blocked_to_protect_saved_data(self):
+        self._ensure()
+        self.db.execute(
+            "INSERT INTO chat_sessions(id,owner_id,title) VALUES('protected-chat',11,'Protected')"
+        )
+        self.db.execute(
+            "INSERT INTO chat_messages(conversation_id,role,content) VALUES('protected-chat','user','Apa itu SQLite-Git vault?')"
+        )
+        self.db.execute(
+            "INSERT INTO chat_messages(conversation_id,role,content) VALUES('protected-chat','assistant','SQLite-Git vault menyimpan riwayat dan snapshot database.')"
+        )
+        with self.assertRaises(sqlite3.IntegrityError):
+            self.db.execute("DELETE FROM chat_sessions WHERE id='protected-chat'")
+        self.assertEqual(
+            self.db.execute("SELECT COUNT(*) FROM chat_messages WHERE conversation_id='protected-chat'").fetchone()[0],
+            2,
+        )
+        self.assertEqual(
+            len(chat_memory.search_text(self.db, "SQLite-Git vault", 11)),
+            1,
+        )
+
     def test_archived_conversation_remains_searchable_and_keeps_transcript(self):
         self._ensure()
         self.db.execute(
