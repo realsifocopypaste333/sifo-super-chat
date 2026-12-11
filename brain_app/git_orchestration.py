@@ -885,6 +885,9 @@ def _store_revision_token() -> str:
         coding = db.execute(
             "SELECT (SELECT COUNT(*) FROM notes),"
             "(SELECT COALESCE(MAX(updated_at),'') FROM notes),"
+            "(SELECT COUNT(*) FROM article_packs),"
+            "(SELECT COALESCE(MAX(updated_at),'') FROM article_packs),"
+            "(SELECT COUNT(*) FROM article_pack_chunks),"
             "(SELECT COUNT(*) FROM outbox WHERE delivered_at IS NULL)"
         ).fetchone()
     with _database(WORKING_DB) as db:
