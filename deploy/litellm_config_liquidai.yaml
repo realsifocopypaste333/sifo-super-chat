@@ -1,0 +1,27 @@
+# Dedicated one-model profile for install-sifo-super-chat.sh.
+# LiteLLM exposes one logical name and forwards every request to the single
+# local Ollama payload: Liquid AI LFM3 (lfm3:latest).
+model_list:
+  - model_name: lfm3-agent
+    litellm_params:
+      model: ollama_chat/lfm3:latest
+      api_base: http://127.0.0.1:11434
+      num_gpu: 999
+      timeout: 300
+      max_retries: 1
+
+router_settings:
+  routing_strategy: simple-shuffle
+  num_retries: 0
+  timeout: 300
+  allowed_fails: 1
+  cooldown_time: 60
+
+litellm_settings:
+  drop_params: true
+  set_verbose: false
+  request_timeout: 300
+  keep_alive_timeout: 600
+
+general_settings:
+  master_key: os.environ/LITELLM_API_KEY
