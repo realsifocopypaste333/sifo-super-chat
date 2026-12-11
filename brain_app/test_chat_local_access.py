@@ -67,7 +67,6 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
         request = self.factory.post(
             path,
             data or {},
-            content_type="application/x-www-form-urlencoded",
             HTTP_HOST="127.0.0.1:7779",
             REMOTE_ADDR="127.0.0.1",
         )
