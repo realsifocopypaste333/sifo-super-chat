@@ -1305,7 +1305,7 @@ def api_chat_upload(request):
     if not request_id or len(request_id) > 80 or not all(ch.isalnum() or ch in "-_" for ch in request_id):
         return _bad("ID permintaan chat tidak valid.")
     try:
-        with ollama_request_scope(request.user.id, request_id):
+        with ollama_request_scope(owner_id, request_id):
             hasil = proses_chat_ai(
                 pesan, riwayat, summary_context, summary_through,
                 response_language=request.POST.get("language", "id"),
@@ -1329,7 +1329,7 @@ def api_chat_upload(request):
         if is_new_conversation:
             db.execute(
                 "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
-                (conversation_id, request.user.id, "Percakapan baru"),
+                (conversation_id, owner_id, "Percakapan baru"),
             )
         if is_retry:
             updated = db.execute(
@@ -1372,18 +1372,18 @@ def api_chat_upload(request):
         )
         title_row = db.execute(
             "SELECT title FROM chat_sessions WHERE id=? AND owner_id=?",
-            (conversation_id, request.user.id),
+            (conversation_id, owner_id),
         ).fetchone()
         if title_row and title_row[0] == "Percakapan baru":
             title = (stored_user_message or "Percakapan dengan lampiran").replace("\n", " ").strip()[:72]
             db.execute(
                 "UPDATE chat_sessions SET title=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
-                (title or "Percakapan baru", conversation_id, request.user.id),
+                (title or "Percakapan baru", conversation_id, owner_id),
             )
         else:
             db.execute(
                 "UPDATE chat_sessions SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
-                (conversation_id, request.user.id),
+                (conversation_id, owner_id),
             )
         db.commit()
     finally:
