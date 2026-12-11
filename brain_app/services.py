@@ -1220,7 +1220,7 @@ def _research_public_biography(query, max_pages=15):
             "penghargaan", "kontribusi", "pengaruh", "menjabat", "didirikan",
         }
         paragraphs = []
-        # Paragraph boundaries are approximated from sentence endings after HTML text extraction.
+        # Sentence boundaries provide stable, character-addressable semantic passages.
         for match in re.finditer(r".+?(?:[.!?](?:[”’\"')\]]*)\s+|$)", body):
             text = match.group(0).strip()
             if not text:
