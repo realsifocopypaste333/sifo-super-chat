@@ -299,6 +299,27 @@ def _schedule_article_job(job_id, payload):
 
 @require_GET
 @_authenticated_api_required
+def api_chat_job_lookup(request, request_id):
+    owner_id = _chat_owner_id(request)
+    db = get_db()
+    try:
+        row = db.execute(
+            """SELECT id, status, conversation_id FROM chat_generation_jobs
+               WHERE request_id=? AND owner_id=?""",
+            (request_id, owner_id),
+        ).fetchone()
+    finally:
+        db.close()
+    if not row:
+        return _bad("Pekerjaan artikel belum ditemukan.", status=404)
+    return JsonResponse({
+        "async_job": True, "job_id": row[0], "status": row[1],
+        "conversation_id": row[2],
+    })
+
+
+@require_GET
+@_authenticated_api_required
 def api_chat_job_status(request, job_id):
     owner_id = _chat_owner_id(request)
     db = get_db()
