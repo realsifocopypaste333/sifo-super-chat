@@ -11,6 +11,7 @@ import os
 import signal
 import subprocess
 import threading
+from concurrent.futures import ThreadPoolExecutor
 from functools import wraps
 from urllib.parse import urlsplit
 
@@ -26,7 +27,8 @@ from .services import (
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
 )
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
-from .services import safe_filename
+from .services import safe_filename, _public_biography_subject
+from .article_pack import pack_article, unpack_article, pack_job_payload, unpack_job_payload
 from . import skills as skill_engine
 from . import opencode_skills as opencode_skill_engine
 from . import media as media_engine
@@ -143,6 +145,221 @@ def _chat_owner_id(request):
     finally:
         db.close()
 
+
+
+# Long-form biography requests run as durable background jobs. The browser only
+# polls a short status endpoint; a dropped HTTP connection does not stop inference.
+_ARTICLE_EXECUTOR = ThreadPoolExecutor(max_workers=2, thread_name_prefix="sifo-article")
+_ARTICLE_ACTIVE_JOBS = set()
+_ARTICLE_ACTIVE_LOCK = threading.Lock()
+
+
+def _run_article_generation_job(job_id, payload):
+    owner_id = int(payload["owner_id"])
+    request_id = payload["request_id"]
+    try:
+        db = get_db()
+        try:
+            db.execute(
+                "UPDATE chat_generation_jobs SET status='running', error='', updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (job_id,),
+            )
+            db.commit()
+        finally:
+            db.close()
+
+        with ollama_request_scope(owner_id, request_id):
+            result = proses_chat_ai(
+                payload["message"], payload.get("history", []),
+                payload.get("summary_context", ""),
+                int(payload.get("summary_through", 0)),
+                response_language=payload.get("language", "id"),
+            )
+        gpu_error = _require_full_vulkan_gpu(result)
+        if gpu_error is not None:
+            detail = "Validasi GPU Vulkan tidak mengizinkan hasil artikel ini."
+            try:
+                detail = json.loads(gpu_error.content.decode("utf-8")).get("error", detail)
+            except Exception:
+                pass
+            raise RuntimeError(detail)
+
+        compression_state = result.pop("_compression_state", None)
+        answer = result.get("jawaban") or result.get("response") or ""
+        if not isinstance(answer, str):
+            answer = str(answer)
+        packed = pack_article(answer)
+        stats = dict(result.get("compression") or {})
+        stats["chat_model"] = result.get("otak")
+        stats["chat_gpu"] = result.get("gpu")
+        stats["article_pack"] = {
+            "codec": packed["codec"],
+            "raw_size": packed["raw_size"],
+            "compressed_size": packed["compressed_size"],
+            "chunk_count": packed["chunk_count"],
+            "sha256": packed["sha256"],
+        }
+        saved_summary = compression_state["summary"] if compression_state else payload.get("summary_context", "")
+        saved_through = compression_state["through_message_id"] if compression_state else payload.get("summary_through", 0)
+
+        db = get_db()
+        try:
+            db.execute("DELETE FROM article_pack_chunks WHERE job_id=?", (job_id,))
+            for chunk in packed["chunks"]:
+                db.execute(
+                    """INSERT INTO article_pack_chunks(
+                           job_id, sequence, heading, codec, raw_size, compressed, sha256
+                       ) VALUES(?,?,?,?,?,?,?)""",
+                    (
+                        job_id, chunk["sequence"], chunk["heading"], chunk["codec"],
+                        chunk["raw_size"], chunk["compressed"], chunk["sha256"],
+                    ),
+                )
+            db.execute(
+                "UPDATE chat_messages SET content=? WHERE id=? AND conversation_id=? AND role='assistant'",
+                (answer, int(payload["assistant_message_id"]), payload["conversation_id"]),
+            )
+            db.execute(
+                """INSERT INTO chat_context_state(
+                       conversation_id, summary, through_message_id, last_stats_json
+                   ) VALUES(?,?,?,?)
+                   ON CONFLICT(conversation_id) DO UPDATE SET
+                       summary=excluded.summary,
+                       through_message_id=excluded.through_message_id,
+                       last_stats_json=excluded.last_stats_json,
+                       updated_at=CURRENT_TIMESTAMP""",
+                (
+                    payload["conversation_id"], saved_summary or "", saved_through or 0,
+                    json.dumps(stats, ensure_ascii=False, separators=(",", ":")),
+                ),
+            )
+            db.execute(
+                "UPDATE chat_sessions SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
+                (payload["conversation_id"], owner_id),
+            )
+            db.execute(
+                """UPDATE chat_generation_jobs SET status='completed', word_count=?,
+                       section_count=?, article_sha256=?, stats_json=?, error='',
+                       updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?""",
+                (
+                    len(answer.split()), packed["chunk_count"], packed["sha256"],
+                    json.dumps(stats, ensure_ascii=False, separators=(",", ":")),
+                    job_id, owner_id,
+                ),
+            )
+            db.commit()
+        finally:
+            db.close()
+    except OllamaRequestCancelled:
+        _finish_article_job_error(job_id, owner_id, "Generasi dihentikan.", cancelled=True)
+    except Exception as exc:
+        logger.exception("Long-form article job failed: %s", job_id)
+        _finish_article_job_error(job_id, owner_id, str(exc))
+    finally:
+        with _ARTICLE_ACTIVE_LOCK:
+            _ARTICLE_ACTIVE_JOBS.discard(job_id)
+
+
+def _finish_article_job_error(job_id, owner_id, message, cancelled=False):
+    db = get_db()
+    try:
+        row = db.execute(
+            "SELECT assistant_message_id, conversation_id FROM chat_generation_jobs WHERE id=? AND owner_id=?",
+            (job_id, owner_id),
+        ).fetchone()
+        if row:
+            status_value = "cancelled" if cancelled else "failed"
+            safe_message = str(message or "Generasi artikel gagal.")[:2000]
+            db.execute(
+                "UPDATE chat_generation_jobs SET status=?, error=?, updated_at=CURRENT_TIMESTAMP WHERE id=?",
+                (status_value, safe_message, job_id),
+            )
+            db.execute(
+                "UPDATE chat_messages SET content=? WHERE id=? AND conversation_id=?",
+                ("Generasi artikel gagal: " + safe_message, row[0], row[1]),
+            )
+            db.commit()
+    finally:
+        db.close()
+
+
+def _schedule_article_job(job_id, payload):
+    with _ARTICLE_ACTIVE_LOCK:
+        if job_id in _ARTICLE_ACTIVE_JOBS:
+            return False
+        _ARTICLE_ACTIVE_JOBS.add(job_id)
+    try:
+        _ARTICLE_EXECUTOR.submit(_run_article_generation_job, job_id, payload)
+    except Exception:
+        with _ARTICLE_ACTIVE_LOCK:
+            _ARTICLE_ACTIVE_JOBS.discard(job_id)
+        raise
+    return True
+
+
+@require_GET
+@_authenticated_api_required
+def api_chat_job_status(request, job_id):
+    owner_id = _chat_owner_id(request)
+    db = get_db()
+    try:
+        row = db.execute(
+            """SELECT status, payload, error, word_count, section_count,
+                      article_sha256, stats_json, conversation_id
+               FROM chat_generation_jobs WHERE id=? AND owner_id=?""",
+            (job_id, owner_id),
+        ).fetchone()
+        if not row:
+            return _bad("Pekerjaan artikel tidak ditemukan.", status=404)
+        status_value, payload_blob, error, word_count, section_count, digest, stats_json, conversation_id = row
+        if status_value in {"queued", "running"}:
+            try:
+                payload = unpack_job_payload(payload_blob)
+            except Exception:
+                return _bad("Data pemulihan pekerjaan artikel rusak.", status=500)
+            _schedule_article_job(job_id, payload)
+            return JsonResponse({
+                "status": status_value, "job_id": job_id,
+                "conversation_id": conversation_id,
+                "message": "AI sedang meneliti dan menyusun artikel lengkap.",
+            })
+        if status_value != "completed":
+            return JsonResponse({
+                "status": status_value, "job_id": job_id,
+                "conversation_id": conversation_id,
+                "error": error or "Generasi artikel tidak selesai.",
+            }, status=409)
+        chunks = db.execute(
+            """SELECT sequence, heading, codec, raw_size, compressed, sha256
+               FROM article_pack_chunks WHERE job_id=? ORDER BY sequence""",
+            (job_id,),
+        ).fetchall()
+    finally:
+        db.close()
+
+    packed_chunks = [
+        {
+            "sequence": item[0], "heading": item[1], "codec": item[2],
+            "raw_size": item[3], "compressed": item[4], "sha256": item[5],
+        }
+        for item in chunks
+    ]
+    try:
+        answer = unpack_article(packed_chunks, digest)
+    except Exception as exc:
+        logger.exception("Article pack integrity check failed: %s", job_id)
+        return _bad("Paket artikel gagal diverifikasi: " + str(exc), status=500)
+    try:
+        stats = json.loads(stats_json or "{}")
+    except (TypeError, ValueError):
+        stats = {}
+    return JsonResponse({
+        "status": "completed", "job_id": job_id,
+        "conversation_id": conversation_id,
+        "jawaban": answer, "response": answer,
+        "word_count": word_count, "section_count": section_count,
+        "compression": stats,
+    })
 
 def _staff_api_required(view):
     """Require a logged-in Django staff account for privileged API actions."""
