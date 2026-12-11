@@ -15,11 +15,13 @@ import re
 import sqlite3
 import subprocess
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
+import fcntl
 from datetime import datetime, timezone
 from pathlib import Path
 
 from django.conf import settings
+from .orchestrator import OrchestrationError
 
 ROOT = Path(settings.BASE_DIR) / "vaults" / "orchestration"
 MAIN_DB = ROOT / "main.sqlite3"
@@ -35,10 +37,7 @@ MAX_PATH_CHARS = 4_096
 MAX_WORK_FILE_BYTES = 2 * 1024 * 1024
 MAX_SESSION_SNAPSHOT_BYTES = 50 * 1024 * 1024
 SCHEMA_VERSION = 1
-
-
-class OrchestrationError(RuntimeError):
-    pass
+_BOOTSTRAP_RECOVERY_CHECKED = False
 
 
 def _now() -> str:
@@ -63,15 +62,30 @@ def _connect(path: Path) -> sqlite3.Connection:
 
 
 @contextmanager
-def _database(path: Path):
-    db = _connect(path)
-    try:
-        yield db
-    finally:
+def _operation_lock(exclusive: bool = False):
+    """Coordinate writers and recovery snapshots across all three DB files."""
+    ROOT.mkdir(parents=True, exist_ok=True)
+    lock_path = ROOT / ".orchestration.lock"
+    with lock_path.open("a+b") as lock_file:
+        fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX if exclusive else fcntl.LOCK_SH)
         try:
-            db.close()
-        except sqlite3.Error:
-            pass
+            yield
+        finally:
+            fcntl.flock(lock_file.fileno(), fcntl.LOCK_UN)
+
+
+@contextmanager
+def _database(path: Path, *, lock: bool = True):
+    guard = _operation_lock(exclusive=False) if lock else nullcontext()
+    with guard:
+        db = _connect(path)
+        try:
+            yield db
+        finally:
+            try:
+                db.close()
+            except sqlite3.Error:
+                pass
 
 
 def _initialize(path: Path, schema: str) -> None:
@@ -179,13 +193,22 @@ CREATE INDEX IF NOT EXISTS idx_work_outbox_pending
 
 
 def initialize() -> dict:
-    """Create/migrate the three independent stores; safe to call repeatedly."""
+    """Initialize a fresh installation or recover an incomplete/corrupt store set."""
+    global _BOOTSTRAP_RECOVERY_CHECKED
     ROOT.mkdir(parents=True, exist_ok=True)
+    # Run the full corruption scan once per process. Later calls still detect
+    # missing files; the maintenance worker performs periodic full checks.
+    from .orchestration_recovery import recover_if_needed
+    recovery = recover_if_needed(full_check=not _BOOTSTRAP_RECOVERY_CHECKED)
     _initialize(MAIN_DB, _MAIN_SCHEMA)
     _initialize(CODING_DB, _CODING_SCHEMA)
     _initialize(WORKING_DB, _WORKING_SCHEMA)
+    from .orchestration_recovery import mark_initialized
+    mark_initialized()
+    _BOOTSTRAP_RECOVERY_CHECKED = True
     return {"main": str(MAIN_DB), "coding": str(CODING_DB),
-            "working": str(WORKING_DB), "schema_version": SCHEMA_VERSION}
+            "working": str(WORKING_DB), "schema_version": SCHEMA_VERSION,
+            "recovery": recovery}
 
 
 def _queue_event(db: sqlite3.Connection, event_type: str,
@@ -625,21 +648,56 @@ def finish_work(session_id: str, status: str = "completed") -> dict:
 
 
 def check() -> dict:
-    initialize()
+    """Read-only health check: missing stores are reported, never recreated."""
     result = {"schema_version": SCHEMA_VERSION, "databases": {}}
-    for name, path in (("main", MAIN_DB), ("coding", CODING_DB), ("working", WORKING_DB)):
-        with _database(path) as db:
-            integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
-            fk = db.execute("PRAGMA foreign_key_check").fetchall()
-            pending = (db.execute("SELECT COUNT(*) FROM outbox WHERE delivered_at IS NULL").fetchone()[0]
-                       if name != "main" else 0)
-            result["databases"][name] = {
-                "integrity": integrity, "foreign_key_errors": len(fk),
-                "pending_outbox": pending, "size_bytes": path.stat().st_size,
-            }
+    expected_tables = {
+        "main": {"events", "entities"},
+        "coding": {"notes", "outbox"},
+        "working": {"work_sessions", "file_changes", "file_snapshots", "outbox"},
+    }
+    # Match the lock used by every store connection, including restore.
+    with _operation_lock(exclusive=False):
+        for name, path in (("main", MAIN_DB), ("coding", CODING_DB), ("working", WORKING_DB)):
+            if not path.is_file():
+                result["databases"][name] = {
+                    "integrity": "missing", "foreign_key_errors": 0,
+                    "pending_outbox": None, "size_bytes": 0,
+                    "missing_tables": sorted(expected_tables[name]), "healthy": False,
+                }
+                continue
+            try:
+                db = sqlite3.connect(path.resolve().as_uri() + "?mode=ro", uri=True)
+                try:
+                    integrity = db.execute("PRAGMA integrity_check").fetchone()[0]
+                    fk = db.execute("PRAGMA foreign_key_check").fetchall()
+                    tables = {row[0] for row in db.execute(
+                        "SELECT name FROM sqlite_master WHERE type='table'"
+                    )}
+                    missing = sorted(expected_tables[name] - tables)
+                    pending = (
+                        db.execute("SELECT COUNT(*) FROM outbox WHERE delivered_at IS NULL").fetchone()[0]
+                        if name != "main" and "outbox" in tables else 0
+                    )
+                finally:
+                    db.close()
+                healthy = integrity == "ok" and not fk and not missing
+                result["databases"][name] = {
+                    "integrity": integrity, "foreign_key_errors": len(fk),
+                    "pending_outbox": pending, "size_bytes": path.stat().st_size,
+                    "missing_tables": missing, "healthy": healthy,
+                }
+            except (sqlite3.DatabaseError, OSError) as exc:
+                try:
+                    size = path.stat().st_size
+                except OSError:
+                    size = 0
+                result["databases"][name] = {
+                    "integrity": "error", "foreign_key_errors": -1,
+                    "pending_outbox": None, "size_bytes": size,
+                    "error": str(exc), "healthy": False,
+                }
     result["healthy"] = all(
-        item["integrity"] == "ok" and item["foreign_key_errors"] == 0
-        for item in result["databases"].values()
+        item.get("healthy", False) for item in result["databases"].values()
     )
     return result
 
@@ -701,28 +759,25 @@ def _store_revision_token() -> str:
 
 
 def snapshot_all_stores() -> dict:
-    """Commit verified snapshots of all three runtime databases into separate Git vaults."""
-    from .orchestrator import create_sqlite_snapshot, write_manifest, ensure_repo, commit_repo
-    initialize()
-    sync_outboxes()
-    stores = (
-        ("main", MAIN_DB, MAIN_GIT),
-        ("coding", CODING_DB, CODING_DB_GIT),
-        ("working", WORKING_DB, WORKING_GIT),
-    )
-    results = {}
-    for name, database_path, git_repo in stores:
-        ensure_repo(git_repo)
-        with _database(database_path) as db:
-            metadata = create_sqlite_snapshot(db, git_repo / f"{name}.sqlite3")
-        write_manifest(git_repo, metadata)
-        committed = commit_repo(git_repo, f"Snapshot {name} orchestration database")
-        results[name] = {
-            "git_repository": str(git_repo),
-            "snapshot": metadata,
-            "git_commit_created": committed,
-        }
-    return {"stores": results, "revision": _store_revision_token()}
+    """Create a coordinated, verified three-store checkpoint in local Git."""
+    from .orchestration_recovery import snapshot_all_stores as create_checkpoint
+    return create_checkpoint()
+
+
+def restore_stores() -> dict:
+    """Restore all three databases from the latest complete local Git checkpoint."""
+    from .orchestration_recovery import restore_stores as restore_checkpoint
+    return restore_checkpoint(force=True)
+
+
+def sync_github_cache() -> dict:
+    from .orchestration_recovery import sync_github_cache as sync_cache
+    return sync_cache()
+
+
+def github_cache_status() -> dict:
+    from .orchestration_recovery import cache_status
+    return cache_status()
 
 
 def run_maintenance_once(max_sessions: int = 100) -> dict:

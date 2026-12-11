@@ -17,6 +17,9 @@ class ThreeStoreOrchestratorTests(TestCase):
             patch.object(orchestration, "WORKING_DB", base / "vaults" / "orchestration" / "working.sqlite3"),
             patch.object(orchestration, "CODING_GIT", base / "vaults" / "coding-notes"),
             patch.object(orchestration, "MAIN_GIT", base / "vaults" / "main-orchestration"),
+            patch.object(orchestration, "CODING_DB_GIT", base / "vaults" / "coding-orchestration"),
+            patch.object(orchestration, "WORKING_GIT", base / "vaults" / "working-coding"),
+            patch.object(orchestration, "_BOOTSTRAP_RECOVERY_CHECKED", False),
         ]
         for item in self.patches:
             item.start()
@@ -153,19 +156,136 @@ class ThreeStoreOrchestratorTests(TestCase):
         write_manifest.assert_called_once()
 
 
-    def test_snapshot_all_stores_writes_three_distinct_git_vaults(self):
-        with patch("brain_app.orchestrator.create_sqlite_snapshot",
-                   side_effect=lambda db, dest: {"file": Path(dest).name + ".7z", "sha256": "abc"}), \
-             patch("brain_app.orchestrator.write_manifest") as write_manifest, \
-             patch("brain_app.orchestrator.ensure_repo") as ensure_repo, \
-             patch("brain_app.orchestrator.commit_repo", return_value=True):
-            result = orchestration.snapshot_all_stores()
+    def test_snapshot_all_stores_uses_real_sqlite_git_and_7zip(self):
+        import shutil
+        from brain_app.orchestration_recovery import CHECKPOINT_NAME
+
+        seven_zip = shutil.which("7zz") or shutil.which("7z")
+        if not seven_zip:
+            self.skipTest("7-Zip tidak tersedia pada lingkungan tes.")
+
+        orchestration.initialize()
+        with orchestration._database(orchestration.CODING_DB) as db:
+            db.execute(
+                "INSERT INTO notes(note_id,project,title,body,source_path,content_sha256,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                ("restore-note", "sifo", "Catatan asli", "Isi data sebelum snapshot",
+                 "sifo/restore-note.md", "hash-asli", "2026-12-12", "2026-12-12"),
+            )
+        with orchestration._database(orchestration.WORKING_DB) as db:
+            db.execute(
+                "INSERT INTO work_sessions(session_id,project_root,goal,status,started_at) "
+                "VALUES(?,?,?,?,?)",
+                ("restore-session", str(self.project), "uji pemulihan asli", "completed", "2026-12-12"),
+            )
+
+        before = orchestration.status()
+        result = orchestration.snapshot_all_stores()
         self.assertEqual(set(result["stores"]), {"main", "coding", "working"})
-        repos = {Path(item["git_repository"]) for item in result["stores"].values()}
-        self.assertEqual(repos, {
-            orchestration.MAIN_GIT,
-            orchestration.CODING_DB_GIT,
-            orchestration.WORKING_GIT,
-        })
-        self.assertEqual(ensure_repo.call_count, 3)
-        self.assertEqual(write_manifest.call_count, 3)
+        self.assertTrue(result["snapshot_id"])
+        self.assertTrue(result["checkpoint_commit"])
+        for name, item in result["stores"].items():
+            self.assertEqual(len(item["commit"]), 40)
+            self.assertEqual(len(item["archive_sha256"]), 64)
+            self.assertEqual(item["archive"], f"{name}.sqlite3.7z")
+            self.assertTrue((Path(item["git_repository"]) / item["archive"]).exists())
+
+        main_database = orchestration.MAIN_DB
+        main_database.unlink()
+        self.assertFalse(main_database.exists())
+
+        initialized = orchestration.initialize()
+        self.assertTrue(initialized["recovery"]["restored"])
+        restored = orchestration.status()
+        self.assertEqual(restored["coding"]["tables"]["notes"], before["coding"]["tables"]["notes"])
+        self.assertEqual(restored["working"]["tables"]["work_sessions"],
+                         before["working"]["tables"]["work_sessions"])
+        with orchestration._database(orchestration.CODING_DB) as db:
+            note = db.execute(
+                "SELECT project,title,body FROM notes WHERE note_id='restore-note'"
+            ).fetchone()
+        self.assertEqual(tuple(note), ("sifo", "Catatan asli", "Isi data sebelum snapshot"))
+        health = orchestration.check()
+        self.assertTrue(health["healthy"], health)
+        self.assertTrue((Path(initialized["recovery"]["backup_directory"])).is_dir())
+        self.assertTrue((orchestration.MAIN_GIT / CHECKPOINT_NAME).is_file())
+
+        # A complete loss of all runtime DB files must still restore from the
+        # persistent initialization marker, not create three empty DBs.
+        for database in (
+            orchestration.MAIN_DB, orchestration.CODING_DB, orchestration.WORKING_DB
+        ):
+            database.unlink()
+        second_recovery = orchestration.initialize()
+        self.assertTrue(second_recovery["recovery"]["restored"])
+        recovered_again = orchestration.status()
+        self.assertEqual(recovered_again["coding"]["tables"]["notes"],
+                         before["coding"]["tables"]["notes"])
+        self.assertEqual(recovered_again["working"]["tables"]["work_sessions"],
+                         before["working"]["tables"]["work_sessions"])
+        self.assertTrue(orchestration.check()["healthy"])
+
+    def test_initialize_refuses_to_create_missing_store_without_checkpoint(self):
+        orchestration.initialize()
+        orchestration.CODING_DB.unlink()
+        with self.assertRaises(orchestration.OrchestrationError):
+            orchestration.initialize()
+        self.assertFalse(orchestration.CODING_DB.exists())
+
+    def test_github_cache_preserves_commits_when_origin_is_offline(self):
+        import subprocess
+        from django.conf import settings
+        from brain_app import orchestration_recovery as recovery
+
+        app_repo = Path(self.temp.name) / "app-repository"
+        remote_repo = Path(self.temp.name) / "remote.git"
+        app_repo.mkdir()
+        subprocess.run(["git", "init", str(app_repo)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(app_repo), "config", "user.name", "SIFO Test"],
+                       check=True)
+        subprocess.run(["git", "-C", str(app_repo), "config", "user.email", "sifo-test@example.invalid"],
+                       check=True)
+        (app_repo / "offline-note.md").write_text("cached commit data\n", encoding="utf-8")
+        subprocess.run(["git", "-C", str(app_repo), "add", "offline-note.md"], check=True)
+        subprocess.run(["git", "-C", str(app_repo), "commit", "-m", "Add offline note"],
+                       check=True, capture_output=True)
+        subprocess.run(["git", "init", "--bare", str(remote_repo)], check=True, capture_output=True)
+        subprocess.run(["git", "-C", str(app_repo), "remote", "add", "origin", str(remote_repo)],
+                       check=True)
+        subprocess.run(["git", "-C", str(app_repo), "push", "origin", "HEAD:main"],
+                       check=True, capture_output=True)
+
+        with patch.object(settings, "BASE_DIR", app_repo):
+            first = recovery.sync_github_cache()
+            self.assertTrue(first["available"], first)
+            self.assertTrue(first["synchronized"], first)
+            cache = app_repo / "vaults" / "github-cache" / "sifo-super-chat.git"
+            cached_commit = subprocess.run(
+                ["git", "--git-dir", str(cache), "rev-parse", "refs/heads/main"],
+                check=True, text=True, capture_output=True,
+            ).stdout.strip()
+
+            offline_remote = Path(self.temp.name) / "unreachable.git"
+            subprocess.run(["git", "-C", str(app_repo), "remote", "set-url",
+                            "origin", str(offline_remote)], check=True)
+            offline = recovery.sync_github_cache()
+            self.assertTrue(offline["available"], offline)
+            self.assertFalse(offline["synchronized"])
+            after = subprocess.run(
+                ["git", "--git-dir", str(cache), "rev-parse", "refs/heads/main"],
+                check=True, text=True, capture_output=True,
+            ).stdout.strip()
+            self.assertEqual(after, cached_commit)
+
+            content = subprocess.run(
+                ["git", "--git-dir", str(cache), "show", "refs/heads/main:offline-note.md"],
+                check=True, text=True, capture_output=True,
+            ).stdout
+            self.assertEqual(content, "cached commit data\n")
+
+    def test_check_does_not_recreate_a_missing_database(self):
+        orchestration.initialize()
+        orchestration.CODING_DB.unlink()
+        result = orchestration.check()
+        self.assertFalse(result["healthy"])
+        self.assertFalse(orchestration.CODING_DB.exists())

@@ -25,6 +25,52 @@ using the same UUID as its idempotency key, commits the primary transaction,
 then marks the source outbox delivered. A crash between those steps causes a
 safe replay, not a duplicate event. Remote Git pull/push is never automatic.
 
+## Coordinated snapshots and recovery
+
+Run `snapshot-all` to create one complete recovery checkpoint for all three
+runtime databases. Each database is backed up with SQLite's online backup API,
+checked for integrity and foreign-key errors, compressed and tested with 7-Zip,
+hashed, and committed to its own local Git vault. A checkpoint manifest is
+committed to the primary vault only after all three archive commits have been
+read back from Git and their hashes verified. An incomplete run does not replace
+the last complete checkpoint.
+
+The `restore` action validates all three checkpoint manifests, Git archive
+hashes, 7-Zip contents, SQLite hashes, schema versions, row counts, integrity,
+and foreign keys before replacing any runtime database. Existing database and
+WAL/SHM files are preserved under `vaults/orchestration/recovery-backups`.
+Replacement is coordinated under a cross-process lock and rolled back if the
+post-restore checks fail. Normal initialization does not silently recreate a
+missing member of an existing three-database set.
+
+Useful commands:
+
+```bash
+python manage.py sifo_git_orchestrator snapshot-all
+python manage.py sifo_git_orchestrator check
+python manage.py sifo_git_orchestrator restore
+```
+
+## Offline GitHub repository cache
+
+When the application is a local Git checkout, the orchestrator maintains a
+bare mirror at `vaults/github-cache/sifo-super-chat.git`. It seeds the mirror
+from the local repository first, then fetches its configured `origin` when
+reachable. Fetch failures do not prune or delete cached refs and objects.
+The daemon retries synchronization every six hours; the cache can also be
+updated or inspected manually:
+
+```bash
+python manage.py sifo_git_orchestrator cache-sync
+python manage.py sifo_git_orchestrator cache-status
+git --git-dir vaults/github-cache/sifo-super-chat.git log --all --oneline
+```
+
+Offline mode can read only commits and files already present in this local
+mirror. New GitHub changes cannot be fetched while the network is unavailable.
+The mirror is local runtime data and is excluded from the application source
+repository.
+
 ## Resource and safety properties
 
 - SQLite connections are opened per operation and always closed in `finally`.

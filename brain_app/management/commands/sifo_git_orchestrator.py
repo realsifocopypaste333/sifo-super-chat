@@ -18,6 +18,7 @@ class Command(BaseCommand):
     def add_arguments(self, parser):
         parser.add_argument("action", choices=(
             "init", "check", "status", "sync", "snapshot-primary", "snapshot-all",
+            "restore", "cache-sync", "cache-status",
             "search-context", "add-note", "start-work", "record-file",
             "auto-capture", "finish-work", "daemon",
         ))
@@ -35,6 +36,7 @@ class Command(BaseCommand):
         parser.add_argument("--status", default="completed")
         parser.add_argument("--interval", type=int, default=15)
         parser.add_argument("--snapshot-interval", type=int, default=900)
+        parser.add_argument("--cache-sync-interval", type=int, default=21_600)
 
     def handle(self, *args, **opts):
         action = opts["action"]
@@ -53,6 +55,12 @@ class Command(BaseCommand):
                 result = orchestration.snapshot_primary()
             elif action == "snapshot-all":
                 result = orchestration.snapshot_all_stores()
+            elif action == "restore":
+                result = orchestration.restore_stores()
+            elif action == "cache-sync":
+                result = orchestration.sync_github_cache()
+            elif action == "cache-status":
+                result = orchestration.github_cache_status()
             elif action == "search-context":
                 result = orchestration.search_context(opts["query"], opts["limit"])
             elif action == "add-note":
@@ -70,7 +78,10 @@ class Command(BaseCommand):
             elif action == "finish-work":
                 result = orchestration.finish_work(opts["session"], opts["status"])
             elif action == "daemon":
-                self.run_daemon(opts["interval"], opts["snapshot_interval"])
+                self.run_daemon(
+                    opts["interval"], opts["snapshot_interval"],
+                    opts["cache_sync_interval"],
+                )
                 return
             else:
                 raise CommandError(f"Action tidak dikenal: {action}")
@@ -78,16 +89,19 @@ class Command(BaseCommand):
         except orchestration.OrchestrationError as exc:
             raise CommandError(str(exc)) from exc
 
-    def run_daemon(self, interval, snapshot_interval):
+    def run_daemon(self, interval, snapshot_interval, cache_sync_interval=21_600):
         if not 3 <= int(interval) <= 300:
             raise CommandError("--interval harus 3..300 detik.")
         if not 60 <= int(snapshot_interval) <= 86_400:
             raise CommandError("--snapshot-interval harus 60..86400 detik.")
+        if not 600 <= int(cache_sync_interval) <= 604_800:
+            raise CommandError("--cache-sync-interval harus 600..604800 detik.")
 
         stopping = False
         last_snapshot_revision = None
         last_snapshot_at = 0.0
         last_snapshot_attempt = 0.0
+        last_cache_sync_at = time.monotonic() - int(cache_sync_interval)
 
         def request_stop(signum, frame):
             nonlocal stopping
@@ -102,7 +116,20 @@ class Command(BaseCommand):
             while not stopping:
                 try:
                     result = orchestration.run_maintenance_once()
-                    if not result["health"]["healthy"] or result["errors"]:
+                    if not result["health"]["healthy"]:
+                        logger.error("Orchestration stores are unhealthy: %s", result["health"])
+                        try:
+                            restored = orchestration.restore_stores()
+                            health_after = orchestration.check()
+                            if health_after["healthy"]:
+                                logger.warning("Automatic three-store recovery succeeded: %s", restored)
+                            else:
+                                logger.critical("Automatic recovery finished but health checks still fail: %s", health_after)
+                        except Exception:
+                            logger.exception(
+                                "Automatic recovery could not complete; current DB files and Git history were preserved."
+                            )
+                    elif result["errors"]:
                         logger.error("Orchestration maintenance reported problems: %s", result)
                     elif any(result["synced"].values()) or any(result["synced_after_capture"].values()):
                         logger.info("Orchestration maintenance: %s", result)
@@ -129,10 +156,36 @@ class Command(BaseCommand):
                             logger.exception(
                                 "Git snapshot failed; it will be retried after the backoff."
                             )
+
+                    if now - last_cache_sync_at >= int(cache_sync_interval):
+                        last_cache_sync_at = now
+                        try:
+                            cache = orchestration.sync_github_cache()
+                            if cache.get("synchronized"):
+                                logger.info("GitHub repository mirror updated: %s", cache)
+                            elif cache.get("available"):
+                                logger.warning(
+                                    "GitHub offline/unavailable; retained local repository cache."
+                                )
+                            else:
+                                logger.warning("Local GitHub mirror unavailable: %s", cache)
+                        except Exception:
+                            logger.exception(
+                                "GitHub mirror sync failed; existing local cache was retained."
+                            )
                 except Exception:
                     logger.exception(
-                        "Orchestration maintenance tick failed; retrying next interval."
+                        "Orchestration maintenance tick failed; checking whether safe restore is required."
                     )
+                    try:
+                        health = orchestration.check()
+                        if not health["healthy"]:
+                            restored = orchestration.restore_stores()
+                            logger.warning("Automatic three-store recovery completed: %s", restored)
+                    except Exception:
+                        logger.exception(
+                            "Automatic recovery failed; existing database files and Git history were preserved."
+                        )
 
                 for _ in range(int(interval)):
                     if stopping:

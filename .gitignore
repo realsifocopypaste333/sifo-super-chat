@@ -33,6 +33,12 @@ __pycache__/
 *.sqlite3-shm
 *.db-wal
 *.db-shm
+vaults/github-cache/
+vaults/orchestration/.three-store-initialized
+vaults/orchestration/.orchestration.lock
+vaults/orchestration/recovery-backups/
+vaults/orchestration/.*.restore-*
+vaults/orchestration/.*.rollback-*
 vaults/berkas/
 vaults/catatan-pribadi/
 vaults/catatan-pribadi/self-learning/

@@ -30,7 +30,7 @@ jobs:
       - name: Install system libraries
         run: |
           sudo apt-get update
-          sudo apt-get install -y ffmpeg git build-essential cmake rustc cargo nodejs
+          sudo apt-get install -y ffmpeg git 7zip build-essential cmake rustc cargo nodejs
 
       - name: Install Python dependencies
         run: |
