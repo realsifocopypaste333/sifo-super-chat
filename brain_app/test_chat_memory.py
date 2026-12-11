@@ -366,7 +366,7 @@ class SavedChatMemoryTests(unittest.TestCase):
                 return None
 
         proxy = NonClosingConnection(self.db)
-        with patch("brain_app.services.get_db", return_value=proxy), \\
+        with patch("brain_app.services.get_db", return_value=proxy), \
              patch("brain_app.services.get_embedding", side_effect=RuntimeError("offline")):
             results = services._retrieve_saved_chat_history(
                 "Apa fungsi NATS?", owner_id=999
