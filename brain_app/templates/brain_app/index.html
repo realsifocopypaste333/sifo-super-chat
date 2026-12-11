@@ -916,7 +916,7 @@ body{position:relative}
    <div class="field">
     <label for="custom-provider-auto-key">API key / access token</label>
     <input id="custom-provider-auto-key" type="password" autocomplete="new-password" spellcheck="false" autocapitalize="off" placeholder="Tempel atau masukkan API key di sini">
-    <small class="muted">Key tidak ditampilkan kembali. Deteksi memakai pemeriksaan autentikasi dan katalog provider yang relevan. Tidak mengirim chat berbayar hanya untuk mengenali key.</small>
+    <small class="muted">Deteksi otomatis, verifikasi & simpan ke manager. Key tidak ditampilkan kembali. Deteksi memakai pemeriksaan autentikasi dan katalog provider yang relevan. Tidak mengirim chat berbayar hanya untuk mengenali key.</small>
    </div>
    <div class="actions" style="flex-wrap:wrap">
     <button class="btn primary" id="custom-provider-auto-connect" type="button">Deteksi</button>
@@ -999,7 +999,7 @@ body{position:relative}
  <section class="card" id="custom-ai-model-card" style="margin-top:14px" hidden>
   <div class="eyebrow">04 · ACTIVE MODEL PICKER</div><h2 class="section-title">Model Custom AI yang tersedia</h2>
   <p class="muted">Pilih model yang sudah diverifikasi dan sesuai tier akun. Model yang belum lolos verifikasi tetap terlihat dengan alasan mengapa belum dapat dipilih.</p>
-  <div class="field custom-ai-model-picker-field"><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model Custom AI dalam satu kolom"><div class="empty custom-ai-model-empty">Memuat model dari seluruh profil…</div></div><select class="select" id="custom-ai-model-select" hidden aria-hidden="true" tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Model akan dikelompokkan menurut profil API. Pemilih model di toolbar chat tidak diubah.</small></div>
+  <div class="field custom-ai-model-picker-field"><div id="custom-ai-model-grid" class="custom-ai-model-grid" aria-label="Daftar model Custom AI dalam satu kolom"><div class="empty custom-ai-model-empty">Memuat model dari seluruh profil…</div></div><select class="select" id="custom-ai-model-select" hidden tabindex="-1"><option value="">Memuat model custom…</option></select><small class="muted" id="custom-ai-model-list-summary">Model akan dikelompokkan menurut profil API. Pemilih model di toolbar chat tidak diubah.</small></div>
   <div class="status" id="custom-ai-model-status" role="status" aria-live="polite"></div>
  </section>
  <section class="card" style="margin-top:14px"><h3 class="section-title">Cara kerja deteksi & keamanan</h3><ol class="muted"><li>Analisis format/prefix key secara lokal untuk menyusun kandidat provider tanpa menampilkan atau membocorkan secret.</li><li>Jika format key dipakai beberapa provider, lakukan probe verifikasi baca-saja hanya ke kandidat yang relevan; SIFO tidak mengirim key secara membabi buta ke semua endpoint.</li><li>Ambil katalog model aktual dari provider/profil, termasuk metadata harga, konteks, kemampuan, dan status ketersediaan bila API menyediakannya.</li><li>Simpan setiap API key sebagai profil terpisah, dengan identitas profil yang aman, status verifikasi, tier akun, dan katalog masing-masing.</li><li>Masukkan model profil yang lolos kebijakan tier ke pemilih AI utama secara otomatis, dikelompokkan berdasarkan provider dan profil API key.</li><li>Verifikasi ulang profil yang kedaluwarsa, tampilkan alasan kegagalan, dan izinkan pemeriksaan semua key dari panel profil.</li></ol><p class="muted">Tidak semua provider mengungkap status billing atau harga secara lengkap melalui API. Jika identitas key tidak dapat dipastikan dengan aman, SIFO harus menampilkan alasan yang jelas dan tidak menebak provider. API key tidak pernah ditampilkan kembali atau dimasukkan ke label grup model.</p></section>
@@ -1572,7 +1572,7 @@ async function retryLastAnswer(){
  await send({retry:true,message:lastUser.content});
 }
 function resendMessage(message){$('msg-input').value=message;$('msg-input').focus();send()}
-$('paste-btn')?.addEventListener('click',async()=>{try{$('msg-input').value=await navigator.clipboard.readText();$('msg-input').focus();$('msg-input').dispatchEvent(new Event('input',{bubbles:true}))}catch(e){$('msg-input').focus();status('Izin clipboard tidak tersedia. Gunakan Ctrl+V.')}});
+$('paste-btn')?.addEventListener('click',async()=>{try{const items=await navigator.clipboard.read();const item=items.find(entry=>entry.types.includes('text/plain'));$('msg-input').value=item?await(await item.getType('text/plain')).text():'';$('msg-input').focus();$('msg-input').dispatchEvent(new Event('input',{bubbles:true}))}catch(e){$('msg-input').focus();status('Izin clipboard tidak tersedia. Gunakan Ctrl+V.')}});
 $('sidebar-new-chat').onclick=()=>{resetChatView('Chat baru siap');status('Percakapan baru dimulai. Riwayat lama tetap tersimpan.')};
 async function send(options={}){
  const message=(options.message??$('msg-input').value).trim();
