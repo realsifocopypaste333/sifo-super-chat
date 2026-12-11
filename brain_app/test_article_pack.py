@@ -129,12 +129,12 @@ class ArticlePackTests(SimpleTestCase):
 
             views._ARTICLE_ACTIVE_JOBS.discard("job_claim_test")
             submit = __import__("unittest.mock", fromlist=["Mock"]).Mock()
-            with patch("brain_app.views.get_db", side_effect=connect), \\
-                 patch.object(views._ARTICLE_EXECUTOR, "submit", submit):
-                self.assertTrue(views._schedule_article_job("job_claim_test", {"owner_id": 0}))
-                # Simulate a second Gunicorn worker: it has no shared in-memory lock.
-                views._ARTICLE_ACTIVE_JOBS.discard("job_claim_test")
-                self.assertFalse(views._schedule_article_job("job_claim_test", {"owner_id": 0}))
+            with patch("brain_app.views.get_db", side_effect=connect):
+                with patch.object(views._ARTICLE_EXECUTOR, "submit", submit):
+                    self.assertTrue(views._schedule_article_job("job_claim_test", {"owner_id": 0}))
+                    # Simulate a second Gunicorn worker: it has no shared in-memory lock.
+                    views._ARTICLE_ACTIVE_JOBS.discard("job_claim_test")
+                    self.assertFalse(views._schedule_article_job("job_claim_test", {"owner_id": 0}))
             self.assertEqual(submit.call_count, 1)
             with sqlite3.connect(database_path) as db:
                 status = db.execute(
