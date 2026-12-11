@@ -1121,7 +1121,7 @@ def _public_biography_subject(query):
                 return subject[:180]
     return None
 
-def _research_public_biography(query, max_pages=5):
+def _research_public_biography(query, max_pages=15):
     """Gather broader, deterministic evidence for clear biography questions.
 
     Search multiple complementary angles so the answer is not built from one
@@ -1161,7 +1161,7 @@ def _research_public_biography(query, max_pages=5):
         seen_urls.add(url)
         title = title_match.group(1).strip() if title_match else subject
         candidates.append((title, url, block))
-        if len(candidates) >= max(1, min(int(max_pages), 5)):
+        if len(candidates) >= max(1, min(int(max_pages), 20)):
             break
 
     def read_candidate(candidate):
@@ -1170,7 +1170,7 @@ def _research_public_biography(query, max_pages=5):
         if page and not page.startswith(
             ("Gagal membaca", "Akses ke", "URL bukan", "Redirect tidak", "Hostname")
         ):
-            return f"SOURCE: {title}\nURL: {url}\n{page[:4500]}"
+            return f"SOURCE: {title}\nURL: {url}\n{page[:8500]}"
         return f"SOURCE: {title}\nURL: {url}\n{block[:2200]}"
 
     # Fetch selected source pages concurrently; map preserves citation order.
@@ -1418,7 +1418,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     # Biography questions receive deterministic source retrieval before model
     # generation, so small local models do not have to initiate tool calls.
     try:
-        biography_evidence = _research_public_biography(pertanyaan, max_pages=5)
+        biography_evidence = _research_public_biography(pertanyaan, max_pages=15)
     except Exception:
         biography_evidence = ""
     if biography_evidence:
@@ -1480,9 +1480,36 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             continue
 
         jawaban = resp.get("content") or "(Jawaban kosong dari model)"
-        # Avoid a second full model generation automatically: on local
-        # Vulkan hardware this can look like a frozen chat. Keep the first answer
-        # and allow a deeper continuation when the user explicitly asks for it.
+        if biography_evidence and _biography_answer_needs_expansion(jawaban):
+            # One bounded quality-repair pass: preserve the original answer and
+            # source evidence, but require a genuinely developed article. No
+            # extra web/tool loop is triggered, keeping token use predictable.
+            repair_messages = messages + [{
+                "role": "user",
+                "content": (
+                    "QUALITY CHECK FAILED: this biography is too short or lacks "
+                    "section structure. Rewrite it as a complete, professional "
+                    "encyclopedia article using ONLY the research evidence already "
+                    "provided in this conversation. Include a substantial lead "
+                    "and at least 12 relevant, clearly explained sections (normally "
+                    "7000–11000 words when sources support that depth). Cover the "
+                    "subject's background, career chronology, major works, style/"
+                    "influence, and documented recognition as relevant. Add inline "
+                    "Markdown source links to factual claims. Do not pad, speculate, "
+                    "or invent missing facts. Output only the finished article."
+                ),
+            }]
+            try:
+                repaired = chat_llm(repair_messages, tools=[])
+                if not repaired.get("tool_calls"):
+                    # Reject heading-only/truncated repair output instead of
+                    # replacing the original answer with a broken fragment.
+                    jawaban = _select_biography_repair(
+                        jawaban, repaired.get("content") or ""
+                    )
+            except Exception:
+                # A repair pass is best-effort; never discard the initial answer.
+                pass
         jawaban = _clean_model_response_artifacts(jawaban)
         gpu_status = None
         if force_ollama_vulkan() and provider_uses_local_ollama(provider):
