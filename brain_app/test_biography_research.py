@@ -114,8 +114,15 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "## Music\nDetails.\n\n"
             "## Legacy\n" + ("Documented facts. " * 120)
         )
-        self.assertEqual(services._select_biography_repair(original, complete), complete)
-        self.assertEqual(services._select_biography_repair(complete, original), complete)
+        cleaned_complete = services._clean_model_response_artifacts(complete)
+        self.assertEqual(
+            services._select_biography_repair(original, complete),
+            cleaned_complete,
+        )
+        self.assertEqual(
+            services._select_biography_repair(complete, original),
+            cleaned_complete,
+        )
 
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
