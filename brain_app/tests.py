@@ -886,7 +886,7 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         provider, label, base_url = provider_engine.detect_custom_provider("sk-deepseek-test")
 
         self.assertEqual(provider, "deepseek")
-        self.assertEqual(base_url, "https://api.deepseek.com/v1")
+        self.assertEqual(base_url, "https://api.deepseek.com")
         self.assertEqual(mock_get.call_count, 4)
 
     @patch("brain_app.providers.requests.get")
