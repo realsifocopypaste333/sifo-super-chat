@@ -139,15 +139,25 @@ class ProviderConfigurationTests(SimpleTestCase):
             "lfm3-nothink:latest",
         )
 
-    def test_litellm_offline_recovery_uses_installed_liquidai_ollama_model(self):
+    def test_litellm_offline_recovery_loads_cold_installed_model_before_gpu_check(self):
         response = Mock()
         response.raise_for_status.return_value = None
         response.json.return_value = {"models": [{"name": "lfm3:latest"}]}
+        events = []
+
+        def generate(*args, **kwargs):
+            events.append("generate")
+            return {"content": "local answer", "tool_calls": []}
+
+        def verify_gpu(model):
+            events.append("gpu_check")
+            self.assertEqual(model, "lfm3:latest")
+            return {"full_gpu": True, "selected": {"name": model, "gpu_percent": 100}}
+
         with patch("brain_app.services.requests.get", return_value=response), \
-             patch.object(services, "force_ollama_vulkan", return_value=False), \
-             patch.object(services, "chat_llm", return_value={
-                 "content": "local answer", "tool_calls": [],
-             }) as chat:
+             patch.object(services, "force_ollama_vulkan", return_value=True), \
+             patch.object(services, "chat_llm", side_effect=generate) as chat, \
+             patch.object(services.ollama_manager, "vulkan_status", side_effect=verify_gpu):
             result = services._try_offline_local_chat(
                 [{"role": "user", "content": "hello"}],
                 "litellm",
@@ -155,6 +165,28 @@ class ProviderConfigurationTests(SimpleTestCase):
             )
         self.assertEqual(result["answer"], "local answer")
         self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3:latest"))
+        self.assertEqual(events, ["generate", "gpu_check"])
+
+    def test_litellm_offline_recovery_rejects_cpu_or_partial_gpu_result(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"models": [{"name": "lfm3:latest"}]}
+        with patch("brain_app.services.requests.get", return_value=response), \
+             patch.object(services, "force_ollama_vulkan", return_value=True), \
+             patch.object(services, "chat_llm", return_value={
+                 "content": "must not be returned", "tool_calls": [],
+             }) as chat, \
+             patch.object(services.ollama_manager, "vulkan_status", return_value={
+                 "full_gpu": False, "selected": {"name": "lfm3:latest", "gpu_percent": 70},
+             }) as gpu:
+            result = services._try_offline_local_chat(
+                [{"role": "user", "content": "hello"}],
+                "litellm",
+                "lfm3-nothink",
+            )
+        self.assertIsNone(result)
+        chat.assert_called_once()
+        gpu.assert_called_once_with("lfm3:latest")
 
     def test_litellm_does_not_hide_authentication_or_quota_failures(self):
         denied = providers.requests.Response()
