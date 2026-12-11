@@ -281,9 +281,6 @@ class CustomProviderRegistryTests(SimpleTestCase):
             with self.subTest(control=control_id):
                 self.assertIn(f'id="{control_id}"', detector)
         self.assertNotIn('aria-hidden="true"', detector)
-        # The detector is the fragment under test; aria-hidden on unrelated page
-        # decorations (canvas, karaoke progress, UI drawer) must not be treated
-        # as hidden detector controls.
         self.assertNotIn("<div hidden", detector)
         self.assertIn("Object.entries(OLLAMA_PRESETS)", template)
 
