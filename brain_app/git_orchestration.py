@@ -346,7 +346,7 @@ def store_article_pack(pack_id: str, packed: dict, project: str = "sifo-super-ch
         "chunks": manifest_chunks, "created_at": stamp,
     }
     atomic_write(pack_dir / "manifest.json",
-                 json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\\n")
+                 json.dumps(manifest, ensure_ascii=False, sort_keys=True, indent=2) + "\n")
     relative_manifest = str((pack_dir / "manifest.json").relative_to(CODING_GIT))
     with _database(CODING_DB) as db:
         db.execute("BEGIN IMMEDIATE")
