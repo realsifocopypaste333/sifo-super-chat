@@ -1590,7 +1590,32 @@ async function send(options={}){
  $('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();
  status(isEnglishUi?'Contacting Ollama Vulkan…':'Menghubungi Ollama Vulkan…');
  try{
-  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();renderCompressionStatus(d.compression,d);
+  const r=await api('/api/chat/upload/',{method:'POST',body:data});let d=await r.json();
+  if(d.async_job){
+   if(d.conversation_id)conversationId=d.conversation_id;
+   status(isEnglishUi?'Researching and writing the full article in the background…':'Meneliti dan menulis artikel lengkap di latar belakang…');
+   let delay=1200;
+   while(true){
+    await new Promise(resolve=>setTimeout(resolve,delay));
+    try{
+     const poll=await api('/api/chat/jobs/'+encodeURIComponent(d.job_id)+'/');d=await poll.json();
+     if(d.status==='completed')break;
+     if(d.status==='failed'||d.status==='cancelled')throw Error(d.error||'Generasi artikel gagal.');
+     pending.content.textContent=isEnglishUi
+      ?'SIFO is researching sources and writing the article in the background. This can take several minutes; you can keep this page open.'
+      :'SIFO sedang meneliti sumber dan menulis artikel di latar belakang. Proses dapat berlangsung beberapa menit; halaman ini boleh tetap terbuka.';
+     status(isEnglishUi?'Long-form article generation · running':'Penulisan artikel panjang · berjalan');
+     delay=Math.min(7000,Math.round(delay*1.35));
+    }catch(pollError){
+     if(/NetworkError|Failed to fetch|Load failed|fetch resource/i.test(String(pollError.message||pollError))){
+      status(isEnglishUi?'Connection interrupted; reconnecting to the saved article job…':'Koneksi terputus; menyambungkan kembali ke pekerjaan artikel tersimpan…');
+      delay=Math.min(10000,Math.round(delay*1.5));continue;
+     }
+     throw pollError;
+    }
+   }
+  }
+  renderCompressionStatus(d.compression,d);
   const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
   tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));
