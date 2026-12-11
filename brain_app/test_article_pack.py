@@ -41,7 +41,7 @@ class ArticlePackTests(SimpleTestCase):
         from unittest.mock import patch
         from brain_app import git_orchestration as orchestration
 
-        article = "# Artikel\\n\\n" + ("Isi utuh. 🧠\\n\\n" * 400)
+        article = "# Artikel\n\n" + ("Isi utuh. 🧠\n\n" * 400)
         packed = pack_article(article, max_chars=900)
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -81,7 +81,7 @@ class ArticlePackTests(SimpleTestCase):
         from unittest.mock import patch
         from brain_app import git_orchestration as orchestration
 
-        packed = pack_article("# Aman\\n\\nIsi valid.", max_chars=256)
+        packed = pack_article("# Aman\n\nIsi valid.", max_chars=256)
         packed["chunks"][0]["sha256"] = "0" * 64
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
