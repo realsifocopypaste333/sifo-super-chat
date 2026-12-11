@@ -6,9 +6,9 @@ from brain_app.article_pack import pack_article, unpack_article, pack_job_payloa
 class ArticlePackTests(SimpleTestCase):
     def test_article_round_trip_preserves_markdown_exactly(self):
         article = (
-            "# Biografi Lengkap\\n\\n"
-            + ("Paragraf dengan tanda baca, emoji 🧠, dan fakta yang harus utuh.\\n\\n" * 900)
-            + "## Bab Penutup\\n\\nSelesai.\\n"
+            "# Biografi Lengkap\n\n"
+            + ("Paragraf dengan tanda baca, emoji 🧠, dan fakta yang harus utuh.\n\n" * 900)
+            + "## Bab Penutup\n\nSelesai.\n"
         )
         packed = pack_article(article, max_chars=1800)
         restored = unpack_article(packed["chunks"], packed["sha256"])
@@ -23,9 +23,10 @@ class ArticlePackTests(SimpleTestCase):
         self.assertEqual(unpack_article(packed["chunks"], packed["sha256"]), "")
 
     def test_chunk_order_and_integrity_are_enforced(self):
-        packed = pack_article("## Bab 1\\n\\n" + ("Isi.\\n" * 400), max_chars=120)
+        article = "## Bab 1\n\n" + ("Isi.\n" * 400)
+        packed = pack_article(article, max_chars=300)
         damaged = list(reversed(packed["chunks"]))
-        self.assertEqual(unpack_article(damaged, packed["sha256"]), "## Bab 1\\n\\n" + ("Isi.\\n" * 400))
+        self.assertEqual(unpack_article(damaged, packed["sha256"]), article)
         damaged[0] = dict(damaged[0], sha256="0" * 64)
         with self.assertRaises(ValueError):
             unpack_article(damaged)
