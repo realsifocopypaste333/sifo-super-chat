@@ -156,6 +156,54 @@ class SavedChatMemoryTests(unittest.TestCase):
             [],
         )
 
+    def test_chat_pipeline_injects_saved_answers_and_skips_unneeded_web_search(self):
+        from unittest.mock import Mock, patch
+        from brain_app import services
+
+        saved = [{
+            "id": 1,
+            "question": "Siapa Ayumi Hamasaki?",
+            "answer": "Ayumi Hamasaki adalah penyanyi Jepang.",
+            "coverage": 1.0,
+            "jaccard": 1.0,
+            "exact": True,
+            "relevance": 1.0,
+            "conversation_title": "Biografi",
+            "answered_at": "2026-01-01",
+        }]
+        web_tool = Mock(side_effect=AssertionError("web search must be skipped"))
+        model_responses = [
+            {
+                "content": "",
+                "tool_calls": [{
+                    "name": "cari_di_internet",
+                    "arguments": {"query": "Ayumi Hamasaki"},
+                }],
+            },
+            {"content": "Jawaban memakai memori lokal."},
+        ]
+        with patch("brain_app.services.konfig_aktif", return_value=("openai", "cloud-test")), \
+             patch("brain_app.services.agent_skills.plan_opencode_skill_workflow", return_value={"selected": []}), \
+             patch("brain_app.services.agent_skills.prompt_skill_catalog", return_value=""), \
+             patch("brain_app.git_orchestration.context_prompt", return_value=""), \
+             patch("brain_app.services._retrieve_saved_chat_history", return_value=saved), \
+             patch("brain_app.services._research_public_biography") as biography, \
+             patch("brain_app.services.compress_chat_messages", return_value=([], "", None, {})), \
+             patch("brain_app.services.chat_llm", side_effect=model_responses) as model, \
+             patch.dict(services.TOOL_DISPATCH, {"cari_di_internet": web_tool}), \
+             patch("brain_app.services.belajar_dari_interaksi", return_value={"ok": False}):
+            result = services.proses_chat_ai(
+                "Siapa Ayumi Hamasaki?", chat_owner_id=17
+            )
+
+        biography.assert_not_called()
+        web_tool.assert_not_called()
+        self.assertEqual(model.call_count, 2)
+        first_messages = model.call_args_list[0].args[0]
+        self.assertIn("Ayumi Hamasaki adalah penyanyi Jepang", first_messages[0]["content"])
+        self.assertEqual(result["jawaban"], "Jawaban memakai memori lokal.")
+        self.assertTrue(any("Memori chat lokal" in item for item in result["jejak"]))
+
     def test_local_memory_suppresses_web_only_for_strong_noncurrent_matches(self):
         strong = [{"exact": True, "coverage": 1.0, "jaccard": 1.0, "relevance": 1.0}]
         weak = [{"exact": False, "coverage": 0.2, "jaccard": 0.1, "relevance": 0.1}]
