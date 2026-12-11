@@ -1,4 +1,3 @@
-import contextlib
 import json
 import sqlite3
 import tempfile
@@ -78,12 +77,10 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
         with patch("brain_app.views.get_db", side_effect=self._connect), \
              patch("brain_app.views.proses_chat_ai", return_value=model_result), \
              patch("brain_app.views._require_full_vulkan_gpu", return_value=None), \
-             patch(
-                 "brain_app.views.ollama_request_scope",
-                 side_effect=lambda *_args: contextlib.nullcontext(),
-             ):
+             patch("brain_app.views.ollama_request_scope") as request_scope:
             response = views.api_chat_upload(request)
 
+        request_scope.assert_called_once_with(0, "local-anonymous-chat-1")
         self.assertEqual(response.status_code, 200, response.content.decode("utf-8"))
         payload = json.loads(response.content)
         self.assertIn("conversation_id", payload)
