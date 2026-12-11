@@ -1483,13 +1483,9 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
         if provider_uses_local_ollama(preferred_provider):
             preferred = ollama_model_target(preferred_provider, preferred_model) or ""
         preferred = os.environ.get("SIFO_OFFLINE_CHAT_MODEL", "").strip() or preferred
-        selected = preferred if preferred in names else names[0]
-
-        gpu = None
-        if force_ollama_vulkan():
-            gpu = ollama_manager.vulkan_status(selected)
-            if not gpu.get("full_gpu"):
-                return None
+        candidates = ([preferred] if preferred in names else []) + [
+            name for name in names if name != preferred
+        ]
 
         offline_messages = list(messages)
         offline_messages.insert(1, {
@@ -1502,19 +1498,30 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
                 "answers as historical evidence and mention their date when relevant."
             ),
         })
-        result = chat_llm(
-            offline_messages, tools=[], otak=("ollama", selected), max_tokens=2048
-        )
-        if result.get("tool_calls"):
-            return None
-        answer = str(result.get("content") or "").strip()
-        if not answer:
-            return None
-        return {
-            "answer": answer,
-            "model": selected,
-            "gpu": gpu.get("selected") if gpu else None,
-        }
+        for selected in candidates[:8]:
+            gpu = None
+            try:
+                if force_ollama_vulkan():
+                    gpu = ollama_manager.vulkan_status(selected)
+                    if not gpu.get("full_gpu"):
+                        continue
+                result = chat_llm(
+                    offline_messages, tools=[], otak=("ollama", selected), max_tokens=2048
+                )
+                if result.get("tool_calls"):
+                    continue
+                answer = str(result.get("content") or "").strip()
+                if answer:
+                    return {
+                        "answer": answer,
+                        "model": selected,
+                        "gpu": gpu.get("selected") if gpu else None,
+                    }
+            except Exception:
+                # A tagged model may be embedding-only or incompatible with chat.
+                # Try the next installed local model without any external request.
+                continue
+        return None
     except Exception:
         return None
 
@@ -1621,15 +1628,11 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
 
     # Biography questions receive deterministic source retrieval before model
     # generation, so small local models do not have to initiate tool calls.
+    local_answer_is_sufficient = False
     try:
         from . import chat_memory
-        local_answer_is_sufficient = (
-            bool(saved_chat_results)
-            and not chat_memory.is_time_sensitive(pertanyaan)
-            and (
-                chat_memory.has_confident_reuse(saved_chat_results, pertanyaan)
-                or float(saved_chat_results[0].get("relevance", 0.0)) >= 0.28
-            )
+        local_answer_is_sufficient = chat_memory.should_prefer_local(
+            saved_chat_results, pertanyaan
         )
         biography_evidence = (
             "" if local_answer_is_sufficient
@@ -1713,7 +1716,14 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     fungsi = _dispatch_lsp_tool(fname)
                 else:
                     fungsi = TOOL_DISPATCH.get(fname)
-                hasil = fungsi(**args) if fungsi else "Alat tidak dikenal."
+                if fname in {"cari_di_internet", "baca_halaman_web"} and local_answer_is_sufficient:
+                    hasil = (
+                        "Pencarian web dilewati: jawaban yang relevan sudah ditemukan di riwayat "
+                        "chat lokal milik pengguna. Jawab berdasarkan konteks riwayat lokal yang "
+                        "disediakan. Jangan menyatakan bahwa sumber web baru telah diperiksa."
+                    )
+                else:
+                    hasil = fungsi(**args) if fungsi else "Alat tidak dikenal."
                 if fname == "load_opencode_skill" and str(hasil).startswith("[OPENCODE SKILL LOADED:"):
                     skill_id = str(args.get("skill_id") or "").strip()
                     if skill_id and skill_id not in skills_used:

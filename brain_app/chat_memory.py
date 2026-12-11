@@ -16,7 +16,7 @@ _STOP_WORDS = {
     "dan", "yang", "untuk", "dari", "dengan", "atau", "ini", "itu", "apa",
     "bagaimana", "kenapa", "mengapa", "apakah", "saya", "aku", "kamu",
     "the", "and", "for", "from", "with", "what", "when", "where", "which",
-    "who", "how", "why", "does", "did", "are", "was", "were", "is", "a",
+    "who", "how", "why", "does", "did", "are", "was", "were", "is", "siapa", "a",
     "an", "of", "to", "in", "on", "at", "by", "it", "this", "that",
 }
 
@@ -320,8 +320,22 @@ def is_time_sensitive(query: str) -> bool:
         "hari ini", "sekarang", "terbaru", "saat ini", "minggu ini",
         "bulan ini", "malam ini", "besok", "kemarin", "kurs", "harga saham",
         "nilai tukar", "cuaca", "jadwal", "skor", "hasil pertandingan",
+        "wikipedia", "cek internet", "check the web", "search the web",
+        "di internet", "sumber resmi", "referensi", "citation", "source link",
+        "rilis terbaru", "versi terbaru", "update terbaru",
     )
     return any(marker in text for marker in markers)
+
+
+def should_prefer_local(results: list[dict], query: str) -> bool:
+    """Avoid web calls when a strong, non-current answer already exists locally."""
+    if not results or is_time_sensitive(query):
+        return False
+    best = results[0]
+    return (
+        has_confident_reuse(results, query)
+        or float(best.get("relevance", 0.0)) >= 0.45
+    )
 
 
 def build_context(results: list[dict], max_chars: int = 9000) -> str:

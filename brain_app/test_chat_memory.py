@@ -156,6 +156,47 @@ class SavedChatMemoryTests(unittest.TestCase):
             [],
         )
 
+    def test_local_memory_suppresses_web_only_for_strong_noncurrent_matches(self):
+        strong = [{"exact": True, "coverage": 1.0, "jaccard": 1.0, "relevance": 1.0}]
+        weak = [{"exact": False, "coverage": 0.2, "jaccard": 0.1, "relevance": 0.1}]
+        self.assertTrue(chat_memory.should_prefer_local(strong, "Siapa Ayumi Hamasaki?"))
+        self.assertFalse(chat_memory.should_prefer_local(strong, "Harga saham hari ini"))
+        self.assertFalse(chat_memory.should_prefer_local(weak, "Siapa Ayumi Hamasaki?"))
+        self.assertFalse(chat_memory.should_prefer_local(strong, "Check Wikipedia for this"))
+
+    def test_offline_fallback_uses_installed_local_chat_model_without_web_tools(self):
+        from unittest.mock import Mock, patch
+        from brain_app import services
+
+        tags = Mock()
+        tags.json.return_value = {
+            "models": [{"name": "nomic-embed-text"}, {"name": "qwen-local:latest"}]
+        }
+        with patch("brain_app.services.requests.get", return_value=tags) as get_tags, \
+             patch("brain_app.services.force_ollama_vulkan", return_value=False), \
+             patch("brain_app.services.chat_llm", side_effect=[
+                 RuntimeError("embedding-only model"),
+                 {"content": "Jawaban lokal dari memori."},
+             ]) as local_chat:
+            result = services._try_offline_local_chat(
+                [{"role": "system", "content": "memory"}], "openai", "cloud-model"
+            )
+        self.assertEqual(result["model"], "qwen-local:latest")
+        self.assertEqual(result["answer"], "Jawaban lokal dari memori.")
+        get_tags.assert_called_once()
+        self.assertTrue(all(call.kwargs.get("tools") == [] for call in local_chat.call_args_list))
+        self.assertTrue(all(call.kwargs.get("otak", ())[0] == "ollama" for call in local_chat.call_args_list))
+
+    def test_cached_answer_refuses_time_sensitive_reuse(self):
+        from brain_app import services
+        rows = [{
+            "exact": True, "coverage": 1.0, "jaccard": 1.0,
+            "answer": "Jawaban yang tersimpan.", "conversation_title": "Chat lama",
+            "answered_at": "2026-01-01",
+        }]
+        self.assertIn("Jawaban yang tersimpan", services._cached_chat_answer(rows, "Apa itu SQLite?"))
+        self.assertIsNone(services._cached_chat_answer(rows, "Harga saham hari ini?"))
+
     def test_direct_reuse_is_conservative_and_avoids_time_sensitive_questions(self):
         self._ensure()
         self.assertTrue(chat_memory.has_confident_reuse(
