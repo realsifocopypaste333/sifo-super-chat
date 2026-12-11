@@ -1572,7 +1572,7 @@ async function retryLastAnswer(){
  await send({retry:true,message:lastUser.content});
 }
 function resendMessage(message){$('msg-input').value=message;$('msg-input').focus();send()}
-$('paste-btn')?.addEventListener('click',async()=>{try{const items=await navigator.clipboard.read();const item=items.find(entry=>entry.types.includes('text/plain'));$('msg-input').value=item?await(await item.getType('text/plain')).text():'';$('msg-input').focus();$('msg-input').dispatchEvent(new Event('input',{bubbles:true}))}catch(e){$('msg-input').focus();status('Izin clipboard tidak tersedia. Gunakan Ctrl+V.')}});
+$('paste-btn')?.addEventListener('click',async()=>{try{$('msg-input').value=await navigator.clipboard.readText();$('msg-input').focus();$('msg-input').dispatchEvent(new Event('input',{bubbles:true}))}catch(e){$('msg-input').focus();status('Izin clipboard tidak tersedia. Gunakan Ctrl+V.')}});
 $('sidebar-new-chat').onclick=()=>{resetChatView('Chat baru siap');status('Percakapan baru dimulai. Riwayat lama tetap tersimpan.')};
 async function send(options={}){
  const message=(options.message??$('msg-input').value).trim();
