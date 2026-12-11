@@ -106,3 +106,40 @@ class ArticlePackTests(SimpleTestCase):
                 for item in reversed(patches):
                     item.stop()
 
+    def test_article_job_claim_is_atomic_across_worker_processes(self):
+        import sqlite3
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from brain_app import views
+
+        with tempfile.TemporaryDirectory() as directory:
+            database_path = Path(directory) / "jobs.sqlite3"
+            with sqlite3.connect(database_path) as db:
+                db.execute(
+                    "CREATE TABLE chat_generation_jobs (id TEXT PRIMARY KEY, status TEXT NOT NULL, "
+                    "error TEXT NOT NULL DEFAULT '', updated_at TEXT DEFAULT CURRENT_TIMESTAMP)"
+                )
+                db.execute(
+                    "INSERT INTO chat_generation_jobs(id,status) VALUES('job_claim_test','queued')"
+                )
+
+            def connect():
+                return sqlite3.connect(database_path, timeout=5)
+
+            views._ARTICLE_ACTIVE_JOBS.discard("job_claim_test")
+            submit = __import__("unittest.mock", fromlist=["Mock"]).Mock()
+            with patch("brain_app.views.get_db", side_effect=connect), \\
+                 patch.object(views._ARTICLE_EXECUTOR, "submit", submit):
+                self.assertTrue(views._schedule_article_job("job_claim_test", {"owner_id": 0}))
+                # Simulate a second Gunicorn worker: it has no shared in-memory lock.
+                views._ARTICLE_ACTIVE_JOBS.discard("job_claim_test")
+                self.assertFalse(views._schedule_article_job("job_claim_test", {"owner_id": 0}))
+            self.assertEqual(submit.call_count, 1)
+            with sqlite3.connect(database_path) as db:
+                status = db.execute(
+                    "SELECT status FROM chat_generation_jobs WHERE id='job_claim_test'"
+                ).fetchone()[0]
+            self.assertEqual(status, "running")
+            views._ARTICLE_ACTIVE_JOBS.discard("job_claim_test")
+
