@@ -1370,7 +1370,11 @@ if [ "${#OLLAMA_MODEL_FAILURES[@]}" -gt 0 ]; then
   error "Perbaiki koneksi Ollama/Registry lalu jalankan installer lagi; model yang sudah berhasil terpasang akan otomatis dilewati." "Fix Ollama/registry connectivity and rerun the installer; successfully installed models will be skipped."
   exit 1
 fi
-success "Semua 8 entri model wajib siap: 6 payload unik + 2 alias LFM3." "All 8 required model entries are ready: 6 unique payloads + 2 LFM3 aliases."
+if [[ "${SIFO_LIQUIDAI_ONLY:-0}" == "1" ]]; then
+  success "Satu model LiquidAI LFM3 siap: lfm3:latest." "The single LiquidAI LFM3 model is ready: lfm3:latest."
+else
+  success "Semua 8 entri model wajib siap: 6 payload unik + 2 alias LFM3." "All 8 required model entries are ready: 6 unique payloads + 2 LFM3 aliases."
+fi
 
 # Pull the currently selected local model if configured; failure does not block web startup.
 ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
