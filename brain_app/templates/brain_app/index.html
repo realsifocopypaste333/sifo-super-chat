@@ -1622,9 +1622,9 @@ async function send(options={}){
      if(d.status==='completed')break;
      if(d.status==='failed'||d.status==='cancelled')throw Error(d.error||'Generasi artikel gagal.');
      pending.content.textContent=isEnglishUi
-      ?'SIFO is researching sources and writing the article in the background. This can take several minutes; you can keep this page open.'
-      :'SIFO sedang meneliti sumber dan menulis artikel di latar belakang. Proses dapat berlangsung beberapa menit; halaman ini boleh tetap terbuka.';
-     status(isEnglishUi?'Long-form article generation · running':'Penulisan artikel panjang · berjalan');
+      ?'SIFO is thinking…'
+      :'SIFO sedang berpikir…';
+     status(isEnglishUi?'SIFO Thinking · running':'SIFO Thinking · berjalan');
      delay=Math.min(7000,Math.round(delay*1.35));
     }catch(pollError){
      if(/NetworkError|Failed to fetch|Load failed|fetch resource/i.test(String(pollError.message||pollError))){
