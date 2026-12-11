@@ -3329,6 +3329,63 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
     return {"content": msg.get("content") or "", "tool_calls": tool_calls}
 
 
+def _chat_litellm_with_alias_failover(model, messages, tools, max_tokens=None):
+    """Retry a failed LiteLLM alias through other aliases actually exposed by /models.
+
+    Some deployments intentionally expose only a subset of SIFO's bundled aliases
+    (for example the single-model LiquidAI profile). Never guess that an alias exists:
+    discover the live catalogue and fail over only to a listed model.
+    """
+    base_url = PROVIDERS["litellm"]["base_url"].rstrip("/")
+    api_key = _api_key("litellm")
+    headers = {"Authorization": f"Bearer {api_key}"} if api_key else {}
+    try:
+        return _chat_openai_endpoint(
+            base_url, api_key, model, messages, tools, max_tokens=max_tokens
+        )
+    except requests.RequestException as original_error:
+        response = getattr(original_error, "response", None)
+        status = getattr(response, "status_code", None)
+        # Authentication, permission and quota failures are account/configuration
+        # problems, not model availability failures; do not hide them by retrying.
+        if status in {401, 403, 429}:
+            raise
+        try:
+            catalogue_response = requests.get(
+                f"{base_url}/models", headers=headers, timeout=(3, 8)
+            )
+            catalogue_response.raise_for_status()
+            catalogue = catalogue_response.json()
+            entries = catalogue.get("data", []) if isinstance(catalogue, dict) else []
+            available = {
+                str(item.get("id") or "").strip()
+                for item in entries if isinstance(item, dict)
+            }
+        except (requests.RequestException, ValueError, TypeError, AttributeError):
+            raise original_error
+
+        priority = (
+            "lfm3-agent", "lfm3-fast", "lfm3-code", "granite-agent",
+            "qwen-agent", "ministral-agent", "lfm3-nothink",
+        )
+        candidates = [item for item in priority if item in available and item != model]
+        last_error = original_error
+        for fallback_model in candidates:
+            try:
+                return _chat_openai_endpoint(
+                    base_url, api_key, fallback_model, messages, tools,
+                    max_tokens=max_tokens,
+                )
+            except requests.RequestException as fallback_error:
+                fallback_status = getattr(
+                    getattr(fallback_error, "response", None), "status_code", None
+                )
+                if fallback_status in {401, 403, 429}:
+                    raise
+                last_error = fallback_error
+        raise last_error
+
+
 def _chat_openai(provider, model, messages, tools, max_tokens=None):
     if provider == "custom_openai":
         profile = _active_custom_profile_for_model(model)
@@ -3347,6 +3404,10 @@ def _chat_openai(provider, model, messages, tools, max_tokens=None):
             return _chat_openai_endpoint(
                 profile["base_url"], profile["api_key"], model, messages, tools, **token_args
             )
+    if provider == "litellm":
+        return _chat_litellm_with_alias_failover(
+            model, messages, tools, max_tokens=max_tokens
+        )
     return _chat_openai_endpoint(
         PROVIDERS[provider]["base_url"], _api_key(provider), model, messages, tools, max_tokens=max_tokens
     )
