@@ -33,6 +33,10 @@ class OllamaRequestCancelled(RuntimeError):
     """Raised when the user explicitly stops an in-flight Ollama generation."""
 
 
+class OpenAICompatibleResponseError(RuntimeError):
+    """The endpoint returned HTTP success but not a usable chat completion."""
+
+
 
 # LiteLLM aliases shipped with SIFO resolve to these exact local Ollama models.
 _LITELLM_OLLAMA_ALIASES = {
@@ -3313,20 +3317,110 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
         headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
     )
     res.raise_for_status()
-    msg = res.json()["choices"][0]["message"]
+    try:
+        body = res.json()
+    except (ValueError, TypeError) as exc:
+        raise OpenAICompatibleResponseError(
+            f"Provider {model} mengembalikan JSON chat yang tidak valid."
+        ) from exc
+    if not isinstance(body, dict):
+        raise OpenAICompatibleResponseError(
+            f"Provider {model} mengembalikan respons chat yang bukan objek JSON."
+        )
+    choices = body.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        raise OpenAICompatibleResponseError(
+            f"Provider {model} tidak mengembalikan choices chat yang valid."
+        )
+    msg = choices[0].get("message")
+    if not isinstance(msg, dict):
+        raise OpenAICompatibleResponseError(
+            f"Provider {model} tidak mengembalikan message chat yang valid."
+        )
+    content = msg.get("content")
+    if content is None:
+        content = ""
+    if not isinstance(content, str):
+        raise OpenAICompatibleResponseError(
+            f"Provider {model} mengembalikan format message.content yang tidak didukung."
+        )
+
+    raw_tool_calls = msg.get("tool_calls") or []
+    if not isinstance(raw_tool_calls, list):
+        raise OpenAICompatibleResponseError(
+            f"Provider {model} mengembalikan format tool_calls yang tidak valid."
+        )
     tool_calls = []
-    for tc in msg.get("tool_calls") or []:
-        args = tc["function"].get("arguments")
-        if isinstance(args, str):
+    for index, tc in enumerate(raw_tool_calls):
+        if not isinstance(tc, dict) or not isinstance(tc.get("function"), dict):
+            raise OpenAICompatibleResponseError(
+                f"Provider {model} mengembalikan struktur tool call yang tidak valid."
+            )
+        function = tc["function"]
+        name = function.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise OpenAICompatibleResponseError(
+                f"Provider {model} mengembalikan tool call tanpa nama fungsi."
+            )
+        args = function.get("arguments")
+        if args is None or args == "":
+            args = {}
+        elif isinstance(args, str):
             try:
-                args = json.loads(args or "{}")
-            except json.JSONDecodeError:
-                args = {}
+                args = json.loads(args)
+            except json.JSONDecodeError as exc:
+                raise OpenAICompatibleResponseError(
+                    f"Provider {model} mengembalikan argumen tool yang bukan JSON valid."
+                ) from exc
+        if not isinstance(args, dict):
+            raise OpenAICompatibleResponseError(
+                f"Provider {model} mengembalikan argumen tool yang bukan objek JSON."
+            )
         tool_calls.append({
-            "id": tc.get("id") or f"call_{len(tool_calls)}",
-            "name": tc["function"]["name"], "arguments": args or {},
+            "id": tc.get("id") or f"call_{index}",
+            "name": name.strip(),
+            "arguments": args,
         })
-    return {"content": msg.get("content") or "", "tool_calls": tool_calls}
+    if not content.strip() and not tool_calls:
+        raise OpenAICompatibleResponseError(
+            f"Provider {model} mengembalikan jawaban chat kosong."
+        )
+    return {"content": content, "tool_calls": tool_calls}
+
+
+def _litellm_retryable_error(error):
+    """Retry only model/transport/protocol failures, not invalid requests or account limits."""
+    if isinstance(error, OpenAICompatibleResponseError):
+        return True
+    if isinstance(error, (requests.Timeout, requests.ConnectionError)):
+        return True
+    response = getattr(error, "response", None)
+    status = getattr(response, "status_code", None)
+    if status is None:
+        return isinstance(error, requests.RequestException)
+    if status in {401, 403, 429}:
+        return False
+    if status in {404, 408, 425} or 500 <= status <= 599:
+        return True
+    if status == 400:
+        detail = ""
+        try:
+            payload = response.json()
+            if isinstance(payload, dict):
+                item = payload.get("error") or payload.get("message") or payload
+                if isinstance(item, dict):
+                    detail = str(item.get("message") or item.get("detail") or item)
+                else:
+                    detail = str(item)
+        except (ValueError, TypeError, AttributeError):
+            detail = str(getattr(response, "text", "") or "")
+        detail = detail.lower()
+        return any(marker in detail for marker in (
+            "model not found", "model does not exist", "unknown model",
+            "invalid model", "model unavailable", "model is not available",
+            "no deployments available for model", "deployment not found",
+        ))
+    return False
 
 
 def _chat_litellm_with_alias_failover(model, messages, tools, max_tokens=None):
@@ -3343,12 +3437,10 @@ def _chat_litellm_with_alias_failover(model, messages, tools, max_tokens=None):
         return _chat_openai_endpoint(
             base_url, api_key, model, messages, tools, max_tokens=max_tokens
         )
-    except requests.RequestException as original_error:
-        response = getattr(original_error, "response", None)
-        status = getattr(response, "status_code", None)
-        # Authentication, permission and quota failures are account/configuration
-        # problems, not model availability failures; do not hide them by retrying.
-        if status in {401, 403, 429}:
+    except (requests.RequestException, OpenAICompatibleResponseError) as original_error:
+        # Do not disguise malformed requests, credentials, permissions, or account
+        # quotas as model availability problems.
+        if not _litellm_retryable_error(original_error):
             raise
         try:
             catalogue_response = requests.get(
@@ -3371,16 +3463,17 @@ def _chat_litellm_with_alias_failover(model, messages, tools, max_tokens=None):
         candidates = [item for item in priority if item in available and item != model]
         last_error = original_error
         for fallback_model in candidates:
+            logger.warning(
+                "LiteLLM alias %s failed; trying live-catalogue alias %s",
+                model, fallback_model,
+            )
             try:
                 return _chat_openai_endpoint(
                     base_url, api_key, fallback_model, messages, tools,
                     max_tokens=max_tokens,
                 )
-            except requests.RequestException as fallback_error:
-                fallback_status = getattr(
-                    getattr(fallback_error, "response", None), "status_code", None
-                )
-                if fallback_status in {401, 403, 429}:
+            except (requests.RequestException, OpenAICompatibleResponseError) as fallback_error:
+                if not _litellm_retryable_error(fallback_error):
                     raise
                 last_error = fallback_error
         raise last_error
