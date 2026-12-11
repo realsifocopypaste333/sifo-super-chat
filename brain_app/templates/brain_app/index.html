@@ -1590,7 +1590,27 @@ async function send(options={}){
  $('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();
  status(isEnglishUi?'Contacting Ollama Vulkan…':'Menghubungi Ollama Vulkan…');
  try{
-  const r=await api('/api/chat/upload/',{method:'POST',body:data});let d=await r.json();
+  let d;
+  try{
+   const r=await api('/api/chat/upload/',{method:'POST',body:data});d=await r.json();
+  }catch(initialError){
+   if(!/NetworkError|Failed to fetch|Load failed|fetch resource/i.test(String(initialError.message||initialError)))throw initialError;
+   status(isEnglishUi?'Checking whether the server accepted the article job…':'Memeriksa apakah server sudah menerima pekerjaan artikel…');
+   let recovered=null;
+   for(let attempt=0;attempt<20&&!recovered;attempt++){
+    await new Promise(resolve=>setTimeout(resolve,Math.min(5000,800+attempt*250)));
+    try{
+     const lookup=await api('/api/chat/jobs/by-request/'+encodeURIComponent(requestId)+'/');
+     recovered=await lookup.json();
+    }catch(lookupError){
+     if(/HTTP 404|belum ditemukan/i.test(String(lookupError.message||lookupError)))continue;
+     if(/NetworkError|Failed to fetch|Load failed|fetch resource/i.test(String(lookupError.message||lookupError)))continue;
+     throw lookupError;
+    }
+   }
+   if(!recovered)throw Error(isEnglishUi?'Connection was lost before the server confirmed the article job. Please check chat history before resending.':'Koneksi terputus sebelum server mengonfirmasi pekerjaan artikel. Periksa riwayat chat sebelum mengirim ulang.');
+   d=recovered;
+  }
   if(d.async_job){
    if(d.conversation_id)conversationId=d.conversation_id;
    status(isEnglishUi?'Researching and writing the full article in the background…':'Meneliti dan menulis artikel lengkap di latar belakang…');
