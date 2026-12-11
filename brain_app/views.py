@@ -1570,7 +1570,7 @@ def api_chat_upload(request):
                 (conversation_id, owner_id),
             ).fetchone()
             if title_row and title_row[0] == "Percakapan baru":
-                title = stored_user_message.replace("\\n", " ").strip()[:72] or "Biografi"
+                title = stored_user_message.replace("\n", " ").strip()[:72] or "Biografi"
                 db.execute(
                     "UPDATE chat_sessions SET title=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
                     (title, conversation_id, owner_id),
