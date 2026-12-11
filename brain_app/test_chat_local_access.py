@@ -81,8 +81,8 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
              patch("brain_app.views.ollama_request_scope") as request_scope:
             response = views.api_chat_upload(request)
 
-        request_scope.assert_called_once_with(0, "local-anonymous-chat-1")
         self.assertEqual(response.status_code, 200, response.content.decode("utf-8"))
+        request_scope.assert_called_once_with(0, "local-anonymous-chat-1")
         payload = json.loads(response.content)
         self.assertIn("conversation_id", payload)
 
