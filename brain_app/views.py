@@ -118,7 +118,10 @@ def _chat_owner_id(request):
     merge or expose histories when multiple account owners exist.
     """
     user = getattr(request, "user", None)
-    owner_id = getattr(user, "pk", None) if user and getattr(user, "is_authenticated", False) else None
+    owner_id = (
+        getattr(user, "pk", None) or getattr(user, "id", None)
+        if user and getattr(user, "is_authenticated", False) else None
+    )
     if owner_id is not None:
         return int(owner_id)
     if not _is_local_sifo_client(request):
