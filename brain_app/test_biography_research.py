@@ -130,6 +130,18 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "en",
         )
 
+    def test_hyde_band_reference_expands_to_canonical_person_search(self):
+        queries = services._public_biography_search_queries("hyde larc en ciel")
+        self.assertEqual(len(queries), 4)
+        self.assertIn('"Hyde (musician)"', queries[0])
+        self.assertIn('"Hideto Takarai"', queries[0])
+        self.assertIn('"L\\'Arc-en-Ciel"', queries[1])
+        self.assertIn('"HYDE"', queries[3])
+
+        generic_queries = services._public_biography_search_queries("Ayumi Hamasaki")
+        self.assertIn('"Ayumi Hamasaki"', generic_queries[0])
+
+
     def test_detects_common_typo_in_english_biography_question(self):
         self.assertEqual(
             services._public_biography_subject("whoi is richard stallman ?"),
