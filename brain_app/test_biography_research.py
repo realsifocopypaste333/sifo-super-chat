@@ -191,6 +191,30 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(response["content"], "# Utada Hikaru\n\nA sourced biography.")
         self.assertEqual(retry_messages[-2]["content"], "Who is Utada Hikaru?")
 
+    def test_biography_retry_without_research_is_transparent_and_bounded(self):
+        retry_messages = services._empty_response_retry_messages(
+            [{"role": "user", "content": "Who is Utada Hikaru?"}],
+            has_biography_evidence=False,
+            biography_requested=True,
+        )
+        instruction = retry_messages[-1]["content"]
+        self.assertIn("did not return usable source evidence", instruction)
+        self.assertIn("Do not invent dates", instruction)
+        self.assertNotIn("1000–1800 words", instruction)
+
+        with patch.object(services, "chat_llm", return_value={
+            "content": "Live source verification is currently unavailable.",
+            "tool_calls": [],
+        }) as chat:
+            response = services._retry_empty_chat_completion(
+                retry_messages,
+                has_biography_evidence=False,
+                biography_requested=True,
+            )
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
+        self.assertEqual(response["content"], "Live source verification is currently unavailable.")
+
+
     def test_empty_response_retry_rejects_another_blank_completion(self):
         retry_messages = services._empty_response_retry_messages(
             [{"role": "user", "content": "Who is Utada Hikaru?"}],
@@ -227,7 +251,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
             stack.enter_context(patch.object(services.agent_skills, "plan_opencode_skill_workflow", return_value={"selected": []}))
             stack.enter_context(patch.object(services.agent_skills, "prompt_skill_catalog", return_value=""))
             stack.enter_context(patch("brain_app.git_orchestration.context_prompt", return_value=""))
-            stack.enter_context(patch.object(services, "_retrieve_saved_chat_history", return_value=[]))
+            stack.enter_context(patch.object(
+                services,
+                "_retrieve_saved_chat_history",
+                return_value=[{
+                    "scope": "private",
+                    "question": "Who is Utada Hikaru?",
+                    "answer": "Old malformed answer; Detail; Information",
+                    "relevance": 0.99,
+                }],
+            ))
             stack.enter_context(patch.object(services, "compress_chat_messages", return_value=([], "", {}, {})))
             memory_context = stack.enter_context(
                 patch("brain_app.chat_memory.build_context", return_value="")
