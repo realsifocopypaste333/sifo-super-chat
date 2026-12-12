@@ -94,7 +94,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             "<style>"
             "body{margin:0;padding:12px;font:14px sans-serif}"
             ".article-body{width:300px;max-width:100%;line-height:1.6}"
-            ".article-toc-list{display:grid;grid-template-columns:1fr}"
+            ".article-toc-list{display:grid;grid-template-columns:1fr}"".article-toc-list[hidden]{display:none!important}"
             ".article-table-wrap{width:100%;max-width:100%;overflow-x:auto}"
             ".article-body table{min-width:560px;border-collapse:collapse}"
             ".article-body th,.article-body td{padding:8px;border:1px solid #999}"
