@@ -3,7 +3,7 @@ from unittest.mock import patch
 import requests
 from django.test import SimpleTestCase
 
-from brain_app.providers import _chat_ollama
+from brain_app.providers import _chat_ollama, generate_llm
 
 
 class OllamaToolCompatibilityTests(SimpleTestCase):
@@ -84,3 +84,32 @@ class OllamaToolCompatibilityTests(SimpleTestCase):
         with self.assertRaisesRegex(RuntimeError, "template rejected tool schema"):
             _chat_ollama("model:latest", [{"role": "user", "content": "Hi"}], tools=None)
         self.assertEqual(post.call_count, 3)
+
+    @patch("brain_app.providers.force_ollama_vulkan", return_value=True)
+    @patch("brain_app.providers._ollama_post_json")
+    def test_chat_uses_service_context_length_without_fixed_num_ctx(self, post, force_vulkan):
+        post.return_value = {"message": {"content": "Article", "tool_calls": []}}
+        result = _chat_ollama(
+            "lfm3-nothink:latest",
+            [{"role": "user", "content": "Write a detailed article."}],
+            tools=[],
+        )
+
+        self.assertEqual(result["content"], "Article")
+        payload = post.call_args.args[1]
+        self.assertEqual(payload["options"], {"num_gpu": 999})
+        self.assertNotIn("num_ctx", payload["options"])
+        self.assertNotIn("num_predict", payload["options"])
+
+    @patch("brain_app.providers.konfig_aktif", return_value=("ollama", "lfm3-nothink:latest"))
+    @patch("brain_app.providers.force_ollama_vulkan", return_value=True)
+    @patch("brain_app.providers._ollama_post_json")
+    def test_generate_uses_service_context_length_without_fixed_num_ctx(
+        self, post, force_vulkan, active_model
+    ):
+        post.return_value = {"response": "Generated"}
+        self.assertEqual(generate_llm("Create a comprehensive research summary."), "Generated")
+        payload = post.call_args.args[1]
+        self.assertEqual(payload["options"], {"num_gpu": 999})
+        self.assertNotIn("num_ctx", payload["options"])
+
