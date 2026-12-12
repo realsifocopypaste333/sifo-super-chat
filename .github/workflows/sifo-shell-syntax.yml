@@ -2,7 +2,7 @@ name: SIFO shell syntax
 
 on:
   push:
-    branches: [master]
+    branches: ["**"]
   pull_request:
     branches: [master]
 
@@ -16,6 +16,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for script in sifo-ecosystem.sh sifo-control-center.sh sifo-ctl.sh install.sh; do
+          for script in sifo-ecosystem.sh sifo-control-center.sh sifo-ctl.sh sifo-env.sh install.sh; do
             bash -n "$script"
           done
+      - name: Test safe .env loading
+        run: python3 -m unittest discover -s tests -p 'test_sifo_env_loader.py' -v

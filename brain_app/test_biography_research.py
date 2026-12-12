@@ -305,7 +305,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             )
         self.assertIn("English Wikipedia source", chat.call_args.args[0][0]["content"])
         self.assertEqual(chat.call_args.kwargs["tools"], [])
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 1600)
         self.assertEqual(response["content"], "# Utada Hikaru\n\nA sourced biography.")
         self.assertEqual(retry_messages[-2]["content"], "Who is Utada Hikaru?")
 
@@ -329,7 +329,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 has_biography_evidence=False,
                 biography_requested=True,
             )
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 1600)
         self.assertEqual(response["content"], "Live source verification is currently unavailable.")
 
 
@@ -349,68 +349,34 @@ class PublicBiographyResearchTests(SimpleTestCase):
                         retry_messages, has_biography_evidence=True
                     )
 
-    def test_chat_pipeline_retries_empty_biography_without_tools(self):
-        from contextlib import ExitStack
+    def test_every_biography_uses_the_dedicated_compact_source_route(self):
+        query = "Who is Utada Hikaru?"
+        evidence = "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\nEnglish Wikipedia: verified source."
+        expected = {"jawaban": "A concise sourced biography.", "otak": "litellm:lfm3-nothink"}
 
-        long_article = (
-            "# Utada Hikaru\n\nA researched, source-supported overview.\n\n"
-            "## Background\nDetails.\n\n"
-            "## Early life\nDetails.\n\n"
-            "## Career\nDetails.\n\n"
-            "## Discography\nDetails.\n\n"
-            "## Musical style\nDetails.\n\n"
-            "## Influence\nDetails.\n\n"
-            "## Legacy\n"
-            + "## At a glance\n\n| Field | Details |\n| --- | --- |\n| Full name | Verified full name |\n| Born | Verified date and place |\n| Nationality | Verified nationality |\n| Occupation | Verified professional roles |\n| Known for | Verified major contribution |\n"
-            + ("Verified facts. " * 420)
-        )
-        with ExitStack() as stack:
-            stack.enter_context(patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")))
-            stack.enter_context(patch.object(services.agent_skills, "plan_opencode_skill_workflow", return_value={"selected": []}))
-            stack.enter_context(patch.object(services.agent_skills, "prompt_skill_catalog", return_value=""))
-            stack.enter_context(patch("brain_app.git_orchestration.context_prompt", return_value=""))
-            stack.enter_context(patch.object(
-                services,
-                "_retrieve_saved_chat_history",
-                return_value=[{
-                    "scope": "private",
-                    "question": "Who is Utada Hikaru?",
-                    "answer": "Old malformed answer; Detail; Information",
-                    "relevance": 0.99,
-                }],
-            ))
-            stack.enter_context(patch.object(services, "compress_chat_messages", return_value=([], "", {}, {})))
-            memory_context = stack.enter_context(
-                patch("brain_app.chat_memory.build_context", return_value="")
-            )
-            stack.enter_context(patch("brain_app.chat_memory.should_prefer_local", return_value=False))
-            research = stack.enter_context(patch.object(
-                services, "_research_public_biography",
-                return_value="WEB RESEARCH EVIDENCE\nEnglish Wikipedia: verified source.",
-            ))
-            chat = stack.enter_context(patch.object(services, "chat_llm", side_effect=[
-                services.EmptyAssistantResponseError("empty first response"),
-                {"content": long_article, "tool_calls": []},
-            ]))
-            stack.enter_context(patch.object(services, "belajar_dari_interaksi", return_value={"ok": False}))
-            stack.enter_context(patch.object(services, "force_ollama_vulkan", return_value=False))
+        with patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")), \
+             patch.object(services, "_research_public_biography", return_value=evidence) as research, \
+             patch.object(
+                 services, "_run_explicit_biography_research", return_value=expected
+             ) as synthesis, \
+             patch.object(services.agent_skills, "plan_opencode_skill_workflow") as skill_plan, \
+             patch.object(services, "_retrieve_saved_chat_history") as memory, \
+             patch.object(services, "chat_llm") as generic_chat:
             result = services.proses_chat_ai(
-                "Who is Utada Hikaru?",
+                query,
                 response_language="en",
                 chat_owner_id=7,
             )
-        self.assertIn("Utada Hikaru", result["jawaban"])
-        self.assertNotIn("Jawaban kosong", result["jawaban"])
-        self.assertEqual(chat.call_count, 2)
-        research.assert_called_once_with(
-            "Who is Utada Hikaru?",
-            max_pages=8,
+
+        self.assertEqual(result, expected)
+        research.assert_called_once_with(query, max_pages=8)
+        synthesis.assert_called_once_with(
+            query, evidence, "litellm", "lfm3-nothink", "en",
+            previous_summary="", summary_through_message_id=0,
         )
-        memory_context.assert_called_once()
-        self.assertEqual(chat.call_args_list[0].kwargs["max_tokens"], 4096)
-        self.assertEqual(chat.call_args.kwargs["tools"], [])
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
-        self.assertIn("English Wikipedia: verified source", chat.call_args.args[0][1]["content"])
+        skill_plan.assert_not_called()
+        memory.assert_not_called()
+        generic_chat.assert_not_called()
 
 
     def test_naruto_alias_targets_canonical_english_sources(self):
@@ -510,21 +476,24 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("not as a verified finished biography", result["jawaban"])
 
     def test_missing_biography_sources_returns_honest_message_without_model_call(self):
+        query = "Who is Uzumaki Naruto?"
         with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
-             patch.object(services, "_research_public_biography", return_value=""), \
+             patch.object(services, "_research_public_biography", return_value="") as research, \
              patch.object(services, "chat_llm") as chat, \
              patch.object(services, "_try_offline_local_chat") as offline:
             result = services.proses_chat_ai(
-                "Who is Uzumaki Naruto? Please check Wikipedia and Wikia in English.",
+                query,
                 response_language="en",
             )
 
+        research.assert_called_once_with(query, max_pages=8)
         self.assertTrue(result["source_fallback"])
         self.assertTrue(result["source_verification_unavailable"])
         self.assertIn("could not retrieve usable English Wikipedia", result["jawaban"])
         self.assertNotIn("Naruto is", result["jawaban"])
         chat.assert_not_called()
         offline.assert_not_called()
+
 
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")

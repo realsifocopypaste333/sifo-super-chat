@@ -32,12 +32,13 @@ fi
 systemctl_root() {
   if [ "$(id -u)" -eq 0 ]; then systemctl "$@"; else sudo systemctl "$@"; fi
 }
-# Load private settings for manually launched LiteLLM and Django processes.
-if [ -f "$DIR/.env" ]; then
-  set -a
+# Load private settings as data. Never execute .env as shell code.
+if [ -f "$DIR/sifo-env.sh" ]; then
   # shellcheck disable=SC1091
-  . "$DIR/.env"
-  set +a
+  . "$DIR/sifo-env.sh"
+  sifo_load_env "$DIR/.env"
+elif [ -f "$DIR/.env" ]; then
+  echo "[WARN] Safe .env loader is missing; private settings were not evaluated." >&2
 fi
 PORT_WEB="${PORT_WEB:-7779}"
 PORT_LITELLM="${PORT_LITELLM:-4000}"

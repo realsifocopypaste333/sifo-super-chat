@@ -1630,7 +1630,7 @@ def _retrieve_saved_chat_history(query, owner_id, conversation_id=None):
         limit=8,
     )
 
-def _try_offline_local_chat(messages, preferred_provider, preferred_model):
+def _try_offline_local_chat(messages, preferred_provider, preferred_model, max_candidates=8, max_tokens=2048):
     """Try a genuinely installed local Ollama model without any web tools."""
     try:
         response = requests.get(f"{OLLAMA_URL.rstrip('/')}/api/tags", timeout=(3, 6))
@@ -1663,7 +1663,8 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
                 "answers as historical evidence and mention their date when relevant."
             ),
         })
-        for selected in candidates[:8]:
+        candidate_limit = max(1, min(int(max_candidates), 8))
+        for selected in candidates[:candidate_limit]:
             gpu = None
             try:
                 # /api/ps reports only models that are already loaded. Checking it
@@ -1671,7 +1672,7 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
                 # Let Ollama load the tag first; _chat_ollama still sends the
                 # configured Vulkan num_gpu option, then verify actual residency.
                 result = chat_llm(
-                    offline_messages, tools=[], otak=("ollama", selected), max_tokens=2048
+                    offline_messages, tools=[], otak=("ollama", selected), max_tokens=max_tokens
                 )
                 if result.get("tool_calls"):
                     continue
@@ -1938,7 +1939,9 @@ def _run_explicit_biography_research(
         # A second, already-installed local model may recover a compact prompt.
         # This path is also tool-free and is attempted only once.
         try:
-            local_result = _try_offline_local_chat(messages, provider, model)
+            local_result = _try_offline_local_chat(
+                messages, provider, model, max_candidates=1, max_tokens=1600
+            )
         except OllamaRequestCancelled:
             raise
         except Exception:
@@ -2054,19 +2057,13 @@ def _empty_response_retry_messages(messages, has_biography_evidence=False, biogr
     if has_biography_evidence:
         instruction = (
             "Your previous completion contained no visible answer. Produce the final "
-            "answer now in the required response language, using the biographical "
-            "research evidence already included above. Do not call tools. Write a "
-            "well-sourced biography with 6–9 relevant sections, around 1000–1800 words "
-            "when supported. Begin with a 1–2 paragraph lead, then include a concise facts "
-            "table with exactly two column headers translated into the required response "
-            "language (Field/Details in English or Bidang/Keterangan in Indonesian) and "
-            "5–8 concise verified rows. The table must have a header, a separator row "
-            "(at least three dashes per column), and one data row per line with the same "
-            "number of cells. Use clear section headings, explain the background and "
-            "career chronology, discuss notable works and influence where relevant, and "
-            "close with a brief summary plus source links. Never use semicolon pseudo-tables "
-            "or combine several rows on one line. Include exact Markdown source links. "
-            "Do not invent facts."
+            "answer now in the required response language using only the biography "
+            "research evidence already included above. Do not call tools. Write a concise "
+            "source-grounded overview, usually 450–700 words or shorter when evidence is "
+            "limited. Use no more than five relevant headings. Include a compact facts "
+            "table only when the evidence supports it; otherwise omit the table. Add exact "
+            "Markdown source links to supported claims. Never invent facts, pad the answer, "
+            "or output reasoning."
         )
     elif biography_requested:
         instruction = (
@@ -2091,7 +2088,7 @@ def _retry_empty_chat_completion(
     retry_messages, has_biography_evidence=False, biography_requested=False
 ):
     """Retry one empty completion without tool schemas and require visible final text."""
-    max_tokens = 4096 if (has_biography_evidence or biography_requested) else 2048
+    max_tokens = 1600 if (has_biography_evidence or biography_requested) else 2048
     response = chat_llm(retry_messages, tools=[], max_tokens=max_tokens)
     if not isinstance(response, dict):
         raise OpenAICompatibleResponseError(
@@ -2114,16 +2111,21 @@ def _retry_empty_chat_completion(
 def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None):
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
     biography_requested = bool(_public_biography_subject(pertanyaan))
-    force_fresh_biography_sources = (
+    explicit_source_request = (
         biography_requested and _biography_explicitly_requests_sources(pertanyaan)
     )
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
-    if force_fresh_biography_sources:
-        # Source-verified biographies use a dedicated compact path: no generic
-        # skill catalog, chat-history compaction, or multi-round tool protocol.
+    if biography_requested:
+        # Every clear biography question follows the same source-first bounded
+        # route. Explicit Wikipedia/source requests use a tighter page budget;
+        # ordinary biography questions retain broader source discovery. Neither
+        # path enters generic skill/tool rounds, oversized retries, or article repair.
+        max_biography_pages = 6 if explicit_source_request else 8
         try:
-            biography_evidence = _research_public_biography(pertanyaan, max_pages=6)
+            biography_evidence = _research_public_biography(
+                pertanyaan, max_pages=max_biography_pages
+            )
         except OllamaRequestCancelled:
             raise
         except Exception:
@@ -2153,7 +2155,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             pertanyaan, chat_owner_id, chat_conversation_id
         )
         saved_chat_context = (
-            "" if force_fresh_biography_sources
+            "" if explicit_source_request
             else chat_memory.build_context(saved_chat_results)
         )
     except Exception:
@@ -2224,7 +2226,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     try:
         from . import chat_memory
         local_answer_is_sufficient = (
-            False if force_fresh_biography_sources
+            False if explicit_source_request
             else chat_memory.should_prefer_local(saved_chat_results, pertanyaan)
         )
         biography_evidence = (
