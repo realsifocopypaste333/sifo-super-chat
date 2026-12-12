@@ -25,8 +25,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
             evidence, "Who is hyde larc en ciel?", "ollama:lfm3-nothink:latest"
         )
 
-        self.assertIn("# Research results: hyde larc en ciel", answer)
-        self.assertIn("did not respond", answer)
+        self.assertIn("# Research brief: hyde larc en ciel", answer)
+        self.assertIn("did not return a complete synthesis", answer)
+        self.assertIn("## At a glance", answer)
+        self.assertIn("| Field | Details |", answer)
+        self.assertIn("## Research limitations", answer)
+        self.assertIn("## References", answer)
         self.assertIn("https://www.hydexxx.com/about", answer)
         self.assertIn("Official artist/band source", answer)
         self.assertIn("English Wikipedia · secondary reference", answer)
@@ -517,7 +521,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         chat.assert_called_once()
         self.assertEqual(chat.call_args.kwargs["tools"], [])
         self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3-nothink:latest"))
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 1600)
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 2800)
         self.assertEqual(len(chat.call_args.args[0]), 2)
         self.assertLess(sum(len(m["content"]) for m in chat.call_args.args[0]), 12000)
         self.assertIn("Naruto Uzumaki", result["jawaban"])
@@ -544,7 +548,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
              patch.object(services, "chat_llm", return_value={
                  "content": "Maaf, proses penalaran terlalu panjang. Coba pertanyaan yang lebih sederhana.",
                  "tool_calls": [],
-             }), \
+             }) as chat, \
              patch.object(services, "_try_offline_local_chat", return_value=None), \
              patch.object(services, "force_ollama_vulkan", return_value=False):
             result = services.proses_chat_ai(
@@ -557,7 +561,71 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("Fan-maintained reference", result["jawaban"])
         self.assertIn("Official publisher/franchise source", result["jawaban"])
         self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
-        self.assertIn("not as a verified finished biography", result["jawaban"])
+        self.assertIn("not a verified finished biography", result["jawaban"])
+        self.assertIn("## At a glance", result["jawaban"])
+        self.assertIn("## References", result["jawaban"])
+        self.assertEqual(chat.call_count, 2)
+
+    def test_empty_biography_completion_retries_selected_model_before_fallback(self):
+        query = "Who is Uzumaki Naruto? Check Wikipedia and Wikia in English."
+        evidence = (
+            "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n"
+            "SOURCE: English Wikipedia\n"
+            "URL: https://en.wikipedia.org/wiki/Naruto_Uzumaki\n"
+            "Naruto Uzumaki is the fictional protagonist of the Naruto manga series.\n\n"
+            "---\n\n"
+            "SOURCE: Naruto Official Site\n"
+            "URL: https://naruto-official.com/en\n"
+            "Official franchise information."
+        )
+        article = (
+            "# Naruto Uzumaki\n\n"
+            "Naruto Uzumaki is the central character of the Naruto franchise. "
+            "[English Wikipedia](https://en.wikipedia.org/wiki/Naruto_Uzumaki).\n\n"
+            "## At a glance\n\n"
+            "| Field | Details |\n| --- | --- |\n"
+            "| Subject | Naruto Uzumaki |\n"
+            "| Type | Fictional character |\n"
+            "| Creator | Supported by the source excerpts |\n"
+            "| Series | Naruto |\n"
+            "| Role | Protagonist |\n"
+            "| Reference | Official franchise site |\n\n"
+            "## Creation and publication\nSupported source-based details.\n\n"
+            "## Role in the story\nSupported source-based details.\n\n"
+            "## Character development\nSupported source-based details.\n\n"
+            "## Adaptations and continuity\nSupported source-based details.\n\n"
+            "## References\n[English Wikipedia](https://en.wikipedia.org/wiki/Naruto_Uzumaki)."
+        )
+        with patch.object(
+            services, "konfig_aktif",
+            return_value=("ollama", "lfm3-nothink:latest"),
+        ), patch.object(
+            services, "_research_public_biography", return_value=evidence
+        ), patch.object(
+            services, "chat_llm",
+            side_effect=[
+                services.EmptyAssistantResponseError("empty first completion"),
+                {"content": article, "tool_calls": []},
+            ],
+        ) as chat, patch.object(
+            services, "_try_offline_local_chat"
+        ) as offline, patch.object(
+            services, "force_ollama_vulkan", return_value=False
+        ):
+            result = services.proses_chat_ai(
+                query, response_language="en", chat_owner_id=7
+            )
+
+        self.assertEqual(chat.call_count, 2)
+        self.assertEqual(chat.call_args.kwargs["tools"], [])
+        self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3-nothink:latest"))
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 3200)
+        self.assertIn("RECOVERY PASS", chat.call_args.args[0][-1]["content"])
+        self.assertIn("## At a glance", result["jawaban"])
+        self.assertIn("Naruto Uzumaki", result["jawaban"])
+        self.assertFalse(result.get("source_fallback", False))
+        self.assertTrue(any("bounded tool-free retry completed" in item for item in result["jejak"]))
+        offline.assert_not_called()
 
     def test_missing_biography_sources_returns_honest_message_without_model_call(self):
         query = "Who is Uzumaki Naruto?"
