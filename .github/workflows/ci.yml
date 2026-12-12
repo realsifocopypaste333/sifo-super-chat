@@ -59,6 +59,9 @@ jobs:
             brain_app/test_ollama_manager.py \
             core_project/urls.py
 
+      - name: Validate chat article and Markdown table UI
+        run: python tests/check_ui_js.py
+
       - name: Run SQLite-Git, provider, Ollama and chat-history regression tests
         env:
           DJANGO_SECRET_KEY: ci-only-not-for-production
