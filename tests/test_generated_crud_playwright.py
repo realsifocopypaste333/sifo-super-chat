@@ -63,7 +63,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
         template = root / "brain_app" / "templates" / "brain_app" / "index.html"
         html = template.read_text(encoding="utf-8")
         start = html.index("function safeWebUrl(raw)")
-        end = html.index("let showingArchivedChatHistory", start)
+        end = html.index("function addMessage(text,role,fileName)", start)
         renderer = html[start:end]
         article = (
             "# Naruto Uzumaki\n\n"
@@ -95,19 +95,14 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             "<style>"
             "body{margin:0;padding:12px;font:14px sans-serif}"
             ".article-body{width:300px;max-width:100%;line-height:1.6}"
-            ".article-toc-list{display:grid;grid-template-columns:1fr}"".article-toc-list[hidden]{display:none!important}"
+            ".article-toc-list{display:grid;grid-template-columns:1fr}"
+            ".article-toc-list[hidden]{display:none!important}"
             ".article-table-wrap{width:100%;max-width:100%;overflow-x:auto}"
             ".article-body table{min-width:560px;border-collapse:collapse}"
             ".article-body th,.article-body td{padding:8px;border:1px solid #999}"
             "</style></head><body>"
             "<main><div id='article-one'></div><div id='article-two'></div></main>"
-            "<script>function uiLanguage(){return 'en';}\n"
-            + renderer
-            + "\nconst article=" + json.dumps(article) + ";"
-            + "renderMarkdownArticle(document.getElementById('article-one'),article);"
-            + "renderMarkdownArticle(document.getElementById('article-two'),article);"
-            + "window.__articleRenderDebug={articleLength:article.length,renderCount:articleRenderSequence,html:document.getElementById('article-one').innerHTML};"
-            + "</script></body></html>"
+            "</body></html>"
         )
         with self._browser_context() as runtime:
             browser = runtime.chromium.launch(headless=True)
@@ -118,13 +113,16 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
+                page.add_script_tag(content="function uiLanguage(){return 'en';}\n" + renderer)
+                page.evaluate(
+                    "(article) => {"
+                    "renderMarkdownArticle(document.getElementById('article-one'), article);"
+                    "renderMarkdownArticle(document.getElementById('article-two'), article);"
+                    "}",
+                    article,
+                )
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
                 self.assertEqual(console_errors, [], "Article renderer console errors: " + "; ".join(console_errors))
-                debug = page.evaluate("window.__articleRenderDebug || null")
-                dom_state = page.evaluate("({scriptCount:document.scripts.length,scriptText:document.scripts[0]?.textContent?.slice(-1000)||\"\",body:document.body?.innerHTML?.slice(0,1000)||\"\"})")
-                self.assertIsNotNone(debug, "Article test script did not expose render diagnostics: " + repr(dom_state))
-                self.assertGreater(debug["articleLength"], 100, "Article source was empty: " + repr(debug))
-                self.assertGreater(debug["renderCount"], 0, "Renderer was not invoked: " + repr(debug))
                 for selector in ("#article-one", "#article-two"):
                     section = page.locator(selector)
                     self.assertEqual(section.locator(".article-toc").count(), 1, "Rendered article DOM: " + section.inner_html())
@@ -175,13 +173,12 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
         "Research article rendering is verified by the Playwright/Patchright matrix.",
     )
     def test_multi_source_biography_article_renders_complete_references_and_toc(self):
-        import json
         root = Path(__file__).resolve().parents[1]
         html = (root / "brain_app" / "templates" / "brain_app" / "index.html").read_text(
             encoding="utf-8"
         )
         start = html.index("function safeWebUrl(raw)")
-        end = html.index("let showingArchivedChatHistory", start)
+        end = html.index("function addMessage(text,role,fileName)", start)
         renderer = html[start:end]
         article = (
             "# Listyo Sigit Prabowo\n\n"
@@ -212,12 +209,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             ".article-toc-list[hidden]{display:none!important}"
             ".article-table-wrap{max-width:100%;overflow-x:auto}"
             ".article-body table{min-width:560px}</style></head><body>"
-            "<div id='result'></div><script>function uiLanguage(){return 'en';}\n"
-            + renderer
-            + "\nconst article=" + json.dumps(article) + ";"
-            + "renderMarkdownArticle(document.getElementById('result'),article);"
-            + "window.__articleRenderDebug={articleLength:article.length,renderCount:articleRenderSequence,html:document.getElementById('result').innerHTML};"
-            + "</script></body></html>"
+            "<div id='result'></div></body></html>"
         )
         with self._browser_context() as runtime:
             browser = runtime.chromium.launch(headless=True)
@@ -228,13 +220,13 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
+                page.add_script_tag(content="function uiLanguage(){return 'en';}\n" + renderer)
+                page.evaluate(
+                    "(article) => renderMarkdownArticle(document.getElementById('result'), article)",
+                    article,
+                )
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
                 self.assertEqual(console_errors, [], "Article renderer console errors: " + "; ".join(console_errors))
-                debug = page.evaluate("window.__articleRenderDebug || null")
-                dom_state = page.evaluate("({scriptCount:document.scripts.length,scriptText:document.scripts[0]?.textContent?.slice(-1000)||\"\",body:document.body?.innerHTML?.slice(0,1000)||\"\"})")
-                self.assertIsNotNone(debug, "Article test script did not expose render diagnostics: " + repr(dom_state))
-                self.assertGreater(debug["articleLength"], 100, "Article source was empty: " + repr(debug))
-                self.assertGreater(debug["renderCount"], 0, "Renderer was not invoked: " + repr(debug))
                 result = page.locator("#result")
                 self.assertEqual(result.locator(".article-toc").count(), 1, "Rendered article DOM: " + result.inner_html())
                 self.assertEqual(result.locator("table").count(), 1)
