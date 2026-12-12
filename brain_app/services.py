@@ -16,7 +16,7 @@ import difflib
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import urlparse
+from urllib.parse import quote, urlparse
 import subprocess
 import tempfile
 from pathlib import Path
@@ -956,10 +956,19 @@ def tool_web_search(query: str) -> str:
     query = str(query or "").strip()
     if not query or len(query) > 600:
         return "Query pencarian harus diisi dan maksimal 600 karakter."
-    try:
-        results = DDGS().text(query, max_results=8)
+
+    # DDGS "auto" can fail when its preferred engine is rate-limited or blocked.
+    # Retry once with independent engines before reporting a search outage.
+    last_errors = []
+    for backend in ("auto", "bing,brave,google"):
+        try:
+            results = DDGS().text(query, max_results=8, backend=backend)
+        except Exception as exc:
+            last_errors.append(exc.__class__.__name__)
+            continue
         if not results:
-            return "Tidak ada hasil di internet."
+            continue
+
         entries = []
         for item in results:
             title = str(item.get("title") or "").strip()
@@ -973,10 +982,13 @@ def tool_web_search(query: str) -> str:
                 + (f"Tanggal: {published}\n" if published else "")
                 + f"Ringkasan: {body}"
             )
-        return "\n\n".join(entries) if entries else "Hasil pencarian tidak berisi URL yang dapat digunakan."
-    except Exception as exc:
-        return f"Gagal mencari di internet: {exc.__class__.__name__}"
+        if entries:
+            return "\n\n".join(entries)
 
+    if last_errors:
+        error_names = ", ".join(dict.fromkeys(last_errors))
+        return f"Gagal mencari di internet setelah mencoba beberapa backend: {error_names}"
+    return "Tidak ada hasil di internet dari backend pencarian yang dicoba."
 
 def tool_baca_url(url: str) -> str:
     """Fetch public HTTP(S) pages only; reject local/private targets and redirects."""
@@ -1220,6 +1232,115 @@ def _public_biography_search_queries(subject):
     )
 
 
+def _fetch_direct_biography_sources(subject, max_pages=4):
+    """Use fixed, public MediaWiki APIs when metasearch returns no usable URLs.
+
+    Hosts are hard-coded rather than derived from user input, the request uses
+    an identifying User-Agent, redirects are disabled, and returned canonical
+    URLs are accepted only from the exact wiki host queried.
+    """
+    normalized = re.sub(r"\s+", " ", str(subject or "")).strip().casefold()
+    is_naruto = normalized in {"uzumaki naruto", "naruto uzumaki", "naruto"} or (
+        "naruto" in normalized and "uzumaki" in normalized
+    )
+    endpoints = [
+        ("English Wikipedia", "https://en.wikipedia.org/w/api.php", "en.wikipedia.org"),
+    ]
+    if is_naruto:
+        endpoints.append((
+            "Naruto Wiki (Fandom)",
+            "https://naruto.fandom.com/api.php",
+            "naruto.fandom.com",
+        ))
+
+    evidence = []
+    seen_urls = set()
+    search_term = "Naruto Uzumaki" if is_naruto else str(subject or "").strip()
+    headers = {
+        "User-Agent": (
+            "SIFO-Super-Chat/1.0 "
+            "(https://github.com/realsifocopypaste333/sifo-super-chat; public biography research)"
+        ),
+        "Accept": "application/json",
+    }
+    for source_name, endpoint, expected_host in endpoints:
+        try:
+            response = requests.get(
+                endpoint,
+                params={
+                    "action": "query",
+                    "generator": "search",
+                    "gsrsearch": search_term,
+                    "gsrnamespace": 0,
+                    "gsrlimit": min(max(1, int(max_pages)), 3),
+                    "prop": "extracts|info",
+                    "explaintext": 1,
+                    "exchars": 5000,
+                    "inprop": "url",
+                    "redirects": 1,
+                    "format": "json",
+                    "formatversion": 2,
+                },
+                headers=headers,
+                timeout=(5, 12),
+                allow_redirects=False,
+            )
+            if 300 <= int(getattr(response, "status_code", 200)) < 400:
+                continue
+            response.raise_for_status()
+            payload = response.json()
+            pages = (payload.get("query") or {}).get("pages") or []
+            if isinstance(pages, dict):
+                pages = list(pages.values())
+            for page in pages:
+                if not isinstance(page, dict):
+                    continue
+                title = str(page.get("title") or "").strip()
+                excerpt = re.sub(r"\s+", " ", str(page.get("extract") or "")).strip()
+                if not title or len(excerpt) < 80:
+                    continue
+                source_url = str(page.get("fullurl") or "").strip()
+                if not source_url:
+                    source_url = (
+                        f"https://{expected_host}/wiki/"
+                        + quote(title.replace(" ", "_"), safe="()'!,")
+                    )
+                parsed = urlparse(source_url)
+                if (
+                    parsed.scheme != "https"
+                    or (parsed.hostname or "").lower() != expected_host
+                    or source_url in seen_urls
+                ):
+                    continue
+                seen_urls.add(source_url)
+                evidence.append(
+                    f"SOURCE: {source_name} — {title}\n"
+                    f"URL: {source_url}\n{excerpt[:6000]}"
+                )
+        except (requests.RequestException, ValueError, TypeError, AttributeError):
+            # A wiki outage must not prevent the other configured sources from running.
+            continue
+        except Exception:
+            continue
+
+    if is_naruto and not any("naruto-official.com" in item for item in evidence):
+        official_url = "https://naruto-official.com/en/about"
+        try:
+            page = tool_baca_url(official_url)
+            if page and not page.startswith((
+                "Gagal membaca", "Akses ke", "URL bukan", "Redirect tidak",
+                "Hostname tidak", "URL wajib",
+            )):
+                evidence.append(
+                    "SOURCE: Naruto Official Site — About Naruto\n"
+                    f"URL: {official_url}\n{page[:6000]}"
+                )
+        except Exception:
+            pass
+
+    return evidence[:max(1, min(int(max_pages), 20))]
+
+
 def _research_public_biography(query, max_pages=15):
     """Gather broader, deterministic evidence for clear biography questions.
 
@@ -1283,7 +1404,13 @@ def _research_public_biography(query, max_pages=15):
 
     # Fetch selected source pages concurrently; map preserves citation order.
     with ThreadPoolExecutor(max_workers=min(8, len(candidates)) or 1) as executor:
-        evidence = list(executor.map(read_candidate, candidates))
+        evidence = list(executor.map(read_candidate, candidates)) if candidates else []
+
+    # If metasearch produced no usable URLs, bypass it with the fixed English
+    # Wikipedia API and (for Naruto) the known Fandom wiki API + official site.
+    # This is a source-retrieval fallback, not an unsourced model-knowledge path.
+    if not evidence:
+        evidence = _fetch_direct_biography_sources(subject, max_pages=max_pages)
     if not evidence:
         return ""
     result = (

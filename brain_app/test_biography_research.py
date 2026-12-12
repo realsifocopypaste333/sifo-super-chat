@@ -1,4 +1,4 @@
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase
 
@@ -216,6 +216,87 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("Cite claims with the exact source URLs", evidence)
         self.assertNotIn("1000–1800 words", evidence)
         self.assertNotIn("6–9 meaningful sections", evidence)
+
+    def test_web_search_retries_with_secondary_ddgs_backends(self):
+        first = Mock()
+        first.text.side_effect = RuntimeError("preferred backend blocked")
+        second = Mock()
+        second.text.return_value = [{
+            "title": "Naruto Uzumaki",
+            "href": "https://en.wikipedia.org/wiki/Naruto_Uzumaki",
+            "body": "Fictional protagonist of the Naruto series.",
+        }]
+        with patch("brain_app.services.DDGS", side_effect=[first, second]) as ddgs:
+            result = services.tool_web_search("Naruto Uzumaki biography")
+
+        self.assertIn("Naruto Uzumaki", result)
+        self.assertIn("https://en.wikipedia.org/wiki/Naruto_Uzumaki", result)
+        self.assertEqual(ddgs.call_count, 2)
+        self.assertEqual(first.text.call_args.kwargs["backend"], "auto")
+        self.assertEqual(second.text.call_args.kwargs["backend"], "bing,brave,google")
+
+    def test_naruto_research_uses_direct_wikis_when_metasearch_fails(self):
+        class FakeResponse:
+            status_code = 200
+
+            def __init__(self, host):
+                self.host = host
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                if self.host == "en.wikipedia.org":
+                    title = "Naruto Uzumaki"
+                    url = "https://en.wikipedia.org/wiki/Naruto_Uzumaki"
+                    extract = (
+                        "Naruto Uzumaki is the titular character and main protagonist "
+                        "of the manga series Naruto, created by Masashi Kishimoto. "
+                        "He is a ninja from the fictional Hidden Leaf Village."
+                    )
+                else:
+                    title = "Naruto Uzumaki"
+                    url = "https://naruto.fandom.com/wiki/Naruto_Uzumaki"
+                    extract = (
+                        "Naruto Uzumaki is a shinobi from Konohagakure. "
+                        "This fan-maintained article describes the character."
+                    )
+                return {"query": {"pages": [{
+                    "pageid": 1,
+                    "title": title,
+                    "fullurl": url,
+                    "extract": extract,
+                }]}}
+
+        def fake_get(url, **kwargs):
+            from urllib.parse import urlparse
+            return FakeResponse(urlparse(url).hostname)
+
+        query = (
+            "who is uzumaki naruto ? please check it in wikipedia , "
+            "wikia, etc in english"
+        )
+        with patch.object(
+            services, "tool_web_search",
+            return_value="Gagal mencari di internet setelah mencoba beberapa backend: DDGSException",
+        ) as search, patch.object(
+            services.requests, "get", side_effect=fake_get
+        ) as api_get, patch.object(
+            services, "tool_baca_url",
+            return_value="Gagal membaca halaman: ConnectionError",
+        ):
+            evidence = services._research_public_biography(query, max_pages=8)
+
+        self.assertEqual(search.call_count, 4)
+        self.assertEqual(api_get.call_count, 2)
+        self.assertIn("SOURCE: English Wikipedia — Naruto Uzumaki", evidence)
+        self.assertIn("https://en.wikipedia.org/wiki/Naruto_Uzumaki", evidence)
+        self.assertIn("SOURCE: Naruto Wiki (Fandom) — Naruto Uzumaki", evidence)
+        self.assertIn("https://naruto.fandom.com/wiki/Naruto_Uzumaki", evidence)
+        for call in api_get.call_args_list:
+            self.assertFalse(call.kwargs["allow_redirects"])
+            self.assertIn("SIFO-Super-Chat/1.0", call.kwargs["headers"]["User-Agent"])
+            self.assertEqual(call.kwargs["params"]["format"], "json")
 
     def test_biography_quality_gate_and_tool_artifact_cleanup(self):
         self.assertTrue(services._biography_answer_needs_expansion("A short paragraph."))
