@@ -84,6 +84,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("site:wikia.com", search.call_args_list[1].args[0])
         self.assertIn("official biography profile early life career", search.call_args_list[2].args[0])
         self.assertEqual(read_page.call_count, 5)
+        self.assertIn("https://artist.example/discography", read_page.call_args_list[1].args[0])
+        self.assertIn("https://awards.example/artist", read_page.call_args_list[2].args[0])
         self.assertIn("https://artist.example/profile", evidence)
         self.assertIn("https://music.example/artist", evidence)
         self.assertIn("https://artist.example/discography", evidence)
@@ -159,13 +161,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
             [{"role": "user", "content": "Who is Utada Hikaru?"}],
             has_biography_evidence=True,
         )
-        with patch.object(services, "chat_llm", return_value={
-            "content": "  ", "tool_calls": [],
-        }):
-            with self.assertRaises(services.EmptyAssistantResponseError):
-                services._retry_empty_chat_completion(
-                    retry_messages, has_biography_evidence=True
-                )
+        for content in ("  ", "</tool_call>"):
+            with self.subTest(content=content), patch.object(
+                services, "chat_llm", return_value={
+                    "content": content, "tool_calls": [],
+                }
+            ):
+                with self.assertRaises(services.EmptyAssistantResponseError):
+                    services._retry_empty_chat_completion(
+                        retry_messages, has_biography_evidence=True
+                    )
 
     def test_chat_pipeline_retries_empty_biography_without_tools(self):
         from contextlib import ExitStack
