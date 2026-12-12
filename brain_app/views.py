@@ -477,7 +477,9 @@ def api_chat_conversation_restore(request, conversation_id):
 def _require_full_vulkan_gpu(result):
     # Reusing a saved answer performs no inference and must remain available
     # even when the local GPU/Ollama service is unavailable.
-    if result.get("offline_cached"):
+    if result.get("offline_cached") or result.get("source_fallback"):
+        # A source digest or an honest no-source notice does not invoke a model;
+        # local Vulkan residency must not block displaying retrieved references.
         return None
     # Only local Ollama inference is subject to local Vulkan/VRAM verification.
     # Cloud and custom providers stay available and are not falsely reported as CPU.
