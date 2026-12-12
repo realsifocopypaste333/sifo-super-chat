@@ -1730,6 +1730,8 @@ def _public_biography_source_fallback(evidence, query, provider_label):
             source_type = "English Wikipedia · secondary reference"
         elif host.endswith(("fandom.com", "wikia.com")):
             source_type = "Fan-maintained reference · verify independently"
+        elif host.endswith(("naruto-official.com", "viz.com", "shonenjump.com", "shueisha.co.jp")):
+            source_type = "Official publisher/franchise source"
         elif host.endswith(("hyde.com", "hydexxx.com", "larc-en-ciel.com")):
             source_type = "Official artist/band source"
         else:
