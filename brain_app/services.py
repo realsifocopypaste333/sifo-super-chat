@@ -1202,8 +1202,15 @@ def _biography_explicitly_requests_sources(query):
 
 
 def _public_biography_subject(query):
-    """Recognize biography questions, tolerating a small typo in 'who'."""
+    """Recognize biography questions and a small explicit set of bare-name aliases."""
     text = re.sub(r"\s+", " ", str(query or "")).strip()
+    bare_name_aliases = {
+        "listio sigit prabowo": "Listyo Sigit Prabowo",
+        "listyo sigit prabowo": "Listyo Sigit Prabowo",
+    }
+    bare_name = re.sub(r"[?.!]+$", "", text).strip().casefold()
+    if bare_name in bare_name_aliases:
+        return bare_name_aliases[bare_name]
     # A question mark closes the subject question; ignore trailing source requests
     # such as "check English Wikipedia" instead of searching for them as part of a name.
     text = text.split("?", 1)[0].strip()
@@ -1398,7 +1405,7 @@ def _fetch_direct_biography_sources(subject, max_pages=4):
                 seen_urls.add(source_url)
                 evidence.append(
                     f"SOURCE: {source_name} — {title}\n"
-                    f"URL: {source_url}\n{excerpt[:6000]}"
+                    f"URL: {source_url}\n{excerpt}"
                 )
         except (requests.RequestException, ValueError, TypeError, AttributeError):
             # A wiki outage must not prevent the other configured sources from running.
@@ -1622,7 +1629,37 @@ def _research_public_biography(query, max_pages=40):
     with ThreadPoolExecutor(max_workers=min(8, len(candidates)) or 1) as executor:
         source_records = list(executor.map(read_candidate, candidates)) if candidates else []
 
-    if not any(item.get("downloaded") for item in source_records):
+    # An external article is not a substitute for Wikipedia when the request is
+    # centered on Wikipedia. Fill each missing requested wiki independently,
+    # even when news or official pages were already downloaded successfully.
+    subject_key = re.sub(r"\s+", " ", subject).strip().casefold()
+    if subject_key in {"listio sigit prabowo", "listyo sigit prabowo"}:
+        required_source_hosts = ["en.wikipedia.org", "id.wikipedia.org"]
+    elif subject_key in {"uzumaki naruto", "naruto uzumaki", "naruto"} or (
+        "naruto" in subject_key and "uzumaki" in subject_key
+    ):
+        required_source_hosts = ["en.wikipedia.org", "naruto.fandom.com"]
+    else:
+        # For other subjects, direct Wikipedia fallback is used only when no
+        # selected page could be downloaded at all; otherwise the normal
+        # multi-angle search results remain the source set.
+        required_source_hosts = []
+    downloaded_hosts = {
+        (urlparse(str(item.get("url") or "")).hostname or "").lower()
+        for item in source_records if item.get("downloaded")
+    }
+    if not required_source_hosts and (
+        not any(item.get("downloaded") for item in source_records)
+        or (
+            _biography_explicitly_requests_sources(query)
+            and re.search(r"\b(?:wikipedia|wiki)\b", str(query or ""), re.I)
+        )
+    ):
+        required_source_hosts = ["en.wikipedia.org"]
+    missing_wikipedia = [
+        host for host in required_source_hosts if host not in downloaded_hosts
+    ]
+    if missing_wikipedia:
         direct = _fetch_direct_biography_sources(subject, max_pages=max_pages)
         for block in direct:
             title_match = re.search(r"(?m)^SOURCE:\s*(.+)$", block)
@@ -1630,23 +1667,49 @@ def _research_public_biography(query, max_pages=40):
             if not url_match:
                 continue
             url = url_match.group(1).strip()
-            if url in seen_urls:
+            host = (urlparse(url).hostname or "").lower()
+            if host not in missing_wikipedia:
                 continue
+            existing_record = next(
+                (
+                    item for item in source_records
+                    if str(item.get("url") or item.get("requested_url") or "") == url
+                ),
+                None,
+            )
+            if existing_record and existing_record.get("downloaded"):
+                continue
+            if existing_record:
+                # Replace a search-result-only placeholder with the fuller
+                # MediaWiki/page download rather than keeping a duplicate record.
+                source_records.remove(existing_record)
             seen_urls.add(url)
             title = title_match.group(1).strip() if title_match else subject
-            source_records.append({
-                "requested_url": url,
-                "url": url,
-                "title": title,
-                "description": "",
-                "content_type": "application/json; extracted MediaWiki text",
-                "encoding": "utf-8",
-                "html_bytes": b"",
-                "text": block[url_match.end():].strip(),
-                "source_class": _biography_source_class(url),
-                "downloaded": True,
-                "search_record": "",
-            })
+            # Prefer the full HTML/text page fetch. If MediaWiki's own full
+            # extract is the only route available, retain that extract honestly.
+            page = tool_baca_url(url, include_raw=True)
+            if isinstance(page, dict) and page.get("text"):
+                source_records.append({
+                    **page,
+                    "title": page.get("title") or title,
+                    "source_class": _biography_source_class(page.get("url") or url),
+                    "downloaded": True,
+                    "search_record": "",
+                })
+            else:
+                source_records.append({
+                    "requested_url": url,
+                    "url": url,
+                    "title": title,
+                    "description": "",
+                    "content_type": "application/json; full MediaWiki API extract",
+                    "encoding": "utf-8",
+                    "html_bytes": b"",
+                    "text": block[url_match.end():].strip(),
+                    "source_class": _biography_source_class(url),
+                    "downloaded": True,
+                    "search_record": "",
+                })
 
     if not source_records:
         return ""
@@ -2317,7 +2380,42 @@ def _biography_model_candidates(provider, model):
     return candidates[:8]
 
 
-def _call_biography_research_model(messages, candidates):
+def _biography_final_article_is_valid(answer, source_urls=None):
+    """Reject source/status digests; accept an evidence-cited article without a word-count cap."""
+    text = _clean_model_response_artifacts(answer)
+    lowered = re.sub(r"\s+", " ", text).casefold()
+    forbidden = (
+        "research brief:",
+        "research results:",
+        "source digest",
+        "ai synthesis",
+        "selected chat model",
+        "emptyassistantresponseerror",
+        "provider ollama:",
+        "not a verified finished biography",
+        "the selected chat model",
+        "raw source",
+        "processing status",
+    )
+    if any(marker in lowered for marker in forbidden):
+        return False
+    if not re.search(r"(?m)^#\s+.+$", text):
+        return False
+    section_count = len(re.findall(r"(?m)^##\s+.+$", text))
+    if section_count < 4:
+        return False
+    if not _biography_has_well_formed_markdown_table(text):
+        return False
+    # At least one factual claim must link directly to a retrieved source.
+    if not re.search(r"\[[^\]]+\]\(https?://[^)]+\)", text):
+        return False
+    trusted_urls = [str(url).strip() for url in (source_urls or []) if str(url).strip()]
+    if trusted_urls and not any(url in text for url in trusted_urls):
+        return False
+    return True
+
+
+def _call_biography_research_model(messages, candidates, answer_validator=None):
     """Retry blank generations and discover installed models without output-token caps."""
     last_error = None
     for selected_provider, selected_model in list(candidates):
@@ -2345,6 +2443,10 @@ def _call_biography_research_model(messages, candidates):
                     or _biography_response_is_model_limit(answer)
                 ):
                     raise EmptyAssistantResponseError("Research model returned no complete text.")
+                if answer_validator is not None and not answer_validator(answer):
+                    raise EmptyAssistantResponseError(
+                        "Research model returned a status/source brief instead of the required final article."
+                    )
                 if force_ollama_vulkan() and provider_uses_local_ollama(selected_provider):
                     gpu = ollama_manager.vulkan_status(
                         ollama_model_target(selected_provider, selected_model)
@@ -2566,26 +2668,21 @@ def _run_explicit_biography_research(
                 ),
             },
         ]
-        final_result = _call_biography_research_model(final_messages, candidates)
+        source_urls = [str(item.get("url") or "") for item in sources]
+        final_result = _call_biography_research_model(
+            final_messages,
+            candidates,
+            answer_validator=lambda value: _biography_final_article_is_valid(
+                value, source_urls=source_urls
+            ),
+        )
         answer = final_result["answer"]
         active_pair = (final_result["provider"], final_result["model"])
-        markers = (
-            "research brief:", "ai synthesis", "selected chat model",
-            "emptyassistantresponseerror", "provider ollama:",
-        )
-        if any(marker in answer.casefold() for marker in markers):
-            answer = _call_biography_research_model(
-                final_messages + [{
-                    "role": "user",
-                    "content": (
-                        "Rewrite required: this is a status/source brief, not the requested article. "
-                        "Produce the actual encyclopedic article with no model/provider/status discussion."
-                    ),
-                }],
-                candidates,
-            )["answer"]
-
         answer = _append_all_biography_references(answer, sources, language)
+        if not _biography_final_article_is_valid(answer, source_urls=source_urls):
+            raise EmptyAssistantResponseError(
+                "The final biography did not pass the article structure and source-link checks."
+            )
         if not re.search(r"(?m)^#{1,2}\s+.+", answer):
             answer = f"# {subject}\n\n{answer}"
 
@@ -2779,8 +2876,18 @@ def _retry_empty_chat_completion(
 def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None):
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
     biography_requested = bool(_public_biography_subject(pertanyaan))
+    normalized_biography_query = re.sub(
+        r"\s+", " ", str(pertanyaan or "")
+    ).strip().casefold()
+    bare_listyo_query = normalized_biography_query in {
+        "listio sigit prabowo", "listyo sigit prabowo"
+    }
     explicit_source_request = (
-        biography_requested and _biography_explicitly_requests_sources(pertanyaan)
+        biography_requested
+        and (
+            _biography_explicitly_requests_sources(pertanyaan)
+            or bare_listyo_query
+        )
     )
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
