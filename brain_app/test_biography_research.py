@@ -28,6 +28,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "Ayumi Hamasaki",
         )
         self.assertIsNone(services._public_biography_subject("Hello, how are you?"))
+        self.assertEqual(
+            services._resolve_chat_response_language(
+                "id", "Who is Utada Hikaru? Check Wikipedia and Wikia in English."
+            ),
+            "en",
+        )
 
     def test_detects_common_typo_in_english_biography_question(self):
         self.assertEqual(
@@ -142,7 +148,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             response = services._retry_empty_chat_completion(
                 retry_messages, has_biography_evidence=True
             )
-        self.assertIn("English Wikipedia source", chat.call_args.args[0][1]["content"])
+        self.assertIn("English Wikipedia source", chat.call_args.args[0][0]["content"])
         self.assertEqual(chat.call_args.kwargs["tools"], [])
         self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
         self.assertEqual(response["content"], "# Utada Hikaru\n\nA sourced biography.")
@@ -203,7 +209,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(chat.call_count, 2)
         self.assertEqual(chat.call_args.kwargs["tools"], [])
         self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
-        self.assertIn("English Wikipedia: verified source", chat.call_args.args[0][0]["content"])
+        self.assertIn("English Wikipedia: verified source", chat.call_args.args[0][1]["content"])
 
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
