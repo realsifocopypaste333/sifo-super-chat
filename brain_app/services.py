@@ -1694,26 +1694,34 @@ def _cached_chat_answer(results, query):
     return answer + "\n\n---\n" + source_note
 
 
-def _empty_response_retry_messages(messages, has_biography_evidence=False):
+def _empty_response_retry_messages(messages, has_biography_evidence=False, biography_requested=False):
     """Preserve the original request/research and ask once for plain final text."""
     retry_messages = list(messages)
     if has_biography_evidence:
         instruction = (
             "Your previous completion contained no visible answer. Produce the final "
             "answer now in the required response language, using the biographical "
-            "research evidence already included above when available. Do not call tools. "
-            "If no research evidence is present, say that live source verification was "
-            "unavailable and avoid unsupported details. Write a well-sourced biography "
-            "with 6–9 relevant sections, around 1000–1800 words when supported. Begin "
-            "with a 1–2 paragraph lead, then include a concise facts "
+            "research evidence already included above. Do not call tools. Write a "
+            "well-sourced biography with 6–9 relevant sections, around 1000–1800 words "
+            "when supported. Begin with a 1–2 paragraph lead, then include a concise facts "
             "table with exactly two column headers translated into the required response "
             "language (Field/Details in English or Bidang/Keterangan in Indonesian) and "
-            "5–8 concise verified rows. The table must have a header, a separator row (at least three "
-            "dashes per column), and one data row per line with the same number of cells. "
-            "Use clear section headings, explain the background and career chronology, "
-            "discuss notable works and influence where relevant, and close with a brief "
-            "summary plus source links. Never use semicolon pseudo-tables or combine "
-            "several rows on one line. Include exact Markdown source links. Do not invent facts."
+            "5–8 concise verified rows. The table must have a header, a separator row "
+            "(at least three dashes per column), and one data row per line with the same "
+            "number of cells. Use clear section headings, explain the background and "
+            "career chronology, discuss notable works and influence where relevant, and "
+            "close with a brief summary plus source links. Never use semicolon pseudo-tables "
+            "or combine several rows on one line. Include exact Markdown source links. "
+            "Do not invent facts."
+        )
+    elif biography_requested:
+        instruction = (
+            "Your previous completion contained no visible answer. The automatic "
+            "biography research did not return usable source evidence. Do not call tools "
+            "or pretend that sources were checked. Give a brief, direct response in the "
+            "required language explaining that reliable source verification is currently "
+            "unavailable. Do not invent dates, awards, discography details, or a facts table. "
+            "Ask the user to retry when source access is available."
         )
     else:
         instruction = (
@@ -1725,9 +1733,11 @@ def _empty_response_retry_messages(messages, has_biography_evidence=False):
     return retry_messages
 
 
-def _retry_empty_chat_completion(retry_messages, has_biography_evidence=False):
+def _retry_empty_chat_completion(
+    retry_messages, has_biography_evidence=False, biography_requested=False
+):
     """Retry one empty completion without tool schemas and require visible final text."""
-    max_tokens = 4096 if has_biography_evidence else 2048
+    max_tokens = 4096 if (has_biography_evidence or biography_requested) else 2048
     response = chat_llm(retry_messages, tools=[], max_tokens=max_tokens)
     if not isinstance(response, dict):
         raise OpenAICompatibleResponseError(
@@ -1901,11 +1911,15 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         except EmptyAssistantResponseError:
             empty_response_failed = True
             recovery_messages = _empty_response_retry_messages(
-                messages, biography_requested
+                messages,
+                has_biography_evidence=bool(biography_evidence),
+                biography_requested=biography_requested,
             )
             try:
                 resp = _retry_empty_chat_completion(
-                    recovery_messages, biography_requested
+                    recovery_messages,
+                    has_biography_evidence=bool(biography_evidence),
+                    biography_requested=biography_requested,
                 )
                 messages = recovery_messages
                 jejak_proses.append(
