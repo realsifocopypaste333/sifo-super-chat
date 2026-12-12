@@ -1182,7 +1182,7 @@ def _public_biography_search_queries(subject):
     """Expand common stage-name + band references into the person's canonical identity."""
     normalized = re.sub(r"\s+", " ", str(subject or "")).strip().casefold()
     if re.search(r"\bhyde\b", normalized) and re.search(
-        r"\bl['’]?arc[\s-]*en[\s-]*ciel\b, normalized
+        r"\bl['’]?arc[\s-]*en[\s-]*ciel\b", normalized
     ):
         return (
             '"Hyde (musician)" OR "Hideto Takarai" site:en.wikipedia.org/wiki biography',
