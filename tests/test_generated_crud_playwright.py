@@ -113,11 +113,11 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
-                page.add_script_tag(content="function uiLanguage(){return 'en';}\n" + renderer)
+                page.add_script_tag(content="function uiLanguage(){return 'en';}\n" + renderer + "\nwindow.__testRenderMarkdownArticle = renderMarkdownArticle;")
                 page.evaluate(
                     "(article) => {"
-                    "renderMarkdownArticle(document.getElementById('article-one'), article);"
-                    "renderMarkdownArticle(document.getElementById('article-two'), article);"
+                    "window.__testRenderMarkdownArticle(document.getElementById('article-one'), article);"
+                    "window.__testRenderMarkdownArticle(document.getElementById('article-two'), article);"
                     "}",
                     article,
                 )
@@ -220,9 +220,9 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
-                page.add_script_tag(content="function uiLanguage(){return 'en';}\n" + renderer)
+                page.add_script_tag(content="function uiLanguage(){return 'en';}\n" + renderer + "\nwindow.__testRenderMarkdownArticle = renderMarkdownArticle;")
                 page.evaluate(
-                    "(article) => renderMarkdownArticle(document.getElementById('result'), article)",
+                    "(article) => window.__testRenderMarkdownArticle(document.getElementById('result'), article)",
                     article,
                 )
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
