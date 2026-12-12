@@ -1051,7 +1051,13 @@ const api=async(url,opts={})=>{
   error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
  }
  if(!r.ok){
-  let d={};try{d=await r.json()}catch(e){}
+  let d={};
+  try{d=await readApiJson(r)}
+  catch(cause){
+   if(cause.code==='SIFO_NETWORK_ERROR'){
+    cause.status=r.status;cause.data={};throw cause;
+   }
+  }
   const error=new Error(d.error||d.detail||('HTTP '+r.status));
   error.status=r.status;error.data=d;throw error;
  }
