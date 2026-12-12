@@ -352,18 +352,18 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
     def test_biography_without_strong_saved_memory_uses_compact_source_route(self):
         query = "Who is Utada Hikaru?"
-        evidence = "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\\nEnglish Wikipedia: verified source."
+        evidence = "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\nEnglish Wikipedia: verified source."
         expected = {"jawaban": "A concise sourced biography.", "otak": "litellm:lfm3-nothink"}
 
-        with patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")), \\
-             patch.object(services, "_retrieve_saved_chat_history", return_value=[]) as memory, \\
-             patch("brain_app.chat_memory.build_context", return_value=""), \\
-             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \\
-             patch.object(services, "_research_public_biography", return_value=evidence) as research, \\
+        with patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")), \
+             patch.object(services, "_retrieve_saved_chat_history", return_value=[]) as memory, \
+             patch("brain_app.chat_memory.build_context", return_value=""), \
+             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \
+             patch.object(services, "_research_public_biography", return_value=evidence) as research, \
              patch.object(
                  services, "_run_explicit_biography_research", return_value=expected
-             ) as synthesis, \\
-             patch.object(services.agent_skills, "plan_opencode_skill_workflow") as skill_plan, \\
+             ) as synthesis, \
+             patch.object(services.agent_skills, "plan_opencode_skill_workflow") as skill_plan, \
              patch.object(services, "chat_llm") as generic_chat:
             result = services.proses_chat_ai(
                 query,
@@ -480,12 +480,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
     def test_missing_biography_sources_returns_honest_message_without_model_call(self):
         query = "Who is Uzumaki Naruto?"
-        with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \\
-             patch.object(services, "_retrieve_saved_chat_history", return_value=[]), \\
-             patch("brain_app.chat_memory.build_context", return_value=""), \\
-             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \\
-             patch.object(services, "_research_public_biography", return_value="") as research, \\
-             patch.object(services, "chat_llm") as chat, \\
+        with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
+             patch.object(services, "_retrieve_saved_chat_history", return_value=[]), \
+             patch("brain_app.chat_memory.build_context", return_value=""), \
+             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \
+             patch.object(services, "_research_public_biography", return_value="") as research, \
+             patch.object(services, "chat_llm") as chat, \
              patch.object(services, "_try_offline_local_chat") as offline:
             result = services.proses_chat_ai(
                 query,
