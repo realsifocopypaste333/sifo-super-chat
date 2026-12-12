@@ -1609,14 +1609,21 @@ async function openChatConversation(id){
   $('audio-play').disabled=true;$('audio-pause').disabled=true;
   const d=await(await api('/api/chat/history/'+encodeURIComponent(id)+'/')).json();
   conversationId=d.id;history=[];resetCompressionStatus('Riwayat dibuka. Status kompresi sesi ini diperbarui setelah permintaan berikutnya.');if(d.compression)renderCompressionStatus(d.compression,{otak:d.compression.chat_model,gpu:d.compression.chat_gpu});$('chat-container').replaceChildren();$('subtitle-text').value='';renderKaraokeLine($('karaoke-display'),'Jawaban AI akan muncul di sini. Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready';$('audio-play').disabled=true;activeSubtitle='';
+  let latestAssistantMessage=null;
   (d.messages||[]).forEach(item=>{
    const role=item.role==='assistant'?'ai':'user';const msg=addMessage(item.content,role,item.attachment_name||'');
    history.push({role:item.role,content:item.content});
    if(item.role==='assistant'){
+    latestAssistantMessage=msg;
     const speechText=extractSpeechText(msg.content);
     $('subtitle-text').value=speechText;renderKaraokeLine($('karaoke-display'),'Gunakan tombol Putar di panel Karaoke TTS.');$('subtitle-live-state').textContent='Ready to play';$('audio-play').disabled=!speechText;activeSubtitle=speechText;
    }
   });
+  if(latestAssistantMessage&&(d.generation_status==='processing'||d.generation_retryable)){
+   latestAssistantMessage.row.dataset.requestId=d.last_request_id||'';
+   latestAssistantMessage.row.dataset.networkUncertain='1';
+   latestAssistantMessage.row.dataset.failed='1';
+  }
   $('chat-title').textContent=d.title||'Percakapan';$('msg-input').value='';tokenUsage={prompt:0,output:0};updateTokenMeter();await refreshChatHistory();status('Riwayat percakapan dibuka.');
  }catch(e){status('Gagal membuka chat: '+e.message)}
 }
