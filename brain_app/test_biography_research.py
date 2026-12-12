@@ -118,17 +118,17 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
     def test_biography_quality_gate_requires_a_consistent_markdown_table(self):
         valid_article = (
-            "# Ayumi Hamasaki\\n\\nA researched introduction.\\n\\n"
-            + "## At a glance\\n\\n| Field | Details |\\n| --- | --- |\\n| Full name | Verified full name |\\n| Born | Verified date and place |\\n| Nationality | Verified nationality |\\n| Occupation | Verified professional roles |\\n| Known for | Verified major contribution |\\n"
-            + "\\n## Background\\n" + ("Supported background. " * 110)
-            + "\\n## Early life\\nDetails.\\n## Career\\nDetails."
-            + "\\n## Works\\nDetails.\\n## Style\\nDetails."
-            + "\\n## Influence\\nDetails.\\n## Legacy\\nDetails."
+            "# Ayumi Hamasaki\n\nA researched introduction.\n\n"
+            + "## At a glance\n\n| Field | Details |\n| --- | --- |\n| Full name | Verified full name |\n| Born | Verified date and place |\n| Nationality | Verified nationality |\n| Occupation | Verified professional roles |\n| Known for | Verified major contribution |\n"
+            + "\n## Background\n" + ("Supported background. " * 110)
+            + "\n## Early life\nDetails.\n## Career\nDetails."
+            + "\n## Works\nDetails.\n## Style\nDetails."
+            + "\n## Influence\nDetails.\n## Legacy\nDetails."
         )
         self.assertFalse(services._biography_answer_needs_expansion(valid_article))
 
         malformed_article = valid_article.replace(
-            "| --- | --- |\\n",
+            "| --- | --- |\n",
             "",
         ).replace(
             "| Born | Verified date and place |",
@@ -137,10 +137,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertTrue(services._biography_answer_needs_expansion(malformed_article))
 
         pseudo_table_article = valid_article.replace(
-            "| Field | Details |\\n| --- | --- |\\n| Full name | Verified full name |\\n"
-            "| Born | Verified date and place |\\n| Nationality | Verified nationality |",
-            "Detail; Information\\nFull name; Verified full name\\n"
-            "Born; Verified date and place\\nNationality; Verified nationality",
+            "| Field | Details |\n| --- | --- |\n| Full name | Verified full name |\n"
+            "| Born | Verified date and place |\n| Nationality | Verified nationality |",
+            "Detail; Information\nFull name; Verified full name\n"
+            "Born; Verified date and place\nNationality; Verified nationality",
         )
         self.assertTrue(services._biography_answer_needs_expansion(pseudo_table_article))
 
