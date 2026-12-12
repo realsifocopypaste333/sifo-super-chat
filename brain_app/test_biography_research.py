@@ -92,6 +92,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("never invent dates", evidence)
         self.assertIn("6–9 meaningful sections", evidence)
         self.assertIn("1000–1800 words", evidence)
+        self.assertIn("exactly two", evidence)
+        self.assertIn("one data row per line", evidence)
+        self.assertIn("semicolon-separated pseudo-tables", evidence)
         self.assertIn("Fandom/Wikia pages", evidence)
         self.assertIn("fan-maintained pages are not authoritative", evidence)
         self.assertIn("Markdown links", evidence)
@@ -103,7 +106,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "## Background\nText.\n\n## Early life\nText.\n\n"
             "## Career\nText.\n\n## Discography\nText.\n\n"
             "## Style\nText.\n\n## Influence\nText.\n\n## Legacy\nText.\n"
-            + ("Documented detail " * 500)
+            + "## At a glance\n\n| Field | Details |\n| --- | --- |\n| Full name | Verified full name |\n| Born | Verified date and place |\n| Nationality | Verified nationality |\n| Occupation | Verified professional roles |\n| Known for | Verified major contribution |\n"
+            + ("Documented detail " * 420)
         ))
         self.assertEqual(
             services._clean_model_response_artifacts(
@@ -111,6 +115,34 @@ class PublicBiographyResearchTests(SimpleTestCase):
             ),
             "Answer text.",
         )
+
+    def test_biography_quality_gate_requires_a_consistent_markdown_table(self):
+        valid_article = (
+            "# Ayumi Hamasaki\\n\\nA researched introduction.\\n\\n"
+            + "## At a glance\\n\\n| Field | Details |\\n| --- | --- |\\n| Full name | Verified full name |\\n| Born | Verified date and place |\\n| Nationality | Verified nationality |\\n| Occupation | Verified professional roles |\\n| Known for | Verified major contribution |\\n"
+            + "\\n## Background\\n" + ("Supported background. " * 110)
+            + "\\n## Early life\\nDetails.\\n## Career\\nDetails."
+            + "\\n## Works\\nDetails.\\n## Style\\nDetails."
+            + "\\n## Influence\\nDetails.\\n## Legacy\\nDetails."
+        )
+        self.assertFalse(services._biography_answer_needs_expansion(valid_article))
+
+        malformed_article = valid_article.replace(
+            "| --- | --- |\\n",
+            "",
+        ).replace(
+            "| Born | Verified date and place |",
+            "| | Born | Verified date and place |",
+        )
+        self.assertTrue(services._biography_answer_needs_expansion(malformed_article))
+
+        pseudo_table_article = valid_article.replace(
+            "| Field | Details |\\n| --- | --- |\\n| Full name | Verified full name |\\n"
+            "| Born | Verified date and place |\\n| Nationality | Verified nationality |",
+            "Detail; Information\\nFull name; Verified full name\\n"
+            "Born; Verified date and place\\nNationality; Verified nationality",
+        )
+        self.assertTrue(services._biography_answer_needs_expansion(pseudo_table_article))
 
     def test_rejects_heading_only_biography_repair(self):
         original = "Ayumi Hamasaki is a Japanese singer-songwriter."
@@ -129,7 +161,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "## Discography\nDetails.\n\n"
             "## Music\nDetails.\n\n"
             "## Influence\nDetails.\n\n"
-            "## Legacy\n" + ("Documented facts. " * 360)
+            "## Legacy\n"
+            + "## At a glance\n\n| Field | Details |\n| --- | --- |\n| Full name | Verified full name |\n| Born | Verified date and place |\n| Nationality | Verified nationality |\n| Occupation | Verified professional roles |\n| Known for | Verified major contribution |\n"
+            + ("Documented facts. " * 420)
         )
         cleaned_complete = services._clean_model_response_artifacts(complete)
         self.assertEqual(services._select_biography_repair(original, complete), cleaned_complete)
@@ -184,7 +218,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "## Discography\nDetails.\n\n"
             "## Musical style\nDetails.\n\n"
             "## Influence\nDetails.\n\n"
-            "## Legacy\n" + ("Verified facts. " * 360)
+            "## Legacy\n"
+            + "## At a glance\n\n| Field | Details |\n| --- | --- |\n| Full name | Verified full name |\n| Born | Verified date and place |\n| Nationality | Verified nationality |\n| Occupation | Verified professional roles |\n| Known for | Verified major contribution |\n"
+            + ("Verified facts. " * 420)
         )
         with ExitStack() as stack:
             stack.enter_context(patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")))
@@ -213,6 +249,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("Utada Hikaru", result["jawaban"])
         self.assertNotIn("Jawaban kosong", result["jawaban"])
         self.assertEqual(chat.call_count, 2)
+        self.assertEqual(chat.call_args_list[0].kwargs["max_tokens"], 4096)
         self.assertEqual(chat.call_args.kwargs["tools"], [])
         self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
         self.assertIn("English Wikipedia: verified source", chat.call_args.args[0][1]["content"])
@@ -222,3 +259,5 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("never mistake a related person's name", prompt)
         self.assertIn("omit unsupported claims", prompt)
         self.assertIn("neutral encyclopedic structure", prompt)
+        self.assertIn("exactly two columns", prompt)
+        self.assertIn("same number of cells", prompt)
