@@ -37,6 +37,10 @@ class OpenAICompatibleResponseError(RuntimeError):
     """The endpoint returned HTTP success but not a usable chat completion."""
 
 
+class EmptyAssistantResponseError(OpenAICompatibleResponseError):
+    """A provider completed a request without final text or tool calls."""
+
+
 
 # LiteLLM aliases shipped with SIFO resolve to these exact local Ollama models.
 _LITELLM_OLLAMA_ALIASES = {
@@ -3050,20 +3054,55 @@ def _to_gemini(messages):
 # ==========================================
 # ANTARMUKA TUNGGAL: chat_llm & generate_llm
 # ==========================================
+def _validate_chat_response(response, provider, model):
+    """Enforce one response contract for Ollama, LiteLLM and every remote adapter."""
+    label = f"{provider}:{model}"
+    if not isinstance(response, dict):
+        raise OpenAICompatibleResponseError(
+            f"Provider {label} mengembalikan format respons chat yang tidak valid."
+        )
+    content = response.get("content")
+    if content is None:
+        content = ""
+    if not isinstance(content, str):
+        raise OpenAICompatibleResponseError(
+            f"Provider {label} mengembalikan konten jawaban dengan tipe yang tidak didukung."
+        )
+    tool_calls = response.get("tool_calls") or []
+    if not isinstance(tool_calls, list):
+        raise OpenAICompatibleResponseError(
+            f"Provider {label} mengembalikan daftar tool call yang tidak valid."
+        )
+    if not content.strip() and not tool_calls:
+        raise EmptyAssistantResponseError(
+            f"Provider {label} menyelesaikan permintaan tanpa teks jawaban atau tool call."
+        )
+    normalized = dict(response)
+    normalized["content"] = content
+    normalized["tool_calls"] = tool_calls
+    return normalized
+
+
 def chat_llm(messages, tools=None, otak=None, max_tokens=None):
     provider, model = otak if otak else konfig_aktif()
     if provider.startswith("custom_profile_"):
-        return _chat_custom_profile(provider.removeprefix("custom_profile_"), model, messages, tools, max_tokens=max_tokens)
-    tipe = PROVIDERS[provider]["type"]
-    if tipe == "ollama":
-        return _chat_ollama(model, messages, tools, max_tokens=max_tokens)
-    if tipe == "openai":
-        return _chat_openai(provider, model, messages, tools, max_tokens=max_tokens)
-    if tipe == "anthropic":
-        return _chat_anthropic(model, messages, tools, max_tokens=max_tokens)
-    if tipe == "gemini":
-        return _chat_gemini(model, messages, tools, max_tokens=max_tokens)
-    raise RuntimeError(f"Tipe provider tidak dikenal: {tipe}")
+        response = _chat_custom_profile(
+            provider.removeprefix("custom_profile_"), model, messages, tools,
+            max_tokens=max_tokens,
+        )
+    else:
+        tipe = PROVIDERS[provider]["type"]
+        if tipe == "ollama":
+            response = _chat_ollama(model, messages, tools, max_tokens=max_tokens)
+        elif tipe == "openai":
+            response = _chat_openai(provider, model, messages, tools, max_tokens=max_tokens)
+        elif tipe == "anthropic":
+            response = _chat_anthropic(model, messages, tools, max_tokens=max_tokens)
+        elif tipe == "gemini":
+            response = _chat_gemini(model, messages, tools, max_tokens=max_tokens)
+        else:
+            raise RuntimeError(f"Tipe provider tidak dikenal: {tipe}")
+    return _validate_chat_response(response, provider, model)
 
 
 def generate_llm(prompt, json_mode=False):
@@ -3382,7 +3421,7 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
             "arguments": args,
         })
     if not content.strip() and not tool_calls:
-        raise OpenAICompatibleResponseError(
+        raise EmptyAssistantResponseError(
             f"Provider {model} mengembalikan jawaban chat kosong."
         )
     return {"content": content, "tool_calls": tool_calls}
