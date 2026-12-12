@@ -648,7 +648,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(result, expected)
         research.assert_called_once_with(query, max_pages=40)
         synthesis.assert_called_once_with(
-            query, evidence, "ollama", "lfm3-nothink", "id",
+            query, evidence, "ollama", "lfm3-nothink:latest", "id",
             previous_summary="", summary_through_message_id=0,
         )
         memory.assert_not_called()
