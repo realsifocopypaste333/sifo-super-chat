@@ -1220,8 +1220,8 @@ def _research_public_biography(query, max_pages=15):
         if page and not page.startswith(
             ("Gagal membaca", "Akses ke", "URL bukan", "Redirect tidak", "Hostname")
         ):
-            return f"SOURCE: {title}\nURL: {url}\n{page[:1200]}"
-        return f"SOURCE: {title}\nURL: {url}\n{block[:2200]}"
+            return f"SOURCE: {title}\nURL: {url}\n{page[:1100]}"
+        return f"SOURCE: {title}\nURL: {url}\n{block[:1600]}"
 
     # Fetch selected source pages concurrently; map preserves citation order.
     with ThreadPoolExecutor(max_workers=min(8, len(candidates)) or 1) as executor:
@@ -1245,7 +1245,7 @@ def _research_public_biography(query, max_pages=15):
         "invent dates, awards, quotations, or personal details. Verify identity against "
         "multiple sources and cite factual claims with Markdown links using exact URLs. "
         "Distinguish documented facts from assessment, and explain evidence gaps or "
-        "source disagreements.\\n\\n"
+        "source disagreements.\n\n"
         + "\n\n---\n\n".join(evidence)
     )
     _biography_research_cache_put(subject, max_pages, result)
@@ -1746,7 +1746,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         )
         biography_evidence = (
             "" if local_answer_is_sufficient
-            else _research_public_biography(pertanyaan, max_pages=15)
+            else _research_public_biography(pertanyaan, max_pages=8)
         )
     except Exception:
         biography_evidence = ""
