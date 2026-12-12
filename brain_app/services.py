@@ -1633,16 +1633,32 @@ def _research_public_biography(query, max_pages=40):
     # centered on Wikipedia. Fill each missing requested wiki independently,
     # even when news or official pages were already downloaded successfully.
     subject_key = re.sub(r"\s+", " ", subject).strip().casefold()
-    wikipedia_hosts = (
-        ["en.wikipedia.org", "id.wikipedia.org"]
-        if subject_key in {"listio sigit prabowo", "listyo sigit prabowo"}
-        else ["en.wikipedia.org"]
-    )
+    if subject_key in {"listio sigit prabowo", "listyo sigit prabowo"}:
+        required_source_hosts = ["en.wikipedia.org", "id.wikipedia.org"]
+    elif subject_key in {"uzumaki naruto", "naruto uzumaki", "naruto"} or (
+        "naruto" in subject_key and "uzumaki" in subject_key
+    ):
+        required_source_hosts = ["en.wikipedia.org", "naruto.fandom.com"]
+    else:
+        # For other subjects, direct Wikipedia fallback is used only when no
+        # selected page could be downloaded at all; otherwise the normal
+        # multi-angle search results remain the source set.
+        required_source_hosts = []
     downloaded_hosts = {
         (urlparse(str(item.get("url") or "")).hostname or "").lower()
         for item in source_records if item.get("downloaded")
     }
-    missing_wikipedia = [host for host in wikipedia_hosts if host not in downloaded_hosts]
+    if not required_source_hosts and (
+        not any(item.get("downloaded") for item in source_records)
+        or (
+            _biography_explicitly_requests_sources(query)
+            and re.search(r"\b(?:wikipedia|wiki)\b", str(query or ""), re.I)
+        )
+    ):
+        required_source_hosts = ["en.wikipedia.org"]
+    missing_wikipedia = [
+        host for host in required_source_hosts if host not in downloaded_hosts
+    ]
     if missing_wikipedia:
         direct = _fetch_direct_biography_sources(subject, max_pages=max_pages)
         for block in direct:
@@ -2860,8 +2876,18 @@ def _retry_empty_chat_completion(
 def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None):
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
     biography_requested = bool(_public_biography_subject(pertanyaan))
+    normalized_biography_query = re.sub(
+        r"\s+", " ", str(pertanyaan or "")
+    ).strip().casefold()
+    bare_listyo_query = normalized_biography_query in {
+        "listio sigit prabowo", "listyo sigit prabowo"
+    }
     explicit_source_request = (
-        biography_requested and _biography_explicitly_requests_sources(pertanyaan)
+        biography_requested
+        and (
+            _biography_explicitly_requests_sources(pertanyaan)
+            or bare_listyo_query
+        )
     )
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"

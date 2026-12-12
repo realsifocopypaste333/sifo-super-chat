@@ -619,6 +619,40 @@ class PublicBiographyResearchTests(SimpleTestCase):
         generic_chat.assert_not_called()
 
 
+    def test_bare_listyo_name_forces_fresh_web_research_before_saved_answer_reuse(self):
+        query = "listio sigit prabowo"
+        evidence = (
+            "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\\n"
+            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\\n"
+            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\\n"
+            "Full English Wikipedia text."
+        )
+        expected = {
+            "jawaban": "# Listyo Sigit Prabowo\\n\\nA valid test response.",
+            "otak": "ollama:lfm3-nothink:latest",
+        }
+        with patch.object(
+            services, "konfig_aktif",
+            return_value=("ollama", "lfm3-nothink:latest"),
+        ), patch.object(
+            services, "_research_public_biography", return_value=evidence
+        ) as research, patch.object(
+            services, "_run_explicit_biography_research", return_value=expected
+        ) as synthesis, patch.object(
+            services, "_retrieve_saved_chat_history"
+        ) as memory:
+            result = services.proses_chat_ai(
+                query, response_language="id", chat_owner_id=99
+            )
+
+        self.assertEqual(result, expected)
+        research.assert_called_once_with(query, max_pages=40)
+        synthesis.assert_called_once_with(
+            query, evidence, "ollama", "lfm3-nothink", "id",
+            previous_summary="", summary_through_message_id=0,
+        )
+        memory.assert_not_called()
+
     def test_naruto_alias_targets_canonical_english_sources(self):
         self.assertEqual(
             services._public_biography_subject(
@@ -771,7 +805,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 {"content": brief, "tool_calls": []},
                 {"content": article, "tool_calls": []},
             ],
-        ) as chat:
+        ) as chat, patch.object(
+            services, "force_ollama_vulkan", return_value=False
+        ):
             result = services._call_biography_research_model(
                 messages, [("ollama", "lfm3-nothink:latest")],
                 answer_validator=validator,
