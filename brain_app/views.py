@@ -271,11 +271,33 @@ def api_chat_conversation_detail(request, conversation_id):
             compression_stats = None
     except (TypeError, ValueError, json.JSONDecodeError):
         compression_stats = None
+
+    last_role = rows[-1][0] if rows else None
+    last_content = rows[-1][1] if rows else ""
+    last_is_pending = last_role == "assistant" and last_content in {CHAT_PENDING_EN, CHAT_PENDING_ID}
+    last_is_failed = last_role == "assistant" and last_content in {
+        CHAT_RETRY_EN, CHAT_RETRY_ID, CHAT_CANCELLED_EN, CHAT_CANCELLED_ID,
+    }
+    request_is_active = _chat_upload_is_active(owner_id, conversation_id)
+    if last_is_pending and request_is_active:
+        generation_status = "processing"
+        generation_retryable = False
+    elif last_is_pending or last_is_failed:
+        # A pending marker with no live in-process request means the previous
+        # Gunicorn worker stopped before completing the turn. It is safe to retry.
+        generation_status = "retryable"
+        generation_retryable = True
+    else:
+        generation_status = "complete"
+        generation_retryable = False
+
     return JsonResponse({
         "id": session[0], "title": session[1],
         "messages": [{"role": r[0], "content": r[1],
                       "attachment_name": r[2], "created_at": r[3]} for r in rows],
         "compression": compression_stats,
+        "generation_status": generation_status,
+        "generation_retryable": generation_retryable,
     })
 
 
