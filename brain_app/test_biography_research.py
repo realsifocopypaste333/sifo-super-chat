@@ -229,7 +229,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
             stack.enter_context(patch("brain_app.git_orchestration.context_prompt", return_value=""))
             stack.enter_context(patch.object(services, "_retrieve_saved_chat_history", return_value=[]))
             stack.enter_context(patch.object(services, "compress_chat_messages", return_value=([], "", {}, {})))
-            stack.enter_context(patch("brain_app.chat_memory.build_context", return_value=""))
+            memory_context = stack.enter_context(
+                patch("brain_app.chat_memory.build_context", return_value="")
+            )
             stack.enter_context(patch("brain_app.chat_memory.should_prefer_local", return_value=True))
             research = stack.enter_context(patch.object(
                 services, "_research_public_biography",
@@ -253,6 +255,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "Who is Utada Hikaru? Please check Wikipedia and Wikia in English.",
             max_pages=8,
         )
+        memory_context.assert_not_called()
         self.assertEqual(chat.call_args_list[0].kwargs["max_tokens"], 4096)
         self.assertEqual(chat.call_args.kwargs["tools"], [])
         self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
