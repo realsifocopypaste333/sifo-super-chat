@@ -114,9 +114,12 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             try:
                 page = browser.new_page(viewport={"width": 390, "height": 844})
                 browser_errors = []
+                console_errors = []
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
+                page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
+                self.assertEqual(console_errors, [], "Article renderer console errors: " + "; ".join(console_errors))
                 debug = page.evaluate("window.__articleRenderDebug || null")
                 self.assertIsNotNone(debug, "Article test script did not expose render diagnostics.")
                 self.assertGreater(debug["articleLength"], 100, "Article source was empty: " + repr(debug))
@@ -220,9 +223,12 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             try:
                 page = browser.new_page(viewport={"width": 390, "height": 844})
                 browser_errors = []
+                console_errors = []
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
+                page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
+                self.assertEqual(console_errors, [], "Article renderer console errors: " + "; ".join(console_errors))
                 debug = page.evaluate("window.__articleRenderDebug || null")
                 self.assertIsNotNone(debug, "Article test script did not expose render diagnostics.")
                 self.assertGreater(debug["articleLength"], 100, "Article source was empty: " + repr(debug))
