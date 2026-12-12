@@ -2380,6 +2380,42 @@ def _biography_model_candidates(provider, model):
     return candidates[:8]
 
 
+
+def _biography_complete_source_fallback(evidence, query, language="id"):
+    """Show complete retrieved source text instead of exposing internal model errors."""
+    subject = _public_biography_subject(query) or str(query or "").strip()
+    pages = _parse_biography_evidence_pages(evidence)
+    if not pages:
+        return _public_biography_unavailable_response(query, language)
+    english = language == "en"
+    lines = [
+        f"# {subject}", "",
+        "## Source-based information" if english else "## Informasi berdasarkan sumber", "",
+        ("The retrieved material is presented below in full with original links. "
+         "Claims remain attributed to their publishers; this transcript is not an "
+         "independent verification." if english else
+         "Materi yang berhasil diambil ditampilkan lengkap beserta tautan aslinya. "
+         "Klaim tetap diatribusikan kepada penerbit; transkrip ini bukan verifikasi independen."),
+        "",
+        "| Source | Type | Retrieval |" if english else "| Sumber | Jenis | Pengambilan |",
+        "| --- | --- | --- |",
+    ]
+    for page in pages:
+        url = page["url"].replace("(", "%28").replace(")", "%29")
+        kind = page.get("source_class") or "External reference"
+        status = "full page" if "SEARCH RESULT ONLY" not in page["text"] else "search excerpt only"
+        lines.append(f"| [{page['title']}]({url}) | {kind} | {status} |")
+    lines.extend(["", "## Complete retrieved pages" if english else "## Halaman sumber lengkap", ""])
+    for index, page in enumerate(pages, start=1):
+        url = page["url"].replace("(", "%28").replace(")", "%29")
+        lines.extend([
+            f"### {index}. [{page['title']}]({url})", "",
+            f"*{page.get('source_class') or 'External reference'}*", "",
+            page["text"] or ("No readable page text was returned." if english else "Tidak ada teks halaman yang berhasil dibaca."),
+            "",
+        ])
+    return "\\n".join(lines).strip()
+
 def _biography_final_article_is_valid(answer, source_urls=None):
     """Reject source/status digests; accept an evidence-cited article without a word-count cap."""
     text = _clean_model_response_artifacts(answer)
@@ -2690,8 +2726,10 @@ def _run_explicit_biography_research(
         if isinstance(evidence, BiographyResearchEvidence):
             try:
                 from . import git_orchestration
+                # The verified 7z bundle is temporary; keep the article and source
+                # catalogue in SQLite-Git without retaining a duplicate archive.
                 storage = git_orchestration.record_web_research(
-                    title=subject, body=answer, archive_bytes=archive_bytes, sources=sources
+                    title=subject, body=answer, archive_bytes=None, sources=sources
                 )
                 answer = storage.get("article") or answer
             except Exception:
@@ -2764,18 +2802,9 @@ def _run_explicit_biography_research(
                 )
             except Exception:
                 logger.exception("Could not preserve web research archive after synthesis failure")
-        answer = (
-            f"# {subject}\n\n"
-            + (
-                "SIFO collected the available sources but could not complete the encyclopedic "
-                "article in this attempt. The source archive is retained separately; a raw-source "
-                "list is not being presented as the finished biography. Retry the same request."
-                if language == "en" else
-                "SIFO sudah mengumpulkan sumber yang tersedia, tetapi belum berhasil menyelesaikan "
-                "artikel ensiklopedia pada percobaan ini. Arsip sumber disimpan terpisah; daftar "
-                "sumber mentah tidak ditampilkan sebagai biografi akhir. Ulangi permintaan yang sama."
-            )
-        )
+        # Suppress provider errors and research-status digests. When synthesis
+        # cannot complete, show all retrieved page text with source attribution.
+        answer = _biography_complete_source_fallback(evidence, query, language)
         return {
             "jawaban": answer,
             "otak": provider_label,
