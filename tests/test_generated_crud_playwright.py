@@ -54,6 +54,104 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
         from playwright.sync_api import sync_playwright
         return sync_playwright()
 
+    @unittest.skipIf(
+        BROWSER_ENGINE == "invisible",
+        "The article renderer regression is exercised in the Playwright/Patchright matrix.",
+    )
+    def test_chat_article_renderer_toc_tables_and_mobile_layout(self):
+        root = Path(__file__).resolve().parents[1]
+        template = root / "brain_app" / "templates" / "brain_app" / "index.html"
+        html = template.read_text(encoding="utf-8")
+        start = html.index("function safeWebUrl(raw)")
+        end = html.index("let showingArchivedChatHistory", start)
+        renderer = html[start:end]
+        article = (
+            "# Naruto Uzumaki\\n\\n"
+            "Naruto Uzumaki is the subject of this source-grounded article.\\n\\n"
+            "## At a glance\\n\\n"
+            "| Field | Details |\\n| --- | --- |\\n"
+            "| Subject | Naruto Uzumaki |\\n"
+            "| Type | Fictional character |\\n"
+            "| Creator | Masashi Kishimoto |\\n"
+            "| Original series | Naruto |\\n"
+            "| Role | Protagonist |\\n"
+            "| Reference class | Official and secondary sources |\\n\\n"
+            "## Creation and publication\\n"
+            "Publication details are separated from character continuity.\\n\\n"
+            "### First publication context\\n"
+            "Subsection details remain nested under the correct parent.\\n\\n"
+            "## Role in the story\\nThe narrative role is explained in context.\\n\\n"
+            "### Character development\\n"
+            "Character development is presented as a distinct subsection.\\n\\n"
+            "## Abilities and traits\\nOnly supported details belong here.\\n\\n"
+            "## Adaptations and continuity\\nAdaptation differences are separated.\\n\\n"
+            "## References\\n"
+            "[English Wikipedia](https://en.wikipedia.org/wiki/Naruto_Uzumaki)\\n"
+            "[Blocked link](javascript:alert)"
+        )
+        document = (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            "<style>"
+            "body{margin:0;padding:12px;font:14px sans-serif}"
+            ".article-body{width:300px;max-width:100%;line-height:1.6}"
+            ".article-toc-list{display:grid;grid-template-columns:1fr}"
+            ".article-table-wrap{width:100%;max-width:100%;overflow-x:auto}"
+            ".article-body table{min-width:560px;border-collapse:collapse}"
+            ".article-body th,.article-body td{padding:8px;border:1px solid #999}"
+            "</style></head><body>"
+            "<main><div id='article-one'></div><div id='article-two'></div></main>"
+            "<script>function uiLanguage(){return 'en';}\\n"
+            + renderer
+            + "\\nconst article=" + json.dumps(article) + ";"
+            + "renderMarkdownArticle(document.getElementById('article-one'),article);"
+            + "renderMarkdownArticle(document.getElementById('article-two'),article);"
+            + "</script></body></html>"
+        )
+        with self._browser_context() as runtime:
+            browser = runtime.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 844})
+                page.set_content(document)
+                for selector in ("#article-one", "#article-two"):
+                    section = page.locator(selector)
+                    self.assertEqual(section.locator(".article-toc").count(), 1)
+                    self.assertEqual(section.locator(".article-body table").count(), 1)
+                    self.assertTrue(section.locator("th").evaluate_all(
+                        "(nodes) => nodes.every(node => node.scope === 'col')"
+                    ))
+                    self.assertEqual(section.locator(".article-table-wrap").get_attribute("role"), "region")
+                    self.assertEqual(section.locator(".article-table-wrap").get_attribute("tabindex"), "0")
+                    numbers = section.locator(".article-toc-list .toc-number").all_text_contents()
+                    self.assertEqual(numbers[:4], ["1", "2", "2.1", "3"])
+                    ids = section.locator("h3,h4").evaluate_all("(nodes) => nodes.map(node => node.id)")
+                    links = section.locator(".article-toc-list a").evaluate_all(
+                        "(nodes) => nodes.map(node => node.getAttribute('href').slice(1))"
+                    )
+                    self.assertEqual(len(ids), len(set(ids)))
+                    self.assertEqual(ids, links)
+                    self.assertEqual(section.locator("a[href^='javascript:']").count(), 0)
+                    toggle = section.locator(".article-toc-toggle")
+                    self.assertEqual(toggle.get_attribute("aria-controls"),
+                                     section.locator(".article-toc-list").get_attribute("id"))
+                    toggle.click()
+                    self.assertEqual(toggle.get_attribute("aria-expanded"), "false")
+                    self.assertTrue(section.locator(".article-toc-list").is_hidden())
+                    toggle.click()
+                    self.assertEqual(toggle.get_attribute("aria-expanded"), "true")
+                first_ids = page.locator("#article-one h3,#article-one h4").evaluate_all(
+                    "(nodes) => nodes.map(node => node.id)"
+                )
+                second_ids = page.locator("#article-two h3,#article-two h4").evaluate_all(
+                    "(nodes) => nodes.map(node => node.id)"
+                )
+                self.assertTrue(set(first_ids).isdisjoint(second_ids))
+                overflow = page.locator("#article-one .article-table-wrap").evaluate(
+                    "(node) => node.scrollWidth > node.clientWidth"
+                )
+                self.assertTrue(overflow, "Mobile-width article tables must scroll horizontally.")
+            finally:
+                browser.close()
+
     def test_selected_browser_engine_supports_the_same_crud_contract(self):
         spec = {
             "schema_version": 1,

@@ -718,6 +718,21 @@ body{position:relative}
 }
 
 
+
+/* Professional article navigation and table refinements. */
+#page-chat .article-toc{float:none;width:min(100%,820px);min-width:0;margin:0 0 1.25em}
+#page-chat .article-toc-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));max-height:min(38vh,420px);overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable}
+#page-chat .article-toc-list li{padding:6px 8px;min-width:0}
+#page-chat .article-toc-list .toc-number{min-width:34px;color:var(--accent)}
+#page-chat .article-toc a{display:block;min-width:0;line-height:1.5}
+#page-chat .article-toc-toggle:focus-visible,#page-chat .article-toc a:focus-visible,#page-chat .article-table-wrap:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#page-chat .article-body h2,#page-chat .article-body h3,#page-chat .article-body h4{scroll-margin-top:76px}
+#page-chat .article-body table{border-collapse:separate;border-spacing:0}
+#page-chat .article-body thead th{position:sticky;top:0;z-index:1;border-bottom:2px solid color-mix(in srgb,var(--accent) 38%,var(--line))}
+#page-chat .article-body tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--surface-2) 72%,transparent)}
+#page-chat .article-body tbody tr:hover td{background:color-mix(in srgb,var(--accent) 7%,var(--surface-2))}
+#page-chat .article-table-wrap{scrollbar-gutter:stable;scrollbar-width:thin}
+@media(max-width:760px){#page-chat .article-toc-list{grid-template-columns:1fr;max-height:34vh}#page-chat .article-toc{width:100%;min-width:0}#page-chat .article-body table{min-width:540px}}
 </style></style>
 </head>
 <body>
@@ -1488,8 +1503,9 @@ function appendInlineMarkdown(parent,source){
  parent.append(n||document.createTextNode(t));last=pat.lastIndex}
  if(last<value.length)parent.append(document.createTextNode(value.slice(last)))
 }
+let articleRenderSequence=0;
 function renderMarkdownArticle(container,raw){
- const fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
+ const articleRenderId='sifo-article-'+(++articleRenderSequence),fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
  const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0;
  const tableLine=x=>x.includes('|')&&/^\s*\|?.+\|.+\|?\s*$/.test(x);
  const cells=x=>{
@@ -1506,13 +1522,13 @@ function renderMarkdownArticle(container,raw){
  const tableSeparator=x=>{const values=cells(x);return values.length>=2&&values.every(value=>/^:?-{3,}:?$/.test(value))};
  while(i<lines.length){const t=lines[i].trim();if(!t){i++;continue}
  if(t.startsWith(fence)||t.startsWith('~~~')){const marker=t.slice(0,3);i++;const body=[];while(i<lines.length&&!lines[i].trim().startsWith(marker)){body.push(lines[i++])}if(i<lines.length)i++;const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=body.join('\n');pre.append(c);container.append(pre);continue}
- const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id='sifo-sec-'+headingIndex++;el.id=id;container.append(el);if(h[1].length>1)heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
+ const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id=articleRenderId+'-section-'+headingIndex++;el.id=id;el.tabIndex=-1;el.style.scrollMarginTop='76px';container.append(el);if(h[1].length>1)heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){container.append(document.createElement('hr'));i++;continue}
  if(tableLine(t)&&i+1<lines.length&&tableSeparator(lines[i+1])){
   const headerCells=cells(t),separatorCells=cells(lines[i+1]);
   if(headerCells.length===separatorCells.length){
    const tab=document.createElement('table'),thd=document.createElement('thead'),tb=document.createElement('tbody'),tr=document.createElement('tr');
-   headerCells.forEach(x=>{const th=document.createElement('th');appendInlineMarkdown(th,x);tr.append(th)});
+   headerCells.forEach(x=>{const th=document.createElement('th');th.scope='col';appendInlineMarkdown(th,x);tr.append(th)});
    thd.append(tr);i+=2;
    while(i<lines.length&&tableLine(lines[i].trim())){
     const rowCells=cells(lines[i]);
@@ -1525,14 +1541,14 @@ function renderMarkdownArticle(container,raw){
     normalizedCells.forEach(x=>{const td=document.createElement('td');appendInlineMarkdown(td,x);rr.append(td)});
     tb.append(rr);i++;
    }
-   tab.append(thd,tb);const wrap=document.createElement('div');wrap.className='article-table-wrap';wrap.append(tab);container.append(wrap);continue;
+   tab.append(thd,tb);tab.setAttribute('aria-label',uiLanguage()==='en'?'Article data table':'Tabel data artikel');const wrap=document.createElement('div');wrap.className='article-table-wrap';wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',uiLanguage()==='en'?'Scrollable article table':'Tabel artikel yang dapat digulir');wrap.append(tab);container.append(wrap);continue;
   }
  }
  if(/^>\s?/.test(t)){const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));const b=document.createElement('blockquote'),p=document.createElement('p');appendInlineMarkdown(p,q.join(' '));b.append(p);container.append(b);continue}
  if(/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const ordered=/^\s*\d+[.)]/.test(lines[i]),list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const m=lines[i++].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/),li=document.createElement('li');appendInlineMarkdown(li,m[3]);list.append(li)}container.append(list);continue}
  const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\s|^~~~|^>\s?|^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}const p=document.createElement('p');appendInlineMarkdown(p,para.join(' '));container.append(p)
  }
- const tocLabel=uiLanguage()==='en'?'Table of Contents':'Daftar isi';if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label',tocLabel);const head=document.createElement('div');head.className='article-toc-head';const title=document.createElement('strong');title.textContent=tocLabel;const toggle=document.createElement('button');toggle.type='button';toggle.className='article-toc-toggle';toggle.textContent=uiLanguage()==='en'?'Hide':'Sembunyikan';toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label',uiLanguage()==='en'?'Collapse table of contents':'Ciutkan daftar isi');head.append(title,toggle);nav.append(head);const ol=document.createElement('ol');ol.className='article-toc-list';heads.forEach((x,index)=>{const li=document.createElement('li'),a=document.createElement('a'),num=document.createElement('span');if(x.level>1)li.className='toc-sub';num.className='toc-number';num.textContent=String(index+1).padStart(2,'0');a.href='#'+x.id;a.textContent=x.label;li.append(num,a);ol.append(li)});nav.append(ol);toggle.addEventListener('click',()=>{const expanded=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!expanded));ol.hidden=expanded;toggle.textContent=expanded?(uiLanguage()==='en'?'Show':'Tampilkan'):(uiLanguage()==='en'?'Hide':'Sembunyikan')});container.insertBefore(nav,container.firstChild)}
+ const tocLabel=uiLanguage()==='en'?'Table of Contents':'Daftar Isi';if(heads.length>=3){const nav=document.createElement('nav');nav.className='article-toc';nav.setAttribute('aria-label',tocLabel);const head=document.createElement('div');head.className='article-toc-head';const title=document.createElement('strong');title.textContent=tocLabel;const toggle=document.createElement('button');toggle.type='button';toggle.className='article-toc-toggle';toggle.textContent=uiLanguage()==='en'?'Hide':'Sembunyikan';toggle.setAttribute('aria-expanded','true');toggle.setAttribute('aria-label',uiLanguage()==='en'?'Collapse table of contents':'Ciutkan daftar isi');head.append(title,toggle);nav.append(head);const ol=document.createElement('ol');ol.className='article-toc-list';ol.id=articleRenderId+'-toc';toggle.setAttribute('aria-controls',ol.id);const sectionNumbers=[0,0,0];heads.forEach(x=>{const depth=Math.max(0,Math.min(2,x.level-2));if(depth>0&&sectionNumbers[0]===0)sectionNumbers[0]=1;if(depth>1&&sectionNumbers[1]===0)sectionNumbers[1]=1;sectionNumbers[depth]+=1;for(let n=depth+1;n<sectionNumbers.length;n++)sectionNumbers[n]=0;const li=document.createElement('li'),a=document.createElement('a'),num=document.createElement('span');if(depth>0){li.className='toc-sub';li.style.paddingLeft=(depth*18)+'px'}num.className='toc-number';num.textContent=sectionNumbers.slice(0,depth+1).join('.');a.href='#'+x.id;a.textContent=x.label;li.append(num,a);ol.append(li)});nav.append(ol);toggle.addEventListener('click',()=>{const expanded=toggle.getAttribute('aria-expanded')==='true';toggle.setAttribute('aria-expanded',String(!expanded));ol.hidden=expanded;toggle.textContent=expanded?(uiLanguage()==='en'?'Show':'Tampilkan'):(uiLanguage()==='en'?'Hide':'Sembunyikan');toggle.setAttribute('aria-label',expanded?(uiLanguage()==='en'?'Expand table of contents':'Tampilkan daftar isi'):(uiLanguage()==='en'?'Collapse table of contents':'Ciutkan daftar isi'))});container.insertBefore(nav,container.firstChild)}
  if(first){first.classList.add('article-section-title');container.classList.add('has-article-title')}
 }
 function addMessage(text,role,fileName){
