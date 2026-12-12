@@ -1187,16 +1187,26 @@ def _research_public_biography(query, max_pages=15):
         f'"{subject}" official biography profile early life career',
         f'"{subject}" discography albums works awards career musical style influence interview',
     )
-    blocks = []
+    blocks_by_search = []
     # Run independent searches concurrently while retaining query/result order.
+    # Keep each angle represented so a large Wikipedia result set cannot crowd
+    # out Fandom/Wikia, official biographies, or specialist reference sources.
     with ThreadPoolExecutor(max_workers=4) as executor:
         search_results = executor.map(tool_web_search, search_queries)
         for search_text in search_results:
             if not search_text or search_text.startswith(("Gagal mencari", "Tidak ada hasil")):
+                blocks_by_search.append([])
                 continue
-            blocks.extend(
+            query_blocks = [
                 block.strip() for block in search_text.split("\n\n") if block.strip()
-            )
+            ]
+            blocks_by_search.append(query_blocks)
+
+    blocks = []
+    for result_index in range(max((len(group) for group in blocks_by_search), default=0)):
+        for query_blocks in blocks_by_search:
+            if result_index < len(query_blocks):
+                blocks.append(query_blocks[result_index])
 
     candidates = []
     seen_urls = set()
@@ -1648,7 +1658,7 @@ def _retry_empty_chat_completion(retry_messages, has_biography_evidence=False):
         raise OpenAICompatibleResponseError(
             "Percobaan ulang provider tidak mengembalikan teks jawaban yang valid."
         )
-    if not content.strip() or tool_calls:
+    if not _clean_model_response_artifacts(content) or tool_calls:
         raise EmptyAssistantResponseError(
             "Percobaan ulang tanpa tools tetap tidak menghasilkan teks jawaban."
         )
@@ -1790,7 +1800,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 raise OpenAICompatibleResponseError(
                     f"Provider {label_otak} mengembalikan konten jawaban yang tidak valid."
                 )
-            if not response_content.strip() and not response_tool_calls:
+            if not _clean_model_response_artifacts(response_content) and not response_tool_calls:
                 raise EmptyAssistantResponseError(
                     f"Provider {label_otak} mengembalikan jawaban kosong."
                 )
@@ -1935,6 +1945,10 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 # A repair pass is best-effort; never discard the initial answer.
                 pass
         jawaban = _clean_model_response_artifacts(jawaban)
+        if not jawaban:
+            raise EmptyAssistantResponseError(
+                f"Provider {label_otak} hanya mengembalikan artefak protokol tanpa teks jawaban."
+            )
         gpu_status = {"selected": offline_gpu_status} if offline_gpu_status else None
         if force_ollama_vulkan() and provider_uses_local_ollama(provider) and not offline_mode_used:
             # Verify the actual Ollama model behind a direct or local LiteLLM request.
