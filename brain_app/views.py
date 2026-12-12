@@ -69,7 +69,40 @@ def _chat_upload_is_active(owner_id, conversation_id):
         return key in _ACTIVE_CHAT_UPLOADS
 
 
-def _persist_chat_assistant_status(conversation_id, assistant_message_id, content):
+def _set_chat_generation_metadata(db, conversation_id, request_id, status):
+    """Persist the request ID/status beside the transcript for safe reconnect recovery."""
+    row = db.execute(
+        """SELECT summary, through_message_id, last_stats_json
+           FROM chat_context_state WHERE conversation_id=?""",
+        (conversation_id,),
+    ).fetchone()
+    summary = row[0] if row else ""
+    through = row[1] if row else 0
+    try:
+        stats = json.loads(row[2] or "{}") if row else {}
+        if not isinstance(stats, dict):
+            stats = {}
+    except (TypeError, ValueError, json.JSONDecodeError):
+        stats = {}
+    stats["sifo_request_id"] = request_id
+    stats["sifo_generation_status"] = status
+    db.execute(
+        """INSERT INTO chat_context_state(
+               conversation_id, summary, through_message_id, last_stats_json
+           ) VALUES(?,?,?,?)
+           ON CONFLICT(conversation_id) DO UPDATE SET
+               last_stats_json=excluded.last_stats_json,
+               updated_at=CURRENT_TIMESTAMP""",
+        (
+            conversation_id, summary or "", through or 0,
+            json.dumps(stats, ensure_ascii=False, separators=(",", ":")),
+        ),
+    )
+
+
+def _persist_chat_assistant_status(
+    conversation_id, assistant_message_id, content, request_id, generation_status="retryable"
+):
     """Keep an explicit retryable transcript when generation fails or is interrupted."""
     db = get_db()
     try:
@@ -78,6 +111,7 @@ def _persist_chat_assistant_status(conversation_id, assistant_message_id, conten
                WHERE id=? AND conversation_id=? AND role='assistant'""",
             (content, assistant_message_id, conversation_id),
         )
+        _set_chat_generation_metadata(db, conversation_id, request_id, generation_status)
         db.commit()
     finally:
         db.close()
@@ -279,14 +313,27 @@ def api_chat_conversation_detail(request, conversation_id):
         CHAT_RETRY_EN, CHAT_RETRY_ID, CHAT_CANCELLED_EN, CHAT_CANCELLED_ID,
     }
     request_is_active = _chat_upload_is_active(owner_id, conversation_id)
-    if last_is_pending and request_is_active:
+    stored_generation_status = (
+        compression_stats.get("sifo_generation_status")
+        if isinstance(compression_stats, dict) else None
+    )
+    last_request_id = (
+        str(compression_stats.get("sifo_request_id") or "")
+        if isinstance(compression_stats, dict) else ""
+    )
+    if stored_generation_status == "processing" and request_is_active:
         generation_status = "processing"
         generation_retryable = False
-    elif last_is_pending or last_is_failed:
+    elif stored_generation_status == "retryable" or last_is_failed or (
+        last_is_pending and not request_is_active
+    ):
         # A pending marker with no live in-process request means the previous
         # Gunicorn worker stopped before completing the turn. It is safe to retry.
         generation_status = "retryable"
         generation_retryable = True
+    elif last_is_pending and request_is_active:
+        generation_status = "processing"
+        generation_retryable = False
     else:
         generation_status = "complete"
         generation_retryable = False
@@ -298,6 +345,7 @@ def api_chat_conversation_detail(request, conversation_id):
         "compression": compression_stats,
         "generation_status": generation_status,
         "generation_retryable": generation_retryable,
+        "last_request_id": last_request_id,
     })
 
 
@@ -1562,6 +1610,9 @@ def api_chat_upload(request):
                     (conversation_id, pending_text),
                 )
                 assistant_message_id = int(assistant_cursor.lastrowid)
+            _set_chat_generation_metadata(
+                db, conversation_id, request_id, "processing"
+            )
             db.commit()
         finally:
             db.close()
@@ -1576,7 +1627,7 @@ def api_chat_upload(request):
                 )
         except OllamaRequestCancelled:
             try:
-                _persist_chat_assistant_status(conversation_id, assistant_message_id, cancelled_text)
+                _persist_chat_assistant_status(conversation_id, assistant_message_id, cancelled_text, request_id, "retryable")
             except Exception:
                 logger.exception("Could not persist cancelled chat status for %s", conversation_id)
             return JsonResponse({
@@ -1588,7 +1639,7 @@ def api_chat_upload(request):
         except Exception as exc:
             logger.exception("Chat generation failed for conversation %s", conversation_id)
             try:
-                _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text)
+                _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text, request_id, "retryable")
             except Exception:
                 logger.exception("Could not persist failed chat status for %s", conversation_id)
             return JsonResponse({
@@ -1600,7 +1651,7 @@ def api_chat_upload(request):
         gpu_error = _require_full_vulkan_gpu(hasil)
         if gpu_error is not None:
             try:
-                _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text)
+                _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text, request_id, "retryable")
             except Exception:
                 logger.exception("Could not persist Vulkan failure status for %s", conversation_id)
             return gpu_error
@@ -1622,6 +1673,8 @@ def api_chat_upload(request):
             compression_stats = dict(hasil.get("compression") or {})
             compression_stats["chat_model"] = hasil.get("otak")
             compression_stats["chat_gpu"] = hasil.get("gpu")
+            compression_stats["sifo_request_id"] = request_id
+            compression_stats["sifo_generation_status"] = "complete"
             saved_summary = compression_state["summary"] if compression_state else summary_context
             saved_through = compression_state["through_message_id"] if compression_state else summary_through
             db.execute(
