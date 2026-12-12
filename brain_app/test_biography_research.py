@@ -213,7 +213,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("never invent dates", evidence)
         self.assertIn("Fandom/Wikia as fan-maintained discovery references", evidence)
         self.assertIn("not authoritative sources", evidence)
-        self.assertIn("cite claims with the exact source URLs", evidence)
+        self.assertIn("Cite claims with the exact source URLs", evidence)
         self.assertNotIn("1000–1800 words", evidence)
         self.assertNotIn("6–9 meaningful sections", evidence)
 
