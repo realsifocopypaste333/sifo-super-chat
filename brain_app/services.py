@@ -2832,31 +2832,34 @@ def _run_explicit_biography_research(
         raise
     except Exception:
         logger.exception("Biography article generation failed for %s", subject)
-        # Preserve the source archive and index even when model synthesis fails.
+        # Suppress provider errors and research-status digests. When synthesis
+        # cannot complete, show all retrieved page text with source attribution.
+        answer = _biography_complete_source_fallback(evidence, query, language)
+        storage = None
         if isinstance(evidence, BiographyResearchEvidence) and sources:
             try:
                 from . import git_orchestration
-                source_record = (
-                    f"# Research sources: {subject}\n\n"
-                    "Downloaded source pages and their index are preserved separately for retry."
-                )
-                git_orchestration.record_web_research(
-                    title=f"Research sources: {subject}",
-                    body=source_record,
+                storage = git_orchestration.record_web_research(
+                    title=subject,
+                    body=answer,
                     archive_bytes=None,
                     sources=sources,
                 )
             except Exception:
-                logger.exception("Could not preserve web research archive after synthesis failure")
-        # Suppress provider errors and research-status digests. When synthesis
-        # cannot complete, show all retrieved page text with source attribution.
-        answer = _biography_complete_source_fallback(evidence, query, language)
+                logger.exception("Could not persist the complete source fallback in SQLite-Git")
         return {
             "jawaban": answer,
             "otak": provider_label,
             "jejak": ["Article generation did not complete; raw source digest suppressed."],
             "skills_used": [],
-            "belajar": {"ok": False, "alasan": "Penyusunan artikel belum selesai."},
+            "belajar": {
+                "ok": bool(storage),
+                "alasan": (
+                    "Artikel sumber lengkap tersimpan di SQLite-Git orchestration."
+                    if storage else
+                    "Artikel sumber ditampilkan, tetapi penyimpanan SQLite-Git belum terkonfirmasi."
+                ),
+            },
             "gpu": None,
             "research_sources": len(sources),
             "research_archive": {
