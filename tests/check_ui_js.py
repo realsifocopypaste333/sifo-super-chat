@@ -9,7 +9,12 @@ html = template.read_text(encoding="utf-8")
 scripts = re.findall(r"<script>(.*?)</script>", html, flags=re.S)
 if len(scripts) != 1:
     raise SystemExit(f"Expected one inline UI script, found {len(scripts)}")
-js = scripts[0].replace('{{ is_staff|yesno:"true,false" }}', "true")
+js = scripts[0]
+for template_expression in (
+    '{{ is_staff|yesno:"true,false" }}',
+    '{{ can_manage_provider_keys|yesno:"true,false" }}',
+):
+    js = js.replace(template_expression, "true")
 
 ids = re.findall(r'\bid=["\']([^"\']+)["\']', html)
 duplicates = sorted({value for value in ids if ids.count(value) > 1})
