@@ -9,6 +9,235 @@ from django.test import RequestFactory, SimpleTestCase
 from brain_app import views
 
 
+
+class ChatUploadNetworkRecoveryTests(SimpleTestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.db_path = Path(self.temp.name) / "chat-recovery.sqlite3"
+        with self.connect() as db:
+            db.executescript("""
+                PRAGMA foreign_keys=ON;
+                CREATE TABLE chat_sessions (
+                    id TEXT PRIMARY KEY, owner_id INTEGER NOT NULL,
+                    title TEXT NOT NULL DEFAULT 'Percakapan baru',
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    archived_at TIMESTAMP
+                );
+                CREATE TABLE chat_messages (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    conversation_id TEXT NOT NULL,
+                    role TEXT NOT NULL CHECK(role IN ('user','assistant')),
+                    content TEXT NOT NULL DEFAULT '',
+                    attachment_name TEXT,
+                    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
+                );
+                CREATE TABLE chat_context_state (
+                    conversation_id TEXT PRIMARY KEY,
+                    summary TEXT NOT NULL DEFAULT '',
+                    through_message_id INTEGER NOT NULL DEFAULT 0,
+                    last_stats_json TEXT NOT NULL DEFAULT '{}',
+                    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+                    FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
+                );
+            """)
+
+    def connect(self):
+        db = sqlite3.connect(self.db_path)
+        db.execute("PRAGMA foreign_keys=ON")
+        return db
+
+    def request(self, conversation_id, message, request_id, retry=False, retry_of_request_id=""):
+        data = {
+            "message": message,
+            "language": "en",
+            "request_id": request_id,
+            "conversation_id": conversation_id,
+        }
+        if retry:
+            data["retry"] = "1"
+            data["retry_of_request_id"] = retry_of_request_id
+        request = RequestFactory().post("/api/chat/upload/", data)
+        request.user = SimpleNamespace(pk=7, is_authenticated=True)
+        return request
+
+    def successful_result(self, answer):
+        return {
+            "jawaban": answer,
+            "otak": "ollama:test",
+            "jejak": [],
+            "belajar": {"ok": False},
+            "gpu": None,
+            "compression": {"prompt_tokens": 12, "output_tokens": 24},
+            "_compression_state": {"summary": "", "through_message_id": 0},
+        }
+
+    def messages(self, conversation_id):
+        with self.connect() as db:
+            return db.execute(
+                "SELECT id, role, content FROM chat_messages WHERE conversation_id=? ORDER BY id",
+                (conversation_id,),
+            ).fetchall()
+
+    def test_new_turn_is_persisted_before_model_generation_and_completed_in_place(self):
+        conversation_id = "a" * 32
+        request_id = "initial-request-001"
+
+        def generate(*args, **kwargs):
+            rows = self.messages(conversation_id)
+            self.assertEqual([row[1] for row in rows], ["user", "assistant"])
+            self.assertEqual(rows[0][2], "Who is HYDE?")
+            self.assertEqual(rows[1][2], views.CHAT_PENDING_EN)
+            return self.successful_result("HYDE is a Japanese rock vocalist.")
+
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.proses_chat_ai", side_effect=generate), \
+             patch("brain_app.views._require_full_vulkan_gpu", return_value=None), \
+             patch("brain_app.chat_memory.sync_shared_answer_for_assistant", return_value=True):
+            response = views.api_chat_upload(
+                self.request(conversation_id, "Who is HYDE?", request_id)
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = __import__("json").loads(response.content)
+        self.assertEqual(payload["conversation_id"], conversation_id)
+        rows = self.messages(conversation_id)
+        self.assertEqual(len(rows), 2)
+        self.assertEqual(rows[-1][2], "HYDE is a Japanese rock vocalist.")
+        with self.connect() as db:
+            stats = __import__("json").loads(db.execute(
+                "SELECT last_stats_json FROM chat_context_state WHERE conversation_id=?",
+                (conversation_id,),
+            ).fetchone()[0])
+        self.assertEqual(stats["sifo_request_id"], request_id)
+        self.assertEqual(stats["sifo_generation_status"], "complete")
+        self.assertFalse(views._chat_upload_is_active(7, conversation_id))
+
+    def test_provider_failure_keeps_prompt_and_retry_reuses_same_assistant_row(self):
+        conversation_id = "b" * 32
+        original_request_id = "failed-request-001"
+        retry_request_id = "retry-request-002"
+        first_request = self.request(
+            conversation_id, "Who is HYDE?", original_request_id
+        )
+
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.proses_chat_ai", side_effect=RuntimeError("Ollama offline")), \
+             patch("brain_app.views._require_full_vulkan_gpu", return_value=None):
+            failed = views.api_chat_upload(first_request)
+
+        self.assertEqual(failed.status_code, 502)
+        rows = self.messages(conversation_id)
+        self.assertEqual([row[1] for row in rows], ["user", "assistant"])
+        self.assertEqual(rows[0][2], "Who is HYDE?")
+        self.assertEqual(rows[1][2], views.CHAT_RETRY_EN)
+        with self.connect() as db:
+            stats = __import__("json").loads(db.execute(
+                "SELECT last_stats_json FROM chat_context_state WHERE conversation_id=?",
+                (conversation_id,),
+            ).fetchone()[0])
+        self.assertEqual(stats["sifo_generation_status"], "retryable")
+        self.assertEqual(stats["sifo_request_id"], original_request_id)
+
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.proses_chat_ai", return_value=self.successful_result("Recovered HYDE answer.")), \
+             patch("brain_app.views._require_full_vulkan_gpu", return_value=None), \
+             patch("brain_app.chat_memory.sync_shared_answer_for_assistant", return_value=False):
+            recovered = views.api_chat_upload(self.request(
+                conversation_id, "Who is HYDE?", retry_request_id,
+                retry=True, retry_of_request_id=original_request_id,
+            ))
+
+        self.assertEqual(recovered.status_code, 200)
+        rows = self.messages(conversation_id)
+        self.assertEqual(len(rows), 2, "Retry must update, not append, the failed assistant row.")
+        self.assertEqual(rows[-1][2], "Recovered HYDE answer.")
+        with self.connect() as db:
+            stats = __import__("json").loads(db.execute(
+                "SELECT last_stats_json FROM chat_context_state WHERE conversation_id=?",
+                (conversation_id,),
+            ).fetchone()[0])
+        self.assertEqual(stats["sifo_request_id"], retry_request_id)
+        self.assertEqual(stats["sifo_generation_status"], "complete")
+
+    def test_stale_retry_cannot_overwrite_a_different_or_completed_turn(self):
+        conversation_id = "c" * 32
+        first_request_id = "first-turn-001"
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.proses_chat_ai", return_value=self.successful_result("First answer.")), \
+             patch("brain_app.views._require_full_vulkan_gpu", return_value=None), \
+             patch("brain_app.chat_memory.sync_shared_answer_for_assistant", return_value=False):
+            first = views.api_chat_upload(self.request(
+                conversation_id, "First question", first_request_id
+            ))
+        self.assertEqual(first.status_code, 200)
+
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.proses_chat_ai", return_value=self.successful_result("Second answer.")), \
+             patch("brain_app.views._require_full_vulkan_gpu", return_value=None), \
+             patch("brain_app.chat_memory.sync_shared_answer_for_assistant", return_value=False):
+            second = views.api_chat_upload(self.request(
+                conversation_id, "A different question", "second-turn-002",
+                retry=True, retry_of_request_id=first_request_id,
+            ))
+
+        self.assertEqual(second.status_code, 200)
+        rows = self.messages(conversation_id)
+        self.assertEqual(len(rows), 4)
+        self.assertEqual(rows[2][1:], ("user", "A different question"))
+        self.assertEqual(rows[3][2], "Second answer.")
+
+    def test_running_turn_rejects_concurrent_retry_for_same_conversation(self):
+        conversation_id = "d" * 32
+        slot = views._claim_chat_upload(7, conversation_id)
+        self.assertIsNotNone(slot)
+        try:
+            with patch("brain_app.views.get_db", side_effect=self.connect), \
+                 patch("brain_app.views.proses_chat_ai") as generate:
+                response = views.api_chat_upload(self.request(
+                    conversation_id, "Who is HYDE?", "parallel-request"
+                ))
+            self.assertEqual(response.status_code, 409)
+            generate.assert_not_called()
+        finally:
+            views._release_chat_upload(slot)
+
+    def test_history_marks_orphaned_pending_turn_as_retryable_after_worker_restart(self):
+        conversation_id = "e" * 32
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id) VALUES(?, 7)",
+                (conversation_id,),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'user', ?)",
+                (conversation_id, "Who is HYDE?"),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
+                (conversation_id, views.CHAT_PENDING_EN),
+            )
+            db.execute(
+                """INSERT INTO chat_context_state(
+                       conversation_id, summary, through_message_id, last_stats_json
+                   ) VALUES(?, '', 0, ?)""",
+                (conversation_id, __import__("json").dumps({
+                    "sifo_request_id": "orphaned-request",
+                    "sifo_generation_status": "processing",
+                })),
+            )
+        request = RequestFactory().get(f"/api/chat/history/{conversation_id}/")
+        request.user = SimpleNamespace(pk=7, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            response = views.api_chat_conversation_detail(request, conversation_id)
+        payload = __import__("json").loads(response.content)
+        self.assertEqual(payload["generation_status"], "retryable")
+        self.assertTrue(payload["generation_retryable"])
+        self.assertEqual(payload["last_request_id"], "orphaned-request")
+
+
 class ChatHistoryDeletionTests(SimpleTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
