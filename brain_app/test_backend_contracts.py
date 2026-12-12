@@ -70,6 +70,29 @@ class ProviderConfigurationTests(SimpleTestCase):
             with self.assertRaises(providers.OllamaRequestCancelled):
                 providers.check_ollama_cancelled()
 
+    def test_chat_llm_rejects_empty_ollama_answer_without_tool_calls(self):
+        with patch.object(providers, "_chat_ollama", return_value={
+            "content": "  ", "tool_calls": [],
+        }):
+            with self.assertRaises(providers.EmptyAssistantResponseError):
+                providers.chat_llm(
+                    [{"role": "user", "content": "hello"}],
+                    tools=[],
+                    otak=("ollama", "lfm3:latest"),
+                )
+
+    def test_chat_llm_allows_tool_call_without_assistant_text(self):
+        tool_call = {"id": "call_1", "name": "search", "arguments": {}}
+        with patch.object(providers, "_chat_ollama", return_value={
+            "content": "", "tool_calls": [tool_call],
+        }):
+            result = providers.chat_llm(
+                [{"role": "user", "content": "search"}],
+                tools=[{"type": "function"}],
+                otak=("ollama", "lfm3:latest"),
+            )
+        self.assertEqual(result["tool_calls"], [tool_call])
+
     def test_litellm_retries_only_live_catalogued_aliases_after_model_failure(self):
         failed = providers.requests.Response()
         failed.status_code = 404
