@@ -73,22 +73,28 @@ class PublicBiographyResearchTests(SimpleTestCase):
         evidence = services._research_public_biography("Who is Ayumi Hamasaki?")
 
         self.assertEqual(search.call_count, 4)
-        self.assertIn("official biography profile early life career", search.call_args_list[0].args[0])
-        self.assertIn("major works projects publications contributions", search.call_args_list[1].args[0])
+        self.assertIn("site:en.wikipedia.org/wiki", search.call_args_list[0].args[0])
+        self.assertIn("site:fandom.com", search.call_args_list[1].args[0])
+        self.assertIn("site:wikia.com", search.call_args_list[1].args[0])
+        self.assertIn("official biography profile early life career", search.call_args_list[2].args[0])
         self.assertEqual(read_page.call_count, 5)
         self.assertIn("https://artist.example/profile", evidence)
         self.assertIn("https://music.example/artist", evidence)
         self.assertIn("https://artist.example/discography", evidence)
         self.assertIn("never invent dates", evidence)
         self.assertIn("6–9 meaningful sections", evidence)
-        self.assertIn("scientist or software activist", evidence)
+        self.assertIn("1000–1800 words", evidence)
+        self.assertIn("Fandom/Wikia pages", evidence)
+        self.assertIn("fan-maintained pages are not authoritative", evidence)
         self.assertIn("Markdown links", evidence)
 
     def test_biography_quality_gate_and_tool_artifact_cleanup(self):
         self.assertTrue(services._biography_answer_needs_expansion("A short paragraph."))
         self.assertFalse(services._biography_answer_needs_expansion(
-            "# Biography\n\nLead paragraph.\n\n## Early life\nText.\n\n"
-            "## Career\nText.\n\n## Works\nText.\n\n## Legacy\nText.\n"
+            "# Biography\n\nLead paragraph.\n\n"
+            "## Background\nText.\n\n## Early life\nText.\n\n"
+            "## Career\nText.\n\n## Discography\nText.\n\n"
+            "## Style\nText.\n\n## Influence\nText.\n\n## Legacy\nText.\n"
             + ("Documented detail " * 500)
         ))
         self.assertEqual(
@@ -109,13 +115,95 @@ class PublicBiographyResearchTests(SimpleTestCase):
         original = "A short biography."
         complete = (
             "# Ayumi Hamasaki\n\nA researched lead.\n\n"
+            "## Background\nDetails.\n\n"
             "## Early life\nDetails.\n\n"
             "## Career\nDetails.\n\n"
+            "## Discography\nDetails.\n\n"
             "## Music\nDetails.\n\n"
-            "## Legacy\n" + ("Documented facts. " * 120)
+            "## Influence\nDetails.\n\n"
+            "## Legacy\n" + ("Documented facts. " * 360)
         )
         self.assertEqual(services._select_biography_repair(original, complete), complete)
         self.assertEqual(services._select_biography_repair(complete, original), complete)
+
+
+    def test_empty_response_retry_preserves_biography_sources_and_disables_tools(self):
+        messages = [
+            {"role": "system", "content": "WEB RESEARCH EVIDENCE: English Wikipedia source."},
+            {"role": "user", "content": "Who is Utada Hikaru?"},
+        ]
+        retry_messages = services._empty_response_retry_messages(
+            messages, has_biography_evidence=True
+        )
+        with patch.object(services, "chat_llm", return_value={
+            "content": "# Utada Hikaru\\n\\nA sourced biography.",
+            "tool_calls": [],
+        }) as chat:
+            response = services._retry_empty_chat_completion(
+                retry_messages, has_biography_evidence=True
+            )
+        self.assertIn("English Wikipedia source", chat.call_args.args[0][0]["content"])
+        self.assertEqual(chat.call_args.kwargs["tools"], [])
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
+        self.assertEqual(response["content"], "# Utada Hikaru\\n\\nA sourced biography.")
+        self.assertEqual(retry_messages[-2]["content"], "Who is Utada Hikaru?")
+
+    def test_empty_response_retry_rejects_another_blank_completion(self):
+        retry_messages = services._empty_response_retry_messages(
+            [{"role": "user", "content": "Who is Utada Hikaru?"}],
+            has_biography_evidence=True,
+        )
+        with patch.object(services, "chat_llm", return_value={
+            "content": "  ", "tool_calls": [],
+        }):
+            with self.assertRaises(services.EmptyAssistantResponseError):
+                services._retry_empty_chat_completion(
+                    retry_messages, has_biography_evidence=True
+                )
+
+    def test_chat_pipeline_retries_empty_biography_without_tools(self):
+        from contextlib import ExitStack
+
+        long_article = (
+            "# Utada Hikaru\\n\\nA researched, source-supported overview.\\n\\n"
+            "## Background\\nDetails.\\n\\n"
+            "## Early life\\nDetails.\\n\\n"
+            "## Career\\nDetails.\\n\\n"
+            "## Discography\\nDetails.\\n\\n"
+            "## Musical style\\nDetails.\\n\\n"
+            "## Influence\\nDetails.\\n\\n"
+            "## Legacy\\n" + ("Verified facts. " * 360)
+        )
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")))
+            stack.enter_context(patch.object(services.agent_skills, "plan_opencode_skill_workflow", return_value={"selected": []}))
+            stack.enter_context(patch.object(services.agent_skills, "prompt_skill_catalog", return_value=""))
+            stack.enter_context(patch("brain_app.git_orchestration.context_prompt", return_value=""))
+            stack.enter_context(patch.object(services, "_retrieve_saved_chat_history", return_value=[]))
+            stack.enter_context(patch.object(services, "compress_chat_messages", return_value=([], "", {}, {})))
+            stack.enter_context(patch("brain_app.chat_memory.build_context", return_value=""))
+            stack.enter_context(patch("brain_app.chat_memory.should_prefer_local", return_value=False))
+            stack.enter_context(patch.object(
+                services, "_research_public_biography",
+                return_value="WEB RESEARCH EVIDENCE\\nEnglish Wikipedia: verified source.",
+            ))
+            chat = stack.enter_context(patch.object(services, "chat_llm", side_effect=[
+                services.EmptyAssistantResponseError("empty first response"),
+                {"content": long_article, "tool_calls": []},
+            ]))
+            stack.enter_context(patch.object(services, "belajar_dari_interaksi", return_value={"ok": False}))
+            stack.enter_context(patch.object(services, "force_ollama_vulkan", return_value=False))
+            result = services.proses_chat_ai(
+                "Who is Utada Hikaru? Please check Wikipedia and Wikia in English.",
+                response_language="en",
+                chat_owner_id=7,
+            )
+        self.assertIn("Utada Hikaru", result["jawaban"])
+        self.assertNotIn("Jawaban kosong", result["jawaban"])
+        self.assertEqual(chat.call_count, 2)
+        self.assertEqual(chat.call_args.kwargs["tools"], [])
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
+        self.assertIn("English Wikipedia: verified source", chat.call_args.args[0][0]["content"])
 
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
