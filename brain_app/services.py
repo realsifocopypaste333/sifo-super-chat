@@ -1114,11 +1114,11 @@ def _dispatch_opencode_skill_tool(tool_name, explicit_skill_ids):
 
 def _biography_explicitly_requests_sources(query):
     """Detect when the user explicitly asks for fresh web/source verification."""
-    text = re.sub(r"\\s+", " ", str(query or "")).strip().casefold()
+    text = re.sub(r"\s+", " ", str(query or "")).strip().casefold()
     return bool(re.search(
-        r"\\b(?:wikipedia|wikia|fandom|\\bwiki\\b|sources?|references?|citations?|"
+        r"\b(?:wikipedia|wikia|fandom|wiki|sources?|references?|citations?|"
         r"official website|check|look up|research|verify|fact.?check|"
-        r"cek|periksa|telusuri|sumber|referensi|bukti)\\b",
+        r"cek|periksa|telusuri|sumber|referensi|bukti)\b",
         text,
     ))
 
