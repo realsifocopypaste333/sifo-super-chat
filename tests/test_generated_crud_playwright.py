@@ -152,6 +152,75 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             finally:
                 browser.close()
 
+    @unittest.skipIf(
+        BROWSER_ENGINE == "invisible",
+        "Research article rendering is verified by the Playwright/Patchright matrix.",
+    )
+    def test_multi_source_biography_article_renders_complete_references_and_toc(self):
+        import json
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "brain_app" / "templates" / "brain_app" / "index.html").read_text(
+            encoding="utf-8"
+        )
+        start = html.index("function safeWebUrl(raw)")
+        end = html.index("let showingArchivedChatHistory", start)
+        renderer = html[start:end]
+        article = (
+            "# Listyo Sigit Prabowo\n\n"
+            "Listyo Sigit Prabowo is the subject of this source-cited biographical article.\n\n"
+            "## At a glance\n\n"
+            "| Field | Details |\n| --- | --- |\n"
+            "| Name | Listyo Sigit Prabowo |\n"
+            "| Subject type | Public official |\n"
+            "| Country | Indonesia |\n"
+            "| Main office | Chief of the Indonesian National Police |\n"
+            "| Source base | Wikipedia and official government sources |\n\n"
+            "## Background and education\nSupported details with inline citations.\n\n"
+            "## Police career\nCareer chronology with source links.\n\n"
+            "## National Police leadership\nInstitutional role and verified chronology.\n\n"
+            "## Policy and public record\nDocumented public initiatives and statements.\n\n"
+            "## Public controversies and scrutiny\nA neutral account of documented reporting.\n\n"
+            "## Current role and developments\nDate-sensitive claims are explicitly dated.\n\n"
+            "## References\n"
+            "[English Wikipedia](https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo)\n"
+            "[Indonesian Wikipedia](https://id.wikipedia.org/wiki/Listyo_Sigit_Prabowo)\n"
+            "[Official Police source](https://polri.go.id/)\n"
+            "[Government source](https://setkab.go.id/)"
+        )
+        document = (
+            "<!doctype html><html><head><meta charset='utf-8'>"
+            "<style>body{font:14px sans-serif;padding:12px}.article-body{width:760px;max-width:100%}"
+            ".article-toc-list{display:grid;grid-template-columns:1fr}"
+            ".article-toc-list[hidden]{display:none!important}"
+            ".article-table-wrap{max-width:100%;overflow-x:auto}"
+            ".article-body table{min-width:560px}</style></head><body>"
+            "<div id='result'></div><script>function uiLanguage(){return 'en';}\n"
+            + renderer
+            + "\nconst article=" + json.dumps(article) + ";"
+            + "renderMarkdownArticle(document.getElementById('result'),article);"
+            + "</script></body></html>"
+        )
+        with self._browser_context() as runtime:
+            browser = runtime.chromium.launch(headless=True)
+            try:
+                page = browser.new_page(viewport={"width": 390, "height": 844})
+                page.set_content(document)
+                result = page.locator("#result")
+                self.assertEqual(result.locator(".article-toc").count(), 1)
+                self.assertEqual(result.locator("table").count(), 1)
+                self.assertEqual(result.locator("thead th").count(), 2)
+                self.assertEqual(result.locator(".article-toc-list a").count(), 8)
+                self.assertEqual(result.locator(".article-body a[href^='https://']").count(), 4)
+                rendered = result.inner_text()
+                self.assertNotIn("Research brief", rendered)
+                self.assertNotIn("EmptyAssistantResponseError", rendered)
+                self.assertNotIn("selected chat model", rendered.lower())
+                self.assertIn("Listyo Sigit Prabowo", rendered)
+                self.assertIn("English Wikipedia", rendered)
+                self.assertIn("Official Police source", rendered)
+            finally:
+                browser.close()
+
     def test_selected_browser_engine_supports_the_same_crud_contract(self):
         spec = {
             "schema_version": 1,

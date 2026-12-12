@@ -38,61 +38,41 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("Fan-maintained reference", answer)
         self.assertNotIn("WEB RESEARCH EVIDENCE instructions", answer)
 
-    def test_chat_returns_retrieved_sources_when_biography_model_and_local_fallback_fail(self):
-        from contextlib import ExitStack
-
+    def test_chat_failure_never_returns_raw_source_digest_as_biography(self):
         evidence = (
-            "WEB RESEARCH EVIDENCE\n\n---\n\n"
+            "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n\n---\n\n"
             "SOURCE: HYDE Official Biography\n"
             "URL: https://www.hydexxx.com/about\n"
-            "HYDE is the lead vocalist for L'Arc-en-Ciel.\n\n"
-            "---\n\n"
+            "HYDE is the lead vocalist for L'Arc-en-Ciel.\n\n---\n\n"
             "SOURCE: English Wikipedia\n"
             "URL: https://en.wikipedia.org/wiki/Hyde_(musician)\n"
             "Hideto Takarai is a Japanese musician."
         )
-        with ExitStack() as stack:
-            stack.enter_context(patch.object(
-                services, "konfig_aktif",
-                return_value=("ollama", "lfm3-nothink:latest"),
-            ))
-            stack.enter_context(patch.object(
-                services.agent_skills, "plan_opencode_skill_workflow",
-                return_value={"selected": []},
-            ))
-            stack.enter_context(patch.object(services.agent_skills, "prompt_skill_catalog", return_value=""))
-            stack.enter_context(patch("brain_app.git_orchestration.context_prompt", return_value=""))
-            stack.enter_context(patch.object(services, "_retrieve_saved_chat_history", return_value=[]))
-            stack.enter_context(patch.object(
-                services, "compress_chat_messages", return_value=([], "", {}, {})
-            ))
-            stack.enter_context(patch("brain_app.chat_memory.build_context", return_value=""))
-            stack.enter_context(patch(
-                "brain_app.chat_memory.should_prefer_local", return_value=False
-            ))
-            stack.enter_context(patch.object(
-                services, "_research_public_biography", return_value=evidence
-            ))
-            chat = stack.enter_context(patch.object(
-                services, "chat_llm", side_effect=RuntimeError("Ollama unavailable")
-            ))
-            local_fallback = stack.enter_context(patch.object(
-                services, "_try_offline_local_chat", return_value=None
-            ))
-
+        with patch.object(
+            services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")
+        ), patch.object(
+            services, "_research_public_biography", return_value=evidence
+        ), patch.object(
+            services, "_biography_model_candidates",
+            return_value=[("ollama", "lfm3-nothink:latest")],
+        ), patch.object(
+            services, "chat_llm", side_effect=RuntimeError("model unavailable")
+        ) as chat, patch.object(
+            services, "force_ollama_vulkan", return_value=False
+        ):
             result = services.proses_chat_ai(
                 "Who is hyde larc en ciel? Please check Wikipedia and Wikia in English.",
                 response_language="en",
                 chat_owner_id=7,
             )
 
-        self.assertTrue(result["source_fallback"])
-        self.assertIn("HYDE Official Biography", result["jawaban"])
-        self.assertIn("English Wikipedia · secondary reference", result["jawaban"])
-        self.assertIn("https://www.hydexxx.com/about", result["jawaban"])
-        self.assertEqual(result["otak"], "web-research-fallback:ollama:lfm3-nothink:latest")
-        chat.assert_called_once()
-        local_fallback.assert_called_once()
+        self.assertEqual(chat.call_count, 2)
+        self.assertNotIn("source_fallback", result)
+        self.assertIn("# hyde larc en ciel", result["jawaban"].lower())
+        self.assertNotIn("research brief", result["jawaban"].lower())
+        self.assertNotIn("HYDE Official Biography", result["jawaban"])
+        self.assertNotIn("EmptyAssistantResponseError", result["jawaban"])
+        self.assertNotIn("ollama:lfm3-nothink", result["jawaban"])
         self.assertFalse(result["belajar"]["ok"])
 
 
@@ -104,6 +84,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(
             services._public_biography_subject("Siapa Ayumi Hamasaki?"),
             "Ayumi Hamasaki",
+        )
+        self.assertEqual(
+            services._public_biography_subject("Who is Listio Sigit Prabowo?"),
+            "Listyo Sigit Prabowo",
         )
         self.assertEqual(
             services._public_biography_subject(
@@ -218,8 +202,111 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("Fandom/Wikia as fan-maintained discovery references", evidence)
         self.assertIn("not authoritative sources", evidence)
         self.assertIn("Cite claims with the exact source URLs", evidence)
+        self.assertIn("never invent dates", evidence)
         self.assertNotIn("1000–1800 words", evidence)
         self.assertNotIn("6–9 meaningful sections", evidence)
+
+    def test_full_page_reader_retains_entire_extracted_article(self):
+        from unittest.mock import Mock
+
+        from brain_app import services
+
+        page_text = "COMPLETE-WEB-PAGE-" + ("A" * 24000) + "-END-OF-PAGE"
+        html = (
+            "<html><head><title>Complete Test Article</title></head>"
+            "<body><main><article>" + page_text + "</article></main></body></html>"
+        ).encode("utf-8")
+
+        response = Mock()
+        response.status_code = 200
+        response.headers = {"Content-Type": "text/html; charset=utf-8"}
+        response.encoding = "utf-8"
+        response.url = "https://example.com/article"
+        response.iter_content.return_value = [html]
+        response.close.return_value = None
+        response.raise_for_status.return_value = None
+
+        with patch(
+            "brain_app.services.socket.getaddrinfo",
+            return_value=[(0, 0, 0, "", ("93.184.216.34", 443))],
+        ), patch(
+            "brain_app.services.requests.get", return_value=response
+        ):
+            page = services.tool_baca_url(
+                "https://example.com/article", include_raw=True
+            )
+
+        self.assertTrue(page["downloaded"])
+        self.assertEqual(page["title"], "Complete Test Article")
+        self.assertEqual(page["html_bytes"], html)
+        self.assertEqual(page["text"], page_text)
+        self.assertTrue(page["text"].endswith("-END-OF-PAGE"))
+
+    def test_long_page_segments_are_lossless_and_every_segment_is_batched(self):
+        payload = "".join(
+            f"SECTION-{index:03d}-" + ("CONTENT " * 900) + "\n"
+            for index in range(18)
+        )
+        chunks = services._split_research_text(payload, max_chars=4096)
+        self.assertGreater(len(chunks), 1)
+        self.assertEqual("".join(chunks), payload)
+
+        pages = [{
+            "title": f"Source {index}",
+            "url": f"https://example.com/source-{index}",
+            "source_class": "Independent reference",
+            "text": f"BEGIN-SOURCE-{index}-" + (f"FACT-{index} " * 4500) + f"END-SOURCE-{index}",
+        } for index in range(4)]
+        batches = services._build_biography_evidence_batches(pages, max_chars=16000)
+        combined = "\n".join(batches)
+        self.assertGreater(len(batches), 1)
+        for index in range(4):
+            self.assertIn(f"BEGIN-SOURCE-{index}", combined)
+            self.assertIn(f"END-SOURCE-{index}", combined)
+            self.assertIn(f"https://example.com/source-{index}", combined)
+
+    def test_research_archive_is_a_verified_7z_bundle(self):
+        import shutil
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        seven_zip = shutil.which("7zz") or shutil.which("7z")
+        if not seven_zip:
+            self.skipTest("7-Zip is not installed in this test environment.")
+        records = [{
+            "title": "Wikipedia Article",
+            "url": "https://en.wikipedia.org/wiki/Example",
+            "source_class": "English Wikipedia — secondary reference",
+            "downloaded": True,
+            "content_type": "text/html",
+            "html_bytes": b"<html><title>Example</title><body>Original HTML</body></html>",
+            "text": "Complete extracted text of the article.",
+        }]
+        archive_bytes = services._create_biography_7z_archive(records)
+        self.assertTrue(archive_bytes.startswith(bytes.fromhex("377abcaf271c")))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_path = Path(temp_dir) / "research.7z"
+            archive_path.write_bytes(archive_bytes)
+            verified = subprocess.run(
+                [seven_zip, "t", str(archive_path)],
+                capture_output=True, text=True, check=False,
+            )
+        self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
+
+    def test_listyo_sigit_research_queries_prioritize_both_wikipedias_and_official_sources(self):
+        subject = services._public_biography_subject(
+            "Who is Listio Sigit Prabowo? Check Wikipedia and other sources."
+        )
+        self.assertEqual(subject, "Listyo Sigit Prabowo")
+        queries = services._public_biography_search_queries(subject)
+        self.assertEqual(len(queries), 4)
+        self.assertIn("site:en.wikipedia.org/wiki", queries[0])
+        self.assertIn("site:id.wikipedia.org/wiki", queries[1])
+        self.assertIn("polri.go.id", queries[2])
+        self.assertIn("presidenri.go.id", queries[2])
+        self.assertIn("Listyo Sigit Prabowo", queries[3])
+
 
     def test_web_search_retries_with_secondary_ddgs_backends(self):
         first = Mock()
@@ -390,7 +477,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             )
         self.assertIn("English Wikipedia source", chat.call_args.args[0][0]["content"])
         self.assertEqual(chat.call_args.kwargs["tools"], [])
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 1600)
+        self.assertNotIn("max_tokens", chat.call_args.kwargs)
         self.assertEqual(response["content"], "# Utada Hikaru\n\nA sourced biography.")
         self.assertEqual(retry_messages[-2]["content"], "Who is Utada Hikaru?")
 
@@ -415,7 +502,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 has_biography_evidence=False,
                 biography_requested=True,
             )
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 1600)
+        self.assertNotIn("max_tokens", chat.call_args.kwargs)
         self.assertEqual(response["content"], "Live source verification is currently unavailable.")
 
 
@@ -458,7 +545,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         self.assertEqual(result, expected)
         memory.assert_called_once_with(query, 7, None)
-        research.assert_called_once_with(query, max_pages=8)
+        research.assert_called_once_with(query, max_pages=40)
         synthesis.assert_called_once_with(
             query, evidence, "litellm", "lfm3-nothink", "en",
             previous_summary="", summary_through_message_id=0,
@@ -482,7 +569,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("naruto-official.com", queries[2])
         self.assertIn("Masashi Kishimoto", queries[3])
 
-    def test_explicit_source_biography_uses_one_compact_tool_free_synthesis(self):
+    def test_explicit_source_biography_uses_multi_pass_uncapped_synthesis(self):
         evidence = (
             "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n"
             "SOURCE: Naruto Uzumaki - English Wikipedia\n"
@@ -516,13 +603,15 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         research.assert_called_once_with(
             "Who is Uzumaki Naruto? Please check Wikipedia and Wikia in English.",
-            max_pages=6,
+            max_pages=40,
         )
-        chat.assert_called_once()
+        self.assertEqual(chat.call_count, 2)
         self.assertEqual(chat.call_args.kwargs["tools"], [])
         self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3-nothink:latest"))
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 2800)
-        self.assertEqual(len(chat.call_args.args[0]), 2)
+        self.assertNotIn("max_tokens", chat.call_args.kwargs)
+        self.assertEqual(len(chat.call_args_list[0].args[0]), 2)
+        self.assertNotIn("max_tokens", chat.call_args_list[0].kwargs)
+        self.assertIn("https://naruto.fandom.com/wiki/Naruto_Uzumaki", result["jawaban"])
         self.assertLess(sum(len(m["content"]) for m in chat.call_args.args[0]), 12000)
         self.assertIn("Naruto Uzumaki", result["jawaban"])
         self.assertFalse(result.get("source_fallback", False))
@@ -530,7 +619,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         skill_plan.assert_not_called()
         memory.assert_not_called()
 
-    def test_reasoning_limit_message_falls_back_to_retrieved_source_digest(self):
+    def test_reasoning_limit_is_not_shown_as_a_research_status_answer(self):
         evidence = (
             "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n\n---\n\n"
             "SOURCE: Naruto Uzumaki - English Wikipedia\n"
@@ -556,15 +645,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 response_language="en",
             )
 
-        self.assertTrue(result["source_fallback"])
-        self.assertIn("https://en.wikipedia.org/wiki/Naruto_Uzumaki", result["jawaban"])
-        self.assertIn("Fan-maintained reference", result["jawaban"])
-        self.assertIn("Official publisher/franchise source", result["jawaban"])
-        self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
-        self.assertIn("not a verified finished biography", result["jawaban"])
-        self.assertIn("## At a glance", result["jawaban"])
-        self.assertIn("## References", result["jawaban"])
         self.assertEqual(chat.call_count, 2)
+        self.assertNotIn("research brief", result["jawaban"].lower())
+        self.assertNotIn("ai synthesis", result["jawaban"].lower())
+        self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
+        self.assertIn("# naruto uzumaki", result["jawaban"].lower())
+        self.assertNotIn("selected chat model", result["jawaban"].lower())
 
     def test_empty_biography_completion_retries_selected_model_before_fallback(self):
         query = "Who is Uzumaki Naruto? Check Wikipedia and Wikia in English."
@@ -605,6 +691,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             services, "chat_llm",
             side_effect=[
                 services.EmptyAssistantResponseError("empty first completion"),
+                {"content": "Evidence ledger: Naruto is the series protagonist. Source: https://en.wikipedia.org/wiki/Naruto_Uzumaki", "tool_calls": []},
                 {"content": article, "tool_calls": []},
             ],
         ) as chat, patch.object(
@@ -616,15 +703,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 query, response_language="en", chat_owner_id=7
             )
 
-        self.assertEqual(chat.call_count, 2)
-        self.assertEqual(chat.call_args.kwargs["tools"], [])
-        self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3-nothink:latest"))
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 3200)
-        self.assertIn("RECOVERY PASS", chat.call_args.args[0][-1]["content"])
+        self.assertEqual(chat.call_count, 3)
+        for call in chat.call_args_list:
+            self.assertEqual(call.kwargs["tools"], [])
+            self.assertNotIn("max_tokens", call.kwargs)
+            self.assertEqual(call.kwargs["otak"], ("ollama", "lfm3-nothink:latest"))
+        self.assertIn("RECOVERY", chat.call_args_list[1].args[0][-1]["content"])
         self.assertIn("## At a glance", result["jawaban"])
         self.assertIn("Naruto Uzumaki", result["jawaban"])
         self.assertFalse(result.get("source_fallback", False))
-        self.assertTrue(any("bounded tool-free retry completed" in item for item in result["jejak"]))
+        self.assertEqual(result["research_batches"], 1)
         offline.assert_not_called()
 
     def test_missing_biography_sources_returns_honest_message_without_model_call(self):
@@ -641,9 +729,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 response_language="en",
             )
 
-        research.assert_called_once_with(query, max_pages=8)
-        self.assertTrue(result["source_fallback"])
+        research.assert_called_once_with(query, max_pages=40)
+        self.assertNotIn("source_fallback", result)
         self.assertTrue(result["source_verification_unavailable"])
+        self.assertNotIn("Research brief", result["jawaban"])
         self.assertIn("could not retrieve usable English Wikipedia", result["jawaban"])
         self.assertNotIn("Naruto is", result["jawaban"])
         chat.assert_not_called()
