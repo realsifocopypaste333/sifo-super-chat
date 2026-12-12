@@ -1178,6 +1178,26 @@ def _biography_research_cache_put(subject, max_pages, evidence):
         _BIOGRAPHY_RESEARCH_CACHE[key] = (now + _BIOGRAPHY_RESEARCH_CACHE_TTL, evidence)
 
 
+def _public_biography_search_queries(subject):
+    """Expand common stage-name + band references into the person's canonical identity."""
+    normalized = re.sub(r"\\s+", " ", str(subject or "")).strip().casefold()
+    if re.search(r"\\bhyde\\b", normalized) and re.search(
+        r"\\bl['’]?arc[\\s-]*en[\\s-]*ciel\\b", normalized
+    ):
+        return (
+            '"Hyde (musician)" OR "Hideto Takarai" site:en.wikipedia.org/wiki biography',
+            '"HYDE" "L\'Arc-en-Ciel" site:fandom.com OR site:wikia.com English wiki',
+            '"HYDE" "Hideto Takarai" official biography profile',
+            '"HYDE" "L\'Arc-en-Ciel" discography albums works awards career musical style influence interview',
+        )
+    return (
+        f'"{subject}" site:en.wikipedia.org/wiki English biography',
+        f'"{subject}" site:fandom.com OR site:wikia.com English wiki biography',
+        f'"{subject}" official biography profile early life career',
+        f'"{subject}" discography albums works awards career musical style influence interview',
+    )
+
+
 def _research_public_biography(query, max_pages=15):
     """Gather broader, deterministic evidence for clear biography questions.
 
@@ -1192,12 +1212,7 @@ def _research_public_biography(query, max_pages=15):
     cached_evidence = _biography_research_cache_get(subject, max_pages)
     if cached_evidence is not None:
         return cached_evidence
-    search_queries = (
-        f'"{subject}" site:en.wikipedia.org/wiki English biography',
-        f'"{subject}" site:fandom.com OR site:wikia.com English wiki biography',
-        f'"{subject}" official biography profile early life career',
-        f'"{subject}" discography albums works awards career musical style influence interview',
-    )
+    search_queries = _public_biography_search_queries(subject)
     blocks_by_search = []
     # Run independent searches concurrently while retaining query/result order.
     # Keep each angle represented so a large Wikipedia result set cannot crowd
