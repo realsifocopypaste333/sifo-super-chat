@@ -83,6 +83,29 @@ if missing_article_table:
         + ", ".join(missing_article_table)
     )
 
+chat_network_recovery_contract = [
+    "error.code='SIFO_NETWORK_ERROR'",
+    "const readApiJson=async response=>",
+    "const createChatConversationId=()=>",
+    "data.append('conversation_id',conversationId)",
+    "retry_of_request_id",
+    "detail.generation_status==='processing'",
+    "detail.generation_status==='complete'",
+    "d.generation_retryable",
+    "pending.row.dataset.networkUncertain='1'",
+    "pending.row.dataset.requestId=requestId",
+    "await readApiJson(r)",
+]
+missing_chat_recovery = [
+    item for item in chat_network_recovery_contract
+    if item not in html and item not in js
+]
+if missing_chat_recovery:
+    raise SystemExit(
+        "Chat network recovery contract missing: "
+        + ", ".join(missing_chat_recovery)
+    )
+
 chat_first_layout_contract = [
     ":root{--sidebar-width:224px}",
     "sidebarWidth:224,messageWidth:96",
