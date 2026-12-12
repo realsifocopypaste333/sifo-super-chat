@@ -212,3 +212,14 @@ Sebelum menerbitkan rilis, perbarui inventaris berdasarkan versi yang benar-bena
 6. Jangan menyebut seluruh source tree berlisensi MIT, GPL, CC BY-SA, atau lisensi lain sampai pengelola menetapkan lisensi kode aplikasi secara eksplisit.
 
 Teks lisensi resmi MIT Tabler dipertahankan dalam bahasa aslinya agar pemberitahuan hukum upstream tidak diubah. Penjelasan dan panduan tersedia dalam Bahasa Indonesia dan English.
+
+
+## Browser automation engines / Mesin otomatisasi browser
+
+These are optional test/browser integrations. They are not bundled into the SIFO installer and are not imported by the core chat runtime.
+
+- **Patchright** — Chromium-only patched Playwright driver. The driver and its Python package are Apache-2.0; preserve upstream notices when redistributing. This optional adapter is selected with `SIFO_BROWSER_ENGINE=patchright`. Upstream: https://github.com/Kaliiiiiiiiii-Vinyzu/patchright and https://github.com/Kaliiiiiiiiii-Vinyzu/patchright-python.
+- **Invisible Playwright** — patched Firefox wrapper. Current upstream package `invisible_playwright==0.63.1` requires Python >=3.11 and depends on `invisible_core==73.87.0`; it downloads a patched Firefox binary separately (upstream documents approximately 262 MB download / 550 MB unpacked on Linux x86_64). Its current wrapper/core code is PolyForm Noncommercial 1.0.0 with an additional case-specific commercial permission; a production/commercial rollout must satisfy that permission before use. The vendored Playwright client retains Apache-2.0 and other retained MIT components keep their own notices. This backend is opt-in only via `SIFO_BROWSER_ENGINE=invisible` and is not automatically installed. Upstream: https://github.com/oss-invisible/playwright and https://github.com/oss-invisible/core.
+- **Playwright** — remains the default open test API and the existing Chromium E2E baseline. Do not interpret engine-selection tests as a production web-content bypass or as a guarantee of avoiding CAPTCHA/anti-bot decisions.
+
+Each engine is loaded explicitly. If the selected optional package or browser binary is missing, the test should fail/skip with an actionable message; it must not silently substitute another engine.

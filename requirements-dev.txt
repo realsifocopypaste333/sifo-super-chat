@@ -1,1 +1,7 @@
-playwright
+# Browser engines are isolated optional test extras; install only the one you need.
+playwright>=1.50
+patchright>=1.52
+
+# invisible-playwright requires Python >=3.11, a separate patched Firefox
+# download (~262 MB / ~550 MB unpacked on Linux x86_64), and its own license.
+# Install explicitly with: pip install '.[invisible-browser]' when policy permits.

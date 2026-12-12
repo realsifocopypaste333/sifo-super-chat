@@ -2,22 +2,36 @@ name: SIFO Generated App Browser E2E
 
 on:
   push:
-    branches: ["ui/playcanvas-web-ui"]
+    branches: ["ai-detection", "master"]
   pull_request:
-    branches: ["ui/playcanvas-web-ui"]
+    branches: ["ai-detection", "master"]
   workflow_dispatch:
+    inputs:
+      browser_engine:
+        description: Optional browser engine to exercise
+        required: false
+        default: playwright
+        type: choice
+        options:
+          - playwright
+          - patchright
+          - invisible
 
 permissions:
   contents: read
 
 concurrency:
-  group: sifo-generated-browser-${{ github.ref }}
+  group: sifo-generated-browser-${{ github.ref }}-${{ inputs.browser_engine || 'playwright' }}
   cancel-in-progress: true
 
 jobs:
   generated-crud-browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        browser_engine: [playwright, patchright]
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -25,13 +39,50 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Install minimal test dependencies
-        run: python -m pip install "Django>=4.2" "Jinja2>=3.1" "playwright"
+      - name: Install browser test engine
+        env:
+          ENGINE: ${{ matrix.browser_engine }}
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "Django>=4.2" "Jinja2>=3.1" "$ENGINE"
       - name: Install Chromium
-        run: python -m playwright install --with-deps chromium
-      - name: Exercise generated CRUD in Chromium
+        env:
+          ENGINE: ${{ matrix.browser_engine }}
+        run: |
+          if [ "$ENGINE" = "patchright" ]; then
+            python -m patchright install chromium
+          else
+            python -m playwright install --with-deps chromium
+          fi
+      - name: Exercise generated CRUD
         env:
           DJANGO_SETTINGS_MODULE: core_project.settings
           DJANGO_SECRET_KEY: ci-only-not-for-production
           DJANGO_DEBUG: "1"
+          SIFO_BROWSER_ENGINE: ${{ matrix.browser_engine }}
+        run: python -m unittest discover -s tests -p "test_generated_crud_playwright.py" -v
+
+  invisible-firefox-browser:
+    if: github.event_name == 'workflow_dispatch' && inputs.browser_engine == 'invisible'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install invisible-playwright optional backend
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "Django>=4.2" "Jinja2>=3.1" "invisible-playwright==0.63.1"
+      - name: Fetch patched Firefox
+        run: invisible-playwright fetch
+      - name: Exercise generated CRUD in Firefox
+        env:
+          DJANGO_SETTINGS_MODULE: core_project.settings
+          DJANGO_SECRET_KEY: ci-only-not-for-production
+          DJANGO_DEBUG: "1"
+          SIFO_BROWSER_ENGINE: invisible
         run: python -m unittest discover -s tests -p "test_generated_crud_playwright.py" -v
