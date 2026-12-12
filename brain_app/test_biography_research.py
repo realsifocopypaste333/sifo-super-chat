@@ -135,7 +135,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(len(queries), 4)
         self.assertIn('"Hyde (musician)"', queries[0])
         self.assertIn('"Hideto Takarai"', queries[0])
-        self.assertIn('"L\\'Arc-en-Ciel"', queries[1])
+        self.assertIn("\"L'Arc-en-Ciel\"", queries[1])
         self.assertIn('"HYDE"', queries[3])
 
         generic_queries = services._public_biography_search_queries("Ayumi Hamasaki")
