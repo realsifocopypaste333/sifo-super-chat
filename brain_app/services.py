@@ -1715,13 +1715,59 @@ def _research_public_biography(query, max_pages=40):
         return ""
     evidence_blocks = []
     for record in source_records:
+        image_lines = []
+        raw_html = record.get("html_bytes") or b""
+        if isinstance(raw_html, str):
+            raw_html = raw_html.encode("utf-8", errors="replace")
+        if raw_html:
+            try:
+                soup = BeautifulSoup(raw_html, "html.parser")
+                seen_images = set()
+                for image_tag in soup.find_all("img"):
+                    raw_src = (
+                        image_tag.get("src") or image_tag.get("data-src")
+                        or image_tag.get("data-original") or ""
+                    ).strip()
+                    image_url = urljoin(
+                        str(record.get("url") or record.get("requested_url") or ""),
+                        raw_src,
+                    )
+                    parsed_image = urlparse(image_url)
+                    if (
+                        parsed_image.scheme != "https"
+                        or not parsed_image.hostname
+                        or image_url in seen_images
+                        or raw_src.startswith("data:")
+                    ):
+                        continue
+                    width = image_tag.get("width")
+                    height = image_tag.get("height")
+                    try:
+                        if width and int(width) < 120:
+                            continue
+                        if height and int(height) < 90:
+                            continue
+                    except (TypeError, ValueError):
+                        pass
+                    seen_images.add(image_url)
+                    alt = re.sub(r"\\s+", " ", str(image_tag.get("alt") or "")).strip()
+                    image_lines.append(f"- {alt[:180]} | {image_url}")
+                    if len(image_lines) >= 12:
+                        break
+            except Exception:
+                logger.debug("Could not extract source images from %s", record.get("url"), exc_info=True)
+        image_evidence = (
+            "\\nSOURCE IMAGES (use only these exact URLs; never invent image URLs):\\n"
+            + "\\n".join(image_lines)
+            if image_lines else ""
+        )
         evidence_blocks.append(
-            f"SOURCE: {record.get('title') or subject}\n"
-            f"URL: {record.get('url') or record.get('requested_url')}\n"
-            f"REQUESTED URL: {record.get('requested_url') or record.get('url')}\n"
-            f"SOURCE CLASS: {record.get('source_class') or 'External reference'}\n"
-            f"DOWNLOAD STATUS: {'Full page downloaded' if record.get('downloaded') else 'Search result only'}\n"
-            f"{record.get('text') or ''}"
+            f"SOURCE: {record.get('title') or subject}\\n"
+            f"URL: {record.get('url') or record.get('requested_url')}\\n"
+            f"REQUESTED URL: {record.get('requested_url') or record.get('url')}\\n"
+            f"SOURCE CLASS: {record.get('source_class') or 'External reference'}\\n"
+            f"DOWNLOAD STATUS: {'Full page downloaded' if record.get('downloaded') else 'Search result only'}\\n"
+            f"{image_evidence}\\n{record.get('text') or ''}"
         )
     evidence = (
         "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n"
@@ -2676,7 +2722,7 @@ def _run_explicit_biography_research(
                 "entire evidence dossier. Never mention AI, providers, Ollama, retries, empty responses, "
                 "token limits, errors or processing status. Never return a 'Research brief' or source digest. "
                 "Use a direct lead, substantial hierarchical sections, a useful two-column facts table, "
-                "complete chronology and context, and inline links on factual claims. Distinguish official "
+                "complete chronology and context, and inline links on factual claims. Include relevant source images using Markdown image syntax only when exact SOURCE IMAGES URLs are supplied; never invent image URLs. Distinguish official "
                 "statements from secondary reporting and explain source disagreements. Include every source "
                 "from the catalogue in References. Do not impose an arbitrary word count; be as detailed as "
                 "the evidence warrants. Never invent facts or citations. Output only the article."
@@ -2687,7 +2733,7 @@ def _run_explicit_biography_research(
                 "pertanyaan dengan seluruh dossier bukti. Jangan menyebut AI, provider, Ollama, retry, "
                 "respons kosong, batas token, kesalahan atau status pemrosesan. Jangan mengeluarkan "
                 "'Research brief' atau digest sumber. Gunakan lead langsung, bagian hierarkis, tabel fakta "
-                "dua kolom, kronologi dan konteks lengkap, serta tautan pada klaim faktual. Bedakan sumber "
+                "dua kolom, kronologi dan konteks lengkap, serta tautan pada klaim faktual. Sertakan gambar sumber relevan dengan sintaks Markdown hanya jika URL SOURCE IMAGES tersedia; jangan mengarang URL gambar. Bedakan sumber "
                 "resmi dari laporan sekunder dan jelaskan perbedaan sumber. Sertakan semua sumber katalog "
                 "di Referensi. Jangan menerapkan batas kata arbitrer; tulis selengkap dukungan bukti. "
                 "Jangan mengarang fakta atau sitasi. Keluarkan artikel saja."
