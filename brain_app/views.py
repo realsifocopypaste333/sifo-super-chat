@@ -36,6 +36,54 @@ from .model_discovery import search_models
 
 logger = logging.getLogger(__name__)
 
+CHAT_PENDING_EN = "SIFO is processing this answer. If the connection drops, use Retry after the request finishes."
+CHAT_PENDING_ID = "SIFO sedang memproses jawaban ini. Jika koneksi terputus, gunakan Retry setelah proses selesai."
+CHAT_RETRY_EN = "SIFO could not complete this answer. Select Retry to try again."
+CHAT_RETRY_ID = "SIFO belum berhasil menyelesaikan jawaban ini. Tekan Retry untuk mencoba lagi."
+CHAT_CANCELLED_EN = "Generation was stopped. Select Retry to try again."
+CHAT_CANCELLED_ID = "Generasi dihentikan. Tekan Retry untuk mencoba lagi."
+
+_CHAT_UPLOAD_LOCK = threading.Lock()
+_ACTIVE_CHAT_UPLOADS = set()
+
+
+def _claim_chat_upload(owner_id, conversation_id):
+    key = (int(owner_id), str(conversation_id))
+    with _CHAT_UPLOAD_LOCK:
+        if key in _ACTIVE_CHAT_UPLOADS:
+            return None
+        _ACTIVE_CHAT_UPLOADS.add(key)
+    return key
+
+
+def _release_chat_upload(key):
+    if key is None:
+        return
+    with _CHAT_UPLOAD_LOCK:
+        _ACTIVE_CHAT_UPLOADS.discard(key)
+
+
+def _chat_upload_is_active(owner_id, conversation_id):
+    key = (int(owner_id), str(conversation_id))
+    with _CHAT_UPLOAD_LOCK:
+        return key in _ACTIVE_CHAT_UPLOADS
+
+
+def _persist_chat_assistant_status(conversation_id, assistant_message_id, content):
+    """Keep an explicit retryable transcript when generation fails or is interrupted."""
+    db = get_db()
+    try:
+        db.execute(
+            """UPDATE chat_messages SET content=?
+               WHERE id=? AND conversation_id=? AND role='assistant'""",
+            (content, assistant_message_id, conversation_id),
+        )
+        db.commit()
+    finally:
+        db.close()
+
+
+
 
 def _is_local_sifo_client(request):
     """Allow passwordless access only through a loopback client using a loopback host."""
@@ -1337,34 +1385,31 @@ def api_chat_stop(request):
 @require_POST
 @_authenticated_api_required
 def api_chat_upload(request):
-    """Proses pesan chat dan simpan transkrip secara terpisah dari Knowledge Base."""
+    """Run one chat turn while persisting its identity and pending transcript first."""
     owner_id = _chat_owner_id(request)
     pesan = (request.POST.get("message") or "").strip()
     original_message = pesan
-    conversation_id = (request.POST.get("conversation_id") or "").strip()
+    raw_conversation_id = (request.POST.get("conversation_id") or "").strip()
     is_retry = request.POST.get("retry") == "1"
-    is_new_conversation = not bool(conversation_id)
     berkas = request.FILES.get("file")
-    if is_retry and (is_new_conversation or berkas):
-        return _bad("Retry membutuhkan percakapan tersimpan dan tidak dapat mengulang lampiran.")
+
+    if is_retry and not raw_conversation_id:
+        return _bad("Retry membutuhkan ID percakapan yang tersimpan.")
+    if is_retry and berkas:
+        return _bad("Retry otomatis untuk pesan dengan lampiran belum didukung. Kirim ulang pesan beserta lampirannya.")
     if not is_retry and not pesan and not berkas:
         return _bad("Pesan atau berkas wajib diisi.")
     if len(pesan) > 20000:
         return _bad("Pesan terlalu panjang (maksimum 20.000 karakter).", status=413)
 
-    if conversation_id:
-        db = get_db()
-        try:
-            owned = db.execute(
-                "SELECT id FROM chat_sessions WHERE id=? AND owner_id=? AND archived_at IS NULL",
-                (conversation_id, owner_id),
-            ).fetchone()
-            if not owned:
-                return _bad("Percakapan tidak ditemukan.", status=404)
-        finally:
-            db.close()
-    else:
-        conversation_id = uuid.uuid4().hex
+    try:
+        conversation_id = uuid.UUID(raw_conversation_id).hex if raw_conversation_id else uuid.uuid4().hex
+    except (ValueError, AttributeError, TypeError):
+        return _bad("ID percakapan tidak valid.")
+
+    request_id = (request.POST.get("request_id") or uuid.uuid4().hex).strip()
+    if not request_id or len(request_id) > 80 or not all(ch.isalnum() or ch in "-_" for ch in request_id):
+        return _bad("ID permintaan chat tidak valid.")
 
     if berkas:
         if berkas.size > media_engine.MAX_UPLOAD:
@@ -1376,156 +1421,235 @@ def api_chat_upload(request):
         except (ValueError, OSError) as exc:
             return _bad(f"Upload gagal: {exc}")
 
-    # The server-side SQLite transcript is authoritative. The browser no longer
-    # resends the whole conversation on every turn.
-    riwayat = []
-    summary_context = ""
-    summary_through = 0
-    if not is_new_conversation:
+    slot = _claim_chat_upload(owner_id, conversation_id)
+    if slot is None:
+        return JsonResponse({
+            "error": "Permintaan untuk percakapan ini masih berjalan. Muat ulang riwayat sebelum mencoba lagi.",
+            "conversation_id": conversation_id,
+            "retryable": False,
+        }, status=409)
+
+    language = (request.POST.get("language", "id") or "id").strip().lower()
+    english = language.startswith("en")
+    pending_text = CHAT_PENDING_EN if english else CHAT_PENDING_ID
+    retry_text = CHAT_RETRY_EN if english else CHAT_RETRY_ID
+    cancelled_text = CHAT_CANCELLED_EN if english else CHAT_CANCELLED_ID
+    stored_user_message = original_message or (f"Lampiran: {berkas.name}" if berkas else "")
+
+    try:
+        # The browser may choose a UUID before sending. Create the session now,
+        # so a lost HTTP response never hides the conversation from its owner.
         db = get_db()
         try:
-            rows = db.execute(
-                """SELECT id, role, content, attachment_name FROM chat_messages
-                   WHERE conversation_id=? ORDER BY id""",
-                (conversation_id,),
-            ).fetchall()
-            state = db.execute(
-                """SELECT summary, through_message_id, last_stats_json FROM chat_context_state
-                   WHERE conversation_id=?""",
+            session = db.execute(
+                "SELECT owner_id, archived_at FROM chat_sessions WHERE id=?",
                 (conversation_id,),
             ).fetchone()
+            if session:
+                if int(session[0]) != int(owner_id) or session[1] is not None:
+                    return _bad("Percakapan tidak ditemukan.", status=404)
+                is_new_conversation = False
+            else:
+                # A retry can reach SIFO even when the original POST never arrived.
+                # In that case this is a new persisted turn, not a retry of missing rows.
+                if is_retry:
+                    is_retry = False
+                db.execute(
+                    "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
+                    (conversation_id, owner_id, "Percakapan baru"),
+                )
+                db.commit()
+                is_new_conversation = True
         finally:
             db.close()
+
+        # The server-side SQLite transcript is authoritative. Load it before
+        # generation, but never wait for the model while holding a DB connection.
+        riwayat = []
+        summary_context = ""
+        summary_through = 0
         retry_assistant_id = None
-        if is_retry:
-            if len(rows) < 2 or rows[-2][1] != "user" or rows[-1][1] != "assistant":
-                return _bad("Tidak ada jawaban terakhir yang dapat diulang.", status=409)
-            if rows[-2][3]:
-                return _bad("Retry otomatis untuk pesan dengan lampiran belum didukung. Kirim ulang pesan beserta lampirannya.")
-            pesan = rows[-2][2]
-            original_message = pesan
-            retry_assistant_id = rows[-1][0]
-            history_rows = rows[:-2]
-        else:
-            history_rows = rows
-        riwayat = [
-            {"id": row[0], "role": row[1], "content": row[2]}
-            for row in history_rows
-        ]
-        if state:
-            summary_context = state[0] or ""
-            summary_through = state[1] or 0
+        if not is_new_conversation:
+            db = get_db()
+            try:
+                rows = db.execute(
+                    """SELECT id, role, content, attachment_name FROM chat_messages
+                       WHERE conversation_id=? ORDER BY id""",
+                    (conversation_id,),
+                ).fetchall()
+                state = db.execute(
+                    """SELECT summary, through_message_id, last_stats_json
+                       FROM chat_context_state WHERE conversation_id=?""",
+                    (conversation_id,),
+                ).fetchone()
+            finally:
+                db.close()
 
-    request_id = (request.POST.get("request_id") or uuid.uuid4().hex).strip()
-    if not request_id or len(request_id) > 80 or not all(ch.isalnum() or ch in "-_" for ch in request_id):
-        return _bad("ID permintaan chat tidak valid.")
-    try:
-        with ollama_request_scope(owner_id, request_id):
-            hasil = proses_chat_ai(
-                pesan, riwayat, summary_context, summary_through,
-                response_language=request.POST.get("language", "id"),
-                chat_owner_id=owner_id,
-                chat_conversation_id=conversation_id,
-            )
-    except OllamaRequestCancelled:
-        return JsonResponse({"cancelled": True, "error": "Generasi dihentikan."}, status=409)
-    except Exception as exc:
-        return _bad(f"Chat gagal diproses: {exc}", status=502)
+            if is_retry:
+                if not rows:
+                    is_retry = False
+                    is_new_conversation = True
+                    history_rows = []
+                elif len(rows) >= 2 and rows[-2][1] == "user" and rows[-1][1] == "assistant":
+                    retry_assistant_id = int(rows[-1][0])
+                    stored_user_message = rows[-2][2]
+                    original_message = stored_user_message
+                    history_rows = rows[:-2]
+                else:
+                    return _bad("Tidak ada giliran terakhir yang dapat diulang. Muat ulang percakapan.", status=409)
+            else:
+                history_rows = rows
 
-    gpu_error = _require_full_vulkan_gpu(hasil)
-    if gpu_error is not None:
-        return gpu_error
+            riwayat = [
+                {"id": row[0], "role": row[1], "content": row[2]}
+                for row in history_rows
+            ]
+            if state:
+                summary_context = state[0] or ""
+                summary_through = state[1] or 0
 
-    compression_state = hasil.pop("_compression_state", None)
-    answer = hasil.get("jawaban") or hasil.get("response") or ""
-    if not isinstance(answer, str):
-        answer = str(answer)
-    stored_user_message = original_message or (f"Lampiran: {berkas.name}" if berkas else "")
-    db = get_db()
-    try:
-        if is_new_conversation:
-            db.execute(
-                "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
-                (conversation_id, owner_id, "Percakapan baru"),
-            )
-        if is_retry:
+        # Persist user input and a retryable assistant placeholder BEFORE any
+        # research/provider call. A browser disconnect can now recover by ID.
+        db = get_db()
+        try:
+            if is_retry:
+                updated = db.execute(
+                    """UPDATE chat_messages SET content=?
+                       WHERE id=? AND conversation_id=? AND role='assistant'""",
+                    (pending_text, retry_assistant_id, conversation_id),
+                )
+                if updated.rowcount != 1:
+                    return _bad("Jawaban terakhir berubah sebelum retry dimulai. Muat ulang percakapan.", status=409)
+                assistant_message_id = retry_assistant_id
+            else:
+                db.execute(
+                    """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
+                       VALUES(?, 'user', ?, ?)""",
+                    (conversation_id, stored_user_message, berkas.name if berkas else None),
+                )
+                assistant_cursor = db.execute(
+                    "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
+                    (conversation_id, pending_text),
+                )
+                assistant_message_id = int(assistant_cursor.lastrowid)
+            db.commit()
+        finally:
+            db.close()
+
+        try:
+            with ollama_request_scope(owner_id, request_id):
+                hasil = proses_chat_ai(
+                    pesan, riwayat, summary_context, summary_through,
+                    response_language=language,
+                    chat_owner_id=owner_id,
+                    chat_conversation_id=conversation_id,
+                )
+        except OllamaRequestCancelled:
+            try:
+                _persist_chat_assistant_status(conversation_id, assistant_message_id, cancelled_text)
+            except Exception:
+                logger.exception("Could not persist cancelled chat status for %s", conversation_id)
+            return JsonResponse({
+                "cancelled": True,
+                "error": cancelled_text,
+                "conversation_id": conversation_id,
+                "retryable": True,
+            }, status=409)
+        except Exception as exc:
+            logger.exception("Chat generation failed for conversation %s", conversation_id)
+            try:
+                _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text)
+            except Exception:
+                logger.exception("Could not persist failed chat status for %s", conversation_id)
+            return JsonResponse({
+                "error": f"Chat gagal diproses: {exc}",
+                "conversation_id": conversation_id,
+                "retryable": True,
+            }, status=502)
+
+        gpu_error = _require_full_vulkan_gpu(hasil)
+        if gpu_error is not None:
+            try:
+                _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text)
+            except Exception:
+                logger.exception("Could not persist Vulkan failure status for %s", conversation_id)
+            return gpu_error
+
+        compression_state = hasil.pop("_compression_state", None)
+        answer = hasil.get("jawaban") or hasil.get("response") or ""
+        if not isinstance(answer, str):
+            answer = str(answer)
+
+        db = get_db()
+        try:
             updated = db.execute(
                 """UPDATE chat_messages SET content=?
                    WHERE id=? AND conversation_id=? AND role='assistant'""",
-                (answer, retry_assistant_id, conversation_id),
+                (answer, assistant_message_id, conversation_id),
             )
             if updated.rowcount != 1:
-                return _bad("Jawaban terakhir berubah sebelum retry selesai. Muat ulang percakapan.", status=409)
-            assistant_message_id = int(retry_assistant_id)
-        else:
+                raise RuntimeError("Pesan jawaban sementara tidak ditemukan; transkrip tidak dapat diselesaikan.")
+            compression_stats = dict(hasil.get("compression") or {})
+            compression_stats["chat_model"] = hasil.get("otak")
+            compression_stats["chat_gpu"] = hasil.get("gpu")
+            saved_summary = compression_state["summary"] if compression_state else summary_context
+            saved_through = compression_state["through_message_id"] if compression_state else summary_through
             db.execute(
-                """INSERT INTO chat_messages(conversation_id, role, content, attachment_name)
-                   VALUES(?, 'user', ?, ?)""",
-                (conversation_id, stored_user_message, berkas.name if berkas else None),
+                """INSERT INTO chat_context_state(
+                       conversation_id, summary, through_message_id, last_stats_json
+                   ) VALUES(?,?,?,?)
+                   ON CONFLICT(conversation_id) DO UPDATE SET
+                       summary=excluded.summary,
+                       through_message_id=excluded.through_message_id,
+                       last_stats_json=excluded.last_stats_json,
+                       updated_at=CURRENT_TIMESTAMP""",
+                (
+                    conversation_id,
+                    saved_summary or "",
+                    saved_through or 0,
+                    json.dumps(compression_stats, ensure_ascii=False, separators=(",", ":")),
+                ),
             )
-            assistant_cursor = db.execute(
-                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
-                (conversation_id, answer),
-            )
-            assistant_message_id = int(assistant_cursor.lastrowid)
-        compression_stats = dict(hasil.get("compression") or {})
-        compression_stats["chat_model"] = hasil.get("otak")
-        compression_stats["chat_gpu"] = hasil.get("gpu")
-        saved_summary = compression_state["summary"] if compression_state else summary_context
-        saved_through = compression_state["through_message_id"] if compression_state else summary_through
-        db.execute(
-            """INSERT INTO chat_context_state(
-                   conversation_id, summary, through_message_id, last_stats_json
-               ) VALUES(?,?,?,?)
-               ON CONFLICT(conversation_id) DO UPDATE SET
-                   summary=excluded.summary,
-                   through_message_id=excluded.through_message_id,
-                   last_stats_json=excluded.last_stats_json,
-                   updated_at=CURRENT_TIMESTAMP""",
-            (
-                conversation_id,
-                saved_summary or "",
-                saved_through or 0,
-                json.dumps(compression_stats, ensure_ascii=False, separators=(",", ":")),
-            ),
-        )
-        title_row = db.execute(
-            "SELECT title FROM chat_sessions WHERE id=? AND owner_id=?",
-            (conversation_id, owner_id),
-        ).fetchone()
-        if title_row and title_row[0] == "Percakapan baru":
-            title = (stored_user_message or "Percakapan dengan lampiran").replace("\n", " ").strip()[:72]
-            db.execute(
-                "UPDATE chat_sessions SET title=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
-                (title or "Percakapan baru", conversation_id, owner_id),
-            )
-        else:
-            db.execute(
-                "UPDATE chat_sessions SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
+            title_row = db.execute(
+                "SELECT title FROM chat_sessions WHERE id=? AND owner_id=?",
                 (conversation_id, owner_id),
-            )
-        # Commit the private transcript first. If shared indexing fails, the
-        # original chat answer remains safely saved and usable by its owner.
-        db.commit()
-        shared_knowledge_indexed = False
-        try:
-            from . import chat_memory
-            shared_knowledge_indexed = chat_memory.sync_shared_answer_for_assistant(
-                db, assistant_message_id
-            )
-            db.commit()
-        except Exception:
-            db.rollback()
-            logger.exception("Could not update the shared chat-knowledge index")
-    finally:
-        db.close()
-    hasil["conversation_id"] = conversation_id
-    hasil["memori_bersama"] = {
-        "diindeks": bool(shared_knowledge_indexed),
-        "cakupan": "semua pengguna" if shared_knowledge_indexed else "privat atau belum layak dibagikan",
-    }
-    return JsonResponse(hasil)
+            ).fetchone()
+            if title_row and title_row[0] == "Percakapan baru":
+                title = (stored_user_message or "Percakapan dengan lampiran").replace("\n", " ").strip()[:72]
+                db.execute(
+                    "UPDATE chat_sessions SET title=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
+                    (title or "Percakapan baru", conversation_id, owner_id),
+                )
+            else:
+                db.execute(
+                    "UPDATE chat_sessions SET updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner_id=?",
+                    (conversation_id, owner_id),
+                )
 
+            # Commit the private transcript first. If shared indexing fails, the
+            # original chat answer remains safely saved and usable by its owner.
+            db.commit()
+            shared_knowledge_indexed = False
+            try:
+                from . import chat_memory
+                shared_knowledge_indexed = chat_memory.sync_shared_answer_for_assistant(
+                    db, assistant_message_id
+                )
+                db.commit()
+            except Exception:
+                db.rollback()
+                logger.exception("Could not update the shared chat-knowledge index")
+        finally:
+            db.close()
+
+        hasil["conversation_id"] = conversation_id
+        hasil["memori_bersama"] = {
+            "diindeks": bool(shared_knowledge_indexed),
+            "cakupan": "semua pengguna" if shared_knowledge_indexed else "privat atau belum layak dibagikan",
+        }
+        return JsonResponse(hasil)
+    finally:
+        _release_chat_upload(slot)
 
 
 
