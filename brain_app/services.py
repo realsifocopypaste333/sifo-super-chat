@@ -1178,6 +1178,18 @@ def _biography_research_cache_put(subject, max_pages, evidence):
         _BIOGRAPHY_RESEARCH_CACHE[key] = (now + _BIOGRAPHY_RESEARCH_CACHE_TTL, evidence)
 
 
+def _clean_biography_source_url(value):
+    """Remove trailing prose punctuation without breaking balanced URL parentheses."""
+    url = str(value or "").strip()
+    while url.endswith((".", ",", ";")):
+        url = url[:-1]
+    while url.endswith(")") and url.count(")") > url.count("("):
+        url = url[:-1]
+    while url.endswith("]") and url.count("]") > url.count("["):
+        url = url[:-1]
+    return url
+
+
 def _public_biography_search_queries(subject):
     """Expand common stage-name + band references into the person's canonical identity."""
     normalized = re.sub(r"\s+", " ", str(subject or "")).strip().casefold()
@@ -1241,7 +1253,7 @@ def _research_public_biography(query, max_pages=15):
         url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", block)
         if not url_match:
             continue
-        url = url_match.group(1).rstrip(".,)")
+        url = _clean_biography_source_url(url_match.group(1))
         if url in seen_urls:
             continue
         seen_urls.add(url)
@@ -1713,7 +1725,7 @@ def _public_biography_source_fallback(evidence, query, provider_label):
         url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", block)
         if not url_match:
             continue
-        url = url_match.group(1).rstrip(".,)")
+        url = _clean_biography_source_url(url_match.group(1))
         if url in seen_urls:
             continue
         parsed = urlparse(url)
@@ -1762,7 +1774,7 @@ def _public_biography_source_fallback(evidence, query, provider_label):
     for title, url, source_type, excerpt in entries:
         lines.extend([
             "",
-            f"### [{title}]({url})",
+            f"### [{title}]({url.replace('(', '%28').replace(')', '%29')})",
             f"*{source_type}*",
         ])
         if excerpt:
