@@ -70,7 +70,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertNotIn("source_fallback", result)
         self.assertIn("# hyde larc en ciel", result["jawaban"].lower())
         self.assertNotIn("research brief", result["jawaban"].lower())
-        self.assertNotIn("HYDE Official Biography", result["jawaban"])
+        self.assertIn("HYDE Official Biography", result["jawaban"])
+        self.assertIn("HYDE is the lead vocalist for L'Arc-en-Ciel.", result["jawaban"])
+        self.assertIn("Hideto Takarai is a Japanese musician.", result["jawaban"])
+        self.assertIn("https://en.wikipedia.org/wiki/Hyde_%28musician%29", result["jawaban"])
         self.assertNotIn("EmptyAssistantResponseError", result["jawaban"])
         self.assertNotIn("ollama:lfm3-nothink", result["jawaban"])
         self.assertFalse(result["belajar"]["ok"])
@@ -905,12 +908,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
     def test_synthesis_failure_shows_complete_source_pages_not_internal_status(self):
         evidence = (
-            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\\n"
-            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\\n"
+            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\n"
+            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\n"
             + ("FULL-WIKIPEDIA-CONTENT " * 500)
-            + "WIKIPEDIA-END-MARKER\\n\\n---\\n\\n"
-            "SOURCE: Wikipedia bahasa Indonesia — Listyo Sigit Prabowo\\n"
-            "URL: https://id.wikipedia.org/wiki/Listyo_Sigit_Prabowo\\n"
+            + "WIKIPEDIA-END-MARKER\n\n---\n\n"
+            "SOURCE: Wikipedia bahasa Indonesia — Listyo Sigit Prabowo\n"
+            "URL: https://id.wikipedia.org/wiki/Listyo_Sigit_Prabowo\n"
             + ("FULL-INDONESIAN-CONTENT " * 300)
             + "INDONESIAN-END-MARKER"
         )
