@@ -107,6 +107,10 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[-1][2], "HYDE is a Japanese rock vocalist.")
         with self.connect() as db:
+            self.assertEqual(
+                db.execute("SELECT title FROM chat_sessions WHERE id=?", (conversation_id,)).fetchone()[0],
+                "Who is HYDE?",
+            )
             stats = __import__("json").loads(db.execute(
                 "SELECT last_stats_json FROM chat_context_state WHERE conversation_id=?",
                 (conversation_id,),
