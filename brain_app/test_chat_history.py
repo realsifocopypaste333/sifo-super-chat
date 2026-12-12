@@ -204,6 +204,52 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         finally:
             views._release_chat_upload(slot)
 
+    def test_history_reports_processing_only_while_request_slot_is_active(self):
+        conversation_id = "f" * 32
+        request_id = "live-request-001"
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id) VALUES(?, 7)",
+                (conversation_id,),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'user', ?)",
+                (conversation_id, "Who is HYDE?"),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
+                (conversation_id, views.CHAT_PENDING_EN),
+            )
+            db.execute(
+                """INSERT INTO chat_context_state(
+                       conversation_id, summary, through_message_id, last_stats_json
+                   ) VALUES(?, '', 0, ?)""",
+                (conversation_id, __import__("json").dumps({
+                    "sifo_request_id": request_id,
+                    "sifo_generation_status": "processing",
+                })),
+            )
+
+        request = RequestFactory().get(f"/api/chat/history/{conversation_id}/")
+        request.user = SimpleNamespace(pk=7, is_authenticated=True)
+        slot = views._claim_chat_upload(7, conversation_id)
+        try:
+            with patch("brain_app.views.get_db", side_effect=self.connect):
+                response = views.api_chat_conversation_detail(request, conversation_id)
+            payload = __import__("json").loads(response.content)
+            self.assertEqual(payload["generation_status"], "processing")
+            self.assertFalse(payload["generation_retryable"])
+            self.assertEqual(payload["last_request_id"], request_id)
+        finally:
+            views._release_chat_upload(slot)
+
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            response = views.api_chat_conversation_detail(request, conversation_id)
+        payload = __import__("json").loads(response.content)
+        self.assertEqual(payload["generation_status"], "retryable")
+        self.assertTrue(payload["generation_retryable"])
+
+
     def test_history_marks_orphaned_pending_turn_as_retryable_after_worker_restart(self):
         conversation_id = "e" * 32
         with self.connect() as db:
