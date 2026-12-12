@@ -194,7 +194,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertEqual(rows[3][2], "Second answer.")
 
     def test_retry_keeps_existing_attachment_restriction(self):
-        conversation_id = "g" * 32
+        conversation_id = "8" * 32
         with self.connect() as db:
             db.execute(
                 "INSERT INTO chat_sessions(id, owner_id) VALUES(?, 7)",
