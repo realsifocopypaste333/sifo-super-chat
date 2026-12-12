@@ -1512,13 +1512,21 @@ def api_chat_upload(request):
                     is_retry = False
                     is_new_conversation = True
                     history_rows = []
-                elif len(rows) >= 2 and rows[-2][1] == "user" and rows[-1][1] == "assistant":
+                elif (
+                    len(rows) >= 2
+                    and rows[-2][1] == "user"
+                    and rows[-1][1] == "assistant"
+                    and rows[-2][2] == original_message
+                ):
                     retry_assistant_id = int(rows[-1][0])
                     stored_user_message = rows[-2][2]
                     original_message = stored_user_message
                     history_rows = rows[:-2]
                 else:
-                    return _bad("Tidak ada giliran terakhir yang dapat diulang. Muat ulang percakapan.", status=409)
+                    # The original request may have failed before reaching SIFO.
+                    # Do not accidentally retry the previous completed assistant turn.
+                    is_retry = False
+                    history_rows = rows
             else:
                 history_rows = rows
 
