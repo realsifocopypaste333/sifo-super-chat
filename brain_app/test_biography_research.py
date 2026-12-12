@@ -548,7 +548,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
              patch.object(services, "chat_llm", return_value={
                  "content": "Maaf, proses penalaran terlalu panjang. Coba pertanyaan yang lebih sederhana.",
                  "tool_calls": [],
-             }), \
+             }) as chat, \
              patch.object(services, "_try_offline_local_chat", return_value=None), \
              patch.object(services, "force_ollama_vulkan", return_value=False):
             result = services.proses_chat_ai(
