@@ -1701,9 +1701,11 @@ def _empty_response_retry_messages(messages, has_biography_evidence=False):
         instruction = (
             "Your previous completion contained no visible answer. Produce the final "
             "answer now in the required response language, using the biographical "
-            "research evidence already included above. Do not call tools. Write a "
-            "well-sourced biography with 6–9 relevant sections, around 1000–1800 words "
-            "when supported. Begin with a 1–2 paragraph lead, then include a concise facts "
+            "research evidence already included above when available. Do not call tools. "
+            "If no research evidence is present, say that live source verification was "
+            "unavailable and avoid unsupported details. Write a well-sourced biography "
+            "with 6–9 relevant sections, around 1000–1800 words when supported. Begin "
+            "with a 1–2 paragraph lead, then include a concise facts "
             "table with exactly two column headers translated into the required response "
             "language (Field/Details in English or Bidang/Keterangan in Indonesian) and "
             "5–8 concise verified rows. The table must have a header, a separator row (at least three "
@@ -1826,17 +1828,21 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     )
     messages.append({"role": "user", "content": summary_for_current + pertanyaan})
 
-    # Biography questions receive deterministic source retrieval before model
-    # generation, so small local models do not have to initiate tool calls.
+    # Biography questions always perform fresh source retrieval. An older private
+    # chat answer must not suppress the user's explicit request for researched,
+    # cross-checked public information or reintroduce a malformed cached article.
+    biography_requested = bool(_public_biography_subject(pertanyaan))
     local_answer_is_sufficient = False
     try:
         from . import chat_memory
-        local_answer_is_sufficient = chat_memory.should_prefer_local(
-            saved_chat_results, pertanyaan
+        local_answer_is_sufficient = (
+            False if biography_requested
+            else chat_memory.should_prefer_local(saved_chat_results, pertanyaan)
         )
         biography_evidence = (
-            "" if local_answer_is_sufficient
-            else _research_public_biography(pertanyaan, max_pages=8)
+            _research_public_biography(pertanyaan, max_pages=8)
+            if biography_requested and not local_answer_is_sufficient
+            else ""
         )
     except Exception:
         biography_evidence = ""
@@ -1868,7 +1874,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         try:
             resp = chat_llm(
                 messages, tools=TOOLS,
-                max_tokens=4096 if biography_evidence else None,
+                max_tokens=4096 if biography_requested else None,
             )
             if not isinstance(resp, dict):
                 raise OpenAICompatibleResponseError(
@@ -1893,11 +1899,11 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         except EmptyAssistantResponseError:
             empty_response_failed = True
             recovery_messages = _empty_response_retry_messages(
-                messages, bool(biography_evidence)
+                messages, biography_requested
             )
             try:
                 resp = _retry_empty_chat_completion(
-                    recovery_messages, bool(biography_evidence)
+                    recovery_messages, biography_requested
                 )
                 messages = recovery_messages
                 jejak_proses.append(
