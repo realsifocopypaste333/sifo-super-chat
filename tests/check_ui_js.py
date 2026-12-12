@@ -91,6 +91,7 @@ chat_network_recovery_contract = [
     "retry_of_request_id",
     "detail.generation_status==='processing'",
     "detail.generation_status==='complete'",
+    "detail.last_request_id!==lastAi.dataset.requestId",
     "d.generation_retryable",
     "pending.row.dataset.networkUncertain='1'",
     "pending.row.dataset.requestId=requestId",
