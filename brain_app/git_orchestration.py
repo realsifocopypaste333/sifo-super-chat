@@ -361,9 +361,9 @@ def record_web_research(title: str, body: str, archive_bytes: bytes | None = Non
         )
     else:
         article += (
-            "\n\n## Research archive\n\n"
-            "The article and source index were saved in SQLite-Git orchestration. "
-            "A 7z bundle could not be created in this environment.\n"
+            "\n\n## Research sources\n\n"
+            "The completed article and source catalogue are stored in SQLite-Git "
+            "orchestration. No permanent 7z archive is retained.\n"
         )
 
     stamp = _now()
