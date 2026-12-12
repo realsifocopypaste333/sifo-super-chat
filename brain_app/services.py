@@ -1923,6 +1923,9 @@ def _run_explicit_biography_research(
             )
         answer = _clean_model_response_artifacts(response.get("content") or "")
         if response.get("tool_calls") or not answer or _biography_response_is_model_limit(answer):
+            # Do not leak a model-generated "reasoning too long" notice as if it
+            # were an answer; clear it so source/alternate-model recovery runs.
+            answer = ""
             raise EmptyAssistantResponseError(
                 f"Provider {provider_label} did not complete the concise biography synthesis."
             )
