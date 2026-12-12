@@ -308,6 +308,71 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("Listyo Sigit Prabowo", queries[3])
 
 
+    def test_research_fills_missing_wikipedia_even_when_external_pages_download(self):
+        search_result = (
+            "Judul: Independent career profile\n"
+            "URL: https://news.example/listyo-career\n"
+            "Ringkasan: Independent reporting about Listyo Sigit Prabowo."
+        )
+        direct_wikis = [
+            (
+                "SOURCE: English Wikipedia — Listyo Sigit Prabowo\n"
+                "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\n"
+                "English Wikipedia full article extract."
+            ),
+            (
+                "SOURCE: Wikipedia bahasa Indonesia — Listyo Sigit Prabowo\n"
+                "URL: https://id.wikipedia.org/wiki/Listyo_Sigit_Prabowo\n"
+                "Indonesian Wikipedia full article extract."
+            ),
+        ]
+
+        def page_for(url, include_raw=False):
+            host = url.split("/", 3)[2]
+            content = {
+                "news.example": "Independent full-page reporting. " * 100,
+                "en.wikipedia.org": "Complete English Wikipedia article. " * 500,
+                "id.wikipedia.org": "Complete Indonesian Wikipedia article. " * 500,
+            }[host]
+            return {
+                "requested_url": url,
+                "url": url,
+                "title": host,
+                "description": "",
+                "content_type": "text/html",
+                "encoding": "utf-8",
+                "html_bytes": ("<html>" + content + "</html>").encode("utf-8"),
+                "text": content,
+                "downloaded": True,
+            }
+
+        archive = bytes.fromhex("377abcaf271c") + b"complete-seven-zip-archive"
+        with patch.object(services, "tool_web_search", return_value=search_result), \
+             patch.object(services, "tool_baca_url", side_effect=page_for) as read_page, \
+             patch.object(services, "_fetch_direct_biography_sources", return_value=direct_wikis) as direct, \
+             patch.object(services, "_create_biography_7z_archive", return_value=archive) as archive_call:
+            evidence = services._research_public_biography(
+                "Who is Listio Sigit Prabowo? Check Wikipedia and other sources.",
+                max_pages=40,
+            )
+
+        self.assertIn("https://news.example/listyo-career", str(evidence))
+        self.assertIn("https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo", str(evidence))
+        self.assertIn("https://id.wikipedia.org/wiki/Listyo_Sigit_Prabowo", str(evidence))
+        self.assertIn("Complete English Wikipedia article.", str(evidence))
+        self.assertIn("Complete Indonesian Wikipedia article.", str(evidence))
+        self.assertEqual(evidence.archive_bytes, archive)
+        self.assertEqual({item["url"] for item in evidence.sources}, {
+            "https://news.example/listyo-career",
+            "https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo",
+            "https://id.wikipedia.org/wiki/Listyo_Sigit_Prabowo",
+        })
+        self.assertTrue(all(item["downloaded"] for item in evidence.sources))
+        self.assertEqual(archive_call.call_count, 1)
+        self.assertEqual(len(archive_call.call_args.args[0]), 3)
+        self.assertEqual(direct.call_count, 1)
+        self.assertEqual(read_page.call_count, 3)
+
     def test_web_search_retries_with_secondary_ddgs_backends(self):
         first = Mock()
         first.text.side_effect = RuntimeError("preferred backend blocked")
@@ -582,11 +647,20 @@ class PublicBiographyResearchTests(SimpleTestCase):
         )
         answer = (
             "# Naruto Uzumaki\n\n"
-            "Naruto Uzumaki is the protagonist of Masashi Kishimoto's manga series "
-            "[Naruto](https://en.wikipedia.org/wiki/Naruto). The story follows his life "
-            "as a young shinobi from Konohagakure.\n\n"
-            "## Character and story\nNaruto seeks recognition and aims to become Hokage.\n\n"
-            "## Sources\n[English Wikipedia](https://en.wikipedia.org/wiki/Naruto_Uzumaki)."
+            "Naruto Uzumaki is the central character of the manga series "
+            "[Naruto](https://en.wikipedia.org/wiki/Naruto_Uzumaki).\n\n"
+            "## At a glance\n\n"
+            "| Field | Details |\n| --- | --- |\n"
+            "| Subject | Naruto Uzumaki |\n"
+            "| Type | Fictional character |\n"
+            "| Creator | Masashi Kishimoto |\n"
+            "| Original series | Naruto |\n"
+            "| Role | Protagonist |\n\n"
+            "## Creation and publication\nSupported publication details.\n\n"
+            "## Character and story\nThe article explains Naruto's narrative role.\n\n"
+            "## Character development\nSupported character details.\n\n"
+            "## References\n"
+            "[English Wikipedia](https://en.wikipedia.org/wiki/Naruto_Uzumaki)."
         )
         with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
              patch.object(services, "_research_public_biography", return_value=evidence) as research, \
@@ -651,6 +725,60 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
         self.assertIn("# uzumaki naruto", result["jawaban"].lower())
         self.assertNotIn("selected chat model", result["jawaban"].lower())
+
+    def test_final_model_retries_research_brief_and_accepts_only_a_cited_article(self):
+        source_url = "https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo"
+        brief = (
+            "# Research brief: Listyo Sigit Prabowo\n\n"
+            "The selected chat model returned an empty response.\n\n"
+            "## At a glance\n\n"
+            "| Field | Details |\n| --- | --- |\n"
+            "| Subject | Listyo Sigit Prabowo |\n"
+            "| Pages | 6 |\n"
+            "| AI synthesis | Not completed |\n\n"
+            "## Retrieved evidence\nSource snippets.\n\n"
+            "## Source quality and use\nSource classifications.\n\n"
+            "## Research limitations\nResearch limitations.\n\n"
+            "## References\n[Wikipedia](https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo)."
+        )
+        article = (
+            "# Listyo Sigit Prabowo\n\n"
+            "Listyo Sigit Prabowo is the subject of this source-grounded biography. "
+            f"[English Wikipedia]({source_url}).\n\n"
+            "## At a glance\n\n"
+            "| Field | Details |\n| --- | --- |\n"
+            "| Name | Listyo Sigit Prabowo |\n"
+            "| Country | Indonesia |\n"
+            "| Institution | Indonesian National Police |\n"
+            "| Subject type | Public official |\n\n"
+            "## Background and education\nVerified facts are summarized with citations.\n\n"
+            "## Police career\nThe documented career chronology is described here.\n\n"
+            "## National leadership\nThe public office and related timeline are explained.\n\n"
+            "## Public record\nConfirmed public statements and documented reporting are distinguished.\n\n"
+            "## References\n"
+            f"[English Wikipedia]({source_url})."
+        )
+        messages = [{"role": "system", "content": "Write a sourced biography."}]
+        validator = lambda value: services._biography_final_article_is_valid(
+            value, source_urls=[source_url]
+        )
+        self.assertFalse(validator(brief))
+        self.assertTrue(validator(article))
+
+        with patch.object(
+            services, "chat_llm",
+            side_effect=[
+                {"content": brief, "tool_calls": []},
+                {"content": article, "tool_calls": []},
+            ],
+        ) as chat:
+            result = services._call_biography_research_model(
+                messages, [("ollama", "lfm3-nothink:latest")],
+                answer_validator=validator,
+            )
+        self.assertEqual(chat.call_count, 2)
+        self.assertEqual(result["answer"], article)
+        self.assertIn("RECOVERY", chat.call_args_list[1].args[0][-1]["content"])
 
     def test_empty_biography_completion_retries_selected_model_before_fallback(self):
         query = "Who is Uzumaki Naruto? Check Wikipedia and Wikia in English."

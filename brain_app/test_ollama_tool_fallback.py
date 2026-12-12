@@ -97,9 +97,22 @@ class OllamaToolCompatibilityTests(SimpleTestCase):
 
         self.assertEqual(result["content"], "Article")
         payload = post.call_args.args[1]
-        self.assertEqual(payload["options"], {"num_gpu": 999})
+        self.assertEqual(payload["options"], {"num_gpu": 999, "num_predict": -1})
         self.assertNotIn("num_ctx", payload["options"])
-        self.assertNotIn("num_predict", payload["options"])
+        self.assertEqual(payload["options"]["num_predict"], -1)
+
+    @patch("brain_app.providers.force_ollama_vulkan", return_value=True)
+    @patch("brain_app.providers._ollama_post_json")
+    def test_explicit_output_cap_is_preserved_when_caller_supplies_one(self, post, force_vulkan):
+        post.return_value = {"message": {"content": "Bounded result", "tool_calls": []}}
+        _chat_ollama(
+            "lfm3-nothink:latest",
+            [{"role": "user", "content": "Short answer"}],
+            tools=[],
+            max_tokens=256,
+        )
+        self.assertEqual(post.call_args.args[1]["options"]["num_predict"], 256)
+        self.assertNotIn("num_ctx", post.call_args.args[1]["options"])
 
     @patch("brain_app.providers.konfig_aktif", return_value=("ollama", "lfm3-nothink:latest"))
     @patch("brain_app.providers.force_ollama_vulkan", return_value=True)
