@@ -30,6 +30,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("https://www.hydexxx.com/about", answer)
         self.assertIn("Official artist/band source", answer)
         self.assertIn("English Wikipedia · secondary reference", answer)
+        self.assertIn("https://en.wikipedia.org/wiki/Hyde_%28musician%29", answer)
         self.assertIn("Fan-maintained reference", answer)
         self.assertNotIn("WEB RESEARCH EVIDENCE instructions", answer)
 
@@ -129,6 +130,19 @@ class PublicBiographyResearchTests(SimpleTestCase):
             ),
             "en",
         )
+
+    def test_biography_source_url_cleanup_preserves_balanced_parentheses(self):
+        self.assertEqual(
+            services._clean_biography_source_url(
+                "https://en.wikipedia.org/wiki/Hyde_(musician)"
+            ),
+            "https://en.wikipedia.org/wiki/Hyde_(musician)",
+        )
+        self.assertEqual(
+            services._clean_biography_source_url("https://example.com/page)."),
+            "https://example.com/page",
+        )
+
 
     def test_hyde_band_reference_expands_to_canonical_person_search(self):
         queries = services._public_biography_search_queries("hyde larc en ciel")
