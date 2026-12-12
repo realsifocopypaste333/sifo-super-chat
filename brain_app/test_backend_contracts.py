@@ -9,7 +9,7 @@ from unittest.mock import Mock, patch
 
 from django.test import SimpleTestCase
 
-from brain_app import providers, debat, media, services
+from brain_app import providers, debat, media, services, views
 
 
 class ProviderConfigurationTests(SimpleTestCase):
@@ -50,6 +50,16 @@ class ProviderConfigurationTests(SimpleTestCase):
     })
     def test_vulkan_mode_keeps_any_selected_ollama_model(self, _config):
         self.assertEqual(providers.konfig_aktif(), ("ollama", "qwen3:latest"))
+
+    def test_source_only_biography_fallback_does_not_require_model_vram(self):
+        with patch("brain_app.views.force_ollama_vulkan", return_value=True), \
+             patch("brain_app.views.provider_uses_local_ollama") as local_provider:
+            result = views._require_full_vulkan_gpu({
+                "source_fallback": True,
+                "gpu": None,
+            })
+        self.assertIsNone(result)
+        local_provider.assert_not_called()
 
     @patch("brain_app.providers.requests.post")
     def test_stop_closing_active_response_raises_clean_cancellation(self, post):
