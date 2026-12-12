@@ -6,6 +6,92 @@ from brain_app import services
 
 
 class PublicBiographyResearchTests(SimpleTestCase):
+    def test_source_fallback_is_transparent_and_labels_reference_quality(self):
+        evidence = (
+            "WEB RESEARCH EVIDENCE instructions must not be shown.\\n\\n---\\n\\n"
+            "SOURCE: HYDE Official Biography\\n"
+            "URL: https://www.hydexxx.com/about\\n"
+            "HYDE is the lead vocalist for L'Arc-en-Ciel and VAMPS.\\n\\n"
+            "---\\n\\n"
+            "SOURCE: Hyde (musician)\\n"
+            "URL: https://en.wikipedia.org/wiki/Hyde_(musician)\\n"
+            "Hideto Takarai is a Japanese musician.\\n\\n"
+            "---\\n\\n"
+            "SOURCE: HYDE fan wiki\\n"
+            "URL: https://hyde.fandom.com/wiki/HYDE\\n"
+            "Fan-maintained biographical notes."
+        )
+        answer = services._public_biography_source_fallback(
+            evidence, "Who is hyde larc en ciel?", "ollama:lfm3-nothink:latest"
+        )
+
+        self.assertIn("# Research results: hyde larc en ciel", answer)
+        self.assertIn("did not respond", answer)
+        self.assertIn("https://www.hydexxx.com/about", answer)
+        self.assertIn("Official artist/band source", answer)
+        self.assertIn("English Wikipedia · secondary reference", answer)
+        self.assertIn("Fan-maintained reference", answer)
+        self.assertNotIn("WEB RESEARCH EVIDENCE instructions", answer)
+        self.assertNotIn("verified finished biography", answer)
+
+    def test_chat_returns_retrieved_sources_when_biography_model_and_local_fallback_fail(self):
+        from contextlib import ExitStack
+
+        evidence = (
+            "WEB RESEARCH EVIDENCE\\n\\n---\\n\\n"
+            "SOURCE: HYDE Official Biography\\n"
+            "URL: https://www.hydexxx.com/about\\n"
+            "HYDE is the lead vocalist for L'Arc-en-Ciel.\\n\\n"
+            "---\\n\\n"
+            "SOURCE: English Wikipedia\\n"
+            "URL: https://en.wikipedia.org/wiki/Hyde_(musician)\\n"
+            "Hideto Takarai is a Japanese musician."
+        )
+        with ExitStack() as stack:
+            stack.enter_context(patch.object(
+                services, "konfig_aktif",
+                return_value=("ollama", "lfm3-nothink:latest"),
+            ))
+            stack.enter_context(patch.object(
+                services.agent_skills, "plan_opencode_skill_workflow",
+                return_value={"selected": []},
+            ))
+            stack.enter_context(patch.object(services.agent_skills, "prompt_skill_catalog", return_value=""))
+            stack.enter_context(patch("brain_app.git_orchestration.context_prompt", return_value=""))
+            stack.enter_context(patch.object(services, "_retrieve_saved_chat_history", return_value=[]))
+            stack.enter_context(patch.object(
+                services, "compress_chat_messages", return_value=([], "", {}, {})
+            ))
+            stack.enter_context(patch("brain_app.chat_memory.build_context", return_value=""))
+            stack.enter_context(patch(
+                "brain_app.chat_memory.should_prefer_local", return_value=False
+            ))
+            stack.enter_context(patch.object(
+                services, "_research_public_biography", return_value=evidence
+            ))
+            chat = stack.enter_context(patch.object(
+                services, "chat_llm", side_effect=RuntimeError("Ollama unavailable")
+            ))
+            local_fallback = stack.enter_context(patch.object(
+                services, "_try_offline_local_chat", return_value=None
+            ))
+
+            result = services.proses_chat_ai(
+                "Who is hyde larc en ciel? Please check Wikipedia and Wikia in English.",
+                response_language="en",
+                chat_owner_id=7,
+            )
+
+        self.assertTrue(result["source_fallback"])
+        self.assertIn("HYDE Official Biography", result["jawaban"])
+        self.assertIn("English Wikipedia · secondary reference", result["jawaban"])
+        self.assertIn("https://www.hydexxx.com/about", result["jawaban"])
+        self.assertEqual(result["otak"], "web-research-fallback:ollama:lfm3-nothink:latest")
+        chat.assert_called_once()
+        local_fallback.assert_called_once()
+        self.assertFalse(result["belajar"]["ok"])
+
+
     def test_detects_clear_english_and_indonesian_biography_questions(self):
         self.assertEqual(
             services._public_biography_subject("Who is Ayumi Hamasaki?"),
