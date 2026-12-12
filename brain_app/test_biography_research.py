@@ -903,6 +903,44 @@ class PublicBiographyResearchTests(SimpleTestCase):
         offline.assert_not_called()
 
 
+    def test_synthesis_failure_shows_complete_source_pages_not_internal_status(self):
+        evidence = (
+            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\\n"
+            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\\n"
+            + ("FULL-WIKIPEDIA-CONTENT " * 500)
+            + "WIKIPEDIA-END-MARKER\\n\\n---\\n\\n"
+            "SOURCE: Wikipedia bahasa Indonesia — Listyo Sigit Prabowo\\n"
+            "URL: https://id.wikipedia.org/wiki/Listyo_Sigit_Prabowo\\n"
+            + ("FULL-INDONESIAN-CONTENT " * 300)
+            + "INDONESIAN-END-MARKER"
+        )
+        with patch.object(
+            services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")
+        ), patch.object(
+            services, "_research_public_biography", return_value=evidence
+        ), patch.object(
+            services, "_biography_model_candidates",
+            return_value=[("ollama", "lfm3-nothink:latest")],
+        ), patch.object(
+            services, "chat_llm", side_effect=RuntimeError("model unavailable")
+        ), patch.object(
+            services, "force_ollama_vulkan", return_value=False
+        ):
+            result = services.proses_chat_ai(
+                "Who is Listio Sigit Prabowo? Check Wikipedia.",
+                response_language="en",
+            )
+        answer = result["jawaban"]
+        self.assertIn("# Listyo Sigit Prabowo", answer)
+        self.assertIn("FULL-WIKIPEDIA-CONTENT", answer)
+        self.assertIn("WIKIPEDIA-END-MARKER", answer)
+        self.assertIn("FULL-INDONESIAN-CONTENT", answer)
+        self.assertIn("INDONESIAN-END-MARKER", answer)
+        self.assertNotIn("Research brief", answer)
+        self.assertNotIn("EmptyAssistantResponseError", answer)
+        self.assertNotIn("model unavailable", answer)
+        self.assertNotIn("selected chat model", answer.lower())
+
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
         self.assertIn("never mistake a related person's name", prompt)
