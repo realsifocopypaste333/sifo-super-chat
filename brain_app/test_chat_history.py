@@ -193,6 +193,37 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertEqual(rows[2][1:], ("user", "A different question"))
         self.assertEqual(rows[3][2], "Second answer.")
 
+    def test_retry_keeps_existing_attachment_restriction(self):
+        conversation_id = "g" * 32
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id) VALUES(?, 7)",
+                (conversation_id,),
+            )
+            db.execute(
+                """INSERT INTO chat_messages(
+                       conversation_id, role, content, attachment_name
+                   ) VALUES(?, 'user', ?, ?)""",
+                (conversation_id, "Describe this file", "photo.png"),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'assistant', ?)",
+                (conversation_id, "Previous answer"),
+            )
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.proses_chat_ai") as generate:
+            response = views.api_chat_upload(self.request(
+                conversation_id, "Describe this file", "attachment-retry",
+                retry=True,
+            ))
+        self.assertEqual(response.status_code, 400)
+        self.assertIn(
+            "lampiran belum didukung",
+            __import__("json").loads(response.content)["error"].lower(),
+        )
+        generate.assert_not_called()
+
+
     def test_running_turn_rejects_concurrent_retry_for_same_conversation(self):
         conversation_id = "d" * 32
         slot = views._claim_chat_upload(7, conversation_id)
