@@ -1492,7 +1492,7 @@ document.addEventListener('keydown',e=>{
 
 function safeWebUrl(raw){try{const u=new URL(String(raw||''),location.href);return ['http:','https:'].includes(u.protocol)?u.href:null}catch(_){return null}}
 function appendInlineMarkdown(parent,source){
- const tick=String.fromCharCode(96),pat=new RegExp("!\\[[^\\]]*\\]\\([^)]+\\)|\\[[^\\]]+\\]\\([^)]+\\)|https?:\\/\\/[^\\s<]+|"+tick+"[^"+tick+"]+"+tick+"|\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|\\*[^*\\n]+\\*|_[^_\\n]+_)","g");
+ const tick=String.fromCharCode(96),pat=new RegExp("!\\[[^\\]]*\\]\\([^)]+\\)|\\[[^\\]]+\\]\\([^)]+\\)|https?:\\/\\/[^\\s<]+|"+tick+"[^"+tick+"]+"+tick+"|\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|\\*[^*\\n]+\\*|_[^_\\n]+_","g");
  const value=String(source??'');let last=0,m;
  while((m=pat.exec(value))){if(m.index>last)parent.append(document.createTextNode(value.slice(last,m.index)));const t=m[0],image=t.match(/^!\[([^\]]*)\]\(([^)]+)\)$/),l=t.match(/^\[([^\]]+)\]\(([^)]+)\)$/);let n=null;
  if(image){const h=safeWebUrl(image[2]);if(h){n=document.createElement('img');n.src=h;n.alt=image[1]||'';n.loading='lazy';n.decoding='async';n.referrerPolicy='no-referrer';n.className='article-image';n.style.maxWidth='100%';n.style.height='auto'}}
