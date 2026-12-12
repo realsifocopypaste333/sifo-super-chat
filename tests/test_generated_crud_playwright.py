@@ -113,10 +113,13 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
-                page.add_script_tag(content="(function(){function uiLanguage(){return 'en';}\n" + renderer + "\nwindow.__testRenderMarkdownArticle = renderMarkdownArticle;})();")
+                page.evaluate(
+                    "(source) => { const build = new Function('uiLanguage', source + \"\\nreturn renderMarkdownArticle;\"); window.__testRenderMarkdownArticle = build(() => \"en\"); }",
+                    renderer,
+                )
                 self.assertEqual(browser_errors, [], "Renderer injection runtime errors: " + "; ".join(browser_errors))
                 self.assertEqual(console_errors, [], "Renderer injection console errors: " + "; ".join(console_errors))
-                self.assertEqual(page.evaluate("typeof window.__testRenderMarkdownArticle"), "function", "Renderer export missing from injected script.")
+                self.assertEqual(page.evaluate("typeof window.__testRenderMarkdownArticle"), "function", "Renderer export missing from isolated test build.")
                 page.evaluate(
                     "(article) => {"
                     "window.__testRenderMarkdownArticle(document.getElementById('article-one'), article);"
@@ -223,10 +226,13 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
-                page.add_script_tag(content="(function(){function uiLanguage(){return 'en';}\n" + renderer + "\nwindow.__testRenderMarkdownArticle = renderMarkdownArticle;})();")
+                page.evaluate(
+                    "(source) => { const build = new Function('uiLanguage', source + \"\\nreturn renderMarkdownArticle;\"); window.__testRenderMarkdownArticle = build(() => \"en\"); }",
+                    renderer,
+                )
                 self.assertEqual(browser_errors, [], "Renderer injection runtime errors: " + "; ".join(browser_errors))
                 self.assertEqual(console_errors, [], "Renderer injection console errors: " + "; ".join(console_errors))
-                self.assertEqual(page.evaluate("typeof window.__testRenderMarkdownArticle"), "function", "Renderer export missing from injected script.")
+                self.assertEqual(page.evaluate("typeof window.__testRenderMarkdownArticle"), "function", "Renderer export missing from isolated test build.")
                 page.evaluate(
                     "(article) => window.__testRenderMarkdownArticle(document.getElementById('result'), article)",
                     article,
