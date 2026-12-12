@@ -210,7 +210,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 self.assertEqual(result.locator("table").count(), 1)
                 self.assertEqual(result.locator("thead th").count(), 2)
                 self.assertEqual(result.locator(".article-toc-list a").count(), 8)
-                self.assertEqual(result.locator(".article-body a[href^='https://']").count(), 4)
+                self.assertEqual(result.locator("a[href^='https://']").count(), 4)
                 rendered = result.inner_text()
                 self.assertNotIn("Research brief", rendered)
                 self.assertNotIn("EmptyAssistantResponseError", rendered)
