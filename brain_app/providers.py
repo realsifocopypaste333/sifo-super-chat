@@ -3112,7 +3112,7 @@ def generate_llm(prompt, json_mode=False):
     if tipe == "ollama":
         payload = {"model": model, "prompt": prompt, "stream": False}
         if force_ollama_vulkan():
-            payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
+            payload["options"] = {"num_gpu": 999}
         if json_mode:
             payload["format"] = "json"
         data = _ollama_post_json("/api/generate", payload)
@@ -3283,7 +3283,7 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
     if force_ollama_vulkan():
         # Request every transformer layer on Vulkan and cap context to a
         # realistic size so a huge KV cache does not push weights into RAM.
-        payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
+        payload["options"] = {"num_gpu": 999}
     if max_tokens is not None:
         payload.setdefault("options", {})["num_predict"] = max(1, int(max_tokens))
     if tools:
