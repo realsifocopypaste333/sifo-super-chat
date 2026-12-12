@@ -16,6 +16,7 @@ class ThreeStoreOrchestratorTests(TestCase):
             patch.object(orchestration, "CODING_DB", base / "vaults" / "orchestration" / "coding.sqlite3"),
             patch.object(orchestration, "WORKING_DB", base / "vaults" / "orchestration" / "working.sqlite3"),
             patch.object(orchestration, "CODING_GIT", base / "vaults" / "coding-notes"),
+            patch.object(orchestration, "WEB_RESEARCH_GIT", base / "vaults" / "web-research"),
             patch.object(orchestration, "MAIN_GIT", base / "vaults" / "main-orchestration"),
             patch.object(orchestration, "CODING_DB_GIT", base / "vaults" / "coding-orchestration"),
             patch.object(orchestration, "WORKING_GIT", base / "vaults" / "working-coding"),
@@ -60,6 +61,69 @@ class ThreeStoreOrchestratorTests(TestCase):
             after = db.execute("SELECT COUNT(*) FROM events").fetchone()[0]
         self.assertEqual(before, after)
         self.assertGreaterEqual(after, 2)
+
+    def test_web_research_article_and_7z_archive_are_saved_to_sqlite_git(self):
+        archive_bytes = bytes.fromhex("377abcaf271c") + b"verified-archive-payload"
+        sources = [
+            {
+                "title": "Listyo Sigit Prabowo — English Wikipedia",
+                "url": "https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo",
+                "source_class": "English Wikipedia — secondary reference",
+                "downloaded": True,
+            },
+            {
+                "title": "Listyo Sigit Prabowo — Official Police Profile",
+                "url": "https://polri.go.id/profile",
+                "source_class": "Official government source",
+                "downloaded": True,
+            },
+        ]
+        article = (
+            "# Listyo Sigit Prabowo\n\n"
+            "A source-cited article with a complete References section.\n\n"
+            "## References\n"
+            "[English Wikipedia](https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo)"
+        )
+        result = orchestration.record_web_research(
+            title="Listyo Sigit Prabowo",
+            body=article,
+            archive_bytes=archive_bytes,
+            sources=sources,
+        )
+
+        self.assertEqual(result["stored_in"], "sqlite-git-orchestration")
+        self.assertEqual(result["archive_format"], "7z")
+        self.assertEqual(result["source_count"], 2)
+        self.assertEqual(result["downloaded_count"], 2)
+        self.assertEqual(len(result["archive_sha256"]), 64)
+        archive_path = orchestration.WEB_RESEARCH_GIT / result["research_id"] / "sources.7z"
+        article_path = orchestration.WEB_RESEARCH_GIT / result["research_id"] / "article.md"
+        self.assertEqual(archive_path.read_bytes(), archive_bytes)
+        self.assertTrue(article_path.is_file())
+        self.assertIn("sources.7z", result["article"])
+
+        with orchestration._database(orchestration.CODING_DB) as db:
+            note = db.execute(
+                "SELECT project,title,body,source_path FROM notes WHERE note_id=?",
+                (result["research_id"],),
+            ).fetchone()
+        self.assertEqual(note["project"], "web-research")
+        self.assertEqual(note["title"], "Listyo Sigit Prabowo")
+        self.assertIn("References", note["body"])
+        self.assertIn("sources.7z", note["body"])
+        self.assertIn("vaults/web-research", note["source_path"])
+
+        with orchestration._database(orchestration.MAIN_DB) as db:
+            event = db.execute(
+                "SELECT event_type,payload_json FROM events WHERE entity_id=?",
+                (result["research_id"],),
+            ).fetchone()
+        self.assertEqual(event["event_type"], "web_research.completed")
+        self.assertIn("archive_sha256", event["payload_json"])
+        self.assertEqual(
+            orchestration.search_context("Listyo Sigit Prabowo", limit=5)["results"][0]["title"],
+            "Listyo Sigit Prabowo",
+        )
 
     def test_path_escape_is_rejected(self):
         session = orchestration.start_work(str(self.project), "Reject path traversal")

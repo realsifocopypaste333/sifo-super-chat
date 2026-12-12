@@ -21,13 +21,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from django.conf import settings
-from .orchestrator import OrchestrationError
+from .orchestrator import OrchestrationError, atomic_write, atomic_write_bytes, commit_repo, ensure_repo
 
 ROOT = Path(settings.BASE_DIR) / "vaults" / "orchestration"
 MAIN_DB = ROOT / "main.sqlite3"
 CODING_DB = ROOT / "coding.sqlite3"
 WORKING_DB = ROOT / "working.sqlite3"
 CODING_GIT = Path(settings.BASE_DIR) / "vaults" / "coding-notes"
+WEB_RESEARCH_GIT = Path(settings.BASE_DIR) / "vaults" / "web-research"
 MAIN_GIT = Path(settings.BASE_DIR) / "vaults" / "main-orchestration"
 CODING_DB_GIT = Path(settings.BASE_DIR) / "vaults" / "coding-orchestration"
 WORKING_GIT = Path(settings.BASE_DIR) / "vaults" / "working-coding"
@@ -319,6 +320,123 @@ def add_coding_note(project: str, title: str, body: str) -> dict:
     return {"note_id": note_id, "git_path": str(note_path),
             "sha256": digest, "created_at": stamp}
 
+
+
+def record_web_research(title: str, body: str, archive_bytes: bytes | None = None,
+                        sources: list[dict] | None = None) -> dict:
+    """Persist a finished web article and optional 7z source archive to local Git + SQLite.
+
+    The archive uses its own isolated Git repository. This ensures a research
+    commit never stages unrelated coding notes, chat history, or user vaults.
+    """
+    title = str(title or "").strip()[:300]
+    body = str(body or "").strip()
+    source_records = list(sources or [])
+    if not title or not body:
+        raise OrchestrationError("Judul dan isi hasil riset wajib diisi.")
+    if not source_records:
+        raise OrchestrationError("Hasil riset harus memiliki setidaknya satu sumber.")
+    if archive_bytes is not None:
+        archive_bytes = bytes(archive_bytes)
+        if not archive_bytes.startswith(b"7z\xbc\xaf'\x1c"):
+            raise OrchestrationError("Arsip sumber bukan format 7z yang valid.")
+
+    initialize()
+    research_id = str(uuid.uuid4())
+    relative_dir = Path(research_id)
+    archive_relative = relative_dir / "sources.7z" if archive_bytes else None
+    article_relative = relative_dir / "article.md"
+    article_display = (Path("vaults") / "web-research" / article_relative).as_posix()
+    archive_display = (
+        (Path("vaults") / "web-research" / archive_relative).as_posix()
+        if archive_relative else ""
+    )
+
+    article = body
+    if archive_display:
+        article += (
+            "\n\n## Research archive\n\n"
+            "Original downloaded web pages, complete extracted text, and the source manifest "
+            f"are stored in the verified 7z archive at {archive_display}.\n"
+        )
+    else:
+        article += (
+            "\n\n## Research archive\n\n"
+            "The article and source index were saved in SQLite-Git orchestration. "
+            "A 7z bundle could not be created in this environment.\n"
+        )
+
+    stamp = _now()
+    archive_hash = hashlib.sha256(archive_bytes).hexdigest() if archive_bytes else ""
+    content_hash = hashlib.sha256(
+        article.encode("utf-8") + (archive_bytes or b"")
+    ).hexdigest()
+    research_dir = WEB_RESEARCH_GIT / relative_dir
+
+    # Isolated repository and one commit for the article + archive.
+    with _operation_lock(exclusive=True):
+        ensure_repo(WEB_RESEARCH_GIT)
+        atomic_write(research_dir / "article.md", article)
+        if archive_bytes is not None:
+            atomic_write_bytes(research_dir / "sources.7z", archive_bytes)
+        commit_repo(WEB_RESEARCH_GIT, f"Web research: {title}")
+
+    indexed_sources = [
+        {
+            "title": str(item.get("title") or "")[:240],
+            "url": str(item.get("url") or "")[:2048],
+            "source_class": str(item.get("source_class") or "")[:160],
+            "downloaded": bool(item.get("downloaded")),
+        }
+        for item in source_records
+    ]
+    with _database(CODING_DB) as db:
+        db.execute("BEGIN IMMEDIATE")
+        try:
+            db.execute(
+                "INSERT INTO notes(note_id,project,title,body,source_path,content_sha256,created_at,updated_at) "
+                "VALUES(?,?,?,?,?,?,?,?)",
+                (
+                    research_id, "web-research", title, article, article_display,
+                    content_hash, stamp, stamp,
+                ),
+            )
+            _queue_event(
+                db,
+                "web_research.completed",
+                research_id,
+                {
+                    "title": title,
+                    "source_count": len(indexed_sources),
+                    "downloaded_count": sum(1 for item in indexed_sources if item["downloaded"]),
+                    "article_path": article_display,
+                    "archive_path": archive_display,
+                    "archive_sha256": archive_hash,
+                    "content_sha256": content_hash,
+                    "sources": indexed_sources,
+                },
+            )
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+
+    delivered = sync_outboxes()
+    return {
+        "research_id": research_id,
+        "note_id": research_id,
+        "article": article,
+        "article_path": article_display,
+        "archive_path": archive_display,
+        "archive_format": "7z" if archive_display else "",
+        "archive_sha256": archive_hash,
+        "content_sha256": content_hash,
+        "source_count": len(indexed_sources),
+        "downloaded_count": sum(1 for item in indexed_sources if item["downloaded"]),
+        "stored_in": "sqlite-git-orchestration",
+        "outbox_delivery": delivered,
+        "created_at": stamp,
+    }
 
 
 def search_context(query: str, limit: int = 8) -> dict:
