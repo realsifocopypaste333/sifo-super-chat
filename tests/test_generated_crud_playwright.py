@@ -119,7 +119,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                     page.locator('input[aria-label="Search records"]').fill("")
 
                     with page.expect_download() as download_info:
-                    page.get_by_role("button", name="Export JSON").click()
+                        page.get_by_role("button", name="Export JSON").click()
                     exported = download_info.value
                     exported_path = exported.path()
                     self.assertTrue(exported_path)
@@ -127,26 +127,26 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                     self.assertEqual(exported_data["data"]["Product"][0]["price"], 4.25)
 
                     imported = {
-                    "schema_version": 1,
-                    "project": spec["project"],
-                    "data": {"Product": [{"id": "import-1", "name": "Tea", "price": 2.0, "active": False}]},
+                        "schema_version": 1,
+                        "project": spec["project"],
+                        "data": {"Product": [{"id": "import-1", "name": "Tea", "price": 2.0, "active": False}]},
                     }
                     page.locator("#import-file").set_input_files({
-                    "name": "restore.json",
-                    "mimeType": "application/json",
-                    "buffer": json.dumps(imported).encode("utf-8"),
+                        "name": "restore.json",
+                        "mimeType": "application/json",
+                        "buffer": json.dumps(imported).encode("utf-8"),
                     })
                     page.wait_for_function("() => document.querySelector('tbody')?.innerText.includes('Tea')")
                     self.assertIn("Tea", page.locator("tbody").inner_text())
                     invalid_import = {
-                    "schema_version": 1, "project": spec["project"],
-                    "data": {"Product": [{"id": "bad-1", "name": "Tea", "price": -3, "active": False}]},
+                        "schema_version": 1, "project": spec["project"],
+                        "data": {"Product": [{"id": "bad-1", "name": "Tea", "price": -3, "active": False}]},
                     }
                     with page.expect_event("dialog") as dialog_info:
-                    page.locator("#import-file").set_input_files({
-                    "name": "invalid.json", "mimeType": "application/json",
-                    "buffer": json.dumps(invalid_import).encode("utf-8"),
-                    })
+                        page.locator("#import-file").set_input_files({
+                            "name": "invalid.json", "mimeType": "application/json",
+                            "buffer": json.dumps(invalid_import).encode("utf-8"),
+                        })
                     dialog_info.value.accept()
                     self.assertIn("Tea", page.locator("tbody").inner_text())
                     page.reload()
