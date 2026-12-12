@@ -1665,17 +1665,20 @@ async function retryLastAnswer(){
  if(lastAi?.dataset.networkUncertain==='1'&&lastAi.dataset.requestId){
   try{
    const detail=await(await api('/api/chat/history/'+encodeURIComponent(conversationId)+'/')).json();
-   if(detail.last_request_id===lastAi.dataset.requestId){
-    if(detail.generation_status==='processing'){
-     await openChatConversation(conversationId);
-     status(uiLanguage()==='en'?'The original request is still running on SIFO. Its conversation remains saved; retry after it finishes.':'Permintaan awal masih berjalan di SIFO. Percakapan tetap tersimpan; coba Retry setelah proses selesai.');
-     return;
-    }
-    if(detail.generation_status==='complete'){
-     await openChatConversation(conversationId);
-     status(uiLanguage()==='en'?'The earlier response was recovered from saved chat history.':'Jawaban sebelumnya berhasil dipulihkan dari riwayat chat.');
-     return;
-    }
+   if(detail.generation_status==='processing'){
+    await openChatConversation(conversationId);
+    status(uiLanguage()==='en'?'A request for this conversation is still running on SIFO. Its transcript is saved; retry after it finishes.':'Permintaan untuk percakapan ini masih berjalan di SIFO. Transkrip tetap tersimpan; coba Retry setelah proses selesai.');
+    return;
+   }
+   if(detail.generation_status==='complete'){
+    await openChatConversation(conversationId);
+    status(uiLanguage()==='en'?'The saved response was recovered from chat history.':'Jawaban yang tersimpan berhasil dipulihkan dari riwayat chat.');
+    return;
+   }
+   if(detail.last_request_id!==lastAi.dataset.requestId){
+    await openChatConversation(conversationId);
+    status(uiLanguage()==='en'?'The conversation changed on the server. The latest saved state has been loaded; retry from its latest unanswered turn.':'Isi percakapan berubah di server. Riwayat terbaru sudah dimuat; tekan Retry pada giliran terakhir yang belum terjawab.');
+    return;
    }
   }catch(e){
    if(e.status!==404){
@@ -1722,7 +1725,7 @@ async function send(options={}){
  }catch(e){
   pending.content.textContent=(isEnglishUi?'Error: ':'Gagal: ')+e.message;
   pending.row.dataset.failed='1';pending.row.dataset.requestId=requestId;
-  if(e.code==='SIFO_NETWORK_ERROR')pending.row.dataset.networkUncertain='1';
+  if(e.code==='SIFO_NETWORK_ERROR'||(e.status===409&&e.data?.retryable===false))pending.row.dataset.networkUncertain='1';
   setCompressionFailure(e.message);
   status(/dihentikan|cancel/i.test(e.message)
     ?(isEnglishUi?'Generation stopped.':'Generasi dihentikan.')
