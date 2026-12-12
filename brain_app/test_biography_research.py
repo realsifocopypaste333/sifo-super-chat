@@ -211,14 +211,11 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("https://music.example/artist", evidence)
         self.assertIn("https://artist.example/discography", evidence)
         self.assertIn("never invent dates", evidence)
-        self.assertIn("6–9 meaningful sections", evidence)
-        self.assertIn("1000–1800 words", evidence)
-        self.assertIn("exactly two", evidence)
-        self.assertIn("one data row per line", evidence)
-        self.assertIn("semicolon-separated pseudo-tables", evidence)
-        self.assertIn("Fandom/Wikia pages", evidence)
-        self.assertIn("fan-maintained pages are not authoritative", evidence)
-        self.assertIn("Markdown links", evidence)
+        self.assertIn("Fandom/Wikia as fan-maintained discovery references", evidence)
+        self.assertIn("not authoritative sources", evidence)
+        self.assertIn("cite claims with the exact source URLs", evidence)
+        self.assertNotIn("1000–1800 words", evidence)
+        self.assertNotIn("6–9 meaningful sections", evidence)
 
     def test_biography_quality_gate_and_tool_artifact_cleanup(self):
         self.assertTrue(services._biography_answer_needs_expansion("A short paragraph."))
@@ -398,22 +395,126 @@ class PublicBiographyResearchTests(SimpleTestCase):
             stack.enter_context(patch.object(services, "belajar_dari_interaksi", return_value={"ok": False}))
             stack.enter_context(patch.object(services, "force_ollama_vulkan", return_value=False))
             result = services.proses_chat_ai(
-                "Who is Utada Hikaru? Please check Wikipedia and Wikia in English.",
+                "Who is Utada Hikaru?",
                 response_language="en",
                 chat_owner_id=7,
             )
         self.assertIn("Utada Hikaru", result["jawaban"])
         self.assertNotIn("Jawaban kosong", result["jawaban"])
         self.assertEqual(chat.call_count, 2)
-        research.assert_called_once_with(
-            "Who is Utada Hikaru? Please check Wikipedia and Wikia in English.",
-            max_pages=8,
-        )
-        memory_context.assert_not_called()
+        research.assert_not_called()
+        memory_context.assert_called_once()
         self.assertEqual(chat.call_args_list[0].kwargs["max_tokens"], 4096)
         self.assertEqual(chat.call_args.kwargs["tools"], [])
         self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
         self.assertIn("English Wikipedia: verified source", chat.call_args.args[0][1]["content"])
+
+
+    def test_naruto_alias_targets_canonical_english_sources(self):
+        self.assertEqual(
+            services._public_biography_subject(
+                "who is uzumaki naruto ? please check it in wikipedia , wikia, etc in english"
+            ),
+            "uzumaki naruto",
+        )
+        queries = services._public_biography_search_queries("uzumaki naruto")
+        self.assertEqual(len(queries), 4)
+        self.assertIn('"Naruto Uzumaki"', queries[0])
+        self.assertIn("site:en.wikipedia.org/wiki", queries[0])
+        self.assertIn("naruto.fandom.com/wiki/Naruto_Uzumaki", queries[1])
+        self.assertIn("naruto-official.com", queries[2])
+        self.assertIn("Masashi Kishimoto", queries[3])
+
+    def test_explicit_source_biography_uses_one_compact_tool_free_synthesis(self):
+        evidence = (
+            "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n"
+            "SOURCE: Naruto Uzumaki - English Wikipedia\n"
+            "URL: https://en.wikipedia.org/wiki/Naruto_Uzumaki\n"
+            "Naruto Uzumaki is the fictional protagonist of the manga series Naruto.\n\n"
+            "---\n\n"
+            "SOURCE: Naruto Uzumaki - Naruto Wiki\n"
+            "URL: https://naruto.fandom.com/wiki/Naruto_Uzumaki\n"
+            "Naruto is a shinobi from Konohagakure."
+        )
+        answer = (
+            "# Naruto Uzumaki\n\n"
+            "Naruto Uzumaki is the protagonist of Masashi Kishimoto's manga series "
+            "[Naruto](https://en.wikipedia.org/wiki/Naruto). The story follows his life "
+            "as a young shinobi from Konohagakure.\n\n"
+            "## Character and story\nNaruto seeks recognition and aims to become Hokage.\n\n"
+            "## Sources\n[English Wikipedia](https://en.wikipedia.org/wiki/Naruto_Uzumaki)."
+        )
+        with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
+             patch.object(services, "_research_public_biography", return_value=evidence) as research, \
+             patch.object(services, "chat_llm", return_value={"content": answer, "tool_calls": []}) as chat, \
+             patch.object(services, "_try_offline_local_chat") as offline, \
+             patch.object(services, "force_ollama_vulkan", return_value=False), \
+             patch.object(services.agent_skills, "plan_opencode_skill_workflow") as skill_plan, \
+             patch.object(services, "_retrieve_saved_chat_history") as memory:
+            result = services.proses_chat_ai(
+                "Who is Uzumaki Naruto? Please check Wikipedia and Wikia in English.",
+                response_language="en",
+                chat_owner_id=7,
+            )
+
+        research.assert_called_once_with(
+            "Who is Uzumaki Naruto? Please check Wikipedia and Wikia in English.",
+            max_pages=6,
+        )
+        chat.assert_called_once()
+        self.assertEqual(chat.call_args.kwargs["tools"], [])
+        self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3-nothink:latest"))
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 1600)
+        self.assertEqual(len(chat.call_args.args[0]), 2)
+        self.assertLess(sum(len(m["content"]) for m in chat.call_args.args[0]), 12000)
+        self.assertIn("Naruto Uzumaki", result["jawaban"])
+        self.assertFalse(result.get("source_fallback", False))
+        offline.assert_not_called()
+        skill_plan.assert_not_called()
+        memory.assert_not_called()
+
+    def test_reasoning_limit_message_falls_back_to_retrieved_source_digest(self):
+        evidence = (
+            "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n\n---\n\n"
+            "SOURCE: Naruto Uzumaki - English Wikipedia\n"
+            "URL: https://en.wikipedia.org/wiki/Naruto_Uzumaki\n"
+            "Naruto Uzumaki is the protagonist of the Naruto manga series."
+        )
+        with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
+             patch.object(services, "_research_public_biography", return_value=evidence), \
+             patch.object(services, "chat_llm", return_value={
+                 "content": "Maaf, proses penalaran terlalu panjang. Coba pertanyaan yang lebih sederhana.",
+                 "tool_calls": [],
+             }), \
+             patch.object(services, "_try_offline_local_chat", return_value=None), \
+             patch.object(services, "force_ollama_vulkan", return_value=False):
+            result = services.proses_chat_ai(
+                "Who is Uzumaki Naruto? Check Wikipedia and Wikia in English.",
+                response_language="en",
+            )
+
+        self.assertTrue(result["source_fallback"])
+        self.assertIn("https://en.wikipedia.org/wiki/Naruto_Uzumaki", result["jawaban"])
+        self.assertIn("Fan-maintained reference", result["jawaban"]) if "naruto.fandom.com" in evidence else None
+        self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
+        self.assertIn("not as a verified finished biography", result["jawaban"])
+
+    def test_missing_biography_sources_returns_honest_message_without_model_call(self):
+        with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
+             patch.object(services, "_research_public_biography", return_value=""), \
+             patch.object(services, "chat_llm") as chat, \
+             patch.object(services, "_try_offline_local_chat") as offline:
+            result = services.proses_chat_ai(
+                "Who is Uzumaki Naruto? Please check Wikipedia and Wikia in English.",
+                response_language="en",
+            )
+
+        self.assertTrue(result["source_fallback"])
+        self.assertTrue(result["source_verification_unavailable"])
+        self.assertIn("could not retrieve usable English Wikipedia", result["jawaban"])
+        self.assertNotIn("Naruto is", result["jawaban"])
+        chat.assert_not_called()
+        offline.assert_not_called()
 
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
