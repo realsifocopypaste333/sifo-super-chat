@@ -118,7 +118,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
                 for selector in ("#article-one", "#article-two"):
                     section = page.locator(selector)
-                    self.assertEqual(section.locator(".article-toc").count(), 1)
+                    self.assertEqual(section.locator(".article-toc").count(), 1, "Rendered article DOM: " + section.inner_html())
                     self.assertEqual(section.locator("table").count(), 1)
                     self.assertTrue(section.locator("th").evaluate_all(
                         "(nodes) => nodes.every(node => node.scope === 'col')"
@@ -218,7 +218,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.set_content(document)
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
                 result = page.locator("#result")
-                self.assertEqual(result.locator(".article-toc").count(), 1)
+                self.assertEqual(result.locator(".article-toc").count(), 1, "Rendered article DOM: " + result.inner_html())
                 self.assertEqual(result.locator("table").count(), 1)
                 self.assertEqual(result.locator("thead th").count(), 2)
                 self.assertEqual(result.locator(".article-toc-list a").count(), 8)
