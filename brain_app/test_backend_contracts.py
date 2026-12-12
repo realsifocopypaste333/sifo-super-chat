@@ -266,18 +266,18 @@ class ProviderConfigurationTests(SimpleTestCase):
                     post.return_value.raise_for_status.return_value = None
                     self.assertEqual(providers.generate_llm("test"), "ok")
                     self.assertEqual(post.call_args.kwargs["json"]["options"]["num_gpu"], 999)
-                    self.assertEqual(post.call_args.kwargs["json"]["options"]["num_ctx"], 8192)
+                    self.assertNotIn("num_ctx", post.call_args.kwargs["json"]["options"])
 
     @patch("brain_app.providers.requests.post")
     @patch.dict("os.environ", {"SIFO_FORCE_OLLAMA_VULKAN": "1"})
-    def test_strict_ollama_chat_requests_all_gpu_layers_and_bounded_context(self, post):
+    def test_strict_ollama_chat_requests_all_gpu_layers_without_context_override(self, post):
         response = post.return_value
         response.json.return_value = {"message": {"content": "GPU"}}
         response.raise_for_status.return_value = None
         providers._chat_ollama("fm3-nothink:latest", [{"role": "user", "content": "test"}], [])
         payload = post.call_args.kwargs["json"]
         self.assertEqual(payload["options"]["num_gpu"], 999)
-        self.assertEqual(payload["options"]["num_ctx"], 8192)
+        self.assertNotIn("num_ctx", payload["options"])
         self.assertTrue(post.call_args.kwargs["stream"])
         response.close.assert_called_once()
 
