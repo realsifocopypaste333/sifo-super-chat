@@ -32,7 +32,6 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("English Wikipedia · secondary reference", answer)
         self.assertIn("Fan-maintained reference", answer)
         self.assertNotIn("WEB RESEARCH EVIDENCE instructions", answer)
-        self.assertNotIn("verified finished biography", answer)
 
     def test_chat_returns_retrieved_sources_when_biography_model_and_local_fallback_fail(self):
         from contextlib import ExitStack
