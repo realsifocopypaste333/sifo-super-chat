@@ -179,10 +179,10 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body code{font:.88em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:.12em .38em;border-radius:5px;background:var(--surface-3);color:var(--accent)}
 #page-chat .article-body pre{overflow:auto;padding:1em;margin:1em 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);white-space:pre}
 #page-chat .article-body pre code{padding:0;background:transparent;color:var(--text)}
-#page-chat .article-table-wrap{width:100%;overflow-x:auto;margin:1em 0;border:1px solid var(--line);border-radius:11px}
-#page-chat .article-body table{width:100%;border-collapse:collapse;font-size:.94em;line-height:1.55}
-#page-chat .article-body th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));text-align:left;font-weight:750}
-#page-chat .article-body th,#page-chat .article-body td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+#page-chat .article-table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;margin:1em 0;border:1px solid var(--line);border-radius:11px}
+#page-chat .article-body table{width:100%;min-width:540px;table-layout:auto;border-collapse:collapse;font-size:.94em;line-height:1.55}
+#page-chat .article-body th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));text-align:left;font-weight:750;white-space:nowrap}
+#page-chat .article-body th,#page-chat .article-body td{padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top;overflow-wrap:anywhere}
 #page-chat .article-body tr:last-child td{border-bottom:0}
 /* Wikipedia-style TOC: anchored in the upper-right corner of each article. */
 #page-chat .article-toc{
@@ -1454,12 +1454,42 @@ function renderMarkdownArticle(container,raw){
  const fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
  const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0;
  const tableLine=x=>x.includes('|')&&/^\s*\|?.+\|.+\|?\s*$/.test(x);
- const cells=x=>x.trim().replace(/^\|/,'').replace(/\|$/,'').split('|').map(v=>v.trim());
+ const cells=x=>{
+  const value=String(x).trim().replace(/^\|/,'').replace(/\|$/,'');
+  const out=[];let cell='';
+  for(let j=0;j<value.length;j++){
+   const ch=value[j];
+   if(ch==='\\'&&value[j+1]==='|'){cell+='|';j++;continue}
+   if(ch==='|'){out.push(cell.trim());cell='';continue}
+   cell+=ch;
+  }
+  out.push(cell.trim());return out;
+ };
+ const tableSeparator=x=>{const values=cells(x);return values.length>=2&&values.every(value=>/^:?-{3,}:?$/.test(value))};
  while(i<lines.length){const t=lines[i].trim();if(!t){i++;continue}
  if(t.startsWith(fence)||t.startsWith('~~~')){const marker=t.slice(0,3);i++;const body=[];while(i<lines.length&&!lines[i].trim().startsWith(marker)){body.push(lines[i++])}if(i<lines.length)i++;const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=body.join('\n');pre.append(c);container.append(pre);continue}
  const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id='sifo-sec-'+headingIndex++;el.id=id;container.append(el);if(h[1].length>1)heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){container.append(document.createElement('hr'));i++;continue}
- if(tableLine(t)&&i+1<lines.length&&/^\s*\|?[\s:|-]+\|[\s:|-]*\|?\s*$/.test(lines[i+1])){const tab=document.createElement('table'),thd=document.createElement('thead'),tb=document.createElement('tbody'),tr=document.createElement('tr');cells(t).forEach(x=>{const th=document.createElement('th');appendInlineMarkdown(th,x);tr.append(th)});thd.append(tr);i+=2;while(i<lines.length&&tableLine(lines[i].trim())){const rr=document.createElement('tr');cells(lines[i]).forEach(x=>{const td=document.createElement('td');appendInlineMarkdown(td,x);rr.append(td)});tb.append(rr);i++}tab.append(thd,tb);const wrap=document.createElement('div');wrap.className='article-table-wrap';wrap.append(tab);container.append(wrap);continue}
+ if(tableLine(t)&&i+1<lines.length&&tableSeparator(lines[i+1])){
+  const headerCells=cells(t),separatorCells=cells(lines[i+1]);
+  if(headerCells.length===separatorCells.length){
+   const tab=document.createElement('table'),thd=document.createElement('thead'),tb=document.createElement('tbody'),tr=document.createElement('tr');
+   headerCells.forEach(x=>{const th=document.createElement('th');appendInlineMarkdown(th,x);tr.append(th)});
+   thd.append(tr);i+=2;
+   while(i<lines.length&&tableLine(lines[i].trim())){
+    const rowCells=cells(lines[i]);
+    const normalizedCells=rowCells.length<headerCells.length
+     ? rowCells.concat(Array(headerCells.length-rowCells.length).fill(''))
+     : rowCells.length>headerCells.length
+      ? rowCells.slice(0,headerCells.length-1).concat(rowCells.slice(headerCells.length-1).join(' | '))
+      : rowCells;
+    const rr=document.createElement('tr');
+    normalizedCells.forEach(x=>{const td=document.createElement('td');appendInlineMarkdown(td,x);rr.append(td)});
+    tb.append(rr);i++;
+   }
+   tab.append(thd,tb);const wrap=document.createElement('div');wrap.className='article-table-wrap';wrap.append(tab);container.append(wrap);continue;
+  }
+ }
  if(/^>\s?/.test(t)){const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));const b=document.createElement('blockquote'),p=document.createElement('p');appendInlineMarkdown(p,q.join(' '));b.append(p);container.append(b);continue}
  if(/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const ordered=/^\s*\d+[.)]/.test(lines[i]),list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const m=lines[i++].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/),li=document.createElement('li');appendInlineMarkdown(li,m[3]);list.append(li)}container.append(list);continue}
  const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\s|^~~~|^>\s?|^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}const p=document.createElement('p');appendInlineMarkdown(p,para.join(' '));container.append(p)
