@@ -1112,6 +1112,17 @@ def _dispatch_opencode_skill_tool(tool_name, explicit_skill_ids):
     return dispatch
 
 
+def _biography_explicitly_requests_sources(query):
+    """Detect when the user explicitly asks for fresh web/source verification."""
+    text = re.sub(r"\\s+", " ", str(query or "")).strip().casefold()
+    return bool(re.search(
+        r"\\b(?:wikipedia|wikia|fandom|\\bwiki\\b|sources?|references?|citations?|"
+        r"official website|check|look up|research|verify|fact.?check|"
+        r"cek|periksa|telusuri|sumber|referensi|bukti)\\b",
+        text,
+    ))
+
+
 def _public_biography_subject(query):
     """Recognize biography questions, tolerating a small typo in 'who'."""
     text = re.sub(r"\s+", " ", str(query or "")).strip()
@@ -1777,8 +1788,13 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         saved_chat_results = _retrieve_saved_chat_history(
             pertanyaan, chat_owner_id, chat_conversation_id
         )
+        force_fresh_biography_sources = (
+            biography_requested
+            and _biography_explicitly_requests_sources(pertanyaan)
+        )
         saved_chat_context = (
-            "" if biography_requested else chat_memory.build_context(saved_chat_results)
+            "" if force_fresh_biography_sources
+            else chat_memory.build_context(saved_chat_results)
         )
     except Exception:
         saved_chat_results = []
@@ -1848,7 +1864,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     try:
         from . import chat_memory
         local_answer_is_sufficient = (
-            False if biography_requested
+            False if force_fresh_biography_sources
             else chat_memory.should_prefer_local(saved_chat_results, pertanyaan)
         )
         biography_evidence = (
