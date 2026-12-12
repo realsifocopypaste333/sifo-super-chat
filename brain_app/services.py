@@ -1302,6 +1302,7 @@ def _resolve_chat_response_language(preference, latest_request):
     message = re.sub(r"\s+", " ", str(latest_request or "")).strip().lower()
     directives = (
         (r"\b(?:answer|respond|reply|write|generate|keep|use)\b.{0,80}\benglish\b", "en"),
+        (r"\bin\s+english\b", "en"),
         (r"\b(?:full|fully|entirely|strictly|exclusively|only)\s+english\b", "en"),
         (r"\b(?:jawab|balas|tulis|gunakan|pakai)\b.{0,80}\b(?:bahasa\s+)?inggris\b", "en"),
         (r"\b(?:answer|respond|reply|write|generate|keep|use)\b.{0,80}\bindonesian\b", "id"),
@@ -1923,7 +1924,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 ),
             }]
             try:
-                repaired = chat_llm(repair_messages, tools=[])
+                repaired = chat_llm(repair_messages, tools=[], max_tokens=4096)
                 if not repaired.get("tool_calls"):
                     # Reject heading-only/truncated repair output instead of
                     # replacing the original answer with a broken fragment.
