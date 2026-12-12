@@ -74,6 +74,33 @@ class OllamaToolCompatibilityTests(SimpleTestCase):
         self.assertNotIn("options", minimal)
         self.assertTrue(all(set(message) == {"role", "content"} for message in minimal["messages"]))
 
+    @patch("brain_app.providers.force_ollama_vulkan", return_value=True)
+    @patch("brain_app.providers._ollama_post_json")
+    def test_default_output_generation_is_unbounded_without_sifo_token_cap(self, post, _force_gpu):
+        post.return_value = {"message": {"content": "Unbounded research output", "tool_calls": []}}
+        result = _chat_ollama(
+            "lfm3-nothink:latest",
+            [{"role": "user", "content": "Write a complete source-grounded article."}],
+            tools=[],
+        )
+        self.assertEqual(result["content"], "Unbounded research output")
+        options = post.call_args.args[1]["options"]
+        self.assertEqual(options["num_predict"], -1)
+        self.assertEqual(options["num_gpu"], 999)
+        self.assertEqual(options["num_ctx"], 8192)
+
+    @patch("brain_app.providers.force_ollama_vulkan", return_value=True)
+    @patch("brain_app.providers._ollama_post_json")
+    def test_explicit_output_cap_is_preserved_when_a_caller_supplies_one(self, post, _force_gpu):
+        post.return_value = {"message": {"content": "Bounded result", "tool_calls": []}}
+        _chat_ollama(
+            "lfm3-nothink:latest",
+            [{"role": "user", "content": "Short answer"}],
+            tools=[],
+            max_tokens=256,
+        )
+        self.assertEqual(post.call_args.args[1]["options"]["num_predict"], 256)
+
     @patch("brain_app.providers._ollama_post_json")
     def test_reports_actual_ollama_error_after_all_compatibility_retries(self, post):
         post.side_effect = [

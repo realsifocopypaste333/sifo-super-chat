@@ -3284,8 +3284,16 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
         # Request every transformer layer on Vulkan and cap context to a
         # realistic size so a huge KV cache does not push weights into RAM.
         payload["options"] = {"num_gpu": 999, "num_ctx": 8192}
-    if max_tokens is not None:
-        payload.setdefault("options", {})["num_predict"] = max(1, int(max_tokens))
+    options = payload.setdefault("options", {})
+    if max_tokens is None:
+        # Explicitly preserve Ollama's unbounded-generation setting. Research
+        # synthesis deliberately omits SIFO max_tokens; only model/context and
+        # available device memory remain natural constraints.
+        options["num_predict"] = -1
+    else:
+        options["num_predict"] = max(1, int(max_tokens))
+    if not options:
+        payload.pop("options", None)
     if tools:
         payload["tools"] = tools
 
