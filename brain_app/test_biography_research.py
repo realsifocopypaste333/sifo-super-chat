@@ -943,8 +943,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
     def test_full_source_fallback_is_saved_without_permanent_7z_archive(self):
         evidence_text = (
-            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\\n"
-            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\\n"
+            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\n"
+            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\n"
             "Complete source text retained for SQLite persistence."
         )
         evidence = services.BiographyResearchEvidence(
