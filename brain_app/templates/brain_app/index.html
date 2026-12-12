@@ -1045,9 +1045,9 @@ const api=async(url,opts={})=>{
  let r;
  try{r=await fetch(url,{...opts,headers:h,credentials:'same-origin'})}
  catch(cause){
-  const error=new Error(document.documentElement.lang==='en'
-   ?'Connection to SIFO was interrupted. The request may still be running. The conversation is kept locally; use Retry after reconnecting to check or resume it.'
-   :'Koneksi ke SIFO terputus. Permintaan mungkin masih berjalan. ID percakapan tetap disimpan; gunakan Retry setelah tersambung kembali untuk memeriksa atau melanjutkan.');
+  const error=new Error(uiLanguage()==='en'
+   ?'Connection to SIFO was interrupted. The request may still be running. This chat keeps its conversation ID; use Retry after reconnecting to check or resume it.'
+   :'Koneksi ke SIFO terputus. Permintaan mungkin masih berjalan. ID percakapan tetap terpasang pada sesi chat ini; gunakan Retry setelah tersambung kembali untuk memeriksa atau melanjutkan.');
   error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
  }
  if(!r.ok){
@@ -1060,7 +1060,7 @@ const api=async(url,opts={})=>{
 const readApiJson=async response=>{
  try{return await response.json()}
  catch(cause){
-  const error=new Error(document.documentElement.lang==='en'
+  const error=new Error(uiLanguage()==='en'
    ?'The connection closed before SIFO returned the complete response. The saved conversation can be checked and resumed with Retry.'
    :'Koneksi terputus sebelum SIFO mengirim respons lengkap. Percakapan yang tersimpan dapat diperiksa dan dilanjutkan dengan Retry.');
   error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
@@ -1662,12 +1662,12 @@ async function retryLastAnswer(){
    if(detail.last_request_id===lastAi.dataset.requestId){
     if(detail.generation_status==='processing'){
      await openChatConversation(conversationId);
-     status('The original request is still running on SIFO. Its conversation remains saved; retry after it finishes.');
+     status(uiLanguage()==='en'?'The original request is still running on SIFO. Its conversation remains saved; retry after it finishes.':'Permintaan awal masih berjalan di SIFO. Percakapan tetap tersimpan; coba Retry setelah proses selesai.');
      return;
     }
     if(detail.generation_status==='complete'){
      await openChatConversation(conversationId);
-     status('The earlier response was recovered from saved chat history.');
+     status(uiLanguage()==='en'?'The earlier response was recovered from saved chat history.':'Jawaban sebelumnya berhasil dipulihkan dari riwayat chat.');
      return;
     }
    }
