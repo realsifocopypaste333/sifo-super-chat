@@ -46,26 +46,71 @@ def running_models():
     return response.json().get("models", [])
 
 
+def _model_names_match(actual, expected):
+    """Match Ollama's canonical model tag without confusing different revisions."""
+    actual = str(actual or "").strip().casefold()
+    expected = str(expected or "").strip().casefold()
+    if not actual or not expected:
+        return False
+    if actual == expected:
+        return True
+    # Ollama may omit the implicit :latest tag in an API response.
+    return actual.removesuffix(":latest") == expected.removesuffix(":latest")
+
+
+def gpu_acceleration_active(status):
+    """True only when Ollama reports this model has allocated non-zero GPU VRAM.
+
+    A partial GPU/CPU layer split is valid acceleration; requiring every model
+    byte to reside in VRAM incorrectly blocks systems with smaller GPUs.
+    """
+    if not isinstance(status, dict):
+        return False
+    selected = status.get("selected")
+    if not isinstance(selected, dict):
+        selected = status
+    if selected.get("gpu_active") is not None:
+        return bool(selected.get("gpu_active"))
+    if selected.get("full_gpu"):
+        return True
+    try:
+        return float(selected.get("gpu_percent") or 0) > 0
+    except (TypeError, ValueError):
+        return False
+
+
 def vulkan_status(model=None):
-    """Report actual Ollama model residency using /api/ps VRAM accounting."""
+    """Report real Ollama model residency, including partial GPU offload."""
     try:
         running = running_models()
     except requests.RequestException as exc:
-        return {"online": False, "full_gpu": False, "error": str(exc), "models": []}
+        return {
+            "online": False, "loaded": False, "gpu_active": False,
+            "full_gpu": False, "partial_gpu": False,
+            "error": str(exc), "models": [],
+        }
     items = []
     for entry in running:
         name = entry.get("name") or entry.get("model") or ""
         size = int(entry.get("size") or 0)
         size_vram = int(entry.get("size_vram") or 0)
         percent = round((size_vram / size) * 100) if size > 0 else 0
+        gpu_percent = min(100, max(0, percent))
+        full_gpu = size > 0 and size_vram >= size
+        gpu_active = size_vram > 0
         items.append({
             "name": name,
             "size": size,
             "size_vram": size_vram,
-            "gpu_percent": min(100, percent),
-            "full_gpu": size > 0 and size_vram >= size,
+            "gpu_percent": gpu_percent,
+            "gpu_active": gpu_active,
+            "full_gpu": full_gpu,
+            "partial_gpu": gpu_active and not full_gpu,
         })
-    selected = next((item for item in items if model and item["name"] == model), None)
+    selected = next(
+        (item for item in items if model and _model_names_match(item["name"], model)),
+        None,
+    )
     if selected is None and not model and items:
         selected = items[0]
     return {
@@ -73,7 +118,10 @@ def vulkan_status(model=None):
         "backend": "vulkan-required",
         "model": model,
         "loaded": selected is not None,
+        "gpu_active": bool(selected and selected["gpu_active"]),
         "full_gpu": bool(selected and selected["full_gpu"]),
+        "partial_gpu": bool(selected and selected["partial_gpu"]),
+        "gpu_percent": selected["gpu_percent"] if selected else 0,
         "selected": selected,
         "models": items,
     }

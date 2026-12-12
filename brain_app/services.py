@@ -1808,9 +1808,8 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model, max_c
                     continue
                 if force_ollama_vulkan():
                     gpu = ollama_manager.vulkan_status(selected)
-                    if not gpu.get("full_gpu"):
-                        # Keep strict Vulkan enforcement: never return an answer
-                        # from a fallback model that did not land fully in VRAM.
+                    if not ollama_manager.gpu_acceleration_active(gpu):
+                        # CPU-only fallback is still forbidden; partial GPU offload is valid.
                         continue
                 return {
                     "answer": answer,
@@ -2105,7 +2104,7 @@ def _run_explicit_biography_research(
     if force_ollama_vulkan() and provider_uses_local_ollama(provider) and not label.startswith("ollama-offline:"):
         gpu_status = ollama_manager.vulkan_status(ollama_model_target(provider, model))
     if force_ollama_vulkan() and provider_uses_local_ollama(provider):
-        if not isinstance(gpu_status, dict) or not gpu_status.get("full_gpu"):
+        if not ollama_manager.gpu_acceleration_active(gpu_status):
             selected = (gpu_status or {}).get("selected") or {}
             percent = selected.get("gpu_percent", 0)
             source_digest = _public_biography_source_fallback(
@@ -2116,7 +2115,7 @@ def _run_explicit_biography_research(
                     "jawaban": source_digest,
                     "otak": f"web-research-fallback:{label}",
                     "jejak": trace + [
-                        f"Vulkan residency was not verified at 100% ({percent}%); no model-generated answer was returned."
+                        f"Vulkan GPU allocation was not detected ({percent}% VRAM); no model-generated answer was returned."
                     ],
                     "skills_used": [],
                     "belajar": {"ok": False, "alasan": "Persyaratan Vulkan tidak terpenuhi; hanya sumber mentah yang ditampilkan."},
@@ -2601,13 +2600,13 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             # This must happen before self-learning can load an embedding model.
             gpu_target = ollama_model_target(provider, model)
             gpu_status = ollama_manager.vulkan_status(gpu_target)
-            if not gpu_status.get("full_gpu"):
+            if not ollama_manager.gpu_acceleration_active(gpu_status):
                 selected = gpu_status.get("selected") or {}
                 percent = selected.get("gpu_percent", 0)
                 raise RuntimeError(
-                    "Ollama Vulkan wajib 100% GPU, tetapi model chat hanya terverifikasi "
-                    f"{percent}% di VRAM. Chat diblokir; turunkan ukuran/kuantisasi model "
-                    "atau sediakan VRAM yang cukup."
+                    "Ollama Vulkan wajib memakai GPU, tetapi Ollama tidak melaporkan alokasi VRAM "
+                    f"untuk model chat ({percent}%). Chat diblokir agar tidak diam-diam berjalan di CPU. "
+                    "Periksa OLLAMA_VULKAN=1, runner Vulkan, dan log layanan Ollama."
                 )
         hasil_belajar = (
             {"ok": False, "alasan": "Self-learning online dilewati agar mode offline tidak mengakses internet."}

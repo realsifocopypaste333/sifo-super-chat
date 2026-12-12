@@ -50,6 +50,36 @@ class OllamaModelManagerTests(unittest.TestCase):
         self.assertFalse(status["full_gpu"])
         self.assertEqual(status["selected"]["gpu_percent"], 0)
 
+    @patch.object(manager, "running_models")
+    def test_vulkan_status_accepts_partial_gpu_offload_as_acceleration(self, running):
+        running.return_value = [{
+            "name": "lfm3-nothink:latest", "size": 1700, "size_vram": 900,
+        }]
+        status = manager.vulkan_status("lfm3-nothink:latest")
+        self.assertTrue(status["loaded"])
+        self.assertTrue(status["gpu_active"])
+        self.assertTrue(status["partial_gpu"])
+        self.assertFalse(status["full_gpu"])
+        self.assertEqual(status["selected"]["gpu_percent"], 53)
+        self.assertTrue(manager.gpu_acceleration_active(status))
+
+    @patch.object(manager, "running_models")
+    def test_vulkan_status_matches_implicit_latest_model_tag(self, running):
+        running.return_value = [{
+            "name": "lfm3-nothink", "size": 1700, "size_vram": 400,
+        }]
+        status = manager.vulkan_status("lfm3-nothink:latest")
+        self.assertTrue(status["loaded"])
+        self.assertTrue(status["gpu_active"])
+        self.assertTrue(manager.gpu_acceleration_active(status))
+
+    def test_gpu_acceleration_gate_rejects_cpu_only_and_missing_status(self):
+        self.assertFalse(manager.gpu_acceleration_active(None))
+        self.assertFalse(manager.gpu_acceleration_active({"online": False}))
+        self.assertFalse(manager.gpu_acceleration_active({
+            "selected": {"size": 1700, "size_vram": 0, "gpu_percent": 0}
+        }))
+
     @patch.object(manager.requests, "request")
     def test_delete_uses_ollama_api_not_shell(self, request):
         response = Mock()

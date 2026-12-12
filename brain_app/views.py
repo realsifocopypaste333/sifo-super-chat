@@ -474,7 +474,7 @@ def api_chat_conversation_restore(request, conversation_id):
     })
 
 
-def _require_full_vulkan_gpu(result):
+def _require_vulkan_gpu_acceleration(result):
     # Reusing a saved answer performs no inference and must remain available
     # even when the local GPU/Ollama service is unavailable.
     if result.get("offline_cached") or result.get("source_fallback"):
@@ -489,15 +489,19 @@ def _require_full_vulkan_gpu(result):
     # The service checks the active chat model immediately after inference,
     # before self-learning can load a different Ollama model.
     gpu = result.get("gpu")
-    if not isinstance(gpu, dict) or not gpu.get("full_gpu"):
+    if not ollama_manager.gpu_acceleration_active(gpu):
         percent = gpu.get("gpu_percent", 0) if isinstance(gpu, dict) else 0
         return _bad(
-            "Mode Vulkan wajib aktif, tetapi model chat tidak terbukti 100% di VRAM "
-            f"(GPU {percent}%). Chat diblokir agar tidak diam-diam berjalan di CPU. "
-            "Gunakan model/kuantisasi lebih kecil atau sediakan VRAM yang cukup.",
+            "Ollama Vulkan wajib memakai GPU, tetapi alokasi VRAM untuk model chat "
+            f"tidak terdeteksi (GPU {percent}%). Chat diblokir agar tidak diam-diam berjalan di CPU. "
+            "Periksa OLLAMA_VULKAN=1, runner Vulkan, dan log layanan Ollama.",
             status=503,
         )
     return None
+
+
+# Backward-compatible name for integrations importing the old guard.
+_require_full_vulkan_gpu = _require_vulkan_gpu_acceleration
 
 
 @require_POST
@@ -530,7 +534,7 @@ def api_chat(request):
         )
     except Exception as exc:
         return _bad(f"Chat gagal diproses: {exc}", status=502)
-    gpu_error = _require_full_vulkan_gpu(hasil)
+    gpu_error = _require_vulkan_gpu_acceleration(hasil)
     if gpu_error is not None:
         return gpu_error
     hasil.pop("_compression_state", None)
@@ -1675,7 +1679,7 @@ def api_chat_upload(request):
                 "retryable": True,
             }, status=502)
 
-        gpu_error = _require_full_vulkan_gpu(hasil)
+        gpu_error = _require_vulkan_gpu_acceleration(hasil)
         if gpu_error is not None:
             try:
                 _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text, request_id, "retryable")

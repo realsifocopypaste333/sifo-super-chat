@@ -80,75 +80,84 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(rendered, encoding="utf-8")
-            page.goto((root / "web" / "index.html").as_uri())
 
-                page.locator('button[type="submit"]').click()
-                self.assertIn("required", page.locator('[role="alert"]').inner_text().lower())
+            with self._browser_context() as runtime:
+                browser = None
+                if BROWSER_ENGINE == "invisible":
+                    page = runtime.new_page()
+                else:
+                    browser = runtime.chromium.launch(headless=True)
+                    page = browser.new_page()
+                try:
+                    page.goto((root / "web" / "index.html").as_uri())
+                    page.locator('button[type="submit"]').click()
+                    self.assertIn("required", page.locator('[role="alert"]').inner_text().lower())
 
-                page.locator('input[name="name"]').fill("Coffee")
-                page.locator('input[name="price"]').fill("-1")
-                page.locator('button[type="submit"]').click()
-                self.assertIn("min", page.locator('[role="alert"]').inner_text().lower())
+                    page.locator('input[name="name"]').fill("Coffee")
+                    page.locator('input[name="price"]').fill("-1")
+                    page.locator('button[type="submit"]').click()
+                    self.assertIn("min", page.locator('[role="alert"]').inner_text().lower())
 
-                page.locator('input[name="price"]').fill("3.5")
-                page.locator('input[name="active"]').uncheck()
-                page.locator('button[type="submit"]').click()
-                self.assertIn("Coffee", page.locator("tbody").inner_text())
-                self.assertIn("No", page.locator("tbody").inner_text())
+                    page.locator('input[name="price"]').fill("3.5")
+                    page.locator('input[name="active"]').uncheck()
+                    page.locator('button[type="submit"]').click()
+                    self.assertIn("Coffee", page.locator("tbody").inner_text())
+                    self.assertIn("No", page.locator("tbody").inner_text())
 
-                page.locator('input[name="name"]').fill("Coffee")
-                page.locator('input[name="price"]').fill("4")
-                page.locator('button[type="submit"]').click()
-                self.assertIn("unique", page.locator('[role="alert"]').inner_text().lower())
+                    page.locator('input[name="name"]').fill("Coffee")
+                    page.locator('input[name="price"]').fill("4")
+                    page.locator('button[type="submit"]').click()
+                    self.assertIn("unique", page.locator('[role="alert"]').inner_text().lower())
 
-                page.get_by_role("button", name="Edit").click()
-                page.locator('input[name="price"]').fill("4.25")
-                page.locator('button[type="submit"]').click()
-                self.assertIn("4.25", page.locator("tbody").inner_text())
+                    page.get_by_role("button", name="Edit").click()
+                    page.locator('input[name="price"]').fill("4.25")
+                    page.locator('button[type="submit"]').click()
+                    self.assertIn("4.25", page.locator("tbody").inner_text())
 
-                page.locator('input[aria-label="Search records"]').fill("missing")
-                self.assertIn("No matching records", page.locator(".empty").inner_text())
-                page.locator('input[aria-label="Search records"]').fill("")
+                    page.locator('input[aria-label="Search records"]').fill("missing")
+                    self.assertIn("No matching records", page.locator(".empty").inner_text())
+                    page.locator('input[aria-label="Search records"]').fill("")
 
-                with page.expect_download() as download_info:
+                    with page.expect_download() as download_info:
                     page.get_by_role("button", name="Export JSON").click()
-                exported = download_info.value
-                exported_path = exported.path()
-                self.assertTrue(exported_path)
-                exported_data = json.loads(Path(exported_path).read_text(encoding="utf-8"))
-                self.assertEqual(exported_data["data"]["Product"][0]["price"], 4.25)
+                    exported = download_info.value
+                    exported_path = exported.path()
+                    self.assertTrue(exported_path)
+                    exported_data = json.loads(Path(exported_path).read_text(encoding="utf-8"))
+                    self.assertEqual(exported_data["data"]["Product"][0]["price"], 4.25)
 
-                imported = {
+                    imported = {
                     "schema_version": 1,
                     "project": spec["project"],
                     "data": {"Product": [{"id": "import-1", "name": "Tea", "price": 2.0, "active": False}]},
-                }
-                page.locator("#import-file").set_input_files({
+                    }
+                    page.locator("#import-file").set_input_files({
                     "name": "restore.json",
                     "mimeType": "application/json",
                     "buffer": json.dumps(imported).encode("utf-8"),
-                })
-                page.wait_for_function("() => document.querySelector('tbody')?.innerText.includes('Tea')")
-                self.assertIn("Tea", page.locator("tbody").inner_text())
-                invalid_import = {
+                    })
+                    page.wait_for_function("() => document.querySelector('tbody')?.innerText.includes('Tea')")
+                    self.assertIn("Tea", page.locator("tbody").inner_text())
+                    invalid_import = {
                     "schema_version": 1, "project": spec["project"],
                     "data": {"Product": [{"id": "bad-1", "name": "Tea", "price": -3, "active": False}]},
-                }
-                with page.expect_event("dialog") as dialog_info:
+                    }
+                    with page.expect_event("dialog") as dialog_info:
                     page.locator("#import-file").set_input_files({
-                        "name": "invalid.json", "mimeType": "application/json",
-                        "buffer": json.dumps(invalid_import).encode("utf-8"),
+                    "name": "invalid.json", "mimeType": "application/json",
+                    "buffer": json.dumps(invalid_import).encode("utf-8"),
                     })
-                dialog_info.value.accept()
-                self.assertIn("Tea", page.locator("tbody").inner_text())
-                page.reload()
-                self.assertIn("Tea", page.locator("tbody").inner_text())
+                    dialog_info.value.accept()
+                    self.assertIn("Tea", page.locator("tbody").inner_text())
+                    page.reload()
+                    self.assertIn("Tea", page.locator("tbody").inner_text())
 
-                page.once("dialog", lambda dialog: dialog.accept())
-                page.get_by_role("button", name="Delete").click()
-                self.assertIn("No records yet", page.locator(".empty").inner_text())
-            if BROWSER_ENGINE != "invisible":
-                browser.close()
+                    page.once("dialog", lambda dialog: dialog.accept())
+                    page.get_by_role("button", name="Delete").click()
+                    self.assertIn("No records yet", page.locator(".empty").inner_text())
+                finally:
+                    if browser is not None:
+                        browser.close()
 
 
 if __name__ == "__main__":
