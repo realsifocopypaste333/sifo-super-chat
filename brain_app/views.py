@@ -534,7 +534,7 @@ def api_chat(request):
         )
     except Exception as exc:
         return _bad(f"Chat gagal diproses: {exc}", status=502)
-    gpu_error = _require_vulkan_gpu_acceleration(hasil)
+    gpu_error = _require_full_vulkan_gpu(hasil)
     if gpu_error is not None:
         return gpu_error
     hasil.pop("_compression_state", None)
@@ -1679,7 +1679,7 @@ def api_chat_upload(request):
                 "retryable": True,
             }, status=502)
 
-        gpu_error = _require_vulkan_gpu_acceleration(hasil)
+        gpu_error = _require_full_vulkan_gpu(hasil)
         if gpu_error is not None:
             try:
                 _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text, request_id, "retryable")

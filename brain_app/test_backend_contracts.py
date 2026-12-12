@@ -200,7 +200,7 @@ class ProviderConfigurationTests(SimpleTestCase):
         self.assertEqual(chat.call_args.kwargs["otak"], ("ollama", "lfm3:latest"))
         self.assertEqual(events, ["generate", "gpu_check"])
 
-    def test_litellm_offline_recovery_rejects_cpu_or_partial_gpu_result(self):
+    def test_litellm_offline_recovery_rejects_cpu_only_result(self):
         response = Mock()
         response.raise_for_status.return_value = None
         response.json.return_value = {"models": [{"name": "lfm3:latest"}]}
@@ -210,7 +210,8 @@ class ProviderConfigurationTests(SimpleTestCase):
                  "content": "must not be returned", "tool_calls": [],
              }) as chat, \
              patch.object(services.ollama_manager, "vulkan_status", return_value={
-                 "full_gpu": False, "selected": {"name": "lfm3:latest", "gpu_percent": 70},
+                 "gpu_active": False, "full_gpu": False,
+                 "selected": {"name": "lfm3:latest", "gpu_percent": 0},
              }) as gpu:
             result = services._try_offline_local_chat(
                 [{"role": "user", "content": "hello"}],
@@ -218,6 +219,30 @@ class ProviderConfigurationTests(SimpleTestCase):
                 "lfm3-nothink",
             )
         self.assertIsNone(result)
+        chat.assert_called_once()
+        gpu.assert_called_once_with("lfm3:latest")
+
+    def test_litellm_offline_recovery_accepts_partial_gpu_offload(self):
+        response = Mock()
+        response.raise_for_status.return_value = None
+        response.json.return_value = {"models": [{"name": "lfm3:latest"}]}
+        with patch("brain_app.services.requests.get", return_value=response), \
+             patch.object(services, "force_ollama_vulkan", return_value=True), \
+             patch.object(services, "chat_llm", return_value={
+                 "content": "GPU accelerated answer", "tool_calls": [],
+             }) as chat, \
+             patch.object(services.ollama_manager, "vulkan_status", return_value={
+                 "gpu_active": True, "full_gpu": False, "partial_gpu": True,
+                 "selected": {"name": "lfm3:latest", "gpu_percent": 70, "gpu_active": True},
+             }) as gpu:
+            result = services._try_offline_local_chat(
+                [{"role": "user", "content": "hello"}],
+                "litellm",
+                "lfm3-nothink",
+            )
+        self.assertIsNotNone(result)
+        self.assertEqual(result["answer"], "GPU accelerated answer")
+        self.assertEqual(result["model"], "lfm3:latest")
         chat.assert_called_once()
         gpu.assert_called_once_with("lfm3:latest")
 
