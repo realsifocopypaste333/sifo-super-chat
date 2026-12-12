@@ -53,6 +53,7 @@ jobs:
             brain_app/test_git_orchestration.py \
             brain_app/test_chat_memory.py \
             brain_app/test_chat_history.py \
+            brain_app/test_biography_research.py \
             brain_app/test_backend_contracts.py \
             brain_app/test_ollama_tool_fallback.py \
             brain_app/test_ollama_manager.py \
@@ -67,6 +68,7 @@ jobs:
             brain_app.test_git_orchestration \
             brain_app.test_chat_memory \
             brain_app.test_chat_history \
+            brain_app.test_biography_research \
             brain_app.test_backend_contracts \
             brain_app.test_ollama_tool_fallback \
             brain_app.test_ollama_manager \
