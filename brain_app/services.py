@@ -1689,13 +1689,13 @@ def _public_biography_source_fallback(evidence, query, provider_label):
     """
     evidence = str(evidence or "")
     subject = _public_biography_subject(query) or "the requested subject"
-    source_blocks = re.split(r"\\n\\s*---\\s*\\n", evidence)
+    source_blocks = re.split(r"\n\s*---\s*\n", evidence)
     entries = []
     seen_urls = set()
 
     for block in source_blocks:
-        title_match = re.search(r"(?m)^SOURCE:\\s*(.+)$", block)
-        url_match = re.search(r"(?m)^URL:\\s*(https?://\\S+)", block)
+        title_match = re.search(r"(?m)^SOURCE:\s*(.+)$", block)
+        url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", block)
         if not url_match:
             continue
         url = url_match.group(1).rstrip(".,)")
@@ -1707,7 +1707,7 @@ def _public_biography_source_fallback(evidence, query, provider_label):
         seen_urls.add(url)
 
         title = (title_match.group(1).strip() if title_match else parsed.hostname)
-        title = re.sub(r"[\\[\\]\\r\\n|]", " ", title).strip()[:180]
+        title = re.sub(r"[\[\]\r\n|]", " ", title).strip()[:180]
         host = parsed.hostname.lower()
         if host == "en.wikipedia.org":
             source_type = "English Wikipedia · secondary reference"
@@ -1719,9 +1719,9 @@ def _public_biography_source_fallback(evidence, query, provider_label):
             source_type = "External reference"
 
         excerpt = block[url_match.end():].strip()
-        excerpt = re.sub(r"\\s+", " ", excerpt)
+        excerpt = re.sub(r"\s+", " ", excerpt)
         excerpt = re.sub(r"<[^>]{1,200}>", " ", excerpt)
-        excerpt = excerpt.replace("|", r"\\|")
+        excerpt = excerpt.replace("|", r"\|")
         excerpt = excerpt[:420].rstrip()
         if len(excerpt) >= 420:
             excerpt += "…"
@@ -1761,7 +1761,7 @@ def _public_biography_source_fallback(evidence, query, provider_label):
             "profile and reputable independent publications."
         ),
     ])
-    return "\\n".join(lines)
+    return "\n".join(lines)
 
 
 def _cached_chat_answer(results, query):
