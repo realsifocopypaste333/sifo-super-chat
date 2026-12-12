@@ -112,7 +112,10 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             browser = runtime.chromium.launch(headless=True)
             try:
                 page = browser.new_page(viewport={"width": 390, "height": 844})
+                browser_errors = []
+                page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.set_content(document)
+                self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
                 for selector in ("#article-one", "#article-two"):
                     section = page.locator(selector)
                     self.assertEqual(section.locator(".article-toc").count(), 1)
@@ -210,7 +213,10 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             browser = runtime.chromium.launch(headless=True)
             try:
                 page = browser.new_page(viewport={"width": 390, "height": 844})
+                browser_errors = []
+                page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.set_content(document)
+                self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
                 result = page.locator("#result")
                 self.assertEqual(result.locator(".article-toc").count(), 1)
                 self.assertEqual(result.locator("table").count(), 1)
