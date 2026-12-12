@@ -87,6 +87,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             "## Adaptations and continuity\nAdaptation differences are separated.\n\n"
             "## References\n"
             "[English Wikipedia](https://en.wikipedia.org/wiki/Naruto_Uzumaki)\n"
+            "![Source portrait](https://upload.wikimedia.org/example.jpg)\n"
             "[Blocked link](javascript:alert)"
         )
         document = (
@@ -130,6 +131,11 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                     self.assertEqual(len(ids), len(set(ids)))
                     self.assertEqual(ids, links)
                     self.assertEqual(section.locator("a[href^='javascript:']").count(), 0)
+                    image = section.locator("img.article-image")
+                    self.assertEqual(image.count(), 1)
+                    self.assertEqual(image.get_attribute("alt"), "Source portrait")
+                    self.assertEqual(image.get_attribute("src"), "https://upload.wikimedia.org/example.jpg")
+                    self.assertEqual(image.get_attribute("loading"), "lazy")
                     toggle = section.locator(".article-toc-toggle")
                     self.assertEqual(toggle.get_attribute("aria-controls"),
                                      section.locator(".article-toc-list").get_attribute("id"))
