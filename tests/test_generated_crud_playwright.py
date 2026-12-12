@@ -113,7 +113,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
-                page.add_script_tag(content="function uiLanguage(){return 'en';}\n" + renderer + "\nwindow.__testRenderMarkdownArticle = renderMarkdownArticle;")
+                page.add_script_tag(content="(function(){function uiLanguage(){return 'en';}\n" + renderer + "\nwindow.__testRenderMarkdownArticle = renderMarkdownArticle;})();")
                 page.evaluate(
                     "(article) => {"
                     "window.__testRenderMarkdownArticle(document.getElementById('article-one'), article);"
@@ -220,7 +220,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.on("console", lambda message: console_errors.append(message.text) if message.type == "error" else None)
                 page.set_content(document)
-                page.add_script_tag(content="function uiLanguage(){return 'en';}\n" + renderer + "\nwindow.__testRenderMarkdownArticle = renderMarkdownArticle;")
+                page.add_script_tag(content="(function(){function uiLanguage(){return 'en';}\n" + renderer + "\nwindow.__testRenderMarkdownArticle = renderMarkdownArticle;})();")
                 page.evaluate(
                     "(article) => window.__testRenderMarkdownArticle(document.getElementById('result'), article)",
                     article,
