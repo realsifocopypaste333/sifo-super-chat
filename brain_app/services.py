@@ -1749,6 +1749,7 @@ def _retry_empty_chat_completion(retry_messages, has_biography_evidence=False):
 
 def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None):
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
+    biography_requested = bool(_public_biography_subject(pertanyaan))
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
@@ -1766,7 +1767,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         saved_chat_results = _retrieve_saved_chat_history(
             pertanyaan, chat_owner_id, chat_conversation_id
         )
-        saved_chat_context = chat_memory.build_context(saved_chat_results)
+        saved_chat_context = (
+            "" if biography_requested else chat_memory.build_context(saved_chat_results)
+        )
     except Exception:
         saved_chat_results = []
         saved_chat_context = ""
@@ -1831,7 +1834,6 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     # Biography questions always perform fresh source retrieval. An older private
     # chat answer must not suppress the user's explicit request for researched,
     # cross-checked public information or reintroduce a malformed cached article.
-    biography_requested = bool(_public_biography_subject(pertanyaan))
     local_answer_is_sufficient = False
     try:
         from . import chat_memory
@@ -1931,7 +1933,12 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     "📴 Provider utama gagal; jawaban dibuat oleh Ollama lokal tanpa internet."
                 )
             else:
-                cached_answer = _cached_chat_answer(saved_chat_results, pertanyaan)
+                # A biography request explicitly asks for fresh public research;
+                # do not silently replace a failed lookup with an old cached article.
+                cached_answer = (
+                    None if biography_requested
+                    else _cached_chat_answer(saved_chat_results, pertanyaan)
+                )
                 if cached_answer:
                     return {
                         "jawaban": cached_answer,
