@@ -136,16 +136,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
             messages, has_biography_evidence=True
         )
         with patch.object(services, "chat_llm", return_value={
-            "content": "# Utada Hikaru\\n\\nA sourced biography.",
+            "content": "# Utada Hikaru\n\nA sourced biography.",
             "tool_calls": [],
         }) as chat:
             response = services._retry_empty_chat_completion(
                 retry_messages, has_biography_evidence=True
             )
-        self.assertIn("English Wikipedia source", chat.call_args.args[0][0]["content"])
+        self.assertIn("English Wikipedia source", chat.call_args.args[0][1]["content"])
         self.assertEqual(chat.call_args.kwargs["tools"], [])
         self.assertEqual(chat.call_args.kwargs["max_tokens"], 4096)
-        self.assertEqual(response["content"], "# Utada Hikaru\\n\\nA sourced biography.")
+        self.assertEqual(response["content"], "# Utada Hikaru\n\nA sourced biography.")
         self.assertEqual(retry_messages[-2]["content"], "Who is Utada Hikaru?")
 
     def test_empty_response_retry_rejects_another_blank_completion(self):
@@ -165,14 +165,14 @@ class PublicBiographyResearchTests(SimpleTestCase):
         from contextlib import ExitStack
 
         long_article = (
-            "# Utada Hikaru\\n\\nA researched, source-supported overview.\\n\\n"
-            "## Background\\nDetails.\\n\\n"
-            "## Early life\\nDetails.\\n\\n"
-            "## Career\\nDetails.\\n\\n"
-            "## Discography\\nDetails.\\n\\n"
-            "## Musical style\\nDetails.\\n\\n"
-            "## Influence\\nDetails.\\n\\n"
-            "## Legacy\\n" + ("Verified facts. " * 360)
+            "# Utada Hikaru\n\nA researched, source-supported overview.\n\n"
+            "## Background\nDetails.\n\n"
+            "## Early life\nDetails.\n\n"
+            "## Career\nDetails.\n\n"
+            "## Discography\nDetails.\n\n"
+            "## Musical style\nDetails.\n\n"
+            "## Influence\nDetails.\n\n"
+            "## Legacy\n" + ("Verified facts. " * 360)
         )
         with ExitStack() as stack:
             stack.enter_context(patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")))
@@ -185,7 +185,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             stack.enter_context(patch("brain_app.chat_memory.should_prefer_local", return_value=False))
             stack.enter_context(patch.object(
                 services, "_research_public_biography",
-                return_value="WEB RESEARCH EVIDENCE\\nEnglish Wikipedia: verified source.",
+                return_value="WEB RESEARCH EVIDENCE\nEnglish Wikipedia: verified source.",
             ))
             chat = stack.enter_context(patch.object(services, "chat_llm", side_effect=[
                 services.EmptyAssistantResponseError("empty first response"),
