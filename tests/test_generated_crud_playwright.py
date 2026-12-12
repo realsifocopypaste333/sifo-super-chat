@@ -106,6 +106,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             + "\nconst article=" + json.dumps(article) + ";"
             + "renderMarkdownArticle(document.getElementById('article-one'),article);"
             + "renderMarkdownArticle(document.getElementById('article-two'),article);"
+            + "window.__articleRenderDebug={articleLength:article.length,renderCount:articleRenderSequence,html:document.getElementById('article-one').innerHTML};"
             + "</script></body></html>"
         )
         with self._browser_context() as runtime:
@@ -116,6 +117,10 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.set_content(document)
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
+                debug = page.evaluate("window.__articleRenderDebug || null")
+                self.assertIsNotNone(debug, "Article test script did not expose render diagnostics.")
+                self.assertGreater(debug["articleLength"], 100, "Article source was empty: " + repr(debug))
+                self.assertGreater(debug["renderCount"], 0, "Renderer was not invoked: " + repr(debug))
                 for selector in ("#article-one", "#article-two"):
                     section = page.locator(selector)
                     self.assertEqual(section.locator(".article-toc").count(), 1, "Rendered article DOM: " + section.inner_html())
@@ -207,6 +212,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
             + renderer
             + "\nconst article=" + json.dumps(article) + ";"
             + "renderMarkdownArticle(document.getElementById('result'),article);"
+            + "window.__articleRenderDebug={articleLength:article.length,renderCount:articleRenderSequence,html:document.getElementById('result').innerHTML};"
             + "</script></body></html>"
         )
         with self._browser_context() as runtime:
@@ -217,6 +223,10 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.on("pageerror", lambda error: browser_errors.append(str(error)))
                 page.set_content(document)
                 self.assertEqual(browser_errors, [], "Article renderer JavaScript errors: " + "; ".join(browser_errors))
+                debug = page.evaluate("window.__articleRenderDebug || null")
+                self.assertIsNotNone(debug, "Article test script did not expose render diagnostics.")
+                self.assertGreater(debug["articleLength"], 100, "Article source was empty: " + repr(debug))
+                self.assertGreater(debug["renderCount"], 0, "Renderer was not invoked: " + repr(debug))
                 result = page.locator("#result")
                 self.assertEqual(result.locator(".article-toc").count(), 1, "Rendered article DOM: " + result.inner_html())
                 self.assertEqual(result.locator("table").count(), 1)
