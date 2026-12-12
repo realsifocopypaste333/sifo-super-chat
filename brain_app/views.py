@@ -1603,9 +1603,13 @@ def api_chat_upload(request):
         db = get_db()
         try:
             if create_session:
+                initial_title = (
+                    str(stored_user_message or "Percakapan dengan lampiran")
+                    .replace("\n", " ").strip()[:72] or "Percakapan baru"
+                )
                 db.execute(
                     "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
-                    (conversation_id, owner_id, "Percakapan baru"),
+                    (conversation_id, owner_id, initial_title),
                 )
             if is_retry:
                 updated = db.execute(
