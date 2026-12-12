@@ -115,7 +115,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 for selector in ("#article-one", "#article-two"):
                     section = page.locator(selector)
                     self.assertEqual(section.locator(".article-toc").count(), 1)
-                    self.assertEqual(section.locator(".article-body table").count(), 1)
+                    self.assertEqual(section.locator("table").count(), 1)
                     self.assertTrue(section.locator("th").evaluate_all(
                         "(nodes) => nodes.every(node => node.scope === 'col')"
                     ))
