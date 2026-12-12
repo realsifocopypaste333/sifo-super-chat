@@ -55,15 +55,6 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
         return sync_playwright()
 
     def test_selected_browser_engine_supports_the_same_crud_contract(self):
-        with self._browser_context() as runtime:
-            if BROWSER_ENGINE == "invisible":
-                browser = runtime
-                page = browser.new_page()
-            else:
-                browser_type = runtime.chromium
-                browser = browser_type.launch(headless=True)
-                page = browser.new_page()
-
         spec = {
             "schema_version": 1,
             "project": {"name": "crud_e2e", "language": "python"},
@@ -89,8 +80,7 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 target = root / relative
                 target.parent.mkdir(parents=True, exist_ok=True)
                 target.write_text(rendered, encoding="utf-8")
-            with sync_playwright() as playwright:
-                page.goto((root / "web" / "index.html").as_uri())
+            page.goto((root / "web" / "index.html").as_uri())
 
                 page.locator('button[type="submit"]').click()
                 self.assertIn("required", page.locator('[role="alert"]').inner_text().lower())
@@ -157,8 +147,8 @@ class GeneratedCrudBrowserTests(unittest.TestCase):
                 page.once("dialog", lambda dialog: dialog.accept())
                 page.get_by_role("button", name="Delete").click()
                 self.assertIn("No records yet", page.locator(".empty").inner_text())
-                    if BROWSER_ENGINE != "invisible":
-                        browser.close()
+            if BROWSER_ENGINE != "invisible":
+                browser.close()
 
 
 if __name__ == "__main__":
