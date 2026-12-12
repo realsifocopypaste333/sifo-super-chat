@@ -941,6 +941,45 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertNotIn("model unavailable", answer)
         self.assertNotIn("selected chat model", answer.lower())
 
+    def test_full_source_fallback_is_saved_without_permanent_7z_archive(self):
+        evidence_text = (
+            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\\n"
+            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\\n"
+            "Complete source text retained for SQLite persistence."
+        )
+        evidence = services.BiographyResearchEvidence(
+            evidence_text,
+            archive_bytes=b"temporary-7z-bytes",
+            sources=[{
+                "title": "English Wikipedia — Listyo Sigit Prabowo",
+                "url": "https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo",
+                "source_class": "English Wikipedia — secondary reference",
+                "downloaded": True,
+            }],
+        )
+        with patch.object(
+            services, "_biography_model_candidates",
+            return_value=[("ollama", "lfm3-nothink:latest")],
+        ), patch.object(
+            services, "_call_biography_research_model",
+            side_effect=services.EmptyAssistantResponseError("empty model output"),
+        ), patch(
+            "brain_app.git_orchestration.record_web_research",
+            return_value={"research_id": "research-1", "stored_in": "sqlite-git-orchestration"},
+        ) as persist:
+            result = services._run_explicit_biography_research(
+                "Who is Listyo Sigit Prabowo?",
+                evidence,
+                "ollama",
+                "lfm3-nothink:latest",
+                "en",
+            )
+        self.assertIn("Complete source text retained", result["jawaban"])
+        self.assertTrue(result["belajar"]["ok"])
+        self.assertEqual(persist.call_count, 1)
+        self.assertIn("Complete source text retained", persist.call_args.kwargs["body"])
+        self.assertIsNone(persist.call_args.kwargs["archive_bytes"])
+
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
         prompt = services._chat_system_prompt("en")
         self.assertIn("never mistake a related person's name", prompt)
