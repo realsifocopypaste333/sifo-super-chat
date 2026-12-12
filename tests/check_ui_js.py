@@ -60,6 +60,24 @@ missing_history_hide = [item for item in history_hide_contract if item not in ht
 if missing_history_hide:
     raise SystemExit("Chat history hard-hide contract missing: " + ", ".join(missing_history_hide))
 
+article_table_contract = [
+    "function renderMarkdownArticle(container,raw)",
+    "const tableSeparator=x=>",
+    "const normalizedCells=rowCells.length<headerCells.length",
+    "rowCells.length>headerCells.length",
+    "min-width:540px",
+    "overscroll-behavior-x:contain",
+]
+missing_article_table = [
+    item for item in article_table_contract
+    if item not in html and item not in js
+]
+if missing_article_table:
+    raise SystemExit(
+        "Chat article Markdown table contract missing: "
+        + ", ".join(missing_article_table)
+    )
+
 chat_first_layout_contract = [
     ":root{--sidebar-width:224px}",
     "sidebarWidth:224,messageWidth:96",
