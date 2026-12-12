@@ -131,8 +131,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "## Influence\nDetails.\n\n"
             "## Legacy\n" + ("Documented facts. " * 360)
         )
-        self.assertEqual(services._select_biography_repair(original, complete), complete)
-        self.assertEqual(services._select_biography_repair(complete, original), complete)
+        cleaned_complete = services._clean_model_response_artifacts(complete)
+        self.assertEqual(services._select_biography_repair(original, complete), cleaned_complete)
+        self.assertEqual(services._select_biography_repair(cleaned_complete, original), cleaned_complete)
 
 
     def test_empty_response_retry_preserves_biography_sources_and_disables_tools(self):
