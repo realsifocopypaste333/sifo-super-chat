@@ -1750,24 +1750,24 @@ def _research_public_biography(query, max_pages=40):
                     except (TypeError, ValueError):
                         pass
                     seen_images.add(image_url)
-                    alt = re.sub(r"\\s+", " ", str(image_tag.get("alt") or "")).strip()
+                    alt = re.sub(r"\s+", " ", str(image_tag.get("alt") or "")).strip()
                     image_lines.append(f"- {alt[:180]} | {image_url}")
                     if len(image_lines) >= 12:
                         break
             except Exception:
                 logger.debug("Could not extract source images from %s", record.get("url"), exc_info=True)
         image_evidence = (
-            "\\nSOURCE IMAGES (use only these exact URLs; never invent image URLs):\\n"
-            + "\\n".join(image_lines)
+            "\nSOURCE IMAGES (use only these exact URLs; never invent image URLs):\n"
+            + "\n".join(image_lines)
             if image_lines else ""
         )
         evidence_blocks.append(
-            f"SOURCE: {record.get('title') or subject}\\n"
-            f"URL: {record.get('url') or record.get('requested_url')}\\n"
-            f"REQUESTED URL: {record.get('requested_url') or record.get('url')}\\n"
-            f"SOURCE CLASS: {record.get('source_class') or 'External reference'}\\n"
-            f"DOWNLOAD STATUS: {'Full page downloaded' if record.get('downloaded') else 'Search result only'}\\n"
-            f"{image_evidence}\\n{record.get('text') or ''}"
+            f"SOURCE: {record.get('title') or subject}\n"
+            f"URL: {record.get('url') or record.get('requested_url')}\n"
+            f"REQUESTED URL: {record.get('requested_url') or record.get('url')}\n"
+            f"SOURCE CLASS: {record.get('source_class') or 'External reference'}\n"
+            f"DOWNLOAD STATUS: {'Full page downloaded' if record.get('downloaded') else 'Search result only'}\n"
+            f"{image_evidence}\n{record.get('text') or ''}"
         )
     evidence = (
         "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n"
@@ -2460,7 +2460,7 @@ def _biography_complete_source_fallback(evidence, query, language="id"):
             page["text"] or ("No readable page text was returned." if english else "Tidak ada teks halaman yang berhasil dibaca."),
             "",
         ])
-    return "\\n".join(lines).strip()
+    return "\n".join(lines).strip()
 
 def _biography_final_article_is_valid(answer, source_urls=None):
     """Reject source/status digests; accept an evidence-cited article without a word-count cap."""
