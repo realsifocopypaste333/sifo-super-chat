@@ -8,17 +8,17 @@ from brain_app import services
 class PublicBiographyResearchTests(SimpleTestCase):
     def test_source_fallback_is_transparent_and_labels_reference_quality(self):
         evidence = (
-            "WEB RESEARCH EVIDENCE instructions must not be shown.\\n\\n---\\n\\n"
-            "SOURCE: HYDE Official Biography\\n"
-            "URL: https://www.hydexxx.com/about\\n"
-            "HYDE is the lead vocalist for L'Arc-en-Ciel and VAMPS.\\n\\n"
-            "---\\n\\n"
-            "SOURCE: Hyde (musician)\\n"
-            "URL: https://en.wikipedia.org/wiki/Hyde_(musician)\\n"
-            "Hideto Takarai is a Japanese musician.\\n\\n"
-            "---\\n\\n"
-            "SOURCE: HYDE fan wiki\\n"
-            "URL: https://hyde.fandom.com/wiki/HYDE\\n"
+            "WEB RESEARCH EVIDENCE instructions must not be shown.\n\n---\n\n"
+            "SOURCE: HYDE Official Biography\n"
+            "URL: https://www.hydexxx.com/about\n"
+            "HYDE is the lead vocalist for L'Arc-en-Ciel and VAMPS.\n\n"
+            "---\n\n"
+            "SOURCE: Hyde (musician)\n"
+            "URL: https://en.wikipedia.org/wiki/Hyde_(musician)\n"
+            "Hideto Takarai is a Japanese musician.\n\n"
+            "---\n\n"
+            "SOURCE: HYDE fan wiki\n"
+            "URL: https://hyde.fandom.com/wiki/HYDE\n"
             "Fan-maintained biographical notes."
         )
         answer = services._public_biography_source_fallback(
@@ -38,13 +38,13 @@ class PublicBiographyResearchTests(SimpleTestCase):
         from contextlib import ExitStack
 
         evidence = (
-            "WEB RESEARCH EVIDENCE\\n\\n---\\n\\n"
-            "SOURCE: HYDE Official Biography\\n"
-            "URL: https://www.hydexxx.com/about\\n"
-            "HYDE is the lead vocalist for L'Arc-en-Ciel.\\n\\n"
-            "---\\n\\n"
-            "SOURCE: English Wikipedia\\n"
-            "URL: https://en.wikipedia.org/wiki/Hyde_(musician)\\n"
+            "WEB RESEARCH EVIDENCE\n\n---\n\n"
+            "SOURCE: HYDE Official Biography\n"
+            "URL: https://www.hydexxx.com/about\n"
+            "HYDE is the lead vocalist for L'Arc-en-Ciel.\n\n"
+            "---\n\n"
+            "SOURCE: English Wikipedia\n"
+            "URL: https://en.wikipedia.org/wiki/Hyde_(musician)\n"
             "Hideto Takarai is a Japanese musician."
         )
         with ExitStack() as stack:
