@@ -1461,8 +1461,11 @@ def api_chat_upload(request):
     original_message = pesan
     raw_conversation_id = (request.POST.get("conversation_id") or "").strip()
     is_retry = request.POST.get("retry") == "1"
+    retry_of_request_id = (request.POST.get("retry_of_request_id") or "").strip()
     berkas = request.FILES.get("file")
 
+    if retry_of_request_id and (len(retry_of_request_id) > 80 or not all(ch.isalnum() or ch in "-_" for ch in retry_of_request_id)):
+        return _bad("ID permintaan asal untuk retry tidak valid.")
     if is_retry and not raw_conversation_id:
         return _bad("Retry membutuhkan ID percakapan yang tersimpan.")
     if is_retry and berkas:
@@ -1554,6 +1557,20 @@ def api_chat_upload(request):
                 ).fetchone()
             finally:
                 db.close()
+
+            saved_request_id = ""
+            if state:
+                try:
+                    saved_stats = json.loads(state[2] or "{}")
+                    if isinstance(saved_stats, dict):
+                        saved_request_id = str(saved_stats.get("sifo_request_id") or "")
+                except (TypeError, ValueError, json.JSONDecodeError):
+                    saved_request_id = ""
+
+            if is_retry and retry_of_request_id and saved_request_id and retry_of_request_id != saved_request_id:
+                # The browser's original POST never reached this turn, or this
+                # conversation has since advanced. Treat it as a new message.
+                is_retry = False
 
             if is_retry:
                 if not rows:
