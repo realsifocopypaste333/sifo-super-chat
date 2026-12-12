@@ -28,6 +28,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "Ayumi Hamasaki",
         )
         self.assertIsNone(services._public_biography_subject("Hello, how are you?"))
+
+        self.assertTrue(services._biography_explicitly_requests_sources(
+            "Who is Utada Hikaru? Check Wikipedia and Wikia in English."
+        ))
+        self.assertTrue(services._biography_explicitly_requests_sources(
+            "Siapa Utada Hikaru? Tolong cek sumber resmi."
+        ))
+        self.assertFalse(services._biography_explicitly_requests_sources(
+            "Siapa Ayumi Hamasaki?"
+        ))
         self.assertEqual(
             services._resolve_chat_response_language(
                 "id", "Who is Utada Hikaru? Check Wikipedia and Wikia in English."
