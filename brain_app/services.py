@@ -2067,12 +2067,11 @@ def _empty_response_retry_messages(messages, has_biography_evidence=False, biogr
         )
     elif biography_requested:
         instruction = (
-            "Your previous completion contained no visible answer. The automatic "
-            "biography research did not return usable source evidence. Do not call tools "
-            "or pretend that sources were checked. Give a brief, direct response in the "
-            "required language explaining that reliable source verification is currently "
-            "unavailable. Do not invent dates, awards, discography details, or a facts table. "
-            "Ask the user to retry when source access is available."
+            "Your previous completion contained no visible answer. Use only the supplied "
+            "conversation and screened SIFO saved-memory context. This path has not checked "
+            "new web sources, so do not claim current source verification. Give a concise "
+            "answer only for facts supported by that context. State what is missing rather "
+            "than inventing dates, awards, discography details, or other facts."
         )
     else:
         instruction = (
@@ -2116,16 +2115,12 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     )
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
-    if biography_requested:
-        # Every clear biography question follows the same source-first bounded
-        # route. Explicit Wikipedia/source requests use a tighter page budget;
-        # ordinary biography questions retain broader source discovery. Neither
-        # path enters generic skill/tool rounds, oversized retries, or article repair.
-        max_biography_pages = 6 if explicit_source_request else 8
+    if explicit_source_request:
+        # An explicit request for current sources always bypasses saved-answer reuse.
+        # Keep this source-first path independent from generic skills, history prompts,
+        # multi-round tool calls, long retries, and article-repair passes.
         try:
-            biography_evidence = _research_public_biography(
-                pertanyaan, max_pages=max_biography_pages
-            )
+            biography_evidence = _research_public_biography(pertanyaan, max_pages=6)
         except OllamaRequestCancelled:
             raise
         except Exception:
@@ -2139,6 +2134,42 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             previous_summary=summary_context or "",
             summary_through_message_id=summary_through_message_id or 0,
         )
+
+    # Reuse trustworthy saved context for ordinary questions, including biographies.
+    # An explicit current-source request above is the only path that bypasses memory.
+    try:
+        from . import chat_memory
+        saved_chat_results = _retrieve_saved_chat_history(
+            pertanyaan, chat_owner_id, chat_conversation_id
+        )
+        saved_chat_context = chat_memory.build_context(saved_chat_results)
+        local_answer_is_sufficient = chat_memory.should_prefer_local(
+            saved_chat_results, pertanyaan
+        )
+    except Exception:
+        saved_chat_results = []
+        saved_chat_context = ""
+        local_answer_is_sufficient = False
+
+    # A plain biography with no strong saved answer gets fresh source research,
+    # then one compact synthesis. Strong saved answers remain on the memory path.
+    if biography_requested and not local_answer_is_sufficient:
+        try:
+            biography_evidence = _research_public_biography(pertanyaan, max_pages=8)
+        except OllamaRequestCancelled:
+            raise
+        except Exception:
+            biography_evidence = ""
+        return _run_explicit_biography_research(
+            pertanyaan,
+            biography_evidence,
+            provider,
+            model,
+            response_language,
+            previous_summary=summary_context or "",
+            summary_through_message_id=summary_through_message_id or 0,
+        )
+
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
     skill_plan = agent_skills.plan_opencode_skill_workflow(pertanyaan, explicit_skill_ids)
     automatic_skill_ids = list(skill_plan["selected"])
@@ -2147,20 +2178,6 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         orchestration_context = context_prompt(pertanyaan)
     except Exception:
         orchestration_context = ""
-
-    # Private answers remain account-scoped; screened shared knowledge is available to every user.
-    try:
-        from . import chat_memory
-        saved_chat_results = _retrieve_saved_chat_history(
-            pertanyaan, chat_owner_id, chat_conversation_id
-        )
-        saved_chat_context = (
-            "" if explicit_source_request
-            else chat_memory.build_context(saved_chat_results)
-        )
-    except Exception:
-        saved_chat_results = []
-        saved_chat_context = ""
 
     messages = [
         {
@@ -2219,23 +2236,8 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
     )
     messages.append({"role": "user", "content": summary_for_current + pertanyaan})
 
-    # Biography questions always perform fresh source retrieval. An older private
-    # chat answer must not suppress the user's explicit request for researched,
-    # cross-checked public information or reintroduce a malformed cached article.
-    local_answer_is_sufficient = False
-    try:
-        from . import chat_memory
-        local_answer_is_sufficient = (
-            False if explicit_source_request
-            else chat_memory.should_prefer_local(saved_chat_results, pertanyaan)
-        )
-        biography_evidence = (
-            _research_public_biography(pertanyaan, max_pages=8)
-            if biography_requested and not local_answer_is_sufficient
-            else ""
-        )
-    except Exception:
-        biography_evidence = ""
+    # Biography source research was handled before entering this generic memory path.
+    biography_evidence = ""
     if biography_evidence:
         messages.insert(1, {
             "role": "system",
@@ -2264,7 +2266,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         try:
             resp = chat_llm(
                 messages, tools=TOOLS,
-                max_tokens=4096 if biography_requested else None,
+                max_tokens=1600 if biography_requested else None,
             )
             if not isinstance(resp, dict):
                 raise OpenAICompatibleResponseError(

@@ -316,8 +316,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
             biography_requested=True,
         )
         instruction = retry_messages[-1]["content"]
-        self.assertIn("did not return usable source evidence", instruction)
-        self.assertIn("Do not invent dates", instruction)
+        self.assertIn("screened SIFO saved-memory context", instruction)
+        self.assertIn("do not claim current source verification", instruction)
+        self.assertIn("rather than inventing dates", instruction)
         self.assertNotIn("1000–1800 words", instruction)
 
         with patch.object(services, "chat_llm", return_value={
@@ -349,18 +350,20 @@ class PublicBiographyResearchTests(SimpleTestCase):
                         retry_messages, has_biography_evidence=True
                     )
 
-    def test_every_biography_uses_the_dedicated_compact_source_route(self):
+    def test_biography_without_strong_saved_memory_uses_compact_source_route(self):
         query = "Who is Utada Hikaru?"
-        evidence = "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\nEnglish Wikipedia: verified source."
+        evidence = "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\\nEnglish Wikipedia: verified source."
         expected = {"jawaban": "A concise sourced biography.", "otak": "litellm:lfm3-nothink"}
 
-        with patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")), \
-             patch.object(services, "_research_public_biography", return_value=evidence) as research, \
+        with patch.object(services, "konfig_aktif", return_value=("litellm", "lfm3-nothink")), \\
+             patch.object(services, "_retrieve_saved_chat_history", return_value=[]) as memory, \\
+             patch("brain_app.chat_memory.build_context", return_value=""), \\
+             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \\
+             patch.object(services, "_research_public_biography", return_value=evidence) as research, \\
              patch.object(
                  services, "_run_explicit_biography_research", return_value=expected
-             ) as synthesis, \
-             patch.object(services.agent_skills, "plan_opencode_skill_workflow") as skill_plan, \
-             patch.object(services, "_retrieve_saved_chat_history") as memory, \
+             ) as synthesis, \\
+             patch.object(services.agent_skills, "plan_opencode_skill_workflow") as skill_plan, \\
              patch.object(services, "chat_llm") as generic_chat:
             result = services.proses_chat_ai(
                 query,
@@ -369,13 +372,13 @@ class PublicBiographyResearchTests(SimpleTestCase):
             )
 
         self.assertEqual(result, expected)
+        memory.assert_called_once_with(query, 7, None)
         research.assert_called_once_with(query, max_pages=8)
         synthesis.assert_called_once_with(
             query, evidence, "litellm", "lfm3-nothink", "en",
             previous_summary="", summary_through_message_id=0,
         )
         skill_plan.assert_not_called()
-        memory.assert_not_called()
         generic_chat.assert_not_called()
 
 
@@ -477,9 +480,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
     def test_missing_biography_sources_returns_honest_message_without_model_call(self):
         query = "Who is Uzumaki Naruto?"
-        with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
-             patch.object(services, "_research_public_biography", return_value="") as research, \
-             patch.object(services, "chat_llm") as chat, \
+        with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \\
+             patch.object(services, "_retrieve_saved_chat_history", return_value=[]), \\
+             patch("brain_app.chat_memory.build_context", return_value=""), \\
+             patch("brain_app.chat_memory.should_prefer_local", return_value=False), \\
+             patch.object(services, "_research_public_biography", return_value="") as research, \\
+             patch.object(services, "chat_llm") as chat, \\
              patch.object(services, "_try_offline_local_chat") as offline:
             result = services.proses_chat_ai(
                 query,
