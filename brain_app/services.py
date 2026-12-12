@@ -1681,6 +1681,89 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model):
         return None
 
 
+def _public_biography_source_fallback(evidence, query, provider_label):
+    """Render retrieved biography sources when every configured chat model is unavailable.
+
+    This is deliberately a source digest, not a generated biography: it never
+    turns unverified snippets into asserted facts and always links to the source.
+    """
+    evidence = str(evidence or "")
+    subject = _public_biography_subject(query) or "the requested subject"
+    source_blocks = re.split(r"\\n\\s*---\\s*\\n", evidence)
+    entries = []
+    seen_urls = set()
+
+    for block in source_blocks:
+        title_match = re.search(r"(?m)^SOURCE:\\s*(.+)$", block)
+        url_match = re.search(r"(?m)^URL:\\s*(https?://\\S+)", block)
+        if not url_match:
+            continue
+        url = url_match.group(1).rstrip(".,)")
+        if url in seen_urls:
+            continue
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            continue
+        seen_urls.add(url)
+
+        title = (title_match.group(1).strip() if title_match else parsed.hostname)
+        title = re.sub(r"[\\[\\]\\r\\n|]", " ", title).strip()[:180]
+        host = parsed.hostname.lower()
+        if host == "en.wikipedia.org":
+            source_type = "English Wikipedia · secondary reference"
+        elif host.endswith(("fandom.com", "wikia.com")):
+            source_type = "Fan-maintained reference · verify independently"
+        elif host.endswith(("hyde.com", "hydexxx.com", "larc-en-ciel.com")):
+            source_type = "Official artist/band source"
+        else:
+            source_type = "External reference"
+
+        excerpt = block[url_match.end():].strip()
+        excerpt = re.sub(r"\\s+", " ", excerpt)
+        excerpt = re.sub(r"<[^>]{1,200}>", " ", excerpt)
+        excerpt = excerpt.replace("|", r"\\|")
+        excerpt = excerpt[:420].rstrip()
+        if len(excerpt) >= 420:
+            excerpt += "…"
+        entries.append((title, url, source_type, excerpt))
+        if len(entries) >= 6:
+            break
+
+    if not entries:
+        return ""
+
+    lines = [
+        f"# Research results: {subject}",
+        "",
+        (
+            f"The selected chat model ({provider_label}) did not respond, so SIFO could not "
+            "produce a complete AI-synthesized biography. To avoid inventing details, "
+            "the material below is presented as a short source digest—not as a verified "
+            "finished biography. Open the linked sources to read them in context."
+        ),
+        "",
+        "## Retrieved sources",
+    ]
+    for title, url, source_type, excerpt in entries:
+        lines.extend([
+            "",
+            f"### [{title}]({url})",
+            f"*{source_type}*",
+        ])
+        if excerpt:
+            lines.extend(["", f"> {excerpt}"])
+    lines.extend([
+        "",
+        "## Verification note",
+        (
+            "Treat fan-maintained pages as discovery leads, not authoritative evidence. "
+            "Confirm important biographical details against the official artist/band "
+            "profile and reputable independent publications."
+        ),
+    ])
+    return "\\n".join(lines)
+
+
 def _cached_chat_answer(results, query):
     """Return only this account's own confident evergreen answer as a direct fallback."""
     from . import chat_memory
@@ -1964,6 +2047,28 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             else:
                 # A biography request explicitly asks for fresh public research;
                 # do not silently replace a failed lookup with an old cached article.
+                if biography_requested and biography_evidence:
+                    source_fallback = _public_biography_source_fallback(
+                        biography_evidence, pertanyaan, label_otak
+                    )
+                    if source_fallback:
+                        return {
+                            "jawaban": source_fallback,
+                            "otak": f"web-research-fallback:{label_otak}",
+                            "jejak": jejak_proses + [
+                                "🧾 Model AI tidak tersedia; sumber biografi yang berhasil diambil ditampilkan langsung."
+                            ],
+                            "skills_used": skills_used,
+                            "belajar": {
+                                "ok": False,
+                                "alasan": "Sintesis AI dilewati; hanya ringkasan sumber yang berhasil diambil yang ditampilkan.",
+                            },
+                            "gpu": None,
+                            "source_fallback": True,
+                            "compression": compression_stats,
+                            "_compression_state": compression_state,
+                        }
+
                 cached_answer = (
                     None if biography_requested
                     else _cached_chat_answer(saved_chat_results, pertanyaan)
