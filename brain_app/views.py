@@ -1518,21 +1518,16 @@ def api_chat_upload(request):
                 "SELECT owner_id, archived_at FROM chat_sessions WHERE id=?",
                 (conversation_id,),
             ).fetchone()
+            create_session = session is None
             if session:
                 if int(session[0]) != int(owner_id) or session[1] is not None:
                     return _bad("Percakapan tidak ditemukan.", status=404)
-                is_new_conversation = False
             else:
                 # A retry can reach SIFO even when the original POST never arrived.
                 # In that case this is a new persisted turn, not a retry of missing rows.
                 if is_retry:
                     is_retry = False
-                db.execute(
-                    "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
-                    (conversation_id, owner_id, "Percakapan baru"),
-                )
-                db.commit()
-                is_new_conversation = True
+            is_new_conversation = create_session
         finally:
             db.close()
 
@@ -1607,6 +1602,11 @@ def api_chat_upload(request):
         # research/provider call. A browser disconnect can now recover by ID.
         db = get_db()
         try:
+            if create_session:
+                db.execute(
+                    "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
+                    (conversation_id, owner_id, "Percakapan baru"),
+                )
             if is_retry:
                 updated = db.execute(
                     """UPDATE chat_messages SET content=?
