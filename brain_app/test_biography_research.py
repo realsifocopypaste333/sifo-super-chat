@@ -383,7 +383,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             memory_context = stack.enter_context(
                 patch("brain_app.chat_memory.build_context", return_value="")
             )
-            stack.enter_context(patch("brain_app.chat_memory.should_prefer_local", return_value=True))
+            stack.enter_context(patch("brain_app.chat_memory.should_prefer_local", return_value=False))
             research = stack.enter_context(patch.object(
                 services, "_research_public_biography",
                 return_value="WEB RESEARCH EVIDENCE\nEnglish Wikipedia: verified source.",
@@ -402,7 +402,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("Utada Hikaru", result["jawaban"])
         self.assertNotIn("Jawaban kosong", result["jawaban"])
         self.assertEqual(chat.call_count, 2)
-        research.assert_not_called()
+        research.assert_called_once_with(
+            "Who is Utada Hikaru?",
+            max_pages=8,
+        )
         memory_context.assert_called_once()
         self.assertEqual(chat.call_args_list[0].kwargs["max_tokens"], 4096)
         self.assertEqual(chat.call_args.kwargs["tools"], [])
@@ -478,7 +481,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n\n---\n\n"
             "SOURCE: Naruto Uzumaki - English Wikipedia\n"
             "URL: https://en.wikipedia.org/wiki/Naruto_Uzumaki\n"
-            "Naruto Uzumaki is the protagonist of the Naruto manga series."
+            "Naruto Uzumaki is the protagonist of the Naruto manga series.\n\n---\n\nSOURCE: Naruto official franchise site
+URL: https://naruto-official.com/en
+Official character information."
         )
         with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
              patch.object(services, "_research_public_biography", return_value=evidence), \
@@ -495,7 +500,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         self.assertTrue(result["source_fallback"])
         self.assertIn("https://en.wikipedia.org/wiki/Naruto_Uzumaki", result["jawaban"])
-        self.assertIn("Fan-maintained reference", result["jawaban"]) if "naruto.fandom.com" in evidence else None
+        self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
+        self.assertIn("not as a verified finished biography", result["jawaban"])
         self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
         self.assertIn("not as a verified finished biography", result["jawaban"])
 
