@@ -1057,7 +1057,16 @@ const api=async(url,opts={})=>{
  }
  return r;
 };
-const json=async(url,body)=>{const r=await api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json()};
+const readApiJson=async response=>{
+ try{return await response.json()}
+ catch(cause){
+  const error=new Error(document.documentElement.lang==='en'
+   ?'The connection closed before SIFO returned the complete response. The saved conversation can be checked and resumed with Retry.'
+   :'Koneksi terputus sebelum SIFO mengirim respons lengkap. Percakapan yang tersimpan dapat diperiksa dan dilanjutkan dengan Retry.');
+  error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
+ }
+};
+const json=async(url,body)=>{const r=await api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return readApiJson(r)};
 const status=m=>{if($('status'))$('status').textContent=m||''};
 let activeChatRequestId=null;
 const createChatConversationId=()=>{
@@ -1696,7 +1705,7 @@ async function send(options={}){
  $('send-btn').disabled=true;$('stop-btn').hidden=false;$('stop-btn').disabled=false;setCompressionRunning();
  status(isEnglishUi?'Contacting Ollama Vulkan…':'Menghubungi Ollama Vulkan…');
  try{
-  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await r.json();renderCompressionStatus(d.compression,d);
+  const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await readApiJson(r);renderCompressionStatus(d.compression,d);
   const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
   tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));
