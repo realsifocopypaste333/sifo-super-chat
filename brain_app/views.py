@@ -1578,6 +1578,10 @@ def api_chat_upload(request):
                     and rows[-1][1] == "assistant"
                     and rows[-2][2] == original_message
                 ):
+                    if rows[-2][3]:
+                        return _bad(
+                            "Retry otomatis untuk pesan dengan lampiran belum didukung. Kirim ulang pesan beserta lampirannya."
+                        )
                     retry_assistant_id = int(rows[-1][0])
                     stored_user_message = rows[-2][2]
                     original_message = stored_user_message
