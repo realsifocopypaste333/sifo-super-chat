@@ -120,7 +120,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         valid_article = (
             "# Ayumi Hamasaki\n\nA researched introduction.\n\n"
             + "## At a glance\n\n| Field | Details |\n| --- | --- |\n| Full name | Verified full name |\n| Born | Verified date and place |\n| Nationality | Verified nationality |\n| Occupation | Verified professional roles |\n| Known for | Verified major contribution |\n"
-            + "\n## Background\n" + ("Supported background. " * 110)
+            + "\n## Background\n" + ("Supported background. " * 410)
             + "\n## Early life\nDetails.\n## Career\nDetails."
             + "\n## Works\nDetails.\n## Style\nDetails."
             + "\n## Influence\nDetails.\n## Legacy\nDetails."
