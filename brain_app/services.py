@@ -21,6 +21,7 @@ import subprocess
 import tempfile
 import shutil
 import logging
+from datetime import datetime, timezone
 from pathlib import Path
 
 import requests
@@ -1654,6 +1655,7 @@ def _research_public_biography(query, max_pages=40):
         evidence_blocks.append(
             f"SOURCE: {record.get('title') or subject}\n"
             f"URL: {record.get('url') or record.get('requested_url')}\n"
+            f"REQUESTED URL: {record.get('requested_url') or record.get('url')}\n"
             f"SOURCE CLASS: {record.get('source_class') or 'External reference'}\n"
             f"DOWNLOAD STATUS: {'Full page downloaded' if record.get('downloaded') else 'Search result only'}\n"
             f"{record.get('text') or ''}"
@@ -2250,7 +2252,7 @@ def _parse_biography_evidence_pages(evidence):
             continue
         body = [
             line for line in block.splitlines()
-            if not line.startswith(("SOURCE:", "URL:", "SOURCE CLASS:", "DOWNLOAD STATUS:"))
+            if not line.startswith(("SOURCE:", "URL:", "SOURCE CLASS:", "DOWNLOAD STATUS:", "REQUESTED URL:"))
         ]
         canonical = _clean_biography_source_url(url.group(1))
         pages.append({

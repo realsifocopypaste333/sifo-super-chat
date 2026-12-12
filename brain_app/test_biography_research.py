@@ -649,7 +649,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertNotIn("research brief", result["jawaban"].lower())
         self.assertNotIn("ai synthesis", result["jawaban"].lower())
         self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
-        self.assertIn("# naruto uzumaki", result["jawaban"].lower())
+        self.assertIn("# uzumaki naruto", result["jawaban"].lower())
         self.assertNotIn("selected chat model", result["jawaban"].lower())
 
     def test_empty_biography_completion_retries_selected_model_before_fallback(self):
