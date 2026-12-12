@@ -2797,7 +2797,7 @@ def _run_explicit_biography_research(
                 git_orchestration.record_web_research(
                     title=f"Research sources: {subject}",
                     body=source_record,
-                    archive_bytes=archive_bytes,
+                    archive_bytes=None,
                     sources=sources,
                 )
             except Exception:
