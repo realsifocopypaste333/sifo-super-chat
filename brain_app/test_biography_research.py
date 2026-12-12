@@ -481,9 +481,13 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n\n---\n\n"
             "SOURCE: Naruto Uzumaki - English Wikipedia\n"
             "URL: https://en.wikipedia.org/wiki/Naruto_Uzumaki\n"
-            "Naruto Uzumaki is the protagonist of the Naruto manga series.\n\n---\n\nSOURCE: Naruto official franchise site
-URL: https://naruto-official.com/en
-Official character information."
+            "Naruto Uzumaki is the protagonist of the Naruto manga series.\n\n---\n\n"
+            "SOURCE: Naruto Uzumaki - Naruto Wiki\n"
+            "URL: https://naruto.fandom.com/wiki/Naruto_Uzumaki\n"
+            "Naruto is a shinobi from Konohagakure.\n\n---\n\n"
+            "SOURCE: Naruto official franchise site\n"
+            "URL: https://naruto-official.com/en\n"
+            "Official character information."
         )
         with patch.object(services, "konfig_aktif", return_value=("ollama", "lfm3-nothink:latest")), \
              patch.object(services, "_research_public_biography", return_value=evidence), \
@@ -500,8 +504,8 @@ Official character information."
 
         self.assertTrue(result["source_fallback"])
         self.assertIn("https://en.wikipedia.org/wiki/Naruto_Uzumaki", result["jawaban"])
-        self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
-        self.assertIn("not as a verified finished biography", result["jawaban"])
+        self.assertIn("Fan-maintained reference", result["jawaban"])
+        self.assertIn("Official publisher/franchise source", result["jawaban"])
         self.assertNotIn("penalaran terlalu panjang", result["jawaban"].lower())
         self.assertIn("not as a verified finished biography", result["jawaban"])
 
