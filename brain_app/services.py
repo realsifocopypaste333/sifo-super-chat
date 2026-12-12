@@ -1771,6 +1771,9 @@ def _retry_empty_chat_completion(
 def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None):
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
     biography_requested = bool(_public_biography_subject(pertanyaan))
+    force_fresh_biography_sources = (
+        biography_requested and _biography_explicitly_requests_sources(pertanyaan)
+    )
     provider, model = konfig_aktif()
     label_otak = f"{provider}:{model}"
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
@@ -1787,10 +1790,6 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         from . import chat_memory
         saved_chat_results = _retrieve_saved_chat_history(
             pertanyaan, chat_owner_id, chat_conversation_id
-        )
-        force_fresh_biography_sources = (
-            biography_requested
-            and _biography_explicitly_requests_sources(pertanyaan)
         )
         saved_chat_context = (
             "" if force_fresh_biography_sources
