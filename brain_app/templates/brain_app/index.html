@@ -1040,10 +1040,33 @@ const uiLanguage=()=>{
  return document.documentElement.lang==="en"?"en":"id";
 };
 const $=id=>document.getElementById(id), csrf=()=>{const x=document.cookie.split('; ').find(v=>v.trim().startsWith('csrftoken='));return x?decodeURIComponent(x.split('=').slice(1).join('=')):''};
-const api=async(url,opts={})=>{const h=new Headers(opts.headers||{});if(csrf())h.set('X-CSRFToken',csrf());const r=await fetch(url,{...opts,headers:h,credentials:'same-origin'});if(!r.ok){let d={};try{d=await r.json()}catch(e){}throw Error(d.error||d.detail||('HTTP '+r.status))}return r};
+const api=async(url,opts={})=>{
+ const h=new Headers(opts.headers||{});if(csrf())h.set('X-CSRFToken',csrf());
+ let r;
+ try{r=await fetch(url,{...opts,headers:h,credentials:'same-origin'})}
+ catch(cause){
+  const error=new Error(document.documentElement.lang==='en'
+   ?'Connection to SIFO was interrupted. The request may still be running. The conversation is kept locally; use Retry after reconnecting to check or resume it.'
+   :'Koneksi ke SIFO terputus. Permintaan mungkin masih berjalan. ID percakapan tetap disimpan; gunakan Retry setelah tersambung kembali untuk memeriksa atau melanjutkan.');
+  error.code='SIFO_NETWORK_ERROR';error.cause=cause;throw error;
+ }
+ if(!r.ok){
+  let d={};try{d=await r.json()}catch(e){}
+  const error=new Error(d.error||d.detail||('HTTP '+r.status));
+  error.status=r.status;error.data=d;throw error;
+ }
+ return r;
+};
 const json=async(url,body)=>{const r=await api(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});return r.json()};
 const status=m=>{if($('status'))$('status').textContent=m||''};
 let activeChatRequestId=null;
+const createChatConversationId=()=>{
+ if(window.crypto?.randomUUID)return window.crypto.randomUUID().replace(/-/g,'');
+ const bytes=new Uint8Array(16);
+ if(window.crypto?.getRandomValues)window.crypto.getRandomValues(bytes);
+ else for(let i=0;i<bytes.length;i++)bytes[i]=Math.floor(Math.random()*256);
+ return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');
+};
 let selectedFile=null,history=[],conversationId=null,audioNow=null,audioObjectUrl=null,audioRequestId=0,audioSeeking=false,recorder=null,tokenUsage={prompt:0,output:0},activeSubtitle='',subtitleTimeline=[],voiceCatalog=[],ttsStudioObjectUrl=null;
 let karaokeEngineCatalog=[],karaokeModelCatalog={piper:[], 'espeak-ng':[]};
 const sidebarResizer=$('sidebar-resizer');
@@ -1610,11 +1633,41 @@ $('chat-history-archive').onclick=()=>showingArchivedChatHistory?refreshChatHist
 $('chat-history-refresh').onclick=()=>showingArchivedChatHistory?refreshArchivedChatHistory():refreshChatHistory();
 async function retryLastAnswer(){
  if(!conversationId||activeChatRequestId){status('Tidak ada jawaban yang bisa diulang.');return}
- const rows=[...$('chat-container').querySelectorAll('.msg-row')];const lastAi=[...rows].reverse().find(x=>x.classList.contains('ai'));
- if(lastAi)lastAi.remove();
+ const rows=[...$('chat-container').querySelectorAll('.msg-row')];
+ const lastAi=[...rows].reverse().find(x=>x.classList.contains('ai'));
  const lastUser=[...history].reverse().find(x=>x.role==='user');
  if(!lastUser){status('Pesan pengguna tidak ditemukan.');return}
- await send({retry:true,message:lastUser.content});
+
+ // After a browser-level network failure, reconcile with SQLite before retrying.
+ // This prevents a duplicate inference when the first request completed server-side.
+ if(lastAi?.dataset.networkUncertain==='1'&&lastAi.dataset.requestId){
+  try{
+   const detail=await(await api('/api/chat/history/'+encodeURIComponent(conversationId)+'/')).json();
+   if(detail.last_request_id===lastAi.dataset.requestId){
+    if(detail.generation_status==='processing'){
+     await openChatConversation(conversationId);
+     status('The original request is still running on SIFO. Its conversation remains saved; retry after it finishes.');
+     return;
+    }
+    if(detail.generation_status==='complete'){
+     await openChatConversation(conversationId);
+     status('The earlier response was recovered from saved chat history.');
+     return;
+    }
+   }
+  }catch(e){
+   if(e.status!==404){
+    status('Cannot verify the saved request yet: '+e.message+'. Reconnect, then press Retry again.');
+    return;
+   }
+  }
+ }
+ if(lastAi)lastAi.remove();
+ await send({
+  retry:true,
+  message:lastUser.content,
+  retry_of_request_id:lastAi?.dataset.requestId||''
+ });
 }
 function resendMessage(message){$('msg-input').value=message;$('msg-input').focus();send()}
 $('paste-btn')?.addEventListener('click',async()=>{try{$('msg-input').value=await navigator.clipboard.readText();$('msg-input').focus();$('msg-input').dispatchEvent(new Event('input',{bubbles:true}))}catch(e){$('msg-input').focus();status('Izin clipboard tidak tersedia. Gunakan Ctrl+V.')}});
@@ -1625,8 +1678,9 @@ async function send(options={}){
  stopKaraokePlayback(false);
  const requestId=(window.crypto&&crypto.randomUUID)?crypto.randomUUID():('sifo-'+Date.now()+'-'+Math.random().toString(16).slice(2));
  activeChatRequestId=requestId;
+ if(!conversationId)conversationId=createChatConversationId();
  const f=options.retry?null:selectedFile;if(!options.retry){addMessage(message,'user',f?.name);history.push({role:'user',content:message})}
- const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);if(conversationId)data.append('conversation_id',conversationId);if(f)data.append('file',f);if(options.retry)data.append('retry','1');
+ const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);data.append('conversation_id',conversationId);if(f)data.append('file',f);if(options.retry){data.append('retry','1');if(options.retry_of_request_id)data.append('retry_of_request_id',options.retry_of_request_id);}
  const isEnglishUi=uiLanguage()==='en';
  if(!options.retry){$('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value=''}$('subtitle-text').value='';
  renderKaraokeLine($('karaoke-display'),isEnglishUi?'Waiting for karaoke…':'Menunggu karaoke…');
@@ -1645,7 +1699,8 @@ async function send(options={}){
   await refreshChatHistory();status(isEnglishUi?'Done · Ollama Vulkan':'Selesai · Ollama Vulkan');
  }catch(e){
   pending.content.textContent=(isEnglishUi?'Error: ':'Gagal: ')+e.message;
-  pending.row.dataset.failed='1';
+  pending.row.dataset.failed='1';pending.row.dataset.requestId=requestId;
+  if(e.code==='SIFO_NETWORK_ERROR')pending.row.dataset.networkUncertain='1';
   setCompressionFailure(e.message);
   status(/dihentikan|cancel/i.test(e.message)
     ?(isEnglishUi?'Generation stopped.':'Generasi dihentikan.')
