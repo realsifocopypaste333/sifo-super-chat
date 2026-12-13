@@ -1240,7 +1240,14 @@ class PublicBiographyResearchTests(SimpleTestCase):
             evidence = services._research_public_biography(query, max_pages=8)
 
         self.assertEqual(search.call_count, 5)
-        self.assertEqual(api_get.call_count, 2)
+        # The two search APIs are followed by one full-article parse request for
+        # Wikipedia when the direct HTML reader cannot download its page.
+        self.assertEqual(api_get.call_count, 3)
+        self.assertTrue(any(
+            call.args[0] == "https://en.wikipedia.org/w/api.php"
+            and call.kwargs["params"].get("action") == "parse"
+            for call in api_get.call_args_list
+        ))
         self.assertIn("SOURCE: English Wikipedia — Naruto Uzumaki", evidence)
         self.assertIn("https://en.wikipedia.org/wiki/Naruto_Uzumaki", evidence)
         self.assertIn("SOURCE: Naruto Wiki (Fandom) — Naruto Uzumaki", evidence)
