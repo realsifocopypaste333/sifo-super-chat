@@ -2190,19 +2190,34 @@ function renderChatHistory(items,archived=false){
 }
 async function refreshChatHistory(){
  showingArchivedChatHistory=false;
- try{const d=await(await api('/api/chat/history/')).json();renderChatHistory(d.conversations||[],false);const button=$('chat-history-archive');if(button)button.title='Lihat arsip percakapan'}
- catch(e){const root=$('chat-history-list');if(root)root.textContent='Riwayat gagal dimuat: '+e.message}
+ try{
+  const response=await api('/api/chat/history/');
+  const data=await readApiJson(response);
+  if(!Array.isArray(data.conversations))throw new Error(data.error||'Respons riwayat chat tidak valid.');
+  renderChatHistory(data.conversations,false);
+  const button=$('chat-history-archive');if(button)button.title='Lihat arsip percakapan';
+ }catch(e){
+  const root=$('chat-history-list');if(root)root.textContent='Riwayat gagal dimuat: '+e.message;
+ }
 }
 async function refreshArchivedChatHistory(){
  showingArchivedChatHistory=true;
- try{const d=await(await api('/api/chat/history/archived/')).json();renderChatHistory(d.conversations||[],true);const button=$('chat-history-archive');if(button)button.title='Kembali ke riwayat aktif'}
- catch(e){const root=$('chat-history-list');if(root)root.textContent='Arsip gagal dimuat: '+e.message}
+ try{
+  const response=await api('/api/chat/history/archived/');
+  const data=await readApiJson(response);
+  if(!Array.isArray(data.conversations))throw new Error(data.error||'Respons arsip riwayat chat tidak valid.');
+  renderChatHistory(data.conversations,true);
+  const button=$('chat-history-archive');if(button)button.title='Kembali ke riwayat aktif';
+ }catch(e){
+  const root=$('chat-history-list');if(root)root.textContent='Arsip gagal dimuat: '+e.message;
+ }
 }
 async function restoreChatConversation(id){
  try{
-  await api('/api/chat/history/'+encodeURIComponent(id)+'/restore/',{method:'POST'});
+  const response=await api('/api/chat/history/'+encodeURIComponent(id)+'/restore/',{method:'POST'});
+  await readApiJson(response);
   await refreshChatHistory();
-  status('Percakapan dipulihkan. Seluruh pesan dan memorinya tetap utuh.');
+  await openChatConversation(id);
  }catch(e){status('Gagal memulihkan percakapan: '+e.message)}
 }
 function resetChatView(message='Chat baru siap'){
