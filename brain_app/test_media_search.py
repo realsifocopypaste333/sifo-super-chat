@@ -5,6 +5,105 @@ from django.test import SimpleTestCase
 from brain_app import services
 
 
+class DirectProviderDiscoveryTests(SimpleTestCase):
+    def test_youtube_search_uses_yt_dlp_flat_results_without_downloading(self):
+        import sys
+        from types import SimpleNamespace
+
+        captured = {}
+
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                captured["options"] = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return False
+
+            def extract_info(self, query, download=False):
+                captured["query"] = query
+                captured["download"] = download
+                return {
+                    "entries": [{
+                        "id": "AbCdEf12345",
+                        "title": "Ayumi Hamasaki official video",
+                        "thumbnail": "https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg",
+                    }]
+                }
+
+        fake_module = SimpleNamespace(YoutubeDL=FakeYoutubeDL)
+        with patch.dict(sys.modules, {"yt_dlp": fake_module}):
+            results = services._youtube_search_candidates("Ayumi Hamasaki", 4)
+
+        self.assertEqual(captured["query"], "ytsearch4:Ayumi Hamasaki")
+        self.assertFalse(captured["download"])
+        self.assertTrue(captured["options"]["skip_download"])
+        self.assertEqual(
+            results[0]["href"],
+            "https://www.youtube.com/watch?v=AbCdEf12345",
+        )
+        self.assertEqual(
+            results[0]["thumbnail"],
+            "https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg",
+        )
+
+    def test_bilibili_direct_search_normalizes_results_and_thumbnail(self):
+        response = Mock()
+        response.json.return_value = {
+            "data": {
+                "result": [{
+                    "bvid": "BV1xx411c7mD",
+                    "title": "<em class='keyword'>Ayumi</em> Hamasaki live",
+                    "description": "Concert",
+                    "pic": "//i0.hdslb.com/bfs/archive/ayumi.jpg",
+                }]
+            }
+        }
+        with patch.object(services.requests, "get", return_value=response) as request:
+            results = services._bilibili_search_candidates("Ayumi Hamasaki", 5)
+
+        self.assertEqual(
+            results[0]["href"],
+            "https://www.bilibili.com/video/BV1xx411c7mD",
+        )
+        self.assertEqual(results[0]["title"], "Ayumi Hamasaki live")
+        self.assertEqual(
+            results[0]["thumbnail"],
+            "https://i0.hdslb.com/bfs/archive/ayumi.jpg",
+        )
+        self.assertEqual(
+            request.call_args.args[0],
+            "https://api.bilibili.com/x/web-interface/search/type",
+        )
+        self.assertEqual(request.call_args.kwargs["params"]["search_type"], "video")
+
+    def test_odysee_direct_search_normalizes_canonical_lbry_url(self):
+        response = Mock()
+        response.json.return_value = [{
+            "title": "Ayumi Hamasaki live",
+            "canonical_url": "lbry://@ayumi:abcd/artist-live:0123456789abcdef",
+            "thumbnail": "//thumbs.odycdn.com/ayumi.jpg",
+        }]
+        with patch.object(services.requests, "get", return_value=response) as request:
+            results = services._odysee_search_candidates("Ayumi Hamasaki", 5)
+
+        self.assertEqual(
+            results[0]["href"],
+            "https://odysee.com/@ayumi:abcd/artist-live:0123456789abcdef",
+        )
+        self.assertEqual(
+            results[0]["thumbnail"],
+            "https://thumbs.odycdn.com/ayumi.jpg",
+        )
+        self.assertEqual(
+            request.call_args.args[0],
+            "https://lighthouse.odysee.tv/search",
+        )
+        self.assertEqual(request.call_args.kwargs["params"]["mediaType"], "video")
+
+
 class MediaSearchTests(SimpleTestCase):
     def test_image_search_returns_only_unique_safe_local_markdown_images(self):
         from pathlib import Path
