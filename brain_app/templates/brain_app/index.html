@@ -136,6 +136,20 @@ body.history-hidden #chat-history{display:none!important}
 .context-monitor[data-state="running"] .context-monitor-badge{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent)}
 .context-monitor[data-state="warning"] .context-monitor-badge{border-color:color-mix(in srgb,#e6a23c 55%,var(--line));color:#d89a35}
 .context-monitor[data-state="off"] .context-monitor-badge{opacity:.65}
+/* Keep the original AI/Hermes monitor identity; media search is an auxiliary status inside it. */
+.context-monitor[data-media-mode="true"]{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,var(--surface)),var(--surface))}
+.context-monitor[data-media-mode="true"] .context-monitor-badge{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent)}
+.context-monitor[data-media-mode="true"] .context-monitor-title>.eyebrow{color:var(--accent)}
+.media-monitor-strip{margin:0 0 12px;padding:12px;border:1px solid color-mix(in srgb,var(--accent) 32%,var(--line));border-radius:12px;background:linear-gradient(120deg,color-mix(in srgb,var(--accent) 10%,var(--surface-2)),var(--surface-2))}
+.media-monitor-strip[hidden]{display:none!important}
+.media-monitor-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:7px}
+.media-monitor-head strong{font-size:12px;font-weight:800}
+.media-monitor-strip>p{margin:0 0 9px;color:var(--muted);font-size:10px;line-height:1.5}
+.media-monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:7px}
+.media-monitor-grid>div{display:flex;flex-direction:column;gap:3px;min-width:0;padding:8px 9px;border:1px solid var(--line);border-radius:9px;background:color-mix(in srgb,var(--surface) 85%,transparent)}
+.media-monitor-grid span{color:var(--muted);font-size:9px}
+.media-monitor-grid strong{font-size:11px;overflow-wrap:anywhere}
+@media(max-width:700px){.media-monitor-strip{padding:9px}.media-monitor-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 
 .context-monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}
 .context-metric{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 9px;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:9px;background:color-mix(in srgb,var(--surface-2) 68%,transparent)}
@@ -977,6 +991,15 @@ body{position:relative}
     <button id="compression-scroll-down" type="button" title="Gulir ke bawah" aria-label="Gulir ke bawah">↓</button>
    </div>
    <span class="context-monitor-badge" id="compression-state-badge">STANDBY</span>
+  </div>
+  <div class="media-monitor-strip" id="direct-media-status" hidden aria-live="polite">
+   <div class="media-monitor-head"><strong id="direct-media-title">Pencarian media web</strong><span class="context-monitor-badge" id="direct-media-badge">SIAP</span></div>
+   <p id="direct-media-description">Informasi pencarian foto/video langsung. Panel AI/Hermes dan metrik aslinya tetap dipertahankan.</p>
+   <div class="media-monitor-grid">
+    <div><span>Hasil diperoleh</span><strong id="direct-media-count">0</strong></div>
+    <div><span>Target</span><strong id="direct-media-target">100 foto</strong></div>
+    <div><span>Arsip unduhan</span><strong id="direct-media-archive">Belum tersedia</strong></div>
+   </div>
   </div>
   <div class="compression-monitor-scroll" id="compression-monitor-scroll" tabindex="0">
   <div class="context-monitor-grid">
@@ -3919,6 +3942,7 @@ function setCompressionState(state,badge,title,description){
 }
 function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan dievaluasi ketika pesan terkumpul dan ambang tercapai.'){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
+ const mediaStrip=$('direct-media-status');if(mediaStrip)mediaStrip.hidden=true;
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  setCompressionState('idle','STANDBY','Compressor siap memantau',message);
  compressionText('compression-engine-value','Hermes ContextCompressor');
@@ -3943,8 +3967,14 @@ function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan diev
 }
 function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',archived=false){
  const english=uiLanguage()==='en';
+ const panel=$('compression-monitor');
  const photoMode=kind!=='video';
  const modelLabel=$('model-select')?.selectedOptions?.[0]?.textContent?.trim()||'Model AI terkonfigurasi';
+ const strip=$('direct-media-status');
+ if(panel)panel.dataset.mediaMode='true';
+ setCompressionMonitorVisible(true,true);
+ if(strip)strip.hidden=false;
+
  const complete=stage==='success'&&(photoMode?count>=target:count>0);
  const state=stage==='running'?'running':(complete?'success':'warning');
  const badge=stage==='running'
@@ -3959,40 +3989,24 @@ function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',a
     :(english?count+' video results found':count+' hasil video ditemukan'));
  const description=stage==='running'
   ?(photoMode
-    ?(english?'SIFO is finding source images, validating the files and saving usable photos locally. The selected AI model remains unchanged.':'SIFO sedang mencari foto dari web, memvalidasi file, dan menyimpan foto yang bisa dipakai ke penyimpanan lokal. Model AI yang dipilih tidak diubah.')
-    :(english?'SIFO is retrieving video results directly from the web. The selected AI model remains unchanged.':'SIFO sedang mengambil hasil video langsung dari web. Model AI yang dipilih tidak diubah.'))
+    ?(english?'SIFO is finding, validating and saving web photos. AI model configuration is preserved; direct media lookup does not run model inference.':'SIFO sedang mencari, memvalidasi, dan menyimpan foto dari web. Konfigurasi model AI tetap dipertahankan; pencarian media langsung tidak menjalankan inferensi model.')
+    :(english?'SIFO is retrieving video results directly. AI model configuration is preserved.':'SIFO sedang mengambil hasil video secara langsung. Konfigurasi model AI tetap dipertahankan.')
   :(photoMode
-    ?(complete
-      ?(english?'The 100-photo target was reached. Every photo is visible below and has its own download link.'+(archived?' A complete archive is also ready.':''):'Target 100 foto tercapai. Semua foto tampil di bawah dan masing-masing memiliki tautan unduh.'+(archived?' Arsip lengkap juga siap diunduh.':''))
-      :(english?'Retrieved '+count+' valid unique photos out of '+target+'. Each available photo can be downloaded below.'+(archived?' A ZIP/7z archive is also ready.':''):'Berhasil memperoleh '+count+' foto unik yang valid dari target '+target+'. Setiap foto yang tersedia dapat diunduh dari tombol di bawah.'+(archived?' Arsip ZIP/7z juga siap diunduh.':'')))
-    :(count>0
-      ?(english?'Video results are shown below.':'Hasil video ditampilkan di bawah.')
-      :(english?'No valid video result was returned.':'Tidak ada hasil video valid yang ditemukan.')));
- setCompressionMonitorVisible(true,true);
- const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
+    ?(english?'Downloaded '+count+' valid unique photos out of '+target+'. Each photo is shown below and can be downloaded individually.'+(archived?' A complete archive is ready too.':''):'Berhasil mengunduh '+count+' foto unik dari target '+target+'. Foto ditampilkan di bawah dan bisa diunduh satu per satu.'+(archived?' Arsip lengkap juga siap.':''))
+    :(count>0?(english?'Video results are shown below.':'Hasil video ditampilkan di bawah.'):(english?'No valid video results were found.':'Tidak ada hasil video valid.')));
+
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  setCompressionState(state,badge,title,description);
- compressionText('compression-engine-value',photoMode?'SIFO Web Image Search':'SIFO Web Video Search');
- compressionText('compression-method-value',photoMode?'Multi-query search · validation · deduplication':'Web video search · safe embeds');
- compressionText('compression-backend-value','Web search + local media storage');
- compressionText('compression-model-value','Not required for direct media search');
- compressionText('compression-chat-model-value',modelLabel+' · unchanged');
- compressionText('compression-threshold-value',photoMode?target+' unique photos':'Video results');
- compressionText('compression-context-value',photoMode?count+' / '+target+' photos':count+' video results');
- compressionText('compression-saved-value','—');
- compressionText('compression-ratio-value','—');
- compressionText('compression-messages-value',photoMode?count+' downloaded photo files':count+' video results');
- compressionText('compression-summary-value','Not needed for media search');
- compressionText('compression-protection-value','Chat transcript retained');
- compressionText('compression-gpu-value','Not used for direct media search');
- compressionText('compression-chat-gpu-value','Model/GPU settings unchanged');
- compressionText('compression-archive-value',photoMode?(archived?'Verified downloadable archive':'Per-photo downloads available'):'No photo archive required');
- compressionText('compression-reason-value',stage==='running'
-  ?(english?'Searching multiple source variations and checking downloaded files.':'Mencari beberapa variasi sumber dan memeriksa file yang diunduh.')
-  :(english?'Count reflects valid unique results actually downloaded.':'Jumlah menunjukkan hasil unik yang benar-benar berhasil diunduh.'));
- compressionText('compression-reason-code',stage==='running'?'direct_media_search_running':(complete?'direct_media_search_complete':'direct_media_search_partial'));
- compressionText('compression-mode-value','direct_web_media_search');
- compressionText('compression-safety-value','Validated local media files; transcript retained; AI/GPU settings unchanged');
+ compressionText('direct-media-title',title);
+ compressionText('direct-media-badge',badge);
+ compressionText('direct-media-description',description);
+ compressionText('direct-media-count',photoMode?count+' foto':count+' video');
+ compressionText('direct-media-target',photoMode?target+' foto unik':'Hasil video');
+ compressionText('direct-media-archive',photoMode?(archived?'Terverifikasi / siap diunduh':'Unduhan per foto tersedia'):'Tidak diperlukan');
+
+ // Preserve the real AI/Hermes engine, backend, model, context, token and GPU metrics.
+ // Only the auxiliary media strip above reports direct web search activity.
+ compressionText('compression-chat-model-value',modelLabel+' · '+(english?'preserved':'tetap dipilih'));
 }
 function setCompressionMonitorVisible(visible,save=true){
  const panel=$('compression-monitor');
@@ -4003,8 +4017,10 @@ function setCompressionMonitorVisible(visible,save=true){
  }
 }
 function loadCompressionMonitorPreference(){
- let shown=false;
- try{shown=localStorage.getItem('sifo-show-compression-monitor')==='1'}catch(e){}
+ // The AI status is part of the normal chat surface and is visible by default.
+ // Respect an explicit hide choice only if a future UI control stores "0".
+ let shown=true;
+ try{shown=localStorage.getItem('sifo-show-compression-monitor')!=='0'}catch(e){}
  setCompressionMonitorVisible(shown,false);
 }
 loadCompressionMonitorPreference();
@@ -4013,18 +4029,23 @@ $('compression-scroll-up')?.addEventListener('click',()=>compressionMonitorScrol
 $('compression-scroll-down')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
 function setCompressionRunning(){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
+ const mediaStrip=$('direct-media-status');if(mediaStrip)mediaStrip.hidden=true;
+ setCompressionMonitorVisible(true,true);
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  setCompressionState('running','CHECKING','Memeriksa konteks dan GPU Vulkan','Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.');
  compressionText('compression-reason-value','Permintaan sedang dievaluasi oleh compressor.');
  compressionText('compression-reason-code','evaluating_context_and_vulkan');
 }
 function setCompressionFailure(message){
+ const mediaStrip=$('direct-media-status');if(mediaStrip)mediaStrip.hidden=true;
  setCompressionState('warning','REQUEST ERROR','Permintaan compressor belum selesai','Permintaan chat gagal sebelum statistik compressor diterima.');
  compressionText('compression-reason-value',message||'Kesalahan permintaan tidak diketahui.');
  compressionText('compression-reason-code','request_failed');
 }
 function renderCompressionStatus(stats,response={}){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
+ const mediaStrip=$('direct-media-status');if(mediaStrip)mediaStrip.hidden=true;
+ setCompressionMonitorVisible(true,true);
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  if(!stats){setCompressionFailure('Respons API tidak menyertakan objek compression.');return}
  const reason=String(stats.reason||'unknown');
