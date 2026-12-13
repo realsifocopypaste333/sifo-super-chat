@@ -21,6 +21,7 @@ import subprocess
 import tempfile
 import shutil
 import logging
+import secrets
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -1463,7 +1464,7 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
     return re.sub(r"\n{3,}", "\n\n", formatted).strip()
 
 
-def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
+def _fetch_public_web_page(url: str, max_bytes: int = 32 * 1024 * 1024) -> dict:
     """Download a complete public page, validating every redirect destination."""
     raw_url = str(url or "").strip()
     if not raw_url or len(raw_url) > 2048:
