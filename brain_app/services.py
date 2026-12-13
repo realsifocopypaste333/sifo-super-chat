@@ -2135,17 +2135,23 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
 
 
 def _safe_video_embed(value):
-    """Convert known public video-page URLs into provider-specific, allowlisted embed URLs."""
+    """Convert known public video/audio pages to tightly validated provider embeds."""
     raw = _safe_public_media_url(value)
     if not raw:
         return None
     try:
         parsed = urlsplit(raw)
+        if parsed.scheme.casefold() != "https" or parsed.username or parsed.password:
+            return None
         host = (parsed.hostname or "").casefold().rstrip(".")
         path = parsed.path or ""
         query = parsed.query or ""
 
-        if host in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com"}:
+        youtube_hosts = {
+            "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
+            "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com",
+        }
+        if host in youtube_hosts:
             video_id = ""
             if host.endswith("youtu.be"):
                 video_id = path.strip("/").split("/")[0]
@@ -2166,6 +2172,36 @@ def _safe_video_embed(value):
                     return ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + quote(video_id, safe=""))
                 return ("Bilibili", "https://player.bilibili.com/player.html?aid=" + video_id[2:])
 
+        # Odysee's official iframe player uses /$/embed/<channel>/<claim>.
+        if host in {"odysee.com", "www.odysee.com"}:
+            segments = [segment for segment in path.split("/") if segment]
+            if len(segments) >= 4 and segments[:2] == ["$", "embed"]:
+                embed_segments = segments[2:]
+            else:
+                embed_segments = segments
+            if (
+                len(embed_segments) in {2, 3}
+                and all(re.fullmatch(r"[A-Za-z0-9_:@.-]{1,180}", part) for part in embed_segments)
+            ):
+                return (
+                    "Odysee",
+                    "https://odysee.com/$/embed/" + "/".join(embed_segments),
+                )
+
+        # PeerTube is federated, so each public HTTPS instance is its own player
+        # origin. Only its documented embed/watch/short-link path shapes are accepted.
+        peer_tube_id = r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[A-Za-z0-9_-]{22})"
+        peer_tube_match = re.fullmatch(
+            rf"/(?:videos/(?:watch|embed)/|w/)({peer_tube_id})/?",
+            path,
+            re.IGNORECASE,
+        )
+        if peer_tube_match and (parsed.port is None or parsed.port == 443):
+            return (
+                "PeerTube",
+                f"https://{parsed.netloc}/videos/embed/{peer_tube_match.group(1)}",
+            )
+
         if host in {"vimeo.com", "www.vimeo.com", "player.vimeo.com"}:
             match = re.search(r"/(?:video/)?([0-9]{6,12})(?:/|$)", path)
             if match:
@@ -2180,8 +2216,31 @@ def _safe_video_embed(value):
     return None
 
 
-def tool_video_search(query: str, max_results: int = 12) -> str:
-    """Return video-only Markdown using safe embeds from supported public video platforms."""
+def _peertube_search_candidates(query: str, max_results: int):
+    """Search PeerTube's federated index and return untrusted result records."""
+    try:
+        response = requests.get(
+            "https://sepiasearch.org/api/v1/search/videos",
+            params={
+                "search": query,
+                "count": max(1, min(int(max_results), 24)),
+                "sort": "-match",
+                "nsfw": "false",
+            },
+            headers={"Accept": "application/json", "User-Agent": "SIFO media search"},
+            timeout=(4, 12),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        records = payload.get("data", []) if isinstance(payload, dict) else []
+        return [item for item in records if isinstance(item, dict)]
+    except Exception as exc:
+        logger.info("PeerTube federated search unavailable: %s", exc.__class__.__name__)
+        return []
+
+
+def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -> str:
+    """Search video-capable platforms and return safe inline player Markdown."""
     try:
         query = _media_query(query)
         max_results = max(1, min(int(max_results), 24))
@@ -2189,28 +2248,38 @@ def tool_video_search(query: str, max_results: int = 12) -> str:
         return ""
 
     candidates = []
-    # Reserve result slots for Bilibili so a full YouTube result page cannot crowd it out.
-    video_search_limit = max(1, max_results - 4)
     try:
-        candidates.extend(DDGS().videos(query, max_results=video_search_limit) or [])
+        candidates.extend(DDGS().videos(query, max_results=max(1, max_results)) or [])
     except Exception as exc:
         logger.info("Video search index unavailable: %s", exc.__class__.__name__)
 
-    # DDGS video discovery does not reliably index Bilibili; query its public video pages
-    # separately and convert only recognised BV/av links to the official player embed.
+    # Odysee and Bilibili need dedicated text searches because general video
+    # indexes often omit their canonical watch URLs.
     try:
         candidates.extend(
-            DDGS().text(f"site:bilibili.com/video {query}", max_results=min(4, max_results)) or []
+            DDGS().text(f"site:odysee.com {query}", max_results=min(6, max_results)) or []
+        )
+    except Exception as exc:
+        logger.info("Odysee video/audio discovery unavailable: %s", exc.__class__.__name__)
+
+    candidates.extend(_peertube_search_candidates(query, min(8, max_results)))
+
+    try:
+        candidates.extend(
+            DDGS().text(f"site:bilibili.com/video {query}", max_results=min(6, max_results)) or []
         )
     except Exception as exc:
         logger.info("Bilibili video discovery unavailable: %s", exc.__class__.__name__)
 
-    entries = []
+    grouped = {}
     seen = set()
     for item in candidates:
         if not isinstance(item, dict):
             continue
-        page_url = item.get("content") or item.get("url") or item.get("href")
+        page_url = (
+            item.get("embedUrl") or item.get("iframe_src") or item.get("href")
+            or item.get("url") or item.get("content")
+        )
         resolved = _safe_video_embed(page_url)
         if not resolved:
             continue
@@ -2218,11 +2287,40 @@ def tool_video_search(query: str, max_results: int = 12) -> str:
         if embed_url in seen:
             continue
         seen.add(embed_url)
-        title = _media_markdown_label(item.get("title") or item.get("description"), "Video")
-        entries.append(f"![video: {platform} | {title}]({embed_url})")
-        if len(entries) >= max_results:
+        title = _media_markdown_label(
+            item.get("title") or item.get("name") or item.get("description"),
+            "Audio" if media_kind == "audio" else "Video",
+        )
+        grouped.setdefault(platform, []).append((title, embed_url))
+
+    # Interleave providers so results from a large YouTube index do not hide
+    # Odysee, PeerTube, or Bilibili when they have matching public results.
+    platform_order = ["YouTube", "Odysee", "PeerTube", "Bilibili", "Vimeo", "Dailymotion"]
+    entries = []
+    while len(entries) < max_results:
+        added = False
+        for platform in platform_order:
+            items = grouped.get(platform) or []
+            if not items:
+                continue
+            title, embed_url = items.pop(0)
+            entries.append(f"![{media_kind}: {platform} | {title}]({embed_url})")
+            added = True
+            if len(entries) >= max_results:
+                break
+        if not added:
             break
     return "\n\n".join(entries)
+
+
+def tool_video_search(query: str, max_results: int = 12) -> str:
+    """Search YouTube, Odysee, PeerTube, Bilibili and other supported video sources."""
+    return _tool_platform_media_search(query, max_results, "video")
+
+
+def tool_audio_search(query: str, max_results: int = 12) -> str:
+    """Search playable audio/music posts and return inline platform players."""
+    return _tool_platform_media_search(query, max_results, "audio")
 
 
 TOOLS = [
