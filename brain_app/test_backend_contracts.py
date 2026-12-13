@@ -65,6 +65,13 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
         self.assertNotIn("compressionText(", media_status)
         self.assertNotIn("setCompressionMonitorVisible(", media_status)
         self.assertIn("pending.progress", source)
+        self.assertIn("function normalizeDirectMediaSearchText(value)", source)
+        self.assertIn(".replace(/\\barai\\b/g,'cari')", source)
+        self.assertIn(".replace(/\\bgambara\\b/g,'gambar')", source)
+        self.assertGreaterEqual(
+            source.count("const text=normalizeDirectMediaSearchText(value);"),
+            2,
+        )
         self.assertIn(
             "Searching and downloading media directly from the web|Sedang mencari dan mengunduh media langsung dari web",
             source,
