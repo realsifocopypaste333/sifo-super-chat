@@ -178,8 +178,13 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .sifo-source-origin{display:block;margin:1.15em 0 .45em;color:var(--muted);font-size:.82em;line-height:1.45;overflow-wrap:anywhere}
 #page-chat .sifo-source-origin strong{color:var(--text);font-weight:750}
 #page-chat .sifo-source-origin a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
-#page-chat .sifo-source-inline-host{display:contents;min-width:0;max-width:none;overflow:visible;background:transparent;color:inherit;border:0;box-shadow:none;padding:0;margin:0}
-#page-chat .sifo-source-inline-host[aria-busy=true]{display:inline;color:var(--muted);font-size:.9em}
+#page-chat .sifo-source-loading{display:block;margin:.5em 0;color:var(--muted);font:inherit;background:transparent;border:0;box-shadow:none;padding:0}
+#page-chat .article-body [data-sifo-source-content]{color:var(--text)!important;font-family:inherit!important;background:transparent!important;box-shadow:none!important}
+#page-chat .article-body [data-sifo-source-content] a{color:var(--accent)!important;text-decoration:underline;text-underline-offset:2px}
+#page-chat .article-body img{display:inline-block;max-width:100%!important;height:auto;object-fit:contain}
+#page-chat .article-body figure{max-width:100%;margin:1em auto}
+#page-chat .article-body figcaption{color:var(--muted);font-size:.9em;line-height:1.5}
+#page-chat .sifo-embedded-resource-link{color:var(--accent);text-decoration:underline;overflow-wrap:anywhere}
 #page-chat .sifo-source-inline-error{display:block;margin:.5em 0;color:var(--danger);font-weight:650}
 #page-chat .article-body a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 #page-chat .article-body code{font:.88em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:.12em .38em;border-radius:5px;background:var(--surface-3);color:var(--accent)}
@@ -1622,47 +1627,35 @@ function safeOriginalResourceUrl(value,baseUrl,kind='resource'){
   return url.href;
  }catch(_error){return ''}
 }
-function rewriteOriginalSourceCss(css,baseUrl){
- let value=String(css??'');
- value=value.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi,(_match,doubleQuoted,singleQuoted,unquoted)=>{
-  const raw=String(doubleQuoted??singleQuoted??unquoted??'').trim();
-  if(!raw||raw.startsWith('#'))return 'none';
-  if(/^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|ico);/i.test(raw))return 'url("'+raw.replace(/"/g,'%22')+'")';
-  const absolute=safeOriginalResourceUrl(raw,baseUrl,'resource');
-  return absolute?'url("'+absolute.replace(/"/g,'%22')+'")':'none';
- });
- value=value.replace(/:root\b/gi,'.sifo-source-document');
- value=value.replace(/:host(?:\([^)]*\))?/gi,'.sifo-source-document');
- value=value.replace(/\bhtml\b/gi,'.sifo-source-document');
- value=value.replace(/\bbody\b/gi,'.sifo-source-body');
- value=value.replace(/expression\s*\(/gi,'blocked-expression(');
- value=value.replace(/-moz-binding\s*:/gi,'blocked-binding:');
- return value;
+function sanitizeOriginalSourceInlineStyle(value){
+ const allowed=new Set([
+  'width','min-width','max-width','height','min-height','max-height',
+  'margin','margin-top','margin-right','margin-bottom','margin-left',
+  'padding','padding-top','padding-right','padding-bottom','padding-left',
+  'text-align','vertical-align','white-space','word-break','overflow-wrap',
+  'object-fit','object-position','aspect-ratio','float','clear',
+  'font-size','font-weight','font-style','line-height','letter-spacing',
+  'list-style-type','list-style-position','border-collapse','table-layout',
+  'caption-side','flex-basis','flex-grow','flex-shrink','align-items',
+  'justify-content','gap','column-gap','row-gap'
+ ]);
+ return String(value??'').split(';').map(declaration=>{
+  const separator=declaration.indexOf(':');
+  if(separator<1)return '';
+  const property=declaration.slice(0,separator).trim().toLowerCase();
+  const raw=declaration.slice(separator+1).trim();
+  if(!allowed.has(property)||!raw)return '';
+  if(/url\\s*\\(|expression\\s*\\(|javascript:|!important|var\\s*\\(/i.test(raw))return '';
+  if(/[\\u0000-\\u001f]/.test(raw))return '';
+  return property+':'+raw;
+ }).filter(Boolean).join(';');
 }
 function sanitizeOriginalSourceNode(node,baseUrl){
  if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.nodeValue??'');
  if(node.nodeType!==Node.ELEMENT_NODE)return null;
  const tag=node.tagName.toUpperCase();
- if(['SCRIPT','OBJECT','EMBED','APPLET','PORTAL','FOREIGNOBJECT'].includes(tag))return null;
+ if(['SCRIPT','OBJECT','EMBED','APPLET','PORTAL','FOREIGNOBJECT','STYLE','LINK'].includes(tag))return null;
  if(tag==='BASE'||tag==='META')return null;
- if(tag==='LINK'){
-  const rel=String(node.getAttribute('rel')||'').toLowerCase().split(/\s+/);
-  if(!rel.includes('stylesheet'))return null;
-  const href=safeOriginalResourceUrl(node.getAttribute('href'),baseUrl,'resource');
-  if(!href)return null;
-  const link=document.createElement('link');
-  link.rel='stylesheet';link.href=href;
-  const media=node.getAttribute('media');if(media)link.media=media;
-  const title=node.getAttribute('title');if(title)link.title=title;
-  link.referrerPolicy='no-referrer';
-  return link;
- }
- if(tag==='STYLE'){
-  const style=document.createElementNS(node.namespaceURI||'http://www.w3.org/1999/xhtml','style');
-  const media=node.getAttribute('media');if(media)style.media=media;
-  style.textContent=rewriteOriginalSourceCss(node.textContent||'',baseUrl);
-  return style;
- }
  if(tag==='FORM'){
   const fragment=document.createDocumentFragment();
   Array.from(node.childNodes).forEach(child=>{
@@ -1682,24 +1675,25 @@ function sanitizeOriginalSourceNode(node,baseUrl){
   return embedded;
  }
  const clone=document.createElementNS(node.namespaceURI||'http://www.w3.org/1999/xhtml',tag.toLowerCase());
+ clone.setAttribute('data-sifo-source-content','true');
  for(const attribute of Array.from(node.attributes)){
   const name=attribute.name.toLowerCase(),raw=attribute.value;
-  if(name.startsWith('on')||['srcdoc','nonce','integrity','autofocus'].includes(name))continue;
+  if(name.startsWith('on')||['srcdoc','nonce','integrity','autofocus','class','bgcolor','color','text','link','vlink','alink','bordercolor','background'].includes(name))continue;
   if(name==='style'){
-   const cleanStyle=rewriteOriginalSourceCss(raw,baseUrl);
+   const cleanStyle=sanitizeOriginalSourceInlineStyle(raw);
    if(cleanStyle)clone.setAttribute('style',cleanStyle);
    continue;
   }
-  if(['href','src','poster','cite','xlink:href','background','longdesc'].includes(name)){
-   const kind=(name==='src'||name==='poster'||name==='background')?'image':'link';
+  if(['href','src','poster','cite','xlink:href','longdesc'].includes(name)){
+   const kind=(name==='src'||name==='poster')?'image':'link';
    const resolved=safeOriginalResourceUrl(raw,baseUrl,kind);
    if(resolved)clone.setAttribute(name,resolved);
    continue;
   }
   if(['srcset','imagesrcset'].includes(name)){
-   if(/^data:image\//i.test(raw.trim())){clone.setAttribute(name,raw);continue}
+   if(/^data:image\\//i.test(raw.trim())){clone.setAttribute(name,raw);continue}
    const candidates=raw.split(',').map(candidate=>{
-    const parts=candidate.trim().match(/^(\S+)(\s+.*)?$/);
+    const parts=candidate.trim().match(/^(\\S+)(\\s+.*)?$/);
     if(!parts)return '';
     const resolved=safeOriginalResourceUrl(parts[1],baseUrl,'image');
     return resolved?(resolved+(parts[2]||'')):'';
@@ -1718,9 +1712,9 @@ function sanitizeOriginalSourceNode(node,baseUrl){
   if(resolvedImage)clone.setAttribute('src',resolvedImage);
   const lazySet=['data-original-srcset','data-srcset','data-lazy-srcset']
    .map(attribute=>node.getAttribute(attribute)).find(value=>String(value||'').trim());
-  if(lazySet&&!/^data:image\//i.test(lazySet.trim())){
+  if(lazySet&&!/^data:image\\//i.test(lazySet.trim())){
    const candidates=lazySet.split(',').map(candidate=>{
-    const parts=candidate.trim().match(/^(\S+)(\s+.*)?$/);
+    const parts=candidate.trim().match(/^(\\S+)(\\s+.*)?$/);
     if(!parts)return '';
     const resolved=safeOriginalResourceUrl(parts[1],baseUrl,'image');
     return resolved?(resolved+(parts[2]||'')):'';
@@ -1743,52 +1737,22 @@ function sanitizeOriginalSourceNode(node,baseUrl){
  });
  return clone;
 }
-function renderOriginalSourceMarkup(host,markup,sourceUrl){
+function renderOriginalSourceMarkup(anchor,markup,sourceUrl){
  const parsed=new DOMParser().parseFromString(String(markup??''),'text/html');
- const shadow=host.attachShadow({mode:'open'});
- const baseStyle=document.createElement('style');
- baseStyle.textContent=[
-  ':host{display:contents}',
-  '.sifo-source-document{display:contents}'
- ].join('');
- shadow.appendChild(baseStyle);
- const head=parsed.head;
- if(head){
-  Array.from(head.children).forEach(node=>{
-   const safeNode=sanitizeOriginalSourceNode(node,sourceUrl);
-   if(safeNode)shadow.appendChild(safeNode);
-  });
- }
- const root=document.createElementNS('http://www.w3.org/1999/xhtml','html');
- const sourceHead=document.createElementNS('http://www.w3.org/1999/xhtml','head');
- const sourceBody=document.createElementNS('http://www.w3.org/1999/xhtml','body');
- sourceBody.classList.add('sifo-source-body');
- root.className='sifo-source-document';
- if(parsed.documentElement.lang)root.lang=parsed.documentElement.lang;
- if(parsed.documentElement.dir)root.dir=parsed.documentElement.dir;
+ const fragment=document.createDocumentFragment();
  if(parsed.body){
-  Array.from(parsed.body.attributes).forEach(attribute=>{
-   const name=attribute.name.toLowerCase();
-   if(name.startsWith('on')||['srcdoc','nonce','integrity','autofocus'].includes(name))return;
-   if(name==='style'){
-    const cleanStyle=rewriteOriginalSourceCss(attribute.value,sourceUrl);
-    if(cleanStyle)sourceBody.setAttribute('style',cleanStyle);
-   }else sourceBody.setAttribute(name,attribute.value);
-  });
   Array.from(parsed.body.childNodes).forEach(node=>{
    const safeNode=sanitizeOriginalSourceNode(node,sourceUrl);
-   if(safeNode)sourceBody.appendChild(safeNode);
+   if(safeNode)fragment.appendChild(safeNode);
   });
  }
- Array.from(shadow.childNodes).slice(1).forEach(node=>sourceHead.appendChild(node));
- root.append(sourceHead,sourceBody);
- shadow.appendChild(root);
- host.removeAttribute('aria-busy');
- host.dataset.rendered='true';
+ if(!fragment.childNodes.length)throw new Error('The source page has no renderable body content');
+ anchor.replaceWith(fragment);
 }
-async function loadOriginalSourceInline(host,sourceToken,sourceUrl){
- host.setAttribute('aria-busy','true');
- host.textContent=uiLanguage()==='en'?'Loading the complete original page inside this chat…':'Memuat halaman asli lengkap langsung di dalam chat…';
+async function loadOriginalSourceInline(anchor,sourceToken,sourceUrl){
+ anchor.setAttribute('aria-busy','true');
+ anchor.className='sifo-source-loading';
+ anchor.textContent=uiLanguage()==='en'?'Loading the complete original page inside this chat…':'Memuat halaman asli lengkap langsung di dalam chat…';
  try{
   const response=await fetch('/api/web-reader/?source_id='+encodeURIComponent(sourceToken),{
    credentials:'same-origin',
@@ -1797,14 +1761,12 @@ async function loadOriginalSourceInline(host,sourceToken,sourceUrl){
   if(!response.ok)throw new Error('HTTP '+response.status);
   const markup=await response.text();
   if(!markup)throw new Error('Empty source response');
-  host.replaceChildren();
-  renderOriginalSourceMarkup(host,markup,sourceUrl);
+  renderOriginalSourceMarkup(anchor,markup,sourceUrl);
  }catch(error){
-  host.removeAttribute('aria-busy');
-  const notice=document.createElement('div');
+  const notice=document.createElement('p');
   notice.className='sifo-source-inline-error';
   notice.textContent=(uiLanguage()==='en'?'The complete saved source could not be loaded in this chat. ':'Halaman sumber lengkap yang tersimpan tidak dapat dimuat di chat. ')+String(error?.message||'');
-  host.replaceChildren(notice);
+  anchor.replaceWith(notice);
  }
 }
 function renderMarkdownArticle(container,raw){
@@ -1842,11 +1804,10 @@ function renderMarkdownArticle(container,raw){
    link.textContent=' · '+safeSourceUrl;
    sourceLabel.append(link);
   }
-  const sourceHost=document.createElement('div');
-  sourceHost.className='sifo-source-inline-host';
-  sourceHost.setAttribute('aria-label',(sourceTitle||'Original source')+' · '+(uiLanguage()==='en'?'original source content':'isi sumber asli'));
-  container.append(sourceLabel,sourceHost);
-  loadOriginalSourceInline(sourceHost,sourceMarker[1],safeSourceUrl||sourceUrl);
+  const sourceAnchor=document.createElement('p');
+  sourceAnchor.className='sifo-source-loading';
+  container.append(sourceLabel,sourceAnchor);
+  loadOriginalSourceInline(sourceAnchor,sourceMarker[1],safeSourceUrl||sourceUrl);
   continue;
  }
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){
