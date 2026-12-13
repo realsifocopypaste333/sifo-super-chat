@@ -35,6 +35,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertNotIn("allow-scripts", policy)
         self.assertIn(b"FULL-ORIGINAL-SOURCE-CONTENT", response.content)
         self.assertIn(b'<base href="https://example.org/source">', response.content)
+        self.assertIn(b"<main>FULL-ORIGINAL-SOURCE-CONTENT</main>", response.content)
+        self.assertEqual(
+            response.content.count(b"FULL-ORIGINAL-SOURCE-CONTENT"),
+            1,
+            "The inline source endpoint must return the complete archived body once.",
+        )
 
     def test_standalone_indonesian_language_command_skips_ai_and_memory(self):
         self.assertTrue(services._is_standalone_language_directive("pakai yg bahasa indonesia"))

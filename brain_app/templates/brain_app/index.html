@@ -182,16 +182,17 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .sifo-source-card-badge{display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 8px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:20px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--accent);font-size:.72em;font-weight:800;white-space:nowrap}
 #page-chat .sifo-source-card-open{flex:none;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--accent);font-size:.8em;font-weight:750;text-decoration:none;white-space:nowrap}
 #page-chat .sifo-source-card-open:hover{border-color:var(--accent);background:var(--surface-3)}
-#page-chat .sifo-source-frame{display:block;width:100%;height:82vh;min-height:360px;border:0;background:#fff}
 #page-chat .sifo-sources-stack{display:block;width:100%;margin:1.25em 0 1.6em;overflow:hidden;border:1px solid color-mix(in srgb,var(--line) 72%,var(--accent));border-radius:15px;background:var(--surface);box-shadow:0 8px 26px rgba(0,0,0,.09)}
 #page-chat .sifo-sources-stack-head{padding:13px 16px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 10%,var(--surface-2)),var(--surface-2))}
 #page-chat .sifo-sources-stack-title{color:var(--text);font-size:1em;font-weight:850;line-height:1.35}
 #page-chat .sifo-sources-stack-note{margin-top:4px;color:var(--muted);font-size:.78em;line-height:1.5}
-#page-chat .sifo-sources-stack .sifo-source-card{margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
-#page-chat .sifo-sources-stack .sifo-source-card-head{border-radius:0}
+#page-chat .sifo-sources-stack .sifo-source-card{display:block;width:100%;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+#page-chat .sifo-sources-stack .sifo-source-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 8%,var(--surface-2)),var(--surface-2))}
+#page-chat .sifo-source-inline-host{display:block;width:100%;min-width:0;overflow:visible;border-top:1px solid var(--line);background:#fff;color:#202124}
+#page-chat .sifo-source-inline-host[aria-busy=true]{padding:18px 16px;color:var(--muted);font-size:.9em}
+#page-chat .sifo-source-inline-error{padding:18px 16px;color:var(--danger);font-weight:650}
 #page-chat .sifo-source-separator{height:1px;margin:0 16px;background:color-mix(in srgb,var(--accent) 24%,var(--line))}
-@media(max-width:680px){#page-chat .sifo-sources-stack{border-radius:11px}#page-chat .sifo-sources-stack-head{padding:11px 12px}#page-chat .sifo-source-separator{margin:0 12px}}
-@media(max-width:680px){#page-chat .sifo-source-card{border-radius:11px}#page-chat .sifo-source-card-head{align-items:flex-start;flex-direction:column;padding:11px 12px}#page-chat .sifo-source-frame{height:72vh;min-height:560px}}
+@media(max-width:680px){#page-chat .sifo-sources-stack{border-radius:11px}#page-chat .sifo-sources-stack-head{padding:11px 12px}#page-chat .sifo-sources-stack .sifo-source-card-head{align-items:flex-start;flex-direction:column;padding:11px 12px}#page-chat .sifo-source-separator{margin:0 12px}}
 #page-chat .article-body a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 #page-chat .article-body code{font:.88em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:.12em .38em;border-radius:5px;background:var(--surface-3);color:var(--accent)}
 #page-chat .article-body pre{overflow:auto;padding:1em;margin:1em 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);white-space:pre}
@@ -1622,6 +1623,179 @@ function splitReadableParagraph(value){
  if(current.length)groups.push(current.join(' ').trim());
  return groups;
 }
+function safeOriginalResourceUrl(value,baseUrl,kind='resource'){
+ const raw=String(value??'').trim();
+ if(!raw||raw.startsWith('#'))return raw;
+ if(kind==='link'&&/^(?:mailto|tel):/i.test(raw))return raw;
+ if(kind==='image'&&/^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|ico);/i.test(raw))return raw;
+ try{
+  const url=new URL(raw,baseUrl);
+  if(!['http:','https:'].includes(url.protocol))return '';
+  return url.href;
+ }catch(_error){return ''}
+}
+function rewriteOriginalSourceCss(css,baseUrl){
+ let value=String(css??'');
+ value=value.replace(/url\(\s*(?:"([^"]*)"|'([^']*)'|([^)]*))\s*\)/gi,(_match,doubleQuoted,singleQuoted,unquoted)=>{
+  const raw=String(doubleQuoted??singleQuoted??unquoted??'').trim();
+  if(!raw||raw.startsWith('#'))return 'none';
+  if(/^data:image\/(?:png|jpe?g|gif|webp|avif|bmp|ico);/i.test(raw))return 'url("'+raw.replace(/"/g,'%22')+'")';
+  const absolute=safeOriginalResourceUrl(raw,baseUrl,'resource');
+  return absolute?'url("'+absolute.replace(/"/g,'%22')+'")':'none';
+ });
+ value=value.replace(/:root\b/gi,'.sifo-source-document');
+ value=value.replace(/:host(?:\([^)]*\))?/gi,'.sifo-source-document');
+ value=value.replace(/\b(?:html|body)\b/gi,'.sifo-source-document');
+ value=value.replace(/expression\s*\(/gi,'blocked-expression(');
+ value=value.replace(/-moz-binding\s*:/gi,'blocked-binding:');
+ return value;
+}
+function sanitizeOriginalSourceNode(node,baseUrl){
+ if(node.nodeType===Node.TEXT_NODE)return document.createTextNode(node.nodeValue??'');
+ if(node.nodeType!==Node.ELEMENT_NODE)return null;
+ const tag=node.tagName.toUpperCase();
+ if(['SCRIPT','OBJECT','EMBED','APPLET','PORTAL','FOREIGNOBJECT'].includes(tag))return null;
+ if(tag==='BASE'||tag==='META')return null;
+ if(tag==='LINK'){
+  const rel=String(node.getAttribute('rel')||'').toLowerCase().split(/\s+/);
+  if(!rel.includes('stylesheet'))return null;
+  const href=safeOriginalResourceUrl(node.getAttribute('href'),baseUrl,'resource');
+  if(!href)return null;
+  const link=document.createElement('link');
+  link.rel='stylesheet';link.href=href;
+  const media=node.getAttribute('media');if(media)link.media=media;
+  const title=node.getAttribute('title');if(title)link.title=title;
+  link.referrerPolicy='no-referrer';
+  return link;
+ }
+ if(tag==='STYLE'){
+  const style=document.createElement('style');
+  const media=node.getAttribute('media');if(media)style.media=media;
+  style.textContent=rewriteOriginalSourceCss(node.textContent||'',baseUrl);
+  return style;
+ }
+ if(tag==='FORM'){
+  const fragment=document.createDocumentFragment();
+  Array.from(node.childNodes).forEach(child=>{
+   const safeChild=sanitizeOriginalSourceNode(child,baseUrl);
+   if(safeChild)fragment.appendChild(safeChild);
+  });
+  return fragment;
+ }
+ if(tag==='IFRAME'){
+  const src=safeOriginalResourceUrl(node.getAttribute('src'),baseUrl,'resource');
+  if(!src)return null;
+  const embedded=document.createElement('iframe');
+  embedded.src=src;embedded.setAttribute('sandbox','');embedded.loading='lazy';
+  embedded.referrerPolicy='no-referrer';
+  embedded.title=node.getAttribute('title')||'Embedded source content';
+  embedded.style.maxWidth='100%';
+  const width=node.getAttribute('width');if(width)embedded.width=width;
+  const height=node.getAttribute('height');if(height)embedded.height=height;
+  return embedded;
+ }
+ const clone=document.createElement(tag.toLowerCase());
+ for(const attribute of Array.from(node.attributes)){
+  const name=attribute.name.toLowerCase(),raw=attribute.value;
+  if(name.startsWith('on')||['srcdoc','nonce','integrity','autofocus'].includes(name))continue;
+  if(name==='style'){
+   const cleanStyle=rewriteOriginalSourceCss(raw,baseUrl);
+   if(cleanStyle)clone.setAttribute('style',cleanStyle);
+   continue;
+  }
+  if(['href','src','poster','cite','xlink:href','background','longdesc'].includes(name)){
+   const kind=(name==='src'||name==='poster'||name==='background')?'image':'link';
+   const resolved=safeOriginalResourceUrl(raw,baseUrl,kind);
+   if(resolved)clone.setAttribute(name,resolved);
+   continue;
+  }
+  if(['srcset','imagesrcset'].includes(name)){
+   if(/^data:image\//i.test(raw.trim())){clone.setAttribute(name,raw);continue}
+   const candidates=raw.split(',').map(candidate=>{
+    const parts=candidate.trim().match(/^(\S+)(\s+.*)?$/);
+    if(!parts)return '';
+    const resolved=safeOriginalResourceUrl(parts[1],baseUrl,'image');
+    return resolved?(resolved+(parts[2]||'')):'';
+   }).filter(Boolean);
+   if(candidates.length)clone.setAttribute(name,candidates.join(', '));
+   continue;
+  }
+  if(name==='action'||name==='formaction')continue;
+  clone.setAttribute(name,raw);
+ }
+ if(['INPUT','BUTTON','SELECT','TEXTAREA','OPTION'].includes(tag)){
+  clone.setAttribute('disabled','disabled');
+  clone.setAttribute('aria-disabled','true');
+ }
+ if(tag==='VIDEO'||tag==='AUDIO'){
+  clone.removeAttribute('autoplay');
+  clone.setAttribute('preload','metadata');
+ }
+ Array.from(node.childNodes).forEach(child=>{
+  const safeChild=sanitizeOriginalSourceNode(child,baseUrl);
+  if(safeChild)clone.appendChild(safeChild);
+ });
+ return clone;
+}
+function renderOriginalSourceMarkup(host,markup,sourceUrl){
+ const parsed=new DOMParser().parseFromString(String(markup??''),'text/html');
+ const shadow=host.attachShadow({mode:'open'});
+ const baseStyle=document.createElement('style');
+ baseStyle.textContent=[
+  ':host{display:block;min-width:0;max-width:100%;overflow:visible;color:#202124}',
+  '*,*::before,*::after{box-sizing:border-box}',
+  '.sifo-source-document{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;color:#202124;background:#fff;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55}',
+  '.sifo-source-document img,.sifo-source-document video,.sifo-source-document canvas,.sifo-source-document svg{max-width:100%;height:auto}',
+  '.sifo-source-document table{max-width:100%;border-collapse:collapse}',
+  '.sifo-source-document pre{max-width:100%;overflow:auto}',
+  '.sifo-source-document iframe{display:block;width:100%;max-width:100%;min-height:180px;border:1px solid #ddd}',
+  '.sifo-source-document a{overflow-wrap:anywhere}',
+  '.sifo-source-document input,.sifo-source-document button,.sifo-source-document select,.sifo-source-document textarea{max-width:100%}'
+ ].join('');
+ shadow.appendChild(baseStyle);
+ const head=parsed.head;
+ if(head){
+  Array.from(head.children).forEach(node=>{
+   const safeNode=sanitizeOriginalSourceNode(node,sourceUrl);
+   if(safeNode)shadow.appendChild(safeNode);
+  });
+ }
+ const root=document.createElement('div');
+ root.className='sifo-source-document';
+ if(parsed.documentElement.lang)root.lang=parsed.documentElement.lang;
+ if(parsed.body){
+  if(parsed.body.className)root.className+=' '+parsed.body.className;
+  if(parsed.body.getAttribute('style'))root.setAttribute('style',rewriteOriginalSourceCss(parsed.body.getAttribute('style'),sourceUrl));
+  Array.from(parsed.body.childNodes).forEach(node=>{
+   const safeNode=sanitizeOriginalSourceNode(node,sourceUrl);
+   if(safeNode)root.appendChild(safeNode);
+  });
+ }
+ shadow.appendChild(root);
+ host.removeAttribute('aria-busy');
+ host.dataset.rendered='true';
+}
+async function loadOriginalSourceInline(host,sourceToken,sourceUrl){
+ host.setAttribute('aria-busy','true');
+ host.textContent=uiLanguage()==='en'?'Loading the complete original page inside this chat…':'Memuat halaman asli lengkap langsung di dalam chat…';
+ try{
+  const response=await fetch('/api/web-reader/?source_id='+encodeURIComponent(sourceToken),{
+   credentials:'same-origin',
+   headers:{Accept:'text/html,application/xhtml+xml,text/plain'}
+  });
+  if(!response.ok)throw new Error('HTTP '+response.status);
+  const markup=await response.text();
+  if(!markup)throw new Error('Empty source response');
+  host.replaceChildren();
+  renderOriginalSourceMarkup(host,markup,sourceUrl);
+ }catch(error){
+  host.removeAttribute('aria-busy');
+  const notice=document.createElement('div');
+  notice.className='sifo-source-inline-error';
+  notice.textContent=(uiLanguage()==='en'?'The complete saved source could not be loaded in this chat. ':'Halaman sumber lengkap yang tersimpan tidak dapat dimuat di chat. ')+String(error?.message||'');
+  host.replaceChildren(notice);
+ }
+}
 function renderMarkdownArticle(container,raw){
  const articleRenderId='sifo-article-'+(++articleRenderSequence),fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
  const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0,sourceGroup=null;
@@ -1650,46 +1824,25 @@ function renderMarkdownArticle(container,raw){
    sourceGroup=document.createElement('section');sourceGroup.className='sifo-sources-stack';
    const groupHead=document.createElement('div');groupHead.className='sifo-sources-stack-head';
    const groupTitle=document.createElement('div');groupTitle.className='sifo-sources-stack-title';
-   groupTitle.textContent=uiLanguage()==='en'?'Original pages in this chat':'Halaman asli di chat ini';
+   groupTitle.textContent=uiLanguage()==='en'?'Original pages in this AI message':'Halaman asli di pesan AI ini';
    const groupNote=document.createElement('div');groupNote.className='sifo-sources-stack-note';
-   groupNote.textContent=uiLanguage()==='en'?'Complete source pages are embedded below in this same chat message.':'Halaman sumber lengkap ditampilkan langsung di dalam pesan chat yang sama.';
+   groupNote.textContent=uiLanguage()==='en'?'Every fetched page is rendered directly in this message body.':'Setiap halaman yang berhasil diambil dirender langsung di badan pesan ini.';
    groupHead.append(groupTitle,groupNote);sourceGroup.append(groupHead);container.append(sourceGroup);
   }
   const card=document.createElement('section');card.className='sifo-source-card';
   const head=document.createElement('div');head.className='sifo-source-card-head';
   const info=document.createElement('div');info.style.minWidth='0';
   const heading=document.createElement('div');heading.className='sifo-source-card-title';heading.textContent=sourceTitle||'Original source';
-  const meta=document.createElement('div');meta.className='sifo-source-card-meta';meta.textContent=safeSourceUrl?new URL(safeSourceUrl).hostname:'Original HTML preview';
+  const meta=document.createElement('div');meta.className='sifo-source-card-meta';meta.textContent=safeSourceUrl?new URL(safeSourceUrl).hostname:'Original HTML source';
   const badge=document.createElement('span');badge.className='sifo-source-card-badge';const mediaWikiArticle=sourceMarker[4]==='mediawiki-api-article';badge.textContent=mediaWikiArticle?(uiLanguage()==='en'?'Full Wikipedia article · temporary 7z':'Artikel Wikipedia lengkap · 7z sementara'):(uiLanguage()==='en'?'Original page · temporary 7z':'Halaman asli · 7z sementara');
   info.append(heading,meta);head.append(info,badge);
-  if(safeSourceUrl){const open=document.createElement('a');open.className='sifo-source-card-open';open.href=safeSourceUrl;open.target='_blank';open.rel='noopener noreferrer';open.textContent=uiLanguage()==='en'?'Open website':'Buka situs';head.append(open)}
-  const frame=document.createElement('iframe');frame.className='sifo-source-frame';frame.title=(sourceTitle||'Original source')+' · '+(uiLanguage()==='en'?'original page':'halaman asli');frame.loading='lazy';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-same-origin');
-  const updateFrameHeight=()=>{
-   try{
-    const sourceDoc=frame.contentDocument,root=sourceDoc?.documentElement,body=sourceDoc?.body;
-    if(!root)return;
-    const height=Math.max(root.scrollHeight,root.offsetHeight,body?.scrollHeight||0,body?.offsetHeight||0);
-    if(height>0)frame.style.height=Math.ceil(height)+'px';
-   }catch(_error){/* Keep the safe fixed-height preview if the browser blocks measurement. */}
-  };
-  frame.addEventListener('load',()=>{
-   updateFrameHeight();
-   try{
-    const sourceDoc=frame.contentDocument;
-    const ResizeObserverCtor=sourceDoc?.defaultView?.ResizeObserver;
-    if(ResizeObserverCtor&&sourceDoc.documentElement){
-     const observer=new ResizeObserverCtor(updateFrameHeight);
-     observer.observe(sourceDoc.documentElement);
-     if(sourceDoc.body)observer.observe(sourceDoc.body);
-     frame.__sifoSourceResizeObserver=observer;
-    }
-    sourceDoc?.querySelectorAll('img').forEach(image=>image.addEventListener('load',updateFrameHeight,{once:true}));
-    if(sourceDoc?.fonts?.ready)sourceDoc.fonts.ready.then(updateFrameHeight).catch(()=>{});
-    sourceDoc?.defaultView?.addEventListener('resize',updateFrameHeight);
-   }catch(_error){}
-  });
-  frame.src='/api/web-reader/?source_id='+encodeURIComponent(sourceMarker[1]);
-  card.append(head,frame);sourceGroup.append(card);continue;
+  if(safeSourceUrl){const open=document.createElement('a');open.className='sifo-source-card-open';open.href=safeSourceUrl;open.target='_blank';open.rel='noopener noreferrer';open.textContent=uiLanguage()==='en'?'Open original website':'Buka situs asli';head.append(open)}
+  const sourceHost=document.createElement('div');sourceHost.className='sifo-source-inline-host';
+  sourceHost.setAttribute('role','region');
+  sourceHost.setAttribute('aria-label',(sourceTitle||'Original source')+' · '+(uiLanguage()==='en'?'complete source content':'isi sumber lengkap'));
+  card.append(head,sourceHost);sourceGroup.append(card);
+  loadOriginalSourceInline(sourceHost,sourceMarker[1],safeSourceUrl||sourceUrl);
+  continue;
  }
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){
   const nextNonEmpty=lines.slice(i+1).find(line=>line.trim())?.trim()||'';
@@ -1724,7 +1877,7 @@ function renderMarkdownArticle(container,raw){
    tab.append(thd,tb);tab.setAttribute('aria-label',uiLanguage()==='en'?'Article data table':'Tabel data artikel');const wrap=document.createElement('div');wrap.className='article-table-wrap';wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label',uiLanguage()==='en'?'Scrollable article table':'Tabel artikel yang dapat digulir');wrap.append(tab);container.append(wrap);continue;
   }
  }
- if(/^>\s?/.test(t)){const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));const b=document.createElement('blockquote'),p=document.createElement('p');appendInlineMarkdown(p,q.join(' '));b.append(p);container.append(b);continue}
+ if(/^\s*>\s?/.test(t)){const q=[];while(i<lines.length&&/^\s*>/.test(lines[i]))q.push(lines[i++].replace(/^\s*>\s?/,''));const b=document.createElement('blockquote'),p=document.createElement('p');appendInlineMarkdown(p,q.join(' '));b.append(p);container.append(b);continue}
  if(/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const ordered=/^\s*\d+[.)]/.test(lines[i]),list=document.createElement(ordered?'ol':'ul');while(i<lines.length&&/^(\s*)([-+*]|\d+[.)])\s+/.test(lines[i])){const m=lines[i++].match(/^(\s*)([-+*]|\d+[.)])\s+(.*)$/),li=document.createElement('li');appendInlineMarkdown(li,m[3]);list.append(li)}container.append(list);continue}
  const para=[t];i++;while(i<lines.length&&lines[i].trim()&&!/^(#{1,4})\\s|^~~~|^>\\s?|^(\\s*)([-+*]|\\d+[.)])\\s+/.test(lines[i].trim())&&!lines[i].trim().startsWith(fence)){para.push(lines[i++].trim())}splitReadableParagraph(para.join(' ')).forEach(chunk=>{const p=document.createElement('p');appendInlineMarkdown(p,chunk);container.append(p)})
  }

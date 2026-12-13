@@ -2323,7 +2323,7 @@ def api_code_patch_apply(request):
 @xframe_options_exempt
 @_authenticated_api_required
 def api_web_reader(request):
-    """Display a cached original research page in a same-origin sandboxed iframe."""
+    """Return the archived original page HTML for safe inline rendering inside its AI chat message."""
     source_token = (request.GET.get("source_id") or "").strip()
     if source_token:
         try:

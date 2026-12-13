@@ -88,14 +88,17 @@ if missing_article_table:
 source_chat_contract = [
     "sourceGroup.className='sifo-sources-stack'",
     "sourceGroup.append(card)",
-    "frame.setAttribute('sandbox','allow-same-origin')",
-    "frame.addEventListener('load',",
-    "frame.contentDocument",
-    "new ResizeObserverCtor(updateFrameHeight)",
-    "Original pages in this chat",
-    "Halaman asli di chat ini",
-    ".sifo-sources-stack .sifo-source-card",
+    "card.append(head,sourceHost)",
+    "loadOriginalSourceInline(sourceHost,sourceMarker[1],safeSourceUrl||sourceUrl)",
+    "const response=await fetch('/api/web-reader/?source_id='+encodeURIComponent(sourceToken),",
+    "new DOMParser().parseFromString",
+    "host.attachShadow({mode:'open'})",
+    "sanitizeOriginalSourceNode",
+    "sourceShadow",
+    "script-src 'none'",
+    ".sifo-source-inline-host",
 ]
+
 missing_source_chat = [
     item for item in source_chat_contract
     if item not in html and item not in js
@@ -105,8 +108,13 @@ if missing_source_chat:
         "Inline source-in-chat contract missing: "
         + ", ".join(missing_source_chat)
     )
-if "frame.setAttribute('sandbox','')" in html:
-    raise SystemExit("Original source preview must use the read-only same-origin resize sandbox.")
+source_renderer_start = html.find("function renderMarkdownArticle(container,raw){")
+source_renderer_end = html.find("\nfunction addMessage(", source_renderer_start)
+source_renderer = html[source_renderer_start:source_renderer_end]
+if "createElement('iframe')" in source_renderer or "frame.src=" in source_renderer:
+    raise SystemExit("Source pages must render inline in the AI message; nested page iframes are forbidden.")
+if "attachShadow({mode:'open'})" not in source_renderer:
+    raise SystemExit("Source page styles must be isolated inside the chat message with Shadow DOM.")
 
 chat_network_recovery_contract = [
     "error.code='SIFO_NETWORK_ERROR'",
