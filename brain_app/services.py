@@ -1667,7 +1667,8 @@ def detect_direct_media_search_request(message):
         text, re.I,
     ))
     question_like = bool(re.match(
-        r"\s*(?:how|why|what|where|when|who|explain|describe|tell me)\b",
+        r"\s*(?:how|why|what|where|when|who|explain|describe|tell me|"
+        r"siapa(?:kah)?|apa(?:kah)?|bagaimana|mengapa|kenapa|kapan|di\s+mana|dimana)\b",
         text, re.I,
     ))
     if question_like and not starts_with_media:
