@@ -27,6 +27,7 @@ from pathlib import Path
 import requests
 import sqlite_vec
 from bs4 import BeautifulSoup
+from bs4.element import Comment
 from ddgs import DDGS
 from django.conf import settings
 
@@ -1123,32 +1124,29 @@ def tool_web_search(query: str, max_results: int = 8) -> str:
 
 
 def _format_extracted_article_content(article_root, page_url: str) -> str:
-    """Convert a retrieved source page into one inline, image-aware Markdown flow."""
+    """Convert source DOM to structured Markdown without leaking comments or joining words."""
     output = []
 
     def image_markdown(image):
         """Return a browser-loadable image URL, including MediaWiki file-page fallbacks."""
         def usable_image_url(raw_value):
-            raw_value = str(raw_value or "").strip()
+            raw_value = re.sub(r"\s+", "", str(raw_value or "").strip())
             if not raw_value or raw_value.startswith(("data:", "blob:", "javascript:")):
                 return ""
             absolute = urljoin(page_url, raw_value)
             parsed_url = urlsplit(absolute)
             if parsed_url.scheme.casefold() not in {"http", "https"}:
                 return ""
-            # A MediaWiki File: page is HTML, not an image. Never put it in <img src>.
             if re.search(r"/wiki/(?:File|Image):", unquote(parsed_url.path), re.I):
                 return ""
             return absolute.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
 
-        # Prefer explicit lazy-load sources, then the highest-resolution srcset item.
+        raw_src = ""
         for attribute in ("data-src", "data-original", "data-lazy-src", "data-original-src"):
             candidate = usable_image_url(image.get(attribute))
             if candidate:
                 raw_src = candidate
                 break
-        else:
-            raw_src = ""
 
         if not raw_src:
             srcset = str(image.get("data-srcset") or image.get("srcset") or "").strip()
@@ -1173,12 +1171,7 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
         if not raw_src:
             raw_src = usable_image_url(image.get("src") or image.get("resource") or "")
 
-        # Some MediaWiki skins expose the File: page URL on the image instead
-        # of the underlying upload.wikimedia.org asset. Resolve that page through
-        # MediaWiki's Special:FilePath endpoint so the browser receives image bytes.
         if not raw_src:
-            # A few source templates put the File: page in img.src itself and
-            # omit the surrounding <a>. Check both the image and its ancestors.
             linked_pages = [
                 str(image.get("src") or "").strip(),
                 str(image.get("resource") or "").strip(),
@@ -1229,63 +1222,147 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
 
     def inline_content(node):
         parts = []
+        previous_plain_tail = ""
+
         for child in getattr(node, "children", []):
+            # BeautifulSoup represents HTML comments as string-like nodes.
+            # They are editorial/source-code notes, not article prose.
+            if isinstance(child, Comment):
+                continue
+
             tag_name = getattr(child, "name", None)
+            plain = ""
             if not tag_name:
                 value = re.sub(r"\s+", " ", str(child))
-                if value:
-                    parts.append(value)
-                continue
-            tag_name = tag_name.casefold()
-            if tag_name in {"script", "style", "noscript", "svg", "iframe"}:
-                continue
-            if tag_name == "img":
-                rendered = image_markdown(child)
-                if rendered:
-                    parts.append(f" {rendered} ")
-                continue
-            if tag_name == "br":
+                plain = value
+            else:
+                tag_name = tag_name.casefold()
+                if tag_name in {"script", "style", "noscript", "svg", "iframe"}:
+                    continue
+                if tag_name == "img":
+                    value = image_markdown(child)
+                    plain = str(child.get("alt") or child.get("title") or "")
+                elif tag_name == "br":
+                    # A source line break often separates names, dates, or editions.
+                    value = "; "
+                    plain = " "
+                else:
+                    value = inline_content(child)
+                    plain = re.sub(
+                        r"\s+",
+                        " ",
+                        child.get_text(" ", strip=False),
+                    ).strip()
+                    if not value:
+                        continue
+                    if tag_name in {"strong", "b"}:
+                        value = f"**{value}**"
+                    elif tag_name in {"em", "i"}:
+                        value = f"*{value}*"
+                    elif tag_name == "code":
+                        value = "'" + value.replace(chr(96), "") + "'"
+                    elif tag_name == "a" and child.find("img") is None:
+                        href = re.sub(r"\s+", "", str(child.get("href") or "").strip())
+                        absolute = urljoin(page_url, href) if href else ""
+                        if absolute and urlparse(absolute).scheme.casefold() in {"http", "https"}:
+                            absolute = absolute.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+                            value = f"[{value}]({absolute})"
+
+            # HTML often has adjacent spans/links with no whitespace node between
+            # them. Insert a separator only when two word characters would collide.
+            plain_trimmed = str(plain or "").strip()
+            next_plain_head = plain_trimmed[0] if plain_trimmed else ""
+            if (
+                parts
+                and previous_plain_tail
+                and next_plain_head
+                and previous_plain_tail.isalnum()
+                and next_plain_head.isalnum()
+                and not str(parts[-1]).endswith((" ", "\n", "\t"))
+                and not str(value).startswith((" ", "\n", "\t"))
+            ):
                 parts.append(" ")
-                continue
-            value = inline_content(child)
-            if not value:
-                continue
-            if tag_name in {"strong", "b"}:
-                value = f"**{value}**"
-            elif tag_name in {"em", "i"}:
-                value = f"*{value}*"
-            elif tag_name == "code":
-                value = "'" + value.replace(chr(96), "") + "'"
-            elif tag_name == "a" and child.find("img") is None:
-                href = str(child.get("href") or "").strip()
-                absolute = urljoin(page_url, href) if href else ""
-                if absolute and urlparse(absolute).scheme.casefold() in {"http", "https"}:
-                    absolute = absolute.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
-                    value = f"[{value}]({absolute})"
             parts.append(value)
+            if plain_trimmed:
+                previous_plain_tail = plain_trimmed[-1]
+
         return re.sub(r"\s+", " ", "".join(parts)).strip()
 
     def append_table(table):
         rows = []
         for row in table.find_all("tr"):
+            # Do not duplicate rows belonging to a nested table in a cell.
+            if row.find_parent("table") is not table:
+                continue
             cells = row.find_all(["th", "td"], recursive=False)
             values = [inline_content(cell).replace("|", r"\|") for cell in cells]
             if values and any(values):
-                rows.append(values)
+                rows.append((cells, values))
         if not rows:
             return
-        if len(rows) == 1:
-            output.append(" · ".join(value for value in rows[0] if value))
+
+        caption = table.find("caption", recursive=False)
+        if caption:
+            caption_text = inline_content(caption)
+            if caption_text:
+                output.append(f"*{caption_text}*")
+
+        is_infobox = "infobox" in (table.get("class") or [])
+        if is_infobox:
+            pair_rows = []
+
+            def flush_pairs():
+                if not pair_rows:
+                    return
+                output.append("| Field | Details |")
+                output.append("| --- | --- |")
+                output.extend(
+                    f"| **{label}** | {value} |"
+                    for label, value in pair_rows
+                )
+                pair_rows.clear()
+
+            for cells, values in rows:
+                if len(cells) == 2 and (
+                    cells[0].name == "th" or cells[0].get("scope") == "row"
+                ):
+                    pair_rows.append((values[0], values[1]))
+                    continue
+
+                flush_pairs()
+                nonempty = [value for value in values if value]
+                if not nonempty:
+                    continue
+                if len(cells) == 1:
+                    value = nonempty[0]
+                    if cells[0].name == "th":
+                        output.append(f"**{value}**")
+                    else:
+                        output.append(value)
+                else:
+                    output.append(" · ".join(nonempty))
+            flush_pairs()
             return
-        width = max(len(row) for row in rows)
-        rows = [row + [""] * (width - len(row)) for row in rows]
-        header = rows[0]
-        if not any(header):
+
+        header_is_explicit = bool(rows[0][0]) and all(
+            cell.name == "th" for cell in rows[0][0]
+        )
+        if header_is_explicit:
+            header = rows[0][1]
+            data_rows = rows[1:]
+        else:
+            width = max(len(values) for _, values in rows)
             header = [f"Column {index + 1}" for index in range(width)]
+            data_rows = rows
+
+        width = len(header)
         output.append("| " + " | ".join(header) + " |")
         output.append("| " + " | ".join("---" for _ in range(width)) + " |")
-        for row in rows[1:]:
-            output.append("| " + " | ".join(row) + " |")
+        for _, values in data_rows:
+            normalized = values + [""] * max(0, width - len(values))
+            if len(normalized) > width:
+                normalized = normalized[:width - 1] + [" · ".join(normalized[width - 1:])]
+            output.append("| " + " | ".join(normalized) + " |")
 
     def append_list(list_node, depth=0):
         ordered = list_node.name == "ol"
@@ -1312,12 +1389,15 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
                 loose_text.clear()
 
         for child in container.children:
+            if isinstance(child, Comment):
+                continue
             tag_name = getattr(child, "name", None)
             if not tag_name:
                 value = re.sub(r"\s+", " ", str(child)).strip()
                 if value:
                     loose_text.append(value)
                 continue
+
             tag_name = tag_name.casefold()
             if tag_name in {"script", "style", "noscript", "nav", "footer", "header", "form", "svg", "iframe"}:
                 continue
@@ -1325,7 +1405,9 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
                 flush_loose()
                 heading = inline_content(child)
                 if heading:
-                    output.append(("### " if tag_name in {"h1", "h2"} else "#### ") + heading)
+                    source_level = int(tag_name[1])
+                    markdown_level = max(1, min(4, source_level - 1))
+                    output.append(("#" * markdown_level) + " " + heading)
             elif tag_name == "p":
                 flush_loose()
                 paragraph = inline_content(child)
@@ -1454,6 +1536,8 @@ def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
         response.close()
         html = raw_html.decode(encoding, errors="replace")
         soup = BeautifulSoup(html, "html.parser")
+        for comment in soup.find_all(string=lambda value: isinstance(value, Comment)):
+            comment.extract()
         page_title = soup.title.get_text(" ", strip=True) if soup.title else ""
         description_tag = soup.find("meta", attrs={"name": "description"})
         page_description = (
@@ -1659,14 +1743,17 @@ def _direct_web_lookup_subject(query):
 
 
 def _direct_web_lookup_relevance(subject, record):
-    """Reject unrelated search hits before opening pages; handle common GTA naming."""
-    haystack = " ".join((
+    """Reject wrong editions using the result identity, not incidental snippet mentions."""
+    title_url = " ".join((
         str(record.get("title") or ""),
         str(record.get("url") or ""),
+    )).casefold()
+    searchable = " ".join((
+        title_url,
         str(record.get("snippet") or ""),
     )).casefold()
-    haystack = re.sub(r"[^a-z0-9]+", " ", haystack)
-    padded = f" {haystack} "
+    title_url_normalized = re.sub(r"[^a-z0-9]+", " ", title_url).strip()
+    padded = f" {re.sub(r'[^a-z0-9]+', ' ', searchable).strip()} "
     query = re.sub(r"[^a-z0-9]+", " ", str(subject or "").casefold()).split()
     stopwords = {
         "the", "a", "an", "of", "for", "and", "or", "to", "in", "on",
@@ -1676,23 +1763,57 @@ def _direct_web_lookup_relevance(subject, record):
     terms = [term for term in query if term not in stopwords]
     if not terms:
         return 1
+
+    is_gta_query = "gta" in terms or all(
+        token in terms for token in ("grand", "theft", "auto")
+    )
+    version_pattern = None
+    if is_gta_query and any(term in {"5", "v", "6", "vi"} for term in terms):
+        if any(term in {"5", "v"} for term in terms):
+            version_pattern = re.compile(
+                r"\b(?:gta\s+(?:5|v)|grand\s+theft\s+auto\s+(?:5|v))\b"
+            )
+        else:
+            version_pattern = re.compile(
+                r"\b(?:gta\s+(?:6|vi)|grand\s+theft\s+auto\s+(?:6|vi))\b"
+            )
+        # The requested edition must be present in the page identity itself.
+        # A GTA VI article mentioning GTA V in its snippet is not a GTA V result.
+        if not version_pattern.search(title_url_normalized):
+            return 0
+
+    # Exclude Wikipedia administrative/discussion pages from article results.
+    path = urlparse(str(record.get("url") or "")).path.casefold()
+    if path.startswith("/wiki/wikipedia:") or path.startswith("/wiki/talk:"):
+        return 0
+
     matched = 0
     for term in terms:
         if term == "gta":
-            found = " gta " in padded or all(token in padded for token in (" grand ", " theft ", " auto "))
-        elif term in {"5", "v"} and ("gta" in terms or "grand" in padded):
-            found = " 5 " in padded or " v " in padded
+            found = " gta " in padded or all(
+                token in padded for token in (" grand ", " theft ", " auto ")
+            )
+        elif term in {"5", "v", "6", "vi"} and version_pattern is not None:
+            found = bool(version_pattern.search(title_url_normalized))
         elif term in {"cheat", "cheats"}:
-            found = any(item in padded for item in (" cheat ", " cheats ", " cheat code ", " cheat codes "))
+            found = any(item in padded for item in (
+                " cheat ", " cheats ", " cheat code ", " cheat codes "
+            ))
         else:
             found = f" {term} " in padded
         if found:
             matched += 1
-    # For cheat-list searches, require both the franchise and the cheat subject.
+
     if any(term in {"cheat", "cheats"} for term in terms):
-        has_franchise = (" gta " in padded or all(token in padded for token in (" grand ", " theft ", " auto ")))
-        has_cheat = any(item in padded for item in (" cheat ", " cheats ", " cheat code ", " cheat codes "))
+        has_franchise = (
+            " gta " in padded
+            or all(token in padded for token in (" grand ", " theft ", " auto "))
+        )
+        has_cheat = any(item in padded for item in (
+            " cheat ", " cheats ", " cheat code ", " cheat codes "
+        ))
         return matched if has_franchise and has_cheat else 0
+
     return matched if matched >= min(2, len(terms)) else 0
 
 
