@@ -1745,7 +1745,7 @@ function safeVideoEmbedUrl(raw){
   const youtubeHosts=new Set(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','gaming.youtube.com','tv.youtube.com','youtu.be','www.youtu.be','youtube-nocookie.com','www.youtube-nocookie.com']);
   if(youtubeHosts.has(host)){
    let id='';
-   if(host==='youtu.be'||host==='www.youtu.be')id=path.replace(/^\/|\/$/g,'').split('/')[0]||'';
+   if(host==='youtu.be'||host==='www.youtu.be')id=path.replace(/^\//,'').replace(/\/$/,'').split('/')[0]||'';
    else if(path==='/watch')id=u.searchParams.get('v')||'';
    else{const m=path.match(/^\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{6,20})(?:\/|$)/);id=m?m[1]:''}
    if(/^[A-Za-z0-9_-]{6,20}$/.test(id))return 'https://www.youtube-nocookie.com/embed/'+id;
@@ -1769,7 +1769,9 @@ function safeVideoEmbedUrl(raw){
    if(ep)return 'https://player.bilibili.com/player.html?episodeId='+ep[1];
   }
   if(host==='odysee.com'||host==='www.odysee.com'){
-   const parts=path.split('/').filter(Boolean),segments=parts.length>=3&&parts[0]==='  }
+   const parts=path.split('/').filter(Boolean),segments=parts.length>=3&&parts[0]==='$'&&parts[1]==='embed'?parts.slice(2):parts;
+   if((segments.length===1||segments.length===2||segments.length===3)&&segments.every(part=>/^[A-Za-z0-9_:@.-]{1,180}$/.test(part))&&(segments.length!==1||/^[A-Za-z0-9_@.-]{1,150}:[0-9a-f]{16,64}$/i.test(segments[0])))return 'https://odysee.com/$/embed/'+segments.join('/');
+  }
   // PeerTube watch pages use /videos/watch/<uuid>; players use /videos/embed/<uuid>.
   const peerTubeId='(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z0-9_-]{22})';
   if(new RegExp('^/(?:videos/(?:watch|embed)/|w/)'+peerTubeId+'/?$','i').test(path))return h;
@@ -1783,7 +1785,6 @@ function safeVideoEmbedUrl(raw){
  }catch(_){}
  return null;
 }
-
 function appendInlineMarkdown(parent,source){
  const tick=String.fromCharCode(96),pat=new RegExp("!\\[[^\\]]*\\]\\([^)]+\\)|\\[[^\\]]+\\]\\([^)]+\\)|https?:\\/\\/[^\\s<]+|"+tick+"[^"+tick+"]+"+tick+"|\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|\\*[^*\\n]+\\*|_[^_\\n]+_","g");
  const value=String(source??'');let last=0,m;
