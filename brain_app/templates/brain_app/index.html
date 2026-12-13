@@ -2489,7 +2489,7 @@ async function send(options={}){
  const f=options.retry?null:selectedFile;
  const directMediaSearch=!f&&isDirectMediaSearchInput(message);
  const directMediaKind=directMediaSearch?getDirectMediaSearchKind(message):'image';
- const directMediaTarget=directMediaKind==='image'?100:0;
+ const directMediaTarget=directMediaKind==='image'?201:0;
  if(!options.retry){addMessage(message,'user',f?.name);history.push({role:'user',content:message})}
  const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);data.append('conversation_id',requestConversationId);if(f)data.append('file',f);if(options.retry){data.append('retry','1');if(options.retry_of_request_id)data.append('retry_of_request_id',options.retry_of_request_id);}
  const isEnglishUi=uiLanguage()==='en';
