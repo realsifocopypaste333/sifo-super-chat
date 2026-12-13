@@ -34,7 +34,7 @@ from .services import (
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
     get_cached_web_research_source, resolve_media_search_archive,
     resolve_media_search_image, detect_direct_media_search_request,
-    tool_image_search, tool_video_search,
+    tool_image_search, tool_video_search, tool_audio_search,
 )
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
@@ -699,6 +699,43 @@ def _require_vulkan_gpu_acceleration(result):
 _require_full_vulkan_gpu = _require_vulkan_gpu_acceleration
 
 
+def _build_direct_media_result(media_request, image_target=201, language="id"):
+    """Execute a classified media lookup without entering the AI/model pipeline."""
+    kind = media_request["kind"]
+    query = media_request["query"]
+    if kind == "image":
+        media_answer = tool_image_search(query, max_results=image_target)
+        media_count = media_answer.count("/images/photo-")
+        media_target_count = image_target
+        fallback_id = "Tidak ada foto yang berhasil ditemukan dan diunduh dari web."
+        fallback_en = "No photos could be found and downloaded from the web."
+    elif kind == "audio":
+        media_answer = tool_audio_search(query, max_results=12)
+        media_count = media_answer.count("![audio:")
+        media_target_count = 0
+        fallback_id = "Tidak ada hasil audio yang bisa diputar dari sumber yang didukung."
+        fallback_en = "No playable audio results were found on supported sources."
+    else:
+        media_answer = tool_video_search(query, max_results=12)
+        media_count = media_answer.count("![video:")
+        media_target_count = 0
+        fallback_id = "Tidak ada video yang bisa diputar dari sumber yang didukung."
+        fallback_en = "No playable video results were found on supported sources."
+    if not media_answer:
+        media_answer = fallback_en if str(language or "id").lower().startswith("en") else fallback_id
+    return {
+        "jawaban": media_answer,
+        "otak": "SIFO Direct Web Media · tanpa AI",
+        "gpu": None,
+        "compression": {},
+        "media_only": True,
+        "media_kind": kind,
+        "media_count": media_count,
+        "media_target": media_target_count,
+        "media_archive": "/archive/" in media_answer,
+    }
+
+
 @require_POST
 @_authenticated_api_required
 def api_chat(request):
@@ -720,25 +757,7 @@ def api_chat(request):
     try:
         media_request = detect_direct_media_search_request(pesan)
         if media_request:
-            kind = media_request["kind"]
-            media_answer = (
-                tool_video_search(media_request["query"], max_results=12)
-                if kind == "video"
-                else tool_image_search(media_request["query"], max_results=201)
-            )
-            if not media_answer:
-                media_answer = "Tidak ada foto/video yang berhasil ditemukan dan diunduh dari web."
-            hasil = {
-                "jawaban": media_answer,
-                "otak": "SIFO Direct Web Media · tanpa AI",
-                "gpu": None,
-                "compression": {},
-                "media_only": True,
-                "media_kind": kind,
-                "media_count": media_answer.count("/images/photo-") if kind == "image" else media_answer.count("![video:"),
-                "media_target": 201 if kind == "image" else 0,
-                "media_archive": "/archive/" in media_answer,
-            }
+            hasil = _build_direct_media_result(media_request, image_target=201, language=data.get("language", "id"))
         else:
             try:
                 memory_owner_id = _chat_owner_id(request)
@@ -2013,35 +2032,33 @@ def api_chat_upload(request):
                 }
             elif media_request:
                 kind = media_request["kind"]
-                query = media_request["query"]
                 report_progress(
                     "media_search",
-                    ("Searching and downloading photos directly from the web (no AI inference)."
-                     if language.startswith("en")
-                     else "Mencari dan mengunduh foto langsung dari web tanpa pemanggilan AI.")
-                )
-                media_answer = (
-                    tool_video_search(query, max_results=12)
-                    if kind == "video"
-                    else tool_image_search(query, max_results=201)
-                )
-                if not media_answer:
-                    media_answer = (
-                        "No matching media could be downloaded from the web."
-                        if language.startswith("en")
-                        else "Tidak ada foto/video yang berhasil ditemukan dan diunduh dari web."
+                    (
+                        "Searching web audio and preparing inline players without AI inference."
+                        if kind == "audio" and language.startswith("en")
+                        else "Searching web videos and preparing inline players without AI inference."
+                        if kind == "video" and language.startswith("en")
+                        else "Searching and downloading photos directly from the web without AI inference."
+                        if kind == "image" and language.startswith("en")
+                        else "Mencari audio di web dan menyiapkan pemutar langsung tanpa AI."
+                        if kind == "audio"
+                        else "Mencari video di web dan menyiapkan pemutar langsung tanpa AI."
+                        if kind == "video"
+                        else "Mencari dan mengunduh foto langsung dari web tanpa pemanggilan AI."
                     )
-                hasil = {
-                    "jawaban": media_answer,
-                    "otak": "SIFO Direct Web Media · tanpa AI",
-                    "gpu": None,
-                    "compression": {},
-                    "media_only": True,
-                    "media_kind": kind,
-                    "media_count": media_answer.count("/images/photo-") if kind == "image" else media_answer.count("![video:"),
-                    "media_target": 100 if kind == "image" else 0,
-                    "media_archive": "/archive/" in media_answer,
-                }
+                )
+                hasil = _build_direct_media_result(media_request, image_target=100, language=language)
+                report_progress(
+                    "media_playback" if kind in {"video", "audio"} else "media_download",
+                    (
+                        f"{hasil['media_count']} playable media results collected."
+                        if language.startswith("en") and kind in {"video", "audio"}
+                        else f"{hasil['media_count']} pemutar media siap ditampilkan di chat."
+                        if kind in {"video", "audio"}
+                        else f"{hasil['media_count']} foto berhasil diunduh dan divalidasi."
+                    )
+                )
             else:
                 with ollama_request_scope(owner_id, request_id):
                     hasil = proses_chat_ai(
