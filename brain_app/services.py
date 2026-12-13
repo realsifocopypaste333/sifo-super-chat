@@ -2223,7 +2223,7 @@ def _safe_video_embed(value):
             if re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
                 return (
                     "YouTube",
-                    f"https://www.youtube-nocookie.com/embed/{video_id}",
+                    f"https://www.youtube.com/embed/{video_id}",
                 )
 
         # Bilibili also publishes short b23.tv links and bangumi episode URLs.
@@ -2881,7 +2881,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
     # Query each major provider independently. Keeping the calls concurrent
     # prevents a slow source from delaying every other provider's results.
     provider_queries = (
-        ("YouTube", f"site:youtube.com {query}", min(8, max_results)),
+        ("YouTube", f"site:youtube.com {query}", min(24, max_results * 2)),
         ("Odysee", f"site:odysee.com {query}", min(8, max_results)),
         ("Bilibili", f"site:bilibili.com/video {query}", min(8, max_results)),
         ("Vimeo", f"site:vimeo.com {query}", min(4, max_results)),
@@ -2919,7 +2919,9 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         # Native provider adapters keep major platforms discoverable even when
         # a metasearch engine omits or downranks their domains.
         direct_futures = [
-            executor.submit(_youtube_search_candidates, query, min(24, max_results)),
+            executor.submit(
+                _youtube_search_candidates, query, min(24, max(12, max_results * 2))
+            ),
             executor.submit(_odysee_search_candidates, query, min(8, max_results), media_kind),
             executor.submit(_bilibili_search_candidates, query, min(8, max_results)),
         ]
@@ -2999,6 +3001,8 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
     # embed-disabled results are removed and can still be searched on YouTube.
     youtube_results = grouped.get("YouTube") or []
     if youtube_results:
+        youtube_results = youtube_results[:min(len(youtube_results), max(24, max_results * 2))]
+
         def check_youtube_embed(result):
             watch_url = _media_source_page_url("YouTube", "", result[3])
             return _youtube_embed_is_available(watch_url) is not False
