@@ -1242,7 +1242,7 @@ def _public_work_credit_title(query):
     text = re.sub(r"\s+", " ", str(query or "")).strip()
     text = text.split("?", 1)[0].strip()
     patterns = (
-        r"^(?:who\s+is\s+)?(?:the\s+)?(?:author|writer|screenwriter|creator)\s+(?:of|for|dari|untuk)\s+(.+?)$",
+        r"^(?:(?:who\s+is|siapa)\s+)?(?:the\s+)?(?:author|writer|screenwriter|creator)\s+(?:of|for|dari|untuk)\s+(.+?)$",
         r"^(?:who\s+wrote|who\s+created)\s+(.+?)$",
         r"^(?:siapa\s+(?:yang\s+)?(?:menulis|mengarang|menciptakan)\s+)(.+?)$",
         r"^(?:siapa\s+)?(?:penulis|pengarang|pencipta)\s+(?:dari|untuk|of|for)?\s*(.+?)$",
