@@ -1712,7 +1712,7 @@ function appendInlineMarkdown(parent,source){
  const value=String(source??'');let last=0,m;
  while((m=pat.exec(value))){if(m.index>last)parent.append(document.createTextNode(value.slice(last,m.index)));const t=m[0],image=t.match(/^!\[([^\]]*)\]\(([^)]+)\)$/),l=t.match(/^\[([^\]]+)\]\(([^)]+)\)$/);let n=null;
  if(image){
-  const alt=String(image[1]||'').trim(),video=alt.match(/^video:\\s*(.*)$/i);
+  const alt=String(image[1]||'').trim(),video=alt.match(/^video:\s*(.*)$/i);
   if(video){
    const h=safeVideoEmbedUrl(image[2]);
    if(h){n=document.createElement('iframe');n.src=h;n.title=video[1]||'Video';n.loading='lazy';n.referrerPolicy='strict-origin-when-cross-origin';n.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';n.allowFullscreen=true;n.className='sifo-video-embed'}
