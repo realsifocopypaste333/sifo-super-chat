@@ -38,12 +38,29 @@ class DirectMediaIntentRoutingTests(SimpleTestCase):
     def test_frontend_and_backend_share_typo_tolerant_media_aliases(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
-        start = source.index("function isDirectMediaSearchInput(")
-        end = source.index("\nasync function send(", start)
-        detector = source[start:end]
-        self.assertIn("gambar(?:a|nya)?", detector)
-        self.assertIn("|ari|arai|", detector)
-        self.assertIn("tunjuk(?:kan)?", detector)
+        normalizer_start = source.index("function normalizeDirectMediaSearchText(value){")
+        normalizer_end = source.index("\nfunction getDirectMediaSearchKind", normalizer_start)
+        normalizer = source[normalizer_start:normalizer_end]
+        self.assertIn(".replace(/\\barai\\b/g,'cari')", normalizer)
+        self.assertIn(".replace(/\\bgambara\\b/g,'gambar')", normalizer)
+
+        kind_start = source.index("function getDirectMediaSearchKind(value){")
+        kind_end = source.index("\nfunction isDirectMediaSearchInput", kind_start)
+        kind_detector = source[kind_start:kind_end]
+        self.assertIn("['audio'", kind_detector)
+        self.assertIn("normalizeDirectMediaSearchText(value)", kind_detector)
+
+        detector_start = source.index("function isDirectMediaSearchInput(")
+        detector_end = source.index("\nasync function send(", detector_start)
+        detector = source[detector_start:detector_end]
+        self.assertIn("podcasts?", detector)
+        self.assertIn("listen", detector)
+        self.assertIn("normalizeDirectMediaSearchText(value)", detector)
+        self.assertEqual(
+            services.detect_direct_media_search_request("cari audio Ayumi Hamasaki"),
+            {"kind": "audio", "query": "Ayumi Hamasaki"},
+        )
+
 
 
 class DirectMediaStatusUiContractTests(SimpleTestCase):
@@ -81,6 +98,13 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
         self.assertIn("downloaded photo files", source)
         self.assertIn("sifo-media-download", source)
         self.assertIn("searchParams.set('download','1')", source)
+        self.assertIn("odysee.com", source)
+        self.assertIn("sifo-audio-embed", source)
+        self.assertIn("videos/embed", source)
+        self.assertIn("audio=alt.match", source)
+        self.assertIn("sifo-audio-gallery", source)
+        self.assertIn("media_playback:", source)
+        self.assertIn("function normalizeDirectMediaSearchText(value)", source)
 
 
 class DirectMediaDownloadEndpointTests(SimpleTestCase):
