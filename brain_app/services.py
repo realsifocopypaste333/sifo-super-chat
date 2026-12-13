@@ -1258,10 +1258,18 @@ def _is_explicit_direct_web_lookup_request(query):
 
 
 def _direct_web_lookup_subject(query):
-    """Remove common question/search wording while retaining the requested subject."""
+    """Remove source instructions and generic modifiers from a direct web query."""
     text = re.sub(r"\s+", " ", str(query or "")).strip()
-    # A question mark normally separates the subject from source instructions.
     text = text.split("?", 1)[0].strip()
+    # Strip the trailing source instruction, not the actual topic being researched.
+    text = re.split(
+        r"\s*,?\s+(?:please\s+)?(?:check|cek|look\s+up|search|find|verify|"
+        r"research|periksa|lihat|telusuri)\s+(?=(?:wikipedia|wikia|fandom|wiki|"
+        r"official|sumber|referensi|internet|online)\b)",
+        text,
+        maxsplit=1,
+        flags=re.I,
+    )[0]
     text = re.sub(
         r"^(?:please\s+)?(?:who\s+(?:is|was)|what\s+(?:is|are|was)|where\s+is|"
         r"when\s+is|why\s+is|how\s+does|siapa|siapakah|apa\s+itu|apakah|"
@@ -1271,22 +1279,52 @@ def _direct_web_lookup_subject(query):
         flags=re.I,
     )
     text = re.sub(
-        r"^(?:please\s+)?(?:search(?:\s+for)?|find|look\s+up|check|research|"
-        r"verify|cek|cari(?:\s+di\s+internet)?|telusuri|periksa|show|tampilkan|"
-        r"read|baca|summari[sz]e|ringkas)\s+",
+        r"\b(?:yg|yang)\s+(?:lengkap|komplit|terlengkap|full)\b",
         "",
         text,
         flags=re.I,
     )
-    text = re.sub(
-        r"^(?:wikipedia|wikia|fandom|wiki|internet|online|sumber|referensi|berita|news|"
-        r"situs\s+resmi|laman\s+resmi)\s+(?:(?:about|for|tentang|mengenai|untuk)\s+|[:,-]\s*)?",
-        "",
-        text,
-        flags=re.I,
-    )
-    text = re.sub(r"^(?:about|regarding|tentang|mengenai|untuk)\s+", "", text, flags=re.I)
+    text = re.sub(r"\b(?:terlengkap|lengkap|komplit|complete|comprehensive)\b", "", text, flags=re.I)
+    text = re.sub(r"\s+", " ", text)
     return text.strip(" \t\r\n:;,.?!-")[:180] or str(query or "").strip()[:180]
+
+
+def _direct_web_lookup_relevance(subject, record):
+    """Reject unrelated search hits before opening pages; handle common GTA naming."""
+    haystack = " ".join((
+        str(record.get("title") or ""),
+        str(record.get("url") or ""),
+        str(record.get("snippet") or ""),
+    )).casefold()
+    haystack = re.sub(r"[^a-z0-9]+", " ", haystack)
+    padded = f" {haystack} "
+    query = re.sub(r"[^a-z0-9]+", " ", str(subject or "").casefold()).split()
+    stopwords = {
+        "the", "a", "an", "of", "for", "and", "or", "to", "in", "on",
+        "yg", "yang", "lengkap", "komplit", "terlengkap", "complete",
+        "full", "comprehensive", "daftar", "kode",
+    }
+    terms = [term for term in query if term not in stopwords]
+    if not terms:
+        return 1
+    matched = 0
+    for term in terms:
+        if term == "gta":
+            found = " gta " in padded or all(token in padded for token in (" grand ", " theft ", " auto "))
+        elif term in {"5", "v"} and ("gta" in terms or "grand" in padded):
+            found = " 5 " in padded or " v " in padded
+        elif term in {"cheat", "cheats"}:
+            found = any(item in padded for item in (" cheat ", " cheats ", " cheat code ", " cheat codes "))
+        else:
+            found = f" {term} " in padded
+        if found:
+            matched += 1
+    # For cheat-list searches, require both the franchise and the cheat subject.
+    if any(term in {"cheat", "cheats"} for term in terms):
+        has_franchise = (" gta " in padded or all(token in padded for token in (" grand ", " theft ", " auto ")))
+        has_cheat = any(item in padded for item in (" cheat ", " cheats ", " cheat code ", " cheat codes "))
+        return matched if has_franchise and has_cheat else 0
+    return matched if matched >= min(2, len(terms)) else 0
 
 
 def _parse_direct_web_search_results(search_text):
@@ -1313,7 +1351,7 @@ def _parse_direct_web_search_results(search_text):
 
 
 def _run_direct_web_lookup(query, response_language, progress_callback=None):
-    """Search complementary source classes concurrently and display every result together."""
+    """Search in parallel, open relevant pages in parallel, and display full extracted text."""
     language = _normalize_chat_response_language(response_language)
     subject = _direct_web_lookup_subject(query)
     search_queries = (
@@ -1335,7 +1373,7 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
 
     def search_one(search_query):
         try:
-            return tool_web_search(search_query, max_results=6)
+            return tool_web_search(search_query, max_results=8)
         except Exception as exc:
             logger.warning(
                 "Direct web lookup failed for a search query: %s",
@@ -1355,50 +1393,126 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
             failures.append(str(output)[:500])
         for record in records:
             parsed = urlparse(record["url"])
-            key = (parsed.scheme.casefold(), (parsed.hostname or "").casefold(),
-                   parsed.path.rstrip("/"), parsed.query)
+            key = (
+                parsed.scheme.casefold(),
+                (parsed.hostname or "").casefold(),
+                parsed.path.rstrip("/"),
+                parsed.query,
+            )
             if key in seen_urls:
                 continue
+            relevance = _direct_web_lookup_relevance(subject, record)
+            if relevance <= 0:
+                continue
             seen_urls.add(key)
+            record["relevance"] = relevance
             sources.append(record)
-    sources = sources[:24]
 
+    # Prefer directly matching articles over broad category/search landing pages.
+    sources.sort(key=lambda item: item.get("relevance", 0), reverse=True)
+    sources = sources[:10]
+
+    if progress_callback:
+        try:
+            progress_callback(
+                "web_page_fetch",
+                (
+                    f"Membuka {len(sources)} halaman sumber relevan untuk mengambil isi lengkap."
+                    if language == "id"
+                    else f"Opening {len(sources)} relevant source pages to retrieve their full text."
+                ),
+            )
+        except Exception:
+            logger.debug("Direct web page-fetch progress callback failed", exc_info=True)
+
+    def read_source(source):
+        try:
+            page = tool_baca_url(source["url"], include_raw=True)
+        except Exception as exc:
+            logger.info(
+                "Direct web page fetch failed for %s: %s",
+                source["url"],
+                exc.__class__.__name__,
+            )
+            return {**source, "full_text": "", "fetch_error": exc.__class__.__name__}
+        if isinstance(page, dict) and str(page.get("text") or "").strip():
+            return {
+                **source,
+                "title": page.get("title") or source["title"],
+                "url": page.get("url") or source["url"],
+                "full_text": str(page["text"]).strip(),
+                "page_description": str(page.get("description") or "").strip(),
+                "downloaded": True,
+                "fetch_error": "",
+            }
+        error = str(page or "Halaman tidak mengembalikan teks yang dapat dibaca.")
+        return {
+            **source,
+            "full_text": "",
+            "downloaded": False,
+            "fetch_error": error[:300],
+        }
+
+    if sources:
+        with ThreadPoolExecutor(max_workers=min(8, len(sources))) as executor:
+            sources = list(executor.map(read_source, sources))
+
+    full_pages = sum(1 for source in sources if source.get("downloaded"))
     lines = [
-        f"# {subject} — " + ("web research results" if language == "en" else "hasil pencarian web"),
+        f"# {subject} — " + ("full web research" if language == "en" else "riset web lengkap"),
         "",
         (
-            "The results from all source searches are displayed together below. These are search-result excerpts, "
-            "not full-page verification."
+            f"{full_pages} of {len(sources)} relevant pages were downloaded. Full extracted page text is shown "
+            "below; pages that could not be opened are clearly marked as search excerpts."
             if language == "en" else
-            "Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah. Ini adalah cuplikan hasil pencarian, "
-            "bukan verifikasi isi halaman secara penuh."
+            f"{full_pages} dari {len(sources)} halaman relevan berhasil diunduh. Isi teks lengkap halaman yang "
+            "berhasil dibuka ditampilkan di bawah; halaman yang gagal dibuka ditandai sebagai cuplikan pencarian."
         ),
         "",
     ]
     for index, source in enumerate(sources, start=1):
         safe_url = source["url"].replace("(", "%28").replace(")", "%29")
-        lines.extend([
-            f"## {index}. [{source['title']}]({safe_url})",
-            "",
-            (
-                f"*Published: {source['published']} · search excerpt*"
-                if source["published"] and language == "en" else
-                f"*Tanggal: {source['published']} · cuplikan pencarian*"
-                if source["published"] else
-                ("*Search excerpt; publication date not provided.*" if language == "en"
-                 else "*Cuplikan pencarian; tanggal publikasi tidak tersedia.*")
-            ),
-            "",
-            source["snippet"] or ("No snippet was returned." if language == "en" else "Tidak ada ringkasan yang dikembalikan."),
-            "",
-        ])
+        if source.get("downloaded"):
+            lines.extend([
+                f"## {index}. [{source['title']}]({safe_url})",
+                "",
+                (
+                    "*FULL PAGE DOWNLOADED · extracted article/page text*"
+                    if language == "en"
+                    else "*HALAMAN PENUH DIUNDUH · isi teks artikel/halaman yang diekstrak*"
+                ),
+                "",
+            ])
+            if source.get("page_description"):
+                lines.extend([source["page_description"], ""])
+            # Keep all extracted page text; do not replace it with a search snippet
+            # or send it through an LLM summary pass.
+            lines.extend([source["full_text"], ""])
+        else:
+            lines.extend([
+                f"## {index}. [{source['title']}]({safe_url})",
+                "",
+                (
+                    f"*SEARCH EXCERPT ONLY · page fetch unavailable: {source.get('fetch_error') or 'unknown error'}*"
+                    if language == "en"
+                    else f"*HANYA CUPLIKAN PENCARIAN · halaman gagal dibuka: {source.get('fetch_error') or 'kesalahan tidak diketahui'}*"
+                ),
+                "",
+                source.get("snippet") or (
+                    "No page text or search snippet was returned."
+                    if language == "en"
+                    else "Tidak ada isi halaman atau cuplikan pencarian yang dikembalikan."
+                ),
+                "",
+            ])
+
     if not sources:
         lines.extend([
             (
-                "No usable source links were returned by the search providers. The question is not being sent "
+                "No relevant source links were returned by the search providers. The question is not sent "
                 "to the chat model as a substitute for missing evidence."
                 if language == "en" else
-                "Penyedia pencarian tidak mengembalikan tautan sumber yang dapat digunakan. Pertanyaan tidak "
+                "Penyedia pencarian tidak mengembalikan tautan sumber yang relevan. Pertanyaan tidak "
                 "dialihkan ke model chat sebagai pengganti bukti yang tidak tersedia."
             ),
             "",
@@ -1414,9 +1528,9 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
             progress_callback(
                 "finalizing",
                 (
-                    f"Menampilkan {len(sources)} sumber sekaligus; tidak ada putaran LLM tambahan."
+                    f"Menampilkan isi lengkap {full_pages} halaman dan cuplikan {len(sources) - full_pages} halaman sekaligus."
                     if language == "id"
-                    else f"Displaying all {len(sources)} sources together; no additional LLM rounds."
+                    else f"Displaying full text from {full_pages} pages and excerpts from {len(sources) - full_pages} pages together."
                 ),
             )
         except Exception:
@@ -1424,26 +1538,31 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
 
     return {
         "jawaban": "\n".join(lines).strip(),
-        "otak": "SIFO Direct Web Research · parallel source display",
+        "otak": "SIFO Direct Web Research · parallel full-page display",
         "jejak": [
-            f"Empat pencarian sumber dijalankan secara paralel; {len(sources)} tautan unik ditampilkan."
-            if language == "id"
-            else f"Four source searches ran in parallel; {len(sources)} unique links displayed.",
-            "Tidak ada pemanggilan model AI lanjutan untuk menyusun ulang hasil pencarian."
-            if language == "id"
-            else "No follow-up AI model call was made to rewrite the search results.",
+            (
+                f"Empat pencarian berjalan paralel; {len(sources)} sumber relevan dibuka dan {full_pages} isi halaman ditampilkan lengkap."
+                if language == "id"
+                else f"Four searches ran in parallel; {len(sources)} relevant sources were opened and {full_pages} full page texts displayed."
+            ),
+            (
+                "Tidak ada pemanggilan model AI untuk mengganti isi halaman dengan ringkasan."
+                if language == "id"
+                else "No AI model call was made to replace the page contents with a summary."
+            ),
         ],
         "skills_used": [],
         "belajar": {
             "ok": False,
             "alasan": (
-                "Hasil pencarian ditampilkan langsung; tidak ada sintesis AI atau fakta tambahan."
+                "Teks halaman sumber ditampilkan langsung; tidak ada sintesis AI tambahan."
                 if language == "id" else
-                "Search results were displayed directly; no AI synthesis or additional facts were added."
+                "Source page text is displayed directly; no additional AI synthesis was performed."
             ),
         },
         "gpu": None,
         "research_sources": len(sources),
+        "research_full_pages": full_pages,
         "source_display_only": True,
         "source_verification_unavailable": not bool(sources),
         "compression": {},
