@@ -166,7 +166,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertIn("sanitizeOriginalSourceInlineStyle(raw,baseUrl)", source)
         self.assertIn("embedded.className='sifo-embedded-resource-link'", source)
         self.assertIn("clone.setAttribute('data-sifo-source-content','true')", source)
-        self.assertIn("'autofocus','bgcolor','color','text','link','vlink','alink','bordercolor','background'", source)
+        self.assertIn("'autofocus','crossorigin','bgcolor','color','text','link','vlink','alink','bordercolor','background'", source)
         self.assertIn("clone.setAttribute('decoding','async')", source)
         self.assertIn("clone.style.maxWidth='100%'", source)
         self.assertIn("sourceTables.forEach(table=>", source)
