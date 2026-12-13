@@ -2364,6 +2364,14 @@ TOOLS = [
             "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "cari_audio",
+            "description": "Cari audio, lagu, musik, dan podcast publik dari YouTube, Odysee, PeerTube, Bilibili, dan indeks web; tampilkan pemutar langsung di chat.",
+            "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+        },
+    },
 ]
 
 TOOL_DISPATCH = {
@@ -2372,6 +2380,7 @@ TOOL_DISPATCH = {
     "baca_halaman_web": tool_baca_url,
     "cari_gambar": tool_image_search,
     "cari_video": tool_video_search,
+    "cari_audio": tool_audio_search,
 }
 for _workspace_schema in workspace_native.TOOL_SCHEMAS:
     _workspace_tool_name = _workspace_schema["function"]["name"]
