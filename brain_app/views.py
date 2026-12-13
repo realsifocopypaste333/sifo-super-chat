@@ -722,7 +722,7 @@ def api_chat(request):
                 "media_kind": kind,
                 "media_count": media_answer.count("/images/photo-") if kind == "image" else media_answer.count("![video:"),
                 "media_target": 100 if kind == "image" else 0,
-                "media_archive": "[Unduh arsip 7z" in media_answer,
+                "media_archive": "/archive/" in media_answer,
             }
         else:
             try:
@@ -1542,8 +1542,17 @@ def api_media_search_image(request, asset_id, filename):
     if not resolved:
         return _bad("Foto tidak ditemukan atau sudah kedaluwarsa.", status=404)
     path, content_type = resolved
-    response = FileResponse(path.open("rb"), content_type=content_type)
-    response["Content-Disposition"] = "inline"
+    download = request.GET.get("download") == "1"
+    if download:
+        response = FileResponse(
+            path.open("rb"),
+            content_type=content_type,
+            as_attachment=True,
+            filename=path.name,
+        )
+    else:
+        response = FileResponse(path.open("rb"), content_type=content_type)
+        response["Content-Disposition"] = "inline"
     response["Cache-Control"] = "private, max-age=3600"
     response["X-Content-Type-Options"] = "nosniff"
     return response
@@ -1555,11 +1564,17 @@ def api_media_search_archive(request, asset_id):
     path = resolve_media_search_archive(asset_id)
     if not path:
         return _bad("Arsip foto 7z tidak ditemukan atau sudah kedaluwarsa.", status=404)
+    archive_suffix = path.suffix.lower()
+    archive_type = (
+        "application/x-7z-compressed"
+        if archive_suffix == ".7z"
+        else "application/zip"
+    )
     response = FileResponse(
         path.open("rb"),
-        content_type="application/x-7z-compressed",
+        content_type=archive_type,
         as_attachment=True,
-        filename=f"foto-{asset_id[:8]}.7z",
+        filename=f"foto-{asset_id[:8]}{archive_suffix}",
     )
     response["Cache-Control"] = "private, no-store"
     response["X-Content-Type-Options"] = "nosniff"
@@ -1998,7 +2013,7 @@ def api_chat_upload(request):
                     "media_kind": kind,
                     "media_count": media_answer.count("/images/photo-") if kind == "image" else media_answer.count("![video:"),
                     "media_target": 100 if kind == "image" else 0,
-                    "media_archive": "[Unduh arsip 7z" in media_answer,
+                    "media_archive": "/archive/" in media_answer,
                 }
             else:
                 with ollama_request_scope(owner_id, request_id):
