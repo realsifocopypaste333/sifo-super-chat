@@ -343,6 +343,9 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("sifo-media-source-link", source)
         self.assertIn("Buka di ", source)
         self.assertIn("Open original on ", source)
+        self.assertIn(".sifo-video-embed{display:block", source)
+        self.assertIn(".sifo-audio-embed{display:block", source)
+        self.assertIn("min-height:200px;aspect-ratio:16/9;border:0;background:#000", source)
 
 
 class DirectMediaDownloadEndpointTests(SimpleTestCase):
