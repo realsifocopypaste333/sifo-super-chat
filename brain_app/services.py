@@ -1695,6 +1695,11 @@ def detect_direct_media_search_request(message):
         r"only|just|and|dan|saja|can|could|you)\b",
         " ", query, flags=re.I,
     )
+    query = re.sub(
+        r"\b(?:youtube|you\s*tube|youtu\.be|odysee|peer\s*tube|peertube|"
+        r"bilibili|bili\s*bili|b23\.tv|vimeo|daily\s*motion|dailymotion)\b",
+        " ", query, flags=re.I,
+    )
     query = re.sub(r"[\[\]{}<>\"']", " ", query)
     query = re.sub(r"^[\s,.:;!?-]+|[\s,.:;!?-]+$", "", query)
     query = re.sub(r"\s+", " ", query).strip()
@@ -2436,6 +2441,189 @@ def _media_candidate_poster(item, platform, embed_url):
 
 
 
+def _youtube_search_candidates(query: str, max_results: int):
+    """Use yt-dlp's maintained YouTube search extractor without downloading media."""
+    try:
+        import yt_dlp
+
+        limit = max(1, min(int(max_results), 12))
+        options = {
+            "quiet": True,
+            "no_warnings": True,
+            "skip_download": True,
+            "extract_flat": "in_playlist",
+            "playlistend": limit,
+            "socket_timeout": 12,
+            "retries": 1,
+            "extractor_retries": 1,
+        }
+        with yt_dlp.YoutubeDL(options) as extractor:
+            payload = extractor.extract_info(
+                f"ytsearch{limit}:{query}", download=False
+            )
+        entries = payload.get("entries", []) if isinstance(payload, dict) else []
+        candidates = []
+        for entry in entries or []:
+            if not isinstance(entry, dict):
+                continue
+            video_id = str(entry.get("id") or "").strip()
+            page_url = entry.get("webpage_url") or entry.get("original_url")
+            if not isinstance(page_url, str) or not page_url.startswith("https://"):
+                if not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
+                    continue
+                page_url = "https://www.youtube.com/watch?v=" + video_id
+            if not _safe_video_embed(page_url):
+                continue
+            candidate = {
+                "title": entry.get("title") or "YouTube video",
+                "href": page_url,
+                "description": entry.get("description") or "",
+            }
+            thumbnail = entry.get("thumbnail")
+            if isinstance(thumbnail, str) and thumbnail.startswith("https://"):
+                candidate["thumbnail"] = thumbnail
+            candidates.append(candidate)
+        return candidates[:limit]
+    except Exception as exc:
+        logger.info("YouTube direct search unavailable: %s", exc.__class__.__name__)
+        return []
+
+
+def _bilibili_search_candidates(query: str, max_results: int):
+    """Query Bilibili's public video-search endpoint as a first-party fallback."""
+    try:
+        response = requests.get(
+            "https://api.bilibili.com/x/web-interface/search/type",
+            params={
+                "search_type": "video",
+                "keyword": query,
+                "page": 1,
+                "order": "totalrank",
+            },
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) SIFO media search",
+                "Referer": "https://search.bilibili.com/",
+            },
+            timeout=(4, 12),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        data = payload.get("data") if isinstance(payload, dict) else None
+        records = data.get("result", []) if isinstance(data, dict) else []
+        candidates = []
+        for item in records or []:
+            if not isinstance(item, dict):
+                continue
+            bvid = str(item.get("bvid") or "").strip()
+            aid = str(item.get("aid") or "").strip()
+            if re.fullmatch(r"BV[0-9A-Za-z]{10}", bvid, re.IGNORECASE):
+                page_url = "https://www.bilibili.com/video/" + bvid
+            elif aid.isdigit():
+                page_url = "https://www.bilibili.com/video/av" + aid
+            else:
+                continue
+            title = BeautifulSoup(
+                str(item.get("title") or "Bilibili video"), "html.parser"
+            ).get_text(" ", strip=True)
+            description = str(item.get("description") or item.get("tag") or "")
+            candidate = {"title": title, "href": page_url, "description": description}
+            thumbnail = item.get("pic")
+            if isinstance(thumbnail, str) and thumbnail.strip():
+                thumbnail = thumbnail.strip()
+                if thumbnail.startswith("//"):
+                    thumbnail = "https:" + thumbnail
+                elif thumbnail.startswith("http://"):
+                    thumbnail = "https://" + thumbnail[len("http://"):]
+                if thumbnail.startswith("https://"):
+                    candidate["thumbnail"] = thumbnail
+            candidates.append(candidate)
+        return candidates[:max(1, min(int(max_results), 12))]
+    except Exception as exc:
+        logger.info("Bilibili direct search unavailable: %s", exc.__class__.__name__)
+        return []
+
+
+def _odysee_search_candidates(query: str, max_results: int, media_kind: str = "video"):
+    """Search Odysee's public Lighthouse index without depending on a metasearch engine."""
+    try:
+        response = requests.get(
+            "https://lighthouse.odysee.tv/search",
+            params={
+                "s": query,
+                "size": max(1, min(int(max_results), 12)),
+                "from": 0,
+                "claimType": "file",
+                "mediaType": "audio" if media_kind == "audio" else "video",
+                "nsfw": "false",
+                "free_only": "true",
+            },
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "SIFO media search",
+                "Referer": "https://odysee.com/",
+            },
+            timeout=(4, 12),
+        )
+        response.raise_for_status()
+        payload = response.json()
+        records = payload if isinstance(payload, list) else []
+        if isinstance(payload, dict):
+            records = (
+                payload.get("data")
+                or payload.get("results")
+                or payload.get("result")
+                or payload.get("items")
+                or []
+            )
+            if isinstance(records, dict):
+                records = (
+                    records.get("items")
+                    or records.get("results")
+                    or records.get("claims")
+                    or records.get("data")
+                    or []
+                )
+        candidates = []
+        for item in records or []:
+            if not isinstance(item, dict):
+                continue
+            page_url = (
+                item.get("permanent_url") or item.get("canonical_url")
+                or item.get("short_url") or item.get("url")
+                or item.get("permanentUrl") or item.get("canonicalUrl")
+            )
+            if not isinstance(page_url, str) or not page_url.strip():
+                continue
+            page_url = page_url.strip()
+            if page_url.startswith("lbry://"):
+                page_url = "https://odysee.com/" + page_url[len("lbry://"):].lstrip("/")
+            elif page_url.startswith("/"):
+                page_url = "https://odysee.com" + page_url
+            elif not page_url.startswith(("https://", "http://")):
+                page_url = "https://odysee.com/" + page_url.lstrip("/")
+            if not _safe_video_embed(page_url):
+                continue
+            candidate = {
+                "title": item.get("title") or item.get("name") or "Odysee media",
+                "href": page_url,
+                "description": item.get("description") or item.get("snippet") or "",
+            }
+            thumbnail = (
+                item.get("thumbnail") or item.get("thumbnail_url")
+                or item.get("thumbnailUrl")
+            )
+            if isinstance(thumbnail, str) and thumbnail.startswith("//"):
+                thumbnail = "https:" + thumbnail
+            if isinstance(thumbnail, str) and thumbnail.startswith("https://"):
+                candidate["thumbnail"] = thumbnail
+            candidates.append(candidate)
+        return candidates[:max(1, min(int(max_results), 12))]
+    except Exception as exc:
+        logger.info("Odysee direct search unavailable: %s", exc.__class__.__name__)
+        return []
+
+
 def _peertube_search_candidates(query: str, max_results: int):
     """Search PeerTube's federated index and normalize its result variants."""
     try:
@@ -2551,7 +2739,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
 
     candidates = []
     with ThreadPoolExecutor(
-        max_workers=min(8, len(search_jobs) + 1),
+        max_workers=min(12, len(search_jobs) + 4),
         thread_name_prefix="sifo-media-search",
     ) as executor:
         futures = [
@@ -2560,16 +2748,23 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
             )
             for platform, method_name, search_query, limit in search_jobs
         ]
+        # Native provider adapters keep major platforms discoverable even when
+        # a metasearch engine omits or downranks their domains.
+        direct_futures = [
+            executor.submit(_youtube_search_candidates, query, min(8, max_results)),
+            executor.submit(_odysee_search_candidates, query, min(8, max_results), media_kind),
+            executor.submit(_bilibili_search_candidates, query, min(8, max_results)),
+        ]
         peertube_future = executor.submit(
             _peertube_search_candidates, query, min(12, max_results * 2)
         )
-        for future in futures:
+        for future in futures + direct_futures:
             try:
-                candidates.extend(future.result())
+                candidates.extend(future.result() or [])
             except Exception as exc:
                 logger.info("Video provider result unavailable: %s", exc.__class__.__name__)
         try:
-            candidates.extend(peertube_future.result())
+            candidates.extend(peertube_future.result() or [])
         except Exception as exc:
             logger.info("PeerTube provider result unavailable: %s", exc.__class__.__name__)
 
@@ -2633,16 +2828,18 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
 
     # Rank within each platform, then fairly interleave by the best match
     # available on each provider instead of allowing one index to dominate.
-    platform_order = ["YouTube", "Odysee", "PeerTube", "Bilibili", "Vimeo", "Dailymotion"]
+    platform_order = ["YouTube", "Odysee", "Bilibili", "Vimeo", "Dailymotion", "PeerTube"]
     platform_rank = {name: index for index, name in enumerate(platform_order)}
     for platform_results in grouped.values():
         platform_results.sort(key=lambda result: (-result[0], result[1]))
 
+    # Keep a stable provider priority, then rotate through each provider.
+    # A single high-scoring federated index must not push other providers out.
     active_platforms = sorted(
         grouped,
         key=lambda platform: (
-            -grouped[platform][0][0],
             platform_rank.get(platform, len(platform_rank)),
+            -grouped[platform][0][0],
         ),
     )
     entries = []
