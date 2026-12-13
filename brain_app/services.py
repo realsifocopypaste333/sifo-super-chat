@@ -2008,7 +2008,8 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None, sou
                 "html_bytes": bytes(page.get("html_bytes") or b""),
                 "content_type": str(page.get("content_type") or ""),
                 "encoding": str(page.get("encoding") or "utf-8"),
-                "downloaded": True,
+                "downloaded": bool(page.get("html_bytes")),
+                "text_available": bool(str(page.get("text") or "").strip()),
                 "fetch_error": "",
             }
         error = str(page or "Halaman tidak mengembalikan teks yang dapat dibaca.")
@@ -2023,12 +2024,12 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None, sou
         with ThreadPoolExecutor(max_workers=min(8, len(sources))) as executor:
             sources = [source for source in executor.map(read_source, sources) if source is not None]
 
-    full_pages = sum(1 for source in sources if source.get("downloaded"))
+    full_pages = sum(1 for source in sources if source.get("downloaded") and source.get("html_bytes"))
     archive_bytes = None
     archive_error = ""
     preview_count = 0
     try:
-        if sources:
+        if any(source.get("html_bytes") for source in sources):
             archive_bytes = _create_biography_7z_archive(sources)
             preview_count = _register_web_research_sources(
                 archive_bytes, sources, source_owner_id
@@ -2498,7 +2499,8 @@ def _research_public_work_credits(query, max_pages=10):
                 "title": page.get("title") or source_title,
                 "url": page.get("url") or url,
                 "source_class": _biography_source_class(page.get("url") or url),
-                "downloaded": True,
+                "downloaded": bool(page.get("html_bytes")),
+                "text_available": bool(str(page.get("text") or "").strip()),
                 "search_record": search_record,
             }
         if isinstance(page, str) and page.strip() and not page.startswith((
@@ -2517,7 +2519,8 @@ def _research_public_work_credits(query, max_pages=10):
                 "html_bytes": b"",
                 "content_type": "text/plain; legacy full-page response",
                 "source_class": _biography_source_class(actual_url),
-                "downloaded": True,
+                "downloaded": False,
+                "text_available": True,
                 "search_record": search_record,
             }
         if search_record:
@@ -2575,7 +2578,8 @@ def _research_public_work_credits(query, max_pages=10):
                 "html_bytes": b"",
                 "content_type": "application/json; MediaWiki API extract",
                 "source_class": _biography_source_class(url),
-                "downloaded": True,
+                "downloaded": False,
+                "text_available": True,
                 "search_record": "",
             })
 
@@ -2831,11 +2835,17 @@ def _render_original_web_source_panels(subject, sources, language="id", archive_
             continue
         lines.extend([f"### {shown}. {title}", ""])
         safe_url = url.replace("(", "%28").replace(")", "%29")
-        if source.get("downloaded"):
+        if source.get("downloaded") and source.get("html_bytes"):
             note = (
-                "The full page was fetched, but its temporary original-HTML preview could not be prepared. Open the source website directly."
+                "The full HTML was downloaded, but its temporary 7z preview could not be prepared. Open the original website directly."
                 if english else
-                "Halaman berhasil diunduh, tetapi pratinjau HTML asli sementara gagal disiapkan. Buka situs sumber secara langsung."
+                "HTML penuh berhasil diunduh, tetapi pratinjau 7z sementara gagal disiapkan. Buka situs aslinya secara langsung."
+            )
+        elif source.get("text_available") or source.get("downloaded"):
+            note = (
+                "Only extracted text/API data was received; the original HTML was not captured, so this is not a full original-page copy."
+                if english else
+                "Hanya teks ekstraksi/data API yang diterima; HTML asli tidak tertangkap, jadi ini bukan salinan halaman asli yang utuh."
             )
         else:
             note = (
@@ -2845,7 +2855,7 @@ def _render_original_web_source_panels(subject, sources, language="id", archive_
             )
         lines.extend([note, "", f"[{('Open original website' if english else 'Buka situs asli')}]({safe_url})", ""])
         snippet = str(source.get("snippet") or "").strip()
-        if snippet and not source.get("downloaded"):
+        if snippet and not source.get("downloaded") and not source.get("text_available"):
             lines.extend([("Search-provider excerpt (not the full page):" if english else "Cuplikan penyedia pencarian (bukan halaman penuh):"), "", snippet, ""])
     if not shown:
         lines.extend([
@@ -3000,7 +3010,8 @@ def _research_public_biography(query, max_pages=40):
                 **page,
                 "title": page.get("title") or title,
                 "source_class": _biography_source_class(page.get("url") or url),
-                "downloaded": True,
+                "downloaded": bool(page.get("html_bytes")),
+                "text_available": bool(str(page.get("text") or "").strip()),
                 "search_record": search_record,
             }
         # Backward compatibility for integrations and tests returning the older
@@ -3022,7 +3033,8 @@ def _research_public_biography(query, max_pages=40):
                 "html_bytes": b"",
                 "text": legacy_text,
                 "source_class": _biography_source_class(legacy_url.group(1) if legacy_url else url),
-                "downloaded": True,
+                "downloaded": False,
+                "text_available": bool(legacy_text),
                 "search_record": search_record,
             }
         note = str(page or "").strip()
@@ -3114,7 +3126,8 @@ def _research_public_biography(query, max_pages=40):
                     **page,
                     "title": page.get("title") or title,
                     "source_class": _biography_source_class(page.get("url") or url),
-                    "downloaded": True,
+                    "downloaded": bool(page.get("html_bytes")),
+                    "text_available": bool(str(page.get("text") or "").strip()),
                     "search_record": "",
                 })
             else:
@@ -3128,7 +3141,8 @@ def _research_public_biography(query, max_pages=40):
                     "html_bytes": b"",
                     "text": block[url_match.end():].strip(),
                     "source_class": _biography_source_class(url),
-                    "downloaded": True,
+                    "downloaded": False,
+                    "text_available": True,
                     "search_record": "",
                 })
 
@@ -4369,7 +4383,7 @@ def _run_public_work_credit_research(
         "research_archive": {
             "archive_format": "7z" if archive_bytes else "",
             "source_count": len(sources),
-            "downloaded_count": sum(1 for source in sources if source.get("downloaded")),
+            "downloaded_count": sum(1 for source in sources if source.get("downloaded") and source.get("html_bytes")),
             "preview_count": preview_count,
             "temporary": True,
             "archive_error": archive_error,
@@ -4398,7 +4412,7 @@ def _run_explicit_biography_research(
     archive_bytes = getattr(evidence, "archive_bytes", None)
     archive_error = str(getattr(evidence, "archive_error", "") or "")
     if progress_callback:
-        full_pages = sum(1 for source in sources if source.get("downloaded"))
+        full_pages = sum(1 for source in sources if source.get("downloaded") and source.get("html_bytes"))
         progress_callback(
             "research_complete",
             (
