@@ -17,7 +17,7 @@ from brain_app import providers, debat, media, services, views
 
 
 class AssistantResponseRenderingContractTests(SimpleTestCase):
-    def test_web_reader_preserves_article_images_lazy_sources_and_captions(self):
+    def test_web_reader_preserves_original_layout_styles_images_and_captions(self):
         factory = RequestFactory()
         request = factory.get(
             "/api/web-reader/",
@@ -25,46 +25,56 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
             HTTP_HOST="127.0.0.1",
             REMOTE_ADDR="127.0.0.1",
         )
+        source_html = """<!doctype html>
+        <html><head>
+          <title>GTA 5 Guide</title>
+          <link rel="stylesheet" href="/assets/article.css">
+          <script>window.mustNotRun = true;</script>
+        </head><body>
+          <header class="source-site-header">Original source header</header>
+          <main class="source-article">
+            <h1>GTA 5 Guide</h1>
+            <figure class="hero-image">
+              <img src="/images/placeholder.gif"
+                   data-src="/images/gta-cover.jpg"
+                   data-srcset="/images/gta-small.jpg 480w, /images/gta-cover.jpg 1200w"
+                   alt="GTA 5 cover" onerror="alert(1)">
+              <figcaption>GTA 5 guide cover image</figcaption>
+            </figure>
+            <table class="source-table"><tr><td>Original table</td></tr></table>
+          </main>
+        </body></html>"""
         response = Mock()
         response.status_code = 200
         response.headers = {"Content-Type": "text/html; charset=utf-8"}
         response.encoding = "utf-8"
-        response.url = "https://example.org/gta-guide"
-        response.iter_content.return_value = [b"<html><body>source</body></html>"]
+        response.iter_content.return_value = [source_html.encode("utf-8")]
         response.raise_for_status.return_value = None
         response.close = Mock()
 
-        article_html = (
-            '<article><h1>GTA 5 Guide</h1>'
-            '<figure><img src="/images/placeholder.gif" '
-            'data-src="/images/gta-cover.jpg" '
-            'data-srcset="/images/gta-small.jpg 480w, /images/gta-cover.jpg 1200w" '
-            'alt="GTA 5 cover">'
-            '<figcaption>GTA 5 guide cover image</figcaption></figure></article>'
-        )
-        document = Mock()
-        document.summary.return_value = article_html
-        document.title.return_value = "GTA 5 Guide"
-
         with patch.object(views.socket, "getaddrinfo", return_value=[
             (None, None, None, None, ("93.184.216.34", 0))
-        ]), patch.object(
-            views.requests, "get", return_value=response
-        ), patch.object(
-            views, "Document", return_value=document
-        ):
+        ]), patch.object(views.requests, "get", return_value=response):
             result = views.api_web_reader(request)
 
         self.assertEqual(result.status_code, 200)
         payload = json.loads(result.content.decode("utf-8"))
-        self.assertIn('src="https://example.org/images/gta-cover.jpg"', payload["html"])
+        page_html = payload["html"]
+        self.assertIn("Original source header", page_html)
+        self.assertIn('class="source-article"', page_html)
+        self.assertIn('href="https://example.org/assets/article.css"', page_html)
+        self.assertIn('src="https://example.org/images/gta-cover.jpg"', page_html)
         self.assertIn(
             'srcset="/images/gta-small.jpg 480w, /images/gta-cover.jpg 1200w"',
-            payload["html"],
+            page_html,
         )
-        self.assertIn("GTA 5 guide cover image", payload["html"])
-        self.assertIn('alt="GTA 5 cover"', payload["html"])
-        self.assertIn("loading=\"lazy\"", payload["html"])
+        self.assertIn("GTA 5 guide cover image", page_html)
+        self.assertIn('alt="GTA 5 cover"', page_html)
+        self.assertIn('class="source-table"', page_html)
+        self.assertNotIn("mustNotRun", page_html)
+        self.assertNotIn("onerror", page_html)
+        self.assertIn("https://example.org/gta-guide", page_html)
+        self.assertEqual(payload["reader"], "Sanitized original HTML")
         response.close.assert_called_once()
 
     def test_source_page_reader_markers_are_rendered_as_original_article_iframes(self):
