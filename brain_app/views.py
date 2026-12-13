@@ -2048,7 +2048,7 @@ def api_chat_upload(request):
                         else "Mencari dan mengunduh foto langsung dari web tanpa pemanggilan AI."
                     )
                 )
-                hasil = _build_direct_media_result(media_request, image_target=100, language=language)
+                hasil = _build_direct_media_result(media_request, image_target=201, language=language)
                 report_progress(
                     "media_playback" if kind in {"video", "audio"} else "media_download",
                     (
