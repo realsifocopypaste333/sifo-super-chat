@@ -88,6 +88,76 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertIn("else c.textContent=String(text??'')", source)
 
 
+    def test_cached_original_source_is_served_in_private_scriptless_iframe(self):
+        factory = RequestFactory()
+        original_html = (
+            b"<!doctype html><html><head><title>Wikipedia</title></head>"
+            b"<body><main><h1>Original Wikipedia page</h1>"
+            b"<p>Exact spacing  and punctuation remain in the archived bytes.</p>"
+            b"</main></body></html>"
+        )
+        source = {
+            "html_bytes": original_html,
+            "content_type": "text/html; charset=utf-8",
+            "url": "https://en.wikipedia.org/wiki/Example",
+            "title": "Wikipedia",
+        }
+        request = factory.get(
+            "/api/web-reader/",
+            {"source_id": "S" * 32},
+            HTTP_HOST="127.0.0.1",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        with patch.object(views, "_chat_owner_id", return_value=71), patch.object(
+            views, "get_cached_web_research_source", return_value=source
+        ) as cached:
+            response = views.api_web_reader(request)
+
+        self.assertEqual(response.status_code, 200)
+        cached.assert_called_once_with("S" * 32, 71)
+        self.assertIn(b"<h1>Original Wikipedia page</h1>", response.content)
+        self.assertIn(b"Exact spacing  and punctuation remain", response.content)
+        self.assertIn(b'<base href="https://en.wikipedia.org/wiki/Example">', response.content)
+        self.assertIn("sandbox", response["Content-Security-Policy"])
+        self.assertIn("script-src 'none'", response["Content-Security-Policy"])
+        self.assertEqual(response["Cache-Control"], "private, no-store")
+        self.assertEqual(response["X-Content-Type-Options"], "nosniff")
+
+    def test_cached_utf16_source_is_returned_without_byte_rewriting(self):
+        factory = RequestFactory()
+        original_html = (
+            '<!doctype html><html><head><title>UTF-16 source</title></head>'
+            '<body><p>Leave the original encoding untouched.</p></body></html>'
+        ).encode("utf-16")
+        source = {
+            "html_bytes": original_html,
+            "content_type": "text/html; charset=utf-16",
+            "url": "https://example.org/utf16",
+            "title": "UTF-16 source",
+        }
+        request = factory.get(
+            "/api/web-reader/",
+            {"source_id": "U" * 32},
+            HTTP_HOST="127.0.0.1",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        with patch.object(views, "_chat_owner_id", return_value=71), patch.object(
+            views, "get_cached_web_research_source", return_value=source
+        ):
+            response = views.api_web_reader(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, original_html)
+
+    def test_chat_renderer_builds_separate_original_source_cards(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("SIFO_WEB_SOURCE_PAGE", source)
+        self.assertIn("sifo-source-card", source)
+        self.assertIn("source_id=", source)
+        self.assertIn("frame.setAttribute('sandbox','')", source)
+
+
     def test_long_flattened_ai_paragraphs_are_split_into_readable_blocks(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
