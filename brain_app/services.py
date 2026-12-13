@@ -2819,11 +2819,12 @@ def _render_original_web_source_panels(subject, sources, language="id", archive_
         if not url:
             continue
         shown += 1
-        lines.extend(["---", f"### {shown}. {title}", ""])
+        lines.append("---")
         marker = _web_source_page_marker(source)
         if marker:
             lines.extend([marker, ""])
             continue
+        lines.extend([f"### {shown}. {title}", ""])
         safe_url = url.replace("(", "%28").replace(")", "%29")
         if source.get("downloaded"):
             note = (
@@ -2858,6 +2859,87 @@ def _render_original_web_source_panels(subject, sources, language="id", archive_
             "",
         ])
     return "\n".join(lines).strip()
+
+
+
+def _append_original_web_source_panels(answer, query, sources, owner_id, language="id"):
+    """Fetch and append original HTML previews for web pages used by a regular chat answer."""
+    unique_sources = []
+    seen = set()
+    for source in sources or []:
+        url = _clean_biography_source_url(source.get("url") or "")
+        key = _chat_web_source_key(url)
+        if not url or not key or key in seen:
+            continue
+        seen.add(key)
+        unique_sources.append({**source, "url": url})
+        if len(unique_sources) >= 10:
+            break
+    if not unique_sources:
+        return str(answer or "")
+
+    def read_source(source):
+        try:
+            page = tool_baca_url(source["url"], include_raw=True)
+        except Exception as exc:
+            return {
+                **source,
+                "downloaded": False,
+                "fetch_error": exc.__class__.__name__,
+            }
+        if not isinstance(page, dict) or not page.get("html_bytes"):
+            return {
+                **source,
+                "downloaded": False,
+                "fetch_error": "Original HTML was not returned by the page reader.",
+            }
+        return {
+            **source,
+            "title": page.get("title") or source.get("title") or source["url"],
+            "url": page.get("url") or source["url"],
+            "text": str(page.get("text") or ""),
+            "full_text": str(page.get("formatted_text") or page.get("text") or ""),
+            "html_bytes": bytes(page.get("html_bytes") or b""),
+            "content_type": str(page.get("content_type") or ""),
+            "encoding": str(page.get("encoding") or "utf-8"),
+            "source_class": source.get("source_class") or _biography_source_class(page.get("url") or source["url"]),
+            "downloaded": True,
+            "fetch_error": "",
+        }
+
+    with ThreadPoolExecutor(max_workers=min(8, len(unique_sources))) as executor:
+        page_sources = list(executor.map(read_source, unique_sources))
+
+    archive_bytes = None
+    archive_error = ""
+    preview_count = 0
+    try:
+        if any(item.get("html_bytes") for item in page_sources):
+            archive_bytes = _create_biography_7z_archive(page_sources)
+            preview_count = _register_web_research_sources(
+                archive_bytes, page_sources, owner_id
+            )
+    except Exception as exc:
+        archive_error = str(exc)
+        logger.warning("Regular chat source archive failed: %s", exc.__class__.__name__)
+
+    panels = _render_original_web_source_panels(
+        _direct_web_lookup_subject(query) or str(query or "Web sources"),
+        page_sources,
+        language,
+        archive_error=archive_error,
+    )
+    body = re.split(
+        r"(?im)^##\s+(?:References|Sources|Referensi|Sumber)\s*$",
+        str(answer or "").strip(),
+        maxsplit=1,
+    )[0].rstrip()
+    heading = "## Original source pages" if _normalize_chat_response_language(language) == "en" else "## Halaman sumber asli"
+    panel_body = panels.splitlines()
+    if panel_body and panel_body[0].startswith("# "):
+        panel_body = panel_body[1:]
+    combined = body + "\n\n---\n\n" + heading + "\n\n" + "\n".join(panel_body).strip()
+    return combined.strip()
 
 
 
@@ -5259,10 +5341,15 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 # A repair pass is best-effort; never discard the initial answer.
                 pass
         if retrieved_web_sources:
+            web_source_records = list(retrieved_web_sources.values())
             jawaban = _append_all_biography_references(
                 jawaban,
-                list(retrieved_web_sources.values()),
+                web_source_records,
                 response_language,
+            )
+            jawaban = _append_original_web_source_panels(
+                jawaban, pertanyaan, web_source_records,
+                chat_owner_id, response_language,
             )
         jawaban = _clean_model_response_artifacts(jawaban)
         if not jawaban:
