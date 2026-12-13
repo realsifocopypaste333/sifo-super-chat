@@ -154,7 +154,7 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
         )
         with self._connect() as db:
             owners = db.execute(
-                "SELECT DISTINCT owner_id FROM chat_sessions"
+                "SELECT DISTINCT owner_id FROM chat_sessions ORDER BY owner_id"
             ).fetchall()
         # Legacy account sessions remain under their original owner, while
         # owner-0 local sessions remain intact and visible to loopback requests.
