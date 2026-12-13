@@ -215,19 +215,21 @@ if missing_chat_first:
 
 karaoke_selection_contract = [
     "function extractSelectedSpeechText(content)",
+    "function extractSelectedAiSpeechText()",
     "const selection=window.getSelection?.()",
     "selection.isCollapsed",
     "range.startContainer",
     "range.endContainer",
     "range.cloneContents()",
     "return extractSpeechText(holder)",
-    "playSelection.addEventListener('pointerdown',()=>{selectedSpeechText=extractSelectedSpeechText(c)}",
-    "playSelection.onclick=()=>",
-    "playKaraoke(selectionText)",
-    "uiLanguage()==='en'?'Sel.':'Blok'",
-    "playSelection.className='tts-selection-button'",
-    "#page-chat .msg-row .bubble-tts-actions button.tts-selection-button",
-    "min-width:32px!important",
+    "element?.closest?.('.msg-row.ai .message-content')||null",
+    'id="audio-play-selection"',
+    "audioSelectionButton.textContent=uiLanguage()==='en'?'♫ Play Selected':'♫ Baca Blok'",
+    "document.addEventListener('selectionchange',syncSelectedKaraokeText)",
+    "document.addEventListener('pointerdown',event=>",
+    "target.closest('#audio-play-selection')",
+    "const selectedText=cachedSelectedKaraokeText||extractSelectedAiSpeechText()",
+    "playKaraoke(selectedText)",
     "play.onclick=()=>playKaraoke('',c)",
 ]
 missing_karaoke_selection = [item for item in karaoke_selection_contract if item not in html and item not in js]
