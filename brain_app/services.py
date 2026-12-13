@@ -2614,8 +2614,10 @@ def _create_biography_7z_archive(source_records):
                 html_bytes = html_bytes.encode("utf-8")
             if html_bytes:
                 (source_dir / f"{prefix}.html").write_bytes(bytes(html_bytes))
-            text_content = str(record.get("text") or "")
+            text_content = str(record.get("text") or record.get("full_text") or "")
             (source_dir / f"{prefix}.txt").write_text(text_content, encoding="utf-8")
+            archive_member = f"sources/{prefix}.html" if html_bytes else ""
+            record["archive_member"] = archive_member
             manifest["sources"].append({
                 "index": index,
                 "title": title,
@@ -2623,6 +2625,8 @@ def _create_biography_7z_archive(source_records):
                 "source_class": str(record.get("source_class") or ""),
                 "downloaded": bool(record.get("downloaded")),
                 "content_type": str(record.get("content_type") or ""),
+                "encoding": str(record.get("encoding") or "utf-8"),
+                "archive_member": archive_member,
                 "html_bytes": len(html_bytes),
                 "text_characters": len(text_content),
                 "search_record": str(record.get("search_record") or ""),
