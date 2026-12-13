@@ -1243,7 +1243,7 @@ def _is_explicit_direct_web_lookup_request(query):
     text = re.sub(r"\s+", " ", str(query or "")).strip().casefold()
     source_marker = re.search(
         r"\b(?:wikipedia|wikia|fandom|wiki|internet|online|official\s+(?:website|site|source)|"
-        r"sources?|references?)\b",
+        r"sources?|references?|sumber|referensi|bukti|berita|news|situs\s+resmi|laman\s+resmi)\b",
         text,
     )
     action_marker = re.search(
@@ -1325,11 +1325,18 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
         except Exception:
             logger.debug("Direct web lookup progress callback failed", exc_info=True)
 
+    def search_one(search_query):
+        try:
+            return tool_web_search(search_query, max_results=6)
+        except Exception as exc:
+            logger.warning(
+                "Direct web lookup failed for a search query: %s",
+                exc.__class__.__name__,
+            )
+            return ""
+
     with ThreadPoolExecutor(max_workers=len(search_queries)) as executor:
-        search_outputs = list(executor.map(
-            lambda search_query: tool_web_search(search_query, max_results=6),
-            search_queries,
-        ))
+        search_outputs = list(executor.map(search_one, search_queries))
 
     sources = []
     seen_urls = set()
