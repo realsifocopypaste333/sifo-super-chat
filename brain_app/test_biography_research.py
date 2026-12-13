@@ -209,6 +209,80 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(len(sources), 6)
         self.assertTrue(any("m-78.jp" in item["url"] for item in sources))
 
+    def test_work_credit_results_are_displayed_without_any_llm_or_gpu_wait(self):
+        query = "Siapa author dari Ultraman Orb? Cek Wikipedia dll."
+        sources = [
+            {
+                "title": "Ultraman Orb official staff — Tsuburaya",
+                "url": "https://www.m-78.jp/orb/intro/",
+                "source_class": "Official franchise source",
+                "downloaded": True,
+                "text": "スタッフ\n監督\n田口 清隆\nシリーズ構成\n中野 貴雄・小林 雄次\n音楽\n小西 貴雄",
+            },
+            {
+                "title": "Ultraman Orb — IMDb full credits",
+                "url": "https://www.imdb.com/title/tt5678870/fullcredits/",
+                "source_class": "Industry credits database — secondary reference",
+                "downloaded": True,
+                "text": "Writers\nYûji Kobayashi — written by\nSôtarô Hayashi — written by\nTakao Nakano — written by",
+            },
+            {
+                "title": "Ultraman Orb — English Wikipedia",
+                "url": "https://en.wikipedia.org/wiki/Ultraman_Orb",
+                "source_class": "English Wikipedia — secondary reference",
+                "downloaded": True,
+                "text": "Production\nUltraman Orb is a Japanese tokusatsu television series.",
+            },
+            {
+                "title": "Ultraman Orb series — Fandom",
+                "url": "https://ultra.fandom.com/wiki/Ultraman_Orb_%28series%29",
+                "source_class": "Fan-maintained reference — discovery lead only",
+                "downloaded": True,
+                "text": "Staff\nSeries compositors: Takao Nakano, Yuji Kobayashi\nScreenwriters: Takao Nakano, Yuji Kobayashi, Sotaro Hayashi.",
+            },
+        ]
+        progress = Mock()
+        with patch.object(services, "chat_llm") as chat, \\
+             patch.object(services, "konfig_aktif") as provider_config, \\
+             patch.object(services, "force_ollama_vulkan") as force_vulkan, \\
+             patch.object(services.ollama_manager, "vulkan_status") as gpu_status:
+            result = services._run_public_work_credit_research(
+                query,
+                sources,
+                "id",
+                progress_callback=progress,
+            )
+
+        chat.assert_not_called()
+        provider_config.assert_not_called()
+        force_vulkan.assert_not_called()
+        gpu_status.assert_not_called()
+        self.assertTrue(result["source_display_only"])
+        self.assertEqual(result["research_sources"], 4)
+        self.assertIn("Takao Nakano", result["jawaban"])
+        self.assertIn("Yuji Kobayashi", result["jawaban"])
+        self.assertIn("series composition", result["jawaban"])
+        self.assertIn("https://www.m-78.jp/orb/intro/", result["jawaban"])
+        self.assertIn("IMDb", result["jawaban"])
+        self.assertIn("https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
+        self.assertIn("fan-maintained reference", result["jawaban"])
+        progress.assert_called_once()
+        self.assertEqual(progress.call_args.args[0], "finalizing")
+        self.assertNotEqual(progress.call_args.args[0], "research_synthesis")
+
+    def test_work_credit_excerpt_prefers_credit_lines_and_limits_output(self):
+        source = {
+            "text": (
+                "General production introduction. " * 20
+                + "\nスタッフ\nシリーズ構成\n中野 貴雄・小林 雄次\n脚本\n"
+                + "Episode writer notes. " * 50
+            )
+        }
+        excerpt = services._work_credit_source_excerpt(source, max_chars=180)
+        self.assertIn("シリーズ構成", excerpt)
+        self.assertIn("中野 貴雄", excerpt)
+        self.assertLessEqual(len(excerpt), 181)
+
     def test_work_credit_question_uses_its_own_research_path(self):
         query = "Who is author dari Ultraman Orb?"
         sources = [{
