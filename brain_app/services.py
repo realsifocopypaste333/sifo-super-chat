@@ -3696,6 +3696,17 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 f"Provider {label_otak} hanya mengembalikan artefak protokol tanpa teks jawaban."
             )
         gpu_status = {"selected": offline_gpu_status} if offline_gpu_status else None
+        # The request view must not infer that every successful response ran a
+        # local model. Only mark a result when this request actually completed a
+        # Vulkan-verified local Ollama inference. Deterministic, cached, and
+        # source-only results intentionally carry no such requirement.
+        gpu_verification_required = bool(
+            force_ollama_vulkan()
+            and (
+                (provider_uses_local_ollama(provider) and not offline_mode_used)
+                or (offline_mode_used and offline_gpu_status is not None)
+            )
+        )
         if force_ollama_vulkan() and provider_uses_local_ollama(provider) and not offline_mode_used:
             # Verify the actual Ollama model behind a direct or local LiteLLM request.
             # This must happen before self-learning can load an embedding model.
@@ -3743,6 +3754,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             "skills_used": skills_used,
             "belajar": hasil_belajar,
             "gpu": gpu_status.get("selected") if gpu_status else None,
+            "_gpu_verification_required": gpu_verification_required,
             "compression": compression_stats,
             "_compression_state": compression_state,
         }
