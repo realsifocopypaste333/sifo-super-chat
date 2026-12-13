@@ -1931,6 +1931,105 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertNotIn("ORIGINAL-A-DO-NOT-REWRITE", answer)
         self.assertNotIn("ORIGINAL-B-DO-NOT-REWRITE", answer)
 
+
+    def test_mediawiki_api_fallback_builds_complete_article_html_without_truncation(self):
+        import json
+
+        article_fragment = (
+            '<div class="mw-parser-output">'
+            '<p>WIKIPEDIA-ARTICLE-START This paragraph must remain exactly present.</p>'
+            '<table class="infobox"><tr><th>Born</th><td>Complete date</td></tr></table>'
+            '<figure><img src="//upload.wikimedia.org/example.jpg" alt="Article image">'
+            '<figcaption>Original caption text</figcaption></figure>'
+            '<h2>Career</h2><p>WIKIPEDIA-ARTICLE-END</p>'
+            '</div>'
+        )
+        payload = {"parse": {
+            "title": "Example Article",
+            "displaytitle": "Example Article",
+            "revid": 12345,
+            "text": article_fragment,
+        }}
+        response = Mock()
+        response.status_code = 200
+        response.content = json.dumps(payload).encode("utf-8")
+        response.json.return_value = payload
+        response.raise_for_status.return_value = None
+        response.close.return_value = None
+
+        with patch.object(services.requests, "get", return_value=response) as get:
+            page = services._fetch_mediawiki_full_article(
+                "https://en.wikipedia.org/wiki/Example_Article"
+            )
+
+        self.assertIsNotNone(page)
+        self.assertTrue(page["downloaded"])
+        self.assertEqual(page["source_representation"], "mediawiki-api-full-article")
+        self.assertFalse(page["raw_html_original"])
+        self.assertEqual(page["source_revision_id"], 12345)
+        self.assertEqual(page["url"], "https://en.wikipedia.org/wiki/Example_Article")
+        preview = page["html_bytes"].decode("utf-8")
+        self.assertIn(article_fragment, preview)
+        self.assertIn("WIKIPEDIA-ARTICLE-START", preview)
+        self.assertIn("WIKIPEDIA-ARTICLE-END", preview)
+        self.assertIn('<table class="infobox">', preview)
+        self.assertIn("Original caption text", preview)
+        self.assertIn("upload.wikimedia.org/example.jpg", preview)
+        self.assertIn("mediawiki.skinning.content", preview)
+        self.assertIn("WIKIPEDIA-ARTICLE-END", page["text"])
+        self.assertEqual(get.call_args.kwargs["params"]["action"], "parse")
+        self.assertEqual(get.call_args.kwargs["params"]["prop"], "text|displaytitle|revid")
+
+    def test_generic_chat_source_panels_use_complete_wikipedia_api_when_raw_html_fails(self):
+        page = {
+            "title": "Example Article",
+            "url": "https://en.wikipedia.org/wiki/Example_Article",
+            "content_type": "text/html; charset=utf-8",
+            "encoding": "utf-8",
+            "html_bytes": b"<!doctype html><html><body>FULL-WIKI-ARTICLE</body></html>",
+            "text": "FULL-WIKI-ARTICLE",
+            "formatted_text": "FULL-WIKI-ARTICLE",
+            "source_representation": "mediawiki-api-full-article",
+            "raw_html_original": False,
+            "source_revision_id": 12345,
+        }
+
+        def register(archive, sources, owner_id):
+            self.assertEqual(archive, b"verified-7z-bytes")
+            self.assertEqual(owner_id, 17)
+            self.assertEqual(sources[0]["source_representation"], "mediawiki-api-full-article")
+            sources[0]["source_token"] = "W" * 32
+            return 1
+
+        with patch.object(
+            services, "tool_baca_url",
+            return_value={"html_bytes": b"", "text": "", "downloaded": False},
+        ), patch.object(
+            services, "_fetch_mediawiki_full_article", return_value=page
+        ) as wiki_fallback, patch.object(
+            services, "_create_biography_7z_archive", return_value=b"verified-7z-bytes"
+        ) as create_archive, patch.object(
+            services, "_register_web_research_sources", side_effect=register
+        ) as register_preview:
+            answer = services._append_original_web_source_panels(
+                "A short answer.",
+                "Who is Example? Check Wikipedia.",
+                [{
+                    "title": "Example Article",
+                    "url": "https://en.wikipedia.org/wiki/Example_Article",
+                    "source_class": "English Wikipedia — secondary reference",
+                }],
+                owner_id=17,
+                language="en",
+            )
+
+        wiki_fallback.assert_called_once_with("https://en.wikipedia.org/wiki/Example_Article")
+        create_archive.assert_called_once()
+        register_preview.assert_called_once()
+        self.assertIn("[[SIFO_WEB_SOURCE_PAGE:", answer)
+        self.assertIn("|mediawiki-api-article]]", answer)
+
+
     def test_only_original_html_bytes_are_counted_as_full_downloads(self):
         html_source = {
             "title": "HTML source",

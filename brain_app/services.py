@@ -7,6 +7,7 @@ import os
 import re
 import glob
 import json
+import html as html_module
 import struct
 import sqlite3
 import hashlib
@@ -1979,7 +1980,11 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None, sou
                 source["url"],
                 exc.__class__.__name__,
             )
-            return {**source, "full_text": "", "fetch_error": exc.__class__.__name__}
+            page = None
+        if not isinstance(page, dict) or not page.get("html_bytes"):
+            mediawiki_page = _fetch_mediawiki_full_article(source["url"])
+            if mediawiki_page:
+                page = mediawiki_page
         if isinstance(page, dict) and (page.get("html_bytes") or str(page.get("text") or "").strip()):
             fetched_title = page.get("title") or source["title"]
             fetched_url = page.get("url") or source["url"]
@@ -2008,6 +2013,9 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None, sou
                 "html_bytes": bytes(page.get("html_bytes") or b""),
                 "content_type": str(page.get("content_type") or ""),
                 "encoding": str(page.get("encoding") or "utf-8"),
+                "source_representation": page.get("source_representation") or "original-http-html",
+                "raw_html_original": bool(page.get("raw_html_original", True)),
+                "source_revision_id": page.get("source_revision_id"),
                 "downloaded": bool(page.get("html_bytes")),
                 "text_available": bool(str(page.get("text") or "").strip()),
                 "fetch_error": "",
@@ -2290,6 +2298,132 @@ def _public_biography_search_queries(subject):
         f'"{subject}" site:grokipedia.com biography profile',
     )
 
+
+
+
+
+def _fetch_mediawiki_full_article(url: str, max_bytes: int = 32 * 1024 * 1024):
+    """Retrieve a complete rendered article body from the official Wikipedia API.
+
+    Used only if the public article URL cannot provide its original HTML response.
+    The complete parser HTML fragment (headings, tables, infoboxes, links and images)
+    is preserved inside a minimal preview shell and identified as API-rendered.
+    """
+    parsed = urlsplit(str(url or "").strip())
+    host = (parsed.hostname or "").casefold()
+    if (
+        parsed.scheme.casefold() != "https"
+        or host not in {"en.wikipedia.org", "id.wikipedia.org"}
+        or not parsed.path.startswith("/wiki/")
+        or parsed.username
+        or parsed.password
+    ):
+        return None
+    page_title = unquote(parsed.path.split("/wiki/", 1)[1]).replace("_", " ").strip()
+    if not page_title or len(page_title) > 500:
+        return None
+
+    origin = f"https://{host}"
+    response = None
+    try:
+        response = requests.get(
+            f"{origin}/w/api.php",
+            params={
+                "action": "parse",
+                "page": page_title,
+                "prop": "text|displaytitle|revid",
+                "disableeditsection": 1,
+                "redirects": 1,
+                "format": "json",
+                "formatversion": 2,
+            },
+            headers={
+                "User-Agent": (
+                    "SIFO-Super-Chat/1.0 "
+                    "(https://github.com/realsifocopypaste333/sifo-super-chat; full Wikipedia article retrieval)"
+                ),
+                "Accept": "application/json",
+            },
+            timeout=(5, 25),
+            allow_redirects=False,
+        )
+        if 300 <= int(getattr(response, "status_code", 200)) < 400:
+            return None
+        response.raise_for_status()
+        response_bytes = getattr(response, "content", b"") or b""
+        if response_bytes and len(response_bytes) > int(max_bytes):
+            return None
+        payload = response.json()
+        parsed_page = payload.get("parse") if isinstance(payload, dict) else None
+        if not isinstance(parsed_page, dict):
+            return None
+        article_fragment = parsed_page.get("text") or ""
+        if isinstance(article_fragment, dict):
+            article_fragment = article_fragment.get("*") or ""
+        if not isinstance(article_fragment, str) or not article_fragment.strip():
+            return None
+
+        resolved_title = str(parsed_page.get("title") or page_title).strip()
+        display_title = str(parsed_page.get("displaytitle") or resolved_title).strip()
+        canonical_path = quote(resolved_title.replace(" ", "_"), safe="()'!,")
+        canonical_url = f"{origin}/wiki/{canonical_path}"
+        language = "id" if host == "id.wikipedia.org" else "en"
+        escaped_title = html_module.escape(display_title or resolved_title, quote=True)
+        stylesheet_url = (
+            f"{origin}/w/load.php?"
+            "modules=mediawiki.skinning.content%7Cmediawiki.skinning.interface"
+            "&only=styles&skin=vector-2022"
+        )
+        # The article fragment remains as returned inside this preview document;
+        # only the outer wrapper supplies a base URL and the public wiki stylesheet.
+        preview_document = (
+            "<!doctype html><html lang=\\"" + language + "\\"><head>"
+            "<meta charset=\\"utf-8\\">"
+            "<meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\">"
+            "<base href=\\"" + html_module.escape(origin + "/", quote=True) + "\\">"
+            "<link rel=\\"stylesheet\\" href=\\"" + html_module.escape(stylesheet_url, quote=True) + "\\">"
+            "<title>" + escaped_title + "</title>"
+            "<style>html{background:#fff;color:#202122}"
+            "body{max-width:1200px;margin:2rem auto;padding:0 1.25rem;font:14px/1.6 sans-serif}"
+            ".mw-parser-output{max-width:100%;overflow-wrap:anywhere}"
+            "img,table{max-width:100%}table{border-collapse:collapse}pre{overflow:auto}</style>"
+            "</head><body><main id=\\"content\\" class=\\"mw-body\\">"
+            "<h1 class=\\"firstHeading\\">" + escaped_title + "</h1>"
+            + article_fragment
+            + "</main></body></html>"
+        )
+        html_bytes = preview_document.encode("utf-8")
+        if len(html_bytes) > int(max_bytes):
+            return None
+        parsed_text = BeautifulSoup(article_fragment, "html.parser").get_text("\n", strip=True)
+        return {
+            "requested_url": str(url),
+            "url": canonical_url,
+            "title": resolved_title or display_title or page_title,
+            "description": "",
+            "content_type": "text/html; charset=utf-8",
+            "encoding": "utf-8",
+            "html_bytes": html_bytes,
+            "text": parsed_text,
+            "formatted_text": parsed_text,
+            "downloaded": True,
+            "text_available": bool(parsed_text),
+            "source_representation": "mediawiki-api-full-article",
+            "raw_html_original": False,
+            "source_revision_id": parsed_page.get("revid"),
+        }
+    except (requests.RequestException, ValueError, TypeError, AttributeError):
+        logger.debug("Wikipedia full-article API fallback failed for %s", url, exc_info=True)
+        return None
+    except Exception:
+        logger.debug("Unexpected Wikipedia full-article API fallback failure for %s", url, exc_info=True)
+        return None
+    finally:
+        if response is not None:
+            try:
+                response.close()
+            except Exception:
+                pass
 
 
 
@@ -2634,6 +2768,10 @@ def _create_biography_7z_archive(source_records):
                 "downloaded": bool(record.get("downloaded")),
                 "content_type": str(record.get("content_type") or ""),
                 "encoding": str(record.get("encoding") or "utf-8"),
+                "source_representation": str(record.get("source_representation") or "original-http-html"),
+                "raw_html_original": bool(record.get("raw_html_original", bool(html_bytes))),
+                "source_revision_id": record.get("source_revision_id"),
+                "sha256": hashlib.sha256(bytes(html_bytes)).hexdigest() if html_bytes else "",
                 "archive_member": archive_member,
                 "html_bytes": len(html_bytes),
                 "text_characters": len(text_content),
@@ -2757,6 +2895,9 @@ def _register_web_research_sources(archive_bytes, sources, owner_id):
                 "url": str(source.get("url") or item.get("url") or ""),
                 "content_type": str(source.get("content_type") or item.get("content_type") or "text/html; charset=utf-8"),
                 "encoding": str(source.get("encoding") or item.get("encoding") or "utf-8"),
+                "source_representation": str(source.get("source_representation") or item.get("source_representation") or "original-http-html"),
+                "raw_html_original": bool(source.get("raw_html_original", item.get("raw_html_original", True))),
+                "source_revision_id": source.get("source_revision_id", item.get("source_revision_id")),
                 "sha256": hashlib.sha256(raw_html).hexdigest(),
                 "created_at": now,
                 "expires_at": expires_at,
@@ -2804,7 +2945,12 @@ def _web_source_page_marker(source):
         return ""
     title = quote(str(source.get("title") or "Web source"), safe="")
     url = quote(str(source.get("url") or ""), safe="")
-    return f"[[SIFO_WEB_SOURCE_PAGE:{token}|{title}|{url}]]"
+    representation = (
+        "mediawiki-api-article"
+        if source.get("source_representation") == "mediawiki-api-full-article"
+        else "original-html"
+    )
+    return f"[[SIFO_WEB_SOURCE_PAGE:{token}|{title}|{url}|{representation}]]"
 
 def _strip_temporary_web_source_markers(value, language="id"):
     """Replace expiring preview tokens with durable source links before persistence."""
@@ -2823,7 +2969,7 @@ def _strip_temporary_web_source_markers(value, language="id"):
         return f"[{title}]({url}) — {note}"
 
     return re.sub(
-        r"(?m)^\[\[SIFO_WEB_SOURCE_PAGE:[A-Za-z0-9_-]{24,64}\|([^|]*)\|([^\]]*)\]\]\s*$",
+        r"(?m)^\[\[SIFO_WEB_SOURCE_PAGE:[A-Za-z0-9_-]{24,64}\|([^|]*)\|([^|\]]*)(?:\|[^|\]]*)?\]\]\s*$",
         replace_marker,
         text,
     )
@@ -2922,17 +3068,17 @@ def _append_original_web_source_panels(answer, query, sources, owner_id, languag
     def read_source(source):
         try:
             page = tool_baca_url(source["url"], include_raw=True)
-        except Exception as exc:
-            return {
-                **source,
-                "downloaded": False,
-                "fetch_error": exc.__class__.__name__,
-            }
+        except Exception:
+            page = None
+        if not isinstance(page, dict) or not page.get("html_bytes"):
+            mediawiki_page = _fetch_mediawiki_full_article(source["url"])
+            if mediawiki_page:
+                page = mediawiki_page
         if not isinstance(page, dict) or not page.get("html_bytes"):
             return {
                 **source,
                 "downloaded": False,
-                "fetch_error": "Original HTML was not returned by the page reader.",
+                "fetch_error": "The original page and its full-article fallback were unavailable.",
             }
         return {
             **source,
@@ -2943,6 +3089,9 @@ def _append_original_web_source_panels(answer, query, sources, owner_id, languag
             "html_bytes": bytes(page.get("html_bytes") or b""),
             "content_type": str(page.get("content_type") or ""),
             "encoding": str(page.get("encoding") or "utf-8"),
+            "source_representation": page.get("source_representation") or "original-http-html",
+            "raw_html_original": bool(page.get("raw_html_original", True)),
+            "source_revision_id": page.get("source_revision_id"),
             "source_class": source.get("source_class") or _biography_source_class(page.get("url") or source["url"]),
             "downloaded": True,
             "fetch_error": "",
@@ -3030,7 +3179,14 @@ def _research_public_biography(query, max_pages=40):
 
     def read_candidate(candidate):
         title, url, search_record = candidate
-        page = tool_baca_url(url, include_raw=True)
+        try:
+            page = tool_baca_url(url, include_raw=True)
+        except Exception:
+            page = None
+        if not isinstance(page, dict) or not page.get("html_bytes"):
+            mediawiki_page = _fetch_mediawiki_full_article(url)
+            if mediawiki_page:
+                page = mediawiki_page
         if isinstance(page, dict) and (page.get("html_bytes") or page.get("text")):
             return {
                 **page,
@@ -3038,6 +3194,9 @@ def _research_public_biography(query, max_pages=40):
                 "source_class": _biography_source_class(page.get("url") or url),
                 "downloaded": bool(page.get("html_bytes")),
                 "text_available": bool(str(page.get("text") or "").strip()),
+                "source_representation": page.get("source_representation") or "original-http-html",
+                "raw_html_original": bool(page.get("raw_html_original", True)),
+                "source_revision_id": page.get("source_revision_id"),
                 "search_record": search_record,
             }
         # Backward compatibility for integrations and tests returning the older
@@ -3146,7 +3305,14 @@ def _research_public_biography(query, max_pages=40):
             title = title_match.group(1).strip() if title_match else subject
             # Prefer the full HTML/text page fetch. If MediaWiki's own full
             # extract is the only route available, retain that extract honestly.
-            page = tool_baca_url(url, include_raw=True)
+            try:
+                page = tool_baca_url(url, include_raw=True)
+            except Exception:
+                page = None
+            if not isinstance(page, dict) or not page.get("html_bytes"):
+                mediawiki_page = _fetch_mediawiki_full_article(url)
+                if mediawiki_page:
+                    page = mediawiki_page
             if isinstance(page, dict) and (page.get("html_bytes") or page.get("text")):
                 source_records.append({
                     **page,
@@ -3154,6 +3320,9 @@ def _research_public_biography(query, max_pages=40):
                     "source_class": _biography_source_class(page.get("url") or url),
                     "downloaded": bool(page.get("html_bytes")),
                     "text_available": bool(str(page.get("text") or "").strip()),
+                    "source_representation": page.get("source_representation") or "original-http-html",
+                    "raw_html_original": bool(page.get("raw_html_original", True)),
+                    "source_revision_id": page.get("source_revision_id"),
                     "search_record": "",
                 })
             else:
@@ -3256,6 +3425,9 @@ def _research_public_biography(query, max_pages=40):
             "html_bytes": len(item.get("html_bytes") or b""),
             "content_type": str(item.get("content_type") or ""),
             "encoding": str(item.get("encoding") or "utf-8"),
+            "source_representation": str(item.get("source_representation") or "original-http-html"),
+            "raw_html_original": bool(item.get("raw_html_original", True)),
+            "source_revision_id": item.get("source_revision_id"),
             "archive_member": str(item.get("archive_member") or ""),
         }
         for item in source_records

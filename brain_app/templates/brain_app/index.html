@@ -1631,7 +1631,7 @@ function renderMarkdownArticle(container,raw){
  };
  const tableSeparator=x=>{const values=cells(x);return values.length>=2&&values.every(value=>/^:?-{3,}:?$/.test(value))};
  while(i<lines.length){const t=lines[i].trim();if(!t){i++;continue}
- const sourceMarker=t.match(/^\[\[SIFO_WEB_SOURCE_PAGE:([A-Za-z0-9_-]{24,64})\|([^|]*)\|([^|]*)\]\]$/);
+ const sourceMarker=t.match(/^\[\[SIFO_WEB_SOURCE_PAGE:([A-Za-z0-9_-]{24,64})\|([^|]*)\|([^|]*?)(?:\|(original-html|mediawiki-api-article))?\]\]$/);
  if(sourceMarker){
   i++;
   let sourceTitle='',sourceUrl='';
@@ -1643,7 +1643,7 @@ function renderMarkdownArticle(container,raw){
   const info=document.createElement('div');info.style.minWidth='0';
   const heading=document.createElement('div');heading.className='sifo-source-card-title';heading.textContent=sourceTitle||'Original source';
   const meta=document.createElement('div');meta.className='sifo-source-card-meta';meta.textContent=safeSourceUrl?new URL(safeSourceUrl).hostname:'Original HTML preview';
-  const badge=document.createElement('span');badge.className='sifo-source-card-badge';badge.textContent=uiLanguage()==='en'?'Original page · temporary 7z':'Halaman asli · 7z sementara';
+  const badge=document.createElement('span');badge.className='sifo-source-card-badge';const mediaWikiArticle=sourceMarker[4]==='mediawiki-api-article';badge.textContent=mediaWikiArticle?(uiLanguage()==='en'?'Full Wikipedia article · temporary 7z':'Artikel Wikipedia lengkap · 7z sementara'):(uiLanguage()==='en'?'Original page · temporary 7z':'Halaman asli · 7z sementara');
   info.append(heading,meta);head.append(info,badge);
   if(safeSourceUrl){const open=document.createElement('a');open.className='sifo-source-card-open';open.href=safeSourceUrl;open.target='_blank';open.rel='noopener noreferrer';open.textContent=uiLanguage()==='en'?'Open website':'Buka situs';head.append(open)}
   const frame=document.createElement('iframe');frame.className='sifo-source-frame';frame.src='/api/web-reader/?source_id='+encodeURIComponent(sourceMarker[1]);frame.title=(sourceTitle||'Original source')+' · '+(uiLanguage()==='en'?'original page':'halaman asli');frame.loading='lazy';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','');
