@@ -25,9 +25,55 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
         self.assertIn('id="compression-state-eyebrow"', source)
         self.assertIn("function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',archived=false)", source)
         self.assertIn("setCompressionMonitorVisible(true,true)", source)
-        self.assertIn("AI ENGINE STATUS · DIRECT MEDIA MODE", source)
+        self.assertIn("AI CONTEXT ENGINE · HERMES", source)
+        self.assertNotIn('data-media-mode="true"', source)
         self.assertIn("Number(d.media_count)||0", source)
-        self.assertIn("unique photos", source)
+        self.assertIn("downloaded photo files", source)
+        self.assertIn("sifo-media-download", source)
+        self.assertIn("searchParams.set('download','1')", source)
+
+
+class DirectMediaDownloadEndpointTests(SimpleTestCase):
+    def test_photo_endpoint_sends_attachment_for_individual_download(self):
+        asset_id = "12345678-1234-5678-1234-567812345678"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            photo = Path(temp_dir) / "photo-01.jpg"
+            photo.write_bytes(b"\\xff\\xd8\\xffphoto")
+            request = RequestFactory().get(
+                f"/api/media-search/{asset_id}/images/photo-01.jpg/?download=1",
+                HTTP_HOST="127.0.0.1",
+                REMOTE_ADDR="127.0.0.1",
+            )
+            with patch.object(
+                views, "resolve_media_search_image", return_value=(photo, "image/jpeg")
+            ):
+                response = views.api_media_search_image(
+                    request, asset_id, "photo-01.jpg"
+                )
+
+            self.assertEqual(response.status_code, 200)
+            self.assertIn("attachment", response["Content-Disposition"])
+            self.assertIn("photo-01.jpg", response["Content-Disposition"])
+            response.close()
+
+    def test_zip_archive_endpoint_uses_zip_mime_and_attachment_name(self):
+        asset_id = "12345678-1234-5678-1234-567812345678"
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive = Path(temp_dir) / "photos.zip"
+            archive.write_bytes(b"PK\\x03\\x04test")
+            request = RequestFactory().get(
+                f"/api/media-search/{asset_id}/archive/",
+                HTTP_HOST="127.0.0.1",
+                REMOTE_ADDR="127.0.0.1",
+            )
+            with patch.object(views, "resolve_media_search_archive", return_value=archive):
+                response = views.api_media_search_archive(request, asset_id)
+
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response["Content-Type"], "application/zip")
+            self.assertIn("attachment", response["Content-Disposition"])
+            self.assertIn(".zip", response["Content-Disposition"])
+            response.close()
 
 
 class AssistantResponseRenderingContractTests(SimpleTestCase):
