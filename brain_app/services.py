@@ -2276,11 +2276,18 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
     for item in candidates:
         if not isinstance(item, dict):
             continue
-        page_url = (
-            item.get("embedUrl") or item.get("iframe_src") or item.get("href")
-            or item.get("url") or item.get("content")
-        )
-        resolved = _safe_video_embed(page_url)
+        resolved = None
+        # Prefer the canonical watch-page URL so PeerTube embeds always stay
+        # on the same validated instance origin. Try embed URLs only as fallback.
+        for page_url in (
+            item.get("href"), item.get("url"), item.get("content"),
+            item.get("embedUrl"), item.get("iframe_src"),
+        ):
+            if not page_url:
+                continue
+            resolved = _safe_video_embed(page_url)
+            if resolved:
+                break
         if not resolved:
             continue
         platform, embed_url = resolved
@@ -2360,7 +2367,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "cari_video",
-            "description": "Cari video publik dari YouTube, Bilibili, Vimeo, Dailymotion, dan indeks video web; kembalikan HANYA item video.",
+            "description": "Cari video publik dari YouTube, Odysee, PeerTube, Bilibili, Vimeo, Dailymotion, dan indeks video web; tampilkan pemutar langsung di chat.",
             "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
         },
     },
