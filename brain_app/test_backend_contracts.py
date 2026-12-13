@@ -799,6 +799,53 @@ class VoiceSynthesisTests(SimpleTestCase):
             wav_file.setframerate(22050)
             wav_file.writeframes(b"\x00\x00" * 2205)
 
+    def test_karaoke_layout_uses_visual_width_not_synthesis_chunk_edges(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("Only the actual karaoke viewport width and explicit source line breaks", source)
+        self.assertIn("const available=Math.max(48,display.clientWidth-28)", source)
+        self.assertIn("textWidth(candidate)>available", source)
+        self.assertNotIn("const hasMultiwordTimeline", source)
+
+    def test_karaoke_pause_only_occurs_after_punctuation_or_paragraphs(self):
+        self.assertEqual(media._karaoke_pause_after("kata berlanjut", " kata berikutnya"), 0.0)
+        self.assertEqual(
+            media._karaoke_pause_after("akhir kalimat.", " kata berikutnya"),
+            media.KARAOKE_SENTENCE_PAUSE_SECONDS,
+        )
+        self.assertEqual(
+            media._karaoke_pause_after("akhir klausa,", " kata berikutnya"),
+            media.KARAOKE_COMMA_PAUSE_SECONDS,
+        )
+        self.assertEqual(
+            media._karaoke_pause_after("akhir paragraf", "\\n\\nkata berikutnya"),
+            media.KARAOKE_PARAGRAPH_PAUSE_SECONDS,
+        )
+
+    def test_karaoke_has_no_silence_at_the_twelve_word_internal_chunk_boundary(self):
+        voice = self.FakeVoice()
+        text = " ".join(f"kata{index}" for index in range(25))
+        with patch.object(media, "_muat_voice", return_value=voice):
+            audio, timeline = media.karaoke_wav(text, "id", "custom-id")
+
+        self.assertEqual(len(timeline), 3)
+        self.assertEqual([item["jeda_sebelum"] for item in timeline], [0.0, 0.0, 0.0])
+        with wave.open(io.BytesIO(audio), "rb") as wav_file:
+            self.assertEqual(wav_file.getnframes(), len(voice.calls) * 2205)
+
+    def test_karaoke_keeps_a_short_natural_pause_after_a_sentence(self):
+        voice = self.FakeVoice()
+        text = " ".join(f"kata{index}" for index in range(12)) + ". Lanjut sekarang."
+        with patch.object(media, "_muat_voice", return_value=voice):
+            _audio, timeline = media.karaoke_wav(text, "id", "custom-id")
+
+        self.assertEqual(len(timeline), 2)
+        self.assertAlmostEqual(
+            timeline[1]["jeda_sebelum"],
+            media.KARAOKE_SENTENCE_PAUSE_SECONDS,
+            places=2,
+        )
+
     def test_piper_initializes_wav_header_before_synthesizing_empty_phonemes(self):
         class EmptyPiperVoice:
             config = SimpleNamespace(sample_rate=22050)
