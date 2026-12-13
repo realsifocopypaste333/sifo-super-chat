@@ -886,12 +886,8 @@ body{position:relative}
   #page-chat .msg-row .bubble-actions{max-width:100%!important}
   #page-chat .msg-row .bubble-tts-actions::before{content:"♫"}
 }
-#page-chat .msg-row .bubble-tts-actions button.tts-selection-button{
-  width:auto!important;
-  min-width:32px!important;
-  padding:0 5px!important;
-  white-space:nowrap!important;
-}
+#page-chat #audio-play-selection{white-space:nowrap;border-color:color-mix(in srgb,var(--accent) 45%,var(--line))}
+#page-chat #audio-play-selection:not(:disabled){color:var(--accent)}
 
 
 
@@ -997,7 +993,7 @@ body{position:relative}
 
  <div class="chat-stream" id="chat-container" aria-live="polite"><div class="welcome" id="welcome"><div class="welcome-mark">✦</div><h2>Selamat datang di SIFO</h2><p>Ruang kerja AI lokal untuk berpikir, berkarya, mengeksplorasi pengetahuan, dan membangun ide.</p><div class="suggestions"><button data-prompt="Bantu saya merancang sebuah proyek baru.">Rancang proyek baru</button><button data-prompt="Jelaskan konsep ini secara mendalam dan bertahap.">Pelajari sesuatu</button><button data-prompt="Buat ringkasan dan rencana tindakan dari ide saya.">Ringkas sebuah ide</button></div></div></div>
  <div class="composer-wrap"><div class="composer"><input id="file-input" type="file" hidden><button class="icon-btn" id="attach-btn" title="Lampirkan file" aria-label="Lampirkan file">＋</button><button class="icon-btn" id="paste-btn" type="button" title="Tempel dari clipboard" aria-label="Tempel dari clipboard">▣</button><button class="icon-btn" id="mic-btn" title="Dikte suara" aria-label="Dikte suara">🎙</button><textarea id="msg-input" rows="1" placeholder="Tulis pesan untuk SIFO…" aria-label="Pesan"></textarea><button class="btn danger" id="stop-btn" type="button" hidden disabled>■ Stop</button><button class="send" id="send-btn">Kirim ↑</button></div><div class="status" id="status" role="status" aria-live="polite"></div></div>
- <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><div class="audio-transport-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button></div><div class="audio-settings-controls"><label for="karaoke-engine">Engine <select id="karaoke-engine" class="select"><option value="piper">Piper</option><option value="espeak-ng" disabled title="Pasang paket sistem espeak-ng untuk mengaktifkan engine ini">eSpeak NG · belum terpasang</option></select></label><label for="karaoke-model">Model <select id="karaoke-model" class="select" disabled><option value="">Memuat model…</option></select></label><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div></div>
+ <div class="subtitle-panel" id="subtitle-panel"><div class="subtitle-head"><div><strong>♫ Karaoke TTS</strong><span class="muted">Menampilkan frasa yang sedang diucapkan saja</span></div><span class="subtitle-live" id="subtitle-live-state">Ready</span></div><div class="karaoke-display" id="karaoke-display" aria-live="polite"><span class="karaoke-placeholder">Gunakan tombol Putar di panel Karaoke TTS.</span></div><div class="karaoke-next-line" id="karaoke-next-line" aria-live="off"></div><div class="karaoke-progress-track" aria-hidden="true"><span id="karaoke-progress-fill"></span></div><input id="subtitle-text" type="hidden" value=""><div class="audio-controls"><div class="audio-transport-controls"><button class="btn primary" id="audio-play" type="button" disabled>♫ Dengarkan</button><button class="btn" id="audio-play-selection" type="button" disabled title="Blok teks pada jawaban AI, lalu tekan untuk membacanya" aria-label="Baca hanya teks yang diblok">♫ Baca Blok</button><button class="btn" id="audio-pause" type="button" disabled>Ⅱ Pause</button><button class="btn" id="audio-stop" type="button" disabled>■ Stop</button></div><div class="audio-settings-controls"><label for="karaoke-engine">Engine <select id="karaoke-engine" class="select"><option value="piper">Piper</option><option value="espeak-ng" disabled title="Pasang paket sistem espeak-ng untuk mengaktifkan engine ini">eSpeak NG · belum terpasang</option></select></label><label for="karaoke-model">Model <select id="karaoke-model" class="select" disabled><option value="">Memuat model…</option></select></label><label for="audio-seek">Posisi <input id="audio-seek" type="range" min="0" max="1000" step="1" value="0" disabled aria-label="Posisi audio"></label><label for="audio-volume">Volume <input id="audio-volume" type="range" min="0" max="1" step="0.05" value="1"></label><label for="voice-speed">Kecepatan <select id="voice-speed" class="select"><option value="0.75">0.75×</option><option value="0.9">0.9×</option><option value="1" selected>1×</option><option value="1.1">1.1×</option><option value="1.25">1.25×</option><option value="1.5">1.5×</option><option value="1.75">1.75×</option><option value="2">2×</option></select></label><span class="audio-time" id="audio-time">00:00 / 00:00</span></div></div></div>
 
 </div></section>
 <section class="page" id="page-overview">
@@ -2003,26 +1999,6 @@ function addMessage(text,role,fileName){
  const pause=document.createElement('button');pause.type='button';pause.textContent='Ⅱ';pause.title='Pause TTS';pause.setAttribute('aria-label','Pause TTS');pause.onclick=()=>{if(audioNow&&!audioNow.paused)audioNow.pause();else if(audioNow?.paused)audioNow.play().catch(()=>{})};
  const stop=document.createElement('button');stop.type='button';stop.textContent='■';stop.title='Stop TTS';stop.setAttribute('aria-label','Stop TTS');stop.onclick=()=>stopKaraokePlayback();
  ttsActions.append(play,pause,stop);
- if(role==='ai'){
-  const playSelection=document.createElement('button');
-  playSelection.type='button';
-  playSelection.className='tts-selection-button';
-  playSelection.textContent=uiLanguage()==='en'?'Sel.':'Blok';
-  playSelection.title=uiLanguage()==='en'?'Play only the text selected in this AI answer':'Putar hanya teks yang diblok pada jawaban AI ini';
-  playSelection.setAttribute('aria-label',playSelection.title);
-  let selectedSpeechText='';
-  playSelection.addEventListener('pointerdown',()=>{selectedSpeechText=extractSelectedSpeechText(c)},{passive:true});
-  playSelection.onclick=()=>{
-   const selectionText=selectedSpeechText||extractSelectedSpeechText(c);
-   selectedSpeechText='';
-   if(!selectionText){
-    status(uiLanguage()==='en'?'Select text inside this AI answer first, then press Sel.':'Blok teks di dalam jawaban AI ini terlebih dahulu, lalu tekan Blok.');
-    return;
-   }
-   playKaraoke(selectionText);
-  };
-  ttsActions.append(playSelection);
- }
  utilityActions.append(copy,retry);
  actions.append(ttsActions,utilityActions);
  bubble.append(actions);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
@@ -2075,6 +2051,18 @@ function extractSelectedSpeechText(content){
  const holder=document.createElement('div');
  holder.appendChild(range.cloneContents());
  return extractSpeechText(holder);
+}
+function extractSelectedAiSpeechText(){
+ const selection=window.getSelection?.();
+ if(!selection||selection.isCollapsed||!selection.rangeCount)return '';
+ const range=selection.getRangeAt(0);
+ const messageContentFor=node=>{
+  const element=node.nodeType===Node.ELEMENT_NODE?node:node.parentElement;
+  return element?.closest?.('.msg-row.ai .message-content')||null;
+ };
+ const content=messageContentFor(range.startContainer);
+ if(!content||messageContentFor(range.endContainer)!==content)return '';
+ return extractSelectedSpeechText(content);
 }
 let showingArchivedChatHistory=false;
 function renderChatHistory(items,archived=false){
@@ -4276,6 +4264,41 @@ async function playKaraoke(text,content){
    status('TTS: '+e.message);
   }
  }
+const audioSelectionButton=$('audio-play-selection');
+let cachedSelectedKaraokeText='';
+if(audioSelectionButton){
+ audioSelectionButton.textContent=uiLanguage()==='en'?'♫ Play Selected':'♫ Baca Blok';
+ audioSelectionButton.title=uiLanguage()==='en'?'Read only the text selected inside one AI answer':'Baca hanya teks yang diblok di dalam satu jawaban AI';
+ audioSelectionButton.setAttribute('aria-label',audioSelectionButton.title);
+ const syncSelectedKaraokeText=()=>{
+  const selection=window.getSelection?.();
+  const selectedText=extractSelectedAiSpeechText();
+  if(selectedText)cachedSelectedKaraokeText=selectedText;
+  else if(selection&&!selection.isCollapsed)cachedSelectedKaraokeText='';
+  audioSelectionButton.disabled=!cachedSelectedKaraokeText;
+ };
+ document.addEventListener('selectionchange',syncSelectedKaraokeText);
+ document.addEventListener('pointerdown',event=>{
+  const target=event.target;
+  if(target instanceof Element&&target.closest('#audio-play-selection')){
+   const selectedText=extractSelectedAiSpeechText();
+   if(selectedText)cachedSelectedKaraokeText=selectedText;
+  }else{
+   cachedSelectedKaraokeText='';
+  }
+  audioSelectionButton.disabled=!cachedSelectedKaraokeText;
+ },true);
+ audioSelectionButton.onclick=()=>{
+  const selectedText=cachedSelectedKaraokeText||extractSelectedAiSpeechText();
+  cachedSelectedKaraokeText='';
+  audioSelectionButton.disabled=true;
+  if(!selectedText){
+   status(uiLanguage()==='en'?'Select text inside one AI answer, then press Play Selected.':'Blok teks di dalam satu jawaban AI, lalu tekan Baca Blok.');
+   return;
+  }
+  playKaraoke(selectedText);
+ };
+}
 $('audio-play').onclick=()=>{if(audioNow){audioNow.play().then(()=>{ $('subtitle-live-state').textContent='Memutar karaoke';setAudioControls(audioNow)}).catch(e=>status('Gagal melanjutkan audio: '+e.message));return}const text=$('subtitle-text').value.trim()||activeSubtitle;if(!text){status('Isi subtitle/teks terlebih dahulu.');return}const target=document.querySelector('.msg-row.ai:last-child .message-content')||$('subtitle-text');playKaraoke(text,target)};
 $('audio-pause').onclick=()=>{if(audioNow){audioNow.pause();setAudioControls(audioNow);$('subtitle-live-state').textContent='Dijeda'}};
 $('audio-stop').onclick=()=>stopKaraokePlayback(true);
