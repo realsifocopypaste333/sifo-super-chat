@@ -4312,7 +4312,7 @@ def _run_public_work_credit_research(
 
     summary = _public_work_credit_source_fallback(sources, query, language)
     body = re.split(
-        r"(?im)^##\\s+(?:Sources checked|Sumber yang diperiksa)\\s*$",
+        r"(?im)^##\s+(?:Sources checked|Sumber yang diperiksa)\s*$",
         summary,
         maxsplit=1,
     )[0].rstrip()
@@ -4336,7 +4336,7 @@ def _run_public_work_credit_research(
     source_heading = (
         "## Original source pages" if language == "en" else "## Halaman sumber asli"
     )
-    answer = body + "\\n\\n---\\n\\n" + source_heading + "\\n\\n" + "\\n".join(panel_lines).strip()
+    answer = body + "\n\n---\n\n" + source_heading + "\n\n" + "\n".join(panel_lines).strip()
     if progress_callback:
         try:
             progress_callback(
