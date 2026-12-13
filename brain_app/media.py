@@ -665,8 +665,8 @@ KARAOKE_PARAGRAPH_PAUSE_SECONDS = 0.32
 def _karaoke_pause_after(previous_text, gap_after=""):
     """Return a natural pause only for punctuation or a real paragraph boundary.
 
-    The 12-word synthesis chunk limit is an implementation detail and must not
-    create an audible pause in the middle of a continuing sentence.
+    The bounded synthesis chunk limit is an implementation detail and must
+    not create an audible pause in the middle of a continuing sentence.
     """
     gap = str(gap_after or "")
     boundary = (str(previous_text or "") + gap).rstrip()
@@ -681,7 +681,7 @@ def _karaoke_pause_after(previous_text, gap_after=""):
     return KARAOKE_WORD_PAUSE_SECONDS
 
 
-def _pecah_segment_dengan_offset(teks, maks_kata=12):
+def _pecah_segment_dengan_offset(teks, maks_kata=32):
     """Group karaoke into short speech phrases while preserving exact source offsets.
 
     Each phrase is synthesized in one engine call; the player interpolates word
@@ -691,9 +691,9 @@ def _pecah_segment_dengan_offset(teks, maks_kata=12):
     if not tokens:
         return []
     try:
-        max_words = max(1, int(maks_kata or 12))
+        max_words = max(1, int(maks_kata or 32))
     except (TypeError, ValueError):
-        max_words = 12
+        max_words = 32
 
     segments = []
     first_token_index = 0
