@@ -141,7 +141,6 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
         response.json.return_value = [{
             "name": "artist-live",
             "claimId": "0123456789abcdef0123456789abcdef01234567",
-            "title": "Ayumi Hamasaki live",
         }]
         with patch.object(services.requests, "get", return_value=response):
             results = services._odysee_search_candidates("Ayumi Hamasaki", 5)
@@ -150,12 +149,32 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             results[0]["href"],
             "https://odysee.com/artist-live:0123456789abcdef0123456789abcdef01234567",
         )
+        self.assertEqual(results[0]["title"], "artist live")
+        self.assertEqual(results[0]["description"], "Ayumi Hamasaki")
         self.assertEqual(
             services._safe_video_embed(results[0]["href"]),
             (
                 "Odysee",
                 "https://odysee.com/$/embed/artist-live:0123456789abcdef0123456789abcdef01234567",
             ),
+        )
+
+        ddgs = Mock()
+        ddgs.videos.return_value = []
+        ddgs.text.return_value = []
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ), patch.object(services.requests, "get", return_value=response):
+            rendered = services.tool_video_search("Ayumi Hamasaki", max_results=4)
+
+        self.assertIn(
+            "video: Odysee | artist live",
+            rendered,
+            "Minimal Lighthouse name+claimId search results must remain visible.",
         )
 
     def test_odysee_direct_search_normalizes_canonical_lbry_url(self):
