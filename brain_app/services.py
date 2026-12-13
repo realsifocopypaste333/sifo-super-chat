@@ -1608,25 +1608,15 @@ def tool_baca_url(url: str, include_raw: bool = False):
 
 
 def detect_direct_media_search_request(message):
-    """Deterministically route explicit photo/video lookup requests without an LLM call.
-
-    Normalize a small, explicit set of frequent Indonesian typing errors before
-    intent detection. Keep this deterministic and narrow so ordinary questions
-    and image-generation prompts are not captured by the direct-search route.
-    """
+    """Route explicit image, video, and audio lookups without invoking an LLM."""
     text = re.sub(r"\s+", " ", str(message or "")).strip()
     if not text or len(text) > 20_000:
         return None
 
-    # Common misspellings observed in real chat requests (e.g.
-    # "arai gambara Ayumi Hamasaki"). Apply the same aliases in the browser
-    # detector so UI state and backend routing cannot disagree.
+    # Normalize a narrow set of frequent Indonesian typing errors before routing.
     typo_aliases = {
-        "arai": "cari",
-        "carii": "cari",
-        "carri": "cari",
-        "gambara": "gambar",
-        "gambarr": "gambar",
+        "arai": "cari", "carii": "cari", "carri": "cari",
+        "gambara": "gambar", "gambarr": "gambar",
     }
     text = re.sub(
         r"\b(?:arai|carii|carri|gambara|gambarr)\b",
@@ -1635,47 +1625,50 @@ def detect_direct_media_search_request(message):
         flags=re.I,
     )
 
-    video_pattern = re.compile(r"\b(?:videos?|clips?|klip(?:-klip)?|rekaman video)\b", re.I)
-    image_pattern = re.compile(
-        r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
-        r"foto(?:-foto|nya)?|gambar(?:nya)?|potret)\b",
-        re.I,
-    )
-    action_pattern = re.compile(
-        r"\b(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|"
-        r"find|search|show|display|look\s+for|get|collect|fetch)\b",
-        re.I,
-    )
-    video_match = video_pattern.search(text)
-    image_match = image_pattern.search(text)
-    selected = "video" if video_match and (not image_match or video_match.start() <= image_match.start()) else "image"
-    media_match = video_match if selected == "video" else image_match
-    if not media_match:
+    patterns = {
+        "video": re.compile(r"\b(?:videos?|clips?|klip(?:-klip)?|rekaman video)\b", re.I),
+        "image": re.compile(
+            r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
+            r"foto(?:-foto|nya)?|gambar(?:nya)?|potret)\b", re.I,
+        ),
+        "audio": re.compile(
+            r"\b(?:audio|lagu(?:-lagu)?|musik|music|songs?|tracks?|soundtracks?|"
+            r"podcasts?|suara|rekaman suara)\b", re.I,
+        ),
+    }
+    matches = [
+        (match.start(), kind, match)
+        for kind, pattern in patterns.items()
+        if (match := pattern.search(text))
+    ]
+    if not matches:
         return None
+    _position, selected, media_match = min(matches, key=lambda item: item[0])
 
+    media_words = (
+        r"photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto|gambar|potret|"
+        r"videos?|clips?|audio|lagu|musik|music|songs?|tracks?|soundtracks?|podcasts?|suara"
+    )
     starts_with_media = bool(re.match(
         r"\s*(?:(?:all|some|the|beberapa|semua|kumpulan)\s+)?"
-        r"(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto|gambar|potret|videos?|clips?)\b",
-        text,
-        re.I,
+        rf"(?:{media_words})\b",
+        text, re.I,
     ))
     ends_with_media = bool(re.search(
         r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|"
-        r"gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?)\s*[?.!,]*$",
-        text,
-        re.I,
+        r"gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?|audio|lagu(?:-lagu)?|musik|"
+        r"music|songs?|tracks?|soundtracks?|podcasts?|suara)\s*[?.!,]*$",
+        text, re.I,
     ))
     direct_action = bool(re.match(
         r"\s*(?:(?:please|tolong|can you|could you)\s+)?"
-        r"(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|"
-        r"find|search|show|display|look\s+for|get|collect|fetch)\b",
-        text,
-        re.I,
+        r"(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|find|search|show|display|"
+        r"look\s+for|get|collect|fetch|play|listen(?:\s+to)?|putar|dengarkan|dengerin)\b",
+        text, re.I,
     ))
     question_like = bool(re.match(
         r"\s*(?:how|why|what|where|when|who|explain|describe|tell me)\b",
-        text,
-        re.I,
+        text, re.I,
     ))
     if question_like and not starts_with_media:
         return None
@@ -1686,22 +1679,19 @@ def detect_direct_media_search_request(message):
     query = re.sub(
         r"\b(?:from\s+all\s+(?:sources|sites)|dari\s+semua\s+sumber|"
         r"from\s+the\s+web|from\s+web|di\s+web|di\s+internet|"
-        r"tampilkan\s+(?:hanya\s+)?(?:semua\s+)?(?:foto|gambar|video)(?:nya)?\s*(?:saja|only)?|"
-        r"show\s+(?:me\s+)?(?:only\s+)?(?:the\s+)?(?:photos?|pictures?|images?|videos?)\s*(?:only)?)\b",
-        " ",
-        query,
-        flags=re.I,
+        r"tampilkan\s+(?:hanya\s+)?(?:semua\s+)?(?:foto|gambar|video|audio)(?:nya)?\s*(?:saja|only)?|"
+        r"show\s+(?:me\s+)?(?:only\s+)?(?:the\s+)?(?:photos?|pictures?|images?|videos?|audio)\s*(?:only)?)\b",
+        " ", query, flags=re.I,
     )
     query = re.sub(
         r"\b(?:please|tolong|carikan|cari|carii|carri|arai|temukan|tampilkan|perlihatkan|lihat|"
-        r"find|search|show|display|look\s+for|get|collect|fetch|"
-        r"photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
-        r"foto(?:-foto|nya)?|gambar(?:nya)?|gambara|gambarr|potret|videos?|clips?|klip(?:-klip)?|"
-        r"of|for|me|the|some|all|from|dari|semua|sumber|on|in|web|internet|"
+        r"find|search|show|display|look\s+for|get|collect|fetch|play|listen|putar|dengarkan|dengerin|"
+        r"photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|"
+        r"gambar(?:nya)?|gambara|gambarr|potret|videos?|clips?|klip(?:-klip)?|audio|lagu(?:-lagu)?|"
+        r"musik|music|songs?|tracks?|soundtracks?|podcasts?|suara|"
+        r"of|for|to|me|the|some|all|from|dari|semua|sumber|on|in|web|internet|"
         r"only|just|and|dan|saja|can|could|you)\b",
-        " ",
-        query,
-        flags=re.I,
+        " ", query, flags=re.I,
     )
     query = re.sub(r"[\[\]{}<>\"']", " ", query)
     query = re.sub(r"^[\s,.:;!?-]+|[\s,.:;!?-]+$", "", query)
