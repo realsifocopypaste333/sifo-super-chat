@@ -751,6 +751,28 @@ class TTSConnectionRecoveryContractTests(SimpleTestCase):
         self.assertIn("This chat keeps its conversation ID; use Retry after reconnecting to check or resume it.", source)
         self.assertIn("The saved conversation can be checked and resumed with Retry.", source)
 
+    def test_ai_answer_supports_selection_only_karaoke_and_keeps_full_answer_playback(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("if(role==='ai')", source)
+        self.assertIn("uiLanguage()==='en'?'Sel.':'Blok'", source)
+        self.assertIn("playSelection.title=uiLanguage()==='en'?'Play only the text selected in this AI answer'", source)
+        self.assertIn("playSelection.addEventListener('pointerdown',()=>{selectedSpeechText=extractSelectedSpeechText(c)}", source)
+        self.assertIn("const selectionText=selectedSpeechText||extractSelectedSpeechText(c)", source)
+        self.assertIn("playKaraoke(selectionText)", source)
+        self.assertIn("play.onclick=()=>playKaraoke('',c)", source)
+
+    def test_selected_karaoke_text_must_be_inside_the_same_ai_message(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("function extractSelectedSpeechText(content)", source)
+        self.assertIn("const selection=window.getSelection?.()", source)
+        self.assertIn("if(!selection||selection.isCollapsed||!selection.rangeCount)return ''", source)
+        self.assertIn("const belongsToMessage=node=>node===content||content.contains(node)", source)
+        self.assertIn("if(!belongsToMessage(range.startContainer)||!belongsToMessage(range.endContainer))return ''", source)
+        self.assertIn("holder.appendChild(range.cloneContents())", source)
+        self.assertIn("return extractSpeechText(holder)", source)
+
 
 class VoiceSynthesisTests(SimpleTestCase):
     def test_public_synthesis_functions_keep_voice_id_parameter(self):
