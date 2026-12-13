@@ -1047,7 +1047,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 [seven_zip, "t", str(archive_path)],
                 capture_output=True, text=True, check=False,
             )
-        self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
+            self.assertEqual(verified.returncode, 0, verified.stdout + verified.stderr)
+            self.assertTrue(records[0].get("archive_member", "").endswith(".html"))
+            extracted_dir = Path(temp_dir) / "extracted"
+            unpacked = subprocess.run(
+                [seven_zip, "x", "-y", f"-o{extracted_dir}", str(archive_path)],
+                capture_output=True, text=True, check=False,
+            )
+            self.assertEqual(unpacked.returncode, 0, unpacked.stdout + unpacked.stderr)
+            archived_html = extracted_dir / records[0]["archive_member"]
+            self.assertEqual(archived_html.read_bytes(), records[0]["html_bytes"])
 
     def test_listyo_sigit_research_queries_prioritize_both_wikipedias_and_official_sources(self):
         subject = services._public_biography_subject(
