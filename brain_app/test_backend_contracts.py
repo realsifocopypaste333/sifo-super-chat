@@ -77,14 +77,14 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertEqual(payload["reader"], "Sanitized original HTML")
         response.close.assert_called_once()
 
-    def test_source_page_reader_markers_are_rendered_as_original_article_iframes(self):
+    def test_web_research_uses_one_inline_article_flow_with_embedded_images(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
-        self.assertIn("function appendSourcePageReader(container,pageUrl,fallbackText)", source)
-        self.assertIn("const sourcePage=t.match(/", source)
-        self.assertIn("fetch('/api/web-reader/?url='+encodeURIComponent(pageUrl)", source)
-        self.assertIn("frame.srcdoc=data.html", source)
-        self.assertIn("[[SIFO_WEB_PAGE_FALLBACK]]", source)
+        self.assertNotIn("function appendSourcePageReader(", source)
+        self.assertNotIn("SIFO_WEB_PAGE_URL", source)
+        self.assertIn("if(image){const h=safeWebUrl(image[2]);", source)
+        self.assertIn("n=document.createElement('img')", source)
+        self.assertNotIn("n.referrerPolicy='no-referrer'", source)
 
 
     def test_long_flattened_ai_paragraphs_are_split_into_readable_blocks(self):
