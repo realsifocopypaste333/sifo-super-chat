@@ -85,6 +85,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertIn("if(image){const h=safeWebUrl(image[2]);", source)
         self.assertIn("n=document.createElement('img')", source)
         self.assertNotIn("n.referrerPolicy='no-referrer'", source)
+        self.assertIn("else c.textContent=String(text??'')", source)
 
 
     def test_long_flattened_ai_paragraphs_are_split_into_readable_blocks(self):
