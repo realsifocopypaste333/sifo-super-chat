@@ -1675,7 +1675,7 @@ def detect_direct_media_search_request(message):
         r"photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
         r"foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?|"
         r"of|for|me|the|some|all|from|dari|semua|sumber|on|in|web|internet|"
-        r"only|just|and|dan|saja)\b",
+        r"only|just|and|dan|saja|can|could|you)\b",
         " ",
         query,
         flags=re.I,

@@ -319,6 +319,60 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertEqual(payload["last_request_id"], "orphaned-request")
 
 
+    def test_photo_search_bypasses_ai_and_gpu_and_stores_direct_media(self):
+        conversation_id = "p" * 32
+        media_markdown = (
+            "![Ayumi portrait](/api/media-search/12345678-1234-5678-1234-567812345678/"
+            "images/photo-01.jpg/)\n\n"
+            "[Unduh arsip foto 7z](/api/media-search/12345678-1234-5678-1234-567812345678/archive/)"
+        )
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.tool_image_search", return_value=media_markdown) as image_search, \
+             patch("brain_app.views.proses_chat_ai") as generate, \
+             patch("brain_app.views._require_full_vulkan_gpu") as gpu_guard, \
+             patch("brain_app.chat_memory.sync_shared_answer_for_assistant") as shared_memory:
+            response = views.api_chat_upload(
+                self.request(conversation_id, "Cari foto Ayumi Hamasaki dari semua sumber", "photo-search-001")
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = __import__("json").loads(response.content)
+        self.assertTrue(payload["media_only"])
+        self.assertEqual(payload["media_kind"], "image")
+        self.assertEqual(payload["otak"], "SIFO Direct Web Media · tanpa AI")
+        self.assertEqual(payload["jawaban"], media_markdown)
+        image_search.assert_called_once_with("Ayumi Hamasaki", max_results=12)
+        generate.assert_not_called()
+        gpu_guard.assert_not_called()
+        shared_memory.assert_not_called()
+        rows = self.messages(conversation_id)
+        self.assertEqual([row[1] for row in rows], ["user", "assistant"])
+        self.assertEqual(rows[0][2], "Cari foto Ayumi Hamasaki dari semua sumber")
+        self.assertEqual(rows[1][2], media_markdown)
+        self.assertFalse(views._chat_upload_is_active(7, conversation_id))
+
+    def test_video_search_bypasses_ai_and_uses_direct_video_tool(self):
+        conversation_id = "v" * 32
+        video_markdown = "![video: YouTube | Ayumi live](https://www.youtube-nocookie.com/embed/AbCdEf12345)"
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.tool_video_search", return_value=video_markdown) as video_search, \
+             patch("brain_app.views.proses_chat_ai") as generate, \
+             patch("brain_app.views._require_full_vulkan_gpu") as gpu_guard:
+            response = views.api_chat_upload(
+                self.request(conversation_id, "Find videos of Ayumi Hamasaki live on YouTube", "video-search-001")
+            )
+
+        self.assertEqual(response.status_code, 200)
+        payload = __import__("json").loads(response.content)
+        self.assertTrue(payload["media_only"])
+        self.assertEqual(payload["media_kind"], "video")
+        self.assertEqual(payload["jawaban"], video_markdown)
+        video_search.assert_called_once_with("Ayumi Hamasaki live YouTube", max_results=12)
+        generate.assert_not_called()
+        gpu_guard.assert_not_called()
+        self.assertEqual(self.messages(conversation_id)[-1][2], video_markdown)
+
+
 class ChatHistoryDeletionTests(SimpleTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
