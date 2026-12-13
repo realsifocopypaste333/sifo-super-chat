@@ -3835,8 +3835,18 @@ def _append_all_biography_references(answer, sources, language):
         ):
             return ""
         trailing_text = match.string[match.end():]
-        trailing_text = trailing_text.lstrip()
-        if not trailing_text or trailing_text.startswith(("\\n", ".", "!", "?")):
+        # A citation cluster can contain several adjacent links. Ignore the
+        # remaining links when deciding whether this label is a trailing cite.
+        trailing_text = re.sub(
+            r"^(?:\s*\[[^\]]+\]\(https?://[^)\s]+\))+",
+            "",
+            trailing_text,
+        )
+        if (
+            not trailing_text.strip()
+            or re.match(r"^\s*[.!?](?:\s|$)", trailing_text)
+            or re.match(r"^\s*\n", trailing_text)
+        ):
             return ""
         return clean_label
 
@@ -3848,6 +3858,14 @@ def _append_all_biography_references(answer, sources, language):
     body = re.sub(
         r"(?<!\w)\[+\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]+(?!\w)",
         "",
+        body,
+    )
+    def remove_retrieved_plain_url(match):
+        return "" if source_key(match.group(0)) in source_keys else match.group(0)
+
+    body = re.sub(
+        r"(?<!\]\()https?://[^\s<>\])]+",
+        remove_retrieved_plain_url,
         body,
     )
     body = re.sub(r"\s+([,.;:!?])", r"\1", body)
