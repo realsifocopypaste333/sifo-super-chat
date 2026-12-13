@@ -1568,8 +1568,8 @@ def _fetch_public_web_page(url: str, max_bytes: int = 32 * 1024 * 1024) -> dict:
             if line.strip()
         )
         formatted_content = _format_extracted_article_content(article_root, source_url)
-        if len(page_text) < 40 and len(formatted_content) < 40:
-            raise ValueError("Halaman berhasil diunduh tetapi isi artikelnya kosong.")
+        if not raw_html:
+            raise ValueError("Respons halaman tidak berisi byte HTML asli.")
         return {
             "requested_url": raw_url,
             "url": source_url,
@@ -3216,7 +3216,8 @@ def _research_public_biography(query, max_pages=40):
     archive_bytes = None
     archive_error = ""
     try:
-        archive_bytes = _create_biography_7z_archive(source_records)
+        if any(record.get("html_bytes") for record in source_records):
+            archive_bytes = _create_biography_7z_archive(source_records)
     except Exception as exc:
         archive_error = str(exc)
     source_index = [
@@ -4334,10 +4335,11 @@ def _run_public_work_credit_research(
     archive_error = ""
     preview_count = 0
     try:
-        archive_bytes = _create_biography_7z_archive(sources)
-        preview_count = _register_web_research_sources(
-            archive_bytes, sources, source_owner_id
-        )
+        if any(source.get("html_bytes") for source in sources):
+            archive_bytes = _create_biography_7z_archive(sources)
+            preview_count = _register_web_research_sources(
+                archive_bytes, sources, source_owner_id
+            )
     except Exception as exc:
         archive_error = str(exc)
         logger.warning("Work-credit original-page archive failed: %s", exc.__class__.__name__)
