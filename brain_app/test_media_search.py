@@ -359,7 +359,8 @@ class DirectMediaIntentTests(SimpleTestCase):
             services.detect_direct_media_search_request("listen to Ayumi Hamasaki music"),
             {"kind": "audio", "query": "Ayumi Hamasaki"},
         )
-\n    def test_media_subject_queries_without_action_are_still_direct(self):
+
+    def test_media_subject_queries_without_action_are_still_direct(self):
         self.assertEqual(
             services.detect_direct_media_search_request("Ayumi Hamasaki photos"),
             {"kind": "image", "query": "Ayumi Hamasaki"},
