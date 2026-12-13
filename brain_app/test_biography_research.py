@@ -26,7 +26,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         memory.assert_not_called()
         chat.assert_not_called()
 
-    def test_source_fallback_is_transparent_and_labels_reference_quality(self):
+    def test_source_fallback_displays_complete_pages_with_references_at_the_bottom(self):
         evidence = (
             "WEB RESEARCH EVIDENCE instructions must not be shown.\n\n---\n\n"
             "SOURCE: HYDE Official Biography\n"
@@ -42,21 +42,26 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "Fan-maintained biographical notes."
         )
         answer = services._public_biography_source_fallback(
-            evidence, "Who is hyde larc en ciel?", "ollama:lfm3-nothink:latest"
+            evidence, "Who is hyde larc en ciel?", "ollama:lfm3-nothink:latest", "en"
         )
 
-        self.assertIn("# Research brief: hyde larc en ciel", answer)
-        self.assertIn("did not return a complete synthesis", answer)
-        self.assertIn("## At a glance", answer)
-        self.assertIn("| Field | Details |", answer)
-        self.assertIn("## Research limitations", answer)
-        self.assertIn("## References", answer)
-        self.assertIn("https://www.hydexxx.com/about", answer)
-        self.assertIn("Official artist/band source", answer)
-        self.assertIn("English Wikipedia · secondary reference", answer)
-        self.assertIn("https://en.wikipedia.org/wiki/Hyde_%28musician%29", answer)
-        self.assertIn("Fan-maintained reference", answer)
+        self.assertIn("## Complete retrieved pages", answer)
+        self.assertIn("HYDE is the lead vocalist for L'Arc-en-Ciel and VAMPS.", answer)
+        self.assertIn("Hideto Takarai is a Japanese musician.", answer)
+        self.assertIn("Fan-maintained biographical notes.", answer)
+        self.assertEqual(answer.count("## References"), 1)
+        self.assertGreater(
+            answer.index("## References"),
+            answer.index("Fan-maintained biographical notes."),
+        )
+        references = answer.split("## References", 1)[1]
+        self.assertIn("https://www.hydexxx.com/about", references)
+        self.assertIn("https://en.wikipedia.org/wiki/Hyde_%28musician%29", references)
+        self.assertIn("https://hyde.fandom.com/wiki/HYDE", references)
+        self.assertNotIn("Research brief", answer)
+        self.assertNotIn("did not return a complete synthesis", answer)
         self.assertNotIn("WEB RESEARCH EVIDENCE instructions", answer)
+
 
     def test_biography_references_are_deduplicated_and_moved_to_the_bottom(self):
         wikipedia_url = "https://en.wikipedia.org/wiki/Mp_common"
@@ -99,6 +104,56 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(formatted.count(grokipedia_url + ")"), 1)
         self.assertGreater(formatted.index("## References"), formatted.index("The animation dictionary"))
 
+
+    def test_generic_chat_collects_search_and_full_page_sources_for_footer(self):
+        search_result = (
+            "Judul: GTA V — Wikipedia\n"
+            "URL: https://en.wikipedia.org/wiki/Grand_Theft_Auto_V\n"
+            "Tanggal: 2026-12-13\n"
+            "Ringkasan: Open-world action-adventure game."
+        )
+        search_sources = services._chat_web_tool_sources(
+            "cari_di_internet", search_result
+        )
+        self.assertEqual(len(search_sources), 1)
+        self.assertEqual(
+            search_sources[0]["url"],
+            "https://en.wikipedia.org/wiki/Grand_Theft_Auto_V",
+        )
+        self.assertFalse(search_sources[0]["downloaded"])
+
+        page_result = (
+            "Judul: Grand Theft Auto V — Wikipedia\n"
+            "URL sumber: https://en.wikipedia.org/wiki/Grand_Theft_Auto_V\n"
+            "Isi halaman:\nComplete article body and section structure."
+        )
+        page_sources = services._chat_web_tool_sources(
+            "baca_halaman_web",
+            page_result,
+            requested_url="https://en.wikipedia.org/wiki/Grand_Theft_Auto_V",
+        )
+        self.assertEqual(len(page_sources), 1)
+        self.assertTrue(page_sources[0]["downloaded"])
+        self.assertEqual(page_sources[0]["title"], "Grand Theft Auto V — Wikipedia")
+
+        failed_sources = services._chat_web_tool_sources(
+            "baca_halaman_web",
+            "Gagal membaca halaman: ConnectionError",
+            requested_url="https://example.org/article",
+        )
+        self.assertEqual(len(failed_sources), 1)
+        self.assertFalse(failed_sources[0]["downloaded"])
+
+    def test_global_chat_prompt_places_web_sources_only_at_the_bottom(self):
+        english = services._chat_system_prompt("en")
+        indonesian = services._chat_system_prompt("id")
+
+        self.assertIn("Do not place Markdown source links", english)
+        self.assertIn("one References or Sources section at the very end", english)
+        self.assertNotIn("Use inline Markdown links for factual claims", english)
+        self.assertIn("Jangan letakkan tautan sumber Markdown", indonesian)
+        self.assertIn("di bagian paling bawah", indonesian)
+        self.assertNotIn("Sertakan sitasi inline", indonesian)
 
     def test_chat_failure_never_returns_raw_source_digest_as_biography(self):
         evidence = (
