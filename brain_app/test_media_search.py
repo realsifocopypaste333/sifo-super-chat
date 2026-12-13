@@ -51,6 +51,10 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
 
     def test_bilibili_direct_search_uses_signed_wbi_endpoint_and_thumbnail(self):
         homepage_response = Mock()
+        finger_response = Mock()
+        finger_response.json.return_value = {
+            "data": {"b_3": "test-buvid3", "b_4": "test-buvid4"}
+        }
         nav_response = Mock()
         nav_response.json.return_value = {
             "data": {
@@ -74,7 +78,10 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
         }
         session = Mock()
         session.headers = {}
-        session.get.side_effect = [homepage_response, nav_response, result_response]
+        session.cookies = Mock()
+        session.get.side_effect = [
+            homepage_response, finger_response, nav_response, result_response
+        ]
         with patch.object(services.requests, "Session", return_value=session):
             results = services._bilibili_search_candidates("Ayumi Hamasaki", 5)
 
@@ -87,11 +94,17 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             results[0]["thumbnail"],
             "https://i0.hdslb.com/bfs/archive/ayumi.jpg",
         )
+        session.cookies.set.assert_any_call(
+            "buvid3", "test-buvid3", domain=".bilibili.com", path="/"
+        )
+        session.cookies.set.assert_any_call(
+            "buvid4", "test-buvid4", domain=".bilibili.com", path="/"
+        )
         self.assertEqual(
-            session.get.call_args_list[2].args[0],
+            session.get.call_args_list[3].args[0],
             "https://api.bilibili.com/x/web-interface/wbi/search/type",
         )
-        signed_params = session.get.call_args_list[2].kwargs["params"]
+        signed_params = session.get.call_args_list[3].kwargs["params"]
         self.assertEqual(signed_params["search_type"], "video")
         self.assertIn("wts", signed_params)
         self.assertRegex(signed_params["w_rid"], r"^[0-9a-f]{32}$")
