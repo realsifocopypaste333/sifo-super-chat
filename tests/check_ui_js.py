@@ -609,6 +609,10 @@ if '--sifo-preview-tts-font' not in main_js:
 media_gallery_contract = [
     "function safeVideoEmbedUrl(raw)",
     "alt.match(/^video:\\s*(.*)$/i)",
+    "audio=alt.match(/^audio:\\s*(.*)$/i)",
+    "sifo-audio-embed",
+    "odysee.com",
+    "videos/embed",
     "n=document.createElement('iframe')",
     "n.allowFullscreen=true",
     "function groupStandaloneMedia(container)",
@@ -625,6 +629,8 @@ for item in (
     ".sifo-image-gallery",
     ".sifo-video-gallery",
     ".sifo-video-embed{display:block",
+    ".sifo-audio-gallery",
+    ".sifo-audio-embed{display:block",
 ):
     if item not in html:
         raise SystemExit("Media gallery style contract missing: " + item)
