@@ -56,16 +56,42 @@ if "subtitle-speed" in html:
     raise SystemExit("Remove independent subtitle speed: karaoke must follow actual audio time.")
 history_hide_contract = [
     'id="history-toggle"',
+    'id="history-panel-close"',
     'id="chat-history"',
     'chatHistoryHidden:false',
-    "p.chatHistoryHidden===true",
-    "prefs.chatHistoryHidden=!(prefs.chatHistoryHidden===true)",
+    "prefs.chatHistoryHidden=!open",
+    "syncChatHistoryPanel(p.chatHistoryHidden===true)",
+    "window.parent.postMessage",
     'body.history-hidden #chat-history{display:none!important}',
-    "aria-pressed",
+    "aria-expanded",
 ]
 missing_history_hide = [item for item in history_hide_contract if item not in html]
 if missing_history_hide:
-    raise SystemExit("Chat history hard-hide contract missing: " + ", ".join(missing_history_hide))
+    raise SystemExit("Legacy chat history visibility contract missing: " + ", ".join(missing_history_hide))
+
+react_shell = ROOT / "frontend/src/main.jsx"
+react_js = react_shell.read_text(encoding="utf-8")
+react_history_contract = [
+    "historyHidden",
+    "setHistoryHidden",
+    "toggleLegacyHistory",
+    'data?.type==="chat-history-visibility"',
+    "event.source!==frame.current?.contentWindow",
+    "#chat-history[hidden],body.history-hidden #chat-history{display:none!important}",
+    "width:min(320px,88vw)",
+    "aria-pressed={!historyHidden}",
+]
+missing_react_history = [item for item in react_history_contract if item not in react_js]
+if missing_react_history:
+    raise SystemExit(
+        "React shell chat history contract missing: " + ", ".join(missing_react_history)
+    )
+for forbidden in (
+    "width:148px!important",
+    "body:not(.history-hidden) #chat-history{display:grid!important}",
+):
+    if forbidden in react_js:
+        raise SystemExit("React shell must not force the history drawer open: " + forbidden)
 
 article_table_contract = [
     "function renderMarkdownArticle(container,raw)",
