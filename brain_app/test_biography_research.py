@@ -100,7 +100,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertFalse(result["belajar"]["ok"])
 
 
-    def test_explicit_general_web_lookup_displays_all_sources_without_llm_rounds(self):
+    def test_explicit_general_web_lookup_fetches_and_displays_full_pages_without_llm(self):
         query = "Apa itu Ultraman Orb? Cek Wikipedia, Fandom, dan situs resmi."
 
         def search(search_query, max_results=8):
@@ -133,29 +133,68 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 f"Ringkasan: {snippet}"
             )
 
+        def read_page(url, include_raw=False):
+            if "example.org" in url:
+                return "Gagal membaca halaman: ConnectionError"
+            title = url.split("/")[-1]
+            return {
+                "title": title,
+                "url": url,
+                "description": "Page description retained.",
+                "text": f"FULL-PAGE-BODY-BEGIN {url}\nComplete extracted article text.\nFULL-PAGE-BODY-END {url}",
+                "downloaded": True,
+            }
+
         progress = Mock()
         with patch.object(services, "tool_web_search", side_effect=search) as web_search:
-            with patch.object(services, "chat_llm") as chat:
-                with patch.object(services, "konfig_aktif") as provider_config:
-                    with patch.object(services, "_retrieve_saved_chat_history") as memory:
-                        result = services.proses_chat_ai(
-                            query,
-                            response_language="id",
-                            progress_callback=progress,
-                        )
+            with patch.object(services, "tool_baca_url", side_effect=read_page) as read:
+                with patch.object(services, "chat_llm") as chat:
+                    with patch.object(services, "konfig_aktif") as provider_config:
+                        with patch.object(services, "_retrieve_saved_chat_history") as memory:
+                            result = services.proses_chat_ai(
+                                query,
+                                response_language="id",
+                                progress_callback=progress,
+                            )
 
         self.assertEqual(web_search.call_count, 4)
+        self.assertEqual(read.call_count, 4)
+        self.assertTrue(all(call.kwargs.get("include_raw") for call in read.call_args_list))
         chat.assert_not_called()
         provider_config.assert_not_called()
         memory.assert_not_called()
         self.assertTrue(result["source_display_only"])
         self.assertEqual(result["research_sources"], 4)
-        self.assertIn("Ultraman Orb — English Wikipedia", result["jawaban"])
-        self.assertIn("Ultraman Orb — Fandom", result["jawaban"])
-        self.assertIn("Tsuburaya Productions", result["jawaban"])
+        self.assertEqual(result["research_full_pages"], 3)
+        self.assertIn("FULL-PAGE-BODY-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
+        self.assertIn("FULL-PAGE-BODY-END https://ultra.fandom.com/wiki/Ultraman_Orb", result["jawaban"])
+        self.assertIn("FULL-PAGE-BODY-END https://tsuburaya-prod.com/business/titlelist/3634", result["jawaban"])
+        self.assertIn("HANYA CUPLIKAN PENCARIAN", result["jawaban"])
         self.assertIn("General search excerpt", result["jawaban"])
-        self.assertIn("ditampilkan sekaligus", result["jawaban"])
+        self.assertNotIn("Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah.", result["jawaban"])
+        self.assertEqual(progress.call_args_list[-2].args[0], "web_page_fetch")
         self.assertEqual(progress.call_args_list[-1].args[0], "finalizing")
+
+    def test_direct_web_lookup_subject_and_relevance_filter_remove_noise(self):
+        query = "cheat gta 5 yg komplit, cek wikipedia, wikia dll"
+        subject = services._direct_web_lookup_subject(query)
+        self.assertEqual(subject, "cheat gta 5")
+        self.assertGreater(
+            services._direct_web_lookup_relevance(subject, {
+                "title": "Cheats in Grand Theft Auto V | GTA Wiki | Fandom",
+                "url": "https://gta.fandom.com/wiki/Cheats_in_GTA_V",
+                "snippet": "This article lists all cheats for Grand Theft Auto V.",
+            }),
+            0,
+        )
+        self.assertEqual(
+            services._direct_web_lookup_relevance(subject, {
+                "title": "Gorillaz Wiki",
+                "url": "https://gorillaz.wikia.com/wiki/Main_Page",
+                "snippet": "Official band information.",
+            }),
+            0,
+        )
 
     def test_direct_web_lookup_does_not_capture_ordinary_code_review(self):
         self.assertFalse(
