@@ -3887,18 +3887,18 @@ def _append_all_biography_references(answer, sources, language):
         return clean_label
 
     body = re.sub(
-        r"(?<!!)\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)",
+        r"(?<!!)\[([^\]]+)\]\((https?://[^)\s]+)\)",
         remove_retrieved_link,
         body,
     )
     body = re.sub(
-        r"(?<!\\w)\\[+\\s*\\d+(?:\\s*[,;–-]\\s*\\d+)*\\s*\\]+(?!\\w)",
+        r"(?<!\w)\[+\s*\d+(?:\s*[,;–-]\s*\d+)*\s*\]+(?!\w)",
         "",
         body,
     )
-    body = re.sub(r"\\s+([,.;:!?])", r"\\1", body)
-    body = re.sub(r"(?m)^[ \\t]+$", "", body)
-    body = re.sub(r"\\n{3,}", "\\n\\n", body).strip()
+    body = re.sub(r"\s+([,.;:!?])", r"\1", body)
+    body = re.sub(r"(?m)^[ \t]+$", "", body)
+    body = re.sub(r"\n{3,}", "\n\n", body).strip()
 
     references = ["## References" if language == "en" else "## Referensi", ""]
     seen_urls = set()
@@ -3908,7 +3908,7 @@ def _append_all_biography_references(answer, sources, language):
         if not url or not key or key in seen_urls:
             continue
         seen_urls.add(key)
-        title = re.sub(r"[\\[\\]\\r\\n]", " ", str(source.get("title") or url)).strip()
+        title = re.sub(r"[\[\]\r\n]", " ", str(source.get("title") or url)).strip()
         category = str(source.get("source_class") or "External reference")
         status = "full page downloaded" if source.get("downloaded") else "search-result record only"
         safe_url = url.replace("(", "%28").replace(")", "%29")
@@ -3916,8 +3916,7 @@ def _append_all_biography_references(answer, sources, language):
 
     if not seen_urls:
         return body
-    return body + "\\n\\n" + "\\n".join(references).rstrip()
-
+    return body + "\n\n" + "\n".join(references).rstrip()
 
 def _public_work_credit_unavailable_response(query, language):
     title = _public_work_credit_title(query) or str(query or "").strip()
