@@ -372,6 +372,8 @@ class DirectMediaIntentTests(SimpleTestCase):
 
     def test_normal_chat_and_image_generation_are_not_misrouted(self):
         self.assertIsNone(services.detect_direct_media_search_request("Who is Ayumi Hamasaki?"))
+        self.assertIsNone(services.detect_direct_media_search_request("Siapa Ayumi Hamasaki?"))
+        self.assertIsNone(services.detect_direct_media_search_request("Apa lagu paling populer?"))
         self.assertIsNone(services.detect_direct_media_search_request("Please create an image of a cat"))
         self.assertIsNone(services.detect_direct_media_search_request("Explain how image search works"))
         self.assertIsNone(services.detect_direct_media_search_request("cari foto"))
