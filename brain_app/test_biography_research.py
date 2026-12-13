@@ -6,6 +6,26 @@ from brain_app import services
 
 
 class PublicBiographyResearchTests(SimpleTestCase):
+    def test_standalone_indonesian_language_command_skips_ai_and_memory(self):
+        self.assertTrue(services._is_standalone_language_directive("pakai yg bahasa indonesia"))
+        self.assertTrue(services._is_standalone_language_directive("Tolong jawab dalam bahasa Indonesia"))
+        self.assertFalse(services._is_standalone_language_directive(
+            "Siapa Ayumi Hamasaki? Pakai bahasa Indonesia."
+        ))
+        with patch.object(services, "_retrieve_saved_chat_history") as memory, \\
+             patch.object(services, "chat_llm") as chat:
+            result = services.proses_chat_ai(
+                "pakai yg bahasa indonesia",
+                response_language="en",
+                chat_owner_id=7,
+            )
+        self.assertTrue(result["language_switch"])
+        self.assertEqual(result["response_language"], "id")
+        self.assertIn("bahasa Indonesia", result["jawaban"])
+        self.assertIn("tanpa AI", result["otak"])
+        memory.assert_not_called()
+        chat.assert_not_called()
+
     def test_source_fallback_is_transparent_and_labels_reference_quality(self):
         evidence = (
             "WEB RESEARCH EVIDENCE instructions must not be shown.\n\n---\n\n"
