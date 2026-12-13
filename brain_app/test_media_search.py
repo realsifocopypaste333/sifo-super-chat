@@ -62,7 +62,7 @@ class MediaSearchTests(SimpleTestCase):
             self.assertEqual(services.tool_image_search("x" * 401), "")
         index.images.assert_not_called()
 
-    def test_video_search_returns_allowlisted_youtube_and_bilibili_embeds(self):
+    def test_video_search_returns_youtube_odysee_peertube_and_bilibili_embeds(self):
         index = Mock()
         index.videos.return_value = [
             {
@@ -74,13 +74,27 @@ class MediaSearchTests(SimpleTestCase):
                 "content": "https://video.evil.example/watch?v=AbCdEf12345",
             },
         ]
-        index.text.return_value = [
-            {
+        index.text.side_effect = [
+            [{
+                "title": "Ayumi Odysee video",
+                "href": "https://odysee.com/@ayumi:abcd/artist-live:0123456789abcdef",
+            }],
+            [{
                 "title": "Ayumi Hamasaki Bilibili",
                 "href": "https://www.bilibili.com/video/BV1xx411c7mD/",
-            }
+            }],
         ]
-        with patch.object(services, "DDGS", return_value=index):
+        peer_tube_response = Mock()
+        peer_tube_response.json.return_value = {
+            "data": [{
+                "name": "Ayumi PeerTube live",
+                "url": "https://framatube.org/videos/watch/123e4567-e89b-12d3-a456-426614174000",
+                "embedUrl": "https://framatube.org/videos/embed/123e4567-e89b-12d3-a456-426614174000",
+            }]
+        }
+        with patch.object(services, "DDGS", return_value=index), patch.object(
+            services.requests, "get", return_value=peer_tube_response
+        ) as peer_search:
             result = services.tool_video_search("Ayumi Hamasaki live", max_results=8)
 
         self.assertIn(
@@ -89,14 +103,53 @@ class MediaSearchTests(SimpleTestCase):
             result,
         )
         self.assertIn(
+            "![video: Odysee | Ayumi Odysee video]"
+            "(https://odysee.com/$/embed/@ayumi:abcd/artist-live:0123456789abcdef)",
+            result,
+        )
+        self.assertIn(
+            "![video: PeerTube | Ayumi PeerTube live]"
+            "(https://framatube.org/videos/embed/123e4567-e89b-12d3-a456-426614174000)",
+            result,
+        )
+        self.assertIn(
             "![video: Bilibili | Ayumi Hamasaki Bilibili]"
             "(https://player.bilibili.com/player.html?bvid=BV1xx411c7mD)",
             result,
         )
         self.assertNotIn("evil.example", result)
-        index.videos.assert_called_once_with("Ayumi Hamasaki live", max_results=4)
-        index.text.assert_called_once_with(
-            "site:bilibili.com/video Ayumi Hamasaki live", max_results=4
+        index.videos.assert_called_once_with("Ayumi Hamasaki live", max_results=8)
+        self.assertEqual(index.text.call_count, 2)
+        self.assertEqual(
+            [call.args for call in index.text.call_args_list],
+            [
+                ("site:odysee.com Ayumi Hamasaki live",),
+                ("site:bilibili.com/video Ayumi Hamasaki live",),
+            ],
+        )
+        peer_search.assert_called_once()
+        self.assertEqual(
+            peer_search.call_args.kwargs["params"]["search"],
+            "Ayumi Hamasaki live",
+        )
+
+    def test_audio_search_returns_an_inline_audio_player(self):
+        index = Mock()
+        index.videos.return_value = [{
+            "title": "Ayumi Hamasaki song",
+            "content": "https://www.youtube.com/watch?v=AbCdEf12345",
+        }]
+        index.text.return_value = []
+        peer_tube_response = Mock()
+        peer_tube_response.json.return_value = {"data": []}
+        with patch.object(services, "DDGS", return_value=index), patch.object(
+            services.requests, "get", return_value=peer_tube_response
+        ):
+            result = services.tool_audio_search("Ayumi Hamasaki", max_results=4)
+        self.assertEqual(
+            result,
+            "![audio: YouTube | Ayumi Hamasaki song]"
+            "(https://www.youtube-nocookie.com/embed/AbCdEf12345)",
         )
 
     def test_video_embed_rejects_spoofed_hosts_and_non_https_urls(self):
@@ -114,8 +167,10 @@ class MediaSearchTests(SimpleTestCase):
         tools = {item["function"]["name"] for item in services.TOOLS}
         self.assertIn("cari_gambar", tools)
         self.assertIn("cari_video", tools)
+        self.assertIn("cari_audio", tools)
         self.assertIs(services.TOOL_DISPATCH["cari_gambar"], services.tool_image_search)
         self.assertIs(services.TOOL_DISPATCH["cari_video"], services.tool_video_search)
+        self.assertIs(services.TOOL_DISPATCH["cari_audio"], services.tool_audio_search)
 
     def test_media_search_rejects_private_network_and_local_hosts(self):
         for url in (
@@ -143,6 +198,11 @@ class MediaSearchTests(SimpleTestCase):
         self.assertNotIn("cari_video", image_names)
         self.assertIn("cari_video", video_names)
         self.assertNotIn("cari_gambar", video_names)
+        audio_names = {
+            item["function"]["name"]
+            for item in _collaborator_tools("Find Ayumi Hamasaki audio")
+        }
+        self.assertIn("cari_audio", audio_names)
 
     def test_video_embed_supports_short_youtube_and_bilibili_av_links(self):
         self.assertEqual(
@@ -290,7 +350,16 @@ class DirectMediaIntentTests(SimpleTestCase):
         )
         self.assertEqual(request, {"kind": "video", "query": "Ayumi Hamasaki live YouTube Bilibili"})
 
-    def test_media_subject_queries_without_action_are_still_direct(self):
+    def test_audio_requests_route_directly_without_ai(self):
+        self.assertEqual(
+            services.detect_direct_media_search_request("cari lagu ayumi hamasaki"),
+            {"kind": "audio", "query": "ayumi hamasaki"},
+        )
+        self.assertEqual(
+            services.detect_direct_media_search_request("listen to Ayumi Hamasaki music"),
+            {"kind": "audio", "query": "Ayumi Hamasaki"},
+        )
+\n    def test_media_subject_queries_without_action_are_still_direct(self):
         self.assertEqual(
             services.detect_direct_media_search_request("Ayumi Hamasaki photos"),
             {"kind": "image", "query": "Ayumi Hamasaki"},
