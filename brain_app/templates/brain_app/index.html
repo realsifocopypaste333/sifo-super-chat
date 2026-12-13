@@ -176,23 +176,12 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body blockquote{margin:1em 0;padding:.7em 1em;border-left:3px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface-2));border-radius:0 10px 10px 0;color:var(--muted)}
 #page-chat .article-body hr{border:0;border-top:1px solid var(--line);margin:1.4em 0}
 #page-chat .sifo-source-card{display:block;width:100%;margin:1.25em 0 1.6em;overflow:hidden;border:1px solid color-mix(in srgb,var(--line) 75%,var(--accent));border-radius:14px;background:var(--surface);box-shadow:0 8px 26px rgba(0,0,0,.09)}
-#page-chat .sifo-source-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 10%,var(--surface-2)),var(--surface-2))}
-#page-chat .sifo-source-card-title{min-width:0;color:var(--text);font-size:1em;font-weight:800;line-height:1.35;overflow-wrap:anywhere}
-#page-chat .sifo-source-card-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;color:var(--muted);font-size:.78em}
-#page-chat .sifo-source-card-badge{display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 8px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:20px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--accent);font-size:.72em;font-weight:800;white-space:nowrap}
-#page-chat .sifo-source-card-open{flex:none;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--accent);font-size:.8em;font-weight:750;text-decoration:none;white-space:nowrap}
-#page-chat .sifo-source-card-open:hover{border-color:var(--accent);background:var(--surface-3)}
-#page-chat .sifo-sources-stack{display:block;width:100%;margin:1.25em 0 1.6em;overflow:visible;border:1px solid color-mix(in srgb,var(--line) 72%,var(--accent));border-radius:15px;background:var(--surface);box-shadow:0 8px 26px rgba(0,0,0,.09)}
-#page-chat .sifo-sources-stack-head{padding:13px 16px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 10%,var(--surface-2)),var(--surface-2))}
-#page-chat .sifo-sources-stack-title{color:var(--text);font-size:1em;font-weight:850;line-height:1.35}
-#page-chat .sifo-sources-stack-note{margin-top:4px;color:var(--muted);font-size:.78em;line-height:1.5}
-#page-chat .sifo-sources-stack .sifo-source-card{display:block;width:100%;margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
-#page-chat .sifo-sources-stack .sifo-source-card-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 15px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 8%,var(--surface-2)),var(--surface-2))}
-#page-chat .sifo-source-inline-host{display:block;width:100%;min-width:0;overflow:visible;border-top:1px solid var(--line);background:#fff;color:#202124}
-#page-chat .sifo-source-inline-host[aria-busy=true]{padding:18px 16px;color:var(--muted);font-size:.9em}
-#page-chat .sifo-source-inline-error{padding:18px 16px;color:var(--danger);font-weight:650}
-#page-chat .sifo-source-separator{height:1px;margin:0 16px;background:color-mix(in srgb,var(--accent) 24%,var(--line))}
-@media(max-width:680px){#page-chat .sifo-sources-stack{border-radius:11px}#page-chat .sifo-sources-stack-head{padding:11px 12px}#page-chat .sifo-sources-stack .sifo-source-card-head{align-items:flex-start;flex-direction:column;padding:11px 12px}#page-chat .sifo-source-separator{margin:0 12px}}
+#page-chat .sifo-source-origin{display:block;margin:1.15em 0 .45em;color:var(--muted);font-size:.82em;line-height:1.45;overflow-wrap:anywhere}
+#page-chat .sifo-source-origin strong{color:var(--text);font-weight:750}
+#page-chat .sifo-source-origin a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
+#page-chat .sifo-source-inline-host{display:contents;min-width:0;max-width:none;overflow:visible;background:transparent;color:inherit;border:0;box-shadow:none;padding:0;margin:0}
+#page-chat .sifo-source-inline-host[aria-busy=true]{display:inline;color:var(--muted);font-size:.9em}
+#page-chat .sifo-source-inline-error{display:block;margin:.5em 0;color:var(--danger);font-weight:650}
 #page-chat .article-body a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 #page-chat .article-body code{font:.88em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:.12em .38em;border-radius:5px;background:var(--surface-3);color:var(--accent)}
 #page-chat .article-body pre{overflow:auto;padding:1em;margin:1em 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);white-space:pre}
@@ -1645,7 +1634,8 @@ function rewriteOriginalSourceCss(css,baseUrl){
  });
  value=value.replace(/:root\b/gi,'.sifo-source-document');
  value=value.replace(/:host(?:\([^)]*\))?/gi,'.sifo-source-document');
- value=value.replace(/\b(?:html|body)\b/gi,'.sifo-source-document');
+ value=value.replace(/\bhtml\b/gi,'.sifo-source-document');
+ value=value.replace(/\bbody\b/gi,'.sifo-source-body');
  value=value.replace(/expression\s*\(/gi,'blocked-expression(');
  value=value.replace(/-moz-binding\s*:/gi,'blocked-binding:');
  return value;
@@ -1685,13 +1675,11 @@ function sanitizeOriginalSourceNode(node,baseUrl){
  if(tag==='IFRAME'){
   const src=safeOriginalResourceUrl(node.getAttribute('src'),baseUrl,'resource');
   if(!src)return null;
-  const embedded=document.createElement('iframe');
-  embedded.src=src;embedded.setAttribute('sandbox','');embedded.loading='lazy';
-  embedded.referrerPolicy='no-referrer';
-  embedded.title=node.getAttribute('title')||'Embedded source content';
-  embedded.style.maxWidth='100%';
-  const width=node.getAttribute('width');if(width)embedded.width=width;
-  const height=node.getAttribute('height');if(height)embedded.height=height;
+  const embedded=document.createElement('a');
+  embedded.href=src;
+  embedded.textContent=node.getAttribute('title')||node.getAttribute('name')||src;
+  embedded.rel='noopener noreferrer';
+  embedded.className='sifo-embedded-resource-link';
   return embedded;
  }
  const clone=document.createElementNS(node.namespaceURI||'http://www.w3.org/1999/xhtml',tag.toLowerCase());
@@ -1761,15 +1749,8 @@ function renderOriginalSourceMarkup(host,markup,sourceUrl){
  const shadow=host.attachShadow({mode:'open'});
  const baseStyle=document.createElement('style');
  baseStyle.textContent=[
-  ':host{display:block;min-width:0;max-width:100%;overflow:visible;color:#202124}',
-  '*,*::before,*::after{box-sizing:border-box}',
-  '.sifo-source-document{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;contain:layout;isolation:isolate;color:#202124;background:#fff;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55}',
-  '.sifo-source-document img,.sifo-source-document video,.sifo-source-document canvas,.sifo-source-document svg{max-width:100%;height:auto}',
-  '.sifo-source-document table{max-width:100%;border-collapse:collapse}',
-  '.sifo-source-document pre{max-width:100%;overflow:auto}',
-  '.sifo-source-document iframe{display:block;width:100%;max-width:100%;min-height:180px;border:1px solid #ddd}',
-  '.sifo-source-document a{overflow-wrap:anywhere}',
-  '.sifo-source-document input,.sifo-source-document button,.sifo-source-document select,.sifo-source-document textarea{max-width:100%}'
+  ':host{display:contents}',
+  '.sifo-source-document{display:contents}'
  ].join('');
  shadow.appendChild(baseStyle);
  const head=parsed.head;
@@ -1782,6 +1763,7 @@ function renderOriginalSourceMarkup(host,markup,sourceUrl){
  const root=document.createElementNS('http://www.w3.org/1999/xhtml','html');
  const sourceHead=document.createElementNS('http://www.w3.org/1999/xhtml','head');
  const sourceBody=document.createElementNS('http://www.w3.org/1999/xhtml','body');
+ sourceBody.classList.add('sifo-source-body');
  root.className='sifo-source-document';
  if(parsed.documentElement.lang)root.lang=parsed.documentElement.lang;
  if(parsed.documentElement.dir)root.dir=parsed.documentElement.dir;
@@ -1828,7 +1810,7 @@ async function loadOriginalSourceInline(host,sourceToken,sourceUrl){
 }
 function renderMarkdownArticle(container,raw){
  const articleRenderId='sifo-article-'+(++articleRenderSequence),fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
- const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0,sourceGroup=null;
+ const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0;
  const tableLine=x=>x.includes('|')&&/^\s*\|?.+\|.+\|?\s*$/.test(x);
  const cells=x=>{
   const value=String(x).trim().replace(/^\|/,'').replace(/\|$/,'');
@@ -1847,43 +1829,33 @@ function renderMarkdownArticle(container,raw){
  if(sourceMarker){
   i++;
   let sourceTitle='',sourceUrl='';
-  try{sourceTitle=decodeURIComponent(sourceMarker[2]);sourceUrl=decodeURIComponent(sourceMarker[3])}catch(_error){sourceTitle='Source preview';sourceUrl=''}
+  try{sourceTitle=decodeURIComponent(sourceMarker[2]);sourceUrl=decodeURIComponent(sourceMarker[3])}catch(_error){sourceTitle='Original source';sourceUrl=''}
   let safeSourceUrl='';
   try{const parsedSourceUrl=new URL(sourceUrl,window.location.origin);if(['http:','https:'].includes(parsedSourceUrl.protocol))safeSourceUrl=parsedSourceUrl.href}catch(_error){}
-  if(!sourceGroup){
-   sourceGroup=document.createElement('section');sourceGroup.className='sifo-sources-stack';
-   const groupHead=document.createElement('div');groupHead.className='sifo-sources-stack-head';
-   const groupTitle=document.createElement('div');groupTitle.className='sifo-sources-stack-title';
-   groupTitle.textContent=uiLanguage()==='en'?'Original pages in this AI message':'Halaman asli di pesan AI ini';
-   const groupNote=document.createElement('div');groupNote.className='sifo-sources-stack-note';
-   groupNote.textContent=uiLanguage()==='en'?'Every fetched page is rendered directly in this message body.':'Setiap halaman yang berhasil diambil dirender langsung di badan pesan ini.';
-   groupHead.append(groupTitle,groupNote);sourceGroup.append(groupHead);container.append(sourceGroup);
+  const sourceLabel=document.createElement('p');
+  sourceLabel.className='sifo-source-origin';
+  const label=document.createElement('strong');
+  label.textContent=sourceTitle||'Original source';
+  sourceLabel.append(label);
+  if(safeSourceUrl){
+   const link=document.createElement('a');
+   link.href=safeSourceUrl;link.target='_blank';link.rel='noopener noreferrer';
+   link.textContent=' · '+safeSourceUrl;
+   sourceLabel.append(link);
   }
-  const card=document.createElement('section');card.className='sifo-source-card';
-  const head=document.createElement('div');head.className='sifo-source-card-head';
-  const info=document.createElement('div');info.style.minWidth='0';
-  const heading=document.createElement('div');heading.className='sifo-source-card-title';heading.textContent=sourceTitle||'Original source';
-  const meta=document.createElement('div');meta.className='sifo-source-card-meta';meta.textContent=safeSourceUrl?new URL(safeSourceUrl).hostname:'Original HTML source';
-  const badge=document.createElement('span');badge.className='sifo-source-card-badge';const mediaWikiArticle=sourceMarker[4]==='mediawiki-api-article';badge.textContent=mediaWikiArticle?(uiLanguage()==='en'?'Full Wikipedia article · temporary 7z':'Artikel Wikipedia lengkap · 7z sementara'):(uiLanguage()==='en'?'Original page · temporary 7z':'Halaman asli · 7z sementara');
-  info.append(heading,meta);head.append(info,badge);
-  if(safeSourceUrl){const open=document.createElement('a');open.className='sifo-source-card-open';open.href=safeSourceUrl;open.target='_blank';open.rel='noopener noreferrer';open.textContent=uiLanguage()==='en'?'Open original website':'Buka situs asli';head.append(open)}
-  const sourceHost=document.createElement('div');sourceHost.className='sifo-source-inline-host';
-  sourceHost.setAttribute('role','region');
-  sourceHost.setAttribute('aria-label',(sourceTitle||'Original source')+' · '+(uiLanguage()==='en'?'complete source content':'isi sumber lengkap'));
-  card.append(head,sourceHost);sourceGroup.append(card);
+  const sourceHost=document.createElement('div');
+  sourceHost.className='sifo-source-inline-host';
+  sourceHost.setAttribute('aria-label',(sourceTitle||'Original source')+' · '+(uiLanguage()==='en'?'original source content':'isi sumber asli'));
+  container.append(sourceLabel,sourceHost);
   loadOriginalSourceInline(sourceHost,sourceMarker[1],safeSourceUrl||sourceUrl);
   continue;
  }
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){
   const nextNonEmpty=lines.slice(i+1).find(line=>line.trim())?.trim()||'';
   const nextIsSource=/^\[\[SIFO_WEB_SOURCE_PAGE:[A-Za-z0-9_-]{24,64}\|[^|]*\|[^|]*?(?:\|(original-html|mediawiki-api-article))?\]\]$/.test(nextNonEmpty);
-  if(nextIsSource){
-   if(sourceGroup){const separator=document.createElement('div');separator.className='sifo-source-separator';sourceGroup.append(separator)}
-   i++;continue;
-  }
-  sourceGroup=null;container.append(document.createElement('hr'));i++;continue;
+  if(nextIsSource){container.append(document.createElement('hr'));i++;continue}
+  container.append(document.createElement('hr'));i++;continue;
  }
- sourceGroup=null;
  if(t.startsWith(fence)||t.startsWith('~~~')){const marker=t.slice(0,3);i++;const body=[];while(i<lines.length&&!lines[i].trim().startsWith(marker)){body.push(lines[i++])}if(i<lines.length)i++;const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=body.join('\n');pre.append(c);container.append(pre);continue}
  const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id=articleRenderId+'-section-'+headingIndex++;el.id=id;el.tabIndex=-1;el.style.scrollMarginTop='76px';container.append(el);if(h[1].length>1)heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){container.append(document.createElement('hr'));i++;continue}

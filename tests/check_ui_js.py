@@ -86,9 +86,9 @@ if missing_article_table:
     )
 
 source_chat_contract = [
-    "sourceGroup.className='sifo-sources-stack'",
-    "sourceGroup.append(card)",
-    "card.append(head,sourceHost)",
+    "sourceLabel.className='sifo-source-origin'",
+    "container.append(sourceLabel,sourceHost)",
+    "sourceHost.className='sifo-source-inline-host'",
     "loadOriginalSourceInline(sourceHost,sourceMarker[1],safeSourceUrl||sourceUrl)",
     "const response=await fetch('/api/web-reader/?source_id='+encodeURIComponent(sourceToken),",
     "new DOMParser().parseFromString",
@@ -101,9 +101,10 @@ source_chat_contract = [
     "clone.setAttribute('loading','eager')",
     "'data-original','data-src','data-lazy-src','data-original-src'",
     "shadow.appendChild(root)",
-    ".sifo-source-inline-host",
-    "contain:layout;isolation:isolate",
-    "overflow:visible;border:1px solid color-mix(in srgb,var(--line) 72%,var(--accent))",
+    ":host{display:contents}",
+    ".sifo-source-document{display:contents}",
+    ".sifo-source-body",
+    "embedded.className='sifo-embedded-resource-link'",
 ]
 
 missing_source_chat = [
@@ -118,8 +119,11 @@ if missing_source_chat:
 source_renderer_start = html.find("function renderMarkdownArticle(container,raw){")
 source_renderer_end = html.find("\nfunction addMessage(", source_renderer_start)
 source_renderer = html[source_renderer_start:source_renderer_end]
-if "frame.src='/api/web-reader/" in source_renderer or "frame.contentDocument" in source_renderer:
-    raise SystemExit("Source pages must render inline in the AI message; nested page iframes are forbidden.")
+if "frame.src='/api/web-reader/" in source_renderer or "frame.contentDocument" in source_renderer or "createElement('iframe')" in source_renderer:
+    raise SystemExit("Source pages must be ordinary direct-flow content in the AI message; source windows and iframes are forbidden.")
+for forbidden in ("sifo-sources-stack", "sifo-source-card", "sourceGroup.append", "card.append(head,sourceHost)"):
+    if forbidden in html:
+        raise SystemExit("Separate source card/window markup is forbidden: " + forbidden)
 if "attachShadow({mode:'open'})" not in js:
     raise SystemExit("Source page styles must be isolated inside the chat message with Shadow DOM.")
 

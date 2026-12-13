@@ -149,20 +149,24 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, original_html)
 
-    def test_chat_renderer_places_original_source_dom_inside_ai_message(self):
+    def test_chat_renderer_places_original_source_directly_in_ai_message_without_window(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
         self.assertIn("SIFO_WEB_SOURCE_PAGE", source)
-        self.assertIn("sifo-source-card", source)
         self.assertIn("source_id=", source)
         self.assertIn("loadOriginalSourceInline", source)
         self.assertIn("new DOMParser().parseFromString", source)
         self.assertIn("host.attachShadow({mode:'open'})", source)
         self.assertIn("sourceHost.className='sifo-source-inline-host'", source)
-        self.assertIn("card.append(head,sourceHost)", source)
-        self.assertIn("container.append(sourceGroup)", source)
+        self.assertIn("container.append(sourceLabel,sourceHost)", source)
         self.assertIn("sourceBody.appendChild(safeNode)", source)
+        self.assertIn(":host{display:contents}", source)
+        self.assertIn(".sifo-source-document{display:contents}", source)
+        self.assertIn("embedded.className='sifo-embedded-resource-link'", source)
+        self.assertNotIn("sifo-source-card", source)
+        self.assertNotIn("sifo-sources-stack", source)
         self.assertNotIn("frame.src='/api/web-reader/", source)
+        self.assertNotIn("createElement('iframe')", source)
         self.assertNotIn("frame.contentDocument", source)
 
 
