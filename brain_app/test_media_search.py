@@ -64,9 +64,9 @@ class MediaSearchTests(SimpleTestCase):
             result,
         )
         self.assertNotIn("evil.example", result)
-        index.videos.assert_called_once_with("Ayumi Hamasaki live", max_results=8)
+        index.videos.assert_called_once_with("Ayumi Hamasaki live", max_results=4)
         index.text.assert_called_once_with(
-            "site:bilibili.com/video Ayumi Hamasaki live", max_results=6
+            "site:bilibili.com/video Ayumi Hamasaki live", max_results=4
         )
 
     def test_video_embed_rejects_spoofed_hosts_and_non_https_urls(self):
@@ -79,6 +79,13 @@ class MediaSearchTests(SimpleTestCase):
         self.assertIsNone(
             services._safe_video_embed("https://user:pass@www.youtube.com/watch?v=AbCdEf12345")
         )
+
+    def test_media_tools_are_registered_with_chat_dispatch(self):
+        tools = {item["function"]["name"] for item in services.TOOLS}
+        self.assertIn("cari_gambar", tools)
+        self.assertIn("cari_video", tools)
+        self.assertIs(services.TOOL_DISPATCH["cari_gambar"], services.tool_image_search)
+        self.assertIs(services.TOOL_DISPATCH["cari_video"], services.tool_video_search)
 
     def test_media_search_rejects_private_network_and_local_hosts(self):
         for url in (
