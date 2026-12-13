@@ -19,17 +19,25 @@ from brain_app import providers, debat, media, services, views
 
 
 class DirectMediaStatusUiContractTests(SimpleTestCase):
-    def test_ai_status_panel_is_restored_for_direct_media_and_reports_photo_count(self):
+    def test_direct_media_uses_ai_progress_and_never_overwrites_hermes_compressor(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
         self.assertIn('id="compression-state-eyebrow"', source)
-        self.assertIn("function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',archived=false)", source)
-        self.assertIn("setCompressionMonitorVisible(true,true)", source)
+        self.assertIn('id="compression-monitor"', source)
         self.assertIn("AI CONTEXT ENGINE · HERMES", source)
-        # The restored AI/Hermes monitor must remain the primary panel while
-        # direct media search reports its own progress within that same monitor.
-        self.assertIn("panel.dataset.mediaMode='true'", source)
-        self.assertIn('data-media-mode="true"', source)
+        self.assertNotIn('id="direct-media-status"', source)
+        self.assertIn(
+            "function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',archived=false,progressRoot=null)",
+            source,
+        )
+        start = source.index("function showMediaSearchStatus(")
+        end = source.index("\\nfunction setCompressionMonitorVisible", start)
+        media_status = source[start:end]
+        self.assertIn("renderAiProgress(progressRoot", media_status)
+        self.assertNotIn("compressionText(", media_status)
+        self.assertNotIn("setCompressionMonitorVisible(", media_status)
+        self.assertIn("pending.progress", source)
+        self.assertIn("media_download:", source)
         self.assertIn("Number(d.media_count)||0", source)
         self.assertIn("downloaded photo files", source)
         self.assertIn("sifo-media-download", source)
