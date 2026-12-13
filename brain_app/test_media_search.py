@@ -80,6 +80,33 @@ class MediaSearchTests(SimpleTestCase):
             services._safe_video_embed("https://user:pass@www.youtube.com/watch?v=AbCdEf12345")
         )
 
+    def test_media_search_rejects_private_network_and_local_hosts(self):
+        for url in (
+            "https://127.0.0.1/image.jpg",
+            "https://10.0.0.4/image.jpg",
+            "https://localhost/image.jpg",
+            "https://camera.local/image.jpg",
+            "https://service.internal/image.jpg",
+        ):
+            with self.subTest(url=url):
+                self.assertEqual(services._safe_public_media_url(url), "")
+
+    def test_collaborator_receives_only_matching_media_tools(self):
+        from brain_app.debat import _collaborator_tools
+
+        image_names = {
+            item["function"]["name"]
+            for item in _collaborator_tools("Find Ayumi Hamasaki photos")
+        }
+        video_names = {
+            item["function"]["name"]
+            for item in _collaborator_tools("Find Ayumi Hamasaki videos on YouTube and Bilibili")
+        }
+        self.assertIn("cari_gambar", image_names)
+        self.assertNotIn("cari_video", image_names)
+        self.assertIn("cari_video", video_names)
+        self.assertNotIn("cari_gambar", video_names)
+
     def test_video_embed_supports_short_youtube_and_bilibili_av_links(self):
         self.assertEqual(
             services._safe_video_embed("https://youtu.be/AbCdEf12345"),
