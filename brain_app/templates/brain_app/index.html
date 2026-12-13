@@ -1811,7 +1811,9 @@ function sanitizeOriginalSourceNode(node,baseUrl){
   const lazySource=['data-original','data-src','data-lazy-src','data-original-src','data-hi-res-src','data-image-url','data-url']
    .map(attribute=>node.getAttribute(attribute)).find(value=>String(value||'').trim());
   const currentSource=node.getAttribute('src');
-  const resolvedImage=[lazySource,currentSource]
+  const fallbackSource=node.getAttribute('data-fallback-src')||node.getAttribute('data-error-src');
+  const fallbackUrl=safeOriginalResourceUrl(fallbackSource,baseUrl,'image');
+  const resolvedImage=[lazySource,currentSource,fallbackSource]
    .map(value=>safeOriginalResourceUrl(value,baseUrl,'image'))
    .find(Boolean);
   if(resolvedImage)clone.setAttribute('src',resolvedImage);
@@ -1833,8 +1835,6 @@ function sanitizeOriginalSourceNode(node,baseUrl){
    clone.setAttribute('draggable','false');
    clone.style.maxWidth='100%';
    clone.style.height='auto';
-   const fallbackSource=node.getAttribute('data-fallback-src')||node.getAttribute('data-error-src');
-   const fallbackUrl=safeOriginalResourceUrl(fallbackSource,baseUrl,'image');
    if(fallbackUrl&&fallbackUrl!==resolvedImage){
     clone.addEventListener('error',()=>{
      if(clone.dataset.sifoFallbackTried==='true')return;
