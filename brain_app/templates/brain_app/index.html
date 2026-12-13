@@ -4020,7 +4020,7 @@ function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',a
  const description=stage==='running'
   ?(photoMode
     ?(english?'SIFO is finding, validating and saving web photos. AI model configuration is preserved; direct media lookup does not run model inference.':'SIFO sedang mencari, memvalidasi, dan menyimpan foto dari web. Konfigurasi model AI tetap dipertahankan; pencarian media langsung tidak menjalankan inferensi model.')
-    :(english?'SIFO is retrieving video results directly. AI model configuration is preserved.':'SIFO sedang mengambil hasil video secara langsung. Konfigurasi model AI tetap dipertahankan.')
+    :(english?'SIFO is retrieving video results directly. AI model configuration is preserved.':'SIFO sedang mengambil hasil video secara langsung. Konfigurasi model AI tetap dipertahankan.'))
   :(photoMode
     ?(english?'Downloaded '+count+' valid unique photos out of '+target+'. Each photo is shown below and can be downloaded individually.'+(archived?' A complete archive is ready too.':''):'Berhasil mengunduh '+count+' foto unik dari target '+target+'. Foto ditampilkan di bawah dan bisa diunduh satu per satu.'+(archived?' Arsip lengkap juga siap.':''))
     :(count>0?(english?'Video results are shown below.':'Hasil video ditampilkan di bawah.'):(english?'No valid video results were found.':'Tidak ada hasil video valid.')));
