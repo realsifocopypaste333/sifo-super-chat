@@ -5,6 +5,7 @@
 # their own licenses: lihat / see THIRD-PARTY-NOTICES.md.
 import ipaddress
 import re
+import html
 import socket
 import requests
 from bs4 import BeautifulSoup
@@ -31,6 +32,7 @@ from django.utils.http import content_disposition_header
 from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
+    get_cached_web_research_source,
 )
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
@@ -2318,8 +2320,67 @@ def api_code_patch_apply(request):
 
 
 @require_GET
+@xframe_options_exempt
 @_authenticated_api_required
 def api_web_reader(request):
+    """Display a cached original research page in a same-origin sandboxed iframe."""
+    source_token = (request.GET.get("source_id") or "").strip()
+    if source_token:
+        try:
+            owner_id = _chat_owner_id(request)
+        except PermissionError:
+            return _bad("Login diperlukan untuk membuka sumber riset.", status=401)
+        source = get_cached_web_research_source(source_token, owner_id)
+        if not source:
+            return _bad(
+                "Salinan sementara tidak ditemukan, sudah kedaluwarsa, atau bukan milik akun ini. Buka situs sumber aslinya.",
+                status=404,
+            )
+        raw_html = bytes(source.get("html_bytes") or b"")
+        if not raw_html:
+            return _bad("Salinan HTML asli kosong.", status=404)
+        content_type = str(source.get("content_type") or "text/html; charset=utf-8")
+        content_type = re.sub(r"[\\r\\n].*$", "", content_type).strip()
+        media_type = content_type.split(";", 1)[0].strip().lower()
+        if media_type not in {"text/html", "application/xhtml+xml", "text/plain"}:
+            return _bad("Jenis konten sumber tidak dapat ditampilkan dalam pembaca web.", status=415)
+
+        # The archived bytes remain untouched. This preview-only base element
+        # resolves relative CSS/image links back to the original website.
+        if media_type in {"text/html", "application/xhtml+xml"}:
+            base_tag = (
+                '<base href="' + html.escape(str(source.get("url") or ""), quote=True) + '">'
+            ).encode("ascii", errors="xmlcharrefreplace")
+            head_match = re.search(rb"<head\\b[^>]*>", raw_html, re.IGNORECASE)
+            if head_match:
+                raw_html = (
+                    raw_html[:head_match.end()] + base_tag + raw_html[head_match.end():]
+                )
+            else:
+                html_match = re.search(rb"<html\\b[^>]*>", raw_html, re.IGNORECASE)
+                if html_match:
+                    raw_html = (
+                        raw_html[:html_match.end()] + b"<head>" + base_tag + b"</head>"
+                        + raw_html[html_match.end():]
+                    )
+                else:
+                    raw_html = b"<!doctype html><html><head>" + base_tag + b"</head><body>" + raw_html + b"</body></html>"
+
+        response = HttpResponse(raw_html, content_type=content_type)
+        response["Content-Security-Policy"] = (
+            "sandbox; default-src 'none'; img-src https: http: data: blob:; "
+            "style-src https: http: 'unsafe-inline'; font-src https: http: data:; "
+            "media-src https: http: data:; script-src 'none'; object-src 'none'; "
+            "frame-src 'none'; connect-src 'none'; form-action 'none'; "
+            "frame-ancestors 'self'; base-uri https: http:"
+        )
+        response["X-Frame-Options"] = "SAMEORIGIN"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Referrer-Policy"] = "no-referrer"
+        response["Cache-Control"] = "private, no-store"
+        response["Content-Disposition"] = "inline"
+        return response
+
     """Fetch a public page and return its sanitized original HTML for native rendering."""
     raw_url = (request.GET.get("url") or "").strip()
     try:
