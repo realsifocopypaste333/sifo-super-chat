@@ -1711,7 +1711,7 @@ function sanitizeOriginalSourceInlineStyle(value,baseUrl){
     if(!resolved){rejected=true;return 'none'}
     return 'url("'+resolved.replace(/"/g,'%22')+'")';
    });
-   if(rejected||/url\s*\(/i.test(raw)&&!/^.*url\("https?:/i.test(raw))return '';
+   if(rejected||/url\s*\(/i.test(raw)&&!/^.*url\("(?:https?:|data:image\/)/i.test(raw))return '';
   }else if(/url\s*\(/i.test(raw))return '';
   return property+':'+raw;
  }).filter(Boolean).join(';');
