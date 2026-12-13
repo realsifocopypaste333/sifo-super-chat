@@ -87,24 +87,26 @@ if missing_article_table:
 
 source_chat_contract = [
     "sourceLabel.className='sifo-source-origin'",
-    "container.append(sourceLabel,sourceHost)",
-    "sourceHost.className='sifo-source-inline-host'",
-    "loadOriginalSourceInline(sourceHost,sourceMarker[1],safeSourceUrl||sourceUrl)",
+    "container.append(sourceLabel,sourceAnchor)",
+    "sourceAnchor.className='sifo-source-loading'",
+    "loadOriginalSourceInline(sourceAnchor,sourceMarker[1],safeSourceUrl||sourceUrl)",
     "const response=await fetch('/api/web-reader/?source_id='+encodeURIComponent(sourceToken),",
     "new DOMParser().parseFromString",
-    "host.attachShadow({mode:'open'})",
+    "function renderOriginalSourceMarkup(anchor,markup,sourceUrl)",
+    "anchor.replaceWith(fragment)",
     "sanitizeOriginalSourceNode",
     "Array.from(parsed.body.childNodes).forEach",
-    "sourceBody.appendChild(safeNode)",
+    "fragment.appendChild(safeNode)",
     "name.startsWith('on')",
-    "['SCRIPT','OBJECT','EMBED','APPLET','PORTAL','FOREIGNOBJECT']",
+    "['SCRIPT','OBJECT','EMBED','APPLET','PORTAL','FOREIGNOBJECT','STYLE','LINK']",
+    "sanitizeOriginalSourceInlineStyle",
+    "clone.setAttribute('data-sifo-source-content','true')",
     "clone.setAttribute('loading','eager')",
     "'data-original','data-src','data-lazy-src','data-original-src'",
-    "shadow.appendChild(root)",
-    ":host{display:contents}",
-    ".sifo-source-document{display:contents}",
-    ".sifo-source-body",
     "embedded.className='sifo-embedded-resource-link'",
+    "#page-chat .article-body [data-sifo-source-content]",
+    "color:var(--text)!important",
+    "background:transparent!important",
 ]
 
 missing_source_chat = [
@@ -120,12 +122,17 @@ source_renderer_start = html.find("function renderMarkdownArticle(container,raw)
 source_renderer_end = html.find("\nfunction addMessage(", source_renderer_start)
 source_renderer = html[source_renderer_start:source_renderer_end]
 if "frame.src='/api/web-reader/" in source_renderer or "frame.contentDocument" in source_renderer or "createElement('iframe')" in source_renderer:
-    raise SystemExit("Source pages must be ordinary direct-flow content in the AI message; source windows and iframes are forbidden.")
-for forbidden in ("sifo-sources-stack", "sifo-source-card", "sourceGroup.append", "card.append(head,sourceHost)", "#page-chat .sifo-source-card{"):
-    if forbidden in html:
-        raise SystemExit("Separate source card/window markup is forbidden: " + forbidden)
-if "attachShadow({mode:'open'})" not in js:
-    raise SystemExit("Source page styles must be isolated inside the chat message with Shadow DOM.")
+    raise SystemExit("Source pages must be direct-flow content in the existing AI message bubble; source windows and iframes are forbidden.")
+for forbidden in ("sifo-sources-stack", "sifo-source-card", "sifo-source-inline-host", "sourceGroup.append", "card.append(head,sourceHost)", "#page-chat .sifo-source-card{", "attachShadow({mode:'open'})", "attachShadow("):
+    if forbidden in html or forbidden in js:
+        raise SystemExit("Separate source host/window or Shadow DOM is forbidden: " + forbidden)
+message_contract = (
+    "const c=document.createElement('div');c.className='message-content';",
+    "if(role==='ai')renderMarkdownArticle(c,text);",
+    "bubble.append(c);",
+)
+if not all(item in js for item in message_contract):
+    raise SystemExit("Source content must remain inside the existing AI .bubble/.message-content DOM.")
 
 chat_network_recovery_contract = [
     "error.code='SIFO_NETWORK_ERROR'",
