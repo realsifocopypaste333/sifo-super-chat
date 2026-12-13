@@ -240,7 +240,8 @@ karaoke_stable_lines_contract = [
     "grid-template-rows:repeat(2,minmax(0,1fr))",
     "function buildKaraokeLayout(",
     "Only the actual karaoke viewport width and explicit source line breaks",
-    "const available=Math.max(48,display.clientWidth-28)",
+    "const horizontalPadding=(parseFloat(computed.paddingLeft)||0)+(parseFloat(computed.paddingRight)||0)",
+    "const available=Math.max(48,display.clientWidth-horizontalPadding)",
     "const lines=[]",
     "const explicitLineBreak=Boolean(previous&&",
     "textWidth(candidate)>available",
@@ -256,6 +257,8 @@ karaoke_stable_lines_contract = [
 missing_stable_lines = [item for item in karaoke_stable_lines_contract if item not in html and item not in js]
 if missing_stable_lines:
     raise SystemExit("Stable two-line karaoke contract missing: " + ", ".join(missing_stable_lines))
+if "const hasMultiwordTimeline" in html:
+    raise SystemExit("Karaoke visual rows must not follow TTS synthesis chunk boundaries")
 
 collaborator_contract = [
     'id="debate-pause"',
