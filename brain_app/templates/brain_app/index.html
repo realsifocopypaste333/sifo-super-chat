@@ -3959,7 +3959,7 @@ function karaokeWordWeights(words){
  }
  function buildKaraokeLayout(display,fullText,sentenceTimeline=[]){
   const source=String(fullText||'');
-  const tokens=Array.from(source.matchAll(/\S+/gu),match=>({text:match[0],index:match.index}));
+  const tokens=Array.from(source.matchAll(/\\S+/gu),match=>({text:match[0],index:match.index}));
   const codepointOffsets=[0];
   let utf16Length=0;
   for(const character of source){utf16Length+=character.length;codepointOffsets.push(utf16Length)}
@@ -3973,44 +3973,24 @@ function karaokeWordWeights(words){
   measure.style.letterSpacing=computed.letterSpacing;
   document.body.append(measure);
   const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
-  const available=Math.max(48,display.clientWidth-54);
-  let lines=[];
-  // Word-level TTS timelines must not force one visual line per spoken word.
-  // Keep sentence grouping for older sentence-level timelines, but let the
-  // normal width-aware line wrapper lay out current word-level karaoke.
-  const hasMultiwordTimeline=Array.isArray(sentenceTimeline)&&sentenceTimeline.some(segment=>{
-   const start=toUtf16(segment.indeks_mulai);
-   const end=toUtf16(segment.indeks_selesai);
-   return source.slice(start,end).trim().split(/\s+/u).filter(Boolean).length>1;
-  });
-  if(hasMultiwordTimeline){
-   for(const segment of sentenceTimeline){
-    const start=toUtf16(segment.indeks_mulai);
-    const end=toUtf16(segment.indeks_selesai);
-    const sentenceTokens=[];
-    for(let i=0;i<tokens.length;i++){
-     const token=tokens[i];
-     if(token.index>=start&&token.index<end)sentenceTokens.push(i);
-    }
-    if(sentenceTokens.length)lines.push(sentenceTokens);
+  // Only the actual karaoke viewport width and explicit source line breaks
+  // determine visual rows. Audio synthesis chunks are timing units, not rows.
+  const available=Math.max(48,display.clientWidth-28);
+  const lines=[];
+  let current=[],currentText='';
+  for(let i=0;i<tokens.length;i++){
+   const token=tokens[i];
+   const previous=current.length?tokens[current[current.length-1]]:null;
+   const gap=previous?source.slice(previous.index+previous.text.length,token.index):'';
+   const explicitLineBreak=Boolean(previous&&/\\r?\\n/u.test(gap));
+   const candidate=currentText?currentText+' '+token.text:token.text;
+   if(current.length&&(explicitLineBreak||textWidth(candidate)>available)){
+    lines.push(current);current=[];currentText='';
    }
+   current.push(i);
+   currentText=currentText?currentText+' '+token.text:token.text;
   }
-  if(!lines.length){
-   let current=[],currentText='';
-   for(let i=0;i<tokens.length;i++){
-    const token=tokens[i];
-    const previous=current.length?tokens[current[current.length-1]]:null;
-    const gap=previous?source.slice(previous.index+previous.text.length,token.index):'';
-    const paragraphBreak=Boolean(previous&&/\n\s*\n/u.test(gap));
-    const candidate=currentText?currentText+' '+token.text:token.text;
-    if(current.length&&(paragraphBreak||textWidth(candidate)>available)){
-     lines.push(current);current=[];currentText='';
-    }
-    current.push(i);
-    currentText=currentText?currentText+' '+token.text:token.text;
-   }
-   if(current.length)lines.push(current);
-  }
+  if(current.length)lines.push(current);
   measure.remove();
   const tokenToLine=new Array(tokens.length).fill(0);
   lines.forEach((line,lineIndex)=>line.forEach(tokenIndex=>{tokenToLine[tokenIndex]=lineIndex}));
