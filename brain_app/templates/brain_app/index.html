@@ -3900,6 +3900,8 @@ function setCompressionState(state,badge,title,description){
  compressionText('compression-state-description',description);
 }
 function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan dievaluasi ketika pesan terkumpul dan ambang tercapai.'){
+ const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
+ compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  setCompressionState('idle','STANDBY','Compressor siap memantau',message);
  compressionText('compression-engine-value','Hermes ContextCompressor');
  compressionText('compression-method-value','Structured context compaction');

@@ -320,11 +320,11 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
 
 
     def test_photo_search_bypasses_ai_and_gpu_and_stores_direct_media(self):
-        conversation_id = "p" * 32
+        conversation_id = "e" * 32
         media_markdown = (
             "![Ayumi portrait](/api/media-search/12345678-1234-5678-1234-567812345678/"
             "images/photo-01.jpg/)\n\n"
-            "[Unduh arsip foto 7z](/api/media-search/12345678-1234-5678-1234-567812345678/archive/)"
+            "[Unduh arsip 7z · 1 foto](/api/media-search/12345678-1234-5678-1234-567812345678/archive/)"
         )
         with patch("brain_app.views.get_db", side_effect=self.connect), \
              patch("brain_app.views.tool_image_search", return_value=media_markdown) as image_search, \
@@ -343,6 +343,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertEqual(payload["jawaban"], media_markdown)
         self.assertEqual(payload["media_count"], 1)
         self.assertEqual(payload["media_target"], 100)
+        self.assertTrue(payload["media_archive"])
         image_search.assert_called_once_with("Ayumi Hamasaki", max_results=100)
         generate.assert_not_called()
         gpu_guard.assert_not_called()
@@ -354,7 +355,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertFalse(views._chat_upload_is_active(7, conversation_id))
 
     def test_video_search_bypasses_ai_and_uses_direct_video_tool(self):
-        conversation_id = "v" * 32
+        conversation_id = "f" * 32
         video_markdown = "![video: YouTube | Ayumi live](https://www.youtube-nocookie.com/embed/AbCdEf12345)"
         with patch("brain_app.views.get_db", side_effect=self.connect), \
              patch("brain_app.views.tool_video_search", return_value=video_markdown) as video_search, \
