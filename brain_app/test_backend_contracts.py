@@ -125,6 +125,77 @@ class DirectMediaResultRoutingTests(SimpleTestCase):
         self.assertEqual(result["media_count"], 1)
         self.assertIn("![audio:", result["jawaban"])
 
+class DirectMediaSearchRankingTests(SimpleTestCase):
+    def test_video_search_ranks_matching_titles_and_drops_unrelated_results(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = [
+            {
+                "title": "A random unrelated gaming clip",
+                "href": "https://www.youtube.com/watch?v=UnrelA12345",
+                "description": "Gameplay highlights",
+            },
+            {
+                "title": "Ayumi Hamasaki - Voyage (Official Music Video)",
+                "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+                "description": "Official Ayumi Hamasaki music video",
+            },
+        ]
+        ddgs.text.return_value = []
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ):
+            result = services.tool_video_search("Ayumi Hamasaki", max_results=5)
+
+        self.assertTrue(result.startswith("![video: YouTube | Ayumi Hamasaki - Voyage"))
+        self.assertNotIn("unrelated gaming clip", result)
+
+    def test_audio_search_uses_the_same_relevance_ranking(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = [
+            {
+                "title": "Unrelated podcast episode",
+                "href": "https://www.youtube.com/watch?v=UnrelA12345",
+                "description": "A different topic",
+            },
+            {
+                "title": "Ayumi Hamasaki - M (Live)",
+                "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+                "description": "Ayumi Hamasaki live audio",
+            },
+        ]
+        ddgs.text.return_value = []
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ):
+            result = services.tool_audio_search("Ayumi Hamasaki", max_results=5)
+
+        self.assertTrue(result.startswith("![audio: YouTube | Ayumi Hamasaki - M"))
+        self.assertNotIn("Unrelated podcast", result)
+
+
+class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
+    def test_video_and_audio_load_only_after_click_and_share_one_player(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+
+        renderer_start = source.index("function appendInlineMarkdown(parent,source){")
+        renderer_end = source.index("\nlet articleRenderSequence=0;", renderer_start)
+        renderer = source[renderer_start:renderer_end]
+        self.assertIn("n=document.createElement('button')", renderer)
+        self.assertIn("n.dataset.mediaUrl=h", renderer)
+        self.assertNotIn("n=document.createElement('iframe')", renderer)
+
+        player_start = source.index("function stopAllInlineMediaPlayers(){")
+        player_end = source.index("\n\nfunction splitReadableParagraph", player_start)
+        player_handler = source[player_start:player_end]
+        self.assertIn("document.querySelectorAll('.sifo-inline-media-player')", player_handler)
+        self.assertIn("stopAllInlineMediaPlayers()", player_handler)
+        self.assertIn("n=document.createElement('iframe')", player_handler)
+        self.assertIn("sifo-media-close", player_handler)
+
+
 class DirectMediaDownloadEndpointTests(SimpleTestCase):
     def test_photo_endpoint_sends_attachment_for_individual_download(self):
         asset_id = "12345678-1234-5678-1234-567812345678"
