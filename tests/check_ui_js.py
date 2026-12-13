@@ -102,6 +102,8 @@ source_chat_contract = [
     "'data-original','data-src','data-lazy-src','data-original-src'",
     "shadow.appendChild(root)",
     ".sifo-source-inline-host",
+    "contain:layout;isolation:isolate",
+    "overflow:visible;border:1px solid color-mix(in srgb,var(--line) 72%,var(--accent))",
 ]
 
 missing_source_chat = [
