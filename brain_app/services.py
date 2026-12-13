@@ -1963,14 +1963,14 @@ def _resolve_chat_response_language(preference, latest_request):
 
 def _is_standalone_language_directive(message):
     """Recognize a language-only command so it never enters the model workflow."""
-    text = re.sub(r"\\s+", " ", str(message or "")).strip().lower()
+    text = re.sub(r"\s+", " ", str(message or "")).strip().lower()
     patterns = (
-        r"(?:please\\s+)?(?:pakai|gunakan|ubah|ganti)(?:\\s+yang|\\s+yg)?\\s+(?:bahasa\\s+)?indonesia",
-        r"(?:tolong\\s+)?(?:jawab|balas|gunakan|pakai)(?:\\s+dalam)?\\s+bahasa\\s+indonesia",
-        r"(?:please\\s+)?(?:use|switch to|respond in|reply in|answer in)\\s+(?:the\\s+)?indonesian",
-        r"(?:please\\s+)?(?:pakai|gunakan|ubah|ganti)(?:\\s+yang|\\s+yg)?\\s+(?:bahasa\\s+)?inggris",
-        r"(?:tolong\\s+)?(?:jawab|balas|gunakan|pakai)(?:\\s+dalam)?\\s+bahasa\\s+inggris",
-        r"(?:please\\s+)?(?:use|switch to|respond in|reply in|answer in)\\s+(?:the\\s+)?english",
+        r"(?:please\s+)?(?:pakai|gunakan|ubah|ganti)(?:\s+yang|\s+yg)?\s+(?:bahasa\s+)?indonesia",
+        r"(?:tolong\s+)?(?:jawab|balas|gunakan|pakai)(?:\s+dalam)?\s+bahasa\s+indonesia",
+        r"(?:please\s+)?(?:use|switch to|respond in|reply in|answer in)\s+(?:the\s+)?indonesian",
+        r"(?:please\s+)?(?:pakai|gunakan|ubah|ganti)(?:\s+yang|\s+yg)?\s+(?:bahasa\s+)?inggris",
+        r"(?:tolong\s+)?(?:jawab|balas|gunakan|pakai)(?:\s+dalam)?\s+bahasa\s+inggris",
+        r"(?:please\s+)?(?:use|switch to|respond in|reply in|answer in)\s+(?:the\s+)?english",
     )
     return any(re.fullmatch(pattern, text) for pattern in patterns)
 
