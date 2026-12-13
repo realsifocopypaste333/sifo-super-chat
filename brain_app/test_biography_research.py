@@ -58,6 +58,48 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("Fan-maintained reference", answer)
         self.assertNotIn("WEB RESEARCH EVIDENCE instructions", answer)
 
+    def test_biography_references_are_deduplicated_and_moved_to_the_bottom(self):
+        wikipedia_url = "https://en.wikipedia.org/wiki/Mp_common"
+        grokipedia_url = "https://grokipedia.com/page/mp_common_GTA_V"
+        answer = (
+            "# mp_common\n\n"
+            "The animation dictionary is described in the article.\n\n"
+            f"[English Wikipedia]({wikipedia_url}) [1]({grokipedia_url}#ref-1)\n\n"
+            "## References\n\n"
+            f"- [Wikipedia]({wikipedia_url})\n"
+        )
+        sources = [
+            {
+                "title": "mp_common — English Wikipedia",
+                "url": wikipedia_url,
+                "source_class": "English Wikipedia",
+                "downloaded": True,
+            },
+            {
+                "title": "mp_common — Grokipedia",
+                "url": grokipedia_url,
+                "source_class": "Grokipedia",
+                "downloaded": True,
+            },
+            {
+                "title": "Duplicate Wikipedia entry",
+                "url": wikipedia_url + "#ref-1",
+                "source_class": "English Wikipedia",
+                "downloaded": True,
+            },
+        ]
+
+        formatted = services._append_all_biography_references(answer, sources, "en")
+
+        self.assertEqual(formatted.count("## References"), 1)
+        self.assertIn("The animation dictionary is described in the article.", formatted)
+        self.assertNotIn("[English Wikipedia](", formatted)
+        self.assertNotIn("[1](", formatted)
+        self.assertEqual(formatted.count(wikipedia_url + ")"), 1)
+        self.assertEqual(formatted.count(grokipedia_url + ")"), 1)
+        self.assertGreater(formatted.index("## References"), formatted.index("The animation dictionary"))
+
+
     def test_chat_failure_never_returns_raw_source_digest_as_biography(self):
         evidence = (
             "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n\n---\n\n"
@@ -158,7 +200,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
                                 progress_callback=progress,
                             )
 
-        self.assertEqual(web_search.call_count, 4)
+        self.assertEqual(web_search.call_count, 5)
+        # The Grokipedia query returns a duplicate fixture result in this test.
         self.assertEqual(read.call_count, 4)
         self.assertTrue(all(call.kwargs.get("include_raw") for call in read.call_args_list))
         chat.assert_not_called()
@@ -176,7 +219,14 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertNotIn("Page description retained.", result["jawaban"])
         self.assertIn("HANYA CUPLIKAN PENCARIAN", result["jawaban"])
         self.assertIn("General search excerpt", result["jawaban"])
-        self.assertNotIn("Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah.", result["jawaban"])
+        answer = result["jawaban"]
+        self.assertEqual(answer.count("## Sumber"), 1)
+        self.assertGreater(answer.rfind("## Sumber"), answer.rfind("FULL-PAGE-BODY-END"))
+        self.assertNotIn("**Sumber:**", answer)
+        self.assertNotIn("**Status:**", answer)
+        reference_section = answer.split("## Sumber", 1)[1]
+        self.assertIn("https://en.wikipedia.org/wiki/Ultraman_Orb", reference_section)
+        self.assertNotIn("Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah.", answer)
         self.assertEqual(progress.call_args_list[-2].args[0], "web_page_fetch")
         self.assertEqual(progress.call_args_list[-1].args[0], "finalizing")
 
