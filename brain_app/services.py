@@ -2297,7 +2297,7 @@ def _safe_video_embed(value):
         # Odysee's official iframe player uses /$/embed/<channel>/<claim>.
         if host in {"odysee.com", "www.odysee.com"}:
             segments = [segment for segment in path.split("/") if segment]
-            if len(segments) >= 4 and segments[:2] == ["$", "embed"]:
+            if len(segments) >= 3 and segments[:2] == ["$", "embed"]:
                 embed_segments = segments[2:]
             else:
                 embed_segments = segments
