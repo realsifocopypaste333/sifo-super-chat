@@ -100,6 +100,75 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertFalse(result["belajar"]["ok"])
 
 
+    def test_explicit_general_web_lookup_displays_all_sources_without_llm_rounds(self):
+        query = "Apa itu Ultraman Orb? Cek Wikipedia, Fandom, dan situs resmi."
+
+        def search(search_query, max_results=8):
+            if "site:en.wikipedia.org" in search_query:
+                title, url, snippet = (
+                    "Ultraman Orb — English Wikipedia",
+                    "https://en.wikipedia.org/wiki/Ultraman_Orb",
+                    "Wikipedia source excerpt.",
+                )
+            elif "site:fandom.com" in search_query:
+                title, url, snippet = (
+                    "Ultraman Orb — Fandom",
+                    "https://ultra.fandom.com/wiki/Ultraman_Orb",
+                    "Fan-maintained source excerpt.",
+                )
+            elif "official website" in search_query:
+                title, url, snippet = (
+                    "Tsuburaya Productions — Ultraman Orb",
+                    "https://tsuburaya-prod.com/business/titlelist/3634",
+                    "Official catalogue excerpt.",
+                )
+            else:
+                title, url, snippet = (
+                    "Ultraman Orb reference",
+                    "https://example.org/ultraman-orb",
+                    "General search excerpt.",
+                )
+            return (
+                f"Judul: {title}\\nURL: {url}\\nTanggal: 2026-12-13\\n"
+                f"Ringkasan: {snippet}"
+            )
+
+        progress = Mock()
+        with patch.object(services, "tool_web_search", side_effect=search) as web_search, \\
+             patch.object(services, "chat_llm") as chat, \\
+             patch.object(services, "konfig_aktif") as provider_config, \\
+             patch.object(services, "_retrieve_saved_chat_history") as memory:
+            result = services.proses_chat_ai(
+                query,
+                response_language="id",
+                progress_callback=progress,
+            )
+
+        self.assertEqual(web_search.call_count, 4)
+        chat.assert_not_called()
+        provider_config.assert_not_called()
+        memory.assert_not_called()
+        self.assertTrue(result["source_display_only"])
+        self.assertEqual(result["research_sources"], 4)
+        self.assertIn("Wikipedia — English Wikipedia", result["jawaban"])
+        self.assertIn("Ultraman Orb — Fandom", result["jawaban"])
+        self.assertIn("Tsuburaya Productions", result["jawaban"])
+        self.assertIn("General search excerpt", result["jawaban"])
+        self.assertIn("ditampilkan sekaligus", result["jawaban"])
+        self.assertEqual(progress.call_args_list[-1].args[0], "finalizing")
+
+    def test_direct_web_lookup_does_not_capture_ordinary_code_review(self):
+        self.assertFalse(
+            services._is_explicit_direct_web_lookup_request(
+                "Please check this Python code and fix the imports."
+            )
+        )
+        self.assertTrue(
+            services._is_explicit_direct_web_lookup_request(
+                "Apa itu Ultraman Orb? Cek Wikipedia dan Fandom."
+            )
+        )
+
     def test_work_credit_questions_extract_the_work_title_not_the_role_phrase(self):
         self.assertEqual(
             services._public_work_credit_title("Who is author dari Ultraman Orb?"),
