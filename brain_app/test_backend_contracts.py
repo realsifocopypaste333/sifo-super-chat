@@ -352,6 +352,47 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertTrue(any("site:odysee.com" in query for query in text_queries))
         self.assertTrue(any("site:bilibili.com/video" in query for query in text_queries))
 
+    def test_native_platform_results_are_kept_when_metasearch_is_empty(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = []
+        ddgs.text.return_value = []
+        native_results = {
+            "_youtube_search_candidates": [{
+                "title": "Ayumi Hamasaki YouTube official video",
+                "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+            }],
+            "_odysee_search_candidates": [{
+                "title": "Ayumi Hamasaki Odysee concert",
+                "href": "https://odysee.com/@ayumi:abcd/artist-live:0123456789abcdef",
+            }],
+            "_bilibili_search_candidates": [{
+                "title": "Ayumi Hamasaki Bilibili concert",
+                "href": "https://www.bilibili.com/video/BV1xx411c7mD",
+            }],
+        }
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates",
+            return_value=native_results["_youtube_search_candidates"]
+        ), patch.object(
+            services, "_odysee_search_candidates",
+            return_value=native_results["_odysee_search_candidates"]
+        ), patch.object(
+            services, "_bilibili_search_candidates",
+            return_value=native_results["_bilibili_search_candidates"]
+        ), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ):
+            result = services.tool_video_search("Ayumi Hamasaki", max_results=8)
+
+        self.assertEqual(result.count("![video:"), 3)
+        self.assertIn("video: YouTube | Ayumi Hamasaki YouTube official video", result)
+        self.assertIn("video: Odysee | Ayumi Hamasaki Odysee concert", result)
+        self.assertIn("video: Bilibili | Ayumi Hamasaki Bilibili concert", result)
+        self.assertLess(result.index("video: YouTube"), result.index("video: Odysee"))
+        self.assertLess(result.index("video: Odysee"), result.index("video: Bilibili"))
+
+
     def test_video_cards_show_thumbnails_and_platform_fallback_links(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
