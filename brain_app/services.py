@@ -1980,7 +1980,7 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None, sou
                 exc.__class__.__name__,
             )
             return {**source, "full_text": "", "fetch_error": exc.__class__.__name__}
-        if isinstance(page, dict) and str(page.get("text") or "").strip():
+        if isinstance(page, dict) and (page.get("html_bytes") or str(page.get("text") or "").strip()):
             fetched_title = page.get("title") or source["title"]
             fetched_url = page.get("url") or source["url"]
             # Recheck the final page after redirects. For numbered GTA editions,
@@ -2493,7 +2493,7 @@ def _research_public_work_credits(query, max_pages=10):
     def read_candidate(candidate):
         source_title, url, search_record = candidate
         page = tool_baca_url(url, include_raw=True)
-        if isinstance(page, dict) and str(page.get("text") or "").strip():
+        if isinstance(page, dict) and (page.get("html_bytes") or str(page.get("text") or "").strip()):
             return {
                 **page,
                 "title": page.get("title") or source_title,
@@ -2545,7 +2545,10 @@ def _research_public_work_credits(query, max_pages=10):
         raw_records = list(executor.map(read_candidate, candidates)) if candidates else []
     records = []
     for item in raw_records:
-        if not isinstance(item, dict) or len(str(item.get("text") or "").strip()) < 60:
+        if not isinstance(item, dict) or (
+            not item.get("html_bytes")
+            and len(str(item.get("text") or "").strip()) < 60
+        ):
             continue
         url = str(item.get("url") or item.get("requested_url") or "").strip()
         if not url or any(existing.get("url") == url for existing in records):
@@ -3005,7 +3008,7 @@ def _research_public_biography(query, max_pages=40):
     def read_candidate(candidate):
         title, url, search_record = candidate
         page = tool_baca_url(url, include_raw=True)
-        if isinstance(page, dict) and page.get("text"):
+        if isinstance(page, dict) and (page.get("html_bytes") or page.get("text")):
             return {
                 **page,
                 "title": page.get("title") or title,
@@ -3121,7 +3124,7 @@ def _research_public_biography(query, max_pages=40):
             # Prefer the full HTML/text page fetch. If MediaWiki's own full
             # extract is the only route available, retain that extract honestly.
             page = tool_baca_url(url, include_raw=True)
-            if isinstance(page, dict) and page.get("text"):
+            if isinstance(page, dict) and (page.get("html_bytes") or page.get("text")):
                 source_records.append({
                     **page,
                     "title": page.get("title") or title,
@@ -4443,7 +4446,7 @@ def _run_explicit_biography_research(
             "downloaded": "SEARCH RESULT ONLY" not in p["text"],
         } for p in pages]
     batches = _build_biography_evidence_batches(pages)
-    if not batches:
+    if not batches and not any(source.get("html_bytes") for source in sources):
         return {
             "jawaban": _public_biography_unavailable_response(query, language),
             "otak": provider_label,
