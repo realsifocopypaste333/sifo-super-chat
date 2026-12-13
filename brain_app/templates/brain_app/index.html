@@ -1723,6 +1723,25 @@ function sanitizeOriginalSourceNode(node,baseUrl){
   if(name==='action'||name==='formaction')continue;
   clone.setAttribute(name,raw);
  }
+ if(tag==='IMG'||tag==='SOURCE'){
+  const lazySource=['data-original','data-src','data-lazy-src','data-original-src','data-fallback-src']
+   .map(attribute=>node.getAttribute(attribute)).find(value=>String(value||'').trim());
+  const currentSource=node.getAttribute('src');
+  const resolvedImage=safeOriginalResourceUrl(lazySource||currentSource,baseUrl,'image');
+  if(resolvedImage)clone.setAttribute('src',resolvedImage);
+  const lazySet=['data-original-srcset','data-srcset','data-lazy-srcset']
+   .map(attribute=>node.getAttribute(attribute)).find(value=>String(value||'').trim());
+  if(lazySet&&!/^data:image\//i.test(lazySet.trim())){
+   const candidates=lazySet.split(',').map(candidate=>{
+    const parts=candidate.trim().match(/^(\S+)(\s+.*)?$/);
+    if(!parts)return '';
+    const resolved=safeOriginalResourceUrl(parts[1],baseUrl,'image');
+    return resolved?(resolved+(parts[2]||'')):'';
+   }).filter(Boolean);
+   if(candidates.length)clone.setAttribute('srcset',candidates.join(', '));
+  }
+  if(tag==='IMG')clone.setAttribute('loading','eager');
+ }
  if(['INPUT','BUTTON','SELECT','TEXTAREA','OPTION'].includes(tag)){
   clone.setAttribute('disabled','disabled');
   clone.setAttribute('aria-disabled','true');
@@ -1744,7 +1763,7 @@ function renderOriginalSourceMarkup(host,markup,sourceUrl){
  baseStyle.textContent=[
   ':host{display:block;min-width:0;max-width:100%;overflow:visible;color:#202124}',
   '*,*::before,*::after{box-sizing:border-box}',
-  '.sifo-source-document{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;color:#202124;background:#fff;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55}',
+  '.sifo-source-document{display:block;min-width:0;max-width:100%;overflow-wrap:anywhere;word-break:normal;contain:layout paint;isolation:isolate;color:#202124;background:#fff;font-family:Arial,Helvetica,sans-serif;font-size:16px;line-height:1.55}',
   '.sifo-source-document img,.sifo-source-document video,.sifo-source-document canvas,.sifo-source-document svg{max-width:100%;height:auto}',
   '.sifo-source-document table{max-width:100%;border-collapse:collapse}',
   '.sifo-source-document pre{max-width:100%;overflow:auto}',

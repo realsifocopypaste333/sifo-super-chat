@@ -94,6 +94,7 @@ source_chat_contract = [
     "new DOMParser().parseFromString",
     "host.attachShadow({mode:'open'})",
     "sanitizeOriginalSourceNode",
+    "'data-original','data-src','data-lazy-src','data-original-src'",
     "shadow.appendChild(root)",
     ".sifo-source-inline-host",
 ]
