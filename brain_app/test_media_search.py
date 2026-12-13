@@ -275,6 +275,15 @@ class DirectMediaIntentTests(SimpleTestCase):
         )
         self.assertEqual(request, {"kind": "image", "query": "Ayumi Hamasaki"})
 
+    def test_common_indonesian_typos_still_route_direct_search_without_ai(self):
+        request = services.detect_direct_media_search_request(
+            "arai gambara ayumi hamasaki"
+        )
+        self.assertEqual(
+            request,
+            {"kind": "image", "query": "ayumi hamasaki"},
+        )
+
     def test_video_queries_are_routed_to_direct_search(self):
         request = services.detect_direct_media_search_request(
             "Find videos of Ayumi Hamasaki live on YouTube and Bilibili"
