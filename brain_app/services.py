@@ -2689,6 +2689,215 @@ def _create_biography_7z_archive(source_records):
             raise RuntimeError(detail[:1200])
         return archive_path.read_bytes()
 
+# Short-lived, owner-bound copies of original web pages. The archive itself is
+# created and verified first; only the raw HTML members are unpacked here for
+# the sandboxed browser preview. Nothing from this cache is committed to Git.
+_WEB_SOURCE_CACHE_DIR = Path(tempfile.gettempdir()) / "sifo-web-source-cache"
+_WEB_SOURCE_CACHE_TTL_SECONDS = 3 * 60 * 60
+_WEB_SOURCE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{24,64}$")
+
+
+def _web_source_cache_cleanup(now=None):
+    now = float(now if now is not None else time.time())
+    try:
+        _WEB_SOURCE_CACHE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(_WEB_SOURCE_CACHE_DIR, 0o700)
+        for metadata_path in _WEB_SOURCE_CACHE_DIR.glob("*.json"):
+            token = metadata_path.stem
+            if not _WEB_SOURCE_TOKEN_RE.fullmatch(token):
+                continue
+            try:
+                metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+                expired = float(metadata.get("expires_at") or 0) <= now
+            except (OSError, ValueError, TypeError):
+                expired = True
+            if expired:
+                for suffix in (".json", ".html"):
+                    try:
+                        (_WEB_SOURCE_CACHE_DIR / f"{token}{suffix}").unlink()
+                    except FileNotFoundError:
+                        pass
+                    except OSError:
+                        logger.debug("Could not remove expired web source cache file", exc_info=True)
+    except OSError:
+        logger.warning("Could not initialize the temporary web source cache", exc_info=True)
+
+
+def _register_web_research_sources(archive_bytes, sources, owner_id):
+    """Unpack verified raw-HTML members to a private, expiring preview cache."""
+    if not archive_bytes or owner_id is None or not sources:
+        return 0
+    seven_zip = shutil.which("7zz") or shutil.which("7z")
+    if not seven_zip:
+        return 0
+    _web_source_cache_cleanup()
+    registered = 0
+    with tempfile.TemporaryDirectory(prefix="sifo-web-source-preview-") as temp_dir:
+        work = Path(temp_dir)
+        archive_path = work / "sources.7z"
+        extracted = work / "extracted"
+        extracted.mkdir()
+        archive_path.write_bytes(bytes(archive_bytes))
+        unpack = subprocess.run(
+            [seven_zip, "x", "-y", f"-o{extracted}", str(archive_path)],
+            cwd=work, capture_output=True, text=True, timeout=180, check=False,
+        )
+        if unpack.returncode:
+            detail = (unpack.stderr or unpack.stdout or "7-Zip extraction failed").strip()
+            raise RuntimeError(detail[:800])
+        manifest_path = extracted / "sources" / "manifest.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        manifest_sources = manifest.get("sources") or []
+        source_root = (extracted / "sources").resolve()
+        now = time.time()
+        expires_at = now + _WEB_SOURCE_CACHE_TTL_SECONDS
+        _WEB_SOURCE_CACHE_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+        os.chmod(_WEB_SOURCE_CACHE_DIR, 0o700)
+
+        for index, source in enumerate(sources):
+            source["source_token"] = ""
+            if index >= len(manifest_sources):
+                continue
+            item = manifest_sources[index]
+            member = str(item.get("archive_member") or "")
+            if not member or not bool(item.get("downloaded")):
+                continue
+            member_path = (extracted / member).resolve()
+            try:
+                if os.path.commonpath((str(source_root), str(member_path))) != str(source_root):
+                    continue
+            except ValueError:
+                continue
+            if member_path.suffix.casefold() != ".html" or not member_path.is_file():
+                continue
+            raw_html = member_path.read_bytes()
+            if not raw_html:
+                continue
+
+            token = secrets.token_urlsafe(24)
+            html_path = _WEB_SOURCE_CACHE_DIR / f"{token}.html"
+            metadata_path = _WEB_SOURCE_CACHE_DIR / f"{token}.json"
+            metadata = {
+                "owner_id": int(owner_id),
+                "title": str(source.get("title") or item.get("title") or "Web source"),
+                "url": str(source.get("url") or item.get("url") or ""),
+                "content_type": str(source.get("content_type") or item.get("content_type") or "text/html; charset=utf-8"),
+                "encoding": str(source.get("encoding") or item.get("encoding") or "utf-8"),
+                "sha256": hashlib.sha256(raw_html).hexdigest(),
+                "created_at": now,
+                "expires_at": expires_at,
+            }
+            html_fd = os.open(str(html_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(html_fd, "wb") as stream:
+                stream.write(raw_html)
+                stream.flush()
+                os.fsync(stream.fileno())
+            metadata_fd = os.open(str(metadata_path), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+            with os.fdopen(metadata_fd, "w", encoding="utf-8") as stream:
+                json.dump(metadata, stream, ensure_ascii=False)
+                stream.flush()
+                os.fsync(stream.fileno())
+            source["source_token"] = token
+            registered += 1
+    return registered
+
+
+def get_cached_web_research_source(source_token, owner_id):
+    """Return a cached original source only to the account that initiated research."""
+    token = str(source_token or "").strip()
+    if not _WEB_SOURCE_TOKEN_RE.fullmatch(token) or owner_id is None:
+        return None
+    _web_source_cache_cleanup()
+    metadata_path = _WEB_SOURCE_CACHE_DIR / f"{token}.json"
+    html_path = _WEB_SOURCE_CACHE_DIR / f"{token}.html"
+    try:
+        metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+        if int(metadata.get("owner_id", -1)) != int(owner_id):
+            return None
+        if float(metadata.get("expires_at") or 0) <= time.time():
+            return None
+        raw_html = html_path.read_bytes()
+        if not raw_html or hashlib.sha256(raw_html).hexdigest() != metadata.get("sha256"):
+            return None
+        return {**metadata, "html_bytes": raw_html}
+    except (OSError, ValueError, TypeError, json.JSONDecodeError):
+        return None
+
+
+def _web_source_page_marker(source):
+    token = str(source.get("source_token") or "")
+    if not _WEB_SOURCE_TOKEN_RE.fullmatch(token):
+        return ""
+    title = quote(str(source.get("title") or "Web source"), safe="")
+    url = quote(str(source.get("url") or ""), safe="")
+    return f"[[SIFO_WEB_SOURCE_PAGE:{token}|{title}|{url}]]"
+
+
+def _render_original_web_source_panels(subject, sources, language="id", archive_error=""):
+    """Build source cards that point at byte-preserved page copies, never rewritten prose."""
+    english = _normalize_chat_response_language(language) == "en"
+    lines = [
+        f"# {subject}",
+        "",
+        "## " + ("Original source pages" if english else "Halaman sumber asli"),
+        "",
+        (
+            "Each panel below serves the original HTML response bytes captured from that website. "
+            "No AI rewrite or article-text formatter is used. The preview is sandboxed and source scripts are disabled."
+            if english else
+            "Setiap panel menampilkan byte HTML asli yang diterima dari situs tersebut. "
+            "Tidak ada penulisan ulang oleh AI atau formatter isi artikel. Pratinjau diisolasi dalam sandbox dan skrip sumber dinonaktifkan."
+        ),
+        "",
+    ]
+    shown = 0
+    for source in sources or []:
+        url = str(source.get("url") or source.get("requested_url") or "").strip()
+        title = re.sub(r"[\[\]\r\n]", " ", str(source.get("title") or url or "Web source")).strip()
+        if not url:
+            continue
+        shown += 1
+        lines.extend(["---", f"### {shown}. {title}", ""])
+        marker = _web_source_page_marker(source)
+        if marker:
+            lines.extend([marker, ""])
+            continue
+        safe_url = url.replace("(", "%28").replace(")", "%29")
+        if source.get("downloaded"):
+            note = (
+                "The full page was fetched, but its temporary original-HTML preview could not be prepared. Open the source website directly."
+                if english else
+                "Halaman berhasil diunduh, tetapi pratinjau HTML asli sementara gagal disiapkan. Buka situs sumber secara langsung."
+            )
+        else:
+            note = (
+                "The full page could not be retrieved; this is not presented as a complete copy."
+                if english else
+                "Halaman penuh tidak berhasil diambil; bagian ini tidak ditampilkan seolah-olah salinan lengkap."
+            )
+        lines.extend([note, "", f"[{('Open original website' if english else 'Buka situs asli')}]({safe_url})", ""])
+        snippet = str(source.get("snippet") or "").strip()
+        if snippet and not source.get("downloaded"):
+            lines.extend([("Search-provider excerpt (not the full page):" if english else "Cuplikan penyedia pencarian (bukan halaman penuh):"), "", snippet, ""])
+    if not shown:
+        lines.extend([
+            "No source pages were successfully returned by the search providers."
+            if english else
+            "Penyedia pencarian tidak mengembalikan halaman sumber yang dapat ditampilkan.",
+            "",
+        ])
+    if archive_error:
+        lines.extend([
+            (
+                "Temporary 7z creation/verification did not complete, so no page is labeled as an archived original."
+                if english else
+                "Pembuatan/verifikasi 7z sementara tidak selesai, sehingga tidak ada halaman yang dilabeli sebagai arsip asli."
+            ),
+            "",
+        ])
+    return "\n".join(lines).strip()
+
+
 
 def _research_public_biography(query, max_pages=40):
     """Fetch selected search results in full and retain all pages in a verified 7z bundle."""
