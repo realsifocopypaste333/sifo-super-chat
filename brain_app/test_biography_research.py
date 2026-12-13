@@ -69,7 +69,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
         answer = (
             "# mp_common\n\n"
             "The animation dictionary is described in the article.\n\n"
-            f"[English Wikipedia]({wikipedia_url}) [1]({grokipedia_url}#ref-1)\n\n"
+            f"[English Wikipedia]({wikipedia_url}) [1]({grokipedia_url}#ref-1).\n"
+            f"The raw source URL was also shown: {wikipedia_url}.\n\n"
             "## References\n\n"
             f"- [Wikipedia]({wikipedia_url})\n"
         )
@@ -100,6 +101,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("The animation dictionary is described in the article.", formatted)
         self.assertNotIn("[English Wikipedia](", formatted)
         self.assertNotIn("[1](", formatted)
+        body = formatted.split("## References", 1)[0]
+        self.assertNotIn("English Wikipedia", body)
+        self.assertNotIn(wikipedia_url, body)
+        self.assertNotIn(grokipedia_url, body)
         self.assertEqual(formatted.count(wikipedia_url + ")"), 1)
         self.assertEqual(formatted.count(grokipedia_url + ")"), 1)
         self.assertGreater(formatted.index("## References"), formatted.index("The animation dictionary"))
