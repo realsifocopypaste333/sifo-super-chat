@@ -16,7 +16,7 @@ import difflib
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import quote, urlparse, urljoin
+from urllib.parse import quote, unquote, urlparse, urljoin, urlsplit, urlunsplit
 import subprocess
 import tempfile
 import shutil
