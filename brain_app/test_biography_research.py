@@ -173,6 +173,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("#### Isi halaman sumber", result["jawaban"])
         self.assertIn("![Source image](", result["jawaban"])
         self.assertIn("FULL-PAGE-BODY-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
+        self.assertNotIn("Page description retained.", result["jawaban"])
         self.assertIn("HANYA CUPLIKAN PENCARIAN", result["jawaban"])
         self.assertIn("General search excerpt", result["jawaban"])
         self.assertNotIn("Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah.", result["jawaban"])
@@ -359,7 +360,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
             </tbody>
           </table>
           <h2>Gameplay</h2>
-          <p>Grand Theft Auto V was developed by <a href="/wiki/Rockstar_North">Rockstar North</a>.</p>
+          <p>Grand Theft Auto V was developed by <a href="/wiki/Rockstar_North">Rockstar North</a>; it is an <a href="https://en. 
+            wikipedia.org/wiki/Action-adventure_game">action-adventure game</a>.</p>
           <figure>
             <img src="/images/gta-v.jpg" alt="Gameplay screenshot">
             <figcaption>Original gameplay caption.</figcaption>
@@ -377,6 +379,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertNotIn("Please don't add the abbreviation", formatted)
         self.assertIn("# Grand Theft Auto V", formatted)
         self.assertIn("## Gameplay", formatted)
+        self.assertIn("[action-adventure game](https://en.wikipedia.org/wiki/Action-adventure_game)", formatted)
+        self.assertNotIn("en. wikipedia.org", formatted)
         self.assertIn("| Field | Details |", formatted)
         self.assertIn("| **Developer** | Rockstar North Rockstar Leeds |", formatted)
         self.assertIn("[Leslie Benzies](https://en.wikipedia.org/wiki/Leslie_Benzies)", formatted)
