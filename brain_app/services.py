@@ -2711,14 +2711,29 @@ def _odysee_search_candidates(query: str, max_results: int, media_kind: str = "v
                 page_url = "https://odysee.com/" + page_url.lstrip("/")
             if not _safe_video_embed(page_url):
                 continue
+            metadata = item.get("meta") if isinstance(item.get("meta"), dict) else {}
+            value = item.get("value") if isinstance(item.get("value"), dict) else {}
+            raw_title = (
+                item.get("title") or item.get("display_title")
+                or metadata.get("title") or value.get("title")
+                or item.get("name") or "Odysee media"
+            )
+            # Lighthouse already matched this record against the supplied query.
+            # Keep it eligible when its minimal name+claimId response omits metadata.
+            description = (
+                item.get("description") or item.get("snippet")
+                or metadata.get("description") or value.get("description")
+                or query
+            )
             candidate = {
-                "title": item.get("title") or item.get("name") or "Odysee media",
+                "title": str(raw_title).replace("-", " "),
                 "href": page_url,
-                "description": item.get("description") or item.get("snippet") or "",
+                "description": description,
             }
             thumbnail = (
                 item.get("thumbnail") or item.get("thumbnail_url")
-                or item.get("thumbnailUrl")
+                or item.get("thumbnailUrl") or metadata.get("thumbnail")
+                or value.get("thumbnail")
             )
             if isinstance(thumbnail, str) and thumbnail.startswith("//"):
                 thumbnail = "https:" + thumbnail
