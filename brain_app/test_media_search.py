@@ -23,7 +23,7 @@ class MediaSearchTests(SimpleTestCase):
             folder = Path(images_dir)
             folder.mkdir(parents=True, exist_ok=True)
             path = folder / f"photo-{sequence:02d}.jpg"
-            path.write_bytes(b"\xff\xd8\xfforiginal")
+            path.write_bytes(bytes((255, 216, 255)) + b"original-" + str(sequence).encode("ascii"))
             return path, "image/jpeg", path.stat().st_size
 
         with tempfile.TemporaryDirectory() as temp_dir:
