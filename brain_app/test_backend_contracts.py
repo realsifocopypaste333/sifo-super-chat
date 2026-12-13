@@ -185,6 +185,8 @@ class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
         renderer = source[renderer_start:renderer_end]
         self.assertIn("n=document.createElement('button')", renderer)
         self.assertIn("n.dataset.mediaUrl=h", renderer)
+        self.assertIn("posterField=meta.find(part=>part.startsWith('poster='))", renderer)
+        self.assertIn("n.dataset.mediaSource=sourceUrl", renderer)
         self.assertNotIn("n=document.createElement('iframe')", renderer)
 
         player_start = source.index("function stopAllInlineMediaPlayers(){")
@@ -194,6 +196,147 @@ class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
         self.assertIn("stopAllInlineMediaPlayers()", player_handler)
         self.assertIn("n=document.createElement('iframe')", player_handler)
         self.assertIn("sifo-media-close", player_handler)
+        self.assertIn("sifo-media-source-link", player_handler)
+
+
+class MediaProviderEmbedResolutionTests(SimpleTestCase):
+    def test_youtube_watch_shortlink_shorts_and_live_urls(self):
+        cases = (
+            ("https://www.youtube.com/watch?v=AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
+            ("https://youtu.be/AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
+            ("https://www.youtube.com/shorts/AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
+            ("https://music.youtube.com/watch?v=AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
+            ("https://www.youtube.com/live/AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
+        )
+        for url, expected in cases:
+            with self.subTest(url=url):
+                self.assertEqual(services._safe_video_embed(url), expected)
+
+    def test_odysee_page_and_embed_urls(self):
+        expected = ("Odysee", "https://odysee.com/$/embed/@creator:abc/official-video")
+        self.assertEqual(services._safe_video_embed("https://odysee.com/@creator:abc/official-video"), expected)
+        self.assertEqual(services._safe_video_embed("https://odysee.com/$/embed/@creator:abc/official-video"), expected)
+
+    def test_peertube_uuid_and_short_uuid_keep_their_instance_player(self):
+        uuid = "9c9de5e8-0a1e-484a-b099-e80766180a6d"
+        short_uuid = "2y84q2MQUMWPbiEcxNXMgC"
+        with patch.object(services, "_media_host_is_public", return_value=True):
+            self.assertEqual(
+                services._safe_video_embed(f"https://tube.example/videos/watch/{uuid}"),
+                ("PeerTube", f"https://tube.example/videos/embed/{uuid}"),
+            )
+            self.assertEqual(
+                services._safe_video_embed(f"https://tube.example/w/{short_uuid}"),
+                ("PeerTube", f"https://tube.example/videos/embed/{short_uuid}"),
+            )
+            self.assertEqual(
+                services._safe_video_embed(f"https://tube.example:8443/videos/watch/{uuid}"),
+                ("PeerTube", f"https://tube.example:8443/videos/embed/{uuid}"),
+            )
+
+    def test_peertube_private_or_unresolvable_instance_is_rejected(self):
+        uuid = "9c9de5e8-0a1e-484a-b099-e80766180a6d"
+        with patch.object(services, "_media_host_is_public", return_value=False):
+            self.assertIsNone(services._safe_video_embed(f"https://tube.example/videos/watch/{uuid}"))
+
+    def test_bilibili_video_shortlink_and_bangumi_episode(self):
+        bvid = "BV1B7411m7LV"
+        self.assertEqual(
+            services._safe_video_embed(f"https://www.bilibili.com/video/{bvid}"),
+            ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + bvid),
+        )
+        self.assertEqual(
+            services._safe_video_embed(f"https://b23.tv/{bvid}"),
+            ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + bvid),
+        )
+        self.assertEqual(
+            services._safe_video_embed("https://www.bilibili.com/bangumi/play/ep12345"),
+            ("Bilibili", "https://player.bilibili.com/player.html?episodeId=12345"),
+        )
+
+    def test_peertube_search_normalizes_host_and_uuid_only_results(self):
+        response = Mock()
+        response.json.return_value = {
+            "data": [{
+                "name": "Ayumi Hamasaki Voyage",
+                "host": "tube.example",
+                "uuid": "9c9de5e8-0a1e-484a-b099-e80766180a6d",
+                "thumbnailPath": "/lazy-load-thumbnails/video.jpg",
+            }]
+        }
+        with patch.object(services.requests, "get", return_value=response):
+            results = services._peertube_search_candidates("Ayumi Hamasaki", 8)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["url"],
+            "https://tube.example/videos/watch/9c9de5e8-0a1e-484a-b099-e80766180a6d",
+        )
+        self.assertEqual(results[0]["thumbnailPath"], "/lazy-load-thumbnails/video.jpg")
+
+
+class ProviderWideVideoDiscoveryTests(SimpleTestCase):
+    def test_video_search_queries_each_major_provider_and_returns_posters(self):
+        youtube = {
+            "title": "Ayumi Hamasaki Voyage Official Video",
+            "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+        }
+        odysee = {
+            "title": "Ayumi Hamasaki Voyage",
+            "href": "https://odysee.com/@ayumi:abc/voyage",
+            "thumbnail": "https://cdn.odysee.example/voyage.jpg",
+        }
+        bilibili = {
+            "title": "Ayumi Hamasaki Voyage",
+            "href": "https://www.bilibili.com/video/BV1B7411m7LV",
+            "thumbnail": "https://i0.hdslb.com/bfs/archive/voyage.jpg",
+        }
+        peertube = {
+            "title": "Ayumi Hamasaki Voyage",
+            "url": "https://tube.example/videos/watch/9c9de5e8-0a1e-484a-b099-e80766180a6d",
+            "thumbnailPath": "/lazy-load-thumbnails/voyage.jpg",
+        }
+
+        ddgs = Mock()
+        def video_search(search_query, max_results=10):
+            return [youtube] if not str(search_query).startswith('"') else []
+        def text_search(search_query, max_results=10):
+            if "site:odysee.com" in search_query:
+                return [odysee]
+            if "site:bilibili.com/video" in search_query:
+                return [bilibili]
+            return []
+        ddgs.videos.side_effect = video_search
+        ddgs.text.side_effect = text_search
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_peertube_search_candidates", return_value=[peertube]
+        ), patch.object(services, "_media_host_is_public", return_value=True):
+            result = services.tool_video_search("Ayumi Hamasaki Voyage", max_results=8)
+
+        self.assertEqual(result.count("![video:"), 4)
+        for platform in ("YouTube", "Odysee", "PeerTube", "Bilibili"):
+            self.assertIn("video: " + platform + " | Ayumi Hamasaki Voyage", result)
+        self.assertIn("poster=https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg", result)
+        self.assertIn("poster=https://cdn.odysee.example/voyage.jpg", result)
+        self.assertIn("poster=https://i0.hdslb.com/bfs/archive/voyage.jpg", result)
+        self.assertIn("poster=https://tube.example/lazy-load-thumbnails/voyage.jpg", result)
+        self.assertIn("source=https://www.youtube.com/watch?v=AbCdEf12345", result)
+        self.assertIn("source=https://odysee.com/@ayumi:abc/voyage", result)
+        self.assertIn("source=https://tube.example/videos/watch/9c9de5e8-0a1e-484a-b099-e80766180a6d", result)
+        text_queries = [call.args[0] for call in ddgs.text.call_args_list]
+        self.assertTrue(any("site:youtube.com" in query for query in text_queries))
+        self.assertTrue(any("site:odysee.com" in query for query in text_queries))
+        self.assertTrue(any("site:bilibili.com/video" in query for query in text_queries))
+
+    def test_video_cards_show_thumbnails_and_platform_fallback_links(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("posterField=meta.find(part=>part.startsWith('poster='))", source)
+        self.assertIn("n.dataset.mediaSource=sourceUrl", source)
+        self.assertIn("sifo-media-poster", source)
+        self.assertIn("sifo-media-source-link", source)
+        self.assertIn("Buka di ", source)
+        self.assertIn("Open original on ", source)
 
 
 class DirectMediaDownloadEndpointTests(SimpleTestCase):
