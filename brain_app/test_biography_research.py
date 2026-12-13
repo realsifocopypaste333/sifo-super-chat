@@ -12,13 +12,13 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertFalse(services._is_standalone_language_directive(
             "Siapa Ayumi Hamasaki? Pakai bahasa Indonesia."
         ))
-        with patch.object(services, "_retrieve_saved_chat_history") as memory, \\
-             patch.object(services, "chat_llm") as chat:
-            result = services.proses_chat_ai(
-                "pakai yg bahasa indonesia",
-                response_language="en",
-                chat_owner_id=7,
-            )
+        with patch.object(services, "_retrieve_saved_chat_history") as memory:
+            with patch.object(services, "chat_llm") as chat:
+                result = services.proses_chat_ai(
+                    "pakai yg bahasa indonesia",
+                    response_language="en",
+                    chat_owner_id=7,
+                )
         self.assertTrue(result["language_switch"])
         self.assertEqual(result["response_language"], "id")
         self.assertIn("bahasa Indonesia", result["jawaban"])
