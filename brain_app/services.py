@@ -2033,15 +2033,17 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
                 for item in candidates_raw:
                     if not isinstance(item, dict):
                         continue
-                    image_url = _safe_public_media_url(item.get("image") or item.get("thumbnail"))
-                    if not image_url or image_url in seen_urls:
-                        continue
-                    seen_urls.add(image_url)
-                    candidates.append({
-                        "url": image_url,
-                        "label": _media_markdown_label(item.get("title") or item.get("source"), "Photo"),
-                        "search_query": search_query,
-                    })
+                    label = _media_markdown_label(item.get("title") or item.get("source"), "Photo")
+                    for raw_image_url in (item.get("image"), item.get("thumbnail")):
+                        image_url = _safe_public_media_url(raw_image_url)
+                        if not image_url or image_url in seen_urls:
+                            continue
+                        seen_urls.add(image_url)
+                        candidates.append({
+                            "url": image_url,
+                            "label": label,
+                            "search_query": search_query,
+                        })
 
                 for offset in range(0, len(candidates), 36):
                     if len(entries) >= target_images:
