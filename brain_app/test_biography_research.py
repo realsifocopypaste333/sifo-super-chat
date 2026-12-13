@@ -68,7 +68,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
         grokipedia_url = "https://grokipedia.com/page/mp_common_GTA_V"
         answer = (
             "# mp_common\n\n"
-            "The animation dictionary is described in the article.\n\n"
+            "The animation dictionary is described in the article.\n"
+            f"mp_common is part of [Grand Theft Auto V]({wikipedia_url}).\n"
             f"[English Wikipedia]({wikipedia_url}) [1]({grokipedia_url}#ref-1).\n"
             f"The raw source URL was also shown: {wikipedia_url}.\n\n"
             "## References\n\n"
@@ -99,6 +100,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         self.assertEqual(formatted.count("## References"), 1)
         self.assertIn("The animation dictionary is described in the article.", formatted)
+        body = formatted.split("## References", 1)[0]
+        self.assertIn("mp_common is part of Grand Theft Auto V.", body)
+        self.assertNotIn("[Grand Theft Auto V](", body)
         self.assertNotIn("[English Wikipedia](", formatted)
         self.assertNotIn("[1](", formatted)
         body = formatted.split("## References", 1)[0]
@@ -148,6 +152,13 @@ class PublicBiographyResearchTests(SimpleTestCase):
         )
         self.assertEqual(len(failed_sources), 1)
         self.assertFalse(failed_sources[0]["downloaded"])
+
+        skipped_sources = services._chat_web_tool_sources(
+            "baca_halaman_web",
+            "Pencarian web dilewati: jawaban yang relevan sudah ditemukan di memori SIFO.",
+            requested_url="https://example.org/article",
+        )
+        self.assertEqual(skipped_sources, [])
 
     def test_global_chat_prompt_places_web_sources_only_at_the_bottom(self):
         english = services._chat_system_prompt("en")
