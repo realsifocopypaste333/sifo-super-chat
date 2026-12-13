@@ -362,13 +362,12 @@ def _authenticated_api_required(view):
 
 
 def _chat_owner_id(request):
-    """Resolve chat ownership without hiding a single-account legacy archive.
+    """Resolve account ownership and recover legacy loopback-only chat sessions.
 
-    The local React/Django workspace permits passwordless loopback access. Older
-    sessions may still belong to the one Django account used before local access
-    was enabled. When there is exactly one non-local owner, reuse that owner for
-    the local workspace and fold only reserved owner-0 sessions into it. Never
-    merge or expose histories when multiple account owners exist.
+    The local workspace historically allowed anonymous loopback sessions (owner 0).
+    When a local user signs in, those unassigned sessions are attached to that user
+    only if no other non-zero account owner is present. Remote accounts never inherit
+    local sessions, and histories belonging to another account are never merged.
     """
     user = getattr(request, "user", None)
     owner_id = None
@@ -379,9 +378,32 @@ def _chat_owner_id(request):
             owner_id = getattr(user, "id", None)
     if owner_id is not None:
         try:
-            return int(owner_id)
+            owner_id = int(owner_id)
         except (TypeError, ValueError, OverflowError) as exc:
             raise PermissionError("ID pemilik riwayat chat tidak valid.") from exc
+        if owner_id < 1:
+            raise PermissionError("ID pemilik riwayat chat tidak valid.")
+
+        # Restore chats created by the passwordless local workspace before login.
+        # Do this only for loopback clients and only when no different account
+        # owns chat sessions in this database.
+        if _is_local_sifo_client(request):
+            db = get_db()
+            try:
+                other_owners = db.execute(
+                    "SELECT DISTINCT owner_id FROM chat_sessions "
+                    "WHERE owner_id<>0 AND owner_id<>?",
+                    (owner_id,),
+                ).fetchall()
+                if not other_owners:
+                    db.execute(
+                        "UPDATE chat_sessions SET owner_id=? WHERE owner_id=0",
+                        (owner_id,),
+                    )
+                    db.commit()
+            finally:
+                db.close()
+        return owner_id
     if not _is_local_sifo_client(request):
         raise PermissionError("Login diperlukan untuk mengakses riwayat chat.")
 
