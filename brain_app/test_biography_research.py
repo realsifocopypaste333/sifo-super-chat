@@ -223,10 +223,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertFalse(request.call_args.kwargs["allow_redirects"])
         response.close.assert_called_once()
 
-    def test_brave_go_v1_resolver_rejects_untrusted_hosts_and_other_relative_paths(self):
+    def test_brave_go_v1_resolver_rejects_untrusted_hosts_and_non_brave_paths(self):
         with patch.object(services.requests, "get") as request:
             self.assertEqual(
-                services._resolve_brave_search_result_url("/go/v1/token", "query"),
+                services._resolve_brave_search_result_url("/ordinary/path", "query"),
                 "",
             )
             self.assertEqual(
