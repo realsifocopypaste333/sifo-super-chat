@@ -143,6 +143,12 @@ class DirectMediaSearchRankingTests(SimpleTestCase):
         ddgs.text.return_value = []
 
         with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
             services, "_peertube_search_candidates", return_value=[]
         ):
             result = services.tool_video_search("Ayumi Hamasaki", max_results=5)
@@ -167,6 +173,12 @@ class DirectMediaSearchRankingTests(SimpleTestCase):
         ddgs.text.return_value = []
 
         with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
             services, "_peertube_search_candidates", return_value=[]
         ):
             result = services.tool_audio_search("Ayumi Hamasaki", max_results=5)
@@ -315,6 +327,12 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         ddgs.text.side_effect = text_search
 
         with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
             services, "_peertube_search_candidates", return_value=[peertube]
         ), patch.object(services, "_media_host_is_public", return_value=True):
             result = services.tool_video_search("Ayumi Hamasaki Voyage", max_results=8)
