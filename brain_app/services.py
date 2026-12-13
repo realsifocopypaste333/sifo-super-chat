@@ -1237,6 +1237,205 @@ def _biography_explicitly_requests_sources(query):
     ))
 
 
+
+def _is_explicit_direct_web_lookup_request(query):
+    """Route clear external-source requests away from the multi-round chat/tool loop."""
+    text = re.sub(r"\s+", " ", str(query or "")).strip().casefold()
+    source_marker = re.search(
+        r"\b(?:wikipedia|wikia|fandom|wiki|internet|online|official\s+(?:website|site|source)|"
+        r"sources?|references?)\b",
+        text,
+    )
+    action_marker = re.search(
+        r"\b(?:search|find|look\s+up|check|research|verify|cek|cari|telusuri|periksa|"
+        r"tampilkan|show|read|baca|summari[sz]e|ringkas)\b",
+        text,
+    )
+    question_marker = "?" in text or bool(re.match(
+        r"^(?:who|what|where|when|why|how|siapa|apa|bagaimana|mengapa)\b", text
+    ))
+    return bool(source_marker and (action_marker or question_marker))
+
+
+def _direct_web_lookup_subject(query):
+    """Remove common question/search wording while retaining the requested subject."""
+    text = re.sub(r"\s+", " ", str(query or "")).strip()
+    # A question mark normally separates the subject from source instructions.
+    text = text.split("?", 1)[0].strip()
+    text = re.sub(
+        r"^(?:please\s+)?(?:who\s+(?:is|was)|what\s+(?:is|are|was)|where\s+is|"
+        r"when\s+is|why\s+is|how\s+does|siapa|siapakah|apa\s+itu|apakah|"
+        r"jelaskan|describe|tell\s+me\s+about)\s+",
+        "",
+        text,
+        flags=re.I,
+    )
+    text = re.sub(
+        r"^(?:please\s+)?(?:search(?:\s+for)?|find|look\s+up|check|research|"
+        r"verify|cek|cari(?:\s+di\s+internet)?|telusuri|periksa|show|tampilkan|"
+        r"read|baca|summari[sz]e|ringkas)\s+",
+        "",
+        text,
+        flags=re.I,
+    )
+    return text.strip(" \t\r\n:;,.?!-")[:180] or str(query or "").strip()[:180]
+
+
+def _parse_direct_web_search_results(search_text):
+    """Parse SIFO's compact web-search records without another model call."""
+    records = []
+    for block in str(search_text or "").split("\n\n"):
+        fields = {}
+        for line in block.splitlines():
+            key, separator, value = line.partition(":")
+            if separator and key.strip().casefold() in {"judul", "url", "tanggal", "ringkasan"}:
+                fields[key.strip().casefold()] = value.strip()
+        url = fields.get("url", "")
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
+            continue
+        title = fields.get("judul") or parsed.hostname
+        records.append({
+            "title": title[:300],
+            "url": url[:2048],
+            "published": fields.get("tanggal", "")[:80],
+            "snippet": fields.get("ringkasan", "")[:1200],
+        })
+    return records
+
+
+def _run_direct_web_lookup(query, response_language, progress_callback=None):
+    """Search complementary source classes concurrently and display every result together."""
+    language = _normalize_chat_response_language(response_language)
+    subject = _direct_web_lookup_subject(query)
+    search_queries = (
+        f'"{subject}"',
+        f'"{subject}" site:en.wikipedia.org',
+        f'"{subject}" site:fandom.com OR site:wikia.com',
+        f'"{subject}" official website OR official source',
+    )
+    if progress_callback:
+        try:
+            progress_callback(
+                "web_research",
+                "Menjalankan empat pencarian sumber secara serentak."
+                if language == "id"
+                else "Running four complementary source searches in parallel.",
+            )
+        except Exception:
+            logger.debug("Direct web lookup progress callback failed", exc_info=True)
+
+    with ThreadPoolExecutor(max_workers=len(search_queries)) as executor:
+        search_outputs = list(executor.map(
+            lambda search_query: tool_web_search(search_query, max_results=6),
+            search_queries,
+        ))
+
+    sources = []
+    seen_urls = set()
+    failures = []
+    for output in search_outputs:
+        records = _parse_direct_web_search_results(output)
+        if not records and output:
+            failures.append(str(output)[:500])
+        for record in records:
+            parsed = urlparse(record["url"])
+            key = (parsed.scheme.casefold(), (parsed.hostname or "").casefold(),
+                   parsed.path.rstrip("/"), parsed.query)
+            if key in seen_urls:
+                continue
+            seen_urls.add(key)
+            sources.append(record)
+    sources = sources[:20]
+
+    lines = [
+        f"# {subject} — " + ("web research results" if language == "en" else "hasil pencarian web"),
+        "",
+        (
+            "The results from all source searches are displayed together below. These are search-result excerpts, "
+            "not full-page verification."
+            if language == "en" else
+            "Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah. Ini adalah cuplikan hasil pencarian, "
+            "bukan verifikasi isi halaman secara penuh."
+        ),
+        "",
+    ]
+    for index, source in enumerate(sources, start=1):
+        safe_url = source["url"].replace("(", "%28").replace(")", "%29")
+        lines.extend([
+            f"## {index}. [{source['title']}]({safe_url})",
+            "",
+            (
+                f"*Published: {source['published']} · search excerpt*"
+                if source["published"] and language == "en" else
+                f"*Tanggal: {source['published']} · cuplikan pencarian*"
+                if source["published"] else
+                ("*Search excerpt; publication date not provided.*" if language == "en"
+                 else "*Cuplikan pencarian; tanggal publikasi tidak tersedia.*")
+            ),
+            "",
+            source["snippet"] or ("No snippet was returned." if language == "en" else "Tidak ada ringkasan yang dikembalikan."),
+            "",
+        ])
+    if not sources:
+        lines.extend([
+            (
+                "No usable source links were returned by the search providers. The question is not being sent "
+                "to the chat model as a substitute for missing evidence."
+                if language == "en" else
+                "Penyedia pencarian tidak mengembalikan tautan sumber yang dapat digunakan. Pertanyaan tidak "
+                "dialihkan ke model chat sebagai pengganti bukti yang tidak tersedia."
+            ),
+            "",
+        ])
+        if failures:
+            lines.append(
+                ("Search diagnostics: " if language == "en" else "Diagnostik pencarian: ")
+                + " | ".join(failures[:4])
+            )
+
+    if progress_callback:
+        try:
+            progress_callback(
+                "finalizing",
+                (
+                    f"Menampilkan {len(sources)} sumber sekaligus; tidak ada putaran LLM tambahan."
+                    if language == "id"
+                    else f"Displaying all {len(sources)} sources together; no additional LLM rounds."
+                ),
+            )
+        except Exception:
+            logger.debug("Direct web lookup completion callback failed", exc_info=True)
+
+    return {
+        "jawaban": "\n".join(lines).strip(),
+        "otak": "SIFO Direct Web Research · parallel source display",
+        "jejak": [
+            f"Empat pencarian sumber dijalankan secara paralel; {len(sources)} tautan unik ditampilkan."
+            if language == "id"
+            else f"Four source searches ran in parallel; {len(sources)} unique links displayed.",
+            "Tidak ada pemanggilan model AI lanjutan untuk menyusun ulang hasil pencarian."
+            if language == "id"
+            else "No follow-up AI model call was made to rewrite the search results.",
+        ],
+        "skills_used": [],
+        "belajar": {
+            "ok": False,
+            "alasan": (
+                "Hasil pencarian ditampilkan langsung; tidak ada sintesis AI atau fakta tambahan."
+                if language == "id" else
+                "Search results were displayed directly; no AI synthesis or additional facts were added."
+            ),
+        },
+        "gpu": None,
+        "research_sources": len(sources),
+        "source_display_only": True,
+        "source_verification_unavailable": not bool(sources),
+        "compression": {},
+        "_compression_state": {"summary": "", "through_message_id": 0},
+    }
+
+
 def _public_work_credit_title(query):
     """Extract the work title from author/writer/creator questions in English or Indonesian."""
     text = re.sub(r"\s+", " ", str(query or "")).strip()
