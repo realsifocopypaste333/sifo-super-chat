@@ -181,7 +181,7 @@ class MediaSearchArchiveTests(SimpleTestCase):
             self.assertEqual(download.call_count, 2)
             self.assertIn("![Ayumi portrait](/api/media-search/", result)
             self.assertIn("![Ayumi concert](/api/media-search/", result)
-            self.assertIn("[Unduh arsip foto 7z](/api/media-search/", result)
+            self.assertIn("[Unduh arsip 7z · 2 foto](/api/media-search/", result)
             asset_id = result.split("/api/media-search/", 1)[1].split("/", 1)[0]
             self.assertTrue(services.resolve_media_search_archive(asset_id).is_file())
             first_image = services.resolve_media_search_image(asset_id, "photo-01.jpg")
