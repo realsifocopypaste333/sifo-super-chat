@@ -210,6 +210,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertIn("'data-hi-res-src','data-image-url','data-url'", source)
         self.assertIn("'data-hi-res-srcset','data-image-srcset'", source)
         self.assertIn("clone.addEventListener('error',()=>", source)
+        self.assertIn("[lazySource,currentSource,fallbackSource]", source)
         self.assertIn("clone.dataset.sifoFallbackTried='true'", source)
         self.assertIn("['srcdoc','nonce','integrity','autofocus','crossorigin'", source)
 
