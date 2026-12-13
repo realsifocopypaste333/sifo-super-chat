@@ -117,7 +117,7 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
         history = json.loads(history_response.content)["conversations"]
         self.assertEqual([item["id"] for item in history], [payload["conversation_id"]])
 
-    def test_local_history_reuses_the_only_legacy_account_owner(self):
+    def test_local_history_reads_the_only_legacy_account_owner_without_migrating_local_rows(self):
         with self._connect() as db:
             db.execute(
                 "INSERT INTO chat_sessions(id, owner_id, title) VALUES(?,?,?)",
@@ -156,7 +156,9 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
             owners = db.execute(
                 "SELECT DISTINCT owner_id FROM chat_sessions"
             ).fetchall()
-        self.assertEqual(owners, [(42,)])
+        # Legacy account sessions remain under their original owner, while
+        # owner-0 local sessions remain intact and visible to loopback requests.
+        self.assertEqual(owners, [(0,), (42,)])
 
         detail_request = self.factory.get(
             "/api/chat/history/legacy-session/",
