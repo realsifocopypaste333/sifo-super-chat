@@ -2368,7 +2368,7 @@ def api_web_reader(request):
 
         response = HttpResponse(raw_html, content_type=content_type)
         response["Content-Security-Policy"] = (
-            "sandbox; default-src 'none'; img-src https: http: data: blob:; "
+            "sandbox allow-same-origin; default-src 'none'; img-src https: http: data: blob:; "
             "style-src https: http: 'unsafe-inline'; font-src https: http: data:; "
             "media-src https: http: data:; script-src 'none'; object-src 'none'; "
             "frame-src 'none'; connect-src 'none'; form-action 'none'; "

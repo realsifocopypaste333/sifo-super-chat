@@ -1,11 +1,41 @@
 from unittest.mock import Mock, patch
 
-from django.test import SimpleTestCase
+from django.test import RequestFactory, SimpleTestCase
 
-from brain_app import services
+from brain_app import services, views
 
 
 class PublicBiographyResearchTests(SimpleTestCase):
+    def test_inline_source_reader_allows_parent_resize_without_enabling_source_scripts(self):
+        source_token = "S" * 32
+        source_html = (
+            b"<!doctype html><html><head><title>Source</title></head>"
+            b"<body><main>FULL-ORIGINAL-SOURCE-CONTENT</main></body></html>"
+        )
+        request = RequestFactory().get(
+            "/api/web-reader/",
+            {"source_id": source_token},
+            HTTP_HOST="localhost:7779",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        with patch.object(views, "_chat_owner_id", return_value=7), patch.object(
+            views, "get_cached_web_research_source",
+            return_value={
+                "html_bytes": source_html,
+                "content_type": "text/html; charset=utf-8",
+                "url": "https://example.org/source",
+            },
+        ):
+            response = views.api_web_reader(request)
+
+        self.assertEqual(response.status_code, 200)
+        policy = response["Content-Security-Policy"]
+        self.assertIn("sandbox allow-same-origin;", policy)
+        self.assertIn("script-src 'none'", policy)
+        self.assertNotIn("allow-scripts", policy)
+        self.assertIn(b"FULL-ORIGINAL-SOURCE-CONTENT", response.content)
+        self.assertIn(b'<base href="https://example.org/source">', response.content)
+
     def test_standalone_indonesian_language_command_skips_ai_and_memory(self):
         self.assertTrue(services._is_standalone_language_directive("pakai yg bahasa indonesia"))
         self.assertTrue(services._is_standalone_language_directive("Tolong jawab dalam bahasa Indonesia"))

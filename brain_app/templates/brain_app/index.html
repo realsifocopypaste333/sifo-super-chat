@@ -182,7 +182,15 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .sifo-source-card-badge{display:inline-flex;align-items:center;gap:5px;flex:none;padding:4px 8px;border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line));border-radius:20px;background:color-mix(in srgb,var(--accent) 9%,var(--surface));color:var(--accent);font-size:.72em;font-weight:800;white-space:nowrap}
 #page-chat .sifo-source-card-open{flex:none;padding:7px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--accent);font-size:.8em;font-weight:750;text-decoration:none;white-space:nowrap}
 #page-chat .sifo-source-card-open:hover{border-color:var(--accent);background:var(--surface-3)}
-#page-chat .sifo-source-frame{display:block;width:100%;height:82vh;min-height:680px;border:0;background:#fff}
+#page-chat .sifo-source-frame{display:block;width:100%;height:82vh;min-height:360px;border:0;background:#fff}
+#page-chat .sifo-sources-stack{display:block;width:100%;margin:1.25em 0 1.6em;overflow:hidden;border:1px solid color-mix(in srgb,var(--line) 72%,var(--accent));border-radius:15px;background:var(--surface);box-shadow:0 8px 26px rgba(0,0,0,.09)}
+#page-chat .sifo-sources-stack-head{padding:13px 16px;border-bottom:1px solid var(--line);background:linear-gradient(110deg,color-mix(in srgb,var(--accent) 10%,var(--surface-2)),var(--surface-2))}
+#page-chat .sifo-sources-stack-title{color:var(--text);font-size:1em;font-weight:850;line-height:1.35}
+#page-chat .sifo-sources-stack-note{margin-top:4px;color:var(--muted);font-size:.78em;line-height:1.5}
+#page-chat .sifo-sources-stack .sifo-source-card{margin:0;border:0;border-radius:0;background:transparent;box-shadow:none}
+#page-chat .sifo-sources-stack .sifo-source-card-head{border-radius:0}
+#page-chat .sifo-source-separator{height:1px;margin:0 16px;background:color-mix(in srgb,var(--accent) 24%,var(--line))}
+@media(max-width:680px){#page-chat .sifo-sources-stack{border-radius:11px}#page-chat .sifo-sources-stack-head{padding:11px 12px}#page-chat .sifo-source-separator{margin:0 12px}}
 @media(max-width:680px){#page-chat .sifo-source-card{border-radius:11px}#page-chat .sifo-source-card-head{align-items:flex-start;flex-direction:column;padding:11px 12px}#page-chat .sifo-source-frame{height:72vh;min-height:560px}}
 #page-chat .article-body a{color:var(--accent);text-decoration:underline;text-underline-offset:3px}
 #page-chat .article-body code{font:.88em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:.12em .38em;border-radius:5px;background:var(--surface-3);color:var(--accent)}
@@ -1616,7 +1624,7 @@ function splitReadableParagraph(value){
 }
 function renderMarkdownArticle(container,raw){
  const articleRenderId='sifo-article-'+(++articleRenderSequence),fence=String.fromCharCode(96).repeat(3),src=String(raw??'').replace(/\r\n?/g,'\n').trim();container.replaceChildren();container.classList.add('article-body');if(!src)return;
- const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0;
+ const lines=src.split('\n'),heads=[];let i=0,first=null,headingIndex=0,sourceGroup=null;
  const tableLine=x=>x.includes('|')&&/^\s*\|?.+\|.+\|?\s*$/.test(x);
  const cells=x=>{
   const value=String(x).trim().replace(/^\|/,'').replace(/\|$/,'');
@@ -1638,6 +1646,15 @@ function renderMarkdownArticle(container,raw){
   try{sourceTitle=decodeURIComponent(sourceMarker[2]);sourceUrl=decodeURIComponent(sourceMarker[3])}catch(_error){sourceTitle='Source preview';sourceUrl=''}
   let safeSourceUrl='';
   try{const parsedSourceUrl=new URL(sourceUrl,window.location.origin);if(['http:','https:'].includes(parsedSourceUrl.protocol))safeSourceUrl=parsedSourceUrl.href}catch(_error){}
+  if(!sourceGroup){
+   sourceGroup=document.createElement('section');sourceGroup.className='sifo-sources-stack';
+   const groupHead=document.createElement('div');groupHead.className='sifo-sources-stack-head';
+   const groupTitle=document.createElement('div');groupTitle.className='sifo-sources-stack-title';
+   groupTitle.textContent=uiLanguage()==='en'?'Original pages in this chat':'Halaman asli di chat ini';
+   const groupNote=document.createElement('div');groupNote.className='sifo-sources-stack-note';
+   groupNote.textContent=uiLanguage()==='en'?'Complete source pages are embedded below in this same chat message.':'Halaman sumber lengkap ditampilkan langsung di dalam pesan chat yang sama.';
+   groupHead.append(groupTitle,groupNote);sourceGroup.append(groupHead);container.append(sourceGroup);
+  }
   const card=document.createElement('section');card.className='sifo-source-card';
   const head=document.createElement('div');head.className='sifo-source-card-head';
   const info=document.createElement('div');info.style.minWidth='0';
@@ -1646,9 +1663,44 @@ function renderMarkdownArticle(container,raw){
   const badge=document.createElement('span');badge.className='sifo-source-card-badge';const mediaWikiArticle=sourceMarker[4]==='mediawiki-api-article';badge.textContent=mediaWikiArticle?(uiLanguage()==='en'?'Full Wikipedia article · temporary 7z':'Artikel Wikipedia lengkap · 7z sementara'):(uiLanguage()==='en'?'Original page · temporary 7z':'Halaman asli · 7z sementara');
   info.append(heading,meta);head.append(info,badge);
   if(safeSourceUrl){const open=document.createElement('a');open.className='sifo-source-card-open';open.href=safeSourceUrl;open.target='_blank';open.rel='noopener noreferrer';open.textContent=uiLanguage()==='en'?'Open website':'Buka situs';head.append(open)}
-  const frame=document.createElement('iframe');frame.className='sifo-source-frame';frame.src='/api/web-reader/?source_id='+encodeURIComponent(sourceMarker[1]);frame.title=(sourceTitle||'Original source')+' · '+(uiLanguage()==='en'?'original page':'halaman asli');frame.loading='lazy';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','');
-  card.append(head,frame);container.append(card);continue;
+  const frame=document.createElement('iframe');frame.className='sifo-source-frame';frame.title=(sourceTitle||'Original source')+' · '+(uiLanguage()==='en'?'original page':'halaman asli');frame.loading='lazy';frame.referrerPolicy='no-referrer';frame.setAttribute('sandbox','allow-same-origin');
+  const updateFrameHeight=()=>{
+   try{
+    const sourceDoc=frame.contentDocument,root=sourceDoc?.documentElement,body=sourceDoc?.body;
+    if(!root)return;
+    const height=Math.max(root.scrollHeight,root.offsetHeight,body?.scrollHeight||0,body?.offsetHeight||0);
+    if(height>0)frame.style.height=Math.ceil(height)+'px';
+   }catch(_error){/* Keep the safe fixed-height preview if the browser blocks measurement. */}
+  };
+  frame.addEventListener('load',()=>{
+   updateFrameHeight();
+   try{
+    const sourceDoc=frame.contentDocument;
+    const ResizeObserverCtor=sourceDoc?.defaultView?.ResizeObserver;
+    if(ResizeObserverCtor&&sourceDoc.documentElement){
+     const observer=new ResizeObserverCtor(updateFrameHeight);
+     observer.observe(sourceDoc.documentElement);
+     if(sourceDoc.body)observer.observe(sourceDoc.body);
+     frame.__sifoSourceResizeObserver=observer;
+    }
+    sourceDoc?.querySelectorAll('img').forEach(image=>image.addEventListener('load',updateFrameHeight,{once:true}));
+    if(sourceDoc?.fonts?.ready)sourceDoc.fonts.ready.then(updateFrameHeight).catch(()=>{});
+    sourceDoc?.defaultView?.addEventListener('resize',updateFrameHeight);
+   }catch(_error){}
+  });
+  frame.src='/api/web-reader/?source_id='+encodeURIComponent(sourceMarker[1]);
+  card.append(head,frame);sourceGroup.append(card);continue;
  }
+ if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){
+  const nextNonEmpty=lines.slice(i+1).find(line=>line.trim())?.trim()||'';
+  const nextIsSource=/^\[\[SIFO_WEB_SOURCE_PAGE:[A-Za-z0-9_-]{24,64}\|[^|]*\|[^|]*?(?:\|(original-html|mediawiki-api-article))?\]\]$/.test(nextNonEmpty);
+  if(nextIsSource){
+   if(sourceGroup){const separator=document.createElement('div');separator.className='sifo-source-separator';sourceGroup.append(separator)}
+   i++;continue;
+  }
+  sourceGroup=null;container.append(document.createElement('hr'));i++;continue;
+ }
+ sourceGroup=null;
  if(t.startsWith(fence)||t.startsWith('~~~')){const marker=t.slice(0,3);i++;const body=[];while(i<lines.length&&!lines[i].trim().startsWith(marker)){body.push(lines[i++])}if(i<lines.length)i++;const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=body.join('\n');pre.append(c);container.append(pre);continue}
  const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id=articleRenderId+'-section-'+headingIndex++;el.id=id;el.tabIndex=-1;el.style.scrollMarginTop='76px';container.append(el);if(h[1].length>1)heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){container.append(document.createElement('hr'));i++;continue}

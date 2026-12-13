@@ -85,6 +85,29 @@ if missing_article_table:
         + ", ".join(missing_article_table)
     )
 
+source_chat_contract = [
+    "sourceGroup.className='sifo-sources-stack'",
+    "sourceGroup.append(card)",
+    "frame.setAttribute('sandbox','allow-same-origin')",
+    "frame.addEventListener('load',",
+    "frame.contentDocument",
+    "new ResizeObserverCtor(updateFrameHeight)",
+    "Original pages in this chat",
+    "Halaman asli di chat ini",
+    ".sifo-sources-stack .sifo-source-card",
+]
+missing_source_chat = [
+    item for item in source_chat_contract
+    if item not in html and item not in js
+]
+if missing_source_chat:
+    raise SystemExit(
+        "Inline source-in-chat contract missing: "
+        + ", ".join(missing_source_chat)
+    )
+if "frame.setAttribute('sandbox','')" in html:
+    raise SystemExit("Original source preview must use the read-only same-origin resize sandbox.")
+
 chat_network_recovery_contract = [
     "error.code='SIFO_NETWORK_ERROR'",
     "const readApiJson=async response=>",
