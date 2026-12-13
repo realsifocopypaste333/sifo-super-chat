@@ -110,6 +110,10 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "Ultraman Orb",
         )
         self.assertEqual(
+            services._public_work_credit_title("Siapa author dari Ultraman Orb?"),
+            "Ultraman Orb",
+        )
+        self.assertEqual(
             services._public_work_credit_title("Who wrote Ultraman Orb? Check Wikipedia."),
             "Ultraman Orb",
         )
