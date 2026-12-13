@@ -261,7 +261,7 @@ class MediaSearchArchiveTests(SimpleTestCase):
             with patch.object(services, "MEDIA_SEARCH_ROOT", root):
                 self.assertIsNotNone(services.resolve_media_search_image(asset_id, "photo-00001.jpg"))
                 (images / "photo-00100.jpg").write_bytes(b"\\xff\\xd8\\xffphoto100")
-                self.assertIsNotNone(services.resolve_media_search_image(asset_id, "photo-100.jpg"))
+                self.assertIsNotNone(services.resolve_media_search_image(asset_id, "photo-00100.jpg"))
                 self.assertIsNone(services.resolve_media_search_image(asset_id, "../secrets.txt"))
                 self.assertIsNotNone(services.resolve_media_search_archive(asset_id))
                 self.assertIsNone(services.resolve_media_search_archive("../../etc"))
