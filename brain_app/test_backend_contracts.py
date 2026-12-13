@@ -803,7 +803,7 @@ class VoiceSynthesisTests(SimpleTestCase):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
         self.assertIn("Only the actual karaoke viewport width and explicit source line breaks", source)
-        self.assertIn("const available=Math.max(48,display.clientWidth-28)", source)
+        self.assertIn("const available=Math.max(48,display.clientWidth-horizontalPadding)", source)
         self.assertIn("textWidth(candidate)>available", source)
         self.assertNotIn("const hasMultiwordTimeline", source)
 
@@ -899,7 +899,7 @@ class VoiceSynthesisTests(SimpleTestCase):
                 wav_file.writeframes(b"\x00\x00" * 2205)
 
         voice = MixedOutputFakeVoice()
-        text = ("kata " * 12) + "... kata akhir"
+        text = ("kata " * 32) + "... kata akhir"
         clean_text = text.strip()
         with patch.object(media, "_muat_voice", return_value=voice):
             audio, timeline = media.karaoke_wav(text, "id", "custom-id")
