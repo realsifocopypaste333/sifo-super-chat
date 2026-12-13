@@ -2185,7 +2185,7 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
 
 
 def _safe_video_embed(value):
-    """Convert known public video/audio pages to tightly validated provider embeds."""
+    """Convert known public video pages and embeds into validated provider players."""
     raw = _safe_public_media_url(value)
     if not raw:
         return None
@@ -2198,29 +2198,73 @@ def _safe_video_embed(value):
         query = parsed.query or ""
 
         youtube_hosts = {
-            "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
-            "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com",
+            "youtube.com", "www.youtube.com", "m.youtube.com", "music.youtube.com",
+            "gaming.youtube.com", "tv.youtube.com", "youtu.be", "www.youtu.be",
+            "youtube-nocookie.com", "www.youtube-nocookie.com",
         }
         if host in youtube_hosts:
             video_id = ""
-            if host.endswith("youtu.be"):
+            if host in {"youtu.be", "www.youtu.be"}:
                 video_id = path.strip("/").split("/")[0]
             elif path == "/watch":
                 match = re.search(r"(?:^|&)v=([A-Za-z0-9_-]{6,20})(?:&|$)", query)
                 video_id = match.group(1) if match else ""
             else:
-                match = re.match(r"^/(?:embed|shorts|live)/([A-Za-z0-9_-]{6,20})(?:/|$)", path)
+                match = re.match(
+                    r"^/(?:embed|shorts|live|v)/([A-Za-z0-9_-]{6,20})(?:/|$)",
+                    path,
+                )
                 video_id = match.group(1) if match else ""
             if re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
-                return ("YouTube", f"https://www.youtube-nocookie.com/embed/{video_id}")
+                return (
+                    "YouTube",
+                    f"https://www.youtube-nocookie.com/embed/{video_id}",
+                )
 
-        if host == "bilibili.com" or host.endswith(".bilibili.com"):
-            match = re.match(r"^/video/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:/|$)", path, re.IGNORECASE)
+        # Bilibili also publishes short b23.tv links and bangumi episode URLs.
+        if host == "b23.tv":
+            match = re.match(r"^/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:/|$)", path, re.IGNORECASE)
             if match:
                 video_id = match.group(1)
                 if video_id.casefold().startswith("bv"):
-                    return ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + quote(video_id, safe=""))
-                return ("Bilibili", "https://player.bilibili.com/player.html?aid=" + video_id[2:])
+                    return (
+                        "Bilibili",
+                        "https://player.bilibili.com/player.html?bvid="
+                        + quote(video_id, safe=""),
+                    )
+                return (
+                    "Bilibili",
+                    "https://player.bilibili.com/player.html?aid=" + video_id[2:],
+                )
+
+        if host == "bilibili.com" or host.endswith(".bilibili.com"):
+            match = re.match(
+                r"^/video/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:/|$)",
+                path,
+                re.IGNORECASE,
+            )
+            if match:
+                video_id = match.group(1)
+                if video_id.casefold().startswith("bv"):
+                    return (
+                        "Bilibili",
+                        "https://player.bilibili.com/player.html?bvid="
+                        + quote(video_id, safe=""),
+                    )
+                return (
+                    "Bilibili",
+                    "https://player.bilibili.com/player.html?aid=" + video_id[2:],
+                )
+
+            episode_match = re.match(
+                r"^/bangumi/play/(ep[0-9]+)(?:/|$)", path, re.IGNORECASE
+            )
+            if episode_match:
+                return (
+                    "Bilibili",
+                    "https://player.bilibili.com/player.html?episodeId="
+                    + episode_match.group(1)[2:],
+                )
 
         # Odysee's official iframe player uses /$/embed/<channel>/<claim>.
         if host in {"odysee.com", "www.odysee.com"}:
@@ -2231,22 +2275,28 @@ def _safe_video_embed(value):
                 embed_segments = segments
             if (
                 len(embed_segments) in {2, 3}
-                and all(re.fullmatch(r"[A-Za-z0-9_:@.-]{1,180}", part) for part in embed_segments)
+                and all(
+                    re.fullmatch(r"[A-Za-z0-9_:@.-]{1,180}", part)
+                    for part in embed_segments
+                )
             ):
                 return (
                     "Odysee",
                     "https://odysee.com/$/embed/" + "/".join(embed_segments),
                 )
 
-        # PeerTube is federated, so each public HTTPS instance is its own player
-        # origin. Only its documented embed/watch/short-link path shapes are accepted.
-        peer_tube_id = r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[A-Za-z0-9_-]{22})"
+        # PeerTube is federated: keep each instance's own player origin. The
+        # instance must resolve to public IP addresses before it is embedded.
+        peer_tube_id = (
+            r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+            r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[A-Za-z0-9_-]{22})"
+        )
         peer_tube_match = re.fullmatch(
             rf"/(?:videos/(?:watch|embed)/|w/)({peer_tube_id})/?",
             path,
             re.IGNORECASE,
         )
-        if peer_tube_match and (parsed.port is None or parsed.port == 443):
+        if peer_tube_match and _media_host_is_public(raw):
             return (
                 "PeerTube",
                 f"https://{parsed.netloc}/videos/embed/{peer_tube_match.group(1)}",
@@ -2260,14 +2310,106 @@ def _safe_video_embed(value):
         if host in {"dailymotion.com", "www.dailymotion.com", "dai.ly"}:
             match = re.match(r"^/(?:video/)?([A-Za-z0-9]+)(?:_|/|$)", path)
             if match:
-                return ("Dailymotion", "https://www.dailymotion.com/embed/video/" + match.group(1))
-    except (TypeError, ValueError):
+                return (
+                    "Dailymotion",
+                    "https://www.dailymotion.com/embed/video/" + match.group(1),
+                )
+    except (TypeError, ValueError, OSError):
         return None
     return None
 
 
+def _media_source_page_url(platform, source_url, embed_url):
+    """Return a normal watch-page URL for the optional provider fallback link."""
+    source = _safe_public_media_url(source_url)
+    if source:
+        resolved = _safe_video_embed(source)
+        if resolved and resolved[0] == platform:
+            parsed_source = urlsplit(source)
+            # Search providers may return the embed URL instead of the watch page.
+            if not (
+                platform == "YouTube" and parsed_source.path.startswith("/embed/")
+                or platform == "Bilibili" and parsed_source.netloc == "player.bilibili.com"
+                or platform == "PeerTube" and "/videos/embed/" in parsed_source.path
+                or platform == "Odysee" and parsed_source.path.startswith("/$/embed/")
+            ):
+                return source
+
+    parsed = urlsplit(embed_url)
+    path = parsed.path or ""
+    query = parsed.query or ""
+    if platform == "YouTube":
+        match = re.fullmatch(r"/embed/([A-Za-z0-9_-]{6,20})", path)
+        if match:
+            return "https://www.youtube.com/watch?v=" + match.group(1)
+    elif platform == "Bilibili":
+        values = dict(
+            part.split("=", 1) for part in query.split("&") if "=" in part
+        )
+        bvid = values.get("bvid")
+        aid = values.get("aid")
+        if bvid and re.fullmatch(r"BV[0-9A-Za-z]{10}", bvid):
+            return "https://www.bilibili.com/video/" + bvid
+        if aid and aid.isdigit():
+            return "https://www.bilibili.com/video/av" + aid
+        episode_id = values.get("episodeId")
+        if episode_id and episode_id.isdigit():
+            return "https://www.bilibili.com/bangumi/play/ep" + episode_id
+    elif platform == "Odysee" and path.startswith("/$/embed/"):
+        return "https://odysee.com/" + path[len("/$/embed/"):]
+    elif platform == "PeerTube" and "/videos/embed/" in path:
+        return (
+            "https://" + parsed.netloc
+            + path.replace("/videos/embed/", "/videos/watch/", 1)
+        )
+    elif platform == "Vimeo":
+        match = re.fullmatch(r"/video/([0-9]{6,12})", path)
+        if match:
+            return "https://vimeo.com/" + match.group(1)
+    elif platform == "Dailymotion":
+        match = re.fullmatch(r"/embed/video/([A-Za-z0-9]+)", path)
+        if match:
+            return "https://www.dailymotion.com/video/" + match.group(1)
+    return ""
+
+
+def _media_candidate_poster(item, platform, embed_url):
+    """Choose a public thumbnail when a provider returns one; derive YouTube art safely."""
+    for key in (
+        "thumbnail", "thumbnail_url", "thumbnailUrl", "thumbnailPath",
+        "previewPath", "preview_url", "image",
+    ):
+        candidate = item.get(key)
+        if isinstance(candidate, dict):
+            candidate = candidate.get("url") or candidate.get("path")
+        if not isinstance(candidate, str) or not candidate.strip():
+            continue
+        candidate = candidate.strip()
+        if candidate.startswith("//"):
+            candidate = "https:" + candidate
+        elif candidate.startswith("/") and platform == "PeerTube":
+            candidate = urljoin(
+                f"https://{urlsplit(embed_url).netloc}/", candidate
+            )
+        poster = _safe_public_media_url(candidate)
+        if poster:
+            return poster
+
+    if platform == "YouTube":
+        match = re.fullmatch(
+            r"/embed/([A-Za-z0-9_-]{6,20})", urlsplit(embed_url).path
+        )
+        if match:
+            return (
+                "https://i.ytimg.com/vi/" + match.group(1) + "/hqdefault.jpg"
+            )
+    return ""
+
+
+
+
 def _peertube_search_candidates(query: str, max_results: int):
-    """Search PeerTube's federated index and return untrusted result records."""
+    """Search PeerTube's federated index and normalize its result variants."""
     try:
         response = requests.get(
             "https://sepiasearch.org/api/v1/search/videos",
@@ -2283,14 +2425,61 @@ def _peertube_search_candidates(query: str, max_results: int):
         response.raise_for_status()
         payload = response.json()
         records = payload.get("data", []) if isinstance(payload, dict) else []
-        return [item for item in records if isinstance(item, dict)]
+        normalized = []
+        for raw_item in records:
+            if not isinstance(raw_item, dict):
+                continue
+            item = dict(raw_item)
+
+            # SepiaSearch versions differ in whether the result contains a full
+            # watch URL or only the instance host and PeerTube UUID/shortUUID.
+            video_url = (
+                item.get("url") or item.get("watchUrl") or item.get("watch_url")
+                or item.get("embedUrl") or item.get("embed_url")
+            )
+            if not video_url:
+                host = item.get("host")
+                if not isinstance(host, str) or not host.strip():
+                    account = item.get("account")
+                    channel = item.get("channel")
+                    if isinstance(account, dict):
+                        host = account.get("host")
+                    if not isinstance(host, str) or not host.strip():
+                        if isinstance(channel, dict):
+                            host = channel.get("host")
+                video_id = item.get("uuid") or item.get("shortUUID") or item.get("shortUuid")
+                if isinstance(host, str) and isinstance(video_id, str):
+                    host = host.strip()
+                    if "://" not in host:
+                        host = "https://" + host
+                    parsed_host = urlsplit(host)
+                    if (
+                        parsed_host.scheme == "https"
+                        and parsed_host.netloc
+                        and not parsed_host.username
+                        and not parsed_host.password
+                        and re.fullmatch(
+                            r"(?:[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-"
+                            r"[0-9a-fA-F]{4}-[0-9a-fA-F]{12}|[A-Za-z0-9_-]{22})",
+                            video_id,
+                        )
+                    ):
+                        video_url = (
+                            f"https://{parsed_host.netloc}/videos/watch/{video_id}"
+                        )
+            if video_url:
+                item["url"] = video_url
+                normalized.append(item)
+        return normalized
     except Exception as exc:
         logger.info("PeerTube federated search unavailable: %s", exc.__class__.__name__)
         return []
 
 
+
+
 def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -> str:
-    """Search supported platforms, rank by relevance, and return safe inline player Markdown."""
+    """Search each supported video provider, rank relevant matches, and emit playable cards."""
     try:
         query = _media_query(query)
         max_results = max(1, min(int(max_results), 24))
@@ -2303,8 +2492,8 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
     except Exception as exc:
         logger.info("Video search index unavailable: %s", exc.__class__.__name__)
 
-    # Exact-phrase retrieval improves artist, creator, and title matching without
-    # replacing the broader query when a source has no exact-title result.
+    # Keep a provider-specific search for each large catalog. A broad video
+    # index alone does not reliably return Odysee, Bilibili, or YouTube Shorts.
     if len(_media_search_tokens(query)) > 1:
         try:
             candidates.extend(
@@ -2313,23 +2502,24 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         except Exception as exc:
             logger.info("Exact-phrase video search unavailable: %s", exc.__class__.__name__)
 
-    # Odysee and Bilibili need dedicated text searches because general video
-    # indexes often omit their canonical watch URLs.
-    try:
-        candidates.extend(
-            DDGS().text(f"site:odysee.com {query}", max_results=min(6, max_results)) or []
-        )
-    except Exception as exc:
-        logger.info("Odysee video/audio discovery unavailable: %s", exc.__class__.__name__)
+    provider_queries = (
+        ("YouTube", f"site:youtube.com {query}", min(8, max_results)),
+        ("Odysee", f"site:odysee.com {query}", min(8, max_results)),
+        ("Bilibili", f"site:bilibili.com/video {query}", min(8, max_results)),
+        ("Vimeo", f"site:vimeo.com {query}", min(4, max_results)),
+        ("Dailymotion", f"site:dailymotion.com/video {query}", min(4, max_results)),
+    )
+    for platform, search_query, limit in provider_queries:
+        try:
+            candidates.extend(DDGS().text(search_query, max_results=limit) or [])
+        except Exception as exc:
+            logger.info(
+                "%s video discovery unavailable: %s",
+                platform,
+                exc.__class__.__name__,
+            )
 
-    candidates.extend(_peertube_search_candidates(query, min(8, max_results)))
-
-    try:
-        candidates.extend(
-            DDGS().text(f"site:bilibili.com/video {query}", max_results=min(6, max_results)) or []
-        )
-    except Exception as exc:
-        logger.info("Bilibili video discovery unavailable: %s", exc.__class__.__name__)
+    candidates.extend(_peertube_search_candidates(query, min(12, max_results * 2)))
 
     grouped = {}
     seen = set()
@@ -2338,15 +2528,19 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
             continue
 
         resolved = None
-        # Prefer a canonical watch-page URL; validate it before rendering any player.
-        for page_url in (
-            item.get("href"), item.get("url"), item.get("content"),
-            item.get("embedUrl"), item.get("iframe_src"),
+        source_url = ""
+        # Result fields vary between DDGS, SepiaSearch, and federated instances.
+        for key in (
+            "href", "url", "watch_url", "watchUrl", "content_url", "contentUrl",
+            "embedUrl", "embed_url", "iframe_src", "iframeSrc",
+            "player_url", "playerUrl",
         ):
-            if not page_url:
+            page_url = item.get(key)
+            if not isinstance(page_url, str) or not page_url.strip():
                 continue
             resolved = _safe_video_embed(page_url)
             if resolved:
+                source_url = page_url.strip()
                 break
         if not resolved:
             continue
@@ -2359,13 +2553,10 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         raw_title = item.get("title") or item.get("name") or ""
         description = (
             item.get("description") or item.get("snippet")
-            or item.get("text") or ""
+            or item.get("text") or item.get("content") or ""
         )
-        if not description:
-            content = item.get("content")
-            if isinstance(content, str) and not content.startswith(("http://", "https://")):
-                description = content
-
+        if isinstance(description, dict):
+            description = description.get("text") or description.get("description") or ""
         title_source = raw_title or description
         title = _media_markdown_label(
             title_source,
@@ -2375,13 +2566,21 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         if relevance <= 0:
             continue
 
+        source_page = _media_source_page_url(platform, source_url, embed_url)
+        poster = _media_candidate_poster(item, platform, embed_url)
+        metadata = ""
+        if poster:
+            metadata += " || poster=" + poster
+        if source_page:
+            metadata += " || source=" + source_page
+
         seen.add(dedupe_key)
         grouped.setdefault(platform, []).append(
-            (relevance, source_index, title, embed_url)
+            (relevance, source_index, title, embed_url, metadata)
         )
 
-    # Rank each provider's results first, then interleave providers starting with
-    # the provider whose best result most closely matches the user's query.
+    # Rank within each platform, then fairly interleave by the best match
+    # available on each provider instead of allowing one index to dominate.
     platform_order = ["YouTube", "Odysee", "PeerTube", "Bilibili", "Vimeo", "Dailymotion"]
     platform_rank = {name: index for index, name in enumerate(platform_order)}
     for platform_results in grouped.values():
@@ -2401,14 +2600,18 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
             items = grouped.get(platform) or []
             if not items:
                 continue
-            _score, _source_index, title, embed_url = items.pop(0)
-            entries.append(f"![{media_kind}: {platform} | {title}]({embed_url})")
+            _score, _source_index, title, embed_url, metadata = items.pop(0)
+            entries.append(
+                f"![{media_kind}: {platform} | {title}{metadata}]({embed_url})"
+            )
             added = True
             if len(entries) >= max_results:
                 break
         if not added:
             break
     return "\n\n".join(entries)
+
+
 
 
 def tool_video_search(query: str, max_results: int = 12) -> str:
