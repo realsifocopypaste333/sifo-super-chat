@@ -1861,6 +1861,8 @@ def _chat_web_tool_sources(tool_name, result, requested_url=""):
     """Extract exact web URLs from SIFO search/read tool results for a final bibliography."""
     raw = str(result or "").strip()
     records = []
+    if raw.startswith(("Pencarian web dilewati:", "Web search skipped:")):
+        return records
     if tool_name == "cari_di_internet":
         records = _parse_direct_web_search_results(raw)
         for item in records:
