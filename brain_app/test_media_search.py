@@ -184,10 +184,13 @@ class MediaSearchArchiveTests(SimpleTestCase):
             self.assertIn("![Ayumi concert](/api/media-search/", result)
             self.assertIn("[Unduh semua foto · 2 foto (7Z)](/api/media-search/", result)
             asset_id = result.split("/api/media-search/", 1)[1].split("/", 1)[0]
-            self.assertTrue(services.resolve_media_search_archive(asset_id).is_file())
-            first_image = services.resolve_media_search_image(asset_id, "photo-01.jpg")
-            self.assertEqual(first_image[0].read_bytes(), jpeg + b"1")
-            self.assertEqual(first_image[1], "image/jpeg")
+            with patch.object(services, "MEDIA_SEARCH_ROOT", archive_root):
+                resolved_archive = services.resolve_media_search_archive(asset_id)
+                self.assertIsNotNone(resolved_archive)
+                self.assertTrue(resolved_archive.is_file())
+                first_image = services.resolve_media_search_image(asset_id, "photo-01.jpg")
+                self.assertEqual(first_image[0].read_bytes(), jpeg + b"1")
+                self.assertEqual(first_image[1], "image/jpeg")
             self.assertEqual(run_7z.call_count, 2)
             self.assertEqual(run_7z.call_args_list[0].args[0][1:4], ["a", "-t7z", "-mx=1"])
 
@@ -219,7 +222,9 @@ class MediaSearchArchiveTests(SimpleTestCase):
 
             asset_id = result.split("/api/media-search/", 1)[1].split("/", 1)[0]
             self.assertIn("[Unduh semua foto · 1 foto (ZIP)]", result)
-            archive = services.resolve_media_search_archive(asset_id)
+            with patch.object(services, "MEDIA_SEARCH_ROOT", root):
+                archive = services.resolve_media_search_archive(asset_id)
+            self.assertIsNotNone(archive)
             self.assertEqual(archive.suffix, ".zip")
             with zipfile.ZipFile(archive) as bundle:
                 self.assertIsNone(bundle.testzip())
