@@ -206,6 +206,15 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body .sifo-image-gallery .article-image{display:block;width:100%;height:100%;max-width:none!important;max-height:none!important;margin:0!important;object-fit:cover;object-position:center;transition:transform .25s ease}
 #page-chat .article-body .sifo-image-gallery .sifo-media-card:hover .article-image{transform:scale(1.035)}
 #page-chat .article-body .sifo-video-gallery .sifo-media-card{aspect-ratio:16/9}
+#page-chat .article-body .sifo-media-play-trigger{position:relative;isolation:isolate;overflow:hidden;min-height:200px;background:linear-gradient(135deg,var(--surface-2),var(--surface-3))}
+#page-chat .article-body .sifo-media-play-trigger:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#07101a22 0%,#07101acc 100%)}
+#page-chat .article-body .sifo-media-poster{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:center;opacity:.88}
+#page-chat .article-body .sifo-media-play-icon,#page-chat .article-body .sifo-media-play-label,#page-chat .article-body .sifo-media-play-title,#page-chat .article-body .sifo-media-platform{position:relative;z-index:1}
+#page-chat .article-body .sifo-media-platform{color:#fff9;font-size:.72em;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#page-chat .article-body .sifo-media-source-link{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.78em;text-decoration:none}
+#page-chat .article-body .sifo-media-source-link:hover{border-color:var(--accent);color:var(--accent)}
+#page-chat .article-body .sifo-inline-media-player{min-height:200px}
+#page-chat .article-body .sifo-video-embed,#page-chat .article-body .sifo-audio-embed{min-height:200px}
 #page-chat .article-body .sifo-media-play-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:100%;height:100%;min-height:180px;padding:20px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,var(--surface-2),var(--surface-3));color:var(--text);text-align:center;cursor:pointer;transition:transform .18s ease,border-color .18s ease,filter .18s ease}
 #page-chat .article-body .sifo-media-play-trigger:hover{transform:translateY(-2px);border-color:var(--accent);filter:brightness(1.06)}
 #page-chat .article-body .sifo-media-play-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
@@ -1729,20 +1738,49 @@ function safeVideoEmbedUrl(raw){
  try{
   const u=new URL(h),host=(u.hostname||'').toLowerCase(),path=u.pathname||'';
   if(u.protocol!=='https:'||u.username||u.password)return null;
-  if(host==='www.youtube-nocookie.com'&&/^\/embed\/[A-Za-z0-9_-]{6,20}$/.test(path))return h;
-  if(host==='player.bilibili.com'&&path==='/player.html'){
-   const bvid=u.searchParams.get('bvid')||'',aid=u.searchParams.get('aid')||'';
-   if(/^BV[0-9A-Za-z]{10}$/i.test(bvid)||/^\d{1,14}$/.test(aid))return h;
+  const youtubeHosts=new Set(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','gaming.youtube.com','tv.youtube.com','youtu.be','www.youtu.be','youtube-nocookie.com','www.youtube-nocookie.com']);
+  if(youtubeHosts.has(host)){
+   let id='';
+   if(host==='youtu.be'||host==='www.youtu.be')id=path.replace(/^\/|\/$/g,'').split('/')[0]||'';
+   else if(path==='/watch')id=u.searchParams.get('v')||'';
+   else{const m=path.match(/^\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{6,20})(?:\/|$)/);id=m?m[1]:''}
+   if(/^[A-Za-z0-9_-]{6,20}$/.test(id))return 'https://www.youtube-nocookie.com/embed/'+id;
   }
-  if(host==='player.vimeo.com'&&/^\/video\/\d{6,12}$/.test(path))return h;
-  if(host==='www.dailymotion.com'&&/^\/embed\/video\/[A-Za-z0-9]+$/.test(path))return h;
-  if((host==='odysee.com'||host==='www.odysee.com')
-    &&/^\/\$\/embed\/[A-Za-z0-9_:@.-]{1,180}\/[A-Za-z0-9_:@.-]{1,180}(?:\/[A-Za-z0-9_:@.-]{1,180})?$/.test(path))return h;
+  if(host==='b23.tv'){
+   const m=path.match(/^\/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:\/|$)/i);
+   if(m)return /^bv/i.test(m[1])
+    ?'https://player.bilibili.com/player.html?bvid='+encodeURIComponent(m[1])
+    :'https://player.bilibili.com/player.html?aid='+m[1].slice(2);
+  }
+  if(host==='bilibili.com'||host.endsWith('.bilibili.com')){
+   if(host==='player.bilibili.com'&&path==='/player.html'){
+    const bvid=u.searchParams.get('bvid')||'',aid=u.searchParams.get('aid')||'',episodeId=u.searchParams.get('episodeId')||'';
+    if(/^BV[0-9A-Za-z]{10}$/i.test(bvid)||/^\d{1,14}$/.test(aid)||/^\d{1,14}$/.test(episodeId))return h;
+   }
+   const m=path.match(/^\/video\/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:\/|$)/i);
+   if(m)return /^bv/i.test(m[1])
+    ?'https://player.bilibili.com/player.html?bvid='+encodeURIComponent(m[1])
+    :'https://player.bilibili.com/player.html?aid='+m[1].slice(2);
+   const ep=path.match(/^\/bangumi\/play\/ep([0-9]+)(?:\/|$)/i);
+   if(ep)return 'https://player.bilibili.com/player.html?episodeId='+ep[1];
+  }
+  if(host==='odysee.com'||host==='www.odysee.com'){
+   const parts=path.split('/').filter(Boolean),segments=parts.length>=4&&parts[0]==='$'&&parts[1]==='embed'?parts.slice(2):parts;
+   if((segments.length===2||segments.length===3)&&segments.every(part=>/^[A-Za-z0-9_:@.-]{1,180}$/.test(part)))return 'https://odysee.com/$/embed/'+segments.join('/');
+  }
   const peerTubeId='(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z0-9_-]{22})';
-  if(/^\/videos\/embed\//.test(path)&&new RegExp('^/videos/embed/'+peerTubeId+'/?$','i').test(path))return h;
+  if(new RegExp('^/(?:videos/(?:watch|embed)/|w/)'+peerTubeId+'/?$','i').test(path))return h;
+  if(host==='player.vimeo.com'&&/^\/video\/\d{6,12}$/.test(path))return h;
+  if((host==='vimeo.com'||host==='www.vimeo.com')&&/^\/\d{6,12}(?:\/|$)/.test(path))return 'https://player.vimeo.com/video/'+path.split('/').filter(Boolean)[0];
+  if(host==='www.dailymotion.com'&&/^\/embed\/video\/[A-Za-z0-9]+$/.test(path))return h;
+  if(host==='dailymotion.com'||host==='dai.ly'){
+   const m=path.match(/^\/(?:video\/)?([A-Za-z0-9]+)(?:_|\/|$)/);
+   if(m)return 'https://www.dailymotion.com/embed/video/'+m[1];
+  }
  }catch(_){}
  return null;
 }
+
 function appendInlineMarkdown(parent,source){
  const tick=String.fromCharCode(96),pat=new RegExp("!\\[[^\\]]*\\]\\([^)]+\\)|\\[[^\\]]+\\]\\([^)]+\\)|https?:\\/\\/[^\\s<]+|"+tick+"[^"+tick+"]+"+tick+"|\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|\\*[^*\\n]+\\*|_[^_\\n]+_","g");
  const value=String(source??'');let last=0,m;
@@ -1752,15 +1790,28 @@ function appendInlineMarkdown(parent,source){
   if(mediaLabel){
    const h=safeVideoEmbedUrl(image[2]);
    if(h){
+    const meta=String(mediaLabel[1]||'').split(' || '),providerTitle=meta.shift()||'';
+    const titleParts=providerTitle.split(' | '),platform=titleParts.shift()||'Media';
+    const mediaTitle=titleParts.join(' | ')||(audio?'Audio':'Video');
+    const posterField=meta.find(part=>part.startsWith('poster=')),sourceField=meta.find(part=>part.startsWith('source='));
     n=document.createElement('button');n.type='button';n.className='sifo-media-play-trigger';
     n.dataset.mediaKind=audio?'audio':'video';n.dataset.mediaUrl=h;
-    n.dataset.mediaTitle=mediaLabel[1]||(audio?'Audio':'Video');
+    n.dataset.mediaPlatform=platform;n.dataset.mediaTitle=mediaTitle;
+    const sourceUrl=sourceField?safeWebUrl(sourceField.slice(7)):null;
+    if(sourceUrl&&new URL(sourceUrl).protocol==='https:')n.dataset.mediaSource=sourceUrl;
     const english=uiLanguage()==='en';
-    n.setAttribute('aria-label',(audio?(english?'Play audio: ':'Putar audio: '):(english?'Play video: ':'Putar video: '))+n.dataset.mediaTitle);
+    n.setAttribute('aria-label',(audio?(english?'Play audio: ':'Putar audio: '):(english?'Play video: ':'Putar video: '))+mediaTitle);
+    const posterUrl=posterField?safeWebUrl(posterField.slice(7)):null;
+    if(posterUrl&&new URL(posterUrl).protocol==='https:'){
+     const poster=document.createElement('img');poster.className='sifo-media-poster';poster.src=posterUrl;
+     poster.alt='';poster.loading='lazy';poster.decoding='async';poster.setAttribute('aria-hidden','true');
+     poster.addEventListener('error',()=>{poster.remove()},{once:true});n.append(poster);
+    }
     const play=document.createElement('span');play.className='sifo-media-play-icon';play.setAttribute('aria-hidden','true');play.textContent='▶';
     const label=document.createElement('span');label.className='sifo-media-play-label';label.textContent=audio?(english?'Play audio':'Putar audio'):(english?'Play video':'Putar video');
-    const title=document.createElement('span');title.className='sifo-media-play-title';title.textContent=n.dataset.mediaTitle;
-    n.append(play,label,title);
+    const title=document.createElement('span');title.className='sifo-media-play-title';title.textContent=mediaTitle;
+    const platformLabel=document.createElement('span');platformLabel.className='sifo-media-platform';platformLabel.textContent=platform;
+    n.append(play,label,title,platformLabel);
    }
   }else{
    const h=safeWebUrl(image[2]);
@@ -1805,6 +1856,13 @@ function groupStandaloneMedia(container){
       card.append(download);
      }
     }catch(_error){}
+   }
+   if(runType!=='image'&&media.dataset.mediaSource){
+    const sourceLink=document.createElement('a');sourceLink.href=media.dataset.mediaSource;
+    sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';
+    sourceLink.className='sifo-media-source-link';
+    sourceLink.textContent=(uiLanguage()==='en'?'Open on ':'Buka di ')+(media.dataset.mediaPlatform||'platform');
+    card.append(sourceLink);
    }
    gallery.append(card);paragraph.remove();
   });
@@ -1868,6 +1926,13 @@ document.addEventListener('click',event=>{
  n.allowFullscreen=true;
  n.className=trigger.dataset.mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
  wrapper.append(closeButton,n);
+ const sourceUrl=trigger.dataset.mediaSource&&safeWebUrl(trigger.dataset.mediaSource);
+ if(sourceUrl&&new URL(sourceUrl).protocol==='https:'){
+  const sourceLink=document.createElement('a');sourceLink.href=sourceUrl;
+  sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';
+  sourceLink.className='sifo-media-source-link';sourceLink.textContent=uiLanguage()==='en'?'Open original on '+(trigger.dataset.mediaPlatform||'platform'):'Buka sumber asli di '+(trigger.dataset.mediaPlatform||'platform');
+  wrapper.append(sourceLink);
+ }
  trigger.replaceWith(wrapper);
 });
 
