@@ -1893,7 +1893,7 @@ def _chat_web_tool_sources(tool_name, result, requested_url=""):
     return records
 
 
-def _run_direct_web_lookup(query, response_language, progress_callback=None):
+def _run_direct_web_lookup(query, response_language, progress_callback=None, source_owner_id=None):
     """Search in parallel, open relevant pages in parallel, and display full extracted text."""
     language = _normalize_chat_response_language(response_language)
     subject = _direct_web_lookup_subject(query)
@@ -2003,6 +2003,10 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
                 "title": fetched_title,
                 "url": fetched_url,
                 "full_text": str(page.get("formatted_text") or page["text"]).strip(),
+                "text": str(page.get("text") or ""),
+                "html_bytes": bytes(page.get("html_bytes") or b""),
+                "content_type": str(page.get("content_type") or ""),
+                "encoding": str(page.get("encoding") or "utf-8"),
                 "downloaded": True,
                 "fetch_error": "",
             }
@@ -2019,92 +2023,42 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
             sources = [source for source in executor.map(read_source, sources) if source is not None]
 
     full_pages = sum(1 for source in sources if source.get("downloaded"))
+    archive_bytes = None
+    archive_error = ""
+    preview_count = 0
+    try:
+        if sources:
+            archive_bytes = _create_biography_7z_archive(sources)
+            preview_count = _register_web_research_sources(
+                archive_bytes, sources, source_owner_id
+            )
+    except Exception as exc:
+        archive_error = str(exc)
+        logger.warning("Direct web source archive failed: %s", exc.__class__.__name__)
     lines = [
         f"# {subject} — " + ("full web research" if language == "en" else "riset web lengkap"),
         "",
-        "## " + ("Research overview" if language == "en" else "Ikhtisar riset"),
+        "## " + ("Original source pages" if language == "en" else "Halaman sumber asli"),
         "",
         (
-            f"**Pages opened:** {full_pages} of {len(sources)} relevant sources."
-            if language == "en"
-            else f"**Halaman berhasil dibuka:** {full_pages} dari {len(sources)} sumber relevan."
-        ),
-        (
-            "The sections below preserve the readable structure of each retrieved page. "
-            "Search-only entries are identified separately."
-            if language == "en"
-            else "Bagian berikut mempertahankan struktur isi halaman yang berhasil dibaca. "
-            "Sumber yang hanya menyediakan cuplikan diberi penanda tersendiri."
+            f"**Original HTML panels ready:** {preview_count} of {full_pages} downloaded pages. "
+            "Each website is kept separate below."
+            if language == "en" else
+            f"**Panel HTML asli siap:** {preview_count} dari {full_pages} halaman yang diunduh. "
+            "Setiap situs dipisahkan di bawah."
         ),
         "",
     ]
-    for index, source in enumerate(sources, start=1):
-        # Keep the page body clean. Canonical source links and retrieval metadata
-        # are collected once in the final bibliography below.
+    panel_lines = _render_original_web_source_panels(
+        subject, sources, language, archive_error=archive_error
+    ).splitlines()
+    lines.extend(panel_lines[4:])
+    if not sources and failures:
         lines.extend([
-            f"### {index}. {source['title']}",
+            ("Search diagnostics: " if language == "en" else "Diagnostik pencarian: ")
+            + " | ".join(failures[:4]),
             "",
         ])
-        if source.get("downloaded"):
-            lines.extend([
-                "#### " + ("Retrieved page content" if language == "en" else "Isi halaman sumber"),
-                "",
-                source["full_text"],
-                "",
-            ])
-        else:
-            lines.extend([
-                (
-                    f"*Page could not be opened: {source.get('fetch_error') or 'unknown error'}*"
-                    if language == "en"
-                    else f"*Halaman tidak dapat dibuka: {source.get('fetch_error') or 'kesalahan tidak diketahui'}*"
-                ),
-                "",
-                source.get("snippet") or (
-                    "No page text or search snippet was returned."
-                    if language == "en"
-                    else "Tidak ada isi halaman atau cuplikan pencarian."
-                ),
-                "",
-            ])
-
-    if not sources:
-        lines.extend([
-            (
-                "No relevant source links were returned by the search providers. The question is not sent "
-                "to the chat model as a substitute for missing evidence."
-                if language == "en" else
-                "Penyedia pencarian tidak mengembalikan tautan sumber yang relevan. Pertanyaan tidak "
-                "dialihkan ke model chat sebagai pengganti bukti yang tidak tersedia."
-            ),
-            "",
-        ])
-        if failures:
-            lines.append(
-                ("Search diagnostics: " if language == "en" else "Diagnostik pencarian: ")
-                + " | ".join(failures[:4])
-            )
-    else:
-        # One consolidated source list at the very end; never repeat a source
-        # URL after every claim or between paragraphs of the retrieved pages.
-        lines.extend([
-            "## " + ("References" if language == "en" else "Sumber"),
-            "",
-        ])
-        for index, source in enumerate(sources, start=1):
-            safe_url = source["url"].replace("(", "%28").replace(")", "%29")
-            title = re.sub(r"[\[\]\r\n]", " ", str(source.get("title") or source["url"])).strip()
-            hostname = urlparse(source["url"]).hostname or source["url"]
-            status = (
-                "full page retrieved" if source.get("downloaded") else "search excerpt only"
-            ) if language == "en" else (
-                "halaman penuh berhasil dibaca" if source.get("downloaded") else "hanya cuplikan pencarian"
-            )
-            detail = f" — {hostname}; {status}"
-            if source.get("published"):
-                date_label = "search-provider date" if language == "en" else "tanggal dari penyedia pencarian"
-                detail += f"; {date_label}: {source['published']}"
-            lines.append(f"{index}. [{title}]({safe_url}){detail}.")
 
     if progress_callback:
         try:
@@ -2121,7 +2075,7 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
 
     return {
         "jawaban": "\n".join(lines).strip(),
-        "otak": "SIFO Direct Web Research · parallel full-page display",
+        "otak": "SIFO Direct Web Research · original HTML source panels",
         "jejak": [
             (
                 f"Empat pencarian berjalan paralel; {len(sources)} sumber relevan dibuka dan {full_pages} isi halaman ditampilkan lengkap."
@@ -2129,23 +2083,31 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
                 else f"Four searches ran in parallel; {len(sources)} relevant sources were opened and {full_pages} full page texts displayed."
             ),
             (
-                "Tidak ada pemanggilan model AI untuk mengganti isi halaman dengan ringkasan."
+                "Konten HTML asli disimpan dalam arsip 7z sementara dan ditampilkan per situs melalui panel terisolasi."
                 if language == "id"
-                else "No AI model call was made to replace the page contents with a summary."
+                else "Original HTML is stored in a temporary 7z archive and displayed website by website in isolated panels."
             ),
         ],
         "skills_used": [],
         "belajar": {
             "ok": False,
             "alasan": (
-                "Teks halaman sumber ditampilkan langsung; tidak ada sintesis AI tambahan."
+                "Salinan HTML asli disiapkan melalui arsip sementara; halaman yang gagal diunduh tetap ditandai."
                 if language == "id" else
-                "Source page text is displayed directly; no additional AI synthesis was performed."
+                "Original HTML copies are served from a temporary archive; pages that could not be fetched remain clearly labeled."
             ),
         },
         "gpu": None,
         "research_sources": len(sources),
         "research_full_pages": full_pages,
+        "research_archive": {
+            "archive_format": "7z" if archive_bytes else "",
+            "source_count": len(sources),
+            "downloaded_count": full_pages,
+            "preview_count": preview_count,
+            "temporary": True,
+            "archive_error": archive_error,
+        },
         "source_display_only": True,
         "source_verification_unavailable": not bool(sources),
         "compression": {},
@@ -3166,6 +3128,9 @@ def _research_public_biography(query, max_pages=40):
             "downloaded": bool(item.get("downloaded")),
             "text_characters": len(str(item.get("text") or "")),
             "html_bytes": len(item.get("html_bytes") or b""),
+            "content_type": str(item.get("content_type") or ""),
+            "encoding": str(item.get("encoding") or "utf-8"),
+            "archive_member": str(item.get("archive_member") or ""),
         }
         for item in source_records
     ]
