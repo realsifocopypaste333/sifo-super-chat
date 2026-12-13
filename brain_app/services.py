@@ -25,6 +25,7 @@ import zipfile
 import logging
 import secrets
 import uuid
+import unicodedata
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -1744,6 +1745,54 @@ def _media_markdown_label(value, fallback):
     return (label or fallback)[:180]
 
 
+_MEDIA_SEARCH_STOP_WORDS = frozenset({
+    "a", "an", "the", "and", "or", "of", "for", "to", "from", "with",
+    "in", "on", "at", "by", "di", "ke", "dari", "dan", "yang",
+})
+
+
+def _media_search_tokens(value):
+    """Normalize accents and punctuation so relevance matching is language-tolerant."""
+    normalized = unicodedata.normalize(
+        "NFKD", unicodedata.normalize("NFKC", str(value or "")).casefold()
+    )
+    normalized = "".join(
+        character for character in normalized
+        if not unicodedata.combining(character)
+    )
+    return [
+        token for token in re.findall(r"[^\\W_]+", normalized, flags=re.UNICODE)
+        if token not in _MEDIA_SEARCH_STOP_WORDS
+    ]
+
+
+def _media_relevance_score(query, title, description=""):
+    """Score a candidate by query coverage, strongly favoring matching titles."""
+    query_tokens = _media_search_tokens(query)
+    if not query_tokens:
+        return 0.0
+
+    query_terms = set(query_tokens)
+    title_tokens = set(_media_search_tokens(title))
+    description_tokens = set(_media_search_tokens(description))
+    title_hits = query_terms.intersection(title_tokens)
+    description_hits = query_terms.intersection(description_tokens)
+    if not title_hits and not description_hits:
+        return 0.0
+
+    title_coverage = len(title_hits) / len(query_terms)
+    description_coverage = len(description_hits) / len(query_terms)
+    score = (title_coverage * 10.0) + (description_coverage * 3.0)
+
+    normalized_query = " ".join(query_tokens)
+    normalized_title = " ".join(_media_search_tokens(title))
+    if normalized_query and normalized_query in normalized_title:
+        score += 8.0
+    if len(query_terms) > 1 and query_terms.issubset(title_tokens):
+        score += 5.0
+    return round(score, 3)
+
+
 
 
 MEDIA_SEARCH_ROOT = Path(settings.BASE_DIR) / "media_search"
@@ -2241,7 +2290,7 @@ def _peertube_search_candidates(query: str, max_results: int):
 
 
 def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -> str:
-    """Search video-capable platforms and return safe inline player Markdown."""
+    """Search supported platforms, rank by relevance, and return safe inline player Markdown."""
     try:
         query = _media_query(query)
         max_results = max(1, min(int(max_results), 24))
@@ -2250,9 +2299,19 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
 
     candidates = []
     try:
-        candidates.extend(DDGS().videos(query, max_results=max(1, max_results)) or [])
+        candidates.extend(DDGS().videos(query, max_results=min(24, max_results * 2)) or [])
     except Exception as exc:
         logger.info("Video search index unavailable: %s", exc.__class__.__name__)
+
+    # Exact-phrase retrieval improves artist, creator, and title matching without
+    # replacing the broader query when a source has no exact-title result.
+    if len(_media_search_tokens(query)) > 1:
+        try:
+            candidates.extend(
+                DDGS().videos(f'"{query}"', max_results=min(8, max_results)) or []
+            )
+        except Exception as exc:
+            logger.info("Exact-phrase video search unavailable: %s", exc.__class__.__name__)
 
     # Odysee and Bilibili need dedicated text searches because general video
     # indexes often omit their canonical watch URLs.
@@ -2274,12 +2333,12 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
 
     grouped = {}
     seen = set()
-    for item in candidates:
+    for source_index, item in enumerate(candidates):
         if not isinstance(item, dict):
             continue
+
         resolved = None
-        # Prefer the canonical watch-page URL so PeerTube embeds always stay
-        # on the same validated instance origin. Try embed URLs only as fallback.
+        # Prefer a canonical watch-page URL; validate it before rendering any player.
         for page_url in (
             item.get("href"), item.get("url"), item.get("content"),
             item.get("embedUrl"), item.get("iframe_src"),
@@ -2291,27 +2350,58 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
                 break
         if not resolved:
             continue
+
         platform, embed_url = resolved
-        if embed_url in seen:
+        dedupe_key = embed_url.casefold()
+        if dedupe_key in seen:
             continue
-        seen.add(embed_url)
+
+        raw_title = item.get("title") or item.get("name") or ""
+        description = (
+            item.get("description") or item.get("snippet")
+            or item.get("text") or ""
+        )
+        if not description:
+            content = item.get("content")
+            if isinstance(content, str) and not content.startswith(("http://", "https://")):
+                description = content
+
+        title_source = raw_title or description
         title = _media_markdown_label(
-            item.get("title") or item.get("name") or item.get("description"),
+            title_source,
             "Audio" if media_kind == "audio" else "Video",
         )
-        grouped.setdefault(platform, []).append((title, embed_url))
+        relevance = _media_relevance_score(query, title_source, description)
+        if relevance <= 0:
+            continue
 
-    # Interleave providers so results from a large YouTube index do not hide
-    # Odysee, PeerTube, or Bilibili when they have matching public results.
+        seen.add(dedupe_key)
+        grouped.setdefault(platform, []).append(
+            (relevance, source_index, title, embed_url)
+        )
+
+    # Rank each provider's results first, then interleave providers starting with
+    # the provider whose best result most closely matches the user's query.
     platform_order = ["YouTube", "Odysee", "PeerTube", "Bilibili", "Vimeo", "Dailymotion"]
+    platform_rank = {name: index for index, name in enumerate(platform_order)}
+    for platform_results in grouped.values():
+        platform_results.sort(key=lambda result: (-result[0], result[1]))
+
+    active_platforms = sorted(
+        grouped,
+        key=lambda platform: (
+            -grouped[platform][0][0],
+            platform_rank.get(platform, len(platform_rank)),
+        ),
+    )
     entries = []
     while len(entries) < max_results:
         added = False
-        for platform in platform_order:
+        for platform in active_platforms:
             items = grouped.get(platform) or []
             if not items:
                 continue
-            title, embed_url = items.pop(0)
+            _score, _source_index, title, embed_url = items.pop(0)
             entries.append(f"![{media_kind}: {platform} | {title}]({embed_url})")
             added = True
             if len(entries) >= max_results:
