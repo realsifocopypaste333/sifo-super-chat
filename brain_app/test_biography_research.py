@@ -277,7 +277,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("![Source image](", result["jawaban"])
         self.assertIn("FULL-PAGE-BODY-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
         self.assertNotIn("Page description retained.", result["jawaban"])
-        self.assertIn("HANYA CUPLIKAN PENCARIAN", result["jawaban"])
+        self.assertIn("hanya cuplikan pencarian", result["jawaban"])
         self.assertIn("General search excerpt", result["jawaban"])
         answer = result["jawaban"]
         self.assertEqual(answer.count("## Sumber"), 1)
