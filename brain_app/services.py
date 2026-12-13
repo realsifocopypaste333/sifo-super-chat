@@ -3842,10 +3842,15 @@ def _append_all_biography_references(answer, sources, language):
             "",
             trailing_text,
         )
-        if (
+        trailing_citation = (
             not trailing_text.strip()
             or re.match(r"^\s*[.!?](?:\s|$)", trailing_text)
             or re.match(r"^\s*\n", trailing_text)
+        )
+        if trailing_citation and re.search(
+            r"(?:wikipedia|grokipedia|fandom|wikia|\bwiki\b|official source|reference|source)",
+            clean_label,
+            re.I,
         ):
             return ""
         return clean_label
