@@ -98,6 +98,12 @@ class MediaSearchTests(SimpleTestCase):
             }]
         }
         with patch.object(services, "DDGS", return_value=index), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
             services.requests, "get", return_value=peer_tube_response
         ) as peer_search, patch.object(
             services, "_media_host_is_public", return_value=True
@@ -159,6 +165,12 @@ class MediaSearchTests(SimpleTestCase):
         peer_tube_response = Mock()
         peer_tube_response.json.return_value = {"data": []}
         with patch.object(services, "DDGS", return_value=index), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
             services.requests, "get", return_value=peer_tube_response
         ):
             result = services.tool_audio_search("Ayumi Hamasaki", max_results=4)
@@ -371,7 +383,7 @@ class DirectMediaIntentTests(SimpleTestCase):
         request = services.detect_direct_media_search_request(
             "Find videos of Ayumi Hamasaki live on YouTube and Bilibili"
         )
-        self.assertEqual(request, {"kind": "video", "query": "Ayumi Hamasaki live YouTube Bilibili"})
+        self.assertEqual(request, {"kind": "video", "query": "Ayumi Hamasaki live"})
 
     def test_audio_requests_route_directly_without_ai(self):
         self.assertEqual(
