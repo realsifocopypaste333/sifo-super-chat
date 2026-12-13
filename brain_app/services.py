@@ -1608,19 +1608,41 @@ def tool_baca_url(url: str, include_raw: bool = False):
 
 
 def detect_direct_media_search_request(message):
-    """Deterministically route explicit photo/video lookup requests without an LLM call."""
+    """Deterministically route explicit photo/video lookup requests without an LLM call.
+
+    Normalize a small, explicit set of frequent Indonesian typing errors before
+    intent detection. Keep this deterministic and narrow so ordinary questions
+    and image-generation prompts are not captured by the direct-search route.
+    """
     text = re.sub(r"\s+", " ", str(message or "")).strip()
     if not text or len(text) > 20_000:
         return None
 
+    # Common misspellings observed in real chat requests (e.g.
+    # "arai gambara Ayumi Hamasaki"). Apply the same aliases in the browser
+    # detector so UI state and backend routing cannot disagree.
+    typo_aliases = {
+        "arai": "cari",
+        "carii": "cari",
+        "carri": "cari",
+        "gambara": "gambar",
+        "gambarr": "gambar",
+    }
+    text = re.sub(
+        r"\b(?:arai|carii|carri|gambara|gambarr)\b",
+        lambda match: typo_aliases[match.group(0).casefold()],
+        text,
+        flags=re.I,
+    )
+
     video_pattern = re.compile(r"\b(?:videos?|clips?|klip(?:-klip)?|rekaman video)\b", re.I)
     image_pattern = re.compile(
         r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
-        r"foto(?:-foto|nya)?|gambar(?:a|nya)?|potret)\b",
+        r"foto(?:-foto|nya)?|gambar(?:nya)?|potret)\b",
         re.I,
     )
     action_pattern = re.compile(
-        r"\b(?:cari(?:kan|in)?|ari|arai|temukan|tampilkan|tunjuk(?:kan)?|perlihatkan|lihat|ambil(?:kan)?|unduh(?:kan)?|download|"
+        r"\b(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|"
         r"find|search|show|display|look\s+for|get|collect|fetch)\b",
         re.I,
     )
@@ -1633,25 +1655,25 @@ def detect_direct_media_search_request(message):
 
     starts_with_media = bool(re.match(
         r"\s*(?:(?:all|some|the|beberapa|semua|kumpulan)\s+)?"
-        r"(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto|gambar(?:a|nya)?|potret|videos?|clips?)\b",
+        r"(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto|gambar|potret|videos?|clips?)\b",
         text,
         re.I,
     ))
     ends_with_media = bool(re.search(
         r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|"
-        r"gambar(?:a|nya)?|potret|videos?|clips?|klip(?:-klip)?)\s*[?.!,]*$",
+        r"gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?)\s*[?.!,]*$",
         text,
         re.I,
     ))
     direct_action = bool(re.match(
         r"\s*(?:(?:please|tolong|can you|could you)\s+)?"
-        r"(?:cari(?:kan|in)?|ari|arai|temukan|tampilkan|tunjuk(?:kan)?|perlihatkan|lihat|ambil(?:kan)?|unduh(?:kan)?|download|"
+        r"(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|"
         r"find|search|show|display|look\s+for|get|collect|fetch)\b",
         text,
         re.I,
     ))
     question_like = bool(re.match(
-        r"\s*(?:apa|apakah|siapa|mengapa|kenapa|bagaimana|kapan|jelaskan|ceritakan|how|why|what|where|when|who|explain|describe|tell me)\b",
+        r"\s*(?:how|why|what|where|when|who|explain|describe|tell me)\b",
         text,
         re.I,
     ))
@@ -1671,10 +1693,10 @@ def detect_direct_media_search_request(message):
         flags=re.I,
     )
     query = re.sub(
-        r"\b(?:please|tolong|carikan|cari(?:kan|in)?|ari|arai|temukan|tampilkan|tunjuk(?:kan)?|perlihatkan|ambil(?:kan)?|unduh(?:kan)?|download|perlihatkan|lihat|"
+        r"\b(?:please|tolong|carikan|cari|carii|carri|arai|temukan|tampilkan|perlihatkan|lihat|"
         r"find|search|show|display|look\s+for|get|collect|fetch|"
         r"photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
-        r"foto(?:-foto|nya)?|gambar(?:a|nya)?|potret|videos?|clips?|klip(?:-klip)?|"
+        r"foto(?:-foto|nya)?|gambar(?:nya)?|gambara|gambarr|potret|videos?|clips?|klip(?:-klip)?|"
         r"of|for|me|the|some|all|from|dari|semua|sumber|on|in|web|internet|"
         r"only|just|and|dan|saja|can|could|you)\b",
         " ",
