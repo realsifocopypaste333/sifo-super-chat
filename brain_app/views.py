@@ -362,12 +362,11 @@ def _authenticated_api_required(view):
 
 
 def _chat_owner_id(request):
-    """Resolve account ownership and recover legacy loopback-only chat sessions.
+    """Resolve the authenticated account or the legacy passwordless local owner.
 
-    The local workspace historically allowed anonymous loopback sessions (owner 0).
-    When a local user signs in, those unassigned sessions are attached to that user
-    only if no other non-zero account owner is present. Remote accounts never inherit
-    local sessions, and histories belonging to another account are never merged.
+    Owner 0 is the original local-workspace namespace. Keep those rows untouched:
+    local loopback requests can read that namespace alongside their own account,
+    while remote users are strictly limited to their authenticated owner ID.
     """
     user = getattr(request, "user", None)
     owner_id = None
@@ -383,27 +382,8 @@ def _chat_owner_id(request):
             raise PermissionError("ID pemilik riwayat chat tidak valid.") from exc
         if owner_id < 1:
             raise PermissionError("ID pemilik riwayat chat tidak valid.")
-
-        # Restore chats created by the passwordless local workspace before login.
-        # Do this only for loopback clients and only when no different account
-        # owns chat sessions in this database.
-        if _is_local_sifo_client(request):
-            db = get_db()
-            try:
-                other_owners = db.execute(
-                    "SELECT DISTINCT owner_id FROM chat_sessions "
-                    "WHERE owner_id<>0 AND owner_id<>?",
-                    (owner_id,),
-                ).fetchall()
-                if not other_owners:
-                    db.execute(
-                        "UPDATE chat_sessions SET owner_id=? WHERE owner_id=0",
-                        (owner_id,),
-                    )
-                    db.commit()
-            finally:
-                db.close()
         return owner_id
+
     if not _is_local_sifo_client(request):
         raise PermissionError("Login diperlukan untuk mengakses riwayat chat.")
 
@@ -411,23 +391,22 @@ def _chat_owner_id(request):
     try:
         legacy_owners = [
             int(row[0]) for row in db.execute(
-                "SELECT DISTINCT owner_id FROM chat_sessions WHERE owner_id<>0 ORDER BY owner_id"
+                "SELECT DISTINCT owner_id FROM chat_sessions "
+                "WHERE owner_id<>0 ORDER BY owner_id"
             ).fetchall()
         ]
-        if len(legacy_owners) == 1:
-            # Owner 0 is reserved exclusively for anonymous local sessions created
-            # by SIFO. Reassigning these records is safe only when one legacy
-            # account exists; conversations owned by actual users are untouched.
-            legacy_owner = legacy_owners[0]
-            db.execute(
-                "UPDATE chat_sessions SET owner_id=? WHERE owner_id=0",
-                (legacy_owner,),
-            )
-            db.commit()
-            return legacy_owner
-        return 0
+        # Preserve the original single-account fallback for passwordless local use.
+        # More than one account is ambiguous, so never select another account.
+        return legacy_owners[0] if len(legacy_owners) == 1 else 0
     finally:
         db.close()
+
+
+def _chat_owner_filter(request, column="owner_id"):
+    """Return an SQL owner predicate; owner 0 is visible only on loopback clients."""
+    if _is_local_sifo_client(request):
+        return f"{column} IN (?, 0)"
+    return f"{column}=?"
 
 
 def _staff_api_required(view):
@@ -460,16 +439,17 @@ def _provider_management_api_required(view):
 def api_chat_history(request):
     """Daftar percakapan untuk akun login atau pemilik sesi lokal loopback."""
     owner_id = _chat_owner_id(request)
+    owner_filter = _chat_owner_filter(request, "s.owner_id")
     db = get_db()
     try:
         rows = db.execute(
-            """SELECT s.id, s.title, s.created_at, s.updated_at,
-                      (SELECT content FROM chat_messages m
-                       WHERE m.conversation_id=s.id ORDER BY m.id DESC LIMIT 1) AS preview,
-                      (SELECT COUNT(*) FROM chat_messages m
-                       WHERE m.conversation_id=s.id) AS message_count
-               FROM chat_sessions s WHERE s.owner_id=? AND s.archived_at IS NULL
-               ORDER BY s.updated_at DESC, s.created_at DESC""",
+            f"""SELECT s.id, s.title, s.created_at, s.updated_at,
+                       (SELECT content FROM chat_messages m
+                        WHERE m.conversation_id=s.id ORDER BY m.id DESC LIMIT 1) AS preview,
+                       (SELECT COUNT(*) FROM chat_messages m
+                        WHERE m.conversation_id=s.id) AS message_count
+                FROM chat_sessions s WHERE {owner_filter} AND s.archived_at IS NULL
+                ORDER BY s.updated_at DESC, s.created_at DESC""",
             (owner_id,),
         ).fetchall()
     finally:
@@ -486,8 +466,10 @@ def api_chat_conversation_detail(request, conversation_id):
     owner_id = _chat_owner_id(request)
     db = get_db()
     try:
+        owner_filter = _chat_owner_filter(request)
         session = db.execute(
-            "SELECT id, title FROM chat_sessions WHERE id=? AND owner_id=? AND archived_at IS NULL",
+            f"SELECT id, title, owner_id FROM chat_sessions "
+            f"WHERE id=? AND {owner_filter} AND archived_at IS NULL",
             (conversation_id, owner_id),
         ).fetchone()
         if not session:
@@ -516,7 +498,7 @@ def api_chat_conversation_detail(request, conversation_id):
     last_is_failed = last_role == "assistant" and last_content in {
         CHAT_RETRY_EN, CHAT_RETRY_ID, CHAT_CANCELLED_EN, CHAT_CANCELLED_ID,
     }
-    request_is_active = _chat_upload_is_active(owner_id, conversation_id)
+    request_is_active = _chat_upload_is_active(int(session[2]), conversation_id)
     stored_generation_status = (
         compression_stats.get("sifo_generation_status")
         if isinstance(compression_stats, dict) else None
@@ -560,11 +542,12 @@ def api_chat_conversation_delete(request, conversation_id):
     owner_id = _chat_owner_id(request)
     db = get_db()
     try:
+        owner_filter = _chat_owner_filter(request)
         cur = db.execute(
-            """UPDATE chat_sessions
-               SET archived_at=COALESCE(archived_at,CURRENT_TIMESTAMP),
-                   updated_at=CURRENT_TIMESTAMP
-               WHERE id=? AND owner_id=?""",
+            f"""UPDATE chat_sessions
+                SET archived_at=COALESCE(archived_at,CURRENT_TIMESTAMP),
+                    updated_at=CURRENT_TIMESTAMP
+                WHERE id=? AND {owner_filter}""",
             (conversation_id, owner_id),
         )
         if cur.rowcount == 0:
@@ -586,17 +569,18 @@ def api_chat_conversation_delete(request, conversation_id):
 def api_chat_archived_history(request):
     """List archived chats; their transcript and local-memory index stay intact."""
     owner_id = _chat_owner_id(request)
+    owner_filter = _chat_owner_filter(request, "s.owner_id")
     db = get_db()
     try:
         rows = db.execute(
-            """SELECT s.id, s.title, s.created_at, s.updated_at,
-                      (SELECT content FROM chat_messages m
-                       WHERE m.conversation_id=s.id ORDER BY m.id DESC LIMIT 1) AS preview,
-                      (SELECT COUNT(*) FROM chat_messages m
-                       WHERE m.conversation_id=s.id) AS message_count
-               FROM chat_sessions s
-               WHERE s.owner_id=? AND s.archived_at IS NOT NULL
-               ORDER BY s.archived_at DESC, s.updated_at DESC""",
+            f"""SELECT s.id, s.title, s.created_at, s.updated_at,
+                       (SELECT content FROM chat_messages m
+                        WHERE m.conversation_id=s.id ORDER BY m.id DESC LIMIT 1) AS preview,
+                       (SELECT COUNT(*) FROM chat_messages m
+                        WHERE m.conversation_id=s.id) AS message_count
+                FROM chat_sessions s
+                WHERE {owner_filter} AND s.archived_at IS NOT NULL
+                ORDER BY s.archived_at DESC, s.updated_at DESC""",
             (owner_id,),
         ).fetchall()
     finally:
@@ -659,10 +643,11 @@ def api_chat_conversation_restore(request, conversation_id):
     owner_id = _chat_owner_id(request)
     db = get_db()
     try:
+        owner_filter = _chat_owner_filter(request)
         cur = db.execute(
-            """UPDATE chat_sessions
-               SET archived_at=NULL, updated_at=CURRENT_TIMESTAMP
-               WHERE id=? AND owner_id=? AND archived_at IS NOT NULL""",
+            f"""UPDATE chat_sessions
+                SET archived_at=NULL, updated_at=CURRENT_TIMESTAMP
+                WHERE id=? AND {owner_filter} AND archived_at IS NOT NULL""",
             (conversation_id, owner_id),
         )
         if cur.rowcount == 0:
@@ -1747,12 +1732,14 @@ def api_chat_progress(request):
         return _bad("ID permintaan chat tidak valid.")
     db = get_db()
     try:
+        owner_filter = _chat_owner_filter(request)
         owned = db.execute(
-            "SELECT 1 FROM chat_sessions WHERE id=? AND owner_id=?",
+            f"SELECT owner_id FROM chat_sessions WHERE id=? AND {owner_filter}",
             (conversation_id, owner_id),
         ).fetchone()
         if not owned:
             return _bad("Percakapan tidak ditemukan.", status=404)
+        session_owner_id = int(owned[0])
         row = db.execute(
             "SELECT last_stats_json FROM chat_context_state WHERE conversation_id=?",
             (conversation_id,),
@@ -1764,7 +1751,7 @@ def api_chat_progress(request):
         if not isinstance(stats, dict) or stats.get("sifo_request_id") != request_id:
             return JsonResponse({"active": False, "stage": "unknown", "detail": ""})
         progress = stats.get("sifo_progress") or {}
-        active = stats.get("sifo_generation_status") == "processing" and _chat_upload_is_active(owner_id, conversation_id)
+        active = stats.get("sifo_generation_status") == "processing" and _chat_upload_is_active(session_owner_id, conversation_id)
         return JsonResponse({
             "active": active,
             "stage": str(progress.get("stage") or ("processing" if active else "complete")),
@@ -1862,8 +1849,18 @@ def api_chat_upload(request):
             ).fetchone()
             create_session = session is None
             if session:
-                if int(session[0]) != int(owner_id) or session[1] is not None:
+                session_owner_id = int(session[0])
+                local_legacy_session = _is_local_sifo_client(request) and session_owner_id == 0
+                if (session_owner_id != int(owner_id) and not local_legacy_session) or session[1] is not None:
                     return _bad("Percakapan tidak ditemukan.", status=404)
+                if local_legacy_session and int(owner_id) != 0:
+                    # Claim only the selected local legacy conversation when the
+                    # local user continues it; never bulk-migrate owner-0 history.
+                    db.execute(
+                        "UPDATE chat_sessions SET owner_id=? WHERE id=? AND owner_id=0",
+                        (int(owner_id), conversation_id),
+                    )
+                    db.commit()
             else:
                 # A retry can reach SIFO even when the original POST never arrived.
                 # In that case this is a new persisted turn, not a retry of missing rows.
