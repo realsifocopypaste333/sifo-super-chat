@@ -2112,7 +2112,7 @@ function addMessage(text,role,fileName){
  actions.append(ttsActions,utilityActions);
  bubble.append(actions);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
  let progress=null;
- if(role==='ai'&&/SIFO is thinking|SIFO sedang berpikir/i.test(String(text??''))){
+ if(role==='ai'&&/SIFO is thinking|SIFO sedang berpikir|Searching and downloading media directly from the web|Sedang mencari dan mengunduh media langsung dari web/i.test(String(text??''))){
   progress=document.createElement('div');progress.className='ai-progress';progress.setAttribute('role','status');progress.setAttribute('aria-live','polite');
   const head=document.createElement('div');head.className='ai-progress-head';
   const dot=document.createElement('span');dot.className='ai-progress-dot';
