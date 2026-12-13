@@ -4264,7 +4264,7 @@ def _run_public_work_credit_research(
 def _run_explicit_biography_research(
     query, evidence, provider, model, response_language,
     previous_summary="", summary_through_message_id=0, progress_callback=None,
-    progress_language=None,
+    progress_language=None, source_owner_id=None,
 ):
     """Read all page text in batches, compose one article and persist it."""
     language = _normalize_chat_response_language(response_language)
@@ -4320,10 +4320,23 @@ def _run_explicit_biography_research(
             "_compression_state": compression_state,
         }
 
-    # Source-evidence requests are a retrieval/display workflow, not an AI
-    # synthesis task. Return the downloaded pages immediately; do not make
-    # sequential model calls, retries, dossier merges, or final-article calls.
-    answer = _biography_complete_source_fallback(evidence, query, language)
+    # Source-evidence requests display original page bytes, not AI-generated
+    # rewrites or Markdown reconstructed from the article DOM. The 7z archive
+    # is verified and then unpacked into a private, expiring preview cache.
+    preview_count = 0
+    try:
+        preview_count = _register_web_research_sources(
+            archive_bytes, sources, source_owner_id
+        )
+    except Exception as exc:
+        logger.warning(
+            "Original biography source preview could not be prepared: %s",
+            exc.__class__.__name__,
+        )
+        archive_error = archive_error or str(exc)
+    answer = _render_original_web_source_panels(
+        subject, sources, language, archive_error=archive_error
+    )
     storage = None
     if progress_callback:
         progress_callback(
@@ -4335,8 +4348,12 @@ def _run_explicit_biography_research(
     if isinstance(evidence, BiographyResearchEvidence):
         try:
             from . import git_orchestration
+            persisted_sources = [
+                {key: value for key, value in source.items() if key != "source_token"}
+                for source in sources
+            ]
             storage = git_orchestration.record_web_research(
-                title=subject, body=answer, archive_bytes=None, sources=sources
+                title=subject, body=answer, archive_bytes=None, sources=persisted_sources
             )
             answer = storage.get("article") or answer
         except Exception:
@@ -4376,7 +4393,13 @@ def _run_explicit_biography_research(
         "gpu": None,
         "research_sources": len(sources),
         "research_batches": len(batches),
-        "research_archive": archive_meta,
+        "research_archive": {
+            **(archive_meta or {}),
+            "archive_format": "7z" if archive_bytes else "",
+            "temporary": True,
+            "preview_count": preview_count,
+            "archive_error": archive_error,
+        },
         "compression": {},
         "_compression_state": compression_state,
         "source_display_only": True,
