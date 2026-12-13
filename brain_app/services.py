@@ -4291,7 +4291,8 @@ def _public_work_credit_source_fallback(sources, query, language):
 
 
 def _run_public_work_credit_research(
-    query, sources, response_language, progress_callback=None, progress_language=None
+    query, sources, response_language, progress_callback=None, progress_language=None,
+    source_owner_id=None,
 ):
     """Display retrieved work-credit evidence immediately; this lookup path performs no LLM call."""
     language = _normalize_chat_response_language(response_language)
@@ -4309,7 +4310,33 @@ def _run_public_work_credit_research(
             "_compression_state": compression_state,
         }
 
-    answer = _public_work_credit_source_fallback(sources, query, language)
+    summary = _public_work_credit_source_fallback(sources, query, language)
+    body = re.split(
+        r"(?im)^##\\s+(?:Sources checked|Sumber yang diperiksa)\\s*$",
+        summary,
+        maxsplit=1,
+    )[0].rstrip()
+    archive_bytes = None
+    archive_error = ""
+    preview_count = 0
+    try:
+        archive_bytes = _create_biography_7z_archive(sources)
+        preview_count = _register_web_research_sources(
+            archive_bytes, sources, source_owner_id
+        )
+    except Exception as exc:
+        archive_error = str(exc)
+        logger.warning("Work-credit original-page archive failed: %s", exc.__class__.__name__)
+    panel_lines = _render_original_web_source_panels(
+        _public_work_credit_title(query) or str(query or "Web sources"),
+        sources,
+        language,
+        archive_error=archive_error,
+    ).splitlines()[4:]
+    source_heading = (
+        "## Original source pages" if language == "en" else "## Halaman sumber asli"
+    )
+    answer = body + "\\n\\n---\\n\\n" + source_heading + "\\n\\n" + "\\n".join(panel_lines).strip()
     if progress_callback:
         try:
             progress_callback(
@@ -4339,6 +4366,14 @@ def _run_public_work_credit_research(
         },
         "gpu": None,
         "research_sources": len(sources),
+        "research_archive": {
+            "archive_format": "7z" if archive_bytes else "",
+            "source_count": len(sources),
+            "downloaded_count": sum(1 for source in sources if source.get("downloaded")),
+            "preview_count": preview_count,
+            "temporary": True,
+            "archive_error": archive_error,
+        },
         "source_display_only": True,
         "compression": {},
         "_compression_state": compression_state,
@@ -4904,6 +4939,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             response_language,
             progress_callback=progress_callback,
             progress_language=progress_language,
+            source_owner_id=chat_owner_id,
         )
 
     report(
