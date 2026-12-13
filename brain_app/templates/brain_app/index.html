@@ -886,6 +886,12 @@ body{position:relative}
   #page-chat .msg-row .bubble-actions{max-width:100%!important}
   #page-chat .msg-row .bubble-tts-actions::before{content:"♫"}
 }
+#page-chat .msg-row .bubble-tts-actions button.tts-selection-button{
+  width:auto!important;
+  min-width:32px!important;
+  padding:0 5px!important;
+  white-space:nowrap!important;
+}
 
 
 
@@ -2000,6 +2006,7 @@ function addMessage(text,role,fileName){
  if(role==='ai'){
   const playSelection=document.createElement('button');
   playSelection.type='button';
+  playSelection.className='tts-selection-button';
   playSelection.textContent=uiLanguage()==='en'?'Sel.':'Blok';
   playSelection.title=uiLanguage()==='en'?'Play only the text selected in this AI answer':'Putar hanya teks yang diblok pada jawaban AI ini';
   playSelection.setAttribute('aria-label',playSelection.title);
