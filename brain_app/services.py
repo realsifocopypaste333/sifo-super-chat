@@ -1605,6 +1605,158 @@ def tool_baca_url(url: str, include_raw: bool = False):
 
 
 
+def _media_query(value):
+    query = str(value or "").strip()
+    if not query or len(query) > 400 or any(ord(ch) < 32 and ch not in "\\t" for ch in query):
+        raise ValueError("Query media wajib diisi dan maksimal 400 karakter.")
+    return re.sub(r"\\s+", " ", query)
+
+
+def _safe_public_media_url(value):
+    """Accept public HTTPS media URLs only; never pass executable or credentialed URLs to chat."""
+    raw = str(value or "").strip()
+    if not raw or len(raw) > 4096:
+        return ""
+    try:
+        parsed = urlsplit(raw)
+        if (
+            parsed.scheme.casefold() != "https"
+            or not parsed.hostname
+            or parsed.username
+            or parsed.password
+            or any(ord(ch) < 32 for ch in raw)
+        ):
+            return ""
+        return raw
+    except (TypeError, ValueError):
+        return ""
+
+
+def _media_markdown_label(value, fallback):
+    label = re.sub(r"\\s+", " ", str(value or "").strip())
+    label = label.replace("[", "").replace("]", "").replace("(", "").replace(")", "")
+    label = label.replace("|", "—").strip()
+    return (label or fallback)[:180]
+
+
+def tool_image_search(query: str, max_results: int = 12) -> str:
+    """Return image-only Markdown from the image search index for media-first chat rendering."""
+    try:
+        query = _media_query(query)
+        max_results = max(1, min(int(max_results), 24))
+    except (TypeError, ValueError):
+        return ""
+    try:
+        results = DDGS().images(query, max_results=max_results)
+    except Exception as exc:
+        logger.info("Image search unavailable: %s", exc.__class__.__name__)
+        return ""
+    entries = []
+    seen = set()
+    for item in results or []:
+        if not isinstance(item, dict):
+            continue
+        image_url = _safe_public_media_url(item.get("image") or item.get("thumbnail"))
+        if not image_url or image_url in seen:
+            continue
+        seen.add(image_url)
+        label = _media_markdown_label(item.get("title") or item.get("source"), "Photo")
+        entries.append(f"![{label}]({image_url})")
+        if len(entries) >= max_results:
+            break
+    return "\\n\\n".join(entries)
+
+
+def _safe_video_embed(value):
+    """Convert known public video-page URLs into provider-specific, allowlisted embed URLs."""
+    raw = _safe_public_media_url(value)
+    if not raw:
+        return None
+    try:
+        parsed = urlsplit(raw)
+        host = (parsed.hostname or "").casefold().rstrip(".")
+        path = parsed.path or ""
+        query = parsed.query or ""
+
+        if host in {"youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be", "www.youtu.be", "youtube-nocookie.com", "www.youtube-nocookie.com"}:
+            video_id = ""
+            if host.endswith("youtu.be"):
+                video_id = path.strip("/").split("/")[0]
+            elif path == "/watch":
+                match = re.search(r"(?:^|&)v=([A-Za-z0-9_-]{6,20})(?:&|$)", query)
+                video_id = match.group(1) if match else ""
+            else:
+                match = re.match(r"^/(?:embed|shorts|live)/([A-Za-z0-9_-]{6,20})(?:/|$)", path)
+                video_id = match.group(1) if match else ""
+            if re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
+                return ("YouTube", f"https://www.youtube-nocookie.com/embed/{video_id}")
+
+        if host == "bilibili.com" or host.endswith(".bilibili.com"):
+            match = re.match(r"^/video/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:/|$)", path, re.IGNORECASE)
+            if match:
+                video_id = match.group(1)
+                if video_id.casefold().startswith("bv"):
+                    return ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + quote(video_id, safe=""))
+                return ("Bilibili", "https://player.bilibili.com/player.html?aid=" + video_id[2:])
+
+        if host in {"vimeo.com", "www.vimeo.com", "player.vimeo.com"}:
+            match = re.search(r"/(?:video/)?([0-9]{6,12})(?:/|$)", path)
+            if match:
+                return ("Vimeo", "https://player.vimeo.com/video/" + match.group(1))
+
+        if host in {"dailymotion.com", "www.dailymotion.com", "dai.ly"}:
+            match = re.match(r"^/(?:video/)?([A-Za-z0-9]+)(?:_|/|$)", path)
+            if match:
+                return ("Dailymotion", "https://www.dailymotion.com/embed/video/" + match.group(1))
+    except (TypeError, ValueError):
+        return None
+    return None
+
+
+def tool_video_search(query: str, max_results: int = 12) -> str:
+    """Return video-only Markdown using safe embeds from supported public video platforms."""
+    try:
+        query = _media_query(query)
+        max_results = max(1, min(int(max_results), 24))
+    except (TypeError, ValueError):
+        return ""
+
+    candidates = []
+    try:
+        candidates.extend(DDGS().videos(query, max_results=max_results) or [])
+    except Exception as exc:
+        logger.info("Video search index unavailable: %s", exc.__class__.__name__)
+
+    # DDGS video discovery does not reliably index Bilibili; query its public video pages
+    # separately and convert only recognised BV/av links to the official player embed.
+    if len(candidates) < max_results:
+        try:
+            candidates.extend(
+                DDGS().text(f"site:bilibili.com/video {query}", max_results=min(6, max_results)) or []
+            )
+        except Exception as exc:
+            logger.info("Bilibili video discovery unavailable: %s", exc.__class__.__name__)
+
+    entries = []
+    seen = set()
+    for item in candidates:
+        if not isinstance(item, dict):
+            continue
+        page_url = item.get("content") or item.get("url") or item.get("href")
+        resolved = _safe_video_embed(page_url)
+        if not resolved:
+            continue
+        platform, embed_url = resolved
+        if embed_url in seen:
+            continue
+        seen.add(embed_url)
+        title = _media_markdown_label(item.get("title") or item.get("description"), "Video")
+        entries.append(f"![video: {platform} | {title}]({embed_url})")
+        if len(entries) >= max_results:
+            break
+    return "\\n\\n".join(entries)
+
+
 TOOLS = [
     {
         "type": "function",
@@ -1630,12 +1782,30 @@ TOOLS = [
             "parameters": {"type": "object", "properties": {"url": {"type": "string"}}, "required": ["url"]},
         },
     },
+    {
+        "type": "function",
+        "function": {
+            "name": "cari_gambar",
+            "description": "Cari foto/gambar dari sumber web dan kembalikan HANYA Markdown gambar. Gunakan untuk permintaan foto, potret, atau gambar.",
+            "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+        },
+    },
+    {
+        "type": "function",
+        "function": {
+            "name": "cari_video",
+            "description": "Cari video publik dari YouTube, Bilibili, Vimeo, Dailymotion, dan indeks video web; kembalikan HANYA item video.",
+            "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
+        },
+    },
 ]
 
 TOOL_DISPATCH = {
     "cari_pengetahuan_lokal": tool_cari_lokal,
     "cari_di_internet": tool_web_search,
     "baca_halaman_web": tool_baca_url,
+    "cari_gambar": tool_image_search,
+    "cari_video": tool_video_search,
 }
 for _workspace_schema in workspace_native.TOOL_SCHEMAS:
     _workspace_tool_name = _workspace_schema["function"]["name"]
@@ -3616,7 +3786,7 @@ def _chat_system_prompt(response_language):
             "sources, documentation, journals, and reputable media. Distinguish facts, interpretation, and uncertainty; "
             "include dates for information that changes quickly. Explain conflicting sources when they disagree. "
             "Never claim to have searched when no search tool was used. Answer simple questions directly without "
-            "forcing a long article. Use precise, neutral, natural English throughout."
+            "forcing a long article. Use precise, neutral, natural English throughout. MEDIA-ONLY EXCEPTION: If the user requests only photos/images, skip local-memory and text-page tools, call cari_gambar, then return ONLY its Markdown image items with no title, caption, explanation, links, or other text. If the user requests only videos, call cari_video and return ONLY its video items (Markdown image syntax whose alt text starts with 'video:'); do not add prose or source lists. Never invent URLs or media results. Keep normal research responses unchanged unless media-only output is explicitly requested."
         )
 
     return (
@@ -3657,7 +3827,8 @@ def _chat_system_prompt(response_language):
         "dan hal yang belum pasti; sebutkan tanggal untuk informasi yang cepat berubah. Jika sumber saling "
         "bertentangan, jelaskan perbedaannya. Jangan menyebut telah melakukan pencarian jika alat tidak dipakai. "
         "Untuk pertanyaan sederhana, jawab langsung dan jangan memaksakan artikel panjang. "
-        "Gunakan bahasa Indonesia baku, netral, akurat, paragraf nyaman dibaca, serta hindari pengulangan dan emoji dekoratif."
+        "Gunakan bahasa Indonesia baku, netral, akurat, paragraf nyaman dibaca, serta hindari pengulangan dan emoji dekoratif. "
+        "PENGECUALIAN KHUSUS MEDIA: Jika pengguna meminta hanya foto/gambar, lewati memori lokal dan pencarian halaman teks, panggil cari_gambar, lalu keluarkan HANYA item Markdown gambar dari hasil alat tanpa judul, keterangan, penjelasan, tautan, atau teks lain. Jika pengguna meminta hanya video, panggil cari_video dan keluarkan HANYA item video (sintaks Markdown gambar dengan teks alt diawali 'video:'); jangan tambahkan prosa atau daftar sumber. Jangan pernah mengarang URL atau hasil media. Pertahankan format riset normal kecuali pengguna secara eksplisit meminta keluaran media saja."
     )
 
 
