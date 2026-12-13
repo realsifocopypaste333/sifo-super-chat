@@ -1278,7 +1278,15 @@ def _direct_web_lookup_subject(query):
         text,
         flags=re.I,
     )
-    return text.strip(" \t\r\n:;,.?!-")[:180] or str(query or "").strip()[:180]
+    text = re.sub(
+        r"^(?:wikipedia|wikia|fandom|wiki|internet|online|sumber|referensi|berita|news|"
+        r"situs\\s+resmi|laman\\s+resmi)\\s+(?:(?:about|for|tentang|mengenai|untuk)\\s+|[:,-]\\s*)?",
+        "",
+        text,
+        flags=re.I,
+    )
+    text = re.sub(r"^(?:about|regarding|tentang|mengenai|untuk)\\s+", "", text, flags=re.I)
+    return text.strip(" \\t\\r\\n:;,.?!-")[:180] or str(query or "").strip()[:180]
 
 
 def _parse_direct_web_search_results(search_text):
@@ -1353,7 +1361,7 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
                 continue
             seen_urls.add(key)
             sources.append(record)
-    sources = sources[:20]
+    sources = sources[:24]
 
     lines = [
         f"# {subject} — " + ("web research results" if language == "en" else "hasil pencarian web"),
