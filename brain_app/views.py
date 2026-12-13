@@ -2345,27 +2345,8 @@ def api_web_reader(request):
         if media_type not in {"text/html", "application/xhtml+xml", "text/plain"}:
             return _bad("Jenis konten sumber tidak dapat ditampilkan dalam pembaca web.", status=415)
 
-        # The archived bytes remain untouched. This preview-only base element
-        # resolves relative CSS/image links back to the original website.
-        if media_type in {"text/html", "application/xhtml+xml"} and b"\x00" not in raw_html[:1024]:
-            base_tag = (
-                '<base href="' + html.escape(str(source.get("url") or ""), quote=True) + '">'
-            ).encode("ascii", errors="xmlcharrefreplace")
-            head_match = re.search(rb"<head\b[^>]*>", raw_html, re.IGNORECASE)
-            if head_match:
-                raw_html = (
-                    raw_html[:head_match.end()] + base_tag + raw_html[head_match.end():]
-                )
-            else:
-                html_match = re.search(rb"<html\b[^>]*>", raw_html, re.IGNORECASE)
-                if html_match:
-                    raw_html = (
-                        raw_html[:html_match.end()] + b"<head>" + base_tag + b"</head>"
-                        + raw_html[html_match.end():]
-                    )
-                else:
-                    raw_html = b"<!doctype html><html><head>" + base_tag + b"</head><body>" + raw_html + b"</body></html>"
-
+        # Send the exact archived bytes. The inline chat renderer resolves relative
+        # assets against the source URL without modifying the saved HTML response.
         response = HttpResponse(raw_html, content_type=content_type)
         response["Content-Security-Policy"] = (
             "sandbox allow-same-origin; default-src 'none'; img-src https: http: data: blob:; "

@@ -34,7 +34,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("script-src 'none'", policy)
         self.assertNotIn("allow-scripts", policy)
         self.assertIn(b"FULL-ORIGINAL-SOURCE-CONTENT", response.content)
-        self.assertIn(b'<base href="https://example.org/source">', response.content)
+        self.assertEqual(response.content, source_html, "The archived HTML must be returned byte-for-byte unchanged.")
         self.assertIn(b"<main>FULL-ORIGINAL-SOURCE-CONTENT</main>", response.content)
         self.assertEqual(
             response.content.count(b"FULL-ORIGINAL-SOURCE-CONTENT"),
