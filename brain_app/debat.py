@@ -36,10 +36,15 @@ COLLABORATOR_BASE_TOOL_NAMES = {
 
 
 def _collaborator_tools(topic):
-    """Send only tools relevant to coding; web schemas are opt-in per task."""
+    """Expose only the shared tools relevant to this collaborator task."""
+    text = str(topic or "")
     allowed = set(COLLABORATOR_BASE_TOOL_NAMES)
-    if re.search(r"\b(web|internet|research|documentation|dokumen|terbaru|latest|versi)\b", str(topic), re.I):
+    if re.search(r"\b(web|internet|research|documentation|dokumen|terbaru|latest|versi)\b", text, re.I):
         allowed.update({"cari_di_internet", "baca_halaman_web"})
+    if re.search(r"\b(photo|photos|image|images|picture|pictures|foto|fotografi|gambar|wallpaper|portrait|potret)\b", text, re.I):
+        allowed.add("cari_gambar")
+    if re.search(r"\b(video|videos|clip|clips|youtube|bilibili|vimeo|dailymotion)\b", text, re.I):
+        allowed.add("cari_video")
     return [
         tool for tool in SHARED_AGENT_TOOLS
         if tool.get("function", {}).get("name") in allowed
