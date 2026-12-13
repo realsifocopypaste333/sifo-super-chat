@@ -2370,6 +2370,23 @@ def api_web_reader(request):
         for node in soup.find_all(["script", "iframe", "object", "embed", "form", "input", "button"]):
             node.decompose()
         for node in soup.find_all(True):
+            if node.name == "img":
+                # Promote common lazy-load attributes before resolving URLs.
+                # Many article sites keep a 1x1 placeholder in src and the
+                # actual image URL in data-src/data-original.
+                lazy_src = (
+                    node.get("data-src")
+                    or node.get("data-original")
+                    or node.get("data-lazy-src")
+                )
+                lazy_srcset = node.get("data-srcset")
+                if lazy_src:
+                    node["src"] = lazy_src
+                if lazy_srcset:
+                    node["srcset"] = lazy_srcset
+                for attr in ("data-src", "data-original", "data-lazy-src", "data-srcset"):
+                    node.attrs.pop(attr, None)
+
             for attr in list(node.attrs):
                 if attr.lower().startswith("on") or attr.lower() in {"srcdoc", "formaction"}:
                     del node.attrs[attr]
@@ -2383,9 +2400,10 @@ def api_web_reader(request):
                         del node.attrs[attr]
             if node.name == "img":
                 if not node.get("src"):
-                    lazy_src = node.get("data-src") or node.get("data-original")
-                    if lazy_src and urlsplit(urljoin(final_url, lazy_src)).scheme in {"http", "https"}:
-                        node["src"] = urljoin(final_url, lazy_src)
+                    srcset = str(node.get("srcset") or "").split(",", 1)[0].strip()
+                    fallback_src = srcset.split(" ", 1)[0] if srcset else ""
+                    if fallback_src and urlsplit(urljoin(final_url, fallback_src)).scheme in {"http", "https"}:
+                        node["src"] = urljoin(final_url, fallback_src)
                 node["loading"] = "lazy"
         title = document.title() or (soup.title.get_text(" ", strip=True) if soup.title else "Halaman web")
         import html as html_lib
