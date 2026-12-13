@@ -2237,6 +2237,29 @@ def _safe_video_embed(value):
                     "https://player.bilibili.com/player.html?aid=" + video_id[2:],
                 )
 
+        if host == "player.bilibili.com" and path == "/player.html":
+            bvid_match = re.search(r"(?:^|&)bvid=(BV[0-9A-Za-z]{10})(?:&|$)", query, re.IGNORECASE)
+            aid_match = re.search(r"(?:^|&)aid=([0-9]{1,14})(?:&|$)", query)
+            episode_match = re.search(r"(?:^|&)episodeId=([0-9]{1,14})(?:&|$)", query)
+            if bvid_match:
+                return (
+                    "Bilibili",
+                    "https://player.bilibili.com/player.html?bvid="
+                    + quote(bvid_match.group(1), safe=""),
+                )
+            if aid_match:
+                return (
+                    "Bilibili",
+                    "https://player.bilibili.com/player.html?aid="
+                    + aid_match.group(1),
+                )
+            if episode_match:
+                return (
+                    "Bilibili",
+                    "https://player.bilibili.com/player.html?episodeId="
+                    + episode_match.group(1),
+                )
+
         if host == "bilibili.com" or host.endswith(".bilibili.com"):
             match = re.match(
                 r"^/video/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:/|$)",
