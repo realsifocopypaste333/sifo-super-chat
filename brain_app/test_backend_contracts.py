@@ -37,6 +37,10 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
         self.assertNotIn("compressionText(", media_status)
         self.assertNotIn("setCompressionMonitorVisible(", media_status)
         self.assertIn("pending.progress", source)
+        self.assertIn(
+            "Searching and downloading media directly from the web|Sedang mencari dan mengunduh media langsung dari web",
+            source,
+        )
         self.assertIn("media_download:", source)
         self.assertIn("Number(d.media_count)||0", source)
         self.assertIn("downloaded photo files", source)
