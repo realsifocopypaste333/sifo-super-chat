@@ -81,9 +81,10 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
              patch("brain_app.views.ollama_request_scope") as request_scope:
             response = views.api_chat_upload(request)
 
-        request_scope.assert_called_once_with(0, "local-anonymous-chat-1")
         self.assertEqual(response.status_code, 200, response.content.decode("utf-8"))
         payload = json.loads(response.content)
+        self.assertEqual(payload.get("otak"), "custom_openai:test-model", payload)
+        request_scope.assert_called_once_with(0, "local-anonymous-chat-1")
         self.assertIn("conversation_id", payload)
 
         with self._connect() as db:
