@@ -2025,7 +2025,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(get.call_args.kwargs["params"]["action"], "parse")
         self.assertEqual(get.call_args.kwargs["params"]["prop"], "text|displaytitle|revid")
 
-    def test_generic_chat_source_panels_use_complete_wikipedia_api_when_raw_html_fails(self):
+    def test_generic_chat_embeds_complete_wikipedia_api_content_when_raw_html_fails(self):
         page = {
             "title": "Example Article",
             "url": "https://en.wikipedia.org/wiki/Example_Article",
@@ -2056,7 +2056,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         ) as create_archive, patch.object(
             services, "_register_web_research_sources", side_effect=register
         ) as register_preview:
-            answer = services._append_original_web_source_panels(
+            answer = services._append_original_web_source_content(
                 "A short answer.",
                 "Who is Example? Check Wikipedia.",
                 [{
