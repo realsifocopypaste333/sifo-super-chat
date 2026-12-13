@@ -1949,7 +1949,6 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
                 "title": fetched_title,
                 "url": fetched_url,
                 "full_text": str(page.get("formatted_text") or page["text"]).strip(),
-                "page_description": str(page.get("description") or "").strip(),
                 "downloaded": True,
                 "fetch_error": "",
             }
@@ -2015,8 +2014,6 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
             )
         lines.append("")
         if source.get("downloaded"):
-            if source.get("page_description"):
-                lines.extend([source["page_description"], ""])
             lines.extend([
                 "#### " + ("Retrieved page content" if language == "en" else "Isi halaman sumber"),
                 "",
