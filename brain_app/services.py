@@ -2539,8 +2539,24 @@ def _bilibili_search_candidates(query: str, max_results: int):
         }
         session.headers.update(headers)
 
-        # Initialize the anonymous browser cookie jar before asking for WBI keys.
+        # Initialize a browser-like anonymous session. Bilibili expects a
+        # buvid3 cookie independently from WBI signatures on current web APIs.
         session.get("https://www.bilibili.com/", timeout=(4, 10))
+        finger_response = session.get(
+            "https://api.bilibili.com/x/frontend/finger/spi",
+            timeout=(4, 10),
+        )
+        finger_response.raise_for_status()
+        finger_payload = finger_response.json()
+        finger_data = finger_payload.get("data") if isinstance(finger_payload, dict) else None
+        buvid3 = str(finger_data.get("b_3") or "") if isinstance(finger_data, dict) else ""
+        buvid4 = str(finger_data.get("b_4") or "") if isinstance(finger_data, dict) else ""
+        if not buvid3:
+            logger.info("Bilibili anonymous fingerprint did not provide buvid3.")
+            return []
+        session.cookies.set("buvid3", buvid3, domain=".bilibili.com", path="/")
+        if buvid4:
+            session.cookies.set("buvid4", buvid4, domain=".bilibili.com", path="/")
         nav_response = session.get(
             "https://api.bilibili.com/x/web-interface/nav",
             timeout=(4, 10),
