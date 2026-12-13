@@ -175,10 +175,72 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(progress.call_args_list[-2].args[0], "web_page_fetch")
         self.assertEqual(progress.call_args_list[-1].args[0], "finalizing")
 
+    def test_brave_go_v1_links_resolve_through_redirect_location_with_serp_referer(self):
+        response = Mock()
+        response.status_code = 302
+        response.headers = {"Location": "https://gta.fandom.com/wiki/Cheats_in_GTA_V"}
+        response.close = Mock()
+
+        with patch.object(services.requests, "get", return_value=response) as request:
+            resolved = services._resolve_brave_search_result_url(
+                "/go/v1/opaque-token_123", "cheat gta 5"
+            )
+
+        self.assertEqual(resolved, "https://gta.fandom.com/wiki/Cheats_in_GTA_V")
+        request.assert_called_once()
+        self.assertEqual(
+            request.call_args.args[0],
+            "https://search.brave.com/go/v1/opaque-token_123",
+        )
+        self.assertIn("q=cheat%20gta%205", request.call_args.kwargs["headers"]["Referer"])
+        self.assertFalse(request.call_args.kwargs["allow_redirects"])
+        response.close.assert_called_once()
+
+    def test_brave_go_v1_resolver_rejects_untrusted_hosts_and_other_relative_paths(self):
+        with patch.object(services.requests, "get") as request:
+            self.assertEqual(
+                services._resolve_brave_search_result_url("/go/v1/token", "query"),
+                "",
+            )
+            self.assertEqual(
+                services._resolve_brave_search_result_url(
+                    "https://attacker.example/go/v1/token", "query"
+                ),
+                "",
+            )
+        request.assert_not_called()
+
+    def test_web_search_replaces_brave_go_v1_path_with_resolved_destination(self):
+        ddgs = Mock()
+        ddgs.text.return_value = [{
+            "title": "Cheats in Grand Theft Auto V",
+            "href": "/go/v1/opaque-token",
+            "body": "GTA V cheat codes.",
+        }]
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services,
+            "_resolve_brave_search_result_url",
+            return_value="https://gta.fandom.com/wiki/Cheats_in_GTA_V",
+        ) as resolve:
+            output = services.tool_web_search("cheat gta 5", max_results=8)
+
+        self.assertIn("URL: https://gta.fandom.com/wiki/Cheats_in_GTA_V", output)
+        self.assertNotIn("/go/v1/", output)
+        resolve.assert_called_once_with("/go/v1/opaque-token", "cheat gta 5")
+
     def test_direct_web_lookup_subject_and_relevance_filter_remove_noise(self):
         query = "cheat gta 5 yg komplit, cek wikipedia, wikia dll"
         subject = services._direct_web_lookup_subject(query)
         self.assertEqual(subject, "cheat gta 5")
+        self.assertEqual(
+            services._direct_web_lookup_subject("cari cheat gta 5 — riset web lengkap"),
+            "cheat gta 5",
+        )
+        self.assertTrue(
+            services._is_explicit_direct_web_lookup_request(
+                "cari cheat gta 5 — riset web lengkap"
+            )
+        )
         self.assertGreater(
             services._direct_web_lookup_relevance(subject, {
                 "title": "Cheats in Grand Theft Auto V | GTA Wiki | Fandom",
