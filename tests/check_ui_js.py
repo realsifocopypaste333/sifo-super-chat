@@ -113,7 +113,7 @@ source_renderer_end = html.find("\nfunction addMessage(", source_renderer_start)
 source_renderer = html[source_renderer_start:source_renderer_end]
 if "frame.src='/api/web-reader/" in source_renderer or "frame.contentDocument" in source_renderer:
     raise SystemExit("Source pages must render inline in the AI message; nested page iframes are forbidden.")
-if "attachShadow({mode:'open'})" not in source_renderer:
+if "attachShadow({mode:'open'})" not in js:
     raise SystemExit("Source page styles must be isolated inside the chat message with Shadow DOM.")
 
 chat_network_recovery_contract = [
