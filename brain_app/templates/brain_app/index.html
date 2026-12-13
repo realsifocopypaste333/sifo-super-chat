@@ -226,7 +226,8 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body .sifo-media-play-title{display:-webkit-box;max-width:100%;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--muted);font-size:.86em;line-height:1.4;overflow-wrap:anywhere}
 #page-chat .article-body .sifo-inline-media-player{display:flex;flex-direction:column;gap:6px;width:100%;height:100%;min-height:200px;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#000}
 #page-chat .article-body .sifo-media-close{align-self:flex-end;flex:none;margin:7px 8px 0;padding:5px 10px;border:1px solid #ffffff35;border-radius:999px;background:#202938;color:#fff;font-size:12px}
-#page-chat .article-body .sifo-video-embed,#page-chat .article-body .sifo-audio-embed{display:block;flex:1;width:100%;height:100%;min-height:200px;aspect-ratio:16/9;border:0;background:#000}
+#page-chat .article-body .sifo-video-embed{display:block;flex:1;width:100%;height:100%;min-height:200px;aspect-ratio:16/9;border:0;background:#000}
+#page-chat .article-body .sifo-audio-embed{display:block;flex:1;width:100%;height:100%;min-height:200px;aspect-ratio:16/9;border:0;background:#000}
 #page-chat .article-body .sifo-audio-gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-auto-rows:auto}
 #page-chat .article-body .sifo-audio-gallery .sifo-media-card{aspect-ratio:16/9}
 @media(max-width:680px){
@@ -1771,6 +1772,7 @@ function safeVideoEmbedUrl(raw){
    const parts=path.split('/').filter(Boolean),segments=parts.length>=4&&parts[0]==='$'&&parts[1]==='embed'?parts.slice(2):parts;
    if((segments.length===2||segments.length===3)&&segments.every(part=>/^[A-Za-z0-9_:@.-]{1,180}$/.test(part)))return 'https://odysee.com/$/embed/'+segments.join('/');
   }
+  // PeerTube watch pages use /videos/watch/<uuid>; players use /videos/embed/<uuid>.
   const peerTubeId='(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z0-9_-]{22})';
   if(new RegExp('^/(?:videos/(?:watch|embed)/|w/)'+peerTubeId+'/?$','i').test(path))return h;
   if(host==='player.vimeo.com'&&/^\/video\/\d{6,12}$/.test(path))return h;
