@@ -142,6 +142,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "url": url,
                 "description": "Page description retained.",
                 "text": f"FULL-PAGE-BODY-BEGIN {url}\nComplete extracted article text.\nFULL-PAGE-BODY-END {url}",
+                "formatted_text": f"![Source image](https://images.example.org/{title}.jpg)\n\nFULL-PAGE-BODY-BEGIN {url}\nComplete extracted article text.\nFULL-PAGE-BODY-END {url}",
                 "downloaded": True,
             }
 
@@ -166,17 +167,43 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertTrue(result["source_display_only"])
         self.assertEqual(result["research_sources"], 4)
         self.assertEqual(result["research_full_pages"], 3)
-        self.assertIn("[[SIFO_WEB_PAGE_URL:https://en.wikipedia.org/wiki/Ultraman_Orb]]", result["jawaban"])
-        self.assertIn("[[SIFO_WEB_PAGE_URL:https://ultra.fandom.com/wiki/Ultraman_Orb]]", result["jawaban"])
-        self.assertIn("[[SIFO_WEB_PAGE_URL:https://tsuburaya-prod.com/business/titlelist/3634]]", result["jawaban"])
-        self.assertIn("[[SIFO_WEB_PAGE_FALLBACK]]", result["jawaban"])
-        self.assertIn("[[/SIFO_WEB_PAGE_FALLBACK]]", result["jawaban"])
+        self.assertNotIn("[[SIFO_WEB_PAGE_URL:", result["jawaban"])
+        self.assertNotIn("[[SIFO_WEB_PAGE_FALLBACK]]", result["jawaban"])
+        self.assertIn("### 1. Ultraman Orb", result["jawaban"])
+        self.assertIn("#### Isi halaman sumber", result["jawaban"])
         self.assertIn("FULL-PAGE-BODY-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
         self.assertIn("HANYA CUPLIKAN PENCARIAN", result["jawaban"])
         self.assertIn("General search excerpt", result["jawaban"])
         self.assertNotIn("Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah.", result["jawaban"])
         self.assertEqual(progress.call_args_list[-2].args[0], "web_page_fetch")
         self.assertEqual(progress.call_args_list[-1].args[0], "finalizing")
+
+
+    def test_direct_source_formatter_keeps_inline_images_captions_and_article_structure(self):
+        from bs4 import BeautifulSoup
+
+        html = """<article>
+          <h1>GTA 5 Guide</h1>
+          <p>Introductory source text with <strong>important detail</strong>.</p>
+          <figure>
+            <img src="/placeholder.gif" data-src="/images/gta-cover.jpg" alt="GTA 5 cover">
+            <figcaption>Original GTA 5 guide cover caption</figcaption>
+          </figure>
+          <h2>Vehicle cheats</h2>
+          <ul><li>First vehicle</li><li>Second vehicle</li></ul>
+        </article>"""
+        soup = BeautifulSoup(html, "html.parser")
+        formatted = services._format_extracted_article_content(
+            soup.article, "https://gta.fandom.com/wiki/Cheats"
+        )
+
+        self.assertIn("![GTA 5 cover](https://gta.fandom.com/images/gta-cover.jpg)", formatted)
+        self.assertIn("*Original GTA 5 guide cover caption*", formatted)
+        self.assertIn("### GTA 5 Guide", formatted)
+        self.assertIn("#### Vehicle cheats", formatted)
+        self.assertIn("**important detail**", formatted)
+        self.assertIn("- First vehicle", formatted)
+        self.assertIn("- Second vehicle", formatted)
 
     def test_brave_go_v1_links_resolve_through_redirect_location_with_serp_referer(self):
         response = Mock()
