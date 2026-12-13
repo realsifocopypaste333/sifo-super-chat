@@ -88,7 +88,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertIn("else c.textContent=String(text??'')", source)
 
 
-    def test_cached_original_source_is_served_in_private_scriptless_iframe(self):
+    def test_cached_original_source_is_served_byte_for_byte_for_inline_chat_rendering(self):
         factory = RequestFactory()
         original_html = (
             b"<!doctype html><html><head><title>Wikipedia</title></head>"
@@ -117,7 +117,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         cached.assert_called_once_with("S" * 32, 71)
         self.assertIn(b"<h1>Original Wikipedia page</h1>", response.content)
         self.assertIn(b"Exact spacing  and punctuation remain", response.content)
-        self.assertIn(b'<base href="https://en.wikipedia.org/wiki/Example">', response.content)
+        self.assertEqual(response.content, original_html, "Inline rendering must not mutate the archived source bytes.")
         self.assertIn("sandbox", response["Content-Security-Policy"])
         self.assertIn("script-src 'none'", response["Content-Security-Policy"])
         self.assertEqual(response["Cache-Control"], "private, no-store")
@@ -149,13 +149,21 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.content, original_html)
 
-    def test_chat_renderer_builds_separate_original_source_cards(self):
+    def test_chat_renderer_places_original_source_dom_inside_ai_message(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
         self.assertIn("SIFO_WEB_SOURCE_PAGE", source)
         self.assertIn("sifo-source-card", source)
         self.assertIn("source_id=", source)
-        self.assertIn("frame.setAttribute('sandbox','')", source)
+        self.assertIn("loadOriginalSourceInline", source)
+        self.assertIn("new DOMParser().parseFromString", source)
+        self.assertIn("host.attachShadow({mode:'open'})", source)
+        self.assertIn("sourceHost.className='sifo-source-inline-host'", source)
+        self.assertIn("card.append(head,sourceHost)", source)
+        self.assertIn("container.append(sourceGroup)", source)
+        self.assertIn("sourceBody.appendChild(safeNode)", source)
+        self.assertNotIn("frame.src='/api/web-reader/", source)
+        self.assertNotIn("frame.contentDocument", source)
 
 
     def test_long_flattened_ai_paragraphs_are_split_into_readable_blocks(self):
