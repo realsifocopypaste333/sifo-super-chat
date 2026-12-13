@@ -653,6 +653,11 @@ def _require_vulkan_gpu_acceleration(result):
         # A source digest or an honest no-source notice does not invoke a model;
         # local Vulkan residency must not block displaying retrieved references.
         return None
+    # The service layer is authoritative: it verifies the actual Ollama model
+    # immediately after inference and marks only those results. Do not mistake
+    # an absent metric on a deterministic/no-inference response for CPU fallback.
+    if not result.get("_gpu_verification_required"):
+        return None
     # Only local Ollama inference is subject to local Vulkan/VRAM verification.
     # Cloud and custom providers stay available and are not falsely reported as CPU.
     provider, _model = konfig_aktif()
@@ -710,6 +715,7 @@ def api_chat(request):
     if gpu_error is not None:
         return gpu_error
     hasil.pop("_compression_state", None)
+    hasil.pop("_gpu_verification_required", None)
     return JsonResponse(hasil)
 
 
