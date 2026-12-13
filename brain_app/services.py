@@ -1700,13 +1700,13 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
             f"### {index}. {source['title']}",
             "",
             (
-                f"**Status:** Full page retrieved  ·  **Source:** [{hostname}]({safe_url})"
+                f"**Status:** FULL PAGE DOWNLOADED  ·  **Source:** [{hostname}]({safe_url})"
                 if language == "en" and source.get("downloaded")
-                else f"**Status:** Halaman berhasil dibaca  ·  **Sumber:** [{hostname}]({safe_url})"
+                else f"**Status:** HALAMAN PENUH DIUNDUH  ·  **Sumber:** [{hostname}]({safe_url})"
                 if source.get("downloaded")
-                else f"**Status:** Search excerpt only  ·  **Source:** [{hostname}]({safe_url})"
+                else f"**Status:** SEARCH EXCERPT ONLY  ·  **Source:** [{hostname}]({safe_url})"
                 if language == "en"
-                else f"**Status:** Cuplikan pencarian saja  ·  **Sumber:** [{hostname}]({safe_url})"
+                else f"**Status:** HANYA CUPLIKAN PENCARIAN  ·  **Sumber:** [{hostname}]({safe_url})"
             ),
         ])
         if source.get("published"):
