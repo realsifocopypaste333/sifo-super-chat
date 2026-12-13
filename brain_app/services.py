@@ -1406,7 +1406,7 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
                 heading = inline_content(child)
                 if heading:
                     source_level = int(tag_name[1])
-                    markdown_level = max(1, min(4, source_level - 1))
+                    markdown_level = max(1, min(4, source_level))
                     output.append(("#" * markdown_level) + " " + heading)
             elif tag_name == "p":
                 flush_loose()
