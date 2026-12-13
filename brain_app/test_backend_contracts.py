@@ -107,6 +107,22 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
         self.assertIn("function normalizeDirectMediaSearchText(value)", source)
 
 
+class DirectMediaResultRoutingTests(SimpleTestCase):
+    def test_audio_search_result_is_returned_without_entering_ai(self):
+        audio_markdown = "![audio: YouTube | Ayumi track](https://www.youtube-nocookie.com/embed/AbCdEf12345)"
+        with patch.object(views, "tool_audio_search", return_value=audio_markdown) as search, \
+             patch.object(views, "proses_chat_ai") as ai:
+            result = views._build_direct_media_result(
+                {"kind": "audio", "query": "Ayumi Hamasaki"},
+                language="id",
+            )
+        search.assert_called_once_with("Ayumi Hamasaki", max_results=12)
+        ai.assert_not_called()
+        self.assertTrue(result["media_only"])
+        self.assertEqual(result["media_kind"], "audio")
+        self.assertEqual(result["media_count"], 1)
+        self.assertIn("![audio:", result["jawaban"])
+
 class DirectMediaDownloadEndpointTests(SimpleTestCase):
     def test_photo_endpoint_sends_attachment_for_individual_download(self):
         asset_id = "12345678-1234-5678-1234-567812345678"
