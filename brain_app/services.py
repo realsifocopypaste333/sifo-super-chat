@@ -1734,11 +1734,11 @@ def _media_markdown_label(value, fallback):
 
 
 MEDIA_SEARCH_ROOT = Path(settings.BASE_DIR) / "media_search"
-MEDIA_SEARCH_TARGET_IMAGES = 2001
-MEDIA_SEARCH_MAX_IMAGES = 3000
+MEDIA_SEARCH_TARGET_IMAGES = 201
+MEDIA_SEARCH_MAX_IMAGES = 500
 MEDIA_SEARCH_SEARCH_VARIANTS = 9
-MEDIA_SEARCH_MAX_IMAGE_BYTES = 8 * 1024 * 1024
-MEDIA_SEARCH_MAX_TOTAL_BYTES = 8 * 1024 * 1024 * 1024
+MEDIA_SEARCH_MAX_IMAGE_BYTES = 4 * 1024 * 1024
+MEDIA_SEARCH_MAX_TOTAL_BYTES = 1024 * 1024 * 1024
 MEDIA_SEARCH_TTL_SECONDS = 24 * 60 * 60
 _MEDIA_IMAGE_TYPES = {
     ".jpg": "image/jpeg",
@@ -1991,7 +1991,7 @@ def _create_media_search_archive(folder, filenames):
 
 
 def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES) -> str:
-    """Direct web image search; require 2,001 valid unique downloads and a tested .7z."""
+    """Direct web image search; require 201 valid unique downloads and a tested .7z."""
     try:
         query = _media_query(query)
         target_images = max(MEDIA_SEARCH_TARGET_IMAGES, min(int(max_results), MEDIA_SEARCH_MAX_IMAGES))
@@ -2004,7 +2004,7 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
         f"{query} pictures", f"{query} portrait", f"{query} event",
         f"{query} collection", f"{query} wallpapers",
     ):
-        normalized = re.sub(r"\\s+", " ", candidate).strip()
+        normalized = re.sub(r"\s+", " ", candidate).strip()
         if normalized.casefold() not in {item.casefold() for item in search_queries}:
             search_queries.append(normalized)
 
@@ -2024,7 +2024,7 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
                 if len(entries) >= target_images:
                     break
                 try:
-                    candidates_raw = list(DDGS().images(search_query, max_results=1200) or [])
+                    candidates_raw = list(DDGS().images(search_query, max_results=400) or [])
                 except Exception as exc:
                     logger.info("Image search variant unavailable: %s", exc.__class__.__name__)
                     continue
@@ -2033,7 +2033,7 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
                 for item in candidates_raw:
                     if not isinstance(item, dict):
                         continue
-                    image_url = _safe_public_media_url(item.get("image"))
+                    image_url = _safe_public_media_url(item.get("image") or item.get("thumbnail"))
                     if not image_url or image_url in seen_urls:
                         continue
                     seen_urls.add(image_url)
@@ -2083,7 +2083,7 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
                             f"![{candidate['label']}](/api/media-search/{asset_id}/images/{final_path.name}/)"
                         )
                         source_lines.append(
-                            f"{final_path.name}\\t{candidate['label']}\\t{candidate['url']}\\t{candidate['search_query']}"
+                            f"{final_path.name}\t{candidate['label']}\t{candidate['url']}\t{candidate['search_query']}"
                         )
                         if len(entries) >= target_images:
                             break
@@ -2094,7 +2094,7 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
                 "Collage parsial dan arsip tidak akan diterbitkan."
             )
 
-        (folder / "sources.txt").write_text("\\n".join(source_lines) + "\\n", encoding="utf-8")
+        (folder / "sources.txt").write_text("\n".join(source_lines) + "\n", encoding="utf-8")
         os.chmod(folder / "sources.txt", 0o600)
         archive = _create_media_search_archive(folder, filenames)
         if not archive or archive.suffix.lower() != ".7z":
@@ -2110,12 +2110,12 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
         if member_count != len(entries) or member_count < MEDIA_SEARCH_TARGET_IMAGES:
             raise RuntimeError(f"Jumlah isi arsip salah: {member_count}/{len(entries)}.")
         entries.append(f"[Unduh semua foto · {member_count} foto (7Z)](/api/media-search/{asset_id}/archive/)")
-        return "\\n\\n".join(entries)
+        return "\n\n".join(entries)
     except Exception as exc:
         shutil.rmtree(folder, ignore_errors=True)
         logger.exception("Direct web photo collection failed")
         raise RuntimeError(
-            "Pencarian langsung web gagal memenuhi syarat: minimal 2.001 foto asli dan arsip .7z terverifikasi."
+            "Pencarian langsung web gagal memenuhi syarat: minimal 201 foto asli dan arsip .7z terverifikasi."
         ) from exc
 
 
