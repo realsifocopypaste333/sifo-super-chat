@@ -239,6 +239,11 @@ if missing_karaoke_selection:
 karaoke_stable_lines_contract = [
     "grid-template-rows:repeat(2,minmax(0,1fr))",
     "function buildKaraokeLayout(",
+    "Only the actual karaoke viewport width and explicit source line breaks",
+    "const available=Math.max(48,display.clientWidth-28)",
+    "const lines=[]",
+    "const explicitLineBreak=Boolean(previous&&",
+    "textWidth(candidate)>available",
     "function setKaraokeActiveWord(",
     "function renderKaraokeWindow(",
     "Number(display.dataset.karaokeCurrentLine)===currentLine",
