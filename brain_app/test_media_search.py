@@ -37,7 +37,8 @@ class MediaSearchTests(SimpleTestCase):
         self.assertEqual(
             result,
             f"![Ayumi live](/api/media-search/{asset_id}/images/photo-01.jpg/)\n\n"
-            f"![Ayumi portrait](/api/media-search/{asset_id}/images/photo-02.jpg/)",
+            f"![Ayumi portrait](/api/media-search/{asset_id}/images/photo-02.jpg/)\n\n"
+            f"[Unduh semua foto · 2 foto (ZIP)](/api/media-search/{asset_id}/archive/)",
         )
         self.assertEqual(download.call_count, 2)
         self.assertEqual(index.images.call_count, 5)
@@ -181,7 +182,7 @@ class MediaSearchArchiveTests(SimpleTestCase):
             self.assertEqual(download.call_count, 2)
             self.assertIn("![Ayumi portrait](/api/media-search/", result)
             self.assertIn("![Ayumi concert](/api/media-search/", result)
-            self.assertIn("[Unduh arsip 7z · 2 foto](/api/media-search/", result)
+            self.assertIn("[Unduh semua foto · 2 foto (7Z)](/api/media-search/", result)
             asset_id = result.split("/api/media-search/", 1)[1].split("/", 1)[0]
             self.assertTrue(services.resolve_media_search_archive(asset_id).is_file())
             first_image = services.resolve_media_search_image(asset_id, "photo-01.jpg")
@@ -189,6 +190,39 @@ class MediaSearchArchiveTests(SimpleTestCase):
             self.assertEqual(first_image[1], "image/jpeg")
             self.assertEqual(run_7z.call_count, 2)
             self.assertEqual(run_7z.call_args_list[0].args[0][1:4], ["a", "-t7z", "-mx=1"])
+
+    def test_zip_archive_fallback_is_available_without_7zip(self):
+        from pathlib import Path
+        import tempfile
+        import zipfile
+
+        index = Mock()
+        index.images.return_value = [
+            {"title": "Photo one", "image": "https://images.example/one.jpg"},
+        ]
+
+        def fake_download(url, images_dir, sequence):
+            path = Path(images_dir) / f"photo-{sequence:02d}.jpg"
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"\\xff\\xd8\\xffphoto-original")
+            return path, "image/jpeg", path.stat().st_size
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir) / "media_search"
+            with patch.object(services, "MEDIA_SEARCH_ROOT", root), \\
+                 patch.object(services, "_download_public_media_image", side_effect=fake_download), \\
+                 patch.object(services.shutil, "which", return_value=None), \\
+                 patch.object(services, "DDGS", return_value=index):
+                result = services.tool_image_search("test photo", max_results=1)
+
+            asset_id = result.split("/api/media-search/", 1)[1].split("/", 1)[0]
+            self.assertIn("[Unduh semua foto · 1 foto (ZIP)]", result)
+            archive = services.resolve_media_search_archive(asset_id)
+            self.assertEqual(archive.suffix, ".zip")
+            with zipfile.ZipFile(archive) as bundle:
+                self.assertIsNone(bundle.testzip())
+                self.assertIn("images/photo-01.jpg", bundle.namelist())
+                self.assertIn("sources.txt", bundle.namelist())
 
     def test_image_downloader_rejects_private_dns_before_request(self):
         with patch.object(
