@@ -165,6 +165,8 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertIn("embedded.className='sifo-embedded-resource-link'", source)
         self.assertNotIn("sifo-source-card", source)
         self.assertNotIn("sifo-sources-stack", source)
+        self.assertNotIn("#page-chat .sifo-source-card{", source)
+        self.assertNotIn("sifo-sources-stack", source)
         self.assertNotIn("frame.src='/api/web-reader/", source)
         self.assertNotIn("createElement('iframe')", source)
         self.assertNotIn("frame.contentDocument", source)

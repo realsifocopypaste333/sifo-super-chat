@@ -1944,7 +1944,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 )
                 self.assertIsNone(services.get_cached_web_research_source(token, 72))
 
-    def test_original_source_panel_uses_one_separated_token_per_site_without_page_rewrite(self):
+    def test_original_source_markers_keep_one_separator_per_site_without_copying_or_rewriting_pages(self):
         raw_a = b"<html><body>ORIGINAL-A-DO-NOT-REWRITE</body></html>"
         raw_b = b"<html><body>ORIGINAL-B-DO-NOT-REWRITE</body></html>"
         sources = [
@@ -1964,13 +1964,15 @@ class PublicBiographyResearchTests(SimpleTestCase):
             },
         ]
 
-        answer = services._render_original_web_source_panels(
+        answer = services._render_original_web_source_markers(
             "Example", sources, language="en"
         )
 
         self.assertEqual(answer.count("[[SIFO_WEB_SOURCE_PAGE:"), 2)
         self.assertEqual(answer.count("---"), 2)
         self.assertIn("Original source pages", answer)
+        self.assertIn("inserted directly into this same AI chat message", answer)
+        self.assertNotIn("panel", answer.lower())
         self.assertNotIn("ORIGINAL-A-DO-NOT-REWRITE", answer)
         self.assertNotIn("ORIGINAL-B-DO-NOT-REWRITE", answer)
 
@@ -2091,7 +2093,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "content_type": "application/json",
             "downloaded": False,
         }
-        rendered = services._render_original_web_source_panels(
+        rendered = services._render_original_web_source_markers(
             "Example", [html_source, api_source], language="en"
         )
         self.assertIn("API data was received", rendered)

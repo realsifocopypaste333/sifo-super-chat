@@ -121,7 +121,7 @@ source_renderer_end = html.find("\nfunction addMessage(", source_renderer_start)
 source_renderer = html[source_renderer_start:source_renderer_end]
 if "frame.src='/api/web-reader/" in source_renderer or "frame.contentDocument" in source_renderer or "createElement('iframe')" in source_renderer:
     raise SystemExit("Source pages must be ordinary direct-flow content in the AI message; source windows and iframes are forbidden.")
-for forbidden in ("sifo-sources-stack", "sifo-source-card", "sourceGroup.append", "card.append(head,sourceHost)"):
+for forbidden in ("sifo-sources-stack", "sifo-source-card", "sourceGroup.append", "card.append(head,sourceHost)", "#page-chat .sifo-source-card{"):
     if forbidden in html:
         raise SystemExit("Separate source card/window markup is forbidden: " + forbidden)
 if "attachShadow({mode:'open'})" not in js:

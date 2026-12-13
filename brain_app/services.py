@@ -2059,7 +2059,7 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None, sou
         ),
         "",
     ]
-    panel_lines = _render_original_web_source_panels(
+    panel_lines = _render_original_web_source_markers(
         subject, sources, language, archive_error=archive_error
     ).splitlines()
     lines.extend(panel_lines[4:])
@@ -2974,8 +2974,8 @@ def _strip_temporary_web_source_markers(value, language="id"):
 
 
 
-def _render_original_web_source_panels(subject, sources, language="id", archive_error=""):
-    """Build source cards that point at byte-preserved page copies, never rewritten prose."""
+def _render_original_web_source_markers(subject, sources, language="id", archive_error=""):
+    """Emit source markers that the chat renderer inserts directly into the AI message body."""
     english = _normalize_chat_response_language(language) == "en"
     lines = [
         f"# {subject}",
@@ -2983,11 +2983,11 @@ def _render_original_web_source_panels(subject, sources, language="id", archive_
         "## " + ("Original source pages" if english else "Halaman sumber asli"),
         "",
         (
-            "Each panel below serves the original HTML response bytes captured from that website. "
-            "No AI rewrite or article-text formatter is used. The preview is sandboxed and source scripts are disabled."
+            "Each complete page below is inserted directly into this same AI chat message in source order. "
+            "The archived HTML bytes are unchanged; active scripts and event handlers are not executed."
             if english else
-            "Setiap panel menampilkan byte HTML asli yang diterima dari situs tersebut. "
-            "Tidak ada penulisan ulang oleh AI atau formatter isi artikel. Pratinjau diisolasi dalam sandbox dan skrip sumber dinonaktifkan."
+            "Setiap halaman lengkap di bawah disisipkan langsung ke pesan chat AI yang sama sesuai urutan sumber. "
+            "Byte HTML dalam arsip tetap utuh; skrip aktif dan event handler tidak dijalankan."
         ),
         "",
     ]
@@ -3047,8 +3047,8 @@ def _render_original_web_source_panels(subject, sources, language="id", archive_
 
 
 
-def _append_original_web_source_panels(answer, query, sources, owner_id, language="id"):
-    """Fetch and append original HTML previews for web pages used by a regular chat answer."""
+def _append_original_web_source_content(answer, query, sources, owner_id, language="id"):
+    """Fetch original pages and place source markers inside the existing AI message body."""
     unique_sources = []
     seen = set()
     for source in sources or []:
@@ -3111,7 +3111,7 @@ def _append_original_web_source_panels(answer, query, sources, owner_id, languag
         archive_error = str(exc)
         logger.warning("Regular chat source archive failed: %s", exc.__class__.__name__)
 
-    panels = _render_original_web_source_panels(
+    panels = _render_original_web_source_markers(
         _direct_web_lookup_subject(query) or str(query or "Web sources"),
         page_sources,
         language,
@@ -4539,7 +4539,7 @@ def _run_public_work_credit_research(
     except Exception as exc:
         archive_error = str(exc)
         logger.warning("Work-credit original-page archive failed: %s", exc.__class__.__name__)
-    panel_lines = _render_original_web_source_panels(
+    panel_lines = _render_original_web_source_markers(
         _public_work_credit_title(query) or str(query or "Web sources"),
         sources,
         language,
@@ -4666,7 +4666,7 @@ def _run_explicit_biography_research(
             exc.__class__.__name__,
         )
         archive_error = archive_error or str(exc)
-    answer = _render_original_web_source_panels(
+    answer = _render_original_web_source_markers(
         subject, sources, language, archive_error=archive_error
     )
     storage = None
@@ -5600,7 +5600,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 web_source_records,
                 response_language,
             )
-            jawaban = _append_original_web_source_panels(
+            jawaban = _append_original_web_source_content(
                 jawaban, pertanyaan, web_source_records,
                 chat_owner_id, response_language,
             )
