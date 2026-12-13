@@ -213,6 +213,24 @@ missing_chat_first = [item for item in chat_first_layout_contract if item not in
 if missing_chat_first:
     raise SystemExit("Chat-first layout contract missing: " + ", ".join(missing_chat_first))
 
+karaoke_selection_contract = [
+    "function extractSelectedSpeechText(content)",
+    "const selection=window.getSelection?.()",
+    "selection.isCollapsed",
+    "range.startContainer",
+    "range.endContainer",
+    "range.cloneContents()",
+    "return extractSpeechText(holder)",
+    "playSelection.addEventListener('pointerdown',()=>{selectedSpeechText=extractSelectedSpeechText(c)}",
+    "playSelection.onclick=()=>",
+    "playKaraoke(selectionText)",
+    "uiLanguage()==='en'?'Sel.':'Blok'",
+    "play.onclick=()=>playKaraoke('',c)",
+]
+missing_karaoke_selection = [item for item in karaoke_selection_contract if item not in html and item not in js]
+if missing_karaoke_selection:
+    raise SystemExit("AI selected-text karaoke contract missing: " + ", ".join(missing_karaoke_selection))
+
 karaoke_stable_lines_contract = [
     "grid-template-rows:repeat(2,minmax(0,1fr))",
     "function buildKaraokeLayout(",
