@@ -371,9 +371,17 @@ def _chat_owner_id(request):
     merge or expose histories when multiple account owners exist.
     """
     user = getattr(request, "user", None)
-    owner_id = getattr(user, "pk", None) if user and getattr(user, "is_authenticated", False) else None
+    owner_id = None
+    if user and getattr(user, "is_authenticated", False):
+        # Django exposes both pk and id; test/client wrappers may expose only id.
+        owner_id = getattr(user, "pk", None)
+        if owner_id is None:
+            owner_id = getattr(user, "id", None)
     if owner_id is not None:
-        return int(owner_id)
+        try:
+            return int(owner_id)
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise PermissionError("ID pemilik riwayat chat tidak valid.") from exc
     if not _is_local_sifo_client(request):
         raise PermissionError("Login diperlukan untuk mengakses riwayat chat.")
 
