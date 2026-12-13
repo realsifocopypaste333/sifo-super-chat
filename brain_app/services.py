@@ -2493,7 +2493,7 @@ def _youtube_search_candidates(query: str, max_results: int):
     try:
         import yt_dlp
 
-        limit = max(1, min(int(max_results), 12))
+        limit = max(1, min(int(max_results), 24))
         options = {
             "quiet": True,
             "no_warnings": True,
@@ -2516,7 +2516,7 @@ def _youtube_search_candidates(query: str, max_results: int):
             availability = str(entry.get("availability") or "").casefold()
             if availability in {
                 "private", "needs_auth", "subscriber_only",
-                "premium_only", "unlisted",
+                "premium_only",
             }:
                 continue
             video_id = str(entry.get("id") or "").strip()
