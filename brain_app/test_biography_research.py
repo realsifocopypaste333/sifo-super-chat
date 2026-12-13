@@ -129,20 +129,20 @@ class PublicBiographyResearchTests(SimpleTestCase):
                     "General search excerpt.",
                 )
             return (
-                f"Judul: {title}\\nURL: {url}\\nTanggal: 2026-12-13\\n"
+                f"Judul: {title}\nURL: {url}\nTanggal: 2026-12-13\n"
                 f"Ringkasan: {snippet}"
             )
 
         progress = Mock()
-        with patch.object(services, "tool_web_search", side_effect=search) as web_search, \\
-             patch.object(services, "chat_llm") as chat, \\
-             patch.object(services, "konfig_aktif") as provider_config, \\
-             patch.object(services, "_retrieve_saved_chat_history") as memory:
-            result = services.proses_chat_ai(
-                query,
-                response_language="id",
-                progress_callback=progress,
-            )
+        with patch.object(services, "tool_web_search", side_effect=search) as web_search:
+            with patch.object(services, "chat_llm") as chat:
+                with patch.object(services, "konfig_aktif") as provider_config:
+                    with patch.object(services, "_retrieve_saved_chat_history") as memory:
+                        result = services.proses_chat_ai(
+                            query,
+                            response_language="id",
+                            progress_callback=progress,
+                        )
 
         self.assertEqual(web_search.call_count, 4)
         chat.assert_not_called()
@@ -930,13 +930,13 @@ class PublicBiographyResearchTests(SimpleTestCase):
     def test_bare_listyo_name_forces_fresh_web_research_before_saved_answer_reuse(self):
         query = "listio sigit prabowo"
         evidence = (
-            "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\\n"
-            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\\n"
-            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\\n"
+            "RESEARCH EVIDENCE FOR THE REQUESTED PUBLIC BIOGRAPHY\n"
+            "SOURCE: English Wikipedia — Listyo Sigit Prabowo\n"
+            "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\n"
             "Full English Wikipedia text."
         )
         expected = {
-            "jawaban": "# Listyo Sigit Prabowo\\n\\nA valid test response.",
+            "jawaban": "# Listyo Sigit Prabowo\n\nA valid test response.",
             "otak": "ollama:lfm3-nothink:latest",
         }
         with patch.object(
