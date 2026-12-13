@@ -31,7 +31,7 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
             source,
         )
         start = source.index("function showMediaSearchStatus(")
-        end = source.index("\\nfunction setCompressionMonitorVisible", start)
+        end = source.index("\nfunction setCompressionMonitorVisible", start)
         media_status = source[start:end]
         self.assertIn("renderAiProgress(progressRoot", media_status)
         self.assertNotIn("compressionText(", media_status)
