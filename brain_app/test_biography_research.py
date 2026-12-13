@@ -671,7 +671,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "description": "",
                 "content_type": "text/html",
                 "encoding": "utf-8",
-                "html_bytes": b"",
+                "html_bytes": (
+                    b"<html><body><main>Original official staff page.</main></body></html>"
+                ),
                 "text": body,
             }
 
@@ -790,7 +792,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("IMDb", result["jawaban"])
         self.assertIn("https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
         self.assertIn("Fandom", result["jawaban"])
-        self.assertIn("Only extracted text/API data was received", result["jawaban"])
+        self.assertIn("Hanya teks ekstraksi/data API yang diterima", result["jawaban"])
         self.assertNotIn("Series compositors:", result["jawaban"])
         progress.assert_called_once()
         self.assertEqual(progress.call_args.args[0], "finalizing")
