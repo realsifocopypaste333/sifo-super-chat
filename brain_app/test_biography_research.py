@@ -949,10 +949,26 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "Ringkasan: Tertiary profile"
             ),
         ]
-        read_page.side_effect = [
-            f"Judul: Source {index}\nURL sumber: https://source{index}.example/page\nSupported facts."
-            for index in range(5)
-        ]
+        source_counter = {"value": 0}
+
+        def read_original_page(url, include_raw=False):
+            source_counter["value"] += 1
+            index = source_counter["value"]
+            return {
+                "requested_url": url,
+                "url": url,
+                "title": f"Source {index}",
+                "description": "",
+                "content_type": "text/html; charset=utf-8",
+                "encoding": "utf-8",
+                "html_bytes": (
+                    f"<!doctype html><html><body><main>ORIGINAL-SOURCE-{index}</main></body></html>"
+                ).encode("utf-8"),
+                "text": f"Supported facts for {url}.",
+                "formatted_text": f"Supported facts for {url}.",
+            }
+
+        read_page.side_effect = read_original_page
 
         evidence = services._research_public_biography("Who is Ayumi Hamasaki?")
 
