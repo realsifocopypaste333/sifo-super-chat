@@ -1607,9 +1607,9 @@ def tool_baca_url(url: str, include_raw: bool = False):
 
 def _media_query(value):
     query = str(value or "").strip()
-    if not query or len(query) > 400 or any(ord(ch) < 32 and ch not in "\\t" for ch in query):
+    if not query or len(query) > 400 or any(ord(ch) < 32 for ch in query):
         raise ValueError("Query media wajib diisi dan maksimal 400 karakter.")
-    return re.sub(r"\\s+", " ", query)
+    return re.sub(r"\s+", " ", query)
 
 
 def _safe_public_media_url(value):
@@ -1633,7 +1633,7 @@ def _safe_public_media_url(value):
 
 
 def _media_markdown_label(value, fallback):
-    label = re.sub(r"\\s+", " ", str(value or "").strip())
+    label = re.sub(r"\s+", " ", str(value or "").strip())
     label = label.replace("[", "").replace("]", "").replace("(", "").replace(")", "")
     label = label.replace("|", "—").strip()
     return (label or fallback)[:180]
@@ -1664,7 +1664,7 @@ def tool_image_search(query: str, max_results: int = 12) -> str:
         entries.append(f"![{label}]({image_url})")
         if len(entries) >= max_results:
             break
-    return "\\n\\n".join(entries)
+    return "\n\n".join(entries)
 
 
 def _safe_video_embed(value):
@@ -1754,7 +1754,7 @@ def tool_video_search(query: str, max_results: int = 12) -> str:
         entries.append(f"![video: {platform} | {title}]({embed_url})")
         if len(entries) >= max_results:
             break
-    return "\\n\\n".join(entries)
+    return "\n\n".join(entries)
 
 
 TOOLS = [
