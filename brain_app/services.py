@@ -1730,20 +1730,21 @@ def tool_video_search(query: str, max_results: int = 12) -> str:
         return ""
 
     candidates = []
+    # Reserve result slots for Bilibili so a full YouTube result page cannot crowd it out.
+    video_search_limit = max(1, max_results - 4)
     try:
-        candidates.extend(DDGS().videos(query, max_results=max_results) or [])
+        candidates.extend(DDGS().videos(query, max_results=video_search_limit) or [])
     except Exception as exc:
         logger.info("Video search index unavailable: %s", exc.__class__.__name__)
 
     # DDGS video discovery does not reliably index Bilibili; query its public video pages
     # separately and convert only recognised BV/av links to the official player embed.
-    if len(candidates) < max_results:
-        try:
-            candidates.extend(
-                DDGS().text(f"site:bilibili.com/video {query}", max_results=min(6, max_results)) or []
-            )
-        except Exception as exc:
-            logger.info("Bilibili video discovery unavailable: %s", exc.__class__.__name__)
+    try:
+        candidates.extend(
+            DDGS().text(f"site:bilibili.com/video {query}", max_results=min(4, max_results)) or []
+        )
+    except Exception as exc:
+        logger.info("Bilibili video discovery unavailable: %s", exc.__class__.__name__)
 
     entries = []
     seen = set()
