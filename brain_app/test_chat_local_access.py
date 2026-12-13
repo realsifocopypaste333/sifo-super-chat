@@ -2,6 +2,7 @@ import json
 import sqlite3
 import tempfile
 from pathlib import Path
+from urllib.parse import urlencode
 from unittest.mock import patch
 
 from django.contrib.auth.models import AnonymousUser
@@ -51,7 +52,7 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
     def _local_request(self, path, data=None):
         request = self.factory.post(
             path,
-            data or {},
+            urlencode(data or {}, doseq=True),
             content_type="application/x-www-form-urlencoded",
             HTTP_HOST="127.0.0.1:7779",
             REMOTE_ADDR="127.0.0.1",
