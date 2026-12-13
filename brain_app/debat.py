@@ -45,6 +45,8 @@ def _collaborator_tools(topic):
         allowed.add("cari_gambar")
     if re.search(r"\b(video|videos|clip|clips|youtube|bilibili|vimeo|dailymotion)\b", text, re.I):
         allowed.add("cari_video")
+    if re.search(r"\b(audio|podcast|lagu|musik|music|song|songs|sound|track|tracks|suara)\b", text, re.I):
+        allowed.add("cari_audio")
     return [
         tool for tool in SHARED_AGENT_TOOLS
         if tool.get("function", {}).get("name") in allowed
