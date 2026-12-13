@@ -1761,7 +1761,7 @@ def _media_search_tokens(value):
         if not unicodedata.combining(character)
     )
     return [
-        token for token in re.findall(r"[^\\W_]+", normalized, flags=re.UNICODE)
+        token for token in re.findall(r"[^\W_]+", normalized, flags=re.UNICODE)
         if token not in _MEDIA_SEARCH_STOP_WORDS
     ]
 
