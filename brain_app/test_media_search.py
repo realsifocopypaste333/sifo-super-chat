@@ -204,15 +204,17 @@ class MediaSearchArchiveTests(SimpleTestCase):
         def fake_download(url, images_dir, sequence):
             path = Path(images_dir) / f"photo-{sequence:02d}.jpg"
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"\\xff\\xd8\\xffphoto-original")
+            path.write_bytes(bytes((255, 216, 255)) + b"photo-original")
             return path, "image/jpeg", path.stat().st_size
 
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir) / "media_search"
-            with patch.object(services, "MEDIA_SEARCH_ROOT", root), \\
-                 patch.object(services, "_download_public_media_image", side_effect=fake_download), \\
-                 patch.object(services.shutil, "which", return_value=None), \\
-                 patch.object(services, "DDGS", return_value=index):
+            with (
+                patch.object(services, "MEDIA_SEARCH_ROOT", root),
+                patch.object(services, "_download_public_media_image", side_effect=fake_download),
+                patch.object(services.shutil, "which", return_value=None),
+                patch.object(services, "DDGS", return_value=index),
+            ):
                 result = services.tool_image_search("test photo", max_results=1)
 
             asset_id = result.split("/api/media-search/", 1)[1].split("/", 1)[0]
