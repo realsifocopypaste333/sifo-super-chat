@@ -1121,6 +1121,188 @@ def tool_web_search(query: str, max_results: int = 8) -> str:
 
 
 
+
+def _format_extracted_article_content(article_root, page_url: str) -> str:
+    """Convert a retrieved source page into one inline, image-aware Markdown flow."""
+    output = []
+
+    def image_markdown(image):
+        raw_src = (
+            image.get("data-src")
+            or image.get("data-original")
+            or image.get("data-lazy-src")
+            or image.get("src")
+            or ""
+        )
+        if not raw_src:
+            srcset = str(image.get("data-srcset") or image.get("srcset") or "")
+            first = srcset.split(",", 1)[0].strip()
+            raw_src = first.split(" ", 1)[0] if first else ""
+        raw_src = str(raw_src).strip()
+        if not raw_src or raw_src.startswith("data:"):
+            return ""
+        absolute = urljoin(page_url, raw_src)
+        if urlparse(absolute).scheme.casefold() not in {"http", "https"}:
+            return ""
+        absolute = absolute.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+        alt = re.sub(r"\s+", " ", str(image.get("alt") or image.get("title") or "")).strip()
+        alt = alt.replace("[", "(").replace("]", ")")
+        return f"![{alt}]({absolute})"
+
+    def inline_content(node):
+        parts = []
+        for child in getattr(node, "children", []):
+            tag_name = getattr(child, "name", None)
+            if not tag_name:
+                value = re.sub(r"\s+", " ", str(child))
+                if value:
+                    parts.append(value)
+                continue
+            tag_name = tag_name.casefold()
+            if tag_name in {"script", "style", "noscript", "svg", "iframe"}:
+                continue
+            if tag_name == "img":
+                rendered = image_markdown(child)
+                if rendered:
+                    parts.append(f" {rendered} ")
+                continue
+            if tag_name == "br":
+                parts.append(" ")
+                continue
+            value = inline_content(child)
+            if not value:
+                continue
+            if tag_name in {"strong", "b"}:
+                value = f"**{value}**"
+            elif tag_name in {"em", "i"}:
+                value = f"*{value}*"
+            elif tag_name == "code":
+                value = "'" + value.replace(chr(96), "") + "'"
+            elif tag_name == "a":
+                href = str(child.get("href") or "").strip()
+                absolute = urljoin(page_url, href) if href else ""
+                if absolute and urlparse(absolute).scheme.casefold() in {"http", "https"}:
+                    absolute = absolute.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+                    value = f"[{value}]({absolute})"
+            parts.append(value)
+        return re.sub(r"\s+", " ", "".join(parts)).strip()
+
+    def append_table(table):
+        rows = []
+        for row in table.find_all("tr"):
+            cells = row.find_all(["th", "td"], recursive=False)
+            values = [inline_content(cell).replace("|", r"\|") for cell in cells]
+            if values and any(values):
+                rows.append(values)
+        if not rows:
+            return
+        if len(rows) == 1:
+            output.append(" · ".join(value for value in rows[0] if value))
+            return
+        width = max(len(row) for row in rows)
+        rows = [row + [""] * (width - len(row)) for row in rows]
+        header = rows[0]
+        if not any(header):
+            header = [f"Column {index + 1}" for index in range(width)]
+        output.append("| " + " | ".join(header) + " |")
+        output.append("| " + " | ".join("---" for _ in range(width)) + " |")
+        for row in rows[1:]:
+            output.append("| " + " | ".join(row) + " |")
+
+    def append_list(list_node, depth=0):
+        ordered = list_node.name == "ol"
+        for index, item in enumerate(list_node.find_all("li", recursive=False), start=1):
+            nested_lists = item.find_all(["ul", "ol"], recursive=False)
+            clone = BeautifulSoup(str(item), "html.parser")
+            for nested in clone.find_all(["ul", "ol"]):
+                nested.decompose()
+            label = inline_content(clone)
+            if label:
+                prefix = f"{index}." if ordered else "-"
+                output.append(("  " * min(depth, 4)) + f"{prefix} {label}")
+            for nested in nested_lists:
+                append_list(nested, depth + 1)
+
+    def walk(container):
+        loose_text = []
+
+        def flush_loose():
+            if loose_text:
+                value = re.sub(r"\s+", " ", " ".join(loose_text)).strip()
+                if value:
+                    output.append(value)
+                loose_text.clear()
+
+        for child in container.children:
+            tag_name = getattr(child, "name", None)
+            if not tag_name:
+                value = re.sub(r"\s+", " ", str(child)).strip()
+                if value:
+                    loose_text.append(value)
+                continue
+            tag_name = tag_name.casefold()
+            if tag_name in {"script", "style", "noscript", "nav", "footer", "header", "form", "svg", "iframe"}:
+                continue
+            if tag_name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+                flush_loose()
+                heading = inline_content(child)
+                if heading:
+                    output.append(("### " if tag_name in {"h1", "h2"} else "#### ") + heading)
+            elif tag_name == "p":
+                flush_loose()
+                paragraph = inline_content(child)
+                if paragraph:
+                    output.append(paragraph)
+            elif tag_name in {"ul", "ol"}:
+                flush_loose()
+                append_list(child)
+            elif tag_name == "table":
+                flush_loose()
+                append_table(child)
+            elif tag_name == "blockquote":
+                flush_loose()
+                quote_text = inline_content(child)
+                if quote_text:
+                    output.append("> " + quote_text)
+            elif tag_name == "figure":
+                flush_loose()
+                images = child.find_all("img")
+                for image in images:
+                    rendered = image_markdown(image)
+                    if rendered:
+                        output.append(rendered)
+                caption = child.find("figcaption")
+                if caption:
+                    caption_text = inline_content(caption)
+                    if caption_text:
+                        output.append(f"*{caption_text}*")
+                if not images and not caption:
+                    value = inline_content(child)
+                    if value:
+                        output.append(value)
+            elif tag_name == "img":
+                flush_loose()
+                rendered = image_markdown(child)
+                if rendered:
+                    output.append(rendered)
+            else:
+                contains_blocks = child.find(
+                    ["h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "table", "blockquote", "figure"]
+                )
+                if contains_blocks:
+                    flush_loose()
+                    walk(child)
+                else:
+                    value = inline_content(child)
+                    if value:
+                        loose_text.append(value)
+        flush_loose()
+
+    walk(article_root)
+    formatted = "\n\n".join(line for line in output if line.strip())
+    return re.sub(r"\n{3,}", "\n\n", formatted).strip()
+
+
 def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
     """Download a complete public page, validating every redirect destination."""
     raw_url = str(url or "").strip()
@@ -1222,7 +1404,8 @@ def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
             for line in article_root.get_text("\n", strip=True).splitlines()
             if line.strip()
         )
-        if len(page_text) < 40:
+        formatted_content = _format_extracted_article_content(article_root, source_url)
+        if len(page_text) < 40 and len(formatted_content) < 40:
             raise ValueError("Halaman berhasil diunduh tetapi isi artikelnya kosong.")
         return {
             "requested_url": raw_url,
@@ -1233,6 +1416,7 @@ def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
             "encoding": encoding,
             "html_bytes": raw_html,
             "text": page_text,
+            "formatted_text": formatted_content or page_text,
             "downloaded": True,
         }
     raise ValueError("Redirect halaman tidak dapat diselesaikan.")
@@ -1547,7 +1731,7 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
                 **source,
                 "title": page.get("title") or source["title"],
                 "url": page.get("url") or source["url"],
-                "full_text": str(page["text"]).strip(),
+                "full_text": str(page.get("formatted_text") or page["text"]).strip(),
                 "page_description": str(page.get("description") or "").strip(),
                 "downloaded": True,
                 "fetch_error": "",
@@ -1616,15 +1800,10 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
         if source.get("downloaded"):
             if source.get("page_description"):
                 lines.extend([source["page_description"], ""])
-            # Render the source through SIFO's existing Web Reader. This keeps
-            # the source article's images, captions, lists, tables, and layout.
-            # The extracted text remains available in a closed fallback panel.
             lines.extend([
-                f"[[SIFO_WEB_PAGE_URL:{source['url']}]]",
+                "#### " + ("Retrieved page content" if language == "en" else "Isi halaman sumber"),
                 "",
-                "[[SIFO_WEB_PAGE_FALLBACK]]",
                 source["full_text"],
-                "[[/SIFO_WEB_PAGE_FALLBACK]]",
                 "",
             ])
         else:
