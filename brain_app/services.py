@@ -3953,6 +3953,14 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             progress_language=progress_language,
         )
 
+    if _is_explicit_direct_web_lookup_request(pertanyaan):
+        # Explicit general web lookups are a retrieval/display task. Collect all
+        # source classes concurrently and return them together without entering
+        # the five-round LLM/tool loop below.
+        return _run_direct_web_lookup(
+            pertanyaan, response_language, progress_callback=progress_callback
+        )
+
     # Reuse trustworthy saved context for ordinary questions, including biographies.
     # An explicit current-source request above is the only path that bypasses memory.
     try:
