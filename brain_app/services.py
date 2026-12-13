@@ -1120,6 +1120,114 @@ def tool_web_search(query: str, max_results: int = 8) -> str:
     return "Tidak ada hasil di internet dari backend pencarian yang dicoba."
 
 
+
+def _format_extracted_article_content(article_root) -> str:
+    """Keep article structure when converting HTML into readable Markdown."""
+    output = []
+
+    def clean_text(node):
+        return re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip()
+
+    def append_paragraph(value):
+        value = re.sub(r"\s+", " ", str(value or "")).strip()
+        if value:
+            output.append(value)
+
+    def append_table(table):
+        rows = []
+        for row in table.find_all("tr"):
+            cells = row.find_all(["th", "td"], recursive=False)
+            values = [clean_text(cell).replace("|", r"\|") for cell in cells]
+            if values and any(values):
+                rows.append(values)
+        if len(rows) < 2:
+            for row in rows:
+                append_paragraph(" · ".join(value for value in row if value))
+            return
+        width = max(len(row) for row in rows)
+        rows = [row + [""] * (width - len(row)) for row in rows]
+        header = rows[0]
+        if not any(cell for cell in header):
+            header = [f"Kolom {index + 1}" for index in range(width)]
+        output.append("| " + " | ".join(header) + " |")
+        output.append("| " + " | ".join("---" for _ in range(width)) + " |")
+        for row in rows[1:]:
+            output.append("| " + " | ".join(row) + " |")
+
+    def append_list(list_node, depth=0):
+        ordered = list_node.name == "ol"
+        items = list_node.find_all("li", recursive=False)
+        for index, item in enumerate(items, start=1):
+            nested_lists = item.find_all(["ul", "ol"], recursive=False)
+            clone = BeautifulSoup(str(item), "html.parser")
+            for nested in clone.find_all(["ul", "ol"]):
+                nested.decompose()
+            label = clean_text(clone)
+            if label:
+                prefix = f"{index}." if ordered else "-"
+                output.append(("  " * min(depth, 4)) + f"{prefix} {label}")
+            for nested in nested_lists:
+                append_list(nested, depth + 1)
+
+    def walk(container):
+        loose_text = []
+
+        def flush_loose():
+            if loose_text:
+                append_paragraph(" ".join(loose_text))
+                loose_text.clear()
+
+        for child in container.children:
+            tag_name = getattr(child, "name", None)
+            if not tag_name:
+                value = re.sub(r"\s+", " ", str(child)).strip()
+                if value:
+                    loose_text.append(value)
+                continue
+
+            tag_name = tag_name.casefold()
+            if tag_name in {"script", "style", "noscript", "nav", "footer", "header", "form"}:
+                continue
+            if tag_name == "br":
+                flush_loose()
+                continue
+
+            if tag_name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
+                flush_loose()
+                heading = clean_text(child)
+                if heading:
+                    output.append(("### " if tag_name in {"h1", "h2"} else "#### ") + heading)
+            elif tag_name == "p":
+                flush_loose()
+                append_paragraph(clean_text(child))
+            elif tag_name in {"ul", "ol"}:
+                flush_loose()
+                append_list(child)
+            elif tag_name == "table":
+                flush_loose()
+                append_table(child)
+            elif tag_name == "blockquote":
+                flush_loose()
+                quote_text = clean_text(child)
+                if quote_text:
+                    output.append("> " + quote_text)
+            else:
+                contains_blocks = child.find(
+                    ["h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "table", "blockquote"]
+                )
+                if contains_blocks:
+                    flush_loose()
+                    walk(child)
+                else:
+                    value = clean_text(child)
+                    if value:
+                        loose_text.append(value)
+        flush_loose()
+
+    walk(article_root)
+    formatted = "\n\n".join(line for line in output if line.strip())
+    return re.sub(r"\n{3,}", "\n\n", formatted).strip()
+
 def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
     """Download a complete public page, validating every redirect destination."""
     raw_url = str(url or "").strip()
@@ -1216,11 +1324,7 @@ def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
             or soup.body
             or soup
         )
-        page_text = "\n".join(
-            line.strip()
-            for line in article_root.get_text("\n", strip=True).splitlines()
-            if line.strip()
-        )
+        page_text = _format_extracted_article_content(article_root)
         if len(page_text) < 40:
             raise ValueError("Halaman berhasil diunduh tetapi isi artikelnya kosong.")
         return {
@@ -1567,47 +1671,72 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
     lines = [
         f"# {subject} — " + ("full web research" if language == "en" else "riset web lengkap"),
         "",
+        "## " + ("Research overview" if language == "en" else "Ikhtisar riset"),
+        "",
         (
-            f"{full_pages} of {len(sources)} relevant pages were downloaded. Full extracted page text is shown "
-            "below; pages that could not be opened are clearly marked as search excerpts."
-            if language == "en" else
-            f"{full_pages} dari {len(sources)} halaman relevan berhasil diunduh. Isi teks lengkap halaman yang "
-            "berhasil dibuka ditampilkan di bawah; halaman yang gagal dibuka ditandai sebagai cuplikan pencarian."
+            f"**Pages opened:** {full_pages} of {len(sources)} relevant sources."
+            if language == "en"
+            else f"**Halaman berhasil dibuka:** {full_pages} dari {len(sources)} sumber relevan."
+        ),
+        (
+            "The sections below preserve the readable structure of each retrieved page. "
+            "Search-only entries are identified separately."
+            if language == "en"
+            else "Bagian berikut mempertahankan struktur isi halaman yang berhasil dibaca. "
+            "Sumber yang hanya menyediakan cuplikan diberi penanda tersendiri."
         ),
         "",
     ]
+    if sources:
+        lines.extend([
+            "## " + ("Retrieved sources" if language == "en" else "Halaman sumber"),
+            "",
+        ])
+
     for index, source in enumerate(sources, start=1):
         safe_url = source["url"].replace("(", "%28").replace(")", "%29")
+        hostname = urlparse(source["url"]).hostname or source["url"]
+        lines.extend([
+            f"### {index}. {source['title']}",
+            "",
+            (
+                f"**Status:** Full page retrieved  ·  **Source:** [{hostname}]({safe_url})"
+                if language == "en" and source.get("downloaded")
+                else f"**Status:** Halaman berhasil dibaca  ·  **Sumber:** [{hostname}]({safe_url})"
+                if source.get("downloaded")
+                else f"**Status:** Search excerpt only  ·  **Source:** [{hostname}]({safe_url})"
+                if language == "en"
+                else f"**Status:** Cuplikan pencarian saja  ·  **Sumber:** [{hostname}]({safe_url})"
+            ),
+        ])
+        if source.get("published"):
+            lines.append(
+                f"**Published/updated:** {source['published']}"
+                if language == "en"
+                else f"**Tanggal dari penyedia pencarian:** {source['published']}"
+            )
+        lines.append("")
         if source.get("downloaded"):
-            lines.extend([
-                f"## {index}. [{source['title']}]({safe_url})",
-                "",
-                (
-                    "*FULL PAGE DOWNLOADED · extracted article/page text*"
-                    if language == "en"
-                    else "*HALAMAN PENUH DIUNDUH · isi teks artikel/halaman yang diekstrak*"
-                ),
-                "",
-            ])
             if source.get("page_description"):
                 lines.extend([source["page_description"], ""])
-            # Keep all extracted page text; do not replace it with a search snippet
-            # or send it through an LLM summary pass.
-            lines.extend([source["full_text"], ""])
+            lines.extend([
+                "#### " + ("Retrieved page content" if language == "en" else "Isi halaman"),
+                "",
+                source["full_text"],
+                "",
+            ])
         else:
             lines.extend([
-                f"## {index}. [{source['title']}]({safe_url})",
-                "",
                 (
-                    f"*SEARCH EXCERPT ONLY · page fetch unavailable: {source.get('fetch_error') or 'unknown error'}*"
+                    f"*Page could not be opened: {source.get('fetch_error') or 'unknown error'}*"
                     if language == "en"
-                    else f"*HANYA CUPLIKAN PENCARIAN · halaman gagal dibuka: {source.get('fetch_error') or 'kesalahan tidak diketahui'}*"
+                    else f"*Halaman tidak dapat dibuka: {source.get('fetch_error') or 'kesalahan tidak diketahui'}*"
                 ),
                 "",
                 source.get("snippet") or (
                     "No page text or search snippet was returned."
                     if language == "en"
-                    else "Tidak ada isi halaman atau cuplikan pencarian yang dikembalikan."
+                    else "Tidak ada isi halaman atau cuplikan pencarian."
                 ),
                 "",
             ])
