@@ -2346,17 +2346,20 @@ def _media_source_page_url(platform, source_url, embed_url):
     """Return a normal watch-page URL for the optional provider fallback link."""
     source = _safe_public_media_url(source_url)
     if source:
-        resolved = _safe_video_embed(source)
-        if resolved and resolved[0] == platform:
-            parsed_source = urlsplit(source)
-            # Search providers may return the embed URL instead of the watch page.
-            if not (
-                platform == "YouTube" and parsed_source.path.startswith("/embed/")
-                or platform == "Bilibili" and parsed_source.netloc == "player.bilibili.com"
-                or platform == "PeerTube" and "/videos/embed/" in parsed_source.path
-                or platform == "Odysee" and parsed_source.path.startswith("/$/embed/")
-            ):
-                return source
+        parsed_source = urlsplit(source)
+        source_path = parsed_source.path or ""
+        is_embed_url = (
+            platform == "YouTube" and source_path.startswith("/embed/")
+            or platform == "Bilibili" and parsed_source.netloc == "player.bilibili.com"
+            or platform == "PeerTube" and "/videos/embed/" in source_path
+            or platform == "Odysee" and source_path.startswith("/$/embed/")
+            or platform == "Vimeo" and parsed_source.netloc == "player.vimeo.com"
+            or platform == "Dailymotion" and "/embed/video/" in source_path
+        )
+        # The caller already validated source_url as a supported provider URL.
+        # Avoid repeating DNS checks for PeerTube instances just to make a link.
+        if not is_embed_url:
+            return source
 
     parsed = urlsplit(embed_url)
     path = parsed.path or ""
@@ -2394,6 +2397,8 @@ def _media_source_page_url(platform, source_url, embed_url):
         if match:
             return "https://www.dailymotion.com/video/" + match.group(1)
     return ""
+
+
 
 
 def _media_candidate_poster(item, platform, embed_url):
