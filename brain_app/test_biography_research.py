@@ -172,6 +172,43 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("中野 貴雄", official[0]["text"])
         self.assertTrue(any("tsuburaya-prod.com" in item["url"] for item in sources))
 
+    def test_work_credit_search_cannot_crowd_out_official_seed_sources(self):
+        noisy_results = "\n\n".join(
+            f"Judul: Unrelated result {index}\n"
+            f"URL: https://noise{index}.example/article\n"
+            "Ringkasan: unrelated search result about a different topic."
+            for index in range(12)
+        )
+
+        def page_for(url, include_raw=False):
+            return {
+                "title": "Retrieved page",
+                "url": url,
+                "text": "Full source text with production or work details. " * 5,
+                "html_bytes": b"",
+                "content_type": "text/html",
+            }
+
+        with patch.object(
+            services, "tool_web_search", return_value=noisy_results
+        ), patch.object(
+            services, "tool_baca_url", side_effect=page_for
+        ) as read_page:
+            sources = services._research_public_work_credits(
+                "Who is author dari Ultraman Orb?",
+                max_pages=6,
+            )
+
+        read_urls = [call.args[0] for call in read_page.call_args_list]
+        self.assertIn("https://www.m-78.jp/orb/intro/", read_urls)
+        self.assertIn(
+            "https://tsuburaya-prod.com/business/titlelist/3634",
+            read_urls,
+        )
+        self.assertTrue(any("en.wikipedia.org/wiki/Ultraman_Orb" in url for url in read_urls))
+        self.assertEqual(len(sources), 6)
+        self.assertTrue(any("m-78.jp" in item["url"] for item in sources))
+
     def test_work_credit_question_uses_its_own_research_path(self):
         query = "Who is author dari Ultraman Orb?"
         sources = [{
