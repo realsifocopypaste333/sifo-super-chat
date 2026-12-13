@@ -580,4 +580,27 @@ if 'doc.getElementById("sifo-neural-skin")?.remove()' not in main_js:
     raise SystemExit("Legacy typography skin is not replaced when preferences change")
 if '--sifo-preview-tts-font' not in main_js:
     raise SystemExit("TTS typography preview is not wired to its independent preferences")
+media_gallery_contract = [
+    "function safeVideoEmbedUrl(raw)",
+    "alt.match(/^video:\\s*(.*)$/i)",
+    "n=document.createElement('iframe')",
+    "n.allowFullscreen=true",
+    "function groupStandaloneMedia(container)",
+    "sifo-media-gallery",
+    "sifo-image-gallery",
+    "sifo-video-gallery",
+    "sifo-media-card",
+]
+missing_media_renderer = [item for item in media_gallery_contract if item not in js]
+if missing_media_renderer:
+    raise SystemExit("Media gallery renderer contract missing: " + ", ".join(missing_media_renderer))
+for item in (
+    ".sifo-media-gallery{display:grid",
+    ".sifo-image-gallery",
+    ".sifo-video-gallery",
+    ".sifo-video-embed{display:block",
+):
+    if item not in html:
+        raise SystemExit("Media gallery style contract missing: " + item)
+
 print(f"UI static checks passed: {len(ids)} unique IDs, {len(refs)} DOM references, {len(routes)} URL routes, {len(api_paths)} UI API paths; JavaScript syntax OK.")
