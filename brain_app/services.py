@@ -2509,22 +2509,16 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
     except (TypeError, ValueError):
         return ""
 
-    candidates = []
-    try:
-        candidates.extend(DDGS().videos(query, max_results=min(24, max_results * 2)) or [])
-    except Exception as exc:
-        logger.info("Video search index unavailable: %s", exc.__class__.__name__)
-
-    # Keep a provider-specific search for each large catalog. A broad video
-    # index alone does not reliably return Odysee, Bilibili, or YouTube Shorts.
+    search_jobs = [
+        ("Video index", "videos", query, min(24, max_results * 2)),
+    ]
     if len(_media_search_tokens(query)) > 1:
-        try:
-            candidates.extend(
-                DDGS().videos(f'"{query}"', max_results=min(8, max_results)) or []
-            )
-        except Exception as exc:
-            logger.info("Exact-phrase video search unavailable: %s", exc.__class__.__name__)
+        search_jobs.append(
+            ("Exact phrase", "videos", f'"{query}"', min(8, max_results))
+        )
 
+    # Query each major provider independently. Keeping the calls concurrent
+    # prevents a slow source from delaying every other provider's results.
     provider_queries = (
         ("YouTube", f"site:youtube.com {query}", min(8, max_results)),
         ("Odysee", f"site:odysee.com {query}", min(8, max_results)),
@@ -2532,17 +2526,47 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         ("Vimeo", f"site:vimeo.com {query}", min(4, max_results)),
         ("Dailymotion", f"site:dailymotion.com/video {query}", min(4, max_results)),
     )
-    for platform, search_query, limit in provider_queries:
+    search_jobs.extend(
+        (platform, "text", search_query, limit)
+        for platform, search_query, limit in provider_queries
+    )
+
+    def run_provider_search(platform, method_name, search_query, limit):
         try:
-            candidates.extend(DDGS().text(search_query, max_results=limit) or [])
+            search_client = DDGS()
+            method = getattr(search_client, method_name)
+            return method(search_query, max_results=limit) or []
         except Exception as exc:
             logger.info(
                 "%s video discovery unavailable: %s",
                 platform,
                 exc.__class__.__name__,
             )
+            return []
 
-    candidates.extend(_peertube_search_candidates(query, min(12, max_results * 2)))
+    candidates = []
+    with ThreadPoolExecutor(
+        max_workers=min(7, len(search_jobs) + 1),
+        thread_name_prefix="sifo-media-search",
+    ) as executor:
+        futures = [
+            executor.submit(
+                run_provider_search, platform, method_name, search_query, limit
+            )
+            for platform, method_name, search_query, limit in search_jobs
+        ]
+        peertube_future = executor.submit(
+            _peertube_search_candidates, query, min(12, max_results * 2)
+        )
+        for future in futures:
+            try:
+                candidates.extend(future.result())
+            except Exception as exc:
+                logger.info("Video provider result unavailable: %s", exc.__class__.__name__)
+        try:
+            candidates.extend(peertube_future.result())
+        except Exception as exc:
+            logger.info("PeerTube provider result unavailable: %s", exc.__class__.__name__)
 
     grouped = {}
     seen = set()
@@ -2555,7 +2579,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         # Result fields vary between DDGS, SepiaSearch, and federated instances.
         for key in (
             "href", "url", "watch_url", "watchUrl", "content_url", "contentUrl",
-            "embedUrl", "embed_url", "iframe_src", "iframeSrc",
+            "embedUrl", "embed_url", "iframe_src", "iframeSrc", "content",
             "player_url", "playerUrl",
         ):
             page_url = item.get(key)
