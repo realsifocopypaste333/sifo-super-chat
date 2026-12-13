@@ -206,6 +206,39 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("- First vehicle", formatted)
         self.assertIn("- Second vehicle", formatted)
 
+
+    def test_mediawiki_file_links_resolve_to_direct_image_urls_and_stay_inline(self):
+        from bs4 import BeautifulSoup
+
+        html = """<article>
+          <table><tr><td>
+            <a class="image" href="/wiki/File:Di-gata.png">
+              <img src="/wiki/File:Di-gata.png" alt="Di-Gata Defenders logo">
+            </a>
+          </td><td>Di-Gata Defenders logo</td></tr></table>
+          <p>
+            <img src="data:image/gif;base64,R0lGODlhAQABA"
+                 srcset="//upload.wikimedia.org/wikipedia/en/1/12/Di-gata-small.png 1x,
+                         //upload.wikimedia.org/wikipedia/en/1/12/Di-gata-large.png 2x"
+                 alt="Alternate image">
+          </p>
+        </article>"""
+        soup = BeautifulSoup(html, "html.parser")
+        formatted = services._format_extracted_article_content(
+            soup.article, "https://en.wikipedia.org/wiki/Di-Gata_Defenders"
+        )
+
+        self.assertIn(
+            "![Di-Gata Defenders logo](https://en.wikipedia.org/wiki/Special:FilePath/Di-gata.png)",
+            formatted,
+        )
+        self.assertIn(
+            "![Alternate image](https://upload.wikimedia.org/wikipedia/en/1/12/Di-gata-large.png)",
+            formatted,
+        )
+        self.assertNotIn("https://en.wikipedia.org/wiki/File:Di-gata.png", formatted)
+        self.assertNotIn("[![Di-Gata Defenders logo]", formatted)
+
     def test_brave_go_v1_links_resolve_through_redirect_location_with_serp_referer(self):
         response = Mock()
         response.status_code = 302
