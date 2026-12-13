@@ -1616,11 +1616,11 @@ def detect_direct_media_search_request(message):
     video_pattern = re.compile(r"\b(?:videos?|clips?|klip(?:-klip)?|rekaman video)\b", re.I)
     image_pattern = re.compile(
         r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
-        r"foto(?:-foto|nya)?|gambar(?:nya)?|potret)\b",
+        r"foto(?:-foto|nya)?|gambar(?:a|nya)?|potret)\b",
         re.I,
     )
     action_pattern = re.compile(
-        r"\b(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|"
+        r"\b(?:cari(?:kan|in)?|ari|arai|temukan|tampilkan|tunjuk(?:kan)?|perlihatkan|lihat|ambil(?:kan)?|unduh(?:kan)?|download|"
         r"find|search|show|display|look\s+for|get|collect|fetch)\b",
         re.I,
     )
@@ -1633,25 +1633,25 @@ def detect_direct_media_search_request(message):
 
     starts_with_media = bool(re.match(
         r"\s*(?:(?:all|some|the|beberapa|semua|kumpulan)\s+)?"
-        r"(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto|gambar|potret|videos?|clips?)\b",
+        r"(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto|gambar(?:a|nya)?|potret|videos?|clips?)\b",
         text,
         re.I,
     ))
     ends_with_media = bool(re.search(
         r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|"
-        r"gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?)\s*[?.!,]*$",
+        r"gambar(?:a|nya)?|potret|videos?|clips?|klip(?:-klip)?)\s*[?.!,]*$",
         text,
         re.I,
     ))
     direct_action = bool(re.match(
         r"\s*(?:(?:please|tolong|can you|could you)\s+)?"
-        r"(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|"
+        r"(?:cari(?:kan|in)?|ari|arai|temukan|tampilkan|tunjuk(?:kan)?|perlihatkan|lihat|ambil(?:kan)?|unduh(?:kan)?|download|"
         r"find|search|show|display|look\s+for|get|collect|fetch)\b",
         text,
         re.I,
     ))
     question_like = bool(re.match(
-        r"\s*(?:how|why|what|where|when|who|explain|describe|tell me)\b",
+        r"\s*(?:apa|apakah|siapa|mengapa|kenapa|bagaimana|kapan|jelaskan|ceritakan|how|why|what|where|when|who|explain|describe|tell me)\b",
         text,
         re.I,
     ))
@@ -1671,10 +1671,10 @@ def detect_direct_media_search_request(message):
         flags=re.I,
     )
     query = re.sub(
-        r"\b(?:please|tolong|carikan|cari|temukan|tampilkan|perlihatkan|lihat|"
+        r"\b(?:please|tolong|carikan|cari(?:kan|in)?|ari|arai|temukan|tampilkan|tunjuk(?:kan)?|perlihatkan|ambil(?:kan)?|unduh(?:kan)?|download|perlihatkan|lihat|"
         r"find|search|show|display|look\s+for|get|collect|fetch|"
         r"photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
-        r"foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?|"
+        r"foto(?:-foto|nya)?|gambar(?:a|nya)?|potret|videos?|clips?|klip(?:-klip)?|"
         r"of|for|me|the|some|all|from|dari|semua|sumber|on|in|web|internet|"
         r"only|just|and|dan|saja|can|could|you)\b",
         " ",
