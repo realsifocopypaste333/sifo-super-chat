@@ -1619,14 +1619,22 @@ def _safe_public_media_url(value):
         return ""
     try:
         parsed = urlsplit(raw)
+        host = (parsed.hostname or "").casefold().rstrip(".")
         if (
             parsed.scheme.casefold() != "https"
-            or not parsed.hostname
+            or not host
+            or host in {"localhost", "localhost.localdomain"}
+            or host.endswith((".localhost", ".local", ".internal", ".lan"))
             or parsed.username
             or parsed.password
             or any(ord(ch) < 32 for ch in raw)
         ):
             return ""
+        try:
+            if not ipaddress.ip_address(host).is_global:
+                return ""
+        except ValueError:
+            pass
         return raw
     except (TypeError, ValueError):
         return ""
