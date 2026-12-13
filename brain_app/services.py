@@ -4865,6 +4865,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             summary_through_message_id=summary_through_message_id or 0,
             progress_callback=progress_callback,
             progress_language=progress_language,
+            source_owner_id=chat_owner_id,
         )
 
     if _is_explicit_direct_web_lookup_request(pertanyaan):
@@ -4872,7 +4873,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         # source classes concurrently and return them together without entering
         # the five-round LLM/tool loop below.
         return _run_direct_web_lookup(
-            pertanyaan, response_language, progress_callback=progress_callback
+            pertanyaan, response_language,
+            progress_callback=progress_callback,
+            source_owner_id=chat_owner_id,
         )
 
     provider, model = konfig_aktif()
@@ -4923,6 +4926,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             summary_through_message_id=summary_through_message_id or 0,
             progress_callback=progress_callback,
             progress_language=progress_language,
+            source_owner_id=chat_owner_id,
         )
 
     explicit_skill_ids = set(re.findall(r"@([A-Za-z0-9][A-Za-z0-9._-]{0,63})", pertanyaan))
