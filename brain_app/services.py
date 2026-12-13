@@ -2244,6 +2244,7 @@ def _public_biography_search_queries(subject):
             'site:naruto.fandom.com/wiki/Naruto_Uzumaki "Naruto Uzumaki" OR "Uzumaki Naruto"',
             f'"{canonical}" (site:naruto-official.com OR site:viz.com OR site:shonenjump.com) character',
             f'"{canonical}" "Masashi Kishimoto" character manga anime background abilities',
+            f'"{canonical}" site:grokipedia.com biography profile',
         )
     if normalized in {"listio sigit prabowo", "listyo sigit prabowo"}:
         canonical = "Listyo Sigit Prabowo"
@@ -2252,6 +2253,7 @@ def _public_biography_search_queries(subject):
             f'"{canonical}" site:id.wikipedia.org/wiki',
             f'"{canonical}" (site:polri.go.id OR site:presidenri.go.id OR site:setkab.go.id OR site:kompolnas.go.id)',
             f'"{canonical}" career biography profile reputable news sources',
+            f'"{canonical}" site:grokipedia.com biography profile',
         )
     if re.search(r"\bhyde\b", normalized) and re.search(
         r"\bl['’]?arc[\s-]*en[\s-]*ciel\b", normalized
@@ -2261,13 +2263,14 @@ def _public_biography_search_queries(subject):
             '"HYDE" "L\'Arc-en-Ciel" site:fandom.com OR site:wikia.com English wiki',
             '"HYDE" "Hideto Takarai" official biography profile',
             '"HYDE" "L\'Arc-en-Ciel" discography albums works awards career musical style influence interview',
+            '"HYDE" "Hideto Takarai" site:grokipedia.com biography profile',
         )
     return (
         f'"{subject}" site:en.wikipedia.org/wiki English biography',
         f'"{subject}" site:fandom.com OR site:wikia.com English wiki biography',
-        f'"{subject}" site:grokipedia.com biography profile',
         f'"{subject}" official biography profile early life career',
         f'"{subject}" discography albums works awards career musical style influence interview',
+        f'"{subject}" site:grokipedia.com biography profile',
     )
 
 
@@ -2405,6 +2408,8 @@ def _biography_source_class(url):
         return "Wikipedia bahasa Indonesia — secondary reference"
     if host.endswith(("fandom.com", "wikia.com")):
         return "Fan-maintained reference — discovery lead only"
+    if host == "grokipedia.com" or host.endswith(".grokipedia.com"):
+        return "Grokipedia — tertiary reference; verify against primary sources"
     if host.endswith((
         "polri.go.id", "presidenri.go.id", "setkab.go.id",
         "kompolnas.go.id", "naruto-official.com", "shueisha.co.jp",
@@ -3879,11 +3884,14 @@ def _append_all_biography_references(answer, sources, language):
             return match.group(0)
         clean_label = label.strip()
         if re.fullmatch(
-            r"(?:\d+(?:\s*[,;–-]\s*\d+)*|(?:source|reference|ref)\s*\d*|"
-            r".*(?:wikipedia|fandom|grokipedia|wiki|official source|reference|source))",
+            r"(?:\d+(?:\s*[,;–-]\s*\d+)*|(?:source|reference|ref)\s*\d*)",
             clean_label,
             re.I,
         ):
+            return ""
+        trailing_text = match.string[match.end():]
+        trailing_text = trailing_text.lstrip()
+        if not trailing_text or trailing_text.startswith(("\\n", ".", "!", "?")):
             return ""
         return clean_label
 
