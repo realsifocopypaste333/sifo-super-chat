@@ -1734,12 +1734,12 @@ def _media_markdown_label(value, fallback):
 
 
 MEDIA_SEARCH_ROOT = Path(settings.BASE_DIR) / "media_search"
-MEDIA_SEARCH_TARGET_IMAGES = 100
-MEDIA_SEARCH_MAX_IMAGES = 120
-MEDIA_SEARCH_SEARCH_VARIANTS = 5
-MEDIA_SEARCH_MAX_IMAGE_BYTES = 2 * 1024 * 1024
-MEDIA_SEARCH_MAX_TOTAL_BYTES = 160 * 1024 * 1024
-MEDIA_SEARCH_TTL_SECONDS = 7 * 24 * 60 * 60
+MEDIA_SEARCH_TARGET_IMAGES = 2001
+MEDIA_SEARCH_MAX_IMAGES = 3000
+MEDIA_SEARCH_SEARCH_VARIANTS = 9
+MEDIA_SEARCH_MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MEDIA_SEARCH_MAX_TOTAL_BYTES = 8 * 1024 * 1024 * 1024
+MEDIA_SEARCH_TTL_SECONDS = 24 * 60 * 60
 _MEDIA_IMAGE_TYPES = {
     ".jpg": "image/jpeg",
     ".png": "image/png",
@@ -1882,7 +1882,7 @@ def _media_search_folder(asset_id):
 def resolve_media_search_image(asset_id, filename):
     """Return a bounded image file and its verified MIME type for an authenticated viewer."""
     folder = _media_search_folder(asset_id)
-    if folder is None or not re.fullmatch(r"photo-\d{2,3}\.(?:jpg|png|gif|webp|avif|bmp|tif)", str(filename or "")):
+    if folder is None or not re.fullmatch(r"photo-\d{5}\.(?:jpg|png|gif|webp|avif|bmp|tif)", str(filename or "")):
         return None
     images_dir = (folder / "images").resolve()
     try:
@@ -1904,7 +1904,7 @@ def resolve_media_search_archive(asset_id):
     folder = _media_search_folder(asset_id)
     if folder is None:
         return None
-    for candidate in ("photos.7z", "photos.zip"):
+    for candidate in ("photos.7z",):
         path = (folder / candidate).resolve()
         try:
             path.relative_to(folder)
@@ -1937,8 +1937,8 @@ def _cleanup_media_search_archives(now=None):
         total_size = sum(item[2] for item in entries)
         while entries and (
             now - entries[0][0] > MEDIA_SEARCH_TTL_SECONDS
-            or len(entries) > 80
-            or total_size > 512 * 1024 * 1024
+            or len(entries) > 12
+            or total_size > 12 * 1024 * 1024 * 1024
         ):
             _modified, path, size = entries.pop(0)
             shutil.rmtree(path, ignore_errors=True)
@@ -1951,22 +1951,22 @@ def _create_media_search_7z(folder, filenames):
     """Create and test a real 7z archive with the installed 7-Zip executable."""
     executable = shutil.which("7zz") or shutil.which("7z")
     if not executable:
-        logger.warning("7-Zip is not installed; photo collage will be shown without an archive.")
-        return None
+        logger.error("7-Zip is required; do not publish a collage without a verified .7z archive.")
+        raise RuntimeError("7zz/7z wajib terpasang untuk membuat arsip .7z.")
     folder = Path(folder)
     archive = folder / "photos.7z"
     members = [f"images/{name}" for name in filenames] + ["sources.txt"]
     try:
         result = subprocess.run(
             [executable, "a", "-t7z", "-mx=1", "-y", str(archive), *members],
-            cwd=str(folder), text=True, capture_output=True, timeout=240, check=False,
+            cwd=str(folder), text=True, capture_output=True, timeout=1800, check=False,
         )
         if result.returncode != 0 or not archive.is_file() or archive.stat().st_size <= 0:
             detail = (result.stderr or result.stdout or "7-Zip failed").strip()[:500]
             raise RuntimeError(detail)
         verified = subprocess.run(
             [executable, "t", str(archive)],
-            cwd=str(folder), text=True, capture_output=True, timeout=90, check=False,
+            cwd=str(folder), text=True, capture_output=True, timeout=600, check=False,
         )
         if verified.returncode != 0:
             detail = (verified.stderr or verified.stdout or "7z integrity check failed").strip()[:500]
@@ -1977,7 +1977,7 @@ def _create_media_search_7z(folder, filenames):
             pass
         return archive
     except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
-        logger.warning("Could not create or verify the photo 7z archive: %s", exc.__class__.__name__)
+        logger.exception("Could not create or verify the required 7z archive")
         try:
             archive.unlink()
         except OSError:
@@ -1986,177 +1986,137 @@ def _create_media_search_7z(folder, filenames):
 
 
 def _create_media_search_archive(folder, filenames):
-    """Prefer verified 7z; fall back to a verified ZIP using Python's stdlib."""
-    archive = _create_media_search_7z(folder, filenames)
-    if archive is not None:
-        return archive
-
-    folder = Path(folder)
-    zip_path = folder / "photos.zip"
-    members = [f"images/{name}" for name in filenames] + ["sources.txt"]
-    try:
-        with zipfile.ZipFile(
-            zip_path, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=1
-        ) as bundle:
-            for member in members:
-                source = (folder / member).resolve()
-                source.relative_to(folder.resolve())
-                if not source.is_file() or source.is_symlink():
-                    raise OSError("A media archive member is unavailable.")
-                bundle.write(source, arcname=member)
-
-        with zipfile.ZipFile(zip_path, mode="r") as bundle:
-            if bundle.testzip() is not None:
-                raise OSError("The ZIP archive failed its integrity check.")
-        try:
-            os.chmod(zip_path, 0o600)
-        except OSError:
-            pass
-        return zip_path
-    except (OSError, ValueError, zipfile.BadZipFile) as exc:
-        logger.warning("Could not create or verify the photo ZIP archive: %s", exc.__class__.__name__)
-        try:
-            zip_path.unlink()
-        except OSError:
-            pass
-        return None
+    """A real, integrity-tested .7z is mandatory; no ZIP fallback."""
+    return _create_media_search_7z(folder, filenames)
 
 
 def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES) -> str:
-    """Collect at least 100 distinct, validated web photos when sources provide them."""
+    """Direct web image search; require 2,001 valid unique downloads and a tested .7z."""
     try:
         query = _media_query(query)
-        target_images = max(
-            MEDIA_SEARCH_TARGET_IMAGES,
-            min(int(max_results), MEDIA_SEARCH_MAX_IMAGES),
-        )
+        target_images = max(MEDIA_SEARCH_TARGET_IMAGES, min(int(max_results), MEDIA_SEARCH_MAX_IMAGES))
     except (TypeError, ValueError):
         return ""
 
     search_queries = []
     for candidate in (
-        query,
-        f"{query} photos",
-        f"{query} portrait",
-        f"{query} gallery",
-        f"{query} event",
-    )[:MEDIA_SEARCH_SEARCH_VARIANTS]:
-        normalized = re.sub(r"\s+", " ", candidate).strip()
-        if normalized.casefold() not in {value.casefold() for value in search_queries}:
+        query, f"{query} photos", f"{query} images", f"{query} gallery",
+        f"{query} pictures", f"{query} portrait", f"{query} event",
+        f"{query} collection", f"{query} wallpapers",
+    ):
+        normalized = re.sub(r"\\s+", " ", candidate).strip()
+        if normalized.casefold() not in {item.casefold() for item in search_queries}:
             search_queries.append(normalized)
-
-    search_limit = min(160, max(120, target_images + 40))
-    candidates = []
-    seen_urls = set()
-    for search_query in search_queries:
-        try:
-            results = list(DDGS().images(search_query, max_results=search_limit) or [])
-        except Exception as exc:
-            logger.info("Image search variant unavailable: %s", exc.__class__.__name__)
-            continue
-        for item in results:
-            if not isinstance(item, dict):
-                continue
-            urls = []
-            for raw_url in (item.get("image"), item.get("thumbnail")):
-                image_url = _safe_public_media_url(raw_url)
-                if image_url and image_url not in seen_urls:
-                    seen_urls.add(image_url)
-                    urls.append(image_url)
-            if not urls:
-                continue
-            label = _media_markdown_label(item.get("title") or item.get("source"), "Photo")
-            candidates.append({
-                "urls": urls,
-                "label": label,
-                "search_query": search_query,
-            })
-
-    if not candidates:
-        return ""
 
     _cleanup_media_search_archives()
     asset_id = str(uuid.uuid4())
     folder = MEDIA_SEARCH_ROOT / asset_id
     images_dir = folder / "images"
     images_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
-    entries = []
-    filenames = []
-    source_lines = ["SIFO photo search", f"Query: {query}", f"Target: {target_images}", ""]
-    seen_hashes = set()
+    entries, filenames = [], []
+    source_lines = ["SIFO direct web image search", f"Query: {query}", f"Required: {MEDIA_SEARCH_TARGET_IMAGES} images", ""]
+    seen_urls, seen_hashes = set(), set()
     total_bytes = 0
 
-    def download_candidate(task):
-        sequence, candidate = task
-        for image_url in candidate["urls"]:
-            downloaded = _download_public_media_image(image_url, images_dir, sequence)
-            if downloaded:
-                image_path, mime_type, image_size = downloaded
-                return image_path, mime_type, image_size, candidate, image_url
-        return None
-
-    with ThreadPoolExecutor(max_workers=8, thread_name_prefix="sifo-image-download") as pool:
-        batch_size = 16
-        for offset in range(0, len(candidates), batch_size):
-            batch = candidates[offset:offset + batch_size]
-            tasks = [(offset + index + 1, item) for index, item in enumerate(batch)]
-            downloaded_batch = list(pool.map(download_candidate, tasks))
-            for downloaded in downloaded_batch:
-                if not downloaded:
-                    continue
-                image_path, _mime_type, image_size, candidate, image_url = downloaded
-                if len(entries) >= target_images:
-                    try:
-                        image_path.unlink()
-                    except OSError:
-                        pass
-                    continue
-                if total_bytes + image_size > MEDIA_SEARCH_MAX_TOTAL_BYTES:
-                    try:
-                        image_path.unlink()
-                    except OSError:
-                        pass
-                    continue
-                try:
-                    digest = hashlib.sha256(image_path.read_bytes()).hexdigest()
-                except OSError:
-                    continue
-                if digest in seen_hashes:
-                    try:
-                        image_path.unlink()
-                    except OSError:
-                        pass
-                    continue
-                seen_hashes.add(digest)
-                total_bytes += image_size
-                label = candidate["label"]
-                filenames.append(image_path.name)
-                entries.append(
-                    f"![{label}](/api/media-search/{asset_id}/images/{image_path.name}/)"
-                )
-                source_lines.append(
-                    f"{image_path.name}\t{label}\t{image_url}\t{candidate['search_query']}"
-                )
-            if len(entries) >= target_images:
-                break
-
-    if not entries:
-        shutil.rmtree(folder, ignore_errors=True)
-        return ""
-
-    sources_path = folder / "sources.txt"
-    sources_path.write_text("\n".join(source_lines) + "\n", encoding="utf-8")
     try:
-        os.chmod(sources_path, 0o600)
-    except OSError:
-        pass
-    archive = _create_media_search_archive(folder, filenames)
-    if archive:
-        archive_format = archive.suffix.lstrip(".").upper()
-        entries.append(
-            f"[Unduh semua foto · {len(entries)} foto ({archive_format})](/api/media-search/{asset_id}/archive/)"
+        with ThreadPoolExecutor(max_workers=12, thread_name_prefix="sifo-image-download") as pool:
+            for search_query in search_queries:
+                if len(entries) >= target_images:
+                    break
+                try:
+                    candidates_raw = list(DDGS().images(search_query, max_results=1200) or [])
+                except Exception as exc:
+                    logger.info("Image search variant unavailable: %s", exc.__class__.__name__)
+                    continue
+
+                candidates = []
+                for item in candidates_raw:
+                    if not isinstance(item, dict):
+                        continue
+                    image_url = _safe_public_media_url(item.get("image"))
+                    if not image_url or image_url in seen_urls:
+                        continue
+                    seen_urls.add(image_url)
+                    candidates.append({
+                        "url": image_url,
+                        "label": _media_markdown_label(item.get("title") or item.get("source"), "Photo"),
+                        "search_query": search_query,
+                    })
+
+                for offset in range(0, len(candidates), 36):
+                    if len(entries) >= target_images:
+                        break
+                    batch = candidates[offset:offset + 36]
+                    task_start = len(entries) + 1
+
+                    def download_one(task):
+                        number, candidate = task
+                        result = _download_public_media_image(candidate["url"], images_dir, number)
+                        if not result:
+                            return None
+                        path, mime, size = result
+                        try:
+                            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+                        except OSError:
+                            path.unlink(missing_ok=True)
+                            return None
+                        return path, mime, size, digest, candidate
+
+                    downloaded = list(pool.map(download_one, [
+                        (task_start + idx, item) for idx, item in enumerate(batch)
+                    ]))
+                    for result in downloaded:
+                        if not result:
+                            continue
+                        path, _mime, size, digest, candidate = result
+                        if digest in seen_hashes or total_bytes + size > MEDIA_SEARCH_MAX_TOTAL_BYTES:
+                            path.unlink(missing_ok=True)
+                            continue
+                        seen_hashes.add(digest)
+                        total_bytes += size
+                        number = len(entries) + 1
+                        final_path = images_dir / f"photo-{number:05d}{path.suffix.lower()}"
+                        if path != final_path:
+                            path.replace(final_path)
+                        filenames.append(final_path.name)
+                        entries.append(
+                            f"![{candidate['label']}](/api/media-search/{asset_id}/images/{final_path.name}/)"
+                        )
+                        source_lines.append(
+                            f"{final_path.name}\\t{candidate['label']}\\t{candidate['url']}\\t{candidate['search_query']}"
+                        )
+                        if len(entries) >= target_images:
+                            break
+
+        if len(entries) < MEDIA_SEARCH_TARGET_IMAGES:
+            raise RuntimeError(
+                f"Foto web valid hanya {len(entries)}; syarat minimal {MEDIA_SEARCH_TARGET_IMAGES}. "
+                "Collage parsial dan arsip tidak akan diterbitkan."
+            )
+
+        (folder / "sources.txt").write_text("\\n".join(source_lines) + "\\n", encoding="utf-8")
+        os.chmod(folder / "sources.txt", 0o600)
+        archive = _create_media_search_archive(folder, filenames)
+        if not archive or archive.suffix.lower() != ".7z":
+            raise RuntimeError("Arsip .7z tervalidasi tidak tersedia.")
+        executable = shutil.which("7zz") or shutil.which("7z")
+        listing = subprocess.run(
+            [executable, "l", "-slt", str(archive)],
+            cwd=str(folder), text=True, capture_output=True, timeout=300, check=False,
         )
-    return "\n\n".join(entries)
+        if listing.returncode != 0:
+            raise RuntimeError("Isi arsip .7z tidak dapat diverifikasi.")
+        member_count = sum(1 for line in listing.stdout.splitlines() if line.startswith("Path = images/photo-"))
+        if member_count != len(entries) or member_count < MEDIA_SEARCH_TARGET_IMAGES:
+            raise RuntimeError(f"Jumlah isi arsip salah: {member_count}/{len(entries)}.")
+        entries.append(f"[Unduh semua foto · {member_count} foto (7Z)](/api/media-search/{asset_id}/archive/)")
+        return "\\n\\n".join(entries)
+    except Exception as exc:
+        shutil.rmtree(folder, ignore_errors=True)
+        logger.exception("Direct web photo collection failed")
+        raise RuntimeError(
+            "Pencarian langsung web gagal memenuhi syarat: minimal 2.001 foto asli dan arsip .7z terverifikasi."
+        ) from exc
 
 
 
