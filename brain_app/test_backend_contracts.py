@@ -818,7 +818,7 @@ class VoiceSynthesisTests(SimpleTestCase):
             media.KARAOKE_COMMA_PAUSE_SECONDS,
         )
         self.assertEqual(
-            media._karaoke_pause_after("akhir paragraf", "\\n\\nkata berikutnya"),
+            media._karaoke_pause_after("akhir paragraf", "\n\nkata berikutnya"),
             media.KARAOKE_PARAGRAPH_PAUSE_SECONDS,
         )
 
