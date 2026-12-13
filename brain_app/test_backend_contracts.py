@@ -567,7 +567,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertNotIn("sifo-sources-stack", source)
         self.assertNotIn("frame.src='/api/web-reader/", source)
         self.assertIn("function safeVideoEmbedUrl(raw)", source)
-        self.assertIn("if(host==='www.youtube-nocookie.com'", source)
+        self.assertIn("youtubeHosts.has(host)", source)
         self.assertIn("if(host==='player.bilibili.com'&&path==='/player.html')", source)
         self.assertIn("n.referrerPolicy='strict-origin-when-cross-origin'", source)
         self.assertNotIn("frame.contentDocument", source)
