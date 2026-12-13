@@ -2347,7 +2347,7 @@ def api_web_reader(request):
 
         # The archived bytes remain untouched. This preview-only base element
         # resolves relative CSS/image links back to the original website.
-        if media_type in {"text/html", "application/xhtml+xml"}:
+        if media_type in {"text/html", "application/xhtml+xml"} and b"\x00" not in raw_html[:1024]:
             base_tag = (
                 '<base href="' + html.escape(str(source.get("url") or ""), quote=True) + '">'
             ).encode("ascii", errors="xmlcharrefreplace")
