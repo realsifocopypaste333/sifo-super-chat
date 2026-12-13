@@ -1757,14 +1757,25 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "url": "https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo",
                 "source_class": "English Wikipedia — secondary reference",
                 "downloaded": True,
+                "html_bytes": 128,
+                "content_type": "text/html; charset=utf-8",
+                "archive_member": "sources/001-wikipedia.html",
             }],
         )
+
+        def register_preview(_archive, sources, owner_id):
+            self.assertEqual(owner_id, 77)
+            sources[0]["source_token"] = "P" * 32
+            return 1
+
         with patch.object(
             services, "_biography_model_candidates",
             return_value=[("ollama", "lfm3-nothink:latest")],
         ), patch.object(
             services, "_call_biography_research_model",
             side_effect=services.EmptyAssistantResponseError("empty model output"),
+        ), patch.object(
+            services, "_register_web_research_sources", side_effect=register_preview
         ), patch(
             "brain_app.git_orchestration.record_web_research",
             return_value={"research_id": "research-1", "stored_in": "sqlite-git-orchestration"},
@@ -1775,12 +1786,15 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "ollama",
                 "lfm3-nothink:latest",
                 "en",
+                source_owner_id=77,
             )
-        self.assertIn("Only extracted text/API data was received", result["jawaban"])
+        self.assertIn("[[SIFO_WEB_SOURCE_PAGE:" + ("P" * 32), result["jawaban"])
         self.assertNotIn("Complete source text retained", result["jawaban"])
         self.assertTrue(result["belajar"]["ok"])
         self.assertEqual(persist.call_count, 1)
-        self.assertNotIn("Complete source text retained", persist.call_args.kwargs["body"])
+        self.assertIn("https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo", persist.call_args.kwargs["body"])
+        self.assertNotIn("[[SIFO_WEB_SOURCE_PAGE:", persist.call_args.kwargs["body"])
+        self.assertNotIn("P" * 32, persist.call_args.kwargs["body"])
         self.assertNotIn("source_token", json.dumps(persist.call_args.kwargs["sources"]))
         self.assertIsNone(persist.call_args.kwargs["archive_bytes"])
 
