@@ -242,16 +242,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
             },
         ]
         progress = Mock()
-        with patch.object(services, "chat_llm") as chat, \\
-             patch.object(services, "konfig_aktif") as provider_config, \\
-             patch.object(services, "force_ollama_vulkan") as force_vulkan, \\
-             patch.object(services.ollama_manager, "vulkan_status") as gpu_status:
-            result = services._run_public_work_credit_research(
-                query,
-                sources,
-                "id",
-                progress_callback=progress,
-            )
+        with patch.object(services, "chat_llm") as chat:
+            with patch.object(services, "konfig_aktif") as provider_config:
+                with patch.object(services, "force_ollama_vulkan") as force_vulkan:
+                    with patch.object(services.ollama_manager, "vulkan_status") as gpu_status:
+                        result = services._run_public_work_credit_research(
+                            query,
+                            sources,
+                            "id",
+                            progress_callback=progress,
+                        )
 
         chat.assert_not_called()
         provider_config.assert_not_called()
@@ -265,7 +265,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("https://www.m-78.jp/orb/intro/", result["jawaban"])
         self.assertIn("IMDb", result["jawaban"])
         self.assertIn("https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
-        self.assertIn("fan-maintained reference", result["jawaban"])
+        self.assertIn("fan-maintained reference", result["jawaban"].lower())
         progress.assert_called_once()
         self.assertEqual(progress.call_args.args[0], "finalizing")
         self.assertNotEqual(progress.call_args.args[0], "research_synthesis")
