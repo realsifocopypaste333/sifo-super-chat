@@ -1691,7 +1691,7 @@ function sanitizeOriginalSourceNode(node,baseUrl){
    continue;
   }
   if(['srcset','imagesrcset'].includes(name)){
-   if(/^data:image\/i.test(raw.trim())){clone.setAttribute(name,raw);continue}
+   if(/^data:image\//i.test(raw.trim())){clone.setAttribute(name,raw);continue}
    const candidates=raw.split(',').map(candidate=>{
     const parts=candidate.trim().match(/^(\S+)(\s+.*)?$/);
     if(!parts)return '';
@@ -1712,7 +1712,7 @@ function sanitizeOriginalSourceNode(node,baseUrl){
   if(resolvedImage)clone.setAttribute('src',resolvedImage);
   const lazySet=['data-original-srcset','data-srcset','data-lazy-srcset']
    .map(attribute=>node.getAttribute(attribute)).find(value=>String(value||'').trim());
-  if(lazySet&&!/^data:image\/i.test(lazySet.trim())){
+  if(lazySet&&!/^data:image\//i.test(lazySet.trim())){
    const candidates=lazySet.split(',').map(candidate=>{
     const parts=candidate.trim().match(/^(\S+)(\s+.*)?$/);
     if(!parts)return '';
