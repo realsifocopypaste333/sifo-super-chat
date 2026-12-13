@@ -1894,7 +1894,7 @@ def _chat_web_tool_sources(tool_name, result, requested_url=""):
 
 
 def _run_direct_web_lookup(query, response_language, progress_callback=None, source_owner_id=None):
-    """Search in parallel, open relevant pages in parallel, and display full extracted text."""
+    """Search in parallel, archive original HTML, and show separate source panels."""
     language = _normalize_chat_response_language(response_language)
     subject = _direct_web_lookup_subject(query)
     search_queries = (
@@ -2935,9 +2935,7 @@ def _append_original_web_source_panels(answer, query, sources, owner_id, languag
         maxsplit=1,
     )[0].rstrip()
     heading = "## Original source pages" if _normalize_chat_response_language(language) == "en" else "## Halaman sumber asli"
-    panel_body = panels.splitlines()
-    if panel_body and panel_body[0].startswith("# "):
-        panel_body = panel_body[1:]
+    panel_body = panels.splitlines()[4:]
     combined = body + "\n\n---\n\n" + heading + "\n\n" + "\n".join(panel_body).strip()
     return combined.strip()
 
@@ -4348,7 +4346,7 @@ def _run_explicit_biography_research(
     previous_summary="", summary_through_message_id=0, progress_callback=None,
     progress_language=None, source_owner_id=None,
 ):
-    """Read all page text in batches, compose one article and persist it."""
+    """Display original page snapshots from the verified temporary 7z archive."""
     language = _normalize_chat_response_language(response_language)
     provider_label = f"{provider}:{model}"
     subject = _public_biography_subject(query) or str(query or "").strip()
