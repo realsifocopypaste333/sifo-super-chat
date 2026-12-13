@@ -225,6 +225,9 @@ karaoke_selection_contract = [
     "playSelection.onclick=()=>",
     "playKaraoke(selectionText)",
     "uiLanguage()==='en'?'Sel.':'Blok'",
+    "playSelection.className='tts-selection-button'",
+    "#page-chat .msg-row .bubble-tts-actions button.tts-selection-button",
+    "min-width:32px!important",
     "play.onclick=()=>playKaraoke('',c)",
 ]
 missing_karaoke_selection = [item for item in karaoke_selection_contract if item not in html and item not in js]
