@@ -3002,42 +3002,6 @@ def _public_work_credit_unavailable_response(query, language):
     )
 
 
-def _public_work_credit_source_fallback(sources, query, language):
-    title = _public_work_credit_title(query) or str(query or "").strip()
-    english = language == "en"
-    lines = [
-        f"# {title}",
-        "",
-        "## Retrieved credit sources" if english else "## Sumber kredit yang berhasil diambil",
-        "",
-        (
-            "The excerpts below are source material, not a synthesized conclusion. "
-            "Full-page and search-only records are clearly distinguished."
-            if english else
-            "Kutipan berikut adalah bahan sumber, belum merupakan kesimpulan sintesis. "
-            "Catatan halaman penuh dan cuplikan pencarian dibedakan dengan jelas."
-        ),
-        "",
-    ]
-    for index, source in enumerate(sources, start=1):
-        url = str(source.get("url") or source.get("requested_url") or "").strip()
-        if not url:
-            continue
-        safe_url = url.replace("(", "%28").replace(")", "%29")
-        status = (
-            "full page downloaded" if source.get("downloaded") else "search excerpt only"
-        )
-        lines.extend([
-            f"### {index}. [{source.get('title') or title}]({safe_url})",
-            "",
-            f"*{source.get('source_class') or 'External source'} · {status}*",
-            "",
-            str(source.get("text") or "")[:10000],
-            "",
-        ])
-    return "\n".join(lines).strip()
-
-
 def _work_credit_source_excerpt(source, max_chars=720):
     """Return a short verbatim credit-related excerpt without asking an LLM to summarize it."""
     body = str(source.get("text") or "")
