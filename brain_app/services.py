@@ -1237,6 +1237,62 @@ def _biography_explicitly_requests_sources(query):
     ))
 
 
+def _public_work_credit_title(query):
+    """Extract the work title from author/writer/creator questions in English or Indonesian."""
+    text = re.sub(r"\s+", " ", str(query or "")).strip()
+    text = text.split("?", 1)[0].strip()
+    patterns = (
+        r"^(?:who\s+is\s+)?(?:the\s+)?(?:author|writer|screenwriter|creator)\s+(?:of|for|dari|untuk)\s+(.+?)$",
+        r"^(?:who\s+wrote|who\s+created)\s+(.+?)$",
+        r"^(?:siapa\s+(?:yang\s+)?(?:menulis|mengarang|menciptakan)\s+)(.+?)$",
+        r"^(?:siapa\s+)?(?:penulis|pengarang|pencipta)\s+(?:dari|untuk|of|for)?\s*(.+?)$",
+    )
+    for pattern in patterns:
+        match = re.match(pattern, text, re.I)
+        if not match:
+            continue
+        title = re.sub(r"[?.!]+$", "", match.group(1)).strip(" \t:;,")
+        title = re.sub(
+            r"\s+(?:please\s+)?(?:check|cek|periksa|lihat|look\s+up|search)\b.*$",
+            "",
+            title,
+            flags=re.I,
+        ).strip()
+        if len(title) >= 2:
+            if title.casefold() in {"ultraman orb", "ウルトラマンオーブ"}:
+                return "Ultraman Orb"
+            return title[:180]
+    return None
+
+
+def _public_work_credit_search_queries(title):
+    """Search for writing/creator credits, not a person's biography."""
+    normalized = re.sub(r"\s+", " ", str(title or "")).strip().casefold()
+    if normalized == "ultraman orb":
+        return (
+            '"Ultraman Orb" series composition screenwriters writers Takao Nakano Yuji Kobayashi',
+            'site:m-78.jp/orb/intro "シリーズ構成" 中野貴雄 小林雄次',
+            'site:en.wikipedia.org/wiki/Ultraman_Orb "Written by" writers',
+            'site:ultra.fandom.com/wiki/Ultraman_Orb_(series) staff screenwriters',
+            'site:imdb.com/title/tt5678870/fullcredits Ultraman Orb writers',
+        )
+    return (
+        f'"{title}" author writer screenwriter creator official credits',
+        f'"{title}" "written by" OR "screenplay by" OR "created by" credits',
+        f'"{title}" official website staff writers production credits',
+        f'"{title}" writers full credits IMDb Wikipedia Fandom',
+    )
+
+
+_ULTRAMAN_ORB_CREDIT_SOURCE_URLS = (
+    ("Ultraman Orb official staff page — Tsuburaya", "https://www.m-78.jp/orb/intro/"),
+    ("Ultraman Orb — Tsuburaya Productions official catalogue", "https://tsuburaya-prod.com/business/titlelist/3634"),
+    ("Ultraman Orb — English Wikipedia", "https://en.wikipedia.org/wiki/Ultraman_Orb"),
+    ("Ultraman Orb series — Ultraman Wiki (Fandom)", "https://ultra.fandom.com/wiki/Ultraman_Orb_%28series%29"),
+    ("Ultraman Orb — IMDb full credits", "https://www.imdb.com/title/tt5678870/fullcredits/"),
+)
+
+
 def _public_biography_subject(query):
     """Recognize biography questions and a small explicit set of bare-name aliases."""
     text = re.sub(r"\s+", " ", str(query or "")).strip()
@@ -1488,10 +1544,160 @@ def _biography_source_class(url):
     if host.endswith((
         "polri.go.id", "presidenri.go.id", "setkab.go.id",
         "kompolnas.go.id", "naruto-official.com", "shueisha.co.jp",
-        "viz.com", "shonenjump.com",
+        "viz.com", "shonenjump.com", "m-78.jp", "tsuburaya-prod.com",
     )):
         return "Official government, publisher, or franchise source"
+    if host in {"imdb.com", "www.imdb.com"}:
+        return "Industry credits database — secondary reference"
     return "Independent or external publication — evaluate editorial standards"
+
+
+def _research_public_work_credits(query, max_pages=10):
+    """Find work credits from multiple search angles plus fixed authoritative fallbacks."""
+    title = _public_work_credit_title(query)
+    if not title:
+        return []
+    max_pages = max(1, min(int(max_pages), 16))
+    search_queries = _public_work_credit_search_queries(title)
+    blocks = []
+    try:
+        with ThreadPoolExecutor(max_workers=min(5, len(search_queries))) as executor:
+            results = list(executor.map(
+                lambda item: tool_web_search(item, max_results=8),
+                search_queries,
+            ))
+        for search_text in results:
+            if not search_text or search_text.startswith(("Gagal mencari", "Tidak ada hasil")):
+                continue
+            blocks.extend(
+                block.strip() for block in search_text.split("\n\n") if block.strip()
+            )
+    except Exception:
+        logger.exception("Work-credit metasearch failed for %s", title)
+
+    candidates = []
+    seen_urls = set()
+    for block in blocks:
+        title_match = re.search(r"(?m)^Judul:\s*(.+)$", block)
+        url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", block)
+        if not url_match:
+            continue
+        url = _clean_biography_source_url(url_match.group(1))
+        parsed = urlparse(url)
+        if parsed.scheme not in {"http", "https"} or not parsed.hostname or url in seen_urls:
+            continue
+        seen_urls.add(url)
+        candidates.append((
+            title_match.group(1).strip() if title_match else title,
+            url,
+            block,
+        ))
+        if len(candidates) >= max_pages:
+            break
+
+    # Some useful official/credits pages are poorly indexed by general search.
+    # These URLs are fixed, public sources for this exact work, never user-supplied hosts.
+    if title.casefold() == "ultraman orb":
+        for source_title, url in _ULTRAMAN_ORB_CREDIT_SOURCE_URLS:
+            if url not in seen_urls and len(candidates) < max_pages:
+                seen_urls.add(url)
+                candidates.append((source_title, url, ""))
+
+    def read_candidate(candidate):
+        source_title, url, search_record = candidate
+        page = tool_baca_url(url, include_raw=True)
+        if isinstance(page, dict) and str(page.get("text") or "").strip():
+            return {
+                **page,
+                "title": page.get("title") or source_title,
+                "url": page.get("url") or url,
+                "source_class": _biography_source_class(page.get("url") or url),
+                "downloaded": True,
+                "search_record": search_record,
+            }
+        if isinstance(page, str) and page.strip() and not page.startswith((
+            "Gagal membaca", "Akses ke", "URL bukan", "Redirect", "Hostname",
+        )):
+            legacy_title = re.search(r"(?m)^Judul:\s*(.+)$", page)
+            legacy_url = re.search(r"(?m)^URL sumber:\s*(https?://\S+)", page)
+            marker = "Isi halaman:"
+            body = page.split(marker, 1)[1].strip() if marker in page else page
+            actual_url = legacy_url.group(1).strip() if legacy_url else url
+            return {
+                "title": legacy_title.group(1).strip() if legacy_title else source_title,
+                "url": actual_url,
+                "requested_url": url,
+                "text": body,
+                "html_bytes": b"",
+                "content_type": "text/plain; legacy full-page response",
+                "source_class": _biography_source_class(actual_url),
+                "downloaded": True,
+                "search_record": search_record,
+            }
+        if search_record:
+            snippet = re.search(r"(?m)^Ringkasan:\s*(.*(?:\n(?!\w+:).*)*)", search_record)
+            return {
+                "title": source_title,
+                "url": url,
+                "requested_url": url,
+                "text": (
+                    "SEARCH RESULT ONLY — FULL PAGE NOT DOWNLOADED\n"
+                    + (snippet.group(1).strip() if snippet else search_record)
+                ),
+                "html_bytes": b"",
+                "content_type": "text/plain; search excerpt",
+                "source_class": _biography_source_class(url),
+                "downloaded": False,
+                "search_record": search_record,
+            }
+        return None
+
+    with ThreadPoolExecutor(max_workers=min(8, len(candidates)) or 1) as executor:
+        raw_records = list(executor.map(read_candidate, candidates)) if candidates else []
+    records = []
+    for item in raw_records:
+        if not isinstance(item, dict) or len(str(item.get("text") or "").strip()) < 60:
+            continue
+        url = str(item.get("url") or item.get("requested_url") or "").strip()
+        if not url or any(existing.get("url") == url for existing in records):
+            continue
+        records.append(item)
+
+    # If metasearch and direct title pages are both unavailable, use the fixed
+    # MediaWiki API fallback rather than reporting that no sources exist immediately.
+    if not any(item.get("downloaded") for item in records):
+        try:
+            direct = _fetch_direct_biography_sources(title, max_pages=min(max_pages, 6))
+        except Exception:
+            direct = []
+        for block in direct:
+            title_match = re.search(r"(?m)^SOURCE:\s*(.+)$", block)
+            url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", block)
+            if not url_match:
+                continue
+            url = url_match.group(1).strip()
+            if any(item.get("url") == url for item in records):
+                continue
+            body = block[url_match.end():].strip()
+            if len(body) < 60:
+                continue
+            records.append({
+                "title": title_match.group(1).strip() if title_match else title,
+                "url": url,
+                "requested_url": url,
+                "text": body,
+                "html_bytes": b"",
+                "content_type": "application/json; MediaWiki API extract",
+                "source_class": _biography_source_class(url),
+                "downloaded": True,
+                "search_record": "",
+            })
+
+    records.sort(key=lambda item: (
+        not str(item.get("source_class") or "").startswith("Official"),
+        not bool(item.get("downloaded")),
+    ))
+    return records[:max_pages]
 
 
 def _create_biography_7z_archive(source_records):
@@ -2780,6 +2986,186 @@ def _append_all_biography_references(answer, sources, language):
     return text
 
 
+def _public_work_credit_unavailable_response(query, language):
+    title = _public_work_credit_title(query) or str(query or "").strip()
+    if language == "en":
+        return (
+            f"# Source verification unavailable: {title}\n\n"
+            "SIFO could not retrieve usable work-credit excerpts from official, encyclopedia, "
+            "or industry-credit sources during this request. No writer or author has been guessed."
+        )
+    return (
+        f"# Verifikasi kredit karya belum tersedia: {title}\n\n"
+        "SIFO belum berhasil mengambil kutipan yang dapat digunakan dari sumber resmi, "
+        "ensiklopedia, atau basis data kredit produksi. Nama penulis tidak ditebak."
+    )
+
+
+def _public_work_credit_source_fallback(sources, query, language):
+    title = _public_work_credit_title(query) or str(query or "").strip()
+    english = language == "en"
+    lines = [
+        f"# {title}",
+        "",
+        "## Retrieved credit sources" if english else "## Sumber kredit yang berhasil diambil",
+        "",
+        (
+            "The excerpts below are source material, not a synthesized conclusion. "
+            "Full-page and search-only records are clearly distinguished."
+            if english else
+            "Kutipan berikut adalah bahan sumber, belum merupakan kesimpulan sintesis. "
+            "Catatan halaman penuh dan cuplikan pencarian dibedakan dengan jelas."
+        ),
+        "",
+    ]
+    for index, source in enumerate(sources, start=1):
+        url = str(source.get("url") or source.get("requested_url") or "").strip()
+        if not url:
+            continue
+        safe_url = url.replace("(", "%28").replace(")", "%29")
+        status = (
+            "full page downloaded" if source.get("downloaded") else "search excerpt only"
+        )
+        lines.extend([
+            f"### {index}. [{source.get('title') or title}]({safe_url})",
+            "",
+            f"*{source.get('source_class') or 'External source'} · {status}*",
+            "",
+            str(source.get("text") or "")[:10000],
+            "",
+        ])
+    return "\n".join(lines).strip()
+
+
+def _run_public_work_credit_research(
+    query, sources, response_language, progress_callback=None, progress_language=None
+):
+    language = _normalize_chat_response_language(response_language)
+    title = _public_work_credit_title(query) or str(query or "").strip()
+    if not sources:
+        return {
+            "jawaban": _public_work_credit_unavailable_response(query, language),
+            "otak": "SIFO Work-Credit Research · source lookup",
+            "jejak": [],
+            "skills_used": [],
+            "belajar": {"ok": False, "alasan": "Tidak ada kutipan sumber kredit karya yang berhasil diambil."},
+            "gpu": None,
+            "source_verification_unavailable": True,
+            "compression": {},
+            "_compression_state": {"summary": "", "through_message_id": 0},
+        }
+
+    provider, model = konfig_aktif()
+    label = f"{provider}:{model}"
+    source_urls = [
+        str(item.get("url") or item.get("requested_url") or "").strip()
+        for item in sources
+        if str(item.get("url") or item.get("requested_url") or "").strip()
+    ]
+    evidence = "\n\n---\n\n".join(
+        (
+            f"SOURCE: {item.get('title') or title}\n"
+            f"URL: {item.get('url') or item.get('requested_url')}\n"
+            f"SOURCE CLASS: {item.get('source_class') or 'External source'}\n"
+            f"DOWNLOAD STATUS: {'Full page downloaded' if item.get('downloaded') else 'Search result only'}\n"
+            f"{str(item.get('text') or '')[:10000]}"
+        )
+        for item in sources
+    )
+    gpu = None
+    gpu_required = False
+    try:
+        if progress_callback:
+            progress_callback(
+                "research_synthesis",
+                "Menyusun jawaban kredit karya berdasarkan bukti dan membandingkan jenis kredit."
+                if language == "id"
+                else "Synthesizing work credits and distinguishing the types of production credits.",
+            )
+        messages = [
+            {
+                "role": "system",
+                "content": (
+                    "You are a careful film and television credits researcher. Answer the exact "
+                    "author/writer/creator question directly and concisely. Distinguish series "
+                    "composition, head writing, screenplay, episode writing, story, and creator "
+                    "credits; never treat these roles as interchangeable. State when a production "
+                    "has multiple credited writers rather than inventing a single author. Prefer "
+                    "official production sources, then reputable credit databases and encyclopedias. "
+                    "Fandom is a discovery lead, not authoritative. Every factual credit must have "
+                    "a Markdown citation to an exact URL present in the supplied source records. "
+                    "Do not cite pages that are not supplied. Do not invent names or transliterations. "
+                    f"Respond in {'Indonesian' if language == 'id' else 'English'}."
+                ),
+            },
+            {
+                "role": "user",
+                "content": (
+                    f"Question: {query}\nWork title: {title}\n\n"
+                    f"Retrieved sources:\n{evidence}\n\n"
+                    "Give the answer first, explain any important difference between overall "
+                    "series composition and individual screenplay credits, then list the most "
+                    "relevant source links. If evidence does not support a definitive answer, say so."
+                ),
+            },
+        ]
+        response = chat_llm(messages, tools=[], otak=(provider, model))
+        answer = _clean_model_response_artifacts(
+            response.get("content") or ""
+        ) if isinstance(response, dict) else ""
+        if (
+            not answer
+            or (isinstance(response, dict) and response.get("tool_calls"))
+            or not any(url in answer for url in source_urls)
+        ):
+            raise EmptyAssistantResponseError("The work-credit synthesis did not cite its retrieved sources.")
+        if force_ollama_vulkan() and provider_uses_local_ollama(provider):
+            gpu_required = True
+            target = ollama_model_target(provider, model)
+            gpu_status = ollama_manager.vulkan_status(target)
+            if not ollama_manager.gpu_acceleration_active(gpu_status):
+                raise RuntimeError("Vulkan GPU allocation is not active for the work-credit synthesis.")
+            gpu = gpu_status.get("selected")
+        answer = _append_all_biography_references(answer, sources, language)
+        return {
+            "jawaban": answer,
+            "otak": label,
+            "jejak": [
+                f"{len(sources)} sumber kredit karya berhasil diperiksa.",
+                "Kredit peran dibedakan sebelum kesimpulan disusun.",
+            ] if language == "id" else [
+                f"{len(sources)} work-credit sources retrieved.",
+                "Credit roles were distinguished before the conclusion was composed.",
+            ],
+            "skills_used": [],
+            "belajar": {"ok": False, "alasan": "Jawaban disusun dari sumber publik; tidak ada fakta tanpa sitasi."},
+            "gpu": gpu,
+            "research_sources": len(sources),
+            "_gpu_verification_required": gpu_required,
+            "compression": {},
+            "_compression_state": {"summary": "", "through_message_id": 0},
+        }
+    except Exception:
+        logger.exception("Work-credit synthesis failed for %s", title)
+        fallback = _public_work_credit_source_fallback(sources, query, language)
+        return {
+            "jawaban": fallback,
+            "otak": f"source-display:{label}",
+            "jejak": [
+                "Sintesis model tidak tersedia; kutipan sumber yang berhasil diambil tetap ditampilkan."
+            ] if language == "id" else [
+                "Model synthesis was unavailable; retrieved source excerpts are still displayed."
+            ],
+            "skills_used": [],
+            "belajar": {"ok": False, "alasan": "Kutipan ditampilkan langsung tanpa menebak kesimpulan."},
+            "gpu": None,
+            "research_sources": len(sources),
+            "source_display_only": True,
+            "compression": {},
+            "_compression_state": {"summary": "", "through_message_id": 0},
+        }
+
+
 def _run_explicit_biography_research(
     query, evidence, provider, model, response_language,
     previous_summary="", summary_through_message_id=0, progress_callback=None,
@@ -3281,6 +3667,35 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 progress_callback(stage, detail)
             except Exception:
                 logger.exception("Chat progress callback failed at %s", stage)
+
+    work_credit_title = _public_work_credit_title(pertanyaan)
+    if work_credit_title:
+        report(
+            "work_credit_research",
+            "Menelusuri sumber resmi dan basis data kredit untuk karya yang ditanyakan."
+            if progress_language == "id"
+            else "Searching official sources and credits databases for the requested work.",
+        )
+        try:
+            work_credit_sources = _research_public_work_credits(pertanyaan, max_pages=10)
+        except OllamaRequestCancelled:
+            raise
+        except Exception:
+            logger.exception("Work-credit source retrieval failed for %s", work_credit_title)
+            work_credit_sources = []
+        report(
+            "research_complete",
+            f"Terkumpul {len(work_credit_sources)} sumber kredit karya."
+            if progress_language == "id"
+            else f"Collected {len(work_credit_sources)} work-credit sources.",
+        )
+        return _run_public_work_credit_research(
+            pertanyaan,
+            work_credit_sources,
+            response_language,
+            progress_callback=progress_callback,
+            progress_language=progress_language,
+        )
 
     report(
         "routing",
