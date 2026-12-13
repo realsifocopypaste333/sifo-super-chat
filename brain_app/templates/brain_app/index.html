@@ -1669,7 +1669,7 @@ function sanitizeOriginalSourceNode(node,baseUrl){
   return link;
  }
  if(tag==='STYLE'){
-  const style=document.createElement('style');
+  const style=document.createElementNS(node.namespaceURI||'http://www.w3.org/1999/xhtml','style');
   const media=node.getAttribute('media');if(media)style.media=media;
   style.textContent=rewriteOriginalSourceCss(node.textContent||'',baseUrl);
   return style;
@@ -1694,7 +1694,7 @@ function sanitizeOriginalSourceNode(node,baseUrl){
   const height=node.getAttribute('height');if(height)embedded.height=height;
   return embedded;
  }
- const clone=document.createElement(tag.toLowerCase());
+ const clone=document.createElementNS(node.namespaceURI||'http://www.w3.org/1999/xhtml',tag.toLowerCase());
  for(const attribute of Array.from(node.attributes)){
   const name=attribute.name.toLowerCase(),raw=attribute.value;
   if(name.startsWith('on')||['srcdoc','nonce','integrity','autofocus'].includes(name))continue;
@@ -1760,17 +1760,28 @@ function renderOriginalSourceMarkup(host,markup,sourceUrl){
    if(safeNode)shadow.appendChild(safeNode);
   });
  }
- const root=document.createElement('div');
+ const root=document.createElementNS('http://www.w3.org/1999/xhtml','html');
+ const sourceHead=document.createElementNS('http://www.w3.org/1999/xhtml','head');
+ const sourceBody=document.createElementNS('http://www.w3.org/1999/xhtml','body');
  root.className='sifo-source-document';
  if(parsed.documentElement.lang)root.lang=parsed.documentElement.lang;
+ if(parsed.documentElement.dir)root.dir=parsed.documentElement.dir;
  if(parsed.body){
-  if(parsed.body.className)root.className+=' '+parsed.body.className;
-  if(parsed.body.getAttribute('style'))root.setAttribute('style',rewriteOriginalSourceCss(parsed.body.getAttribute('style'),sourceUrl));
+  Array.from(parsed.body.attributes).forEach(attribute=>{
+   const name=attribute.name.toLowerCase();
+   if(name.startsWith('on')||['srcdoc','nonce','integrity','autofocus'].includes(name))return;
+   if(name==='style'){
+    const cleanStyle=rewriteOriginalSourceCss(attribute.value,sourceUrl);
+    if(cleanStyle)sourceBody.setAttribute('style',cleanStyle);
+   }else sourceBody.setAttribute(name,attribute.value);
+  });
   Array.from(parsed.body.childNodes).forEach(node=>{
    const safeNode=sanitizeOriginalSourceNode(node,sourceUrl);
-   if(safeNode)root.appendChild(safeNode);
+   if(safeNode)sourceBody.appendChild(safeNode);
   });
  }
+ Array.from(shadow.childNodes).slice(1).forEach(node=>sourceHead.appendChild(node));
+ root.append(sourceHead,sourceBody);
  shadow.appendChild(root);
  host.removeAttribute('aria-busy');
  host.dataset.rendered='true';

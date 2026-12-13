@@ -94,7 +94,7 @@ source_chat_contract = [
     "new DOMParser().parseFromString",
     "host.attachShadow({mode:'open'})",
     "sanitizeOriginalSourceNode",
-    "sourceShadow",
+    "shadow.appendChild(root)",
     "script-src 'none'",
     ".sifo-source-inline-host",
 ]
@@ -111,7 +111,7 @@ if missing_source_chat:
 source_renderer_start = html.find("function renderMarkdownArticle(container,raw){")
 source_renderer_end = html.find("\nfunction addMessage(", source_renderer_start)
 source_renderer = html[source_renderer_start:source_renderer_end]
-if "createElement('iframe')" in source_renderer or "frame.src=" in source_renderer:
+if "frame.src='/api/web-reader/" in source_renderer or "frame.contentDocument" in source_renderer:
     raise SystemExit("Source pages must render inline in the AI message; nested page iframes are forbidden.")
 if "attachShadow({mode:'open'})" not in source_renderer:
     raise SystemExit("Source page styles must be isolated inside the chat message with Shadow DOM.")

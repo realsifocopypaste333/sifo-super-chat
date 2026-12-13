@@ -6,7 +6,7 @@ from brain_app import services, views
 
 
 class PublicBiographyResearchTests(SimpleTestCase):
-    def test_inline_source_reader_allows_parent_resize_without_enabling_source_scripts(self):
+    def test_inline_source_reader_serves_original_html_without_enabling_source_scripts(self):
         source_token = "S" * 32
         source_html = (
             b"<!doctype html><html><head><title>Source</title></head>"
