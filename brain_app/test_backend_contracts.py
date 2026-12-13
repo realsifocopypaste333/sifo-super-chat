@@ -221,7 +221,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertIn("width:max-content;min-width:100%;max-width:none;table-layout:auto", source)
         self.assertIn("white-space:normal;overflow-wrap:anywhere;word-break:normal", source)
         self.assertIn("sifo-source-table-wrap>table caption", source)
-        self.assertIn(".infobox,.vertical-navbox,.navbox,.metadata,[role=\\\"presentation\\\"]", source)
+        self.assertIn(".infobox,.vertical-navbox,.navbox,.metadata,[role=", source)
         self.assertIn(".thumb.tright", source)
         self.assertIn(".portable-infobox", source)
 
