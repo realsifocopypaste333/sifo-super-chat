@@ -308,7 +308,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(sum(1 for source in archive_sources if source.get("html_bytes")), 3)
         self.assertTrue(any(
             "ORIGINAL-HTML-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb"
-            in source["html_bytes"].decode("utf-8")
+            in source.get("html_bytes", b"").decode("utf-8")
             for source in archive_sources
         ))
         self.assertEqual(result["jawaban"].count("[[SIFO_WEB_SOURCE_PAGE:"), 3)
@@ -584,18 +584,31 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "url": url,
                 "text": "GTA V source body.",
                 "formatted_text": "## Gameplay\n\nOriginal GTA V source paragraph.",
+                "html_bytes": b"<!doctype html><html><body><main>ORIGINAL-GTA-V-HTML</main></body></html>",
+                "content_type": "text/html; charset=utf-8",
+                "encoding": "utf-8",
                 "downloaded": True,
             }
 
+        def register_preview(_archive, sources, owner_id):
+            self.assertEqual(owner_id, 9)
+            sources[0]["source_token"] = "G" * 32
+            return 1
+
         with patch.object(services, "tool_web_search", side_effect=search), patch.object(
             services, "tool_baca_url", side_effect=read_page
-        ) as read:
-            result = services._run_direct_web_lookup(query, "id")
+        ) as read, patch.object(
+            services, "_create_biography_7z_archive", return_value=b"verified-7z"
+        ), patch.object(
+            services, "_register_web_research_sources", side_effect=register_preview
+        ):
+            result = services._run_direct_web_lookup(query, "id", source_owner_id=9)
 
         self.assertEqual(read.call_count, 1)
         self.assertIn("Grand Theft Auto V - Wikipedia", result["jawaban"])
-        self.assertIn("Original GTA V source paragraph.", result["jawaban"])
-        self.assertNotIn("Grand Theft Auto VI - Wikipedia", result["jawaban"])
+        self.assertIn("[[SIFO_WEB_SOURCE_PAGE:" + ("G" * 32), result["jawaban"])
+        self.assertNotIn("Original GTA V source paragraph.", result["jawaban"])
+        self.assertNotIn("GTA VI - Wikipedia", result["jawaban"])
         self.assertEqual(result["research_sources"], 1)
         self.assertEqual(result["research_full_pages"], 1)
 
@@ -1643,8 +1656,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         chat.assert_not_called()
         self.assertTrue(result.get("source_display_only"))
-        self.assertIn("Naruto Uzumaki is the fictional protagonist", result["jawaban"])
-        self.assertIn("Official franchise information.", result["jawaban"])
+        self.assertIn("Only extracted text/API data was received", result["jawaban"])
+        self.assertNotIn("Naruto Uzumaki is the fictional protagonist", result["jawaban"])
+        self.assertNotIn("Official franchise information.", result["jawaban"])
         self.assertFalse(result.get("source_fallback", False))
         self.assertEqual(result["research_batches"], 1)
         offline.assert_not_called()
