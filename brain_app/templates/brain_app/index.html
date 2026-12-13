@@ -3975,7 +3975,8 @@ function karaokeWordWeights(words){
   const textWidth=value=>{measure.textContent=value;return measure.getBoundingClientRect().width};
   // Only the actual karaoke viewport width and explicit source line breaks
   // determine visual rows. Audio synthesis chunks are timing units, not rows.
-  const available=Math.max(48,display.clientWidth-28);
+  const horizontalPadding=(parseFloat(computed.paddingLeft)||0)+(parseFloat(computed.paddingRight)||0);
+  const available=Math.max(48,display.clientWidth-horizontalPadding);
   const lines=[];
   let current=[],currentText='';
   for(let i=0;i<tokens.length;i++){
