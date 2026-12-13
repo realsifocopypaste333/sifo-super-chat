@@ -68,6 +68,7 @@ class LocalAnonymousChatHistoryTests(SimpleTestCase):
                 "request_id": "local-anonymous-chat-1",
             },
         )
+        self.assertEqual(request.POST.get("message"), "Siapa Ayumi Hamasaki?")
         model_result = {
             "jawaban": "Ayumi Hamasaki adalah penyanyi J-pop asal Jepang.",
             "otak": "custom_openai:test-model",
