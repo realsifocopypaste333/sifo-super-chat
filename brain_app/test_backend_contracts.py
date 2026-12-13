@@ -808,17 +808,17 @@ class VoiceSynthesisTests(SimpleTestCase):
         self.assertNotIn("const hasMultiwordTimeline", source)
 
     def test_karaoke_pause_only_occurs_after_punctuation_or_paragraphs(self):
-        self.assertEqual(media._karaoke_pause_after("kata berlanjut", " kata berikutnya"), 0.0)
+        self.assertEqual(media._karaoke_pause_after("kata berlanjut", " "), 0.0)
         self.assertEqual(
-            media._karaoke_pause_after("akhir kalimat.", " kata berikutnya"),
+            media._karaoke_pause_after("akhir kalimat.", " "),
             media.KARAOKE_SENTENCE_PAUSE_SECONDS,
         )
         self.assertEqual(
-            media._karaoke_pause_after("akhir klausa,", " kata berikutnya"),
+            media._karaoke_pause_after("akhir klausa,", " "),
             media.KARAOKE_COMMA_PAUSE_SECONDS,
         )
         self.assertEqual(
-            media._karaoke_pause_after("akhir paragraf", "\n\nkata berikutnya"),
+            media._karaoke_pause_after("akhir paragraf", "\n\n"),
             media.KARAOKE_PARAGRAPH_PAUSE_SECONDS,
         )
 
