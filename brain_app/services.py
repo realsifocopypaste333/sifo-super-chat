@@ -17,7 +17,7 @@ import difflib
 import threading
 import time
 from concurrent.futures import ThreadPoolExecutor
-from urllib.parse import quote, unquote, urlparse, urljoin, urlsplit, urlunsplit
+from urllib.parse import quote, unquote, urlencode, urlparse, urljoin, urlsplit, urlunsplit
 import subprocess
 import tempfile
 import shutil
@@ -2302,7 +2302,7 @@ def _safe_video_embed(value):
             else:
                 embed_segments = segments
             if (
-                len(embed_segments) in {2, 3}
+                len(embed_segments) in {1, 2, 3}
                 and all(
                     re.fullmatch(r"[A-Za-z0-9_:@.-]{1,180}", part)
                     for part in embed_segments
@@ -2489,26 +2489,88 @@ def _youtube_search_candidates(query: str, max_results: int):
         return []
 
 
+_BILIBILI_WBI_MIXIN_KEY_TABLE = (
+    46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35,
+    27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13,
+    37, 48, 7, 16, 24, 55, 40, 61, 26, 17, 0, 1, 60, 51, 30, 4,
+    22, 25, 54, 21, 56, 59, 6, 63, 57, 62, 11, 36, 20, 34, 44, 52,
+)
+
+
+def _bilibili_wbi_signed_params(params, img_key, sub_key, now=None):
+    """Sign anonymous Bilibili web search parameters using the current WBI key."""
+    key_source = str(img_key or "") + str(sub_key or "")
+    if len(key_source) < 64 or not all(
+        character.isalnum() for character in key_source[:64]
+    ):
+        raise ValueError("Invalid Bilibili WBI key material.")
+    mixin_key = "".join(
+        key_source[index] for index in _BILIBILI_WBI_MIXIN_KEY_TABLE
+    )[:32]
+    signed = {
+        str(key): re.sub(r"[!'()*]", "", str(value))
+        for key, value in params.items()
+    }
+    signed["wts"] = int(time.time() if now is None else now)
+    canonical_query = urlencode(sorted(signed.items()))
+    signed["w_rid"] = hashlib.md5(
+        (canonical_query + mixin_key).encode("utf-8")
+    ).hexdigest()
+    return signed
+
+
 def _bilibili_search_candidates(query: str, max_results: int):
-    """Query Bilibili's public video-search endpoint as a first-party fallback."""
+    """Search public Bilibili video results with a browser-like anonymous WBI session."""
     try:
-        response = requests.get(
-            "https://api.bilibili.com/x/web-interface/search/type",
-            params={
+        session = requests.Session()
+        headers = {
+            "Accept": "application/json, text/plain, */*",
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
+            "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+            "Referer": "https://www.bilibili.com/",
+            "Origin": "https://www.bilibili.com",
+        }
+        session.headers.update(headers)
+
+        # Initialize the anonymous browser cookie jar before asking for WBI keys.
+        session.get("https://www.bilibili.com/", timeout=(4, 10))
+        nav_response = session.get(
+            "https://api.bilibili.com/x/web-interface/nav",
+            timeout=(4, 10),
+        )
+        nav_response.raise_for_status()
+        nav_payload = nav_response.json()
+        nav_data = nav_payload.get("data") if isinstance(nav_payload, dict) else None
+        wbi_img = nav_data.get("wbi_img") if isinstance(nav_data, dict) else None
+        if not isinstance(wbi_img, dict):
+            return []
+        img_url = str(wbi_img.get("img_url") or "")
+        sub_url = str(wbi_img.get("sub_url") or "")
+        img_key = urlsplit(img_url).path.rsplit("/", 1)[-1].split(".", 1)[0]
+        sub_key = urlsplit(sub_url).path.rsplit("/", 1)[-1].split(".", 1)[0]
+        signed_params = _bilibili_wbi_signed_params(
+            {
                 "search_type": "video",
                 "keyword": query,
                 "page": 1,
                 "order": "totalrank",
             },
-            headers={
-                "Accept": "application/json",
-                "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) SIFO media search",
-                "Referer": "https://search.bilibili.com/",
-            },
+            img_key,
+            sub_key,
+        )
+        response = session.get(
+            "https://api.bilibili.com/x/web-interface/wbi/search/type",
+            params=signed_params,
             timeout=(4, 12),
         )
         response.raise_for_status()
         payload = response.json()
+        if not isinstance(payload, dict) or payload.get("code") not in {0, None}:
+            logger.info(
+                "Bilibili WBI search rejected request: %s",
+                payload.get("message", "unknown response") if isinstance(payload, dict) else "invalid response",
+            )
+            return []
         data = payload.get("data") if isinstance(payload, dict) else None
         records = data.get("result", []) if isinstance(data, dict) else []
         candidates = []
@@ -2594,8 +2656,30 @@ def _odysee_search_candidates(query: str, max_results: int, media_kind: str = "v
                 or item.get("permanentUrl") or item.get("canonicalUrl")
             )
             if not isinstance(page_url, str) or not page_url.strip():
-                continue
-            page_url = page_url.strip()
+                # Lighthouse's frontend contract can return claim name and claim ID only.
+                claim_name = str(item.get("name") or "").strip()
+                claim_id = str(item.get("claimId") or item.get("claim_id") or "").strip()
+                channel_name = str(
+                    item.get("channelName") or item.get("channel_name") or ""
+                ).strip()
+                channel_id = str(
+                    item.get("channelClaimId") or item.get("channel_claim_id")
+                    or item.get("channelId") or ""
+                ).strip()
+                if not claim_name or not re.fullmatch(r"[0-9a-fA-F]{16,64}", claim_id):
+                    continue
+                claim_segment = quote(claim_name, safe="@_-.") + ":" + claim_id
+                if channel_name.startswith("@") and re.fullmatch(
+                    r"[0-9a-fA-F]{16,64}", channel_id
+                ):
+                    channel_segment = quote(channel_name, safe="@_-.") + ":" + channel_id
+                    page_url = (
+                        "https://odysee.com/" + channel_segment + "/" + claim_segment
+                    )
+                else:
+                    page_url = "https://odysee.com/" + claim_segment
+            else:
+                page_url = page_url.strip()
             if page_url.startswith("lbry://"):
                 page_url = "https://odysee.com/" + page_url[len("lbry://"):].lstrip("/")
             elif page_url.startswith("/"):
