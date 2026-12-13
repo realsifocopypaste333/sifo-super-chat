@@ -2307,6 +2307,13 @@ def _safe_video_embed(value):
                     re.fullmatch(r"[A-Za-z0-9_:@.-]{1,180}", part)
                     for part in embed_segments
                 )
+                and (
+                    len(embed_segments) != 1
+                    or re.fullmatch(
+                        r"[A-Za-z0-9_@.-]{1,150}:[0-9a-fA-F]{16,64}",
+                        embed_segments[0],
+                    )
+                )
             ):
                 return (
                     "Odysee",
