@@ -1630,14 +1630,33 @@ def detect_direct_media_search_request(message):
     if not media_match:
         return None
 
-    starts_with_media = media_match.start() <= 8
+    starts_with_media = bool(re.match(
+        r"\s*(?:(?:all|some|the|beberapa|semua|kumpulan)\s+)?"
+        r"(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto|gambar|potret|videos?|clips?)\b",
+        text,
+        re.I,
+    ))
     ends_with_media = bool(re.search(
         r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|"
         r"gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?)\s*[?.!,]*$",
         text,
         re.I,
     ))
-    if not action_pattern.search(text) and not starts_with_media and not ends_with_media:
+    direct_action = bool(re.match(
+        r"\s*(?:(?:please|tolong|can you|could you)\s+)?"
+        r"(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|"
+        r"find|search|show|display|look\s+for|get|collect|fetch)\b",
+        text,
+        re.I,
+    ))
+    question_like = bool(re.match(
+        r"\s*(?:how|why|what|where|when|who|explain|describe|tell me)\b",
+        text,
+        re.I,
+    ))
+    if question_like and not starts_with_media:
+        return None
+    if not direct_action and not starts_with_media and not ends_with_media:
         return None
 
     query = text
