@@ -782,14 +782,16 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
     def test_hyde_band_reference_expands_to_canonical_person_search(self):
         queries = services._public_biography_search_queries("hyde larc en ciel")
-        self.assertEqual(len(queries), 4)
+        self.assertEqual(len(queries), 5)
         self.assertIn('"Hyde (musician)"', queries[0])
         self.assertIn('"Hideto Takarai"', queries[0])
         self.assertIn("\"L'Arc-en-Ciel\"", queries[1])
         self.assertIn('"HYDE"', queries[3])
+        self.assertIn("site:grokipedia.com", queries[4])
 
         generic_queries = services._public_biography_search_queries("Ayumi Hamasaki")
         self.assertIn('"Ayumi Hamasaki"', generic_queries[0])
+        self.assertIn("site:grokipedia.com", generic_queries[4])
 
 
     def test_detects_common_typo_in_english_biography_question(self):
@@ -827,6 +829,11 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "URL: https://analysis.example/artist\n"
                 "Ringkasan: Musical style"
             ),
+            (
+                "Judul: Grokipedia profile\n"
+                "URL: https://music.example/artist\n"
+                "Ringkasan: Tertiary profile"
+            ),
         ]
         read_page.side_effect = [
             f"Judul: Source {index}\nURL sumber: https://source{index}.example/page\nSupported facts."
@@ -835,7 +842,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         evidence = services._research_public_biography("Who is Ayumi Hamasaki?")
 
-        self.assertEqual(search.call_count, 4)
+        self.assertEqual(search.call_count, 5)
+        self.assertIn("site:grokipedia.com", search.call_args_list[4].args[0])
         self.assertIn("site:en.wikipedia.org/wiki", search.call_args_list[0].args[0])
         self.assertIn("site:fandom.com", search.call_args_list[1].args[0])
         self.assertIn("site:wikia.com", search.call_args_list[1].args[0])
@@ -948,12 +956,13 @@ class PublicBiographyResearchTests(SimpleTestCase):
         )
         self.assertEqual(subject, "Listyo Sigit Prabowo")
         queries = services._public_biography_search_queries(subject)
-        self.assertEqual(len(queries), 4)
+        self.assertEqual(len(queries), 5)
         self.assertIn("site:en.wikipedia.org/wiki", queries[0])
         self.assertIn("site:id.wikipedia.org/wiki", queries[1])
         self.assertIn("polri.go.id", queries[2])
         self.assertIn("presidenri.go.id", queries[2])
         self.assertIn("Listyo Sigit Prabowo", queries[3])
+        self.assertIn("site:grokipedia.com", queries[4])
 
 
     def test_research_fills_missing_wikipedia_even_when_external_pages_download(self):
@@ -1091,7 +1100,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         ):
             evidence = services._research_public_biography(query, max_pages=8)
 
-        self.assertEqual(search.call_count, 4)
+        self.assertEqual(search.call_count, 5)
         self.assertEqual(api_get.call_count, 2)
         self.assertIn("SOURCE: English Wikipedia — Naruto Uzumaki", evidence)
         self.assertIn("https://en.wikipedia.org/wiki/Naruto_Uzumaki", evidence)
@@ -1319,12 +1328,13 @@ class PublicBiographyResearchTests(SimpleTestCase):
             "uzumaki naruto",
         )
         queries = services._public_biography_search_queries("uzumaki naruto")
-        self.assertEqual(len(queries), 4)
+        self.assertEqual(len(queries), 5)
         self.assertIn('"Naruto Uzumaki"', queries[0])
         self.assertIn("site:en.wikipedia.org/wiki", queries[0])
         self.assertIn("naruto.fandom.com/wiki/Naruto_Uzumaki", queries[1])
         self.assertIn("naruto-official.com", queries[2])
         self.assertIn("Masashi Kishimoto", queries[3])
+        self.assertIn("site:grokipedia.com", queries[4])
 
     def test_explicit_source_biography_uses_multi_pass_uncapped_synthesis(self):
         evidence = (
