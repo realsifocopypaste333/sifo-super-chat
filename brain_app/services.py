@@ -2377,20 +2377,20 @@ def _fetch_mediawiki_full_article(url: str, max_bytes: int = 32 * 1024 * 1024):
         # The article fragment remains as returned inside this preview document;
         # only the outer wrapper supplies a base URL and the public wiki stylesheet.
         preview_document = (
-            "<!doctype html><html lang=\\"" + language + "\\"><head>"
-            "<meta charset=\\"utf-8\\">"
-            "<meta name=\\"viewport\\" content=\\"width=device-width, initial-scale=1\\">"
-            "<base href=\\"" + html_module.escape(origin + "/", quote=True) + "\\">"
-            "<link rel=\\"stylesheet\\" href=\\"" + html_module.escape(stylesheet_url, quote=True) + "\\">"
-            "<title>" + escaped_title + "</title>"
-            "<style>html{background:#fff;color:#202122}"
-            "body{max-width:1200px;margin:2rem auto;padding:0 1.25rem;font:14px/1.6 sans-serif}"
-            ".mw-parser-output{max-width:100%;overflow-wrap:anywhere}"
-            "img,table{max-width:100%}table{border-collapse:collapse}pre{overflow:auto}</style>"
-            "</head><body><main id=\\"content\\" class=\\"mw-body\\">"
-            "<h1 class=\\"firstHeading\\">" + escaped_title + "</h1>"
+            '<!doctype html><html lang="' + language + '"><head>'
+            '<meta charset="utf-8">'
+            '<meta name="viewport" content="width=device-width, initial-scale=1">'
+            '<base href="' + html_module.escape(origin + "/", quote=True) + '">'
+            '<link rel="stylesheet" href="' + html_module.escape(stylesheet_url, quote=True) + '">'
+            '<title>' + escaped_title + '</title>'
+            '<style>html{background:#fff;color:#202122}'
+            'body{max-width:1200px;margin:2rem auto;padding:0 1.25rem;font:14px/1.6 sans-serif}'
+            '.mw-parser-output{max-width:100%;overflow-wrap:anywhere}'
+            'img,table{max-width:100%}table{border-collapse:collapse}pre{overflow:auto}</style>'
+            '</head><body><main id="content" class="mw-body">'
+            '<h1 class="firstHeading">' + escaped_title + '</h1>'
             + article_fragment
-            + "</main></body></html>"
+            + '</main></body></html>'
         )
         html_bytes = preview_document.encode("utf-8")
         if len(html_bytes) > int(max_bytes):
@@ -2424,8 +2424,6 @@ def _fetch_mediawiki_full_article(url: str, max_bytes: int = 32 * 1024 * 1024):
                 response.close()
             except Exception:
                 pass
-
-
 
 def _fetch_direct_biography_sources(subject, max_pages=4):
     """Use fixed, public MediaWiki APIs when metasearch returns no usable URLs.
