@@ -3,7 +3,7 @@
 <html lang="id" data-theme="dark" data-accent="violet" data-density="comfortable">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark light"><meta name="theme-color" content="#11101c">
+<meta name="color-scheme" content="dark light"><meta name="theme-color" content="#11101c"><meta name="referrer" content="strict-origin-when-cross-origin">
 <title>SIFO Super Chat Ultimate</title>
 <style>/* SIFO UI REBUILD · unified responsive design system */
 :root{
@@ -1748,7 +1748,7 @@ function safeVideoEmbedUrl(raw){
    if(host==='youtu.be'||host==='www.youtu.be')id=path.replace(/^\/|\/$/g,'').split('/')[0]||'';
    else if(path==='/watch')id=u.searchParams.get('v')||'';
    else{const m=path.match(/^\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{6,20})(?:\/|$)/);id=m?m[1]:''}
-   if(/^[A-Za-z0-9_-]{6,20}$/.test(id))return 'https://www.youtube-nocookie.com/embed/'+id;
+   if(/^[A-Za-z0-9_-]{6,20}$/.test(id))return 'https://www.youtube.com/embed/'+id;
   }
   if(host==='b23.tv'){
    const m=path.match(/^\/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:\/|$)/i);
@@ -1866,7 +1866,10 @@ function groupStandaloneMedia(container){
     const sourceLink=document.createElement('a');sourceLink.href=media.dataset.mediaSource;
     sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';
     sourceLink.className='sifo-media-source-link';
-    sourceLink.textContent=(uiLanguage()==='en'?'Open on ':'Buka di ')+(media.dataset.mediaPlatform||'platform');
+    const isYouTubeSource=(media.dataset.mediaPlatform||'').toLowerCase()==='youtube';
+    sourceLink.textContent=isYouTubeSource
+     ?(uiLanguage()==='en'?'Watch on YouTube':'Tonton di YouTube')
+     :(uiLanguage()==='en'?'Open on ':'Buka di ')+(media.dataset.mediaPlatform||'platform');
     card.append(sourceLink);
    }
    gallery.append(card);paragraph.remove();
@@ -1923,11 +1926,18 @@ document.addEventListener('click',event=>{
  closeButton.setAttribute('aria-label',closeButton.textContent);
 
  let n=document.createElement('iframe');
- n.src=mediaUrl;
+ const isYouTubePlayer=(trigger.dataset.mediaPlatform||'').toLowerCase()==='youtube';
+ if(isYouTubePlayer){
+  const youtubePlayerUrl=new URL(mediaUrl);
+  youtubePlayerUrl.searchParams.set('autoplay','1');
+  youtubePlayerUrl.searchParams.set('playsinline','1');
+  youtubePlayerUrl.searchParams.set('rel','0');
+  n.src=youtubePlayerUrl.href;
+ }else n.src=mediaUrl;
  n.title=trigger.dataset.mediaTitle||'Media player';
- n.loading='lazy';
+ n.loading='eager';
  n.referrerPolicy='strict-origin-when-cross-origin';
- n.allow='accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share';
+ n.allow='accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share';
  n.allowFullscreen=true;
  n.className=trigger.dataset.mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
  wrapper.append(closeButton,n);
@@ -1935,7 +1945,11 @@ document.addEventListener('click',event=>{
  if(sourceUrl&&new URL(sourceUrl).protocol==='https:'){
   const sourceLink=document.createElement('a');sourceLink.href=sourceUrl;
   sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';
-  sourceLink.className='sifo-media-source-link';sourceLink.textContent=uiLanguage()==='en'?'Open original on '+(trigger.dataset.mediaPlatform||'platform'):'Buka sumber asli di '+(trigger.dataset.mediaPlatform||'platform');
+  sourceLink.className='sifo-media-source-link';
+  const isYouTubeSource=(trigger.dataset.mediaPlatform||'').toLowerCase()==='youtube';
+  sourceLink.textContent=isYouTubeSource
+   ?(uiLanguage()==='en'?'Watch on YouTube':'Tonton di YouTube')
+   :(uiLanguage()==='en'?'Open original on '+(trigger.dataset.mediaPlatform||'platform'):'Buka sumber asli di '+(trigger.dataset.mediaPlatform||'platform'));
   wrapper.append(sourceLink);
  }
  trigger.replaceWith(wrapper);
