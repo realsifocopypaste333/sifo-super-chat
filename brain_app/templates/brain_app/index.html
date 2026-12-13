@@ -229,12 +229,41 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body [data-sifo-source-content] .mw-editsection{font-size:.58em;font-weight:400;white-space:nowrap}
 #page-chat .article-body [data-sifo-source-content] .reflist,
 #page-chat .article-body [data-sifo-source-content] .references{font-size:.88em;line-height:1.55}
+/* Fandom / MediaWiki portable infoboxes and image galleries. */
+#page-chat .article-body [data-sifo-source-content] .portable-infobox{float:right;width:auto;max-width:min(100%,380px);margin:0 0 1.1em 1.2em;border:1px solid var(--line);border-radius:9px;overflow:hidden;font-size:.9em}
+#page-chat .article-body [data-sifo-source-content] .portable-infobox .pi-title,
+#page-chat .article-body [data-sifo-source-content] .portable-infobox .pi-header{padding:.6em .8em;background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));font-weight:800;text-align:center}
+#page-chat .article-body [data-sifo-source-content] .portable-infobox .pi-item{padding:.5em .7em;border-top:1px solid var(--line)}
+#page-chat .article-body [data-sifo-source-content] .portable-infobox .pi-data{display:grid;grid-template-columns:minmax(88px,.8fr) minmax(0,1.2fr);gap:.45em;padding:.45em .65em;border-top:1px solid var(--line)}
+#page-chat .article-body [data-sifo-source-content] .portable-infobox .pi-data-label{font-weight:700;color:var(--muted)}
+#page-chat .article-body [data-sifo-source-content] .portable-infobox .pi-image img{max-width:100%!important;margin:.4em auto}
+#page-chat .article-body [data-sifo-source-content] .wikia-gallery,
+#page-chat .article-body [data-sifo-source-content] .gallery,
+#page-chat .article-body [data-sifo-source-content] .wds-gallery{display:flex;flex-wrap:wrap;align-items:flex-start;gap:12px;max-width:100%;margin:1em auto}
+#page-chat .article-body [data-sifo-source-content] .wikia-gallery-item,
+#page-chat .article-body [data-sifo-source-content] .gallerybox,
+#page-chat .article-body [data-sifo-source-content] .wds-gallery__item{flex:0 1 180px;max-width:100%;margin:0;padding:7px;border:1px solid var(--line);border-radius:8px;text-align:center}
+#page-chat .article-body [data-sifo-source-content] .wikia-gallery-item img,
+#page-chat .article-body [data-sifo-source-content] .gallerybox img,
+#page-chat .article-body [data-sifo-source-content] .wds-gallery__item img{max-height:220px;margin:.2em auto .5em}
+#page-chat .article-body [data-sifo-source-content] .gallerytext,
+#page-chat .article-body [data-sifo-source-content] .wds-gallery__caption{font-size:.85em;line-height:1.45;color:var(--muted);text-align:left}
+#page-chat .article-body [data-sifo-source-content] .mw-collapsible-toggle{font-size:.82em}
+#page-chat .article-body [data-sifo-source-content] .sourcetable,
+#page-chat .article-body [data-sifo-source-content] .wikitable{max-width:100%}
 #page-chat .sifo-embedded-resource-link{color:var(--accent);text-decoration:underline;overflow-wrap:anywhere}
 @media(max-width:680px){
  #page-chat .article-body [data-sifo-source-content] .thumb.tright,
  #page-chat .article-body [data-sifo-source-content] .thumb.tleft,
  #page-chat .article-body [data-sifo-source-content] .infobox,
- #page-chat .article-body [data-sifo-source-content] .vertical-navbox{float:none;width:auto;max-width:100%;margin:1em auto}
+ #page-chat .article-body [data-sifo-source-content] .vertical-navbox,
+ #page-chat .article-body [data-sifo-source-content] .portable-infobox{float:none;width:auto;max-width:100%;margin:1em auto}
+ #page-chat .article-body [data-sifo-source-content] .wikia-gallery,
+ #page-chat .article-body [data-sifo-source-content] .gallery,
+ #page-chat .article-body [data-sifo-source-content] .wds-gallery{justify-content:center}
+ #page-chat .article-body [data-sifo-source-content] .wikia-gallery-item,
+ #page-chat .article-body [data-sifo-source-content] .gallerybox,
+ #page-chat .article-body [data-sifo-source-content] .wds-gallery__item{flex-basis:min(46%,180px)}
  #page-chat .article-body [data-sifo-source-content] img{max-height:58vh}
  #page-chat .sifo-source-table-wrap>table{font-size:.88em}
 }
