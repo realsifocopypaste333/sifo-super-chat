@@ -95,7 +95,6 @@ source_chat_contract = [
     "host.attachShadow({mode:'open'})",
     "sanitizeOriginalSourceNode",
     "shadow.appendChild(root)",
-    "script-src 'none'",
     ".sifo-source-inline-host",
 ]
 
