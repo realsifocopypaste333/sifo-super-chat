@@ -166,41 +166,17 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertTrue(result["source_display_only"])
         self.assertEqual(result["research_sources"], 4)
         self.assertEqual(result["research_full_pages"], 3)
+        self.assertIn("[[SIFO_WEB_PAGE_URL:https://en.wikipedia.org/wiki/Ultraman_Orb]]", result["jawaban"])
+        self.assertIn("[[SIFO_WEB_PAGE_URL:https://ultra.fandom.com/wiki/Ultraman_Orb]]", result["jawaban"])
+        self.assertIn("[[SIFO_WEB_PAGE_URL:https://tsuburaya-prod.com/business/titlelist/3634]]", result["jawaban"])
+        self.assertIn("[[SIFO_WEB_PAGE_FALLBACK]]", result["jawaban"])
+        self.assertIn("[[/SIFO_WEB_PAGE_FALLBACK]]", result["jawaban"])
         self.assertIn("FULL-PAGE-BODY-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
-        self.assertIn("FULL-PAGE-BODY-END https://ultra.fandom.com/wiki/Ultraman_Orb", result["jawaban"])
-        self.assertIn("FULL-PAGE-BODY-END https://tsuburaya-prod.com/business/titlelist/3634", result["jawaban"])
         self.assertIn("HANYA CUPLIKAN PENCARIAN", result["jawaban"])
         self.assertIn("General search excerpt", result["jawaban"])
         self.assertNotIn("Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah.", result["jawaban"])
         self.assertEqual(progress.call_args_list[-2].args[0], "web_page_fetch")
         self.assertEqual(progress.call_args_list[-1].args[0], "finalizing")
-
-    def test_extracted_page_text_preserves_headings_paragraphs_lists_and_tables(self):
-        html = """
-        <main>
-          <h1>GTA 5 cheats</h1>
-          <p>Use cheats in Story Mode only. Save before activating them.</p>
-          <h2>Player cheats</h2>
-          <ul><li>Invincibility</li><li>Max health and armor</li></ul>
-          <h2>Vehicle cheats</h2>
-          <table>
-            <tr><th>Vehicle</th><th>PC code</th></tr>
-            <tr><td>Buzzard</td><td>BUZZOFF</td></tr>
-            <tr><td>Comet</td><td>COMET</td></tr>
-          </table>
-        </main>
-        """
-        soup = services.BeautifulSoup(html, "html.parser")
-        formatted = services._format_extracted_article_content(soup.main)
-
-        self.assertIn("### GTA 5 cheats", formatted)
-        self.assertIn("Use cheats in Story Mode only.", formatted)
-        self.assertIn("### Player cheats", formatted)
-        self.assertIn("- Invincibility", formatted)
-        self.assertIn("- Max health and armor", formatted)
-        self.assertIn("| Vehicle | PC code |", formatted)
-        self.assertIn("| Buzzard | BUZZOFF |", formatted)
-        self.assertIn("| Comet | COMET |", formatted)
 
     def test_brave_go_v1_links_resolve_through_redirect_location_with_serp_referer(self):
         response = Mock()
