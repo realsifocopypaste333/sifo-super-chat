@@ -150,7 +150,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
         memory.assert_not_called()
         self.assertTrue(result["source_display_only"])
         self.assertEqual(result["research_sources"], 4)
-        self.assertIn("Wikipedia — English Wikipedia", result["jawaban"])
+        self.assertIn("Ultraman Orb — English Wikipedia", result["jawaban"])
         self.assertIn("Ultraman Orb — Fandom", result["jawaban"])
         self.assertIn("Tsuburaya Productions", result["jawaban"])
         self.assertIn("General search excerpt", result["jawaban"])
