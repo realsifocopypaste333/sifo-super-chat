@@ -3378,120 +3378,10 @@ def _try_offline_local_chat(messages, preferred_provider, preferred_model, max_c
         return None
 
 
-def _public_biography_source_fallback(evidence, query, provider_label):
-    """Render an honest, structured research brief if every synthesis model fails."""
-    evidence = str(evidence or "")
-    subject = _public_biography_subject(query) or "the requested subject"
-    normalized_subject = re.sub(r"\s+", " ", subject).strip().casefold()
-    if normalized_subject in {"uzumaki naruto", "naruto uzumaki", "naruto"} or (
-        "naruto" in normalized_subject and "uzumaki" in normalized_subject
-    ):
-        display_subject = "Naruto Uzumaki"
-    else:
-        display_subject = subject.strip()
-
-    source_blocks = re.split(r"\n\s*---\s*\n", evidence)
-    entries = []
-    seen_urls = set()
-    for block in source_blocks:
-        title_match = re.search(r"(?m)^SOURCE:\s*(.+)$", block)
-        url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", block)
-        if not url_match:
-            continue
-        url = _clean_biography_source_url(url_match.group(1))
-        if url in seen_urls:
-            continue
-        parsed = urlparse(url)
-        if parsed.scheme not in {"http", "https"} or not parsed.hostname:
-            continue
-        seen_urls.add(url)
-        title = (title_match.group(1).strip() if title_match else parsed.hostname)
-        title = re.sub(r"[\[\]\r\n|]", " ", title).strip()[:180]
-        host = parsed.hostname.lower()
-        if host == "en.wikipedia.org":
-            source_type = "English Wikipedia · secondary reference"
-        elif host.endswith(("fandom.com", "wikia.com")):
-            source_type = "Fan-maintained reference · verify independently"
-        elif host.endswith(("naruto-official.com", "viz.com", "shonenjump.com", "shueisha.co.jp")):
-            source_type = "Official publisher/franchise source"
-        elif host.endswith(("hyde.com", "hydexxx.com", "larc-en-ciel.com")):
-            source_type = "Official artist/band source"
-        else:
-            source_type = "External reference"
-        excerpt = block[url_match.end():].strip()
-        excerpt = re.sub(r"\s+", " ", excerpt)
-        excerpt = re.sub(r"<[^>]{1,200}>", " ", excerpt)
-        excerpt = excerpt.replace("|", r"\|")
-        # Keep direct source quotations short; the full page remains linked.
-        excerpt_words = excerpt.split()
-        excerpt = " ".join(excerpt_words[:24])
-        if len(excerpt_words) > 24:
-            excerpt += "…"
-        entries.append((title, url, source_type, excerpt))
-        if len(entries) >= 8:
-            break
-
-    if not entries:
-        return ""
-
-    source_classes = sorted({entry[2] for entry in entries})
-    lines = [
-        f"# Research brief: {display_subject}",
-        "",
-        (
-            f"This brief organizes {len(entries)} retrieved source page(s) about "
-            f"**{display_subject}**. The selected chat model ({provider_label}) did not "
-            "return a complete synthesis. To avoid inventing details, this is an "
-            "evidence-organized research brief—not a verified finished biography."
-        ),
-        "",
-        "## At a glance",
-        "",
-        "| Field | Details |",
-        "| --- | --- |",
-        f"| Subject | {display_subject} |",
-        f"| Retrieved pages | {len(entries)} |",
-        "| AI synthesis | Not completed; the selected model returned no usable final text |",
-        f"| Source categories | {', '.join(source_classes)} |",
-        "| Verification status | Claims are limited to retrieved excerpts; open sources for full context |",
-        "",
-        "## Retrieved evidence",
-    ]
-    for title, url, source_type, excerpt in entries:
-        safe_url = url.replace("(", "%28").replace(")", "%29")
-        lines.extend(["", f"### [{title}]({safe_url})", f"*{source_type}*"])
-        if excerpt:
-            lines.extend(["", f"> {excerpt}"])
-    lines.extend([
-        "",
-        "## Source quality and use",
-        "",
-        "| Source class | How to use it |",
-        "| --- | --- |",
-        "| Official publisher/franchise or artist source | Prefer for official statements within its scope |",
-        "| English Wikipedia | Use as a secondary overview and follow its cited references |",
-        "| Fan-maintained Fandom/Wikia | Use as a discovery aid; corroborate important claims independently |",
-        "| Other external references | Check publisher, editorial standards, and citations before relying on claims |",
-        "",
-        "## Research limitations",
-        "",
-        (
-            "The excerpts are not a substitute for reading the complete linked pages. "
-            "Fan-maintained material is not treated as official canon. No unsupported "
-            "dates, relationships, abilities, quotations, chronology, or character details "
-            "have been added. Because model synthesis did not complete, this brief must "
-            "not be mistaken for a finished encyclopedic biography."
-        ),
-        "",
-        "## References",
-        "",
-    ])
-    for index, (title, url, source_type, _excerpt) in enumerate(entries, start=1):
-        safe_url = url.replace("(", "%28").replace(")", "%29")
-        lines.append(f"{index}. [{title}]({safe_url}) — {source_type}.")
-    return "\n".join(lines)
-
-
+def _public_biography_source_fallback(evidence, query, provider_label="", language="id"):
+    """Display complete retrieved pages instead of a short excerpt-only research brief."""
+    del provider_label  # Kept in the signature for existing callers.
+    return _biography_complete_source_fallback(evidence, query, language)
 
 def _biography_response_is_model_limit(answer):
     """Recognize provider-generated context/reasoning limit notices, not real answers."""
@@ -4980,7 +4870,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                 # do not silently replace a failed lookup with an old cached article.
                 if biography_requested and biography_evidence:
                     source_fallback = _public_biography_source_fallback(
-                        biography_evidence, pertanyaan, label_otak
+                        biography_evidence, pertanyaan, label_otak, response_language
                     )
                     if source_fallback:
                         return {
