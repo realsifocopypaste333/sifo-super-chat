@@ -200,8 +200,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
 
         self.assertIn("![GTA 5 cover](https://gta.fandom.com/images/gta-cover.jpg)", formatted)
         self.assertIn("*Original GTA 5 guide cover caption*", formatted)
-        self.assertIn("### GTA 5 Guide", formatted)
-        self.assertIn("### Vehicle cheats", formatted)
+        self.assertIn("# GTA 5 Guide", formatted)
+        self.assertIn("## Vehicle cheats", formatted)
         self.assertIn("**important detail**", formatted)
         self.assertIn("- First vehicle", formatted)
         self.assertIn("- Second vehicle", formatted)
@@ -333,6 +333,74 @@ class PublicBiographyResearchTests(SimpleTestCase):
             }),
             0,
         )
+
+
+    def test_wikipedia_extraction_ignores_comments_and_preserves_infobox_text_order(self):
+        from bs4 import BeautifulSoup
+
+        html = """<article>
+          <!-- Please don't add the abbreviation GTA V here; this is not article prose. -->
+          <h1>Grand Theft Auto V</h1>
+          <table class="infobox">
+            <tbody>
+              <tr><th colspan="2">Grand Theft Auto V</th></tr>
+              <tr><td colspan="2">2013 video game</td></tr>
+              <tr><th scope="row">Developer</th><td><span>Rockstar North</span><span>Rockstar Leeds</span></td></tr>
+              <tr><th scope="row">Designers</th><td><a href="/wiki/Leslie_Benzies">Leslie Benzies</a><a href="/wiki/Imran_Sarwar">Imran Sarwar</a></td></tr>
+              <tr><th scope="row">Release</th><td>17<span> September</span><span> 2013</span><br><span>14 April 2015 (Windows)</span></td></tr>
+            </tbody>
+          </table>
+          <h2>Gameplay</h2>
+          <p>Grand Theft Auto V was developed by <a href="/wiki/Rockstar_North">Rockstar North</a>.</p>
+          <figure>
+            <img src="/images/gta-v.jpg" alt="Gameplay screenshot">
+            <figcaption>Original gameplay caption.</figcaption>
+          </figure>
+          <table class="wikitable">
+            <tr><th>Year</th><th>Sales</th></tr>
+            <tr><td>2013</td><td>32 million</td></tr>
+          </table>
+        </article>"""
+        soup = BeautifulSoup(html, "html.parser")
+        formatted = services._format_extracted_article_content(
+            soup.article, "https://en.wikipedia.org/wiki/Grand_Theft_Auto_V"
+        )
+
+        self.assertNotIn("Please don't add the abbreviation", formatted)
+        self.assertIn("# Grand Theft Auto V", formatted)
+        self.assertIn("## Gameplay", formatted)
+        self.assertIn("| Field | Details |", formatted)
+        self.assertIn("| **Developer** | Rockstar North Rockstar Leeds |", formatted)
+        self.assertIn("Leslie Benzies Imran Sarwar", formatted)
+        self.assertIn("17 September 2013; 14 April 2015 (Windows)", formatted)
+        self.assertIn("![Gameplay screenshot](https://en.wikipedia.org/images/gta-v.jpg)", formatted)
+        self.assertIn("*Original gameplay caption.*", formatted)
+        self.assertIn("| Year | Sales |", formatted)
+        self.assertIn("| 2013 | 32 million |", formatted)
+
+    def test_direct_web_lookup_requires_requested_gta_edition_in_page_identity(self):
+        subject = services._direct_web_lookup_subject("GTA V — riset web lengkap")
+        self.assertEqual(subject, "GTA V")
+
+        correct = {
+            "title": "Grand Theft Auto V - Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Grand_Theft_Auto_V",
+            "snippet": "The page covers the 2013 game.",
+        }
+        wrong_edition = {
+            "title": "Grand Theft Auto VI - Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Grand_Theft_Auto_VI",
+            "snippet": "Grand Theft Auto V is the previous entry in the series.",
+        }
+        incidental_mention = {
+            "title": "Grand Theft Auto modding - Wikipedia",
+            "url": "https://en.wikipedia.org/wiki/Grand_Theft_Auto_modding",
+            "snippet": "This page also discusses Grand Theft Auto V mods.",
+        }
+
+        self.assertGreater(services._direct_web_lookup_relevance(subject, correct), 0)
+        self.assertEqual(services._direct_web_lookup_relevance(subject, wrong_edition), 0)
+        self.assertEqual(services._direct_web_lookup_relevance(subject, incidental_mention), 0)
 
     def test_direct_web_lookup_does_not_capture_ordinary_code_review(self):
         self.assertFalse(
