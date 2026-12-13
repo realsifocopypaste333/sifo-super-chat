@@ -114,7 +114,12 @@ source_chat_contract = [
     "#page-chat .article-body [data-sifo-source-content]",
     "#page-chat .article-body [data-sifo-source-content] .thumb.tright",
     "#page-chat .article-body [data-sifo-source-content] .infobox",
+    "#page-chat .article-body [data-sifo-source-content] .portable-infobox",
+    "#page-chat .article-body [data-sifo-source-content] .wds-gallery",
+    "#page-chat .article-body [data-sifo-source-content] .gallerybox",
     "#page-chat .sifo-source-table-wrap>table",
+    "raw=raw.replace(/url",
+    "safeOriginalResourceUrl(doubleQuoted??singleQuoted??unquoted??'',baseUrl,'image')",
     "color:var(--text)!important",
     "background-color:transparent!important",
 ]
