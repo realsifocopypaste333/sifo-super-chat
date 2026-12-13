@@ -1577,7 +1577,18 @@ def _research_public_work_credits(query, max_pages=10):
 
     candidates = []
     seen_urls = set()
+    # Seed known authoritative/credit pages before metasearch results so a noisy
+    # result set cannot crowd out the official production credits.
+    if title.casefold() == "ultraman orb":
+        for source_title, url in _ULTRAMAN_ORB_CREDIT_SOURCE_URLS:
+            if len(candidates) >= max_pages:
+                break
+            seen_urls.add(url)
+            candidates.append((source_title, url, ""))
+
     for block in blocks:
+        if len(candidates) >= max_pages:
+            break
         title_match = re.search(r"(?m)^Judul:\s*(.+)$", block)
         url_match = re.search(r"(?m)^URL:\s*(https?://\S+)", block)
         if not url_match:
@@ -1592,16 +1603,6 @@ def _research_public_work_credits(query, max_pages=10):
             url,
             block,
         ))
-        if len(candidates) >= max_pages:
-            break
-
-    # Some useful official/credits pages are poorly indexed by general search.
-    # These URLs are fixed, public sources for this exact work, never user-supplied hosts.
-    if title.casefold() == "ultraman orb":
-        for source_title, url in _ULTRAMAN_ORB_CREDIT_SOURCE_URLS:
-            if url not in seen_urls and len(candidates) < max_pages:
-                seen_urls.add(url)
-                candidates.append((source_title, url, ""))
 
     def read_candidate(candidate):
         source_title, url, search_record = candidate
