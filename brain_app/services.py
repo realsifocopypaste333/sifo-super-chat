@@ -3927,9 +3927,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             or bare_listyo_query
         )
     )
-    provider, model = konfig_aktif()
-    label_otak = f"{provider}:{model}"
     if explicit_source_request:
+        provider, model = konfig_aktif()
+        label_otak = f"{provider}:{model}"
         report("biography_research", "Permintaan meminta sumber terbaru; memulai pencarian Wikipedia, Fandom, dan sumber relevan.")
         # An explicit request for current sources always bypasses saved-answer reuse.
         # Keep this source-first path independent from generic skills, history prompts,
@@ -3960,6 +3960,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
         return _run_direct_web_lookup(
             pertanyaan, response_language, progress_callback=progress_callback
         )
+
+    provider, model = konfig_aktif()
+    label_otak = f"{provider}:{model}"
 
     # Reuse trustworthy saved context for ordinary questions, including biographies.
     # An explicit current-source request above is the only path that bypasses memory.
