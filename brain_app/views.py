@@ -2340,7 +2340,7 @@ def api_web_reader(request):
         if not raw_html:
             return _bad("Salinan HTML asli kosong.", status=404)
         content_type = str(source.get("content_type") or "text/html; charset=utf-8")
-        content_type = re.sub(r"[\\r\\n].*$", "", content_type).strip()
+        content_type = re.sub(r"[\r\n].*$", "", content_type).strip()
         media_type = content_type.split(";", 1)[0].strip().lower()
         if media_type not in {"text/html", "application/xhtml+xml", "text/plain"}:
             return _bad("Jenis konten sumber tidak dapat ditampilkan dalam pembaca web.", status=415)
@@ -2351,13 +2351,13 @@ def api_web_reader(request):
             base_tag = (
                 '<base href="' + html.escape(str(source.get("url") or ""), quote=True) + '">'
             ).encode("ascii", errors="xmlcharrefreplace")
-            head_match = re.search(rb"<head\\b[^>]*>", raw_html, re.IGNORECASE)
+            head_match = re.search(rb"<head\b[^>]*>", raw_html, re.IGNORECASE)
             if head_match:
                 raw_html = (
                     raw_html[:head_match.end()] + base_tag + raw_html[head_match.end():]
                 )
             else:
-                html_match = re.search(rb"<html\\b[^>]*>", raw_html, re.IGNORECASE)
+                html_match = re.search(rb"<html\b[^>]*>", raw_html, re.IGNORECASE)
                 if html_match:
                     raw_html = (
                         raw_html[:html_match.end()] + b"<head>" + base_tag + b"</head>"
