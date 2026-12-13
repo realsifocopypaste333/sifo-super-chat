@@ -2667,7 +2667,7 @@ def _create_biography_7z_archive(source_records):
 # created and verified first; only the raw HTML members are unpacked here for
 # the sandboxed browser preview. Nothing from this cache is committed to Git.
 _WEB_SOURCE_CACHE_DIR = Path(tempfile.gettempdir()) / "sifo-web-source-cache"
-_WEB_SOURCE_CACHE_TTL_SECONDS = 3 * 60 * 60
+_WEB_SOURCE_CACHE_TTL_SECONDS = 24 * 60 * 60
 _WEB_SOURCE_TOKEN_RE = re.compile(r"^[A-Za-z0-9_-]{24,64}$")
 
 
@@ -2805,6 +2805,29 @@ def _web_source_page_marker(source):
     title = quote(str(source.get("title") or "Web source"), safe="")
     url = quote(str(source.get("url") or ""), safe="")
     return f"[[SIFO_WEB_SOURCE_PAGE:{token}|{title}|{url}]]"
+
+def _strip_temporary_web_source_markers(value, language="id"):
+    """Replace expiring preview tokens with durable source links before persistence."""
+    text = str(value or "")
+
+    def replace_marker(match):
+        title = unquote(match.group(1)) or "Original source"
+        url = _clean_biography_source_url(unquote(match.group(2)))
+        if not _chat_web_source_key(url):
+            return title
+        note = (
+            "temporary original-page preview; rerun research to refresh"
+            if _normalize_chat_response_language(language) == "en"
+            else "pratinjau halaman asli sementara; ulangi riset untuk memperbarui"
+        )
+        return f"[{title}]({url}) — {note}"
+
+    return re.sub(
+        r"(?m)^\[\[SIFO_WEB_SOURCE_PAGE:[A-Za-z0-9_-]{24,64}\|([^|]*)\|([^\]]*)\]\]\s*$",
+        replace_marker,
+        text,
+    )
+
 
 
 def _render_original_web_source_panels(subject, sources, language="id", archive_error=""):
@@ -4491,10 +4514,12 @@ def _run_explicit_biography_research(
                 {key: value for key, value in source.items() if key != "source_token"}
                 for source in sources
             ]
+            persisted_body = _strip_temporary_web_source_markers(answer, language)
             storage = git_orchestration.record_web_research(
-                title=subject, body=answer, archive_bytes=None, sources=persisted_sources
+                title=subject, body=persisted_body, archive_bytes=None, sources=persisted_sources
             )
-            answer = storage.get("article") or answer
+            if not any(source.get("source_token") for source in sources):
+                answer = storage.get("article") or answer
         except Exception:
             logger.exception("Retrieved source evidence could not be indexed in SQLite-Git")
 
