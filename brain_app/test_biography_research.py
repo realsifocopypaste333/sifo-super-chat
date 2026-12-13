@@ -100,6 +100,101 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertFalse(result["belajar"]["ok"])
 
 
+    def test_work_credit_questions_extract_the_work_title_not_the_role_phrase(self):
+        self.assertEqual(
+            services._public_work_credit_title("Who is author dari Ultraman Orb?"),
+            "Ultraman Orb",
+        )
+        self.assertEqual(
+            services._public_work_credit_title("author dari ultraman orb"),
+            "Ultraman Orb",
+        )
+        self.assertEqual(
+            services._public_work_credit_title("Who wrote Ultraman Orb? Check Wikipedia."),
+            "Ultraman Orb",
+        )
+        self.assertEqual(
+            services._public_work_credit_title("Siapa penulis dari Ultraman Orb?"),
+            "Ultraman Orb",
+        )
+        self.assertIsNone(services._public_work_credit_title("Who is Ayumi Hamasaki?"))
+
+    def test_work_credit_queries_target_staff_and_writer_credits(self):
+        queries = services._public_work_credit_search_queries("Ultraman Orb")
+        self.assertEqual(len(queries), 5)
+        self.assertIn("series composition", queries[0])
+        self.assertIn("m-78.jp/orb/intro", queries[1])
+        self.assertIn("Written by", queries[2])
+        self.assertIn("fullcredits", queries[4])
+
+    def test_work_credit_research_uses_official_tsuburaya_seeds_when_metasearch_fails(self):
+        def page_for(url, include_raw=False):
+            body = (
+                "スタッフ\nシリーズ構成\n中野 貴雄・小林 雄次\n"
+                "Ultraman Orb series staff and story composition credits."
+                if "m-78.jp" in url else
+                "Official catalogue for Ultraman Orb, a 2016 Tsuburaya Productions television series. "
+                "Twenty-five episodes. " * 8
+            )
+            return {
+                "requested_url": url,
+                "url": url,
+                "title": "Ultraman Orb source",
+                "description": "",
+                "content_type": "text/html",
+                "encoding": "utf-8",
+                "html_bytes": b"",
+                "text": body,
+            }
+
+        with patch.object(
+            services,
+            "tool_web_search",
+            return_value="Gagal mencari di internet setelah mencoba beberapa backend: DDGSException",
+        ) as search, patch.object(
+            services, "tool_baca_url", side_effect=page_for
+        ) as read_page:
+            sources = services._research_public_work_credits(
+                "Who is author dari Ultraman Orb?",
+                max_pages=8,
+            )
+
+        self.assertEqual(search.call_count, 5)
+        self.assertGreaterEqual(read_page.call_count, 2)
+        official = [item for item in sources if "m-78.jp/orb/intro" in item["url"]]
+        self.assertEqual(len(official), 1)
+        self.assertTrue(official[0]["downloaded"])
+        self.assertIn("シリーズ構成", official[0]["text"])
+        self.assertIn("中野 貴雄", official[0]["text"])
+        self.assertTrue(any("tsuburaya-prod.com" in item["url"] for item in sources))
+
+    def test_work_credit_question_uses_its_own_research_path(self):
+        query = "Who is author dari Ultraman Orb?"
+        sources = [{
+            "title": "Ultraman Orb official staff",
+            "url": "https://www.m-78.jp/orb/intro/",
+            "source_class": "Official franchise source",
+            "downloaded": True,
+            "text": "Series composition: Takao Nakano and Yuji Kobayashi.",
+        }]
+        expected = {"jawaban": "Kredit serial ditemukan dari sumber.", "research_sources": 1}
+        with patch.object(
+            services, "_research_public_work_credits", return_value=sources
+        ) as research, patch.object(
+            services, "_run_public_work_credit_research", return_value=expected
+        ) as run, patch.object(
+            services, "_research_public_biography"
+        ) as biography, patch.object(
+            services, "konfig_aktif"
+        ) as provider_config:
+            result = services.proses_chat_ai(query, response_language="id")
+
+        self.assertEqual(result, expected)
+        research.assert_called_once_with(query, max_pages=10)
+        run.assert_called_once()
+        biography.assert_not_called()
+        provider_config.assert_not_called()
+
     def test_detects_clear_english_and_indonesian_biography_questions(self):
         self.assertEqual(
             services._public_biography_subject("Who is Ayumi Hamasaki?"),
