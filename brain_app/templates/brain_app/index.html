@@ -3959,7 +3959,7 @@ function karaokeWordWeights(words){
  }
  function buildKaraokeLayout(display,fullText,sentenceTimeline=[]){
   const source=String(fullText||'');
-  const tokens=Array.from(source.matchAll(/\\S+/gu),match=>({text:match[0],index:match.index}));
+  const tokens=Array.from(source.matchAll(/\S+/gu),match=>({text:match[0],index:match.index}));
   const codepointOffsets=[0];
   let utf16Length=0;
   for(const character of source){utf16Length+=character.length;codepointOffsets.push(utf16Length)}
@@ -3982,7 +3982,7 @@ function karaokeWordWeights(words){
    const token=tokens[i];
    const previous=current.length?tokens[current[current.length-1]]:null;
    const gap=previous?source.slice(previous.index+previous.text.length,token.index):'';
-   const explicitLineBreak=Boolean(previous&&/\\r?\\n/u.test(gap));
+   const explicitLineBreak=Boolean(previous&&/\r?\n/u.test(gap));
    const candidate=currentText?currentText+' '+token.text:token.text;
    if(current.length&&(explicitLineBreak||textWidth(candidate)>available)){
     lines.push(current);current=[];currentText='';
