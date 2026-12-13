@@ -1997,6 +1997,25 @@ function addMessage(text,role,fileName){
  const pause=document.createElement('button');pause.type='button';pause.textContent='Ⅱ';pause.title='Pause TTS';pause.setAttribute('aria-label','Pause TTS');pause.onclick=()=>{if(audioNow&&!audioNow.paused)audioNow.pause();else if(audioNow?.paused)audioNow.play().catch(()=>{})};
  const stop=document.createElement('button');stop.type='button';stop.textContent='■';stop.title='Stop TTS';stop.setAttribute('aria-label','Stop TTS');stop.onclick=()=>stopKaraokePlayback();
  ttsActions.append(play,pause,stop);
+ if(role==='ai'){
+  const playSelection=document.createElement('button');
+  playSelection.type='button';
+  playSelection.textContent=uiLanguage()==='en'?'Sel.':'Blok';
+  playSelection.title=uiLanguage()==='en'?'Play only the text selected in this AI answer':'Putar hanya teks yang diblok pada jawaban AI ini';
+  playSelection.setAttribute('aria-label',playSelection.title);
+  let selectedSpeechText='';
+  playSelection.addEventListener('pointerdown',()=>{selectedSpeechText=extractSelectedSpeechText(c)},{passive:true});
+  playSelection.onclick=()=>{
+   const selectionText=selectedSpeechText||extractSelectedSpeechText(c);
+   selectedSpeechText='';
+   if(!selectionText){
+    status(uiLanguage()==='en'?'Select text inside this AI answer first, then press Sel.':'Blok teks di dalam jawaban AI ini terlebih dahulu, lalu tekan Blok.');
+    return;
+   }
+   playKaraoke(selectionText);
+  };
+  ttsActions.append(playSelection);
+ }
  utilityActions.append(copy,retry);
  actions.append(ttsActions,utilityActions);
  bubble.append(actions);const meta=document.createElement('div');meta.className='meta';meta.textContent=new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
@@ -2038,6 +2057,17 @@ function extractSpeechText(content){
   return /^(P|H[1-6]|BLOCKQUOTE|PRE|DIV|SECTION|ARTICLE)$/.test(tag)?value+'\n\n':value;
  };
  return read(root).replace(/\u00a0/g,' ').replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').replace(/\n{3,}/g,'\n\n').trim();
+}
+function extractSelectedSpeechText(content){
+ if(!(content instanceof Element))return '';
+ const selection=window.getSelection?.();
+ if(!selection||selection.isCollapsed||!selection.rangeCount)return '';
+ const range=selection.getRangeAt(0);
+ const belongsToMessage=node=>node===content||content.contains(node);
+ if(!belongsToMessage(range.startContainer)||!belongsToMessage(range.endContainer))return '';
+ const holder=document.createElement('div');
+ holder.appendChild(range.cloneContents());
+ return extractSpeechText(holder);
 }
 let showingArchivedChatHistory=false;
 function renderChatHistory(items,archived=false){
