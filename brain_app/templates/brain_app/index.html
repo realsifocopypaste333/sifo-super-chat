@@ -1607,7 +1607,7 @@ function appendSourcePageReader(container,pageUrl,fallbackText){
  header.className='article-source-reader-head';
  const status=document.createElement('span');
  status.className='article-source-reader-status';
- status.textContent=uiLanguage()==='en'?'Loading original article and images…':'Memuat artikel asli beserta gambar…';
+ status.textContent=uiLanguage()==='en'?'Original article will load when this source is visible.':'Artikel asli akan dimuat saat bagian sumber ini terlihat.';
  const open=document.createElement('a');
  open.className='article-link';
  open.href=pageUrl;
@@ -1620,7 +1620,6 @@ function appendSourcePageReader(container,pageUrl,fallbackText){
  frame.title='Original source: '+pageUrl;
  frame.loading='lazy';
  frame.setAttribute('sandbox','allow-same-origin');
- frame.referrerPolicy='same-origin';
  const fallback=document.createElement('details');
  fallback.className='article-source-reader-fallback';
  const summary=document.createElement('summary');
@@ -1630,21 +1629,40 @@ function appendSourcePageReader(container,pageUrl,fallbackText){
  fallback.append(summary,pre);
  section.append(header,frame,fallback);
  container.append(section);
- fetch('/api/web-reader/?url='+encodeURIComponent(pageUrl),{credentials:'same-origin'})
-  .then(async response=>{
-   let data={};
-   try{data=await response.json()}catch(_){}
-   if(!response.ok)throw new Error(data.error||('HTTP '+response.status));
-   if(!data.html)throw new Error(uiLanguage()==='en'?'The Reader returned no page HTML.':'Reader tidak mengembalikan HTML halaman.');
-   frame.srcdoc=data.html;
-   status.textContent=(data.title||'')+(uiLanguage()==='en'?' · original article view':' · tampilan artikel asli');
-   status.dataset.state='ready';
-  })
-  .catch(error=>{
-   status.textContent=(uiLanguage()==='en'?'Original page view unavailable: ':'Tampilan halaman asli tidak tersedia: ')+error.message;
-   status.dataset.state='fallback';
-   fallback.open=true;
-  });
+
+ let started=false;
+ const loadOriginalPage=()=>{
+  if(started)return;
+  started=true;
+  status.textContent=uiLanguage()==='en'?'Loading original article and images…':'Memuat artikel asli beserta gambar…';
+  fetch('/api/web-reader/?url='+encodeURIComponent(pageUrl),{credentials:'same-origin'})
+   .then(async response=>{
+    let data={};
+    try{data=await response.json()}catch(_){}
+    if(!response.ok)throw new Error(data.error||('HTTP '+response.status));
+    if(!data.html)throw new Error(uiLanguage()==='en'?'The Reader returned no page HTML.':'Reader tidak mengembalikan HTML halaman.');
+    frame.srcdoc=data.html;
+    status.textContent=(data.title||'')+(uiLanguage()==='en'?' · original article view':' · tampilan artikel asli');
+    status.dataset.state='ready';
+   })
+   .catch(error=>{
+    status.textContent=(uiLanguage()==='en'?'Original page view unavailable: ':'Tampilan halaman asli tidak tersedia: ')+error.message;
+    status.dataset.state='fallback';
+    fallback.open=true;
+   });
+ };
+
+ if('IntersectionObserver' in window){
+  const observer=new IntersectionObserver(entries=>{
+   if(entries.some(entry=>entry.isIntersecting)){
+    observer.disconnect();
+    loadOriginalPage();
+   }
+  },{rootMargin:'480px 0px'});
+  observer.observe(section);
+ }else{
+  loadOriginalPage();
+ }
 }
 function splitReadableParagraph(value){
  const text=String(value??'').replace(/\s+/g,' ').trim();
