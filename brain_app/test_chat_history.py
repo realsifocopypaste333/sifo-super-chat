@@ -464,7 +464,7 @@ class ChatHistoryDeletionTests(SimpleTestCase):
             conversations = __import__("json").loads(response.content)["conversations"]
             self.assertEqual([item["id"] for item in conversations], ["owned-chat"])
 
-    def test_authenticated_loopback_user_recovers_legacy_owner_zero_history(self):
+    def test_authenticated_loopback_user_can_see_owner_zero_history_without_migrating_it(self):
         with self.connect() as db:
             db.execute("UPDATE chat_sessions SET owner_id=0 WHERE id='owned-chat'")
 
@@ -477,12 +477,13 @@ class ChatHistoryDeletionTests(SimpleTestCase):
         conversations = __import__("json").loads(response.content)["conversations"]
         self.assertEqual([item["id"] for item in conversations], ["owned-chat"])
         with self.connect() as db:
+            # Reading local history must not reassign or rewrite the saved session.
             self.assertEqual(
                 db.execute("SELECT owner_id FROM chat_sessions WHERE id='owned-chat'").fetchone()[0],
-                7,
+                0,
             )
 
-    def test_authenticated_loopback_user_does_not_claim_owner_zero_when_other_accounts_exist(self):
+    def test_authenticated_loopback_user_sees_owner_zero_but_not_other_accounts(self):
         with self.connect() as db:
             db.execute("UPDATE chat_sessions SET owner_id=0 WHERE id='owned-chat'")
             db.execute(
@@ -495,13 +496,80 @@ class ChatHistoryDeletionTests(SimpleTestCase):
             response = views.api_chat_history(request)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(__import__("json").loads(response.content)["conversations"], [])
+        conversations = __import__("json").loads(response.content)["conversations"]
+        self.assertEqual([item["id"] for item in conversations], ["owned-chat"])
         with self.connect() as db:
             self.assertEqual(
                 db.execute("SELECT owner_id FROM chat_sessions WHERE id='owned-chat'").fetchone()[0],
                 0,
             )
 
+    def test_remote_authenticated_user_cannot_see_owner_zero_history(self):
+        with self.connect() as db:
+            db.execute("UPDATE chat_sessions SET owner_id=0 WHERE id='owned-chat'")
+            db.execute(
+                "INSERT INTO chat_sessions(id,owner_id,title) VALUES('account-chat',7,'Account')"
+            )
+
+        request = RequestFactory().get(
+            "/api/chat/history/", HTTP_HOST="remote.example", REMOTE_ADDR="203.0.113.9"
+        )
+        request.user = SimpleNamespace(pk=7, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            response = views.api_chat_history(request)
+
+        self.assertEqual(response.status_code, 200)
+        conversations = __import__("json").loads(response.content)["conversations"]
+        self.assertEqual([item["id"] for item in conversations], ["account-chat"])
+
+    def test_local_user_can_open_archive_and_restore_owner_zero_history(self):
+        with self.connect() as db:
+            db.execute("UPDATE chat_sessions SET owner_id=0 WHERE id='owned-chat'")
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id,role,content) VALUES(?,?,?)",
+                ("owned-chat", "assistant", "Jawaban lokal lama."),
+            )
+
+        def local_request(method, path):
+            request = getattr(RequestFactory(), method)(
+                path, HTTP_HOST="localhost"
+            )
+            request.user = SimpleNamespace(pk=7, is_authenticated=True)
+            return request
+
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            detail = views.api_chat_conversation_detail(
+                local_request("get", "/api/chat/history/owned-chat/"), "owned-chat"
+            )
+            payload = __import__("json").loads(detail.content)
+            self.assertEqual(detail.status_code, 200)
+            self.assertEqual(
+                [message["content"] for message in payload["messages"]],
+                ["Pertanyaan", "Jawaban lokal lama."],
+            )
+
+            archived = views.api_chat_conversation_delete(
+                local_request("delete", "/api/chat/history/owned-chat/delete/"), "owned-chat"
+            )
+            self.assertEqual(archived.status_code, 200)
+            archived_list = views.api_chat_archived_history(
+                local_request("get", "/api/chat/history/archived/")
+            )
+            self.assertEqual(
+                [item["id"] for item in __import__("json").loads(archived_list.content)["conversations"]],
+                ["owned-chat"],
+            )
+            restored = views.api_chat_conversation_restore(
+                local_request("post", "/api/chat/history/owned-chat/restore/"), "owned-chat"
+            )
+            self.assertEqual(restored.status_code, 200)
+            active_list = views.api_chat_history(
+                local_request("get", "/api/chat/history/")
+            )
+            self.assertEqual(
+                [item["id"] for item in __import__("json").loads(active_list.content)["conversations"]],
+                ["owned-chat"],
+            )
     def test_shared_knowledge_endpoint_exposes_only_answer_records_to_any_user(self):
         with self.connect() as db:
             db.executescript("""
