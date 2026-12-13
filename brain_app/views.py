@@ -8,7 +8,6 @@ import re
 import socket
 import requests
 from bs4 import BeautifulSoup
-from readability import Document
 import json
 import logging
 import uuid
@@ -2321,27 +2320,53 @@ def api_code_patch_apply(request):
 @require_GET
 @_authenticated_api_required
 def api_web_reader(request):
-    """Fetch a public web page and return Reader-View HTML for native browser rendering."""
+    """Fetch a public page and return its sanitized original HTML for native rendering."""
     raw_url = (request.GET.get("url") or "").strip()
     try:
         parsed = urlsplit(raw_url)
         if parsed.scheme not in {"http", "https"} or not parsed.hostname or parsed.username or parsed.password:
             return _bad("URL halaman harus berupa alamat HTTP/HTTPS publik.", status=400)
-        headers = {"User-Agent": "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) Gecko/20100101 Firefox/128.0", "Accept": "text/html,application/xhtml+xml"}
+        headers = {
+            "User-Agent": (
+                "Mozilla/5.0 (X11; Linux x86_64; rv:128.0) "
+                "Gecko/20100101 Firefox/128.0"
+            ),
+            "Accept": "text/html,application/xhtml+xml",
+        }
         final_url = raw_url
         response = None
         for _redirect in range(6):
             parsed_hop = urlsplit(final_url)
             host = (parsed_hop.hostname or "").rstrip(".").lower()
-            if parsed_hop.scheme not in {"http", "https"} or not host or host in {"localhost", "localhost.localdomain"} or host.endswith((".localhost", ".local", ".internal")):
+            if (
+                parsed_hop.scheme not in {"http", "https"}
+                or not host
+                or host in {"localhost", "localhost.localdomain"}
+                or host.endswith((".localhost", ".local", ".internal"))
+            ):
                 return _bad("Web Reader hanya dapat membuka alamat web publik.", status=400)
             try:
-                addresses = {item[4][0] for item in socket.getaddrinfo(host, parsed_hop.port or (443 if parsed_hop.scheme == "https" else 80), type=socket.SOCK_STREAM)}
-                if not addresses or any(not ipaddress.ip_address(addr).is_global for addr in addresses):
+                addresses = {
+                    item[4][0]
+                    for item in socket.getaddrinfo(
+                        host,
+                        parsed_hop.port or (443 if parsed_hop.scheme == "https" else 80),
+                        type=socket.SOCK_STREAM,
+                    )
+                }
+                if not addresses or any(
+                    not ipaddress.ip_address(addr).is_global for addr in addresses
+                ):
                     return _bad("Web Reader hanya dapat membuka alamat IP publik.", status=400)
             except (OSError, ValueError):
                 return _bad("Nama host tidak dapat ditemukan.", status=400)
-            response = requests.get(final_url, headers=headers, timeout=(8, 25), allow_redirects=False, stream=True)
+            response = requests.get(
+                final_url,
+                headers=headers,
+                timeout=(8, 25),
+                allow_redirects=False,
+                stream=True,
+            )
             if response.status_code in {301, 302, 303, 307, 308}:
                 location = response.headers.get("Location")
                 response.close()
@@ -2352,11 +2377,14 @@ def api_web_reader(request):
             break
         else:
             return _bad("Terlalu banyak pengalihan halaman web.", status=502)
+
         try:
             response.raise_for_status()
             chunks = []
             total = 0
             for chunk in response.iter_content(64 * 1024):
+                if not chunk:
+                    continue
                 total += len(chunk)
                 if total > 15 * 1024 * 1024:
                     return _bad("Halaman terlalu besar untuk dibaca langsung (maksimum 15 MB).", status=413)
@@ -2364,16 +2392,28 @@ def api_web_reader(request):
             source_html = b"".join(chunks).decode(response.encoding or "utf-8", errors="replace")
         finally:
             response.close()
-        document = Document(source_html, url=final_url)
-        article_html = document.summary(html_partial=True)
-        soup = BeautifulSoup(article_html, "html.parser")
-        for node in soup.find_all(["script", "iframe", "object", "embed", "form", "input", "button"]):
+
+        # Preserve the source site's original DOM, stylesheets, layout, images,
+        # captions, tables, and typography. The iframe is sandboxed without
+        # script permission, so executable page code is deliberately removed.
+        soup = BeautifulSoup(source_html, "html.parser")
+        for node in soup.find_all([
+            "script", "iframe", "object", "embed", "form", "input", "button",
+        ]):
             node.decompose()
+        for node in soup.find_all("meta"):
+            if str(node.get("http-equiv") or "").casefold() in {
+                "refresh", "content-security-policy",
+            }:
+                node.decompose()
+        for node in soup.find_all("base"):
+            node.decompose()
+
         for node in soup.find_all(True):
-            if node.name == "img":
+            if node.name in {"img", "source"}:
                 # Promote common lazy-load attributes before resolving URLs.
-                # Many article sites keep a 1x1 placeholder in src and the
-                # actual image URL in data-src/data-original.
+                # Some sites put a transparent placeholder in src and the
+                # actual media URL in data-src/data-original/data-srcset.
                 lazy_src = (
                     node.get("data-src")
                     or node.get("data-original")
@@ -2388,35 +2428,69 @@ def api_web_reader(request):
                     node.attrs.pop(attr, None)
 
             for attr in list(node.attrs):
-                if attr.lower().startswith("on") or attr.lower() in {"srcdoc", "formaction"}:
+                lowered = attr.lower()
+                if lowered.startswith("on") or lowered in {
+                    "srcdoc", "formaction", "action",
+                }:
                     del node.attrs[attr]
-            for attr in ("src", "href", "poster"):
+
+            for attr in ("src", "href", "poster", "xlink:href"):
                 value = node.get(attr)
                 if value:
-                    absolute = urljoin(final_url, value)
-                    if urlsplit(absolute).scheme in {"http", "https", "mailto"}:
+                    absolute = urljoin(final_url, str(value))
+                    scheme = urlsplit(absolute).scheme.casefold()
+                    allowed = {"http", "https", "mailto", "tel"} if attr == "href" else {"http", "https"}
+                    if attr == "src" and node.name in {"img", "source"} and str(value).startswith("data:image/"):
+                        allowed.add("data")
+                    if scheme in allowed:
                         node[attr] = absolute
                     else:
                         del node.attrs[attr]
+
             if node.name == "img":
                 if not node.get("src"):
-                    srcset = str(node.get("srcset") or "").split(",", 1)[0].strip()
-                    fallback_src = srcset.split(" ", 1)[0] if srcset else ""
+                    first_candidate = str(node.get("srcset") or "").split(",", 1)[0].strip()
+                    fallback_src = first_candidate.split(" ", 1)[0] if first_candidate else ""
                     if fallback_src and urlsplit(urljoin(final_url, fallback_src)).scheme in {"http", "https"}:
                         node["src"] = urljoin(final_url, fallback_src)
                 node["loading"] = "lazy"
-        title = document.title() or (soup.title.get_text(" ", strip=True) if soup.title else "Halaman web")
-        import html as html_lib
-        safe_title = html_lib.escape(title)
-        base = final_url.replace("&", "&amp;").replace('"', "&quot;")
-        reader_html = (
-            '<!doctype html><html><head><meta charset="utf-8">'
-            '<meta name="viewport" content="width=device-width,initial-scale=1">'
-            f'<base href="{base}"><title>{safe_title}</title>'
-            '<style>body{font:17px/1.7 system-ui,sans-serif;max-width:860px;margin:32px auto;padding:0 22px;color:#202124}img,video{max-width:100%;height:auto}table{display:block;max-width:100%;overflow:auto;border-collapse:collapse}td,th{border:1px solid #aaa;padding:7px}pre{overflow:auto}blockquote{border-left:3px solid #aaa;padding-left:16px}a{overflow-wrap:anywhere}</style>'
-            '</head><body>' + str(soup) + '</body></html>'
+
+        if soup.html is None:
+            wrapper = soup.new_tag("html")
+            for child in list(soup.contents):
+                wrapper.append(child.extract())
+            soup.append(wrapper)
+        if soup.head is None:
+            soup.html.insert(0, soup.new_tag("head"))
+        title = soup.title.get_text(" ", strip=True) if soup.title else (parsed.hostname or "Halaman web")
+        if soup.title is None:
+            title_tag = soup.new_tag("title")
+            title_tag.string = title
+            soup.head.insert(0, title_tag)
+        base_tag = soup.new_tag("base", href=final_url)
+        soup.head.insert(0, base_tag)
+        if not soup.find("meta", attrs={"charset": True}):
+            soup.head.insert(1, soup.new_tag("meta", charset="utf-8"))
+        if not soup.find("meta", attrs={"name": "viewport"}):
+            soup.head.insert(2, soup.new_tag(
+                "meta",
+                attrs={"name": "viewport", "content": "width=device-width, initial-scale=1"},
+            ))
+        # Keep source stylesheets intact; only add safety rails for overflowing media.
+        reader_style = soup.new_tag("style", attrs={"data-sifo-reader": "true"})
+        reader_style.string = (
+            "img,video{max-width:100%;height:auto}"
+            "pre,table{max-width:100%;overflow:auto}"
         )
-        return JsonResponse({"url": final_url, "title": title, "html": reader_html, "reader": "Firefox Readability-compatible"})
+        soup.head.append(reader_style)
+
+        reader_html = "<!doctype html>" + str(soup)
+        return JsonResponse({
+            "url": final_url,
+            "title": title,
+            "html": reader_html,
+            "reader": "Sanitized original HTML",
+        })
     except requests.RequestException as exc:
         return _bad(f"Halaman web gagal diambil: {exc.__class__.__name__}", status=502)
     except Exception as exc:
