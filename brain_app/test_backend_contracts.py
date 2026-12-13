@@ -17,6 +17,66 @@ from brain_app import providers, debat, media, services, views
 
 
 class AssistantResponseRenderingContractTests(SimpleTestCase):
+    def test_web_reader_preserves_article_images_lazy_sources_and_captions(self):
+        factory = RequestFactory()
+        request = factory.get(
+            "/api/web-reader/",
+            {"url": "https://example.org/gta-guide"},
+            HTTP_HOST="127.0.0.1",
+            REMOTE_ADDR="127.0.0.1",
+        )
+        response = Mock()
+        response.status_code = 200
+        response.headers = {"Content-Type": "text/html; charset=utf-8"}
+        response.encoding = "utf-8"
+        response.url = "https://example.org/gta-guide"
+        response.iter_content.return_value = [b"<html><body>source</body></html>"]
+        response.raise_for_status.return_value = None
+        response.close = Mock()
+
+        article_html = (
+            '<article><h1>GTA 5 Guide</h1>'
+            '<figure><img src="/images/placeholder.gif" '
+            'data-src="/images/gta-cover.jpg" '
+            'data-srcset="/images/gta-small.jpg 480w, /images/gta-cover.jpg 1200w" '
+            'alt="GTA 5 cover">'
+            '<figcaption>GTA 5 guide cover image</figcaption></figure></article>'
+        )
+        document = Mock()
+        document.summary.return_value = article_html
+        document.title.return_value = "GTA 5 Guide"
+
+        with patch.object(views.socket, "getaddrinfo", return_value=[
+            (None, None, None, None, ("93.184.216.34", 0))
+        ]), patch.object(
+            views.requests, "get", return_value=response
+        ), patch.object(
+            views, "Document", return_value=document
+        ):
+            result = views.api_web_reader(request)
+
+        self.assertEqual(result.status_code, 200)
+        payload = json.loads(result.content.decode("utf-8"))
+        self.assertIn('src="https://example.org/images/gta-cover.jpg"', payload["html"])
+        self.assertIn(
+            'srcset="/images/gta-small.jpg 480w, /images/gta-cover.jpg 1200w"',
+            payload["html"],
+        )
+        self.assertIn("GTA 5 guide cover image", payload["html"])
+        self.assertIn('alt="GTA 5 cover"', payload["html"])
+        self.assertIn("loading=\"lazy\"", payload["html"])
+        response.close.assert_called_once()
+
+    def test_source_page_reader_markers_are_rendered_as_original_article_iframes(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("function appendSourcePageReader(container,pageUrl,fallbackText)", source)
+        self.assertIn("const sourcePage=t.match(/", source)
+        self.assertIn("fetch('/api/web-reader/?url='+encodeURIComponent(pageUrl)", source)
+        self.assertIn("frame.srcdoc=data.html", source)
+        self.assertIn("[[SIFO_WEB_PAGE_FALLBACK]]", source)
+
+
     def test_long_flattened_ai_paragraphs_are_split_into_readable_blocks(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
