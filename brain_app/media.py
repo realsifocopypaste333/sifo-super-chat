@@ -656,9 +656,29 @@ def _muat_voice(voice_id=None, bahasa="id"):
     return _voice_cache[cache_key]
 
 
-KARAOKE_WORD_PAUSE_SECONDS = 0.5
-# Backwards-compatible alias for integrations that imported the old constant.
-KARAOKE_SENTENCE_PAUSE_SECONDS = KARAOKE_WORD_PAUSE_SECONDS
+KARAOKE_WORD_PAUSE_SECONDS = 0.0
+KARAOKE_SENTENCE_PAUSE_SECONDS = 0.18
+KARAOKE_COMMA_PAUSE_SECONDS = 0.08
+KARAOKE_PARAGRAPH_PAUSE_SECONDS = 0.32
+
+
+def _karaoke_pause_after(previous_text, gap_after=""):
+    """Return a natural pause only for punctuation or a real paragraph boundary.
+
+    The 12-word synthesis chunk limit is an implementation detail and must not
+    create an audible pause in the middle of a continuing sentence.
+    """
+    gap = str(gap_after or "")
+    boundary = (str(previous_text or "") + gap).rstrip()
+    if re.search(r"\r?\n\s*\r?\n", gap):
+        return KARAOKE_PARAGRAPH_PAUSE_SECONDS
+    if re.search(r"[.!?。！？…][\"'”’)\]}]*$", boundary):
+        return KARAOKE_SENTENCE_PAUSE_SECONDS
+    if re.search(r"[,;:，；：][\"'”’)\]}]*$", boundary):
+        return KARAOKE_COMMA_PAUSE_SECONDS
+    if re.search(r"\r?\n", gap):
+        return KARAOKE_COMMA_PAUSE_SECONDS
+    return KARAOKE_WORD_PAUSE_SECONDS
 
 
 def _pecah_segment_dengan_offset(teks, maks_kata=12):
@@ -849,8 +869,10 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
     offset = 0.0
 
     segments = _pecah_segment_dengan_offset(teks)
-    silence_frames = None
+    silence_cache = {}
     audible_segment_count = 0
+    last_audible_text = ""
+    last_audible_end = 0
     for segment_index, (segment, char_start, char_end) in enumerate(segments):
         if engine == "piper":
             audio = _sintesis_piper(voice, segment)
@@ -882,13 +904,24 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
         if not raw_frames or duration <= 0:
             continue
 
+        pause_before = 0.0
         if audible_segment_count:
-            if silence_frames is None:
+            gap_after_previous = teks[last_audible_end:char_start]
+            pause_before = _karaoke_pause_after(last_audible_text, gap_after_previous)
+            if pause_before > 0:
                 frame_width = params[0] * params[1]
-                silence_sample = b"\x80" if params[1] == 1 else b"\x00"
-                silence_frames = silence_sample * frame_width * int(round(params[2] * KARAOKE_WORD_PAUSE_SECONDS))
-            frames.append(silence_frames)
-            offset += KARAOKE_WORD_PAUSE_SECONDS
+                pause_frame_count = int(round(params[2] * pause_before))
+                if pause_frame_count > 0:
+                    silence_frames = silence_cache.get(pause_frame_count)
+                    if silence_frames is None:
+                        silence_sample = b"\x80" if params[1] == 1 else b"\x00"
+                        silence_frames = silence_sample * frame_width * pause_frame_count
+                        silence_cache[pause_frame_count] = silence_frames
+                    frames.append(silence_frames)
+                    pause_before = pause_frame_count / float(params[2])
+                    offset += pause_before
+                else:
+                    pause_before = 0.0
 
         raw_frames = _fade_pcm_edges(
             raw_frames, params,
@@ -902,10 +935,12 @@ def karaoke_wav(teks, bahasa="id", voice_id=None, engine="piper"):
             "selesai": round(offset + duration, 3),
             "indeks_mulai": char_start,
             "indeks_selesai": char_end,
-            "jeda_sebelum": KARAOKE_WORD_PAUSE_SECONDS if audible_segment_count else 0.0,
+            "jeda_sebelum": round(pause_before, 3),
         })
         offset += duration
         audible_segment_count += 1
+        last_audible_text = segment
+        last_audible_end = char_end
 
     if not params or not frames or not timeline:
         raise RuntimeError(
