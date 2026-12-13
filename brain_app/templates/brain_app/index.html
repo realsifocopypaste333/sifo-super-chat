@@ -1645,8 +1645,8 @@ function sanitizeOriginalSourceInlineStyle(value){
   const property=declaration.slice(0,separator).trim().toLowerCase();
   const raw=declaration.slice(separator+1).trim();
   if(!allowed.has(property)||!raw)return '';
-  if(/url\\s*\\(|expression\\s*\\(|javascript:|!important|var\\s*\\(/i.test(raw))return '';
-  if(/[\\u0000-\\u001f]/.test(raw))return '';
+  if(/url\s*\(|expression\s*\(|javascript:|!important|var\s*\(/i.test(raw))return '';
+  if(/[\u0000-\u001f]/.test(raw))return '';
   return property+':'+raw;
  }).filter(Boolean).join(';');
 }
@@ -1691,9 +1691,9 @@ function sanitizeOriginalSourceNode(node,baseUrl){
    continue;
   }
   if(['srcset','imagesrcset'].includes(name)){
-   if(/^data:image\\//i.test(raw.trim())){clone.setAttribute(name,raw);continue}
+   if(/^data:image\/i.test(raw.trim())){clone.setAttribute(name,raw);continue}
    const candidates=raw.split(',').map(candidate=>{
-    const parts=candidate.trim().match(/^(\\S+)(\\s+.*)?$/);
+    const parts=candidate.trim().match(/^(\S+)(\s+.*)?$/);
     if(!parts)return '';
     const resolved=safeOriginalResourceUrl(parts[1],baseUrl,'image');
     return resolved?(resolved+(parts[2]||'')):'';
@@ -1712,9 +1712,9 @@ function sanitizeOriginalSourceNode(node,baseUrl){
   if(resolvedImage)clone.setAttribute('src',resolvedImage);
   const lazySet=['data-original-srcset','data-srcset','data-lazy-srcset']
    .map(attribute=>node.getAttribute(attribute)).find(value=>String(value||'').trim());
-  if(lazySet&&!/^data:image\\//i.test(lazySet.trim())){
+  if(lazySet&&!/^data:image\/i.test(lazySet.trim())){
    const candidates=lazySet.split(',').map(candidate=>{
-    const parts=candidate.trim().match(/^(\\S+)(\\s+.*)?$/);
+    const parts=candidate.trim().match(/^(\S+)(\s+.*)?$/);
     if(!parts)return '';
     const resolved=safeOriginalResourceUrl(parts[1],baseUrl,'image');
     return resolved?(resolved+(parts[2]||'')):'';
