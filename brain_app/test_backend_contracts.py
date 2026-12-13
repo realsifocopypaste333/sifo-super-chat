@@ -111,7 +111,7 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
 
 class DirectMediaResultRoutingTests(SimpleTestCase):
     def test_audio_search_result_is_returned_without_entering_ai(self):
-        audio_markdown = "![audio: YouTube | Ayumi track](https://www.youtube-nocookie.com/embed/AbCdEf12345)"
+        audio_markdown = "![audio: YouTube | Ayumi track](https://www.youtube.com/embed/AbCdEf12345)"
         with patch.object(views, "tool_audio_search", return_value=audio_markdown) as search, \
              patch.object(views, "proses_chat_ai") as ai:
             result = views._build_direct_media_result(
@@ -150,6 +150,8 @@ class DirectMediaSearchRankingTests(SimpleTestCase):
             services, "_bilibili_search_candidates", return_value=[]
         ), patch.object(
             services, "_peertube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_youtube_embed_is_available", return_value=True
         ):
             result = services.tool_video_search("Ayumi Hamasaki", max_results=5)
 
@@ -180,6 +182,8 @@ class DirectMediaSearchRankingTests(SimpleTestCase):
             services, "_bilibili_search_candidates", return_value=[]
         ), patch.object(
             services, "_peertube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_youtube_embed_is_available", return_value=True
         ):
             result = services.tool_audio_search("Ayumi Hamasaki", max_results=5)
 
@@ -207,18 +211,22 @@ class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
         self.assertIn("document.querySelectorAll('.sifo-inline-media-player')", player_handler)
         self.assertIn("stopAllInlineMediaPlayers()", player_handler)
         self.assertIn("n=document.createElement('iframe')", player_handler)
+        self.assertIn("n.referrerPolicy='strict-origin-when-cross-origin'", player_handler)
+        self.assertIn("youtubePlayerUrl.searchParams.set('autoplay','1')", player_handler)
+        self.assertIn("Watch on YouTube", player_handler)
         self.assertIn("sifo-media-close", player_handler)
         self.assertIn("sifo-media-source-link", player_handler)
+        self.assertIn('<meta name="referrer" content="strict-origin-when-cross-origin">', source)
 
 
 class MediaProviderEmbedResolutionTests(SimpleTestCase):
     def test_youtube_watch_shortlink_shorts_and_live_urls(self):
         cases = (
-            ("https://www.youtube.com/watch?v=AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
-            ("https://youtu.be/AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
-            ("https://www.youtube.com/shorts/AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
-            ("https://music.youtube.com/watch?v=AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
-            ("https://www.youtube.com/live/AbCdEf12345", ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345")),
+            ("https://www.youtube.com/watch?v=AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+            ("https://youtu.be/AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+            ("https://www.youtube.com/shorts/AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+            ("https://music.youtube.com/watch?v=AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+            ("https://www.youtube.com/live/AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
         )
         for url, expected in cases:
             with self.subTest(url=url):
@@ -334,6 +342,8 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
             services, "_bilibili_search_candidates", return_value=[]
         ), patch.object(
             services, "_peertube_search_candidates", return_value=[peertube]
+        ), patch.object(
+            services, "_youtube_embed_is_available", return_value=True
         ), patch.object(services, "_media_host_is_public", return_value=True):
             result = services.tool_video_search("Ayumi Hamasaki Voyage", max_results=8)
 
@@ -382,6 +392,8 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
             return_value=native_results["_bilibili_search_candidates"]
         ), patch.object(
             services, "_peertube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_youtube_embed_is_available", return_value=True
         ):
             result = services.tool_video_search("Ayumi Hamasaki", max_results=8)
 
@@ -391,6 +403,83 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("video: Bilibili | Ayumi Hamasaki Bilibili concert", result)
         self.assertLess(result.index("video: YouTube"), result.index("video: Odysee"))
         self.assertLess(result.index("video: Odysee"), result.index("video: Bilibili"))
+
+
+    def test_youtube_oembed_preflight_rejects_unembeddable_videos(self):
+        response = Mock()
+        response.status_code = 200
+        response.json.return_value = {"title": "Embeddable video", "html": "<iframe></iframe>"}
+        with patch.object(services.requests, "get", return_value=response) as request:
+            self.assertTrue(
+                services._youtube_embed_is_available(
+                    "https://www.youtube.com/watch?v=AbCdEf12345"
+                )
+            )
+        self.assertEqual(request.call_args.args[0], "https://www.youtube.com/oembed")
+        self.assertEqual(request.call_args.kwargs["params"]["format"], "json")
+
+        response.status_code = 401
+        with patch.object(services.requests, "get", return_value=response):
+            self.assertFalse(
+                services._youtube_embed_is_available(
+                    "https://www.youtube.com/watch?v=AbCdEf12345"
+                )
+            )
+
+    def test_youtube_results_are_exhausted_before_other_platform_fallbacks(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = []
+        ddgs.text.return_value = []
+        youtube = [
+            {
+                "title": "Ayumi Hamasaki official music video",
+                "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+            },
+            {
+                "title": "Ayumi Hamasaki live concert",
+                "href": "https://www.youtube.com/watch?v=ZyXwVu98765",
+            },
+            {
+                "title": "Ayumi Hamasaki restricted video",
+                "href": "https://www.youtube.com/watch?v=Blocked12345",
+            },
+        ]
+        odysee = [{
+            "title": "Ayumi Hamasaki Odysee live",
+            "href": "https://odysee.com/@ayumi:abcd/artist-live:0123456789abcdef",
+        }]
+        peer = [{
+            "title": "Ayumi Hamasaki PeerTube live",
+            "url": "https://tube.example/videos/watch/9c9de5e8-0a1e-484a-b099-e80766180a6d",
+        }]
+
+        def embed_status(watch_url):
+            return "Blocked12345" not in watch_url
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=youtube
+        ), patch.object(
+            services, "_youtube_embed_is_available", side_effect=embed_status
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=odysee
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_peertube_search_candidates", return_value=peer
+        ), patch.object(services, "_media_host_is_public", return_value=True):
+            rendered = services.tool_video_search("Ayumi Hamasaki", max_results=6)
+
+        self.assertEqual(rendered.count("![video:"), 4)
+        first_youtube = rendered.index("video: YouTube")
+        second_youtube = rendered.index("video: YouTube", first_youtube + 1)
+        first_odysee = rendered.index("video: Odysee")
+        first_peer = rendered.index("video: PeerTube")
+        self.assertLess(first_youtube, second_youtube)
+        self.assertLess(second_youtube, first_odysee)
+        self.assertLess(first_odysee, first_peer)
+        self.assertNotIn("Blocked12345", rendered)
+        self.assertIn("source=https://www.youtube.com/watch?v=AbCdEf12345", rendered)
+        self.assertIn("source=https://www.youtube.com/watch?v=ZyXwVu98765", rendered)
 
 
     def test_video_cards_show_thumbnails_and_platform_fallback_links(self):
