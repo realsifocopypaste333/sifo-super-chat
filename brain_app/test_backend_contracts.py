@@ -23,7 +23,7 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
         self.assertIn('id="compression-state-eyebrow"', source)
-        self.assertIn("function showMediaSearchStatus(stage='running',count=0,target=100,kind='image')", source)
+        self.assertIn("function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',archived=false)", source)
         self.assertIn("setCompressionMonitorVisible(true,true)", source)
         self.assertIn("AI ENGINE STATUS · DIRECT MEDIA MODE", source)
         self.assertIn("Number(d.media_count)||0", source)
