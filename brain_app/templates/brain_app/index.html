@@ -137,9 +137,6 @@ body.history-hidden #chat-history{display:none!important}
 .context-monitor[data-state="warning"] .context-monitor-badge{border-color:color-mix(in srgb,#e6a23c 55%,var(--line));color:#d89a35}
 .context-monitor[data-state="off"] .context-monitor-badge{opacity:.65}
 /* Keep the original AI/Hermes monitor identity; media search is an auxiliary status inside it. */
-.context-monitor[data-media-mode="true"]{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));background:linear-gradient(135deg,color-mix(in srgb,var(--accent) 9%,var(--surface)),var(--surface))}
-.context-monitor[data-media-mode="true"] .context-monitor-badge{border-color:color-mix(in srgb,var(--accent) 55%,var(--line));color:var(--accent)}
-.context-monitor[data-media-mode="true"] .context-monitor-title>.eyebrow{color:var(--accent)}
 
 .context-monitor-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,145px),1fr));gap:7px}
 .context-metric{display:flex;flex-direction:column;gap:4px;min-width:0;padding:8px 9px;border:1px solid color-mix(in srgb,var(--line) 75%,transparent);border-radius:9px;background:color-mix(in srgb,var(--surface-2) 68%,transparent)}
