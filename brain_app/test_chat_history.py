@@ -400,6 +400,10 @@ class ChatHistoryDeletionTests(SimpleTestCase):
                     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
                     FOREIGN KEY(conversation_id) REFERENCES chat_sessions(id) ON DELETE CASCADE
                 );
+                CREATE TABLE chat_context_state (
+                    conversation_id TEXT PRIMARY KEY,
+                    last_stats_json TEXT NOT NULL DEFAULT '{}'
+                );
                 CREATE TABLE catatan (id INTEGER PRIMARY KEY, judul TEXT, teks TEXT);
                 CREATE TABLE mind_map (id INTEGER PRIMARY KEY, induk TEXT, cabang TEXT);
                 INSERT INTO chat_sessions(id,owner_id,title) VALUES('owned-chat',7,'Diskusi');
@@ -450,6 +454,16 @@ class ChatHistoryDeletionTests(SimpleTestCase):
             archived = views.api_chat_archived_history(archived_request)
         self.assertEqual(len(__import__("json").loads(archived.content)["conversations"]), 1)
 
+    def test_chat_history_resolves_authenticated_user_pk_and_id_alias(self):
+        for user_attribute in ("pk", "id"):
+            request = RequestFactory().get("/api/chat/history/")
+            request.user = SimpleNamespace(**{user_attribute: 7}, is_authenticated=True)
+            with patch("brain_app.views.get_db", side_effect=self.connect):
+                response = views.api_chat_history(request)
+            self.assertEqual(response.status_code, 200)
+            conversations = __import__("json").loads(response.content)["conversations"]
+            self.assertEqual([item["id"] for item in conversations], ["owned-chat"])
+
     def test_shared_knowledge_endpoint_exposes_only_answer_records_to_any_user(self):
         with self.connect() as db:
             db.executescript("""
@@ -490,18 +504,44 @@ class ChatHistoryDeletionTests(SimpleTestCase):
         self.assertNotIn("conversation_id", payload["knowledge"][0])
         self.assertNotIn("owner_id", payload["knowledge"][0])
 
-    def test_archived_chat_can_be_restored_without_losing_messages(self):
-        with patch("brain_app.views.get_db", side_effect=self.connect):
-            views.api_chat_conversation_delete(self.request(7), "owned-chat")
-            request = RequestFactory().post("/api/chat/history/owned-chat/restore/")
-            request.user = SimpleNamespace(pk=7, is_authenticated=True)
-            response = views.api_chat_conversation_restore(request, "owned-chat")
-        self.assertEqual(response.status_code, 200)
+    def test_archived_chat_can_be_restored_and_opened_from_history(self):
         with self.connect() as db:
-            self.assertIsNone(db.execute(
-                "SELECT archived_at FROM chat_sessions WHERE id='owned-chat'"
-            ).fetchone()[0])
-            self.assertEqual(db.execute("SELECT COUNT(*) FROM chat_messages").fetchone()[0], 1)
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id,role,content) VALUES(?,?,?)",
+                ("owned-chat", "assistant", "Jawaban lama tetap bisa dibuka."),
+            )
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            archived = views.api_chat_conversation_delete(self.request(7), "owned-chat")
+            self.assertEqual(archived.status_code, 200)
+
+            archived_request = RequestFactory().get("/api/chat/history/archived/")
+            archived_request.user = SimpleNamespace(pk=7, is_authenticated=True)
+            archived_list = views.api_chat_archived_history(archived_request)
+            archived_items = __import__("json").loads(archived_list.content)["conversations"]
+            self.assertEqual([item["id"] for item in archived_items], ["owned-chat"])
+
+            restore_request = RequestFactory().post("/api/chat/history/owned-chat/restore/")
+            restore_request.user = SimpleNamespace(pk=7, is_authenticated=True)
+            restored = views.api_chat_conversation_restore(restore_request, "owned-chat")
+            self.assertEqual(restored.status_code, 200)
+
+            active_request = RequestFactory().get("/api/chat/history/")
+            active_request.user = SimpleNamespace(pk=7, is_authenticated=True)
+            active_list = views.api_chat_history(active_request)
+            self.assertEqual(
+                [item["id"] for item in __import__("json").loads(active_list.content)["conversations"]],
+                ["owned-chat"],
+            )
+
+            detail_request = RequestFactory().get("/api/chat/history/owned-chat/")
+            detail_request.user = SimpleNamespace(pk=7, is_authenticated=True)
+            detail = views.api_chat_conversation_detail(detail_request, "owned-chat")
+            payload = __import__("json").loads(detail.content)
+            self.assertEqual(detail.status_code, 200)
+            self.assertEqual(
+                [message["content"] for message in payload["messages"]],
+                ["Pertanyaan", "Jawaban lama tetap bisa dibuka."],
+            )
 
     def test_user_cannot_archive_another_users_chat(self):
         with patch("brain_app.views.get_db", side_effect=self.connect):
