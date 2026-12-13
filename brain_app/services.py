@@ -1663,7 +1663,7 @@ def _biography_explicitly_requests_sources(query):
     """Detect when the user explicitly asks for fresh web/source verification."""
     text = re.sub(r"\s+", " ", str(query or "")).strip().casefold()
     return bool(re.search(
-        r"\b(?:wikipedia|wikia|fandom|wiki|sources?|references?|citations?|"
+        r"\b(?:wikipedia|wikia|fandom|wiki|grokipedia|sources?|references?|citations?|"
         r"official website|check|look up|research|verify|fact.?check|"
         r"cek|periksa|telusuri|sumber|referensi|bukti)\b",
         text,
@@ -1675,7 +1675,7 @@ def _is_explicit_direct_web_lookup_request(query):
     """Route clear external-source requests away from the multi-round chat/tool loop."""
     text = re.sub(r"\s+", " ", str(query or "")).strip().casefold()
     source_marker = re.search(
-        r"\b(?:wikipedia|wikia|fandom|wiki|internet|online|web|web\s+research|riset\s+web|"
+        r"\b(?:wikipedia|wikia|fandom|wiki|grokipedia|internet|online|web|web\s+research|riset\s+web|"
         r"pencarian\s+web|official\s+(?:website|site|source)|sources?|references?|"
         r"sumber|referensi|bukti|berita|news|situs\s+resmi|laman\s+resmi)\b",
         text,
@@ -1848,6 +1848,7 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
         f'"{subject}"',
         f'"{subject}" site:en.wikipedia.org',
         f'"{subject}" site:fandom.com OR site:wikia.com',
+        f'"{subject}" site:grokipedia.com',
         f'"{subject}" official website OR official source',
     )
     if progress_callback:
@@ -1984,35 +1985,13 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
         ),
         "",
     ]
-    if sources:
-        lines.extend([
-            "## " + ("Retrieved sources" if language == "en" else "Halaman sumber"),
-            "",
-        ])
-
     for index, source in enumerate(sources, start=1):
-        safe_url = source["url"].replace("(", "%28").replace(")", "%29")
-        hostname = urlparse(source["url"]).hostname or source["url"]
+        # Keep the page body clean. Canonical source links and retrieval metadata
+        # are collected once in the final bibliography below.
         lines.extend([
             f"### {index}. {source['title']}",
             "",
-            (
-                f"**Status:** FULL PAGE DOWNLOADED  ·  **Source:** [{hostname}]({safe_url})"
-                if language == "en" and source.get("downloaded")
-                else f"**Status:** HALAMAN PENUH DIUNDUH  ·  **Sumber:** [{hostname}]({safe_url})"
-                if source.get("downloaded")
-                else f"**Status:** SEARCH EXCERPT ONLY  ·  **Source:** [{hostname}]({safe_url})"
-                if language == "en"
-                else f"**Status:** HANYA CUPLIKAN PENCARIAN  ·  **Sumber:** [{hostname}]({safe_url})"
-            ),
         ])
-        if source.get("published"):
-            lines.append(
-                f"**Published/updated:** {source['published']}"
-                if language == "en"
-                else f"**Tanggal dari penyedia pencarian:** {source['published']}"
-            )
-        lines.append("")
         if source.get("downloaded"):
             lines.extend([
                 "#### " + ("Retrieved page content" if language == "en" else "Isi halaman sumber"),
@@ -2052,6 +2031,27 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
                 ("Search diagnostics: " if language == "en" else "Diagnostik pencarian: ")
                 + " | ".join(failures[:4])
             )
+    else:
+        # One consolidated source list at the very end; never repeat a source
+        # URL after every claim or between paragraphs of the retrieved pages.
+        lines.extend([
+            "## " + ("References" if language == "en" else "Sumber"),
+            "",
+        ])
+        for index, source in enumerate(sources, start=1):
+            safe_url = source["url"].replace("(", "%28").replace(")", "%29")
+            title = re.sub(r"[\[\]\r\n]", " ", str(source.get("title") or source["url"])).strip()
+            hostname = urlparse(source["url"]).hostname or source["url"]
+            status = (
+                "full page retrieved" if source.get("downloaded") else "search excerpt only"
+            ) if language == "en" else (
+                "halaman penuh berhasil dibaca" if source.get("downloaded") else "hanya cuplikan pencarian"
+            )
+            detail = f" — {hostname}; {status}"
+            if source.get("published"):
+                date_label = "search-provider date" if language == "en" else "tanggal dari penyedia pencarian"
+                detail += f"; {date_label}: {source['published']}"
+            lines.append(f"{index}. [{title}]({safe_url}){detail}.")
 
     if progress_callback:
         try:
@@ -3656,7 +3656,7 @@ def _format_biography_source_body(text, subject, language="id"):
 
 
 def _biography_complete_source_fallback(evidence, query, language="id"):
-    """Show complete retrieved source text instead of exposing internal model errors."""
+    """Show complete retrieved source text and put source links in one final bibliography."""
     subject = _public_biography_subject(query) or str(query or "").strip()
     pages = _parse_biography_evidence_pages(evidence)
     if not pages:
@@ -3665,30 +3665,40 @@ def _biography_complete_source_fallback(evidence, query, language="id"):
     lines = [
         f"# {subject}", "",
         "## Source-based information" if english else "## Informasi berdasarkan sumber", "",
-        ("The retrieved material is presented below in full with original links. "
-         "Claims remain attributed to their publishers; this transcript is not an "
-         "independent verification." if english else
-         "Materi yang berhasil diambil ditampilkan lengkap beserta tautan aslinya. "
-         "Klaim tetap diatribusikan kepada penerbit; transkrip ini bukan verifikasi independen."),
+        ("The retrieved material is presented below in full, retaining the readable article "
+         "structure and images. Source URLs are collected once at the end. This transcript "
+         "is not an independent verification." if english else
+         "Materi yang berhasil diambil ditampilkan utuh dengan struktur artikel dan gambar "
+         "yang dapat dibaca. Semua URL sumber dikumpulkan satu kali di bagian paling bawah. "
+         "Transkrip ini bukan verifikasi independen."),
         "",
-        "| Source | Type | Retrieval |" if english else "| Sumber | Jenis | Pengambilan |",
-        "| --- | --- | --- |",
+        "## Complete retrieved pages" if english else "## Halaman sumber lengkap", "",
     ]
-    for page in pages:
-        url = page["url"].replace("(", "%28").replace(")", "%29")
-        kind = page.get("source_class") or "External reference"
-        status = "full page" if "SEARCH RESULT ONLY" not in page["text"] else "search excerpt only"
-        lines.append(f"| [{page['title']}]({url}) | {kind} | {status} |")
-    lines.extend(["", "## Complete retrieved pages" if english else "## Halaman sumber lengkap", ""])
     for index, page in enumerate(pages, start=1):
-        url = page["url"].replace("(", "%28").replace(")", "%29")
-        source_type = page.get("source_class") or "External reference"
         lines.extend([
-            f"### {index}. [{page['title']}]({url})", "",
-            f"*{source_type} · " + ("Original source page" if english else "Halaman sumber asli") + "*", "",
+            f"### {index}. {page['title']}", "",
             _format_biography_source_body(page["text"], subject, language),
             "",
         ])
+    lines.extend([
+        "## References" if english else "## Sumber",
+        "",
+    ])
+    seen_urls = set()
+    for page in pages:
+        url = _clean_biography_source_url(page.get("url"))
+        if not url:
+            continue
+        parsed = urlsplit(url)
+        key = (parsed.scheme.casefold(), (parsed.hostname or "").casefold(), unquote(parsed.path).rstrip("/"), parsed.query)
+        if key in seen_urls:
+            continue
+        seen_urls.add(key)
+        safe_url = url.replace("(", "%28").replace(")", "%29")
+        title = re.sub(r"[\[\]\r\n]", " ", str(page.get("title") or url)).strip()
+        kind = page.get("source_class") or "External reference"
+        status = "full page retrieved" if "SEARCH RESULT ONLY" not in page["text"] else "search excerpt only"
+        lines.append(f"{len(seen_urls)}. [{title}]({safe_url}) — {kind}; {status}.")
     return "\n".join(lines).strip()
 
 def _biography_final_article_is_valid(answer, source_urls=None):
@@ -3831,23 +3841,82 @@ def _reduce_biography_analyses(analyses, candidates):
 
 
 def _append_all_biography_references(answer, sources, language):
+    """Move retrieved-source links out of the prose and list them once at the end."""
     text = str(answer or "").strip()
-    heading = "## References" if language == "en" else "## Referensi"
-    if not re.search(r"(?im)^##\s+(?:References|Sources|Referensi|Sumber)\s*$", text):
-        text += "\n\n" + heading
-    missing = []
+    if not sources:
+        return text
+
+    # Discard any model-written bibliography so the canonical retrieved catalogue
+    # below is complete, deduplicated and positioned after the entire article.
+    body = re.split(
+        r"(?im)^##\s+(?:References|Sources|Referensi|Sumber)\s*$",
+        text,
+        maxsplit=1,
+    )[0].rstrip()
+
+    def source_key(value):
+        try:
+            parsed = urlsplit(_clean_biography_source_url(value))
+            if parsed.scheme.casefold() not in {"http", "https"} or not parsed.hostname:
+                return None
+            return (
+                parsed.scheme.casefold(),
+                parsed.hostname.casefold(),
+                unquote(parsed.path).rstrip("/"),
+                parsed.query,
+            )
+        except Exception:
+            return None
+
+    source_keys = {
+        key for key in (source_key(item.get("url")) for item in sources) if key
+    }
+
+    def remove_retrieved_link(match):
+        label, url = match.group(1), match.group(2)
+        if source_key(url) not in source_keys:
+            return match.group(0)
+        clean_label = label.strip()
+        if re.fullmatch(
+            r"(?:\d+(?:\s*[,;–-]\s*\d+)*|(?:source|reference|ref)\s*\d*|"
+            r".*(?:wikipedia|fandom|grokipedia|wiki|official source|reference|source))",
+            clean_label,
+            re.I,
+        ):
+            return ""
+        return clean_label
+
+    body = re.sub(
+        r"(?<!!)\\[([^\\]]+)\\]\\((https?://[^)\\s]+)\\)",
+        remove_retrieved_link,
+        body,
+    )
+    body = re.sub(
+        r"(?<!\\w)\\[+\\s*\\d+(?:\\s*[,;–-]\\s*\\d+)*\\s*\\]+(?!\\w)",
+        "",
+        body,
+    )
+    body = re.sub(r"\\s+([,.;:!?])", r"\\1", body)
+    body = re.sub(r"(?m)^[ \\t]+$", "", body)
+    body = re.sub(r"\\n{3,}", "\\n\\n", body).strip()
+
+    references = ["## References" if language == "en" else "## Referensi", ""]
+    seen_urls = set()
     for source in sources:
-        url = str(source.get("url") or "").strip()
-        if not url or url in text:
+        url = _clean_biography_source_url(source.get("url"))
+        key = source_key(url)
+        if not url or not key or key in seen_urls:
             continue
-        title = re.sub(r"[\[\]\r\n]", " ", str(source.get("title") or url)).strip()
+        seen_urls.add(key)
+        title = re.sub(r"[\\[\\]\\r\\n]", " ", str(source.get("title") or url)).strip()
         category = str(source.get("source_class") or "External reference")
         status = "full page downloaded" if source.get("downloaded") else "search-result record only"
         safe_url = url.replace("(", "%28").replace(")", "%29")
-        missing.append(f"- [{title}]({safe_url}) — {category}; {status}.")
-    if missing:
-        text += "\n" + "\n".join(missing)
-    return text
+        references.append(f"- [{title}]({safe_url}) — {category}; {status}.")
+
+    if not seen_urls:
+        return body
+    return body + "\\n\\n" + "\\n".join(references).rstrip()
 
 
 def _public_work_credit_unavailable_response(query, language):
