@@ -2475,7 +2475,7 @@ function isDirectMediaSearchInput(value){
  const action=/^\s*(?:(?:please|tolong|can you|could you)\s+)?(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|find|search|show|display|look\s+for|get|collect|fetch|play|listen(?:\s+to)?|putar|dengarkan|dengerin)\b/.test(text);
  const startsWithMedia=/^\s*(?:(?:all|some|the|beberapa|semua|kumpulan)\s+)?(?:photos?|photographs?|pictures?|pics?|images?|foto|gambar|potret|videos?|clips?|audio|lagu|musik|music|songs?|tracks?|podcasts?|suara)\b/.test(text);
  const endsWithMedia=/\b(?:photos?|photographs?|pictures?|pics?|images?|foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|audio|lagu(?:-lagu)?|musik|music|songs?|tracks?|soundtracks?|podcasts?|suara)\s*[?.!,]*$/.test(text);
- const questionLike=/^\s*(?:how|why|what|where|when|who|explain|describe|tell me)\b/.test(text);
+ const questionLike=/^\s*(?:how|why|what|where|when|who|explain|describe|tell me|siapa(?:kah)?|apa(?:kah)?|bagaimana|mengapa|kenapa|kapan|di\s+mana|dimana)\b/.test(text);
  return media&&!questionLike&&(action||startsWithMedia||endsWithMedia);
 }
 async function send(options={}){
