@@ -1121,113 +1121,6 @@ def tool_web_search(query: str, max_results: int = 8) -> str:
 
 
 
-def _format_extracted_article_content(article_root) -> str:
-    """Keep article structure when converting HTML into readable Markdown."""
-    output = []
-
-    def clean_text(node):
-        return re.sub(r"\s+", " ", node.get_text(" ", strip=True)).strip()
-
-    def append_paragraph(value):
-        value = re.sub(r"\s+", " ", str(value or "")).strip()
-        if value:
-            output.append(value)
-
-    def append_table(table):
-        rows = []
-        for row in table.find_all("tr"):
-            cells = row.find_all(["th", "td"], recursive=False)
-            values = [clean_text(cell).replace("|", r"\|") for cell in cells]
-            if values and any(values):
-                rows.append(values)
-        if len(rows) < 2:
-            for row in rows:
-                append_paragraph(" · ".join(value for value in row if value))
-            return
-        width = max(len(row) for row in rows)
-        rows = [row + [""] * (width - len(row)) for row in rows]
-        header = rows[0]
-        if not any(cell for cell in header):
-            header = [f"Kolom {index + 1}" for index in range(width)]
-        output.append("| " + " | ".join(header) + " |")
-        output.append("| " + " | ".join("---" for _ in range(width)) + " |")
-        for row in rows[1:]:
-            output.append("| " + " | ".join(row) + " |")
-
-    def append_list(list_node, depth=0):
-        ordered = list_node.name == "ol"
-        items = list_node.find_all("li", recursive=False)
-        for index, item in enumerate(items, start=1):
-            nested_lists = item.find_all(["ul", "ol"], recursive=False)
-            clone = BeautifulSoup(str(item), "html.parser")
-            for nested in clone.find_all(["ul", "ol"]):
-                nested.decompose()
-            label = clean_text(clone)
-            if label:
-                prefix = f"{index}." if ordered else "-"
-                output.append(("  " * min(depth, 4)) + f"{prefix} {label}")
-            for nested in nested_lists:
-                append_list(nested, depth + 1)
-
-    def walk(container):
-        loose_text = []
-
-        def flush_loose():
-            if loose_text:
-                append_paragraph(" ".join(loose_text))
-                loose_text.clear()
-
-        for child in container.children:
-            tag_name = getattr(child, "name", None)
-            if not tag_name:
-                value = re.sub(r"\s+", " ", str(child)).strip()
-                if value:
-                    loose_text.append(value)
-                continue
-
-            tag_name = tag_name.casefold()
-            if tag_name in {"script", "style", "noscript", "nav", "footer", "header", "form"}:
-                continue
-            if tag_name == "br":
-                flush_loose()
-                continue
-
-            if tag_name in {"h1", "h2", "h3", "h4", "h5", "h6"}:
-                flush_loose()
-                heading = clean_text(child)
-                if heading:
-                    output.append(("### " if tag_name in {"h1", "h2"} else "#### ") + heading)
-            elif tag_name == "p":
-                flush_loose()
-                append_paragraph(clean_text(child))
-            elif tag_name in {"ul", "ol"}:
-                flush_loose()
-                append_list(child)
-            elif tag_name == "table":
-                flush_loose()
-                append_table(child)
-            elif tag_name == "blockquote":
-                flush_loose()
-                quote_text = clean_text(child)
-                if quote_text:
-                    output.append("> " + quote_text)
-            else:
-                contains_blocks = child.find(
-                    ["h1", "h2", "h3", "h4", "h5", "h6", "p", "ul", "ol", "table", "blockquote"]
-                )
-                if contains_blocks:
-                    flush_loose()
-                    walk(child)
-                else:
-                    value = clean_text(child)
-                    if value:
-                        loose_text.append(value)
-        flush_loose()
-
-    walk(article_root)
-    formatted = "\n\n".join(line for line in output if line.strip())
-    return re.sub(r"\n{3,}", "\n\n", formatted).strip()
-
 def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
     """Download a complete public page, validating every redirect destination."""
     raw_url = str(url or "").strip()
@@ -1324,7 +1217,11 @@ def _fetch_public_web_page(url: str, max_bytes: int = 2 * 1024 * 1024) -> dict:
             or soup.body
             or soup
         )
-        page_text = _format_extracted_article_content(article_root)
+        page_text = "\n".join(
+            line.strip()
+            for line in article_root.get_text("\n", strip=True).splitlines()
+            if line.strip()
+        )
         if len(page_text) < 40:
             raise ValueError("Halaman berhasil diunduh tetapi isi artikelnya kosong.")
         return {
@@ -1719,10 +1616,15 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
         if source.get("downloaded"):
             if source.get("page_description"):
                 lines.extend([source["page_description"], ""])
+            # Render the source through SIFO's existing Web Reader. This keeps
+            # the source article's images, captions, lists, tables, and layout.
+            # The extracted text remains available in a closed fallback panel.
             lines.extend([
-                "#### " + ("Retrieved page content" if language == "en" else "Isi halaman"),
+                f"[[SIFO_WEB_PAGE_URL:{source['url']}]]",
                 "",
+                "[[SIFO_WEB_PAGE_FALLBACK]]",
                 source["full_text"],
+                "[[/SIFO_WEB_PAGE_FALLBACK]]",
                 "",
             ])
         else:
