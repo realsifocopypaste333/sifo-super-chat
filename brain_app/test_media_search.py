@@ -6,7 +6,10 @@ from brain_app import services
 
 
 class MediaSearchTests(SimpleTestCase):
-    def test_image_search_returns_only_unique_safe_markdown_images(self):
+    def test_image_search_returns_only_unique_safe_local_markdown_images(self):
+        from pathlib import Path
+        import tempfile
+
         index = Mock()
         index.images.return_value = [
             {"title": "Ayumi [live]", "image": "https://images.example/ayumi-1.jpg"},
@@ -15,14 +18,28 @@ class MediaSearchTests(SimpleTestCase):
             {"title": "Bad scheme", "image": "javascript:alert(1)"},
             {"title": "Ayumi portrait", "thumbnail": "https://images.example/ayumi-3.jpg"},
         ]
-        with patch.object(services, "DDGS", return_value=index):
-            result = services.tool_image_search("  Ayumi   Hamasaki  ", max_results=8)
 
+        def fake_download(url, images_dir, sequence):
+            folder = Path(images_dir)
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"photo-{sequence:02d}.jpg"
+            path.write_bytes(b"\xff\xd8\xfforiginal")
+            return path, "image/jpeg", path.stat().st_size
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(services, "MEDIA_SEARCH_ROOT", Path(temp_dir) / "media_search"), \
+                 patch.object(services, "_download_public_media_image", side_effect=fake_download) as download, \
+                 patch.object(services, "_create_media_search_7z", return_value=None), \
+                 patch.object(services, "DDGS", return_value=index):
+                result = services.tool_image_search("  Ayumi   Hamasaki  ", max_results=8)
+
+        asset_id = result.split("/api/media-search/", 1)[1].split("/", 1)[0]
         self.assertEqual(
             result,
-            "![Ayumi live](https://images.example/ayumi-1.jpg)\n\n"
-            "![Ayumi portrait](https://images.example/ayumi-3.jpg)",
+            f"![Ayumi live](/api/media-search/{asset_id}/images/photo-01.jpg/)\n\n"
+            f"![Ayumi portrait](/api/media-search/{asset_id}/images/photo-02.jpg/)",
         )
+        self.assertEqual(download.call_count, 2)
         index.images.assert_called_once_with("Ayumi Hamasaki", max_results=8)
 
     def test_image_search_rejects_empty_and_overlong_queries(self):
