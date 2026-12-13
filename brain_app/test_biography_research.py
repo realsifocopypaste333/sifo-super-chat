@@ -238,6 +238,18 @@ class PublicBiographyResearchTests(SimpleTestCase):
         )
         self.assertNotIn("https://en.wikipedia.org/wiki/File:Di-gata.png", formatted)
         self.assertNotIn("[![Di-Gata Defenders logo]", formatted)
+        standalone = BeautifulSoup(
+            '<img src="https://en.wikipedia.org/wiki/File:Di-gata.png" alt="Standalone file image">',
+            "html.parser",
+        )
+        standalone_output = services._format_extracted_article_content(
+            standalone, "https://en.wikipedia.org/wiki/Di-Gata_Defenders"
+        )
+        self.assertIn(
+            "![Standalone file image](https://en.wikipedia.org/wiki/Special:FilePath/Di-gata.png)",
+            standalone_output,
+        )
+
 
     def test_brave_go_v1_links_resolve_through_redirect_location_with_serp_referer(self):
         response = Mock()
