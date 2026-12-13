@@ -2384,6 +2384,7 @@ function renderAiProgress(root,payload={}){
   routing:english?'Choosing the processing path':'Menentukan alur pemrosesan',
   media_search:english?'Searching web media':'Mencari media di web',
   media_download:english?'Saving and validating downloaded media':'Memvalidasi dan menyimpan media yang diunduh',
+  media_playback:english?'Preparing inline media players':'Menyiapkan pemutar media di chat',
   memory_lookup:english?'Checking local and shared knowledge':'Memeriksa pengetahuan lokal dan bersama',
   biography_research:english?'Researching public sources':'Menelusuri sumber publik',
   work_credit_research:english?'Researching writers and production credits':'Menelusuri penulis dan kredit produksi',
@@ -2460,16 +2461,20 @@ function normalizeDirectMediaSearchText(value){
 }
 function getDirectMediaSearchKind(value){
  const text=normalizeDirectMediaSearchText(value);
- const video=text.search(/\b(?:videos?|clips?|klip(?:-klip)?|rekaman video)\b/);
- const image=text.search(/\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|gambar(?:nya)?|potret)\b/);
- return video>=0&&(image<0||video<=image)?'video':'image';
+ const patterns=[
+  ['video',/\b(?:videos?|clips?|klip(?:-klip)?|rekaman video)\b/],
+  ['image',/\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|gambar(?:nya)?|potret)\b/],
+  ['audio',/\b(?:audio|lagu(?:-lagu)?|musik|music|songs?|tracks?|soundtracks?|podcasts?|suara|rekaman suara)\b/]
+ ];
+ const found=patterns.map(([kind,pattern])=>({kind,index:text.search(pattern)})).filter(item=>item.index>=0);
+ return found.length?found.sort((a,b)=>a.index-b.index)[0].kind:'image';
 }
 function isDirectMediaSearchInput(value){
  const text=normalizeDirectMediaSearchText(value);
- const media=/\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?)\b/.test(text);
- const action=/^\s*(?:(?:please|tolong|can you|could you)\s+)?(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|find|search|show|display|look\s+for|get|collect|fetch)\b/.test(text);
- const startsWithMedia=/^\s*(?:(?:all|some|the|beberapa|semua|kumpulan)\s+)?(?:photos?|photographs?|pictures?|pics?|images?|foto|gambar|potret|videos?|clips?)\b/.test(text);
- const endsWithMedia=/\b(?:photos?|photographs?|pictures?|pics?|images?|foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?)\s*[?.!,]*$/.test(text);
+ const media=/\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?|audio|lagu(?:-lagu)?|musik|music|songs?|tracks?|soundtracks?|podcasts?|suara)\b/.test(text);
+ const action=/^\s*(?:(?:please|tolong|can you|could you)\s+)?(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|find|search|show|display|look\s+for|get|collect|fetch|play|listen(?:\s+to)?|putar|dengarkan|dengerin)\b/.test(text);
+ const startsWithMedia=/^\s*(?:(?:all|some|the|beberapa|semua|kumpulan)\s+)?(?:photos?|photographs?|pictures?|pics?|images?|foto|gambar|potret|videos?|clips?|audio|lagu|musik|music|songs?|tracks?|podcasts?|suara)\b/.test(text);
+ const endsWithMedia=/\b(?:photos?|photographs?|pictures?|pics?|images?|foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|audio|lagu(?:-lagu)?|musik|music|songs?|tracks?|soundtracks?|podcasts?|suara)\s*[?.!,]*$/.test(text);
  const questionLike=/^\s*(?:how|why|what|where|when|who|explain|describe|tell me)\b/.test(text);
  return media&&!questionLike&&(action||startsWithMedia||endsWithMedia);
 }
@@ -3995,7 +4000,7 @@ function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan diev
 function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',archived=false,progressRoot=null){
  if(!progressRoot)return;
  const english=uiLanguage()==='en';
- const photoMode=kind!=='video';
+ const photoMode=kind==='image',audioMode=kind==='audio',videoMode=kind==='video';
  const resultCount=Number.isFinite(Number(count))?Math.max(0,Number(count)):0;
  const targetCount=Number.isFinite(Number(target))?Math.max(0,Number(target)):0;
  const running=stage==='running';
@@ -4003,27 +4008,35 @@ function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',a
  const detail=running
   ?(photoMode
     ?(english?'SIFO is searching, validating and saving web photos. The selected AI model and Hermes compressor are not changed.':'SIFO sedang mencari, memvalidasi, dan menyimpan foto dari web. Model AI yang dipilih dan compressor Hermes tidak diubah.')
-    :(english?'SIFO is retrieving web video results. The selected AI model and Hermes compressor are not changed.':'SIFO sedang mengambil hasil video dari web. Model AI yang dipilih dan compressor Hermes tidak diubah.'))
+    :audioMode
+     ?(english?'SIFO is searching audio/music sources and preparing players in this chat. No AI model is called.':'SIFO sedang mencari sumber audio/musik dan menyiapkan pemutar di chat ini. Tidak ada model AI yang dipanggil.')
+     :(english?'SIFO is searching video platforms and preparing players in this chat. No AI model is called.':'SIFO sedang mencari platform video dan menyiapkan pemutar di chat ini. Tidak ada model AI yang dipanggil.'))
   :(failed
     ?(english?'The media request could not be confirmed. Check the chat result and retry if needed.':'Permintaan media belum dapat dikonfirmasi. Periksa hasil chat dan coba lagi bila diperlukan.')
-    :(photoMode
+    :photoMode
       ?(english?'Downloaded '+resultCount+' of '+targetCount+' requested photos. '+(archived?'The archive is ready.':'Individual downloads are available in the chat result.'):'Berhasil mengunduh '+resultCount+' dari '+targetCount+' foto yang diminta. '+(archived?'Arsip siap diunduh.':'Unduhan per foto tersedia pada hasil chat.'))
-      :(english?resultCount+' video results are available in the chat.':'Ada '+resultCount+' hasil video di chat.')));
+      :audioMode
+        ?(english?resultCount+' playable audio results are ready in this chat.':resultCount+' hasil audio siap diputar langsung di chat.')
+        :(english?resultCount+' playable video results are ready in this chat.':resultCount+' hasil video siap diputar langsung di chat.'));
  const events=[{stage:'media_search',detail:running?detail:(english?'Web search completed.':'Pencarian web selesai.')}];
  if(!running&&!failed){
-  events.push({stage:'media_download',detail:photoMode
-   ?(english?resultCount+' photos validated and saved.':resultCount+' foto telah divalidasi dan disimpan.')
-   :(english?resultCount+' video results collected.':resultCount+' hasil video terkumpul.')});
+  events.push({
+   stage:photoMode?'media_download':'media_playback',
+   detail:photoMode
+    ?(english?resultCount+' photos validated and saved.':resultCount+' foto telah divalidasi dan disimpan.')
+    :audioMode
+      ?(english?resultCount+' audio players are ready.':resultCount+' pemutar audio siap digunakan.')
+      :(english?resultCount+' video players are ready.':resultCount+' pemutar video siap digunakan.')
+  });
  }
  renderAiProgress(progressRoot,{
-  stage:running?'media_search':(failed?'failed':'complete'),
+  stage:running?'media_search':(failed?'failed':(photoMode?'complete':'media_playback')),
   detail,
   events
  });
  const dot=progressRoot.querySelector('.ai-progress-dot');
  if(dot&&!running)dot.style.animation='none';
 }
-
 
 function setCompressionMonitorVisible(visible,save=true){
  const panel=$('compression-monitor');
