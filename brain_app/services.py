@@ -21,6 +21,7 @@ from urllib.parse import quote, unquote, urlparse, urljoin, urlsplit, urlunsplit
 import subprocess
 import tempfile
 import shutil
+import zipfile
 import logging
 import secrets
 import uuid
@@ -1903,14 +1904,15 @@ def resolve_media_search_archive(asset_id):
     folder = _media_search_folder(asset_id)
     if folder is None:
         return None
-    path = (folder / "photos.7z").resolve()
-    try:
-        path.relative_to(folder)
-    except ValueError:
-        return None
-    if not path.is_file() or path.is_symlink() or path.stat().st_size <= 0:
-        return None
-    return path
+    for candidate in ("photos.7z", "photos.zip"):
+        path = (folder / candidate).resolve()
+        try:
+            path.relative_to(folder)
+        except ValueError:
+            continue
+        if path.is_file() and not path.is_symlink() and path.stat().st_size > 0:
+            return path
+    return None
 
 
 def _cleanup_media_search_archives(now=None):
@@ -1978,6 +1980,43 @@ def _create_media_search_7z(folder, filenames):
         logger.warning("Could not create or verify the photo 7z archive: %s", exc.__class__.__name__)
         try:
             archive.unlink()
+        except OSError:
+            pass
+        return None
+
+
+def _create_media_search_archive(folder, filenames):
+    """Prefer verified 7z; fall back to a verified ZIP using Python's stdlib."""
+    archive = _create_media_search_7z(folder, filenames)
+    if archive is not None:
+        return archive
+
+    folder = Path(folder)
+    zip_path = folder / "photos.zip"
+    members = [f"images/{name}" for name in filenames] + ["sources.txt"]
+    try:
+        with zipfile.ZipFile(
+            zip_path, mode="w", compression=zipfile.ZIP_DEFLATED, compresslevel=1
+        ) as bundle:
+            for member in members:
+                source = (folder / member).resolve()
+                source.relative_to(folder.resolve())
+                if not source.is_file() or source.is_symlink():
+                    raise OSError("A media archive member is unavailable.")
+                bundle.write(source, arcname=member)
+
+        with zipfile.ZipFile(zip_path, mode="r") as bundle:
+            if bundle.testzip() is not None:
+                raise OSError("The ZIP archive failed its integrity check.")
+        try:
+            os.chmod(zip_path, 0o600)
+        except OSError:
+            pass
+        return zip_path
+    except (OSError, ValueError, zipfile.BadZipFile) as exc:
+        logger.warning("Could not create or verify the photo ZIP archive: %s", exc.__class__.__name__)
+        try:
+            zip_path.unlink()
         except OSError:
             pass
         return None
@@ -2111,10 +2150,11 @@ def tool_image_search(query: str, max_results: int = MEDIA_SEARCH_TARGET_IMAGES)
         os.chmod(sources_path, 0o600)
     except OSError:
         pass
-    archive = _create_media_search_7z(folder, filenames)
+    archive = _create_media_search_archive(folder, filenames)
     if archive:
+        archive_format = archive.suffix.lstrip(".").upper()
         entries.append(
-            f"[Unduh arsip 7z · {len(entries)} foto](/api/media-search/{asset_id}/archive/)"
+            f"[Unduh semua foto · {len(entries)} foto ({archive_format})](/api/media-search/{asset_id}/archive/)"
         )
     return "\n\n".join(entries)
 
