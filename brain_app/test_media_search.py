@@ -312,33 +312,53 @@ class DirectMediaIntentTests(SimpleTestCase):
 
 
 class LargePhotoCollageTests(SimpleTestCase):
-    def test_image_search_targets_at_least_100_distinct_photos(self):
+    def test_image_search_requires_2001_web_downloads_and_7z_archive(self):
         from pathlib import Path
         import tempfile
 
         results = [
-            {"title": f"Photo {index}", "image": f"https://images.example/photo-{index}.jpg"}
-            for index in range(1, 101)
+            {"title": f"Photo {i}", "image": f"https://images.example/photo-{i}.jpg"}
+            for i in range(1, 2002)
         ]
         index = Mock()
-        index.images.side_effect = [results, [], [], [], []]
+        index.images.return_value = results
 
         def fake_download(url, images_dir, sequence):
             folder = Path(images_dir)
             folder.mkdir(parents=True, exist_ok=True)
-            path = folder / f"photo-{sequence:02d}.jpg"
-            path.write_bytes(b"\xff\xd8\xff" + str(sequence).encode("ascii"))
+            path = folder / f"photo-{sequence:05d}.jpg"
+            path.write_bytes(b"\\xff\\xd8\\xff" + str(sequence).encode("ascii"))
             return path, "image/jpeg", path.stat().st_size
 
-        with tempfile.TemporaryDirectory() as temp_dir:
-            with patch.object(services, "MEDIA_SEARCH_ROOT", Path(temp_dir) / "media_search"), \
-                 patch.object(services, "_download_public_media_image", side_effect=fake_download) as download, \
-                 patch.object(services, "_create_media_search_7z", return_value=None), \
-                 patch.object(services, "DDGS", return_value=index):
-                result = services.tool_image_search("Ayumi Hamasaki", max_results=12)
+        def fake_archive(folder, filenames):
+            archive = Path(folder) / "photos.7z"
+            archive.write_bytes(b"verified archive fixture")
+            return archive
 
-        self.assertEqual(result.count("![Photo"), 100)
-        self.assertEqual(result.count("/images/photo-"), 100)
-        self.assertEqual(download.call_count, 100)
-        self.assertEqual(index.images.call_count, 5)
-        self.assertTrue(all(call.kwargs["max_results"] == 140 for call in index.images.call_args_list))
+        listing = "\\n".join(f"Path = images/photo-{i:05d}.jpg" for i in range(1, 2002))
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(services, "MEDIA_SEARCH_ROOT", Path(temp_dir) / "media_search"), \\
+                 patch.object(services, "_download_public_media_image", side_effect=fake_download) as download, \\
+                 patch.object(services, "_create_media_search_archive", side_effect=fake_archive), \\
+                 patch.object(services.subprocess, "run", return_value=Mock(returncode=0, stdout=listing, stderr="")), \\
+                 patch.object(services.shutil, "which", return_value="/usr/bin/7z"), \\
+                 patch.object(services, "DDGS", return_value=index):
+                result = services.tool_image_search("Ayumi Hamasaki", max_results=100)
+
+        self.assertEqual(result.count("![Photo"), 2001)
+        self.assertIn("(7Z)", result)
+        self.assertEqual(download.call_count, 2001)
+        index.images.assert_called()
+
+    def test_search_fails_closed_when_less_than_2001_photos_download(self):
+        from pathlib import Path
+        import tempfile
+
+        index = Mock()
+        index.images.return_value = [{"title": "Only photo", "image": "https://images.example/photo.jpg"}]
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(services, "MEDIA_SEARCH_ROOT", Path(temp_dir) / "media_search"), \\
+                 patch.object(services, "_download_public_media_image", return_value=None), \\
+                 patch.object(services, "DDGS", return_value=index):
+                with self.assertRaises(RuntimeError):
+                    services.tool_image_search("Ayumi Hamasaki")
