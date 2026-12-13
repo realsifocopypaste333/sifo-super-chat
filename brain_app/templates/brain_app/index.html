@@ -1356,6 +1356,14 @@ function syncChatHistoryPanel(hidden){
   toggle.setAttribute('aria-label',expanded?'Sembunyikan panel riwayat chat':'Tampilkan panel riwayat chat');
   toggle.title=expanded?'Sembunyikan panel riwayat chat':'Tampilkan panel riwayat chat';
  }
+ // Keep the outer React shell's toolbar synchronized with actions inside this iframe.
+ try{
+  if(window.parent!==window){
+   window.parent.postMessage({
+    source:'sifo-legacy',type:'chat-history-visibility',hidden:Boolean(hidden)
+   },window.location.origin);
+  }
+ }catch(_error){/* The local panel remains usable if the shell is unavailable. */}
 }
 function setChatHistoryOpen(open){
  prefs.chatHistoryHidden=!open;
