@@ -179,6 +179,17 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body code{font:.88em/1.6 ui-monospace,SFMono-Regular,Consolas,monospace;padding:.12em .38em;border-radius:5px;background:var(--surface-3);color:var(--accent)}
 #page-chat .article-body pre{overflow:auto;padding:1em;margin:1em 0;border:1px solid var(--line);border-radius:12px;background:var(--bg);white-space:pre}
 #page-chat .article-body pre code{padding:0;background:transparent;color:var(--text)}
+
+#page-chat .article-source-reader{display:grid;gap:9px;width:100%;margin:1.1em 0 1.6em;padding:12px;border:1px solid var(--line);border-radius:13px;background:var(--surface-2)}
+#page-chat .article-source-reader-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;font-size:12px}
+#page-chat .article-source-reader-status{color:var(--muted);font-size:11px;line-height:1.5}
+#page-chat .article-source-reader-status[data-state=ready]{color:var(--good)}
+#page-chat .article-source-reader-status[data-state=fallback]{color:var(--warn)}
+#page-chat .article-source-reader-frame{display:block;width:100%;height:min(86vh,1180px);min-height:620px;border:1px solid var(--line);border-radius:10px;background:#fff}
+#page-chat .article-source-reader-fallback{border-top:1px solid var(--line);padding-top:8px;color:var(--muted);font-size:11px}
+#page-chat .article-source-reader-fallback summary{cursor:pointer;font-weight:650}
+#page-chat .article-source-reader-fallback pre{max-height:420px;overflow:auto;margin:10px 0 0;padding:12px;border:1px solid var(--line);border-radius:9px;background:var(--surface);color:var(--text);font:12px/1.6 ui-monospace,monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:680px){#page-chat .article-source-reader{padding:8px}#page-chat .article-source-reader-frame{min-height:520px;height:76vh}}
 #page-chat .article-table-wrap{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;margin:1em 0;border:1px solid var(--line);border-radius:11px}
 #page-chat .article-body table{width:100%;min-width:540px;table-layout:auto;border-collapse:collapse;font-size:.94em;line-height:1.55}
 #page-chat .article-body th{background:color-mix(in srgb,var(--accent) 12%,var(--surface-2));text-align:left;font-weight:750;white-space:nowrap}
@@ -1588,6 +1599,53 @@ function appendInlineMarkdown(parent,source){
  if(last<value.length)parent.append(document.createTextNode(value.slice(last)))
 }
 let articleRenderSequence=0;
+
+function appendSourcePageReader(container,pageUrl,fallbackText){
+ const section=document.createElement('section');
+ section.className='article-source-reader';
+ const header=document.createElement('div');
+ header.className='article-source-reader-head';
+ const status=document.createElement('span');
+ status.className='article-source-reader-status';
+ status.textContent=uiLanguage()==='en'?'Loading original article and images…':'Memuat artikel asli beserta gambar…';
+ const open=document.createElement('a');
+ open.className='article-link';
+ open.href=pageUrl;
+ open.target='_blank';
+ open.rel='noopener noreferrer';
+ open.textContent=uiLanguage()==='en'?'Open original source':'Buka sumber asli';
+ header.append(status,open);
+ const frame=document.createElement('iframe');
+ frame.className='sifo-web-page-frame article-source-reader-frame';
+ frame.title='Original source: '+pageUrl;
+ frame.loading='lazy';
+ frame.setAttribute('sandbox','allow-same-origin');
+ frame.referrerPolicy='same-origin';
+ const fallback=document.createElement('details');
+ fallback.className='article-source-reader-fallback';
+ const summary=document.createElement('summary');
+ summary.textContent=uiLanguage()==='en'?'Show extracted text fallback':'Tampilkan teks hasil ekstraksi sebagai cadangan';
+ const pre=document.createElement('pre');
+ pre.textContent=String(fallbackText||'');
+ fallback.append(summary,pre);
+ section.append(header,frame,fallback);
+ container.append(section);
+ fetch('/api/web-reader/?url='+encodeURIComponent(pageUrl),{credentials:'same-origin'})
+  .then(async response=>{
+   let data={};
+   try{data=await response.json()}catch(_){}
+   if(!response.ok)throw new Error(data.error||('HTTP '+response.status));
+   if(!data.html)throw new Error(uiLanguage()==='en'?'The Reader returned no page HTML.':'Reader tidak mengembalikan HTML halaman.');
+   frame.srcdoc=data.html;
+   status.textContent=(data.title||'')+(uiLanguage()==='en'?' · original article view':' · tampilan artikel asli');
+   status.dataset.state='ready';
+  })
+  .catch(error=>{
+   status.textContent=(uiLanguage()==='en'?'Original page view unavailable: ':'Tampilan halaman asli tidak tersedia: ')+error.message;
+   status.dataset.state='fallback';
+   fallback.open=true;
+  });
+}
 function splitReadableParagraph(value){
  const text=String(value??'').replace(/\s+/g,' ').trim();
  if(!text)return [];
@@ -1620,6 +1678,19 @@ function renderMarkdownArticle(container,raw){
  };
  const tableSeparator=x=>{const values=cells(x);return values.length>=2&&values.every(value=>/^:?-{3,}:?$/.test(value))};
  while(i<lines.length){const t=lines[i].trim();if(!t){i++;continue}
+ const sourcePage=t.match(/^\[\[SIFO_WEB_PAGE_URL:(https?:\/\/[^\s<>]+)\]\]$/);
+ if(sourcePage){
+  i++;
+  let fallbackText='';
+  if(i<lines.length&&lines[i].trim()==='[[SIFO_WEB_PAGE_FALLBACK]]'){
+   i++;const fallbackLines=[];
+   while(i<lines.length&&lines[i].trim()!=='[[/SIFO_WEB_PAGE_FALLBACK]]')fallbackLines.push(lines[i++]);
+   if(i<lines.length)i++;
+   fallbackText=fallbackLines.join('\n').trim();
+  }
+  appendSourcePageReader(container,sourcePage[1],fallbackText);
+  continue;
+ }
  if(t.startsWith(fence)||t.startsWith('~~~')){const marker=t.slice(0,3);i++;const body=[];while(i<lines.length&&!lines[i].trim().startsWith(marker)){body.push(lines[i++])}if(i<lines.length)i++;const pre=document.createElement('pre'),c=document.createElement('code');c.textContent=body.join('\n');pre.append(c);container.append(pre);continue}
  const h=t.match(/^(#{1,4})\s+(.+?)\s*#*$/);if(h){const el=document.createElement('h'+Math.min(4,h[1].length+1)),label=h[2].replace(/\s+#+$/,'');appendInlineMarkdown(el,label);const id=articleRenderId+'-section-'+headingIndex++;el.id=id;el.tabIndex=-1;el.style.scrollMarginTop='76px';container.append(el);if(h[1].length>1)heads.push({id,label,level:h[1].length});if(!first)first=el;i++;continue}
  if(/^([-*_])(?:\s*\1){2,}\s*$/.test(t)){container.append(document.createElement('hr'));i++;continue}
