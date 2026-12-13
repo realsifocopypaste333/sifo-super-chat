@@ -49,9 +49,20 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             "https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg",
         )
 
-    def test_bilibili_direct_search_normalizes_results_and_thumbnail(self):
-        response = Mock()
-        response.json.return_value = {
+    def test_bilibili_direct_search_uses_signed_wbi_endpoint_and_thumbnail(self):
+        homepage_response = Mock()
+        nav_response = Mock()
+        nav_response.json.return_value = {
+            "data": {
+                "wbi_img": {
+                    "img_url": "https://i0.hdslb.com/bfs/wbi/" + ("a" * 32) + ".png",
+                    "sub_url": "https://i0.hdslb.com/bfs/wbi/" + ("b" * 32) + ".png",
+                }
+            }
+        }
+        result_response = Mock()
+        result_response.json.return_value = {
+            "code": 0,
             "data": {
                 "result": [{
                     "bvid": "BV1xx411c7mD",
@@ -61,7 +72,10 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
                 }]
             }
         }
-        with patch.object(services.requests, "get", return_value=response) as request:
+        session = Mock()
+        session.headers = {}
+        session.get.side_effect = [homepage_response, nav_response, result_response]
+        with patch.object(services.requests, "Session", return_value=session):
             results = services._bilibili_search_candidates("Ayumi Hamasaki", 5)
 
         self.assertEqual(
@@ -74,10 +88,62 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             "https://i0.hdslb.com/bfs/archive/ayumi.jpg",
         )
         self.assertEqual(
-            request.call_args.args[0],
-            "https://api.bilibili.com/x/web-interface/search/type",
+            session.get.call_args_list[2].args[0],
+            "https://api.bilibili.com/x/web-interface/wbi/search/type",
         )
-        self.assertEqual(request.call_args.kwargs["params"]["search_type"], "video")
+        signed_params = session.get.call_args_list[2].kwargs["params"]
+        self.assertEqual(signed_params["search_type"], "video")
+        self.assertIn("wts", signed_params)
+        self.assertRegex(signed_params["w_rid"], r"^[0-9a-f]{32}$")
+
+    def test_bilibili_wbi_signing_is_deterministic_and_strips_reserved_characters(self):
+        import hashlib
+        from urllib.parse import urlencode
+
+        img_key = "a" * 32
+        sub_key = "b" * 32
+        result = services._bilibili_wbi_signed_params(
+            {"keyword": "Ayumi!'()", "search_type": "video"},
+            img_key,
+            sub_key,
+            now=1700000000,
+        )
+        mixin_source = img_key + sub_key
+        mixin_key = "".join(
+            mixin_source[index]
+            for index in services._BILIBILI_WBI_MIXIN_KEY_TABLE
+        )[:32]
+        canonical = urlencode(sorted({
+            "keyword": "Ayumi",
+            "search_type": "video",
+            "wts": 1700000000,
+        }.items()))
+        expected = hashlib.md5((canonical + mixin_key).encode("utf-8")).hexdigest()
+        self.assertEqual(result["w_rid"], expected)
+        self.assertEqual(result["keyword"], "Ayumi")
+
+
+    def test_odysee_search_builds_player_url_from_lighthouse_name_and_claim_id(self):
+        response = Mock()
+        response.json.return_value = [{
+            "name": "artist-live",
+            "claimId": "0123456789abcdef0123456789abcdef01234567",
+            "title": "Ayumi Hamasaki live",
+        }]
+        with patch.object(services.requests, "get", return_value=response):
+            results = services._odysee_search_candidates("Ayumi Hamasaki", 5)
+
+        self.assertEqual(
+            results[0]["href"],
+            "https://odysee.com/artist-live:0123456789abcdef0123456789abcdef01234567",
+        )
+        self.assertEqual(
+            services._safe_video_embed(results[0]["href"]),
+            (
+                "Odysee",
+                "https://odysee.com/$/embed/artist-live:0123456789abcdef0123456789abcdef01234567",
+            ),
+        )
 
     def test_odysee_direct_search_normalizes_canonical_lbry_url(self):
         response = Mock()
