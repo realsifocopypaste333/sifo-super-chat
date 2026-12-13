@@ -2389,6 +2389,12 @@ function renderAiProgress(root,payload={}){
  }
  root.dataset.stage=stage;
 }
+function getDirectMediaSearchKind(value){
+ const text=String(value||'').toLowerCase();
+ const video=text.search(/\b(?:videos?|clips?|klip(?:-klip)?|rekaman video)\b/);
+ const image=text.search(/\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|gambar(?:nya)?|potret)\b/);
+ return video>=0&&(image<0||video<=image)?'video':'image';
+}
 function isDirectMediaSearchInput(value){
  const text=String(value||'').toLowerCase();
  const media=/\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?)\b/.test(text);
@@ -2407,7 +2413,10 @@ async function send(options={}){
  if(!conversationId)conversationId=createChatConversationId();
  const requestConversationId=conversationId;
  const f=options.retry?null:selectedFile;
- const directMediaSearch=!f&&isDirectMediaSearchInput(message);if(!options.retry){addMessage(message,'user',f?.name);history.push({role:'user',content:message})}
+ const directMediaSearch=!f&&isDirectMediaSearchInput(message);
+ const directMediaKind=directMediaSearch?getDirectMediaSearchKind(message):'image';
+ const directMediaTarget=directMediaKind==='image'?100:0;
+ if(!options.retry){addMessage(message,'user',f?.name);history.push({role:'user',content:message})}
  const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);data.append('conversation_id',requestConversationId);if(f)data.append('file',f);if(options.retry){data.append('retry','1');if(options.retry_of_request_id)data.append('retry_of_request_id',options.retry_of_request_id);}
  const isEnglishUi=uiLanguage()==='en';
  if(!options.retry){$('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value=''}$('subtitle-text').value='';
@@ -2431,14 +2440,16 @@ async function send(options={}){
   }catch(_error){/* A temporary polling failure must not interrupt chat generation. */}
  },900);
  $('send-btn').disabled=true;$('stop-btn').hidden=directMediaSearch;$('stop-btn').disabled=directMediaSearch;
- if(directMediaSearch)showMediaSearchStatus('running',0,100,'image');
+ if(directMediaSearch)showMediaSearchStatus('running',0,directMediaTarget,directMediaKind,false);
  else setCompressionRunning();
  status(directMediaSearch
   ?(isEnglishUi?'Searching web media…':'Mencari media di web…')
   :(isEnglishUi?'Processing request…':'Memproses permintaan…'));
  try{
   const r=await api('/api/chat/upload/',{method:'POST',body:data});const d=await readApiJson(r);
-  if(d.media_only)resetCompressionStatus(d.otak||'Pencarian media langsung · tanpa AI.');
+  if(d.media_only)showMediaSearchStatus(
+   'success',Number(d.media_count)||0,Number(d.media_target)||0,d.media_kind||directMediaKind,Boolean(d.media_archive)
+  );
   else renderCompressionStatus(d.compression,d);
   const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
@@ -2456,12 +2467,12 @@ async function send(options={}){
    pending.content.textContent=isEnglishUi
     ?'Connection to SIFO was interrupted. Checking the saved request automatically…'
     :'Koneksi ke SIFO terputus. Memeriksa permintaan tersimpan secara otomatis…';
-   if(directMediaSearch)showMediaSearchStatus('warning',0,100,'image');else setCompressionFailure(e.message);
+   if(directMediaSearch)showMediaSearchStatus('warning',0,directMediaTarget,directMediaKind,false);else setCompressionFailure(e.message);
    await reconcileInterruptedChat(requestConversationId,requestId,pending,isEnglishUi);
   }else{
    pending.content.textContent=(isEnglishUi?'Error: ':'Gagal: ')+e.message;
    if(e.status===409&&e.data?.retryable===false)pending.row.dataset.networkUncertain='1';
-   if(directMediaSearch)resetCompressionStatus(e.message);else setCompressionFailure(e.message);
+   if(directMediaSearch)showMediaSearchStatus('warning',0,directMediaTarget,directMediaKind,false);else setCompressionFailure(e.message);
    status(/dihentikan|cancel/i.test(e.message)
      ?(isEnglishUi?'Generation stopped.':'Generasi dihentikan.')
      :(isEnglishUi?'Request failed: ':'Permintaan gagal: ')+e.message);
@@ -3910,51 +3921,59 @@ function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan diev
  compressionText('compression-mode-value','hermes_vulkan');
  compressionText('compression-safety-value','Riwayat asli SQLite tidak dihapus atau ditimpa');
 }
-function showMediaSearchStatus(stage='running',count=0,target=100,kind='image'){
+function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',archived=false){
  const english=uiLanguage()==='en';
  const panel=$('compression-monitor');
+ const photoMode=kind!=='video';
  if(panel)panel.dataset.mediaMode='true';
  setCompressionMonitorVisible(true,true);
  const modelLabel=$('model-select')?.selectedOptions?.[0]?.textContent?.trim()||'Model AI terkonfigurasi';
- const complete=stage==='success'&&count>=target;
+ const complete=stage==='success'&&(photoMode?(count>=target&&archived):count>0);
  const state=stage==='running'?'running':(complete?'success':'warning');
  const badge=stage==='running'
-  ?(english?'WEB SEARCH · '+count+'/'+target:'PENCARIAN WEB · '+count+'/'+target)
-  :(complete?(english?'100 PHOTOS READY':'100 FOTO SIAP'):(english?count+'/'+target+' PHOTOS':'FOTO '+count+'/'+target));
+  ?(photoMode?(english?'PHOTO SEARCH · 0/'+target:'CARI FOTO · 0/'+target):(english?'VIDEO SEARCH':'CARI VIDEO'))
+  :(photoMode
+    ?(complete?(english?'100 PHOTOS · 7Z VERIFIED':'100 FOTO · 7Z VALID'):(english?count+'/'+target+' PHOTOS':'FOTO '+count+'/'+target))
+    :(count>0?(english?count+' VIDEOS':'VIDEO '+count):(english?'NO VIDEO RESULTS':'VIDEO TIDAK DITEMUKAN')));
  const title=stage==='running'
-  ?(english?'AI engine ready · media search active':'Status AI aktif · pencarian media berjalan')
-  :(complete?(english?'AI status restored · 100 photos collected':'Status AI aktif · 100 foto terkumpul')
-            :(english?'AI idle · '+count+' photos collected':'AI siaga · '+count+' foto terkumpul'));
+  ?(english?'AI model preserved · web media search active':'Model AI tetap tersedia · pencarian media web berjalan')
+  :(photoMode
+    ?(complete?(english?'AI status · 100 photos collected':'Status AI · 100 foto terkumpul')
+              :(english?'AI idle · '+count+' photos collected':'AI siaga · '+count+' foto terkumpul'))
+    :(english?'AI idle · '+count+' video results':'AI siaga · '+count+' hasil video'));
  const description=stage==='running'
-  ?(english?'The selected AI model is preserved and idle. SIFO is searching, validating and downloading photos directly; no model inference is running.'
-            :'Model AI yang dipilih tetap tersimpan dan siaga. SIFO mencari, memvalidasi, serta mengunduh foto langsung tanpa menjalankan inferensi model.')
-  :(complete?(english?'100 distinct photo files are ready for the collage and 7z archive. AI inference was intentionally skipped for this media request.'
-                 :'100 foto unik siap ditampilkan dalam collage dan arsip 7z. Inferensi AI memang dilewati khusus untuk permintaan media ini.')
-               :(english?'Only '+count+' valid unique photos were available from the queried web sources; the target remains '+target+'.'
-                         :'Baru '+count+' foto unik yang valid dari sumber web; target tetap '+target+'.'));
+  ?(english?'The selected AI model stays configured and idle. SIFO searches, validates and downloads web media directly without inference.'
+            :'Model AI yang dipilih tetap terkonfigurasi dan siaga. SIFO mencari, memvalidasi, dan mengunduh media langsung dari web tanpa inferensi.')
+  :(photoMode
+    ?(complete?(english?'100 distinct files are ready in the collage and the 7z archive passed its integrity test. AI inference was skipped for this media request.'
+                   :'100 file foto unik siap di collage dan arsip 7z lolos pemeriksaan integritas. Inferensi AI dilewati untuk permintaan media ini.')
+       :(english?'Collected '+count+' valid unique photos. Target: '+target+'. 7z archive: '+(archived?'verified':'not available')+'.'
+                 :'Terkumpul '+count+' foto unik yang valid. Target: '+target+'. Arsip 7z: '+(archived?'terverifikasi':'belum tersedia')+'.'))
+    :(count>0?(english?'Video results are displayed directly; no AI inference was used.':'Hasil video ditampilkan langsung; tidak ada inferensi AI.')
+              :(english?'No valid video results were returned.':'Tidak ada hasil video valid dari pencarian web.')));
  setCompressionState(state,badge,title,description);
  compressionText('compression-state-eyebrow',english?'AI ENGINE STATUS · DIRECT MEDIA MODE':'STATUS MESIN AI · MODE MEDIA LANGSUNG');
  compressionText('compression-engine-value','SIFO Direct Media Search');
- compressionText('compression-method-value',kind==='video'?'Web video index + safe embeds':'Multi-query image search + deduplicated downloads');
+ compressionText('compression-method-value',photoMode?'Multi-query image search + deduplicated downloads':'Web video index + safe embeds');
  compressionText('compression-backend-value','Web search · no AI inference');
  compressionText('compression-model-value','Not invoked · kept idle');
  compressionText('compression-chat-model-value',modelLabel+' · idle');
- compressionText('compression-threshold-value',target+' unique photos');
- compressionText('compression-context-value',count+' / '+target+' photos');
+ compressionText('compression-threshold-value',photoMode?target+' unique photos':'Video results');
+ compressionText('compression-context-value',photoMode?count+' / '+target+' photos':count+' video results');
  compressionText('compression-saved-value','—');
  compressionText('compression-ratio-value','—');
- compressionText('compression-messages-value',count+' downloaded photo files');
+ compressionText('compression-messages-value',photoMode?count+' downloaded photo files':count+' video results');
  compressionText('compression-summary-value','Not needed for direct media');
  compressionText('compression-protection-value','Chat transcript retained');
  compressionText('compression-gpu-value','Not used for media search');
  compressionText('compression-chat-gpu-value','Not checked · AI bypass');
- compressionText('compression-archive-value',count+' files · 7z archive attempted');
+ compressionText('compression-archive-value',photoMode?(archived?'7z archive integrity verified':'7z archive unavailable'):'No archive required for video results');
  compressionText('compression-reason-value',stage==='running'
-  ?(english?'Searching query variants and validating distinct image files.':'Mencari beberapa variasi query dan memvalidasi file foto unik.')
-  :(english?'Actual downloaded image count; duplicate files and invalid responses were excluded.':'Jumlah foto yang benar-benar diunduh; file duplikat dan hasil tidak valid dikeluarkan.'));
- compressionText('compression-reason-code',stage==='running'?'direct_media_search_running':(complete?'direct_media_search_100_ready':'direct_media_search_partial'));
+  ?(english?'Searching several query variants and validating distinct media files.':'Mencari beberapa variasi query dan memvalidasi media unik.')
+  :(english?'Actual downloaded result count; duplicates and invalid files were excluded.':'Jumlah hasil yang benar-benar diperoleh; duplikat dan file tidak valid dikeluarkan.'));
+ compressionText('compression-reason-code',stage==='running'?'direct_media_search_running':(complete?'direct_media_search_complete':'direct_media_search_partial'));
  compressionText('compression-mode-value','direct_web_media_no_inference');
- compressionText('compression-safety-value','Original image bytes validated; transcript retained; model/GPU not invoked');
+ compressionText('compression-safety-value','Original media files validated; transcript retained; model/GPU not invoked');
 }
 
 function setCompressionMonitorVisible(visible,save=true){

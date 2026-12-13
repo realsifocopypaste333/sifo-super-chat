@@ -720,8 +720,9 @@ def api_chat(request):
                 "compression": {},
                 "media_only": True,
                 "media_kind": kind,
-                "media_count": media_answer.count("/images/photo-") if kind == "image" else 0,
+                "media_count": media_answer.count("/images/photo-") if kind == "image" else media_answer.count("![video:"),
                 "media_target": 100 if kind == "image" else 0,
+                "media_archive": "[Unduh arsip 7z" in media_answer,
             }
         else:
             try:
@@ -1995,8 +1996,9 @@ def api_chat_upload(request):
                     "compression": {},
                     "media_only": True,
                     "media_kind": kind,
-                    "media_count": media_answer.count("/images/photo-") if kind == "image" else 0,
+                    "media_count": media_answer.count("/images/photo-") if kind == "image" else media_answer.count("![video:"),
                     "media_target": 100 if kind == "image" else 0,
+                    "media_archive": "[Unduh arsip 7z" in media_answer,
                 }
             else:
                 with ollama_request_scope(owner_id, request_id):

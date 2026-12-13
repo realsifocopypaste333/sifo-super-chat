@@ -27,7 +27,7 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
         self.assertIn("setCompressionMonitorVisible(true,true)", source)
         self.assertIn("AI ENGINE STATUS · DIRECT MEDIA MODE", source)
         self.assertIn("Number(d.media_count)||0", source)
-        self.assertIn("100 unique photos", source)
+        self.assertIn("unique photos", source)
 
 
 class AssistantResponseRenderingContractTests(SimpleTestCase):
