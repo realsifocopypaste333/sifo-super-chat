@@ -1776,3 +1776,121 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("neutral encyclopedic structure", prompt)
         self.assertIn("exactly two columns", prompt)
         self.assertIn("same number of cells", prompt)
+
+
+    def test_temporary_7z_source_preview_preserves_original_html_bytes_and_owner_scope(self):
+        import json
+        import subprocess
+        import tempfile
+        from pathlib import Path
+
+        original_html = (
+            b'<!doctype html>\r\n<html lang="en"><head><title>Wikipedia</title></head>'
+            b'<body><main><h1>Original Wikipedia bytes</h1>'
+            b'<p>Do not normalize spaces  or alter punctuation.</p></main></body></html>\r\n'
+        )
+
+        def fake_extract(command, **kwargs):
+            output_dir = Path(next(item[2:] for item in command if item.startswith("-o")))
+            source_dir = output_dir / "sources"
+            source_dir.mkdir(parents=True, exist_ok=True)
+            (source_dir / "001-wikipedia.html").write_bytes(original_html)
+            manifest = {
+                "archive_format": "7z",
+                "sources": [{
+                    "index": 1,
+                    "title": "Wikipedia",
+                    "url": "https://en.wikipedia.org/wiki/Example",
+                    "downloaded": True,
+                    "content_type": "text/html; charset=utf-8",
+                    "encoding": "utf-8",
+                    "archive_member": "sources/001-wikipedia.html",
+                }],
+            }
+            (source_dir / "manifest.json").write_text(
+                json.dumps(manifest), encoding="utf-8"
+            )
+            return subprocess.CompletedProcess(command, 0, "", "")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            sources = [{
+                "title": "Wikipedia",
+                "url": "https://en.wikipedia.org/wiki/Example",
+                "content_type": "text/html; charset=utf-8",
+                "encoding": "utf-8",
+                "downloaded": True,
+                "html_bytes": len(original_html),
+            }]
+            with patch.object(services, "_WEB_SOURCE_CACHE_DIR", Path(temp_dir)):
+                with patch.object(services.shutil, "which", return_value="/usr/bin/7z"):
+                    with patch.object(services.subprocess, "run", side_effect=fake_extract):
+                        registered = services._register_web_research_sources(
+                            b"verified-7z-test-fixture", sources, owner_id=71
+                        )
+
+                self.assertEqual(registered, 1)
+                token = sources[0]["source_token"]
+                self.assertRegex(token, r"^[A-Za-z0-9_-]{24,64}$")
+                owner_copy = services.get_cached_web_research_source(token, 71)
+                self.assertIsNotNone(owner_copy)
+                self.assertEqual(owner_copy["html_bytes"], original_html)
+                self.assertEqual(
+                    owner_copy["sha256"],
+                    services.hashlib.sha256(original_html).hexdigest(),
+                )
+                self.assertIsNone(services.get_cached_web_research_source(token, 72))
+
+    def test_original_source_panel_uses_one_separated_token_per_site_without_page_rewrite(self):
+        raw_a = b"<html><body>ORIGINAL-A-DO-NOT-REWRITE</body></html>"
+        raw_b = b"<html><body>ORIGINAL-B-DO-NOT-REWRITE</body></html>"
+        sources = [
+            {
+                "title": "English Wikipedia",
+                "url": "https://en.wikipedia.org/wiki/Example",
+                "downloaded": True,
+                "html_bytes": len(raw_a),
+                "source_token": "A" * 32,
+            },
+            {
+                "title": "Official site",
+                "url": "https://example.org/article",
+                "downloaded": True,
+                "html_bytes": len(raw_b),
+                "source_token": "B" * 32,
+            },
+        ]
+
+        answer = services._render_original_web_source_panels(
+            "Example", sources, language="en"
+        )
+
+        self.assertEqual(answer.count("[[SIFO_WEB_SOURCE_PAGE:"), 2)
+        self.assertEqual(answer.count("---"), 2)
+        self.assertIn("Original source pages", answer)
+        self.assertNotIn("ORIGINAL-A-DO-NOT-REWRITE", answer)
+        self.assertNotIn("ORIGINAL-B-DO-NOT-REWRITE", answer)
+
+    def test_only_original_html_bytes_are_counted_as_full_downloads(self):
+        html_source = {
+            "title": "HTML source",
+            "url": "https://example.org/html",
+            "html_bytes": b"<html><body>full</body></html>",
+            "text": "extract",
+            "content_type": "text/html",
+            "downloaded": True,
+        }
+        api_source = {
+            "title": "API extraction",
+            "url": "https://en.wikipedia.org/wiki/Example",
+            "html_bytes": b"",
+            "text": "API extract only",
+            "text_available": True,
+            "content_type": "application/json",
+            "downloaded": False,
+        }
+        rendered = services._render_original_web_source_panels(
+            "Example", [html_source, api_source], language="en"
+        )
+        self.assertIn("API data was received", rendered)
+        self.assertIn("https://en.wikipedia.org/wiki/Example", rendered)
+        self.assertNotIn("[[SIFO_WEB_SOURCE_PAGE:", rendered)
