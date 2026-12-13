@@ -1658,6 +1658,7 @@ function addMessage(text,role,fileName){
  if(fileName){const tag=document.createElement('span');tag.className='file-tag';tag.textContent='＋ '+fileName;bubble.append(tag)}
  const c=document.createElement('div');c.className='message-content';
  if(role==='ai')renderMarkdownArticle(c,text);
+ else c.textContent=String(text??'');
  bubble.append(c);
  const actions=document.createElement('div');actions.className='bubble-actions';
  const ttsActions=document.createElement('div');ttsActions.className='bubble-action-group bubble-tts-actions';
