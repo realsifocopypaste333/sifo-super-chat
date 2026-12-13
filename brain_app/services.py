@@ -2448,6 +2448,46 @@ def _media_candidate_poster(item, platform, embed_url):
 
 
 
+def _youtube_embed_is_available(watch_url: str):
+    """Check YouTube's public oEmbed endpoint; False means the player cannot embed it.
+
+    None means the endpoint could not give a trustworthy answer (rate limit,
+    transient network failure, or server error), so the search result is kept
+    with its direct YouTube fallback.
+    """
+    watch_url = _safe_public_media_url(watch_url)
+    if not watch_url:
+        return False
+    try:
+        parsed = urlsplit(watch_url)
+        if (parsed.hostname or "").casefold().rstrip(".") not in {
+            "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
+            "www.youtu.be",
+        }:
+            return False
+        response = requests.get(
+            "https://www.youtube.com/oembed",
+            params={"url": watch_url, "format": "json"},
+            headers={
+                "Accept": "application/json",
+                "User-Agent": "Mozilla/5.0 (compatible; SIFO media search)",
+            },
+            timeout=(3, 7),
+        )
+        if response.status_code == 200:
+            try:
+                payload = response.json()
+            except (TypeError, ValueError):
+                return None
+            return isinstance(payload, dict) and bool(payload.get("html"))
+        if response.status_code in {400, 401, 403, 404, 410}:
+            return False
+        return None
+    except requests.RequestException as exc:
+        logger.info("YouTube embed preflight unavailable: %s", exc.__class__.__name__)
+        return None
+
+
 def _youtube_search_candidates(query: str, max_results: int):
     """Use yt-dlp's maintained YouTube search extractor without downloading media."""
     try:
@@ -2472,6 +2512,12 @@ def _youtube_search_candidates(query: str, max_results: int):
         candidates = []
         for entry in entries or []:
             if not isinstance(entry, dict):
+                continue
+            availability = str(entry.get("availability") or "").casefold()
+            if availability in {
+                "private", "needs_auth", "subscriber_only",
+                "premium_only", "unlisted",
+            }:
                 continue
             video_id = str(entry.get("id") or "").strip()
             page_url = entry.get("webpage_url") or entry.get("original_url")
@@ -2873,7 +2919,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         # Native provider adapters keep major platforms discoverable even when
         # a metasearch engine omits or downranks their domains.
         direct_futures = [
-            executor.submit(_youtube_search_candidates, query, min(8, max_results)),
+            executor.submit(_youtube_search_candidates, query, min(24, max_results)),
             executor.submit(_odysee_search_candidates, query, min(8, max_results), media_kind),
             executor.submit(_bilibili_search_candidates, query, min(8, max_results)),
         ]
@@ -2948,15 +2994,34 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
             (relevance, source_index, title, embed_url, metadata)
         )
 
-    # Rank within each platform, then fairly interleave by the best match
-    # available on each provider instead of allowing one index to dominate.
+    # Verify YouTube embeddability before displaying its inline player.
+    # An unknown preflight result is kept, but explicit unavailable/private/
+    # embed-disabled results are removed and can still be searched on YouTube.
+    youtube_results = grouped.get("YouTube") or []
+    if youtube_results:
+        def check_youtube_embed(result):
+            watch_url = _media_source_page_url("YouTube", "", result[3])
+            return _youtube_embed_is_available(watch_url) is not False
+
+        with ThreadPoolExecutor(
+            max_workers=min(6, len(youtube_results)),
+            thread_name_prefix="sifo-youtube-embed-check",
+        ) as executor:
+            checked = list(executor.map(check_youtube_embed, youtube_results))
+        grouped["YouTube"] = [
+            result for result, available in zip(youtube_results, checked)
+            if available
+        ]
+        if not grouped["YouTube"]:
+            grouped.pop("YouTube", None)
+
+    # YouTube has first priority: exhaust its relevant, embeddable results
+    # before using Odysee, Bilibili, Vimeo, Dailymotion, or PeerTube as fallback.
     platform_order = ["YouTube", "Odysee", "Bilibili", "Vimeo", "Dailymotion", "PeerTube"]
     platform_rank = {name: index for index, name in enumerate(platform_order)}
     for platform_results in grouped.values():
         platform_results.sort(key=lambda result: (-result[0], result[1]))
 
-    # Keep a stable provider priority, then rotate through each provider.
-    # A single high-scoring federated index must not push other providers out.
     active_platforms = sorted(
         grouped,
         key=lambda platform: (
@@ -2965,20 +3030,14 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         ),
     )
     entries = []
-    while len(entries) < max_results:
-        added = False
-        for platform in active_platforms:
-            items = grouped.get(platform) or []
-            if not items:
-                continue
-            _score, _source_index, title, embed_url, metadata = items.pop(0)
+    for platform in active_platforms:
+        for _score, _source_index, title, embed_url, metadata in grouped[platform]:
             entries.append(
                 f"![{media_kind}: {platform} | {title}{metadata}]({embed_url})"
             )
-            added = True
             if len(entries) >= max_results:
                 break
-        if not added:
+        if len(entries) >= max_results:
             break
     return "\n\n".join(entries)
 
