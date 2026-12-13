@@ -71,7 +71,7 @@ body.history-hidden #chat-history{display:none!important}
 .chat-history-panel .chat-history-list{max-height:none}
 .chat-history-panel #history-panel-close{font-size:18px;color:var(--danger)}
 .chat-history-panel #history-panel-close:hover{border-color:var(--danger);background:var(--surface-3)}
-#history-toggle[aria-pressed=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
+#history-toggle[aria-expanded=true]{border-color:var(--accent);color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,var(--surface-2))}
 .chat-history-actions{display:flex;gap:5px}
 .chat-history-actions button{width:27px;height:27px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--muted)}
 .chat-history-actions button:hover{border-color:var(--accent);color:var(--accent)}
@@ -590,9 +590,18 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 
 
 
-/* Wide conversation canvas: history becomes an overlay, not a reserved column. */
+/* Chat history is a real overlay drawer at every viewport width. */
 .app{grid-template-columns:var(--sidebar-width) minmax(0,1fr)!important}
-#chat-history.chat-history-panel{position:fixed!important;top:58px!important;right:0!important;bottom:0!important;z-index:80!important;width:min(320px,88vw)!important;height:calc(100dvh - 58px)!important;box-shadow:-18px 0 50px #02061770!important}
+#chat-history.chat-history-panel{
+ display:grid!important;position:fixed!important;top:68px!important;right:0!important;bottom:0!important;left:auto!important;
+ z-index:80!important;grid-column:auto!important;grid-row:auto!important;
+ width:min(340px,90vw)!important;min-width:0!important;max-width:90vw!important;
+ height:calc(100dvh - 68px)!important;max-height:none!important;margin:0!important;
+ border:1px solid var(--line)!important;border-right:0!important;border-radius:16px 0 0 0!important;
+ box-shadow:-18px 0 50px #02061770!important;overflow:hidden!important;transform:none!important
+}
+#chat-history[hidden],body.history-hidden #chat-history{display:none!important}
+#chat-history .chat-history-list{min-height:0;max-height:none;overflow-y:auto}
 #page-chat .chat-stream{width:100%!important;max-width:none!important;min-width:0!important}
 #page-chat .msg-row.ai{width:100%!important;max-width:none!important;min-width:0!important;align-self:stretch!important}
 #page-chat .msg-row.ai .bubble{width:100%!important;max-width:none!important;min-width:0!important;box-sizing:border-box!important}
@@ -601,21 +610,10 @@ body.sidebar-collapsed .nav button.active:before{left:-10px}
 @media(max-width:720px){#page-chat .msg-row.user{max-width:88%!important}}
 .sidebar{grid-column:1;grid-row:2;min-width:0}
 .workspace{grid-column:2;grid-row:2;min-width:0}
-#chat-history.chat-history-panel{position:relative;inset:auto;grid-column:3;grid-row:2;width:auto;min-width:0;min-height:0;height:100%;max-height:none;margin:0;border:0;border-left:1px solid var(--line);border-radius:0;box-shadow:none;transform:none;z-index:1;overflow:hidden}
-#chat-history .chat-history-list{min-height:0;max-height:none;overflow-y:auto}
-body.history-hidden .app{grid-template-columns:var(--sidebar-width) minmax(0,1fr)!important}
-body.history-hidden #chat-history{display:none!important}
-body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr) minmax(260px,320px)!important}
-body.sidebar-collapsed.history-hidden .app{grid-template-columns:76px minmax(0,1fr)!important}
+body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr)!important}
 body.chat-fullscreen .app{grid-template-columns:minmax(0,1fr)!important}
 body.chat-fullscreen .sidebar,body.chat-fullscreen #chat-history{display:none!important}
 body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
-@media(max-width:1000px) and (min-width:681px){
- .app{grid-template-columns:var(--sidebar-width) minmax(0,1fr) minmax(220px,27vw)!important}
- body.sidebar-collapsed .app{grid-template-columns:76px minmax(0,1fr) minmax(220px,27vw)!important}
- body.history-hidden .app{grid-template-columns:var(--sidebar-width) minmax(0,1fr)!important}
- body.sidebar-collapsed.history-hidden .app{grid-template-columns:76px minmax(0,1fr)!important}
-}
 @media(max-width:680px){
  .app{grid-template-columns:minmax(0,1fr)!important}
  .sidebar{display:none;position:relative;z-index:1;top:auto;right:auto;bottom:auto;left:auto;grid-column:1;grid-row:2;width:auto;min-width:0;transform:none;box-shadow:none}
@@ -623,18 +621,9 @@ body.chat-fullscreen .workspace{grid-column:1/-1;grid-row:2}
  body.mobile-nav-open .sidebar{display:flex}
  body.mobile-nav-open .workspace{grid-column:2;grid-row:2}
  .workspace{grid-column:1;grid-row:2;min-width:0}
- #chat-history.chat-history-panel{display:grid;position:relative;z-index:1;top:auto;right:auto;bottom:auto;left:auto;grid-column:2;grid-row:2;width:auto;min-width:0;height:100%;max-height:none;border-left:1px solid var(--line);box-shadow:none}
- body:not(.history-hidden) .app{grid-template-columns:minmax(0,1fr) minmax(200px,38vw)!important}
- body:not(.history-hidden) .workspace{grid-column:1;grid-row:2}
- body.history-hidden #chat-history{display:none!important}
- body.mobile-nav-open:not(.history-hidden) .app{grid-template-columns:minmax(145px,30vw) minmax(0,1fr) minmax(190px,34vw)!important}
- body.mobile-nav-open:not(.history-hidden) .sidebar{grid-column:1;grid-row:2}
- body.mobile-nav-open:not(.history-hidden) .workspace{grid-column:2;grid-row:2}
- body.mobile-nav-open:not(.history-hidden) #chat-history{grid-column:3;grid-row:2}
 }
+ 
 
-
-/* Resizable left navigation rail */
 .app{position:relative}
 #sidebar-resizer{position:absolute;z-index:18;top:56px;bottom:0;left:calc(var(--sidebar-width) - 4px);width:9px;cursor:col-resize;touch-action:none;background:transparent;transition:background .15s}
 #sidebar-resizer:hover,#sidebar-resizer:focus-visible,#sidebar-resizer.dragging{background:color-mix(in srgb,var(--accent) 35%,transparent);outline:0}
@@ -946,7 +935,7 @@ body{position:relative}
 <div class="app">
 <header class="topbar">
  <button class="icon-btn" id="nav-toggle" aria-controls="main-sidebar" aria-label="Buka navigasi" title="Navigasi" aria-expanded="false">☰</button>
- <button class="icon-btn" id="history-toggle" type="button" aria-controls="chat-history" aria-pressed="false" title="Sembunyikan panel riwayat chat" aria-label="Sembunyikan panel riwayat chat">▤</button>
+ <button class="icon-btn" id="history-toggle" type="button" aria-controls="chat-history" aria-expanded="true" title="Sembunyikan panel riwayat chat" aria-label="Sembunyikan panel riwayat chat">▤</button>
  <div class="brand"><div class="brand-mark">✦</div><div class="brand-copy">SIFO Super Chat<small>Ultimate AI workspace</small></div></div>
  <div class="top-title" id="top-title">Chat Workspace</div><div class="top-spacer"></div>
  <div class="top-actions">
@@ -1356,14 +1345,31 @@ if(prefs.messageWidth===82)prefs.messageWidth=96;
 const custom=$('customizer'),backdrop=$('drawer-backdrop'),customTrigger=$('customize-btn'),reopenButton=$('customizer-reopen');
 const clamp=(n,min,max)=>Math.max(min,Math.min(max,Number(n)||min));
 function persistPrefs(){try{localStorage.setItem(prefsKey,JSON.stringify(prefs))}catch(e){status('Preferensi tidak dapat disimpan: '+e.message)}}
+function syncChatHistoryPanel(hidden){
+ const panel=$('chat-history');
+ if(panel){panel.hidden=hidden;panel.setAttribute('aria-hidden',String(hidden))}
+ document.body.classList.toggle('history-hidden',hidden);
+ const toggle=$('history-toggle');
+ if(toggle){
+  const expanded=!hidden;
+  toggle.setAttribute('aria-expanded',String(expanded));
+  toggle.setAttribute('aria-label',expanded?'Sembunyikan panel riwayat chat':'Tampilkan panel riwayat chat');
+  toggle.title=expanded?'Sembunyikan panel riwayat chat':'Tampilkan panel riwayat chat';
+ }
+}
+function setChatHistoryOpen(open){
+ prefs.chatHistoryHidden=!open;
+ persistPrefs();
+ syncChatHistoryPanel(prefs.chatHistoryHidden);
+ if(open)refreshChatHistory();
+}
 function applyPrefs(p){
  const root=document.documentElement;
  root.dataset.theme=['dark','light'].includes(p.theme)?p.theme:'dark';
  root.dataset.accent=['violet','blue','emerald','rose','amber'].includes(p.accent)?p.accent:'violet';
  root.dataset.density=['compact','comfortable'].includes(p.density)?p.density:'comfortable';
  document.body.classList.toggle('sidebar-collapsed',p.sidebar==='collapsed');
- document.body.classList.toggle('history-hidden',p.chatHistoryHidden===true);
- const historyToggle=$('history-toggle');if(historyToggle){const hidden=p.chatHistoryHidden===true;historyToggle.setAttribute('aria-pressed',String(hidden));historyToggle.setAttribute('aria-label',hidden?'Tampilkan panel riwayat chat':'Sembunyikan panel riwayat chat');historyToggle.title=hidden?'Tampilkan panel riwayat chat':'Sembunyikan panel riwayat chat'}
+ syncChatHistoryPanel(p.chatHistoryHidden===true);
  root.style.setProperty('--sidebar-width',clamp(p.sidebarWidth,200,360)+'px');
  root.style.setProperty('--message-width',clamp(p.messageWidth,60,100)+'%');
  root.style.setProperty('--chat-font-size',clamp(p.chatFontSize,12,18)+'px');
@@ -1379,8 +1385,8 @@ function applyPrefs(p){
  const hidden=new Set(Array.isArray(p.hiddenElements)?p.hiddenElements:[]);
  document.querySelectorAll('[data-ui-custom-key]').forEach(el=>el.classList.toggle('ui-hidden',hidden.has(el.dataset.uiCustomKey)));
 }
-$('history-toggle').addEventListener('click',()=>{prefs.chatHistoryHidden=!(prefs.chatHistoryHidden===true);persistPrefs();applyPrefs(prefs);if(!prefs.chatHistoryHidden)refreshChatHistory()});
-$('history-panel-close').addEventListener('click',()=>{prefs.chatHistoryHidden=true;persistPrefs();applyPrefs(prefs)});
+$('history-toggle').addEventListener('click',()=>setChatHistoryOpen(prefs.chatHistoryHidden===true));
+$('history-panel-close').addEventListener('click',()=>setChatHistoryOpen(false));
 function setCustomizerPosition(mode,save=true){
  mode=['right','left','floating'].includes(mode)?mode:'right';
  custom.classList.remove('customizer-left','customizer-floating');
