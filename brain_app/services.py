@@ -1855,9 +1855,9 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
         try:
             progress_callback(
                 "web_research",
-                "Menjalankan empat pencarian sumber secara serentak."
+                "Menjalankan lima pencarian sumber secara serentak."
                 if language == "id"
-                else "Running four complementary source searches in parallel.",
+                else "Running five complementary source searches in parallel.",
             )
         except Exception:
             logger.debug("Direct web lookup progress callback failed", exc_info=True)
@@ -2265,6 +2265,7 @@ def _public_biography_search_queries(subject):
     return (
         f'"{subject}" site:en.wikipedia.org/wiki English biography',
         f'"{subject}" site:fandom.com OR site:wikia.com English wiki biography',
+        f'"{subject}" site:grokipedia.com biography profile',
         f'"{subject}" official biography profile early life career',
         f'"{subject}" discography albums works awards career musical style influence interview',
     )
@@ -3900,7 +3901,7 @@ def _append_all_biography_references(answer, sources, language):
     body = re.sub(r"(?m)^[ \t]+$", "", body)
     body = re.sub(r"\n{3,}", "\n\n", body).strip()
 
-    references = ["## References" if language == "en" else "## Referensi", ""]
+    references = ["## References" if language == "en" else "## Sumber", ""]
     seen_urls = set()
     for source in sources:
         url = _clean_biography_source_url(source.get("url"))
@@ -4298,9 +4299,12 @@ def _run_explicit_biography_research(
                 "entire evidence dossier. Never mention AI, providers, Ollama, retries, empty responses, "
                 "token limits, errors or processing status. Never return a 'Research brief' or source digest. "
                 "Use a direct lead, substantial hierarchical sections, a useful two-column facts table, "
-                "complete chronology and context, and inline links on factual claims. Include relevant source images using Markdown image syntax only when exact SOURCE IMAGES URLs are supplied; never invent image URLs. Distinguish official "
-                "statements from secondary reporting and explain source disagreements. Include every source "
-                "from the catalogue in References. Do not impose an arbitrary word count; be as detailed as "
+                "complete chronology and context. Keep the article body clean: do not place source URLs, "
+                "hyperlinks, or numbered citation markers beside individual sentences. Add one consolidated "
+                "References section at the very end, listing every retrieved catalogue source exactly once. "
+                "Include relevant source images using Markdown image syntax only when exact SOURCE IMAGES URLs "
+                "are supplied; never invent image URLs. Distinguish official statements from secondary reporting "
+                "and explain source disagreements. Do not impose an arbitrary word count; be as detailed as "
                 "the evidence warrants. Never invent facts or citations. Output only the article."
             )
         else:
@@ -4309,9 +4313,12 @@ def _run_explicit_biography_research(
                 "pertanyaan dengan seluruh dossier bukti. Jangan menyebut AI, provider, Ollama, retry, "
                 "respons kosong, batas token, kesalahan atau status pemrosesan. Jangan mengeluarkan "
                 "'Research brief' atau digest sumber. Gunakan lead langsung, bagian hierarkis, tabel fakta "
-                "dua kolom, kronologi dan konteks lengkap, serta tautan pada klaim faktual. Sertakan gambar sumber relevan dengan sintaks Markdown hanya jika URL SOURCE IMAGES tersedia; jangan mengarang URL gambar. Bedakan sumber "
-                "resmi dari laporan sekunder dan jelaskan perbedaan sumber. Sertakan semua sumber katalog "
-                "di Referensi. Jangan menerapkan batas kata arbitrer; tulis selengkap dukungan bukti. "
+                "dua kolom, kronologi dan konteks lengkap. Jaga isi artikel tetap bersih: jangan letakkan "
+                "URL sumber, hyperlink, atau nomor sitasi setelah setiap kalimat. Tambahkan satu bagian "
+                "Sumber di bagian paling bawah dan cantumkan setiap sumber katalog tepat satu kali. "
+                "Sertakan gambar sumber relevan dengan sintaks Markdown hanya jika URL SOURCE IMAGES tersedia; "
+                "jangan mengarang URL gambar. Bedakan sumber resmi dari laporan sekunder dan jelaskan "
+                "perbedaan sumber. Jangan menerapkan batas kata arbitrer; tulis selengkap dukungan bukti. "
                 "Jangan mengarang fakta atau sitasi. Keluarkan artikel saja."
             )
         final_messages = [
