@@ -26,7 +26,10 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
         self.assertIn("function showMediaSearchStatus(stage='running',count=0,target=100,kind='image',archived=false)", source)
         self.assertIn("setCompressionMonitorVisible(true,true)", source)
         self.assertIn("AI CONTEXT ENGINE · HERMES", source)
-        self.assertNotIn('data-media-mode="true"', source)
+        # The restored AI/Hermes monitor must remain the primary panel while
+        # direct media search reports its own progress within that same monitor.
+        self.assertIn("panel.dataset.mediaMode='true'", source)
+        self.assertIn('data-media-mode="true"', source)
         self.assertIn("Number(d.media_count)||0", source)
         self.assertIn("downloaded photo files", source)
         self.assertIn("sifo-media-download", source)
