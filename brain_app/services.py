@@ -1840,6 +1840,57 @@ def _parse_direct_web_search_results(search_text):
     return records
 
 
+
+def _chat_web_source_key(value):
+    """Canonical key for deduplicating source links collected during a chat turn."""
+    try:
+        parsed = urlsplit(_clean_biography_source_url(value))
+        if parsed.scheme.casefold() not in {"http", "https"} or not parsed.hostname:
+            return None
+        return (
+            parsed.scheme.casefold(),
+            parsed.hostname.casefold(),
+            unquote(parsed.path).rstrip("/"),
+            parsed.query,
+        )
+    except Exception:
+        return None
+
+
+def _chat_web_tool_sources(tool_name, result, requested_url=""):
+    """Extract exact web URLs from SIFO search/read tool results for a final bibliography."""
+    raw = str(result or "").strip()
+    records = []
+    if tool_name == "cari_di_internet":
+        records = _parse_direct_web_search_results(raw)
+        for item in records:
+            item["source_class"] = _biography_source_class(item.get("url"))
+            item["downloaded"] = False
+        return records
+
+    if tool_name != "baca_halaman_web":
+        return records
+
+    url_match = re.search(r"(?mi)^URL(?:\s+sumber)?:\s*(https?://\S+)", raw)
+    url = _clean_biography_source_url(
+        url_match.group(1) if url_match else requested_url
+    )
+    if not _chat_web_source_key(url):
+        return records
+
+    title_match = re.search(r"(?mi)^Judul:\s*(.+)$", raw)
+    unavailable = raw.startswith((
+        "Gagal membaca", "Akses ke", "URL bukan", "Redirect", "Hostname",
+    ))
+    records.append({
+        "title": (title_match.group(1).strip() if title_match else (urlsplit(url).hostname or url)),
+        "url": url,
+        "source_class": _biography_source_class(url),
+        "downloaded": bool(not unavailable and "Isi halaman:" in raw),
+    })
+    return records
+
+
 def _run_direct_web_lookup(query, response_language, progress_callback=None):
     """Search in parallel, open relevant pages in parallel, and display full extracted text."""
     language = _normalize_chat_response_language(response_language)
@@ -3085,8 +3136,10 @@ def _chat_system_prompt(response_language):
             "hierarchical headings, logical explanations, definitions and context, and tables only when useful. "
             "Do not manually write a Table of Contents; SIFO's chat renderer "
             "automatically creates a boxed, nested, clickable encyclopedia TOC from the article headings. "
-            "Finish with a concise conclusion when appropriate, and then a References or Sources section. "
-            "Use inline Markdown links for factual claims obtained from the web. Only use URLs and titles actually "
+            "Finish with a concise conclusion when appropriate, then one References or Sources section at the very end. "
+            "Do not place Markdown source links or bracketed citation numbers after individual claims or sentences. "
+            "Collect every distinct web URL actually used in that final section exactly once, with its source title. "
+            "Only use URLs and titles actually "
             "returned by tools; never invent sources, DOIs, quotations, figures, or links. Prefer primary/official "
             "sources, documentation, journals, and reputable media. Distinguish facts, interpretation, and uncertainty; "
             "include dates for information that changes quickly. Explain conflicting sources when they disagree. "
@@ -3123,9 +3176,11 @@ def _chat_system_prompt(response_language):
         "serta tabel hanya jika benar-benar membantu. Jangan menulis Daftar Isi secara manual; renderer chat "
         "SIFO otomatis membuat kotak Daftar Isi ensiklopedia yang rapi, bertingkat, dan bisa diklik dari judul "
         "bagian artikel. Akhiri dengan kesimpulan ringkas bila sesuai, "
-        "lalu bagian Referensi atau Sumber. "
-        "Sertakan sitasi inline berupa tautan Markdown pada klaim faktual yang berasal dari web; gunakan hanya URL "
-        "dan judul yang benar-benar dikembalikan alat, jangan pernah mengarang sumber, DOI, kutipan, angka, atau tautan. "
+        "lalu satu bagian Referensi atau Sumber di bagian paling bawah. "
+        "Jangan letakkan tautan sumber Markdown atau nomor sitasi dalam kurung siku setelah klaim atau kalimat. "
+        "Kumpulkan setiap URL web unik yang benar-benar digunakan hanya satu kali pada bagian akhir tersebut, "
+        "disertai judul sumbernya. Gunakan hanya URL dan judul yang benar-benar dikembalikan alat; jangan pernah "
+        "mengarang sumber, DOI, kutipan, angka, atau tautan. "
         "Prioritaskan sumber primer/resmi, dokumentasi, jurnal, dan media bereputasi; bedakan fakta, interpretasi, "
         "dan hal yang belum pasti; sebutkan tanggal untuk informasi yang cepat berubah. Jika sumber saling "
         "bertentangan, jelaskan perbedaannya. Jangan menyebut telah melakukan pencarian jika alat tidak dipakai. "
@@ -4835,6 +4890,7 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
 
     jejak_proses = []
     konteks_terkumpul = ""
+    retrieved_web_sources = {}
     skills_used = list(automatic_skill_ids)
     offline_mode_used = False
     offline_gpu_status = None
@@ -5011,6 +5067,17 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     )
                 else:
                     hasil = fungsi(**args) if fungsi else "Alat tidak dikenal."
+                if fname in {"cari_di_internet", "baca_halaman_web"}:
+                    for source in _chat_web_tool_sources(
+                        fname,
+                        hasil,
+                        requested_url=args.get("url", "") if fname == "baca_halaman_web" else "",
+                    ):
+                        source_key = _chat_web_source_key(source.get("url"))
+                        if source_key:
+                            current = retrieved_web_sources.setdefault(source_key, {})
+                            current.update(source)
+
                 tool_elapsed_ms = max(0, int((time.monotonic() - tool_started_at) * 1000))
                 report(
                     "tool_execution",
@@ -5057,7 +5124,9 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
                     "supported. A second selected-works table is optional and should be "
                     "used only when helpful. Treat Fandom/Wikia pages as user-maintained "
                     "references and corroborate important facts with official or reputable "
-                    "sources. Add inline Markdown source links to factual claims. Do not "
+                    "sources. Do not put source URLs, Markdown links, or numbered citations " 
+                    "after individual claims. Put every distinct source URL used into one " 
+                    "References/Sumber section at the very end. Do not "
                     "pad, speculate, create semicolon pseudo-tables, or invent missing "
                     "facts. Output only the finished article."
                 ),
@@ -5073,6 +5142,12 @@ def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_throu
             except Exception:
                 # A repair pass is best-effort; never discard the initial answer.
                 pass
+        if retrieved_web_sources:
+            jawaban = _append_all_biography_references(
+                jawaban,
+                list(retrieved_web_sources.values()),
+                response_language,
+            )
         jawaban = _clean_model_response_artifacts(jawaban)
         if not jawaban:
             raise EmptyAssistantResponseError(
