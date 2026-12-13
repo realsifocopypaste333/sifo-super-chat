@@ -605,7 +605,7 @@ class PublicBiographyResearchTests(SimpleTestCase):
             result = services._run_direct_web_lookup(query, "id", source_owner_id=9)
 
         self.assertEqual(read.call_count, 1)
-        self.assertIn("Grand Theft Auto V - Wikipedia", result["jawaban"])
+        self.assertIn("Grand%20Theft%20Auto%20V%20-%20Wikipedia", result["jawaban"])
         self.assertIn("[[SIFO_WEB_SOURCE_PAGE:" + ("G" * 32), result["jawaban"])
         self.assertNotIn("Original GTA V source paragraph.", result["jawaban"])
         self.assertNotIn("GTA VI - Wikipedia", result["jawaban"])
