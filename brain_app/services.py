@@ -993,6 +993,67 @@ def db_fetch_catatan_by_id(row_id):
     return row
 
 
+def _resolve_brave_search_result_url(raw_url: str, query: str) -> str:
+    """Resolve Brave's cloaked /go/v1 result path without decoding its opaque token."""
+    raw_url = str(raw_url or "").strip()
+    parsed = urlparse(raw_url)
+    path = parsed.path or raw_url
+    if not path.startswith("/go/v1/"):
+        return ""
+    if parsed.hostname and parsed.hostname.casefold() != "search.brave.com":
+        return ""
+    if parsed.username or parsed.password or not re.fullmatch(r"/go/v1/[A-Za-z0-9_-]+/?", path):
+        return ""
+
+    redirect_url = urljoin("https://search.brave.com/", path.lstrip("/"))
+    search_page = (
+        "https://search.brave.com/search?q="
+        + quote(str(query or "").strip(), safe="")
+        + "&source=web"
+    )
+    try:
+        response = requests.get(
+            redirect_url,
+            headers={
+                "User-Agent": "SIFO-Super-Chat/1.0 (web research link resolver)",
+                "Referer": search_page,
+                "Accept": "text/html,application/xhtml+xml",
+            },
+            timeout=(4, 10),
+            allow_redirects=False,
+            stream=True,
+        )
+        try:
+            if response.status_code not in {301, 302, 303, 307, 308}:
+                logger.info(
+                    "Brave result-link resolution returned HTTP %s without a redirect.",
+                    response.status_code,
+                )
+                return ""
+            location = str(response.headers.get("Location") or "").strip()
+            if not location:
+                return ""
+            destination = urljoin(redirect_url, location)
+            target = urlparse(destination)
+            if (
+                target.scheme not in {"http", "https"}
+                or not target.hostname
+                or target.username
+                or target.password
+                or len(destination) > 2048
+            ):
+                return ""
+            return destination
+        finally:
+            response.close()
+    except requests.RequestException as exc:
+        logger.info("Brave result-link resolution failed: %s", exc.__class__.__name__)
+        return ""
+    except Exception:
+        logger.exception("Unexpected Brave result-link resolution failure.")
+        return ""
+
+
 def tool_web_search(query: str, max_results: int = 8) -> str:
     query = str(query or "").strip()
     if not query or len(query) > 600:
@@ -1003,6 +1064,7 @@ def tool_web_search(query: str, max_results: int = 8) -> str:
         max_results = 8
 
     last_errors = []
+    unresolved_brave_links = 0
     for backend in ("auto", "bing,brave,google"):
         try:
             results = DDGS().text(query, max_results=max_results, backend=backend)
@@ -1019,6 +1081,25 @@ def tool_web_search(query: str, max_results: int = 8) -> str:
             published = str(item.get("date") or item.get("published") or "").strip()
             if not href:
                 continue
+
+            parsed_href = urlparse(href)
+            is_brave_redirect = (
+                parsed_href.path.startswith("/go/v1/")
+                and (
+                    not parsed_href.hostname
+                    or parsed_href.hostname.casefold() == "search.brave.com"
+                )
+            )
+            if is_brave_redirect:
+                href = _resolve_brave_search_result_url(href, query)
+                if not href:
+                    unresolved_brave_links += 1
+                    continue
+            else:
+                parsed_href = urlparse(href)
+                if parsed_href.scheme not in {"http", "https"} or not parsed_href.hostname:
+                    continue
+
             entries.append(
                 f"Judul: {title}\nURL: {href}\n"
                 + (f"Tanggal: {published}\n" if published else "")
@@ -1026,6 +1107,11 @@ def tool_web_search(query: str, max_results: int = 8) -> str:
             )
         if entries:
             return "\n\n".join(entries)
+    if unresolved_brave_links:
+        return (
+            f"{unresolved_brave_links} tautan hasil Brave memakai /go/v1 tetapi tujuan "
+            "redirect tidak berhasil diperoleh. Brave mungkin membatasi permintaan otomatis."
+        )
     if last_errors:
         return (
             "Gagal mencari di internet setelah mencoba beberapa backend: "
@@ -1242,8 +1328,9 @@ def _is_explicit_direct_web_lookup_request(query):
     """Route clear external-source requests away from the multi-round chat/tool loop."""
     text = re.sub(r"\s+", " ", str(query or "")).strip().casefold()
     source_marker = re.search(
-        r"\b(?:wikipedia|wikia|fandom|wiki|internet|online|official\s+(?:website|site|source)|"
-        r"sources?|references?|sumber|referensi|bukti|berita|news|situs\s+resmi|laman\s+resmi)\b",
+        r"\b(?:wikipedia|wikia|fandom|wiki|internet|online|web|web\s+research|riset\s+web|"
+        r"pencarian\s+web|official\s+(?:website|site|source)|sources?|references?|"
+        r"sumber|referensi|bukti|berita|news|situs\s+resmi|laman\s+resmi)\b",
         text,
     )
     action_marker = re.search(
@@ -1261,7 +1348,20 @@ def _direct_web_lookup_subject(query):
     """Remove source instructions and generic modifiers from a direct web query."""
     text = re.sub(r"\s+", " ", str(query or "")).strip()
     text = text.split("?", 1)[0].strip()
-    # Strip the trailing source instruction, not the actual topic being researched.
+    text = re.sub(
+        r"\s*[—–-]\s*(?:riset|pencarian|penelusuran)\s+(?:web|internet)\b.*$",
+        "",
+        text,
+        flags=re.I,
+    )
+    text = re.sub(
+        r"\s+(?:riset\s+web|pencarian\s+web|web\s+research|full\s+web\s+research|"
+        r"riset\s+internet)\s*(?:lengkap|full)?$",
+        "",
+        text,
+        flags=re.I,
+    )
+    # Strip source instructions while retaining the actual subject.
     text = re.split(
         r"\s*,?\s+(?:please\s+)?(?:check|cek|look\s+up|search|find|verify|"
         r"research|periksa|lihat|telusuri)\s+(?=(?:wikipedia|wikia|fandom|wiki|"
@@ -1270,6 +1370,12 @@ def _direct_web_lookup_subject(query):
         maxsplit=1,
         flags=re.I,
     )[0]
+    text = re.sub(
+        r"^(?:tolong\s+)?(?:cari(?:kan)?|search(?:\s+for)?|find(?:\s+me)?)\s+",
+        "",
+        text,
+        flags=re.I,
+    )
     text = re.sub(
         r"^(?:please\s+)?(?:who\s+(?:is|was)|what\s+(?:is|are|was)|where\s+is|"
         r"when\s+is|why\s+is|how\s+does|siapa|siapakah|apa\s+itu|apakah|"
