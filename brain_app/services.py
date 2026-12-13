@@ -2546,7 +2546,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
 
     candidates = []
     with ThreadPoolExecutor(
-        max_workers=min(7, len(search_jobs) + 1),
+        max_workers=min(8, len(search_jobs) + 1),
         thread_name_prefix="sifo-media-search",
     ) as executor:
         futures = [
