@@ -65,53 +65,53 @@ class ProviderConfigurationTests(SimpleTestCase):
 
     def test_source_only_results_do_not_require_model_vram(self):
         for marker in ("source_fallback", "source_display_only"):
-            with self.subTest(marker=marker), \\
-                 patch("brain_app.views.force_ollama_vulkan", return_value=True), \\
-                 patch("brain_app.views.provider_uses_local_ollama") as local_provider:
-                result = views._require_full_vulkan_gpu({
-                    marker: True,
-                    "gpu": None,
-                })
-            self.assertIsNone(result)
-            local_provider.assert_not_called()
+            with self.subTest(marker=marker):
+                with patch("brain_app.views.force_ollama_vulkan", return_value=True):
+                    with patch("brain_app.views.provider_uses_local_ollama") as local_provider:
+                        result = views._require_full_vulkan_gpu({
+                            marker: True,
+                            "gpu": None,
+                        })
+                self.assertIsNone(result)
+                local_provider.assert_not_called()
 
     def test_non_inference_result_does_not_require_gpu_metrics(self):
-        with patch("brain_app.views.force_ollama_vulkan", return_value=True), \\
-             patch("brain_app.views.provider_uses_local_ollama") as local_provider, \\
-             patch("brain_app.views.ollama_manager.gpu_acceleration_active") as gpu_check:
-            result = views._require_full_vulkan_gpu({
-                "language_switch": True,
-                "gpu": None,
-            })
+        with patch("brain_app.views.force_ollama_vulkan", return_value=True):
+            with patch("brain_app.views.provider_uses_local_ollama") as local_provider:
+                with patch("brain_app.views.ollama_manager.gpu_acceleration_active") as gpu_check:
+                    result = views._require_full_vulkan_gpu({
+                        "language_switch": True,
+                        "gpu": None,
+                    })
         self.assertIsNone(result)
         local_provider.assert_not_called()
         gpu_check.assert_not_called()
 
     def test_local_inference_still_requires_positive_gpu_verification(self):
-        with patch("brain_app.views.force_ollama_vulkan", return_value=True), \\
-             patch("brain_app.views.provider_uses_local_ollama", return_value=True), \\
-             patch("brain_app.views.konfig_aktif", return_value=("ollama", "test-model")), \\
-             patch("brain_app.views.ollama_manager.gpu_acceleration_active", return_value=False):
-            result = views._require_full_vulkan_gpu({
-                "_gpu_verification_required": True,
-                "gpu": {"gpu_percent": 0, "gpu_active": False},
-            })
+        with patch("brain_app.views.force_ollama_vulkan", return_value=True):
+            with patch("brain_app.views.provider_uses_local_ollama", return_value=True):
+                with patch("brain_app.views.konfig_aktif", return_value=("ollama", "test-model")):
+                    with patch("brain_app.views.ollama_manager.gpu_acceleration_active", return_value=False):
+                        result = views._require_full_vulkan_gpu({
+                            "_gpu_verification_required": True,
+                            "gpu": {"gpu_percent": 0, "gpu_active": False},
+                        })
         self.assertIsNotNone(result)
         self.assertEqual(result.status_code, 503)
         self.assertIn("Chat diblokir", result.content.decode("utf-8"))
 
     def test_verified_partial_gpu_offload_is_accepted_by_view_guard(self):
-        with patch("brain_app.views.force_ollama_vulkan", return_value=True), \\
-             patch("brain_app.views.provider_uses_local_ollama", return_value=True), \\
-             patch("brain_app.views.konfig_aktif", return_value=("ollama", "test-model")):
-            result = views._require_full_vulkan_gpu({
-                "_gpu_verification_required": True,
-                "gpu": {
-                    "gpu_percent": 53,
-                    "gpu_active": True,
-                    "partial_gpu": True,
-                },
-            })
+        with patch("brain_app.views.force_ollama_vulkan", return_value=True):
+            with patch("brain_app.views.provider_uses_local_ollama", return_value=True):
+                with patch("brain_app.views.konfig_aktif", return_value=("ollama", "test-model")):
+                    result = views._require_full_vulkan_gpu({
+                        "_gpu_verification_required": True,
+                        "gpu": {
+                            "gpu_percent": 53,
+                            "gpu_active": True,
+                            "partial_gpu": True,
+                        },
+                    })
         self.assertIsNone(result)
 
     @patch("brain_app.providers.requests.post")
