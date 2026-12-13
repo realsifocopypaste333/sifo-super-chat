@@ -61,3 +61,6 @@ frontend/src/generated-tts-fonts.css
 
 # Server-side encrypted-by-permissions Custom AI API-key profiles (never commit)
 custom_ai_profiles.json
+
+# Temporary web photo searches and their 7z archives
+media_search/

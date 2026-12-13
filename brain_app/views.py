@@ -23,7 +23,7 @@ from functools import wraps
 from urllib.parse import urlsplit, urljoin
 
 from django.shortcuts import render
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import FileResponse, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.views.decorators.csrf import ensure_csrf_cookie
 from django.views.decorators.http import require_GET, require_POST, require_http_methods
 from django.views.decorators.clickjacking import xframe_options_exempt
@@ -32,7 +32,8 @@ from django.utils.http import content_disposition_header
 from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
-    get_cached_web_research_source,
+    get_cached_web_research_source, resolve_media_search_archive,
+    resolve_media_search_image,
 )
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
@@ -1509,6 +1510,37 @@ def api_file_download(request):
     resp = HttpResponse(konten, content_type="application/octet-stream")
     resp["Content-Disposition"] = content_disposition_header(True, nama)
     return resp
+
+
+@require_GET
+@_authenticated_api_required
+def api_media_search_image(request, asset_id, filename):
+    resolved = resolve_media_search_image(asset_id, filename)
+    if not resolved:
+        return _bad("Foto tidak ditemukan atau sudah kedaluwarsa.", status=404)
+    path, content_type = resolved
+    response = FileResponse(path.open("rb"), content_type=content_type)
+    response["Content-Disposition"] = "inline"
+    response["Cache-Control"] = "private, max-age=3600"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
+
+
+@require_GET
+@_authenticated_api_required
+def api_media_search_archive(request, asset_id):
+    path = resolve_media_search_archive(asset_id)
+    if not path:
+        return _bad("Arsip foto 7z tidak ditemukan atau sudah kedaluwarsa.", status=404)
+    response = FileResponse(
+        path.open("rb"),
+        content_type="application/x-7z-compressed",
+        as_attachment=True,
+        filename=f"foto-{asset_id[:8]}.7z",
+    )
+    response["Cache-Control"] = "private, no-store"
+    response["X-Content-Type-Options"] = "nosniff"
+    return response
 
 
 @require_GET

@@ -23,6 +23,7 @@ import tempfile
 import shutil
 import logging
 import secrets
+import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -1647,8 +1648,258 @@ def _media_markdown_label(value, fallback):
     return (label or fallback)[:180]
 
 
+
+
+MEDIA_SEARCH_ROOT = Path(settings.BASE_DIR) / "media_search"
+MEDIA_SEARCH_MAX_IMAGE_BYTES = 8 * 1024 * 1024
+MEDIA_SEARCH_MAX_TOTAL_BYTES = 40 * 1024 * 1024
+MEDIA_SEARCH_TTL_SECONDS = 7 * 24 * 60 * 60
+_MEDIA_IMAGE_TYPES = {
+    ".jpg": "image/jpeg",
+    ".png": "image/png",
+    ".gif": "image/gif",
+    ".webp": "image/webp",
+    ".avif": "image/avif",
+    ".bmp": "image/bmp",
+    ".tif": "image/tiff",
+}
+
+
+def _media_host_is_public(value):
+    """Resolve a media host and reject private, loopback, link-local, or reserved addresses."""
+    try:
+        parsed = urlsplit(str(value or ""))
+        host = (parsed.hostname or "").casefold().rstrip(".")
+        if not host:
+            return False
+        try:
+            addresses = [ipaddress.ip_address(host)]
+        except ValueError:
+            resolved = socket.getaddrinfo(host, parsed.port or 443, type=socket.SOCK_STREAM)
+            addresses = [
+                ipaddress.ip_address(item[4][0].split("%", 1)[0])
+                for item in resolved
+                if item and len(item) > 4 and item[4]
+            ]
+        return bool(addresses) and all(address.is_global for address in addresses)
+    except (OSError, TypeError, ValueError):
+        return False
+
+
+def _image_type_from_bytes(payload):
+    """Identify supported raster formats from their file signatures, not their URL suffix."""
+    if payload.startswith(b"\xff\xd8\xff"):
+        return ".jpg", "image/jpeg"
+    if payload.startswith(b"\x89PNG\r\n\x1a\n"):
+        return ".png", "image/png"
+    if payload.startswith((b"GIF87a", b"GIF89a")):
+        return ".gif", "image/gif"
+    if len(payload) >= 12 and payload[:4] == b"RIFF" and payload[8:12] == b"WEBP":
+        return ".webp", "image/webp"
+    if payload.startswith(b"BM"):
+        return ".bmp", "image/bmp"
+    if payload.startswith((b"II*\x00", b"MM\x00*")):
+        return ".tif", "image/tiff"
+    if len(payload) >= 12 and payload[4:8] == b"ftyp" and payload[8:12] in {b"avif", b"avis"}:
+        return ".avif", "image/avif"
+    return None
+
+
+def _download_public_media_image(value, images_dir, sequence):
+    """Download one bounded public HTTPS raster image, validating every redirect and file signature."""
+    current = _safe_public_media_url(value)
+    if not current:
+        return None
+    for _redirect in range(4):
+        if not _safe_public_media_url(current) or not _media_host_is_public(current):
+            return None
+        try:
+            response = requests.get(
+                current,
+                headers={
+                    "User-Agent": "SIFO-MediaSearch/1.0 (+image download)",
+                    "Accept": "image/avif,image/webp,image/png,image/jpeg,image/gif,image/*;q=0.8",
+                },
+                stream=True,
+                allow_redirects=False,
+                timeout=(6, 18),
+            )
+        except requests.RequestException:
+            return None
+        try:
+            if response.status_code in {301, 302, 303, 307, 308}:
+                location = (response.headers.get("Location") or "").strip()
+                if not location:
+                    return None
+                current = urljoin(current, location)
+                continue
+            if response.status_code != 200:
+                return None
+            content_length = response.headers.get("Content-Length")
+            if content_length:
+                try:
+                    if int(content_length) > MEDIA_SEARCH_MAX_IMAGE_BYTES:
+                        return None
+                except ValueError:
+                    return None
+            content_type = (response.headers.get("Content-Type") or "").split(";", 1)[0].strip().lower()
+            if content_type and not (content_type.startswith("image/") or content_type == "application/octet-stream"):
+                return None
+            payload = bytearray()
+            for chunk in response.iter_content(chunk_size=64 * 1024):
+                if not chunk:
+                    continue
+                payload.extend(chunk)
+                if len(payload) > MEDIA_SEARCH_MAX_IMAGE_BYTES:
+                    return None
+        except (OSError, TypeError, ValueError, requests.RequestException):
+            return None
+        finally:
+            response.close()
+        detected = _image_type_from_bytes(bytes(payload))
+        if not detected:
+            return None
+        extension, detected_type = detected
+        if content_type.startswith("image/") and content_type not in {
+            detected_type,
+            "image/jpg" if detected_type == "image/jpeg" else detected_type,
+        }:
+            return None
+        images_dir = Path(images_dir)
+        images_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
+        image_path = images_dir / f"photo-{int(sequence):02d}{extension}"
+        image_path.write_bytes(bytes(payload))
+        try:
+            os.chmod(image_path, 0o600)
+        except OSError:
+            pass
+        return image_path, detected_type, len(payload)
+    return None
+
+
+def _media_search_folder(asset_id):
+    try:
+        token = str(uuid.UUID(str(asset_id)))
+    except (TypeError, ValueError, AttributeError):
+        return None
+    if token != str(asset_id).lower():
+        return None
+    root = MEDIA_SEARCH_ROOT.resolve()
+    folder = (root / token).resolve()
+    try:
+        folder.relative_to(root)
+    except ValueError:
+        return None
+    return folder
+
+
+def resolve_media_search_image(asset_id, filename):
+    """Return a bounded image file and its verified MIME type for an authenticated viewer."""
+    folder = _media_search_folder(asset_id)
+    if folder is None or not re.fullmatch(r"photo-\d{2}\.(?:jpg|png|gif|webp|avif|bmp|tif)", str(filename or "")):
+        return None
+    images_dir = (folder / "images").resolve()
+    try:
+        images_dir.relative_to(folder)
+    except ValueError:
+        return None
+    path = (images_dir / filename).resolve()
+    try:
+        path.relative_to(images_dir)
+    except ValueError:
+        return None
+    if not path.is_file() or path.is_symlink():
+        return None
+    return path, _MEDIA_IMAGE_TYPES.get(path.suffix.lower(), "application/octet-stream")
+
+
+def resolve_media_search_archive(asset_id):
+    """Return a validated 7z archive path for an authenticated viewer."""
+    folder = _media_search_folder(asset_id)
+    if folder is None:
+        return None
+    path = (folder / "photos.7z").resolve()
+    try:
+        path.relative_to(folder)
+    except ValueError:
+        return None
+    if not path.is_file() or path.is_symlink() or path.stat().st_size <= 0:
+        return None
+    return path
+
+
+def _cleanup_media_search_archives(now=None):
+    """Bound this feature's own cache; never inspect or delete files outside its dedicated root."""
+    now = time.time() if now is None else float(now)
+    try:
+        MEDIA_SEARCH_ROOT.mkdir(parents=True, exist_ok=True, mode=0o700)
+        entries = []
+        for path in MEDIA_SEARCH_ROOT.iterdir():
+            if path.is_symlink() or not path.is_dir():
+                continue
+            try:
+                size = sum(
+                    child.stat().st_size
+                    for child in path.rglob("*")
+                    if child.is_file() and not child.is_symlink()
+                )
+                entries.append((path.stat().st_mtime, path, size))
+            except OSError:
+                continue
+        entries.sort(key=lambda item: item[0])
+        total_size = sum(item[2] for item in entries)
+        while entries and (
+            now - entries[0][0] > MEDIA_SEARCH_TTL_SECONDS
+            or len(entries) > 80
+            or total_size > 512 * 1024 * 1024
+        ):
+            _modified, path, size = entries.pop(0)
+            shutil.rmtree(path, ignore_errors=True)
+            total_size = max(0, total_size - size)
+    except OSError:
+        logger.info("Media search cache cleanup skipped", exc_info=True)
+
+
+def _create_media_search_7z(folder, filenames):
+    """Create and test a real 7z archive with the installed 7-Zip executable."""
+    executable = shutil.which("7zz") or shutil.which("7z")
+    if not executable:
+        logger.warning("7-Zip is not installed; photo collage will be shown without an archive.")
+        return None
+    folder = Path(folder)
+    archive = folder / "photos.7z"
+    members = [f"images/{name}" for name in filenames] + ["sources.txt"]
+    try:
+        result = subprocess.run(
+            [executable, "a", "-t7z", "-mx=5", "-y", str(archive), *members],
+            cwd=str(folder), text=True, capture_output=True, timeout=180, check=False,
+        )
+        if result.returncode != 0 or not archive.is_file() or archive.stat().st_size <= 0:
+            detail = (result.stderr or result.stdout or "7-Zip failed").strip()[:500]
+            raise RuntimeError(detail)
+        verified = subprocess.run(
+            [executable, "t", str(archive)],
+            cwd=str(folder), text=True, capture_output=True, timeout=90, check=False,
+        )
+        if verified.returncode != 0:
+            detail = (verified.stderr or verified.stdout or "7z integrity check failed").strip()[:500]
+            raise RuntimeError(detail)
+        try:
+            os.chmod(archive, 0o600)
+        except OSError:
+            pass
+        return archive
+    except (OSError, subprocess.SubprocessError, RuntimeError) as exc:
+        logger.warning("Could not create or verify the photo 7z archive: %s", exc.__class__.__name__)
+        try:
+            archive.unlink()
+        except OSError:
+            pass
+        return None
+
+
 def tool_image_search(query: str, max_results: int = 12) -> str:
-    """Return image-only Markdown from the image search index for media-first chat rendering."""
+    """Search, download, archive and return locally-served photos as Markdown collage items."""
     try:
         query = _media_query(query)
         max_results = max(1, min(int(max_results), 24))
@@ -1659,8 +1910,17 @@ def tool_image_search(query: str, max_results: int = 12) -> str:
     except Exception as exc:
         logger.info("Image search unavailable: %s", exc.__class__.__name__)
         return ""
+
+    _cleanup_media_search_archives()
+    asset_id = str(uuid.uuid4())
+    folder = MEDIA_SEARCH_ROOT / asset_id
+    images_dir = folder / "images"
+    images_dir.mkdir(parents=True, exist_ok=True, mode=0o700)
     entries = []
+    filenames = []
+    source_lines = ["SIFO photo search", f"Query: {query}", ""]
     seen = set()
+    total_bytes = 0
     for item in results or []:
         if not isinstance(item, dict):
             continue
@@ -1668,11 +1928,41 @@ def tool_image_search(query: str, max_results: int = 12) -> str:
         if not image_url or image_url in seen:
             continue
         seen.add(image_url)
-        label = _media_markdown_label(item.get("title") or item.get("source"), "Photo")
-        entries.append(f"![{label}]({image_url})")
-        if len(entries) >= max_results:
+        downloaded = _download_public_media_image(image_url, images_dir, len(entries) + 1)
+        if not downloaded:
+            continue
+        image_path, _mime_type, image_size = downloaded
+        if total_bytes + image_size > MEDIA_SEARCH_MAX_TOTAL_BYTES:
+            try:
+                image_path.unlink()
+            except OSError:
+                pass
             break
+        total_bytes += image_size
+        label = _media_markdown_label(item.get("title") or item.get("source"), "Photo")
+        filenames.append(image_path.name)
+        entries.append(
+            f"![{label}](/api/media-search/{asset_id}/images/{image_path.name}/)"
+        )
+        source_lines.append(f"{image_path.name}\t{label}\t{image_url}")
+
+    if not entries:
+        shutil.rmtree(folder, ignore_errors=True)
+        return ""
+
+    sources_path = folder / "sources.txt"
+    sources_path.write_text("\n".join(source_lines) + "\n", encoding="utf-8")
+    try:
+        os.chmod(sources_path, 0o600)
+    except OSError:
+        pass
+    archive = _create_media_search_7z(folder, filenames)
+    if archive:
+        entries.append(
+            f"[Unduh arsip foto 7z](/api/media-search/{asset_id}/archive/)"
+        )
     return "\n\n".join(entries)
+
 
 
 def _safe_video_embed(value):
@@ -1795,7 +2085,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "cari_gambar",
-            "description": "Cari foto/gambar dari sumber web dan kembalikan HANYA Markdown gambar. Gunakan untuk permintaan foto, potret, atau gambar.",
+            "description": "Cari foto dari web, unduh file raster yang valid, simpan arsip 7z terverifikasi, lalu kembalikan Markdown gambar lokal dan satu tautan unduh arsip. Gunakan untuk permintaan foto/potret.",
             "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
         },
     },
@@ -3795,7 +4085,7 @@ def _chat_system_prompt(response_language):
             "sources, documentation, journals, and reputable media. Distinguish facts, interpretation, and uncertainty; "
             "include dates for information that changes quickly. Explain conflicting sources when they disagree. "
             "Never claim to have searched when no search tool was used. Answer simple questions directly without "
-            "forcing a long article. Use precise, neutral, natural English throughout. MEDIA-ONLY EXCEPTION: When the main goal is to find or view photos/images/pictures (for example, 'find photos of ...'), skip local-memory and text-page tools, call cari_gambar, and return ONLY its Markdown image items with no title, caption, explanation, links, or other text. When the main goal is to find or watch videos, call cari_video and return ONLY its video items (Markdown image syntax whose alt text starts with 'video:'); do not add prose or source lists. Never invent URLs or media results. If media is merely supplementary to a broader research request, keep the normal research response."
+            "forcing a long article. Use precise, neutral, natural English throughout. MEDIA-ONLY EXCEPTION: When the main goal is to find or view photos/images/pictures (for example, 'find photos of ...'), skip local-memory and text-page tools, call cari_gambar, and return ONLY its Markdown image items followed by its single 7z archive download link when the archive was created; do not add a title, caption, explanation, or other links. When the main goal is to find or watch videos, call cari_video and return ONLY its video items (Markdown image syntax whose alt text starts with 'video:'); do not add prose or source lists. Never invent URLs or media results. If media is merely supplementary to a broader research request, keep the normal research response."
         )
 
     return (
@@ -3837,7 +4127,7 @@ def _chat_system_prompt(response_language):
         "bertentangan, jelaskan perbedaannya. Jangan menyebut telah melakukan pencarian jika alat tidak dipakai. "
         "Untuk pertanyaan sederhana, jawab langsung dan jangan memaksakan artikel panjang. "
         "Gunakan bahasa Indonesia baku, netral, akurat, paragraf nyaman dibaca, serta hindari pengulangan dan emoji dekoratif. "
-        "PENGECUALIAN KHUSUS MEDIA: Jika tujuan utama permintaan adalah mencari atau melihat foto/gambar (misalnya 'cari foto ...'), lewati memori lokal dan pencarian halaman teks, panggil cari_gambar, lalu keluarkan HANYA item Markdown gambar dari hasil alat tanpa judul, keterangan, penjelasan, tautan, atau teks lain. Jika tujuan utama permintaan adalah mencari atau menonton video, panggil cari_video dan keluarkan HANYA item video (sintaks Markdown gambar dengan teks alt diawali 'video:'); jangan tambahkan prosa atau daftar sumber. Jangan pernah mengarang URL atau hasil media. Jika media hanya pelengkap permintaan riset yang lebih luas, pertahankan jawaban riset normal."
+        "PENGECUALIAN KHUSUS MEDIA: Jika tujuan utama permintaan adalah mencari atau melihat foto/gambar (misalnya 'cari foto ...'), lewati memori lokal dan pencarian halaman teks, panggil cari_gambar, lalu keluarkan HANYA item Markdown gambar dari hasil alat, lalu satu tautan unduh arsip 7z jika arsip berhasil dibuat; jangan tambahkan judul, keterangan, penjelasan, atau tautan lain. Jika tujuan utama permintaan adalah mencari atau menonton video, panggil cari_video dan keluarkan HANYA item video (sintaks Markdown gambar dengan teks alt diawali 'video:'); jangan tambahkan prosa atau daftar sumber. Jangan pernah mengarang URL atau hasil media. Jika media hanya pelengkap permintaan riset yang lebih luas, pertahankan jawaban riset normal."
     )
 
 

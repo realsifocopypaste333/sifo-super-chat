@@ -123,3 +123,95 @@ class MediaSearchTests(SimpleTestCase):
             services._safe_video_embed("https://www.bilibili.com/video/av123456/"),
             ("Bilibili", "https://player.bilibili.com/player.html?aid=123456"),
         )
+
+
+
+class MediaSearchArchiveTests(SimpleTestCase):
+    def test_photo_search_downloads_original_bytes_and_builds_verified_7z(self):
+        from pathlib import Path
+        import tempfile
+
+        index = Mock()
+        index.images.return_value = [
+            {"title": "Ayumi portrait", "image": "https://images.example/ayumi-1.jpg"},
+            {"title": "Duplicate URL", "image": "https://images.example/ayumi-1.jpg"},
+            {"title": "Ayumi concert", "image": "https://images.example/ayumi-2.jpg"},
+        ]
+        jpeg = b"\xff\xd8\xff" + b"original-photo-bytes"
+
+        def fake_download(url, images_dir, sequence):
+            path = Path(images_dir) / f"photo-{sequence:02d}.jpg"
+            path.write_bytes(jpeg + str(sequence).encode("ascii"))
+            return path, "image/jpeg", path.stat().st_size
+
+        def fake_7z(args, **kwargs):
+            if len(args) > 1 and args[1] == "a":
+                Path(args[5]).write_bytes(b"7z-archive-test")
+            return Mock(returncode=0, stdout="", stderr="")
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            archive_root = Path(temp_dir) / "media_search"
+            with patch.object(services, "MEDIA_SEARCH_ROOT", archive_root), \
+                 patch.object(services, "_download_public_media_image", side_effect=fake_download) as download, \
+                 patch.object(services, "_media_host_is_public", return_value=True), \
+                 patch.object(services.shutil, "which", return_value="/usr/bin/7z"), \
+                 patch.object(services.subprocess, "run", side_effect=fake_7z) as run_7z, \
+                 patch.object(services, "DDGS", return_value=index):
+                result = services.tool_image_search("Ayumi Hamasaki", max_results=8)
+
+            self.assertEqual(download.call_count, 2)
+            self.assertIn("![Ayumi portrait](/api/media-search/", result)
+            self.assertIn("![Ayumi concert](/api/media-search/", result)
+            self.assertIn("[Unduh arsip foto 7z](/api/media-search/", result)
+            asset_id = result.split("/api/media-search/", 1)[1].split("/", 1)[0]
+            self.assertTrue(services.resolve_media_search_archive(asset_id).is_file())
+            first_image = services.resolve_media_search_image(asset_id, "photo-01.jpg")
+            self.assertEqual(first_image[0].read_bytes(), jpeg + b"1")
+            self.assertEqual(first_image[1], "image/jpeg")
+            self.assertEqual(run_7z.call_count, 2)
+            self.assertEqual(run_7z.call_args_list[0].args[0][1:4], ["a", "-t7z", "-mx=5"])
+
+    def test_image_downloader_rejects_private_dns_before_request(self):
+        with patch.object(
+            services.socket,
+            "getaddrinfo",
+            return_value=[
+                (services.socket.AF_INET, services.socket.SOCK_STREAM, 6, "", ("192.168.1.20", 443))
+            ],
+        ), patch.object(services.requests, "get") as request:
+            self.assertIsNone(
+                services._download_public_media_image(
+                    "https://images.example/photo.jpg", "/tmp/sifo-test-images", 1
+                )
+            )
+        request.assert_not_called()
+
+    def test_image_downloader_rejects_non_image_payload(self):
+        response = Mock(status_code=200)
+        response.headers = {"Content-Type": "text/html", "Content-Length": "20"}
+        with patch.object(services, "_media_host_is_public", return_value=True), \
+             patch.object(services.requests, "get", return_value=response):
+            self.assertIsNone(
+                services._download_public_media_image(
+                    "https://images.example/photo.jpg", "/tmp/sifo-test-images", 1
+                )
+            )
+        response.close.assert_called_once()
+
+    def test_image_and_archive_paths_require_valid_asset_id_and_name(self):
+        import tempfile
+        from pathlib import Path
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            asset_id = "12345678-1234-5678-1234-567812345678"
+            folder = root / asset_id
+            images = folder / "images"
+            images.mkdir(parents=True)
+            (images / "photo-01.jpg").write_bytes(b"\xff\xd8\xfftest")
+            (folder / "photos.7z").write_bytes(b"archive")
+            with patch.object(services, "MEDIA_SEARCH_ROOT", root):
+                self.assertIsNotNone(services.resolve_media_search_image(asset_id, "photo-01.jpg"))
+                self.assertIsNone(services.resolve_media_search_image(asset_id, "../secrets.txt"))
+                self.assertIsNotNone(services.resolve_media_search_archive(asset_id))
+                self.assertIsNone(services.resolve_media_search_archive("../../etc"))
