@@ -206,10 +206,20 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body .sifo-image-gallery .article-image{display:block;width:100%;height:100%;max-width:none!important;max-height:none!important;margin:0!important;object-fit:cover;object-position:center;transition:transform .25s ease}
 #page-chat .article-body .sifo-image-gallery .sifo-media-card:hover .article-image{transform:scale(1.035)}
 #page-chat .article-body .sifo-video-gallery .sifo-media-card{aspect-ratio:16/9}
-#page-chat .article-body .sifo-video-embed{display:block;width:100%;height:100%;min-height:180px;aspect-ratio:16/9;border:0;background:#000}
+#page-chat .article-body .sifo-media-play-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:100%;height:100%;min-height:180px;padding:20px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,var(--surface-2),var(--surface-3));color:var(--text);text-align:center;cursor:pointer;transition:transform .18s ease,border-color .18s ease,filter .18s ease}
+#page-chat .article-body .sifo-media-play-trigger:hover{transform:translateY(-2px);border-color:var(--accent);filter:brightness(1.06)}
+#page-chat .article-body .sifo-media-play-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#page-chat .article-body .sifo-media-play-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;font-size:21px;box-shadow:0 8px 24px #0003}
+#page-chat .article-body .sifo-media-play-label{font-weight:750}
+#page-chat .article-body .sifo-media-play-title{display:-webkit-box;max-width:100%;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--muted);font-size:.86em;line-height:1.4;overflow-wrap:anywhere}
+#page-chat .article-body .sifo-inline-media-player{display:flex;flex-direction:column;gap:6px;width:100%;height:100%;min-height:180px;aspect-ratio:16/9;overflow:hidden;border-radius:14px;background:#000}
+#page-chat .article-body .sifo-media-close{align-self:flex-end;flex:none;margin:7px 8px 0;padding:5px 10px;border:1px solid #ffffff35;border-radius:999px;background:#202938;color:#fff;font-size:12px}
+#page-chat .article-body .sifo-video-embed,#page-chat .article-body .sifo-audio-embed{display:block;flex:1;width:100%;height:100%;min-height:140px;aspect-ratio:16/9;border:0;background:#000}
 #page-chat .article-body .sifo-audio-gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-auto-rows:auto}
 #page-chat .article-body .sifo-audio-gallery .sifo-media-card{aspect-ratio:16/9}
-#page-chat .article-body .sifo-audio-embed{display:block;width:100%;height:100%;min-height:180px;aspect-ratio:16/9;border:0;background:#000}
+@media(max-width:680px){
+ #page-chat .article-body .sifo-media-play-trigger{min-height:160px;padding:14px}
+}
 @media(max-width:680px){
  #page-chat .article-body .sifo-media-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  #page-chat .article-body .sifo-image-gallery .sifo-media-card:nth-child(8n+1){grid-column:span 2;grid-row:span 1}
@@ -1741,7 +1751,17 @@ function appendInlineMarkdown(parent,source){
   const alt=String(image[1]||'').trim(),video=alt.match(/^video:\s*(.*)$/i),audio=alt.match(/^audio:\s*(.*)$/i),mediaLabel=video||audio;
   if(mediaLabel){
    const h=safeVideoEmbedUrl(image[2]);
-   if(h){n=document.createElement('iframe');n.src=h;n.title=mediaLabel[1]||(audio?'Audio':'Video');n.loading='lazy';n.referrerPolicy='strict-origin-when-cross-origin';n.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';n.allowFullscreen=true;n.className=audio?'sifo-audio-embed':'sifo-video-embed'}
+   if(h){
+    n=document.createElement('button');n.type='button';n.className='sifo-media-play-trigger';
+    n.dataset.mediaKind=audio?'audio':'video';n.dataset.mediaUrl=h;
+    n.dataset.mediaTitle=mediaLabel[1]||(audio?'Audio':'Video');
+    const english=uiLanguage()==='en';
+    n.setAttribute('aria-label',(audio?(english?'Play audio: ':'Putar audio: '):(english?'Play video: ':'Putar video: '))+n.dataset.mediaTitle);
+    const play=document.createElement('span');play.className='sifo-media-play-icon';play.setAttribute('aria-hidden','true');play.textContent='▶';
+    const label=document.createElement('span');label.className='sifo-media-play-label';label.textContent=audio?(english?'Play audio':'Putar audio'):(english?'Play video':'Putar video');
+    const title=document.createElement('span');title.className='sifo-media-play-title';title.textContent=n.dataset.mediaTitle;
+    n.append(play,label,title);
+   }
   }else{
    const h=safeWebUrl(image[2]);
    if(h){n=document.createElement('img');n.src=h;n.alt=alt;n.loading='lazy';n.decoding='async';n.className='article-image';n.style.maxWidth='100%';n.style.height='auto'}
@@ -1792,9 +1812,9 @@ function groupStandaloneMedia(container){
  };
  children.forEach(node=>{
   const isStandalone=node.tagName==='P'&&node.children.length===1&&!node.textContent.trim()
-   &&node.firstElementChild.matches('img.article-image,iframe.sifo-video-embed,iframe.sifo-audio-embed');
+   &&node.firstElementChild.matches('img.article-image,button.sifo-media-play-trigger');
   const type=isStandalone
-   ?(node.firstElementChild.matches('iframe.sifo-audio-embed')?'audio':node.firstElementChild.matches('iframe.sifo-video-embed')?'video':'image')
+   ?(node.firstElementChild.matches('button.sifo-media-play-trigger[data-media-kind="audio"]')?'audio':node.firstElementChild.matches('button.sifo-media-play-trigger[data-media-kind="video"]')?'video':'image')
    :'';
   if(type&&(!runType||type===runType)){runType=type;run.push(node)}
   else{flush();if(type){runType=type;run.push(node)}}
@@ -1802,6 +1822,54 @@ function groupStandaloneMedia(container){
  flush();
 }
 
+function stopAllInlineMediaPlayers(){
+ document.querySelectorAll('.sifo-inline-media-player').forEach(wrapper=>{
+  const trigger=wrapper.__sifoTrigger;
+  if(trigger&&wrapper.parentNode)wrapper.replaceWith(trigger);
+  else wrapper.remove();
+ });
+}
+
+document.addEventListener('click',event=>{
+ const target=event.target instanceof Element?event.target:null;
+ if(!target)return;
+ const close=target.closest('.sifo-media-close');
+ if(close){
+  const wrapper=close.closest('.sifo-inline-media-player');
+  const trigger=wrapper&&wrapper.__sifoTrigger;
+  if(wrapper&&trigger&&wrapper.parentNode)wrapper.replaceWith(trigger);
+  else if(wrapper)wrapper.remove();
+  return;
+ }
+
+ const trigger=target.closest('.sifo-media-play-trigger');
+ if(!trigger)return;
+ const mediaUrl=safeVideoEmbedUrl(trigger.dataset.mediaUrl);
+ if(!mediaUrl)return;
+
+ // Stop and restore the previous card before loading the newly selected player.
+ stopAllInlineMediaPlayers();
+ const wrapper=document.createElement('div');
+ wrapper.className='sifo-inline-media-player';
+ wrapper.__sifoTrigger=trigger;
+
+ const closeButton=document.createElement('button');
+ closeButton.type='button';
+ closeButton.className='sifo-media-close';
+ closeButton.textContent=uiLanguage()==='en'?'Close player':'Tutup pemutar';
+ closeButton.setAttribute('aria-label',closeButton.textContent);
+
+ let n=document.createElement('iframe');
+ n.src=mediaUrl;
+ n.title=trigger.dataset.mediaTitle||'Media player';
+ n.loading='lazy';
+ n.referrerPolicy='strict-origin-when-cross-origin';
+ n.allow='accelerometer; encrypted-media; gyroscope; picture-in-picture; web-share';
+ n.allowFullscreen=true;
+ n.className=trigger.dataset.mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
+ wrapper.append(closeButton,n);
+ trigger.replaceWith(wrapper);
+});
 
 function splitReadableParagraph(value){
  const text=String(value??'').replace(/\s+/g,' ').trim();
