@@ -74,16 +74,21 @@ class MediaSearchTests(SimpleTestCase):
                 "content": "https://video.evil.example/watch?v=AbCdEf12345",
             },
         ]
-        index.text.side_effect = [
-            [{
-                "title": "Ayumi Odysee video",
-                "href": "https://odysee.com/@ayumi:abcd/artist-live:0123456789abcdef",
-            }],
-            [{
-                "title": "Ayumi Hamasaki Bilibili",
-                "href": "https://www.bilibili.com/video/BV1xx411c7mD/",
-            }],
-        ]
+
+        def provider_text_search(query, max_results=10):
+            if "site:odysee.com" in query:
+                return [{
+                    "title": "Ayumi Odysee video",
+                    "href": "https://odysee.com/@ayumi:abcd/artist-live:0123456789abcdef",
+                }]
+            if "site:bilibili.com/video" in query:
+                return [{
+                    "title": "Ayumi Hamasaki Bilibili",
+                    "href": "https://www.bilibili.com/video/BV1xx411c7mD/",
+                }]
+            return []
+
+        index.text.side_effect = provider_text_search
         peer_tube_response = Mock()
         peer_tube_response.json.return_value = {
             "data": [{
@@ -94,39 +99,50 @@ class MediaSearchTests(SimpleTestCase):
         }
         with patch.object(services, "DDGS", return_value=index), patch.object(
             services.requests, "get", return_value=peer_tube_response
-        ) as peer_search:
+        ) as peer_search, patch.object(
+            services, "_media_host_is_public", return_value=True
+        ):
             result = services.tool_video_search("Ayumi Hamasaki live", max_results=8)
 
+        self.assertIn("![video: YouTube | Ayumi live concert", result)
+        self.assertIn("](https://www.youtube-nocookie.com/embed/AbCdEf12345)", result)
+        self.assertIn("![video: Odysee | Ayumi Odysee video", result)
         self.assertIn(
-            "![video: YouTube | Ayumi live concert]"
-            "(https://www.youtube-nocookie.com/embed/AbCdEf12345)",
+            "](https://odysee.com/$/embed/@ayumi:abcd/artist-live:0123456789abcdef)",
+            result,
+        )
+        self.assertIn("![video: PeerTube | Ayumi PeerTube live", result)
+        self.assertIn(
+            "](https://framatube.org/videos/embed/123e4567-e89b-12d3-a456-426614174000)",
+            result,
+        )
+        self.assertIn("![video: Bilibili | Ayumi Hamasaki Bilibili", result)
+        self.assertIn(
+            "](https://player.bilibili.com/player.html?bvid=BV1xx411c7mD)",
             result,
         )
         self.assertIn(
-            "![video: Odysee | Ayumi Odysee video]"
-            "(https://odysee.com/$/embed/@ayumi:abcd/artist-live:0123456789abcdef)",
+            "poster=https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg",
             result,
         )
         self.assertIn(
-            "![video: PeerTube | Ayumi PeerTube live]"
-            "(https://framatube.org/videos/embed/123e4567-e89b-12d3-a456-426614174000)",
-            result,
-        )
-        self.assertIn(
-            "![video: Bilibili | Ayumi Hamasaki Bilibili]"
-            "(https://player.bilibili.com/player.html?bvid=BV1xx411c7mD)",
+            "source=https://www.youtube.com/watch?v=AbCdEf12345",
             result,
         )
         self.assertNotIn("evil.example", result)
-        index.videos.assert_called_once_with("Ayumi Hamasaki live", max_results=8)
-        self.assertEqual(index.text.call_count, 2)
-        self.assertEqual(
-            [call.args for call in index.text.call_args_list],
-            [
-                ("site:odysee.com Ayumi Hamasaki live",),
-                ("site:bilibili.com/video Ayumi Hamasaki live",),
-            ],
-        )
+
+        video_queries = [call.args for call in index.videos.call_args_list]
+        self.assertEqual(len(video_queries), 2)
+        self.assertIn(("Ayumi Hamasaki live",), video_queries)
+        self.assertIn(('"Ayumi Hamasaki live"',), video_queries)
+        text_queries = {
+            call.args[0] for call in index.text.call_args_list
+        }
+        self.assertTrue(any("site:youtube.com" in query for query in text_queries))
+        self.assertTrue(any("site:odysee.com" in query for query in text_queries))
+        self.assertTrue(any("site:bilibili.com/video" in query for query in text_queries))
+        self.assertTrue(any("site:vimeo.com" in query for query in text_queries))
+        self.assertTrue(any("site:dailymotion.com/video" in query for query in text_queries))
         peer_search.assert_called_once()
         self.assertEqual(
             peer_search.call_args.kwargs["params"]["search"],
@@ -146,10 +162,17 @@ class MediaSearchTests(SimpleTestCase):
             services.requests, "get", return_value=peer_tube_response
         ):
             result = services.tool_audio_search("Ayumi Hamasaki", max_results=4)
-        self.assertEqual(
+        self.assertTrue(
+            result.startswith("![audio: YouTube | Ayumi Hamasaki song")
+        )
+        self.assertIn(
+            "](https://www.youtube-nocookie.com/embed/AbCdEf12345)",
             result,
-            "![audio: YouTube | Ayumi Hamasaki song]"
-            "(https://www.youtube-nocookie.com/embed/AbCdEf12345)",
+        )
+        self.assertIn("poster=https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg", result)
+        self.assertIn(
+            "source=https://www.youtube.com/watch?v=AbCdEf12345",
+            result,
         )
 
     def test_video_embed_rejects_spoofed_hosts_and_non_https_urls(self):
