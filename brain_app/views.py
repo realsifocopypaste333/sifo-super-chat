@@ -709,7 +709,7 @@ def api_chat(request):
             media_answer = (
                 tool_video_search(media_request["query"], max_results=12)
                 if kind == "video"
-                else tool_image_search(media_request["query"], max_results=12)
+                else tool_image_search(media_request["query"], max_results=100)
             )
             if not media_answer:
                 media_answer = "Tidak ada foto/video yang berhasil ditemukan dan diunduh dari web."
@@ -720,6 +720,8 @@ def api_chat(request):
                 "compression": {},
                 "media_only": True,
                 "media_kind": kind,
+                "media_count": media_answer.count("/images/photo-") if kind == "image" else 0,
+                "media_target": 100 if kind == "image" else 0,
             }
         else:
             try:
@@ -1978,7 +1980,7 @@ def api_chat_upload(request):
                 media_answer = (
                     tool_video_search(query, max_results=12)
                     if kind == "video"
-                    else tool_image_search(query, max_results=12)
+                    else tool_image_search(query, max_results=100)
                 )
                 if not media_answer:
                     media_answer = (
@@ -1993,6 +1995,8 @@ def api_chat_upload(request):
                     "compression": {},
                     "media_only": True,
                     "media_kind": kind,
+                    "media_count": media_answer.count("/images/photo-") if kind == "image" else 0,
+                    "media_target": 100 if kind == "image" else 0,
                 }
             else:
                 with ollama_request_scope(owner_id, request_id):

@@ -40,7 +40,9 @@ class MediaSearchTests(SimpleTestCase):
             f"![Ayumi portrait](/api/media-search/{asset_id}/images/photo-02.jpg/)",
         )
         self.assertEqual(download.call_count, 2)
-        index.images.assert_called_once_with("Ayumi Hamasaki", max_results=8)
+        self.assertEqual(index.images.call_count, 5)
+        self.assertEqual(index.images.call_args_list[0].args[0], "Ayumi Hamasaki")
+        self.assertTrue(all(call.kwargs["max_results"] == 140 for call in index.images.call_args_list))
 
     def test_image_search_rejects_empty_and_overlong_queries(self):
         index = Mock()
@@ -186,7 +188,7 @@ class MediaSearchArchiveTests(SimpleTestCase):
             self.assertEqual(first_image[0].read_bytes(), jpeg + b"1")
             self.assertEqual(first_image[1], "image/jpeg")
             self.assertEqual(run_7z.call_count, 2)
-            self.assertEqual(run_7z.call_args_list[0].args[0][1:4], ["a", "-t7z", "-mx=5"])
+            self.assertEqual(run_7z.call_args_list[0].args[0][1:4], ["a", "-t7z", "-mx=1"])
 
     def test_image_downloader_rejects_private_dns_before_request(self):
         with patch.object(
@@ -229,6 +231,8 @@ class MediaSearchArchiveTests(SimpleTestCase):
             (folder / "photos.7z").write_bytes(b"archive")
             with patch.object(services, "MEDIA_SEARCH_ROOT", root):
                 self.assertIsNotNone(services.resolve_media_search_image(asset_id, "photo-01.jpg"))
+                (images / "photo-100.jpg").write_bytes(b"\\xff\\xd8\\xffphoto100")
+                self.assertIsNotNone(services.resolve_media_search_image(asset_id, "photo-100.jpg"))
                 self.assertIsNone(services.resolve_media_search_image(asset_id, "../secrets.txt"))
                 self.assertIsNotNone(services.resolve_media_search_archive(asset_id))
                 self.assertIsNone(services.resolve_media_search_archive("../../etc"))
@@ -263,3 +267,37 @@ class DirectMediaIntentTests(SimpleTestCase):
         self.assertIsNone(services.detect_direct_media_search_request("Please create an image of a cat"))
         self.assertIsNone(services.detect_direct_media_search_request("Explain how image search works"))
         self.assertIsNone(services.detect_direct_media_search_request("cari foto"))
+
+
+
+class LargePhotoCollageTests(SimpleTestCase):
+    def test_image_search_targets_at_least_100_distinct_photos(self):
+        from pathlib import Path
+        import tempfile
+
+        results = [
+            {"title": f"Photo {index}", "image": f"https://images.example/photo-{index}.jpg"}
+            for index in range(1, 101)
+        ]
+        index = Mock()
+        index.images.side_effect = [results, [], [], [], []]
+
+        def fake_download(url, images_dir, sequence):
+            folder = Path(images_dir)
+            folder.mkdir(parents=True, exist_ok=True)
+            path = folder / f"photo-{sequence:02d}.jpg"
+            path.write_bytes(b"\xff\xd8\xff" + str(sequence).encode("ascii"))
+            return path, "image/jpeg", path.stat().st_size
+
+        with tempfile.TemporaryDirectory() as temp_dir:
+            with patch.object(services, "MEDIA_SEARCH_ROOT", Path(temp_dir) / "media_search"), \
+                 patch.object(services, "_download_public_media_image", side_effect=fake_download) as download, \
+                 patch.object(services, "_create_media_search_7z", return_value=None), \
+                 patch.object(services, "DDGS", return_value=index):
+                result = services.tool_image_search("Ayumi Hamasaki", max_results=12)
+
+        self.assertEqual(result.count("![Photo"), 100)
+        self.assertEqual(result.count("/images/photo-"), 100)
+        self.assertEqual(download.call_count, 100)
+        self.assertEqual(index.images.call_count, 5)
+        self.assertTrue(all(call.kwargs["max_results"] == 140 for call in index.images.call_args_list))
