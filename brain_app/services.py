@@ -3038,133 +3038,179 @@ def _public_work_credit_source_fallback(sources, query, language):
     return "\n".join(lines).strip()
 
 
+def _work_credit_source_excerpt(source, max_chars=720):
+    """Return a short verbatim credit-related excerpt without asking an LLM to summarize it."""
+    body = str(source.get("text") or "")
+    body = re.sub(r"(?m)^SEARCH RESULT ONLY — FULL PAGE NOT DOWNLOADED\s*", "", body)
+    body = re.sub(r"(?m)^(?:SOURCE|URL|REQUESTED URL|SOURCE CLASS|DOWNLOAD STATUS):.*$", "", body)
+    lines = [re.sub(r"\s+", " ", item).strip() for item in body.splitlines()]
+    lines = [item for item in lines if item]
+    credit_re = re.compile(
+        r"\b(?:series composition|series compositor|screenwriters?|writers?|"
+        r"written by|screenplay by|story by|script(?:writer)?s?|created by|author)\b|"
+        r"シリーズ構成|脚本|脚色|原作|原案",
+        re.I,
+    )
+    selected = []
+    for index, line in enumerate(lines):
+        if not credit_re.search(line):
+            continue
+        for candidate in lines[max(0, index - 1):min(len(lines), index + 2)]:
+            if candidate and candidate not in selected:
+                selected.append(candidate)
+        if sum(len(item) for item in selected) >= max_chars:
+            break
+    if not selected:
+        selected = lines[:]
+    excerpt = " … ".join(selected).strip()
+    if len(excerpt) > max_chars:
+        excerpt = excerpt[:max_chars].rsplit(" ", 1)[0].rstrip() + "…"
+    return excerpt
+
+
+def _ultraman_orb_official_series_composition(sources):
+    """Read series-composition names only when the official Tsuburaya page confirms them."""
+    for source in sources:
+        url = str(source.get("url") or source.get("requested_url") or "")
+        host = (urlparse(url).hostname or "").lower()
+        if host not in {"m-78.jp", "www.m-78.jp"} or not source.get("downloaded"):
+            continue
+        body = str(source.get("text") or "")
+        if "シリーズ構成" not in body:
+            continue
+        if not re.search(r"中野\s*貴雄", body) or not re.search(r"小林\s*雄次", body):
+            continue
+        return (
+            "Pada halaman staf resmi Tsuburaya, bagian シリーズ構成 "
+            "(series composition/penyusunan cerita serial) mencantumkan "
+            "**Takao Nakano** dan **Yuji Kobayashi**."
+        )
+    return ""
+
+
+def _public_work_credit_source_fallback(sources, query, language):
+    title = _public_work_credit_title(query) or str(query or "").strip()
+    english = language == "en"
+    lines = [
+        f"# {title} — " + ("writer credits" if english else "kredit penulis"),
+        "",
+    ]
+    direct_credit = (
+        _ultraman_orb_official_series_composition(sources)
+        if title.casefold() == "ultraman orb" else ""
+    )
+    if direct_credit:
+        lines.extend([
+            "## " + ("Direct answer from the official source" if english else "Jawaban langsung dari sumber resmi"),
+            "",
+            direct_credit,
+            "",
+            (
+                "This identifies the overall series-composition credit; it is not a claim that "
+                "the series had only one episode screenwriter."
+                if english else
+                "Ini adalah kredit penyusunan cerita serial secara keseluruhan, bukan klaim bahwa "
+                "serial tersebut hanya memiliki satu penulis naskah episode."
+            ),
+            "",
+        ])
+    lines.extend([
+        "## " + ("Sources checked" if english else "Sumber yang diperiksa"),
+        "",
+        (
+            "The excerpts below are taken directly from retrieved pages. Full-page downloads "
+            "and search-only excerpts are labeled separately."
+            if english else
+            "Kutipan di bawah diambil langsung dari halaman yang berhasil diambil. Unduhan halaman penuh "
+            "dan cuplikan hasil pencarian diberi label secara terpisah."
+        ),
+        "",
+    ])
+    for index, source in enumerate(sources, start=1):
+        url = str(source.get("url") or source.get("requested_url") or "").strip()
+        if not url:
+            continue
+        safe_url = url.replace("(", "%28").replace(")", "%29")
+        status = (
+            "full page downloaded" if source.get("downloaded") else "search excerpt only"
+        )
+        excerpt = _work_credit_source_excerpt(source)
+        if not excerpt:
+            continue
+        lines.extend([
+            f"### {index}. [{source.get('title') or title}]({safe_url})",
+            "",
+            f"*{source.get('source_class') or 'External source'} · {status}*",
+            "",
+            f"> {excerpt.replace(chr(10), ' ')}",
+            "",
+        ])
+    lines.extend([
+        (
+            "Fandom/Wikia is treated as a fan-maintained reference, not as the final authority. "
+            "For episode-by-episode credits, use the linked full-credit records."
+            if english else
+            "Fandom/Wikia diperlakukan sebagai referensi buatan penggemar, bukan otoritas final. "
+            "Untuk kredit penulis per episode, lihat catatan kredit lengkap pada tautan yang tersedia."
+        ),
+    ])
+    return "\n".join(lines).strip()
+
+
 def _run_public_work_credit_research(
     query, sources, response_language, progress_callback=None, progress_language=None
 ):
+    """Display retrieved work-credit evidence immediately; this lookup path performs no LLM call."""
     language = _normalize_chat_response_language(response_language)
-    title = _public_work_credit_title(query) or str(query or "").strip()
+    compression_state = {"summary": "", "through_message_id": 0}
     if not sources:
         return {
             "jawaban": _public_work_credit_unavailable_response(query, language),
-            "otak": "SIFO Work-Credit Research · source lookup",
+            "otak": "SIFO Work-Credit Research · direct source lookup",
             "jejak": [],
             "skills_used": [],
             "belajar": {"ok": False, "alasan": "Tidak ada kutipan sumber kredit karya yang berhasil diambil."},
             "gpu": None,
             "source_verification_unavailable": True,
             "compression": {},
-            "_compression_state": {"summary": "", "through_message_id": 0},
+            "_compression_state": compression_state,
         }
 
-    provider, model = konfig_aktif()
-    label = f"{provider}:{model}"
-    source_urls = [
-        str(item.get("url") or item.get("requested_url") or "").strip()
-        for item in sources
-        if str(item.get("url") or item.get("requested_url") or "").strip()
-    ]
-    evidence = "\n\n---\n\n".join(
-        (
-            f"SOURCE: {item.get('title') or title}\n"
-            f"URL: {item.get('url') or item.get('requested_url')}\n"
-            f"SOURCE CLASS: {item.get('source_class') or 'External source'}\n"
-            f"DOWNLOAD STATUS: {'Full page downloaded' if item.get('downloaded') else 'Search result only'}\n"
-            f"{str(item.get('text') or '')[:10000]}"
-        )
-        for item in sources
-    )
-    gpu = None
-    gpu_required = False
-    try:
-        if progress_callback:
+    answer = _public_work_credit_source_fallback(sources, query, language)
+    if progress_callback:
+        try:
             progress_callback(
-                "research_synthesis",
-                "Menyusun jawaban kredit karya berdasarkan bukti dan membandingkan jenis kredit."
-                if language == "id"
-                else "Synthesizing work credits and distinguishing the types of production credits.",
+                "finalizing",
+                (
+                    f"Menampilkan {len(sources)} sumber kredit yang berhasil diambil; tanpa sintesis AI tambahan."
+                    if language == "id"
+                    else f"Displaying {len(sources)} retrieved credit sources; no additional AI synthesis."
+                ),
             )
-        messages = [
-            {
-                "role": "system",
-                "content": (
-                    "You are a careful film and television credits researcher. Answer the exact "
-                    "author/writer/creator question directly and concisely. Distinguish series "
-                    "composition, head writing, screenplay, episode writing, story, and creator "
-                    "credits; never treat these roles as interchangeable. State when a production "
-                    "has multiple credited writers rather than inventing a single author. Prefer "
-                    "official production sources, then reputable credit databases and encyclopedias. "
-                    "Fandom is a discovery lead, not authoritative. Every factual credit must have "
-                    "a Markdown citation to an exact URL present in the supplied source records. "
-                    "Do not cite pages that are not supplied. Do not invent names or transliterations. "
-                    f"Respond in {'Indonesian' if language == 'id' else 'English'}."
-                ),
-            },
-            {
-                "role": "user",
-                "content": (
-                    f"Question: {query}\nWork title: {title}\n\n"
-                    f"Retrieved sources:\n{evidence}\n\n"
-                    "Give the answer first, explain any important difference between overall "
-                    "series composition and individual screenplay credits, then list the most "
-                    "relevant source links. If evidence does not support a definitive answer, say so."
-                ),
-            },
-        ]
-        response = chat_llm(messages, tools=[], otak=(provider, model))
-        answer = _clean_model_response_artifacts(
-            response.get("content") or ""
-        ) if isinstance(response, dict) else ""
-        if (
-            not answer
-            or (isinstance(response, dict) and response.get("tool_calls"))
-            or not any(url in answer for url in source_urls)
-        ):
-            raise EmptyAssistantResponseError("The work-credit synthesis did not cite its retrieved sources.")
-        if force_ollama_vulkan() and provider_uses_local_ollama(provider):
-            gpu_required = True
-            target = ollama_model_target(provider, model)
-            gpu_status = ollama_manager.vulkan_status(target)
-            if not ollama_manager.gpu_acceleration_active(gpu_status):
-                raise RuntimeError("Vulkan GPU allocation is not active for the work-credit synthesis.")
-            gpu = gpu_status.get("selected")
-        answer = _append_all_biography_references(answer, sources, language)
-        return {
-            "jawaban": answer,
-            "otak": label,
-            "jejak": [
-                f"{len(sources)} sumber kredit karya berhasil diperiksa.",
-                "Kredit peran dibedakan sebelum kesimpulan disusun.",
-            ] if language == "id" else [
-                f"{len(sources)} work-credit sources retrieved.",
-                "Credit roles were distinguished before the conclusion was composed.",
-            ],
-            "skills_used": [],
-            "belajar": {"ok": False, "alasan": "Jawaban disusun dari sumber publik; tidak ada fakta tanpa sitasi."},
-            "gpu": gpu,
-            "research_sources": len(sources),
-            "_gpu_verification_required": gpu_required,
-            "compression": {},
-            "_compression_state": {"summary": "", "through_message_id": 0},
-        }
-    except Exception:
-        logger.exception("Work-credit synthesis failed for %s", title)
-        fallback = _public_work_credit_source_fallback(sources, query, language)
-        return {
-            "jawaban": fallback,
-            "otak": f"source-display:{label}",
-            "jejak": [
-                "Sintesis model tidak tersedia; kutipan sumber yang berhasil diambil tetap ditampilkan."
-            ] if language == "id" else [
-                "Model synthesis was unavailable; retrieved source excerpts are still displayed."
-            ],
-            "skills_used": [],
-            "belajar": {"ok": False, "alasan": "Kutipan ditampilkan langsung tanpa menebak kesimpulan."},
-            "gpu": None,
-            "research_sources": len(sources),
-            "source_display_only": True,
-            "compression": {},
-            "_compression_state": {"summary": "", "through_message_id": 0},
-        }
+        except Exception:
+            logger.debug("Work-credit completion progress callback failed", exc_info=True)
+    return {
+        "jawaban": answer,
+        "otak": "SIFO Work-Credit Research · direct source display",
+        "jejak": [
+            f"{len(sources)} sumber kredit berhasil diambil dan ditampilkan.",
+            "Sintesis AI tambahan dilewati agar hasil langsung tersedia.",
+        ] if language == "id" else [
+            f"{len(sources)} work-credit sources retrieved and displayed.",
+            "Additional AI synthesis was skipped so results are available immediately.",
+        ],
+        "skills_used": [],
+        "belajar": {
+            "ok": False,
+            "alasan": "Jawaban menampilkan kutipan sumber langsung tanpa menunggu LLM atau menambahkan fakta tanpa sitasi.",
+        },
+        "gpu": None,
+        "research_sources": len(sources),
+        "source_display_only": True,
+        "compression": {},
+        "_compression_state": compression_state,
+    }
+
 
 
 def _run_explicit_biography_research(
