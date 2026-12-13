@@ -703,18 +703,37 @@ def api_chat(request):
                and m.get("role") in {"user", "assistant"}
                and isinstance(m.get("content"), str) and m.get("content")][:6]
     try:
-        try:
-            memory_owner_id = _chat_owner_id(request)
-        except PermissionError:
-            memory_owner_id = None
-        hasil = proses_chat_ai(
-            pesan, riwayat,
-            response_language=data.get("language", "id"),
-            chat_owner_id=memory_owner_id,
-        )
+        media_request = detect_direct_media_search_request(pesan)
+        if media_request:
+            kind = media_request["kind"]
+            media_answer = (
+                tool_video_search(media_request["query"], max_results=12)
+                if kind == "video"
+                else tool_image_search(media_request["query"], max_results=12)
+            )
+            if not media_answer:
+                media_answer = "Tidak ada foto/video yang berhasil ditemukan dan diunduh dari web."
+            hasil = {
+                "jawaban": media_answer,
+                "otak": "SIFO Direct Web Media · tanpa AI",
+                "gpu": None,
+                "compression": {},
+                "media_only": True,
+                "media_kind": kind,
+            }
+        else:
+            try:
+                memory_owner_id = _chat_owner_id(request)
+            except PermissionError:
+                memory_owner_id = None
+            hasil = proses_chat_ai(
+                pesan, riwayat,
+                response_language=data.get("language", "id"),
+                chat_owner_id=memory_owner_id,
+            )
     except Exception as exc:
         return _bad(f"Chat gagal diproses: {exc}", status=502)
-    gpu_error = _require_full_vulkan_gpu(hasil)
+    gpu_error = None if hasil.get("media_only") else _require_full_vulkan_gpu(hasil)
     if gpu_error is not None:
         return gpu_error
     hasil.pop("_compression_state", None)
