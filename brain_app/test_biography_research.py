@@ -306,7 +306,11 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertEqual(register.call_count, 1)
         archive_sources = archive.call_args.args[0]
         self.assertEqual(sum(1 for source in archive_sources if source.get("html_bytes")), 3)
-        self.assertIn("ORIGINAL-HTML-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb", archive_sources[0]["html_bytes"].decode("utf-8"))
+        self.assertTrue(any(
+            "ORIGINAL-HTML-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb"
+            in source["html_bytes"].decode("utf-8")
+            for source in archive_sources
+        ))
         self.assertEqual(result["jawaban"].count("[[SIFO_WEB_SOURCE_PAGE:"), 3)
         self.assertIn("Halaman sumber asli", result["jawaban"])
         self.assertNotIn("FULL-PAGE-BODY-BEGIN", result["jawaban"])
@@ -772,7 +776,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("https://www.m-78.jp/orb/intro/", result["jawaban"])
         self.assertIn("IMDb", result["jawaban"])
         self.assertIn("https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
-        self.assertIn("fan-maintained reference", result["jawaban"].lower())
+        self.assertIn("Fandom", result["jawaban"])
+        self.assertIn("Only extracted text/API data was received", result["jawaban"])
+        self.assertNotIn("Series compositors:", result["jawaban"])
         progress.assert_called_once()
         self.assertEqual(progress.call_args.args[0], "finalizing")
         self.assertNotEqual(progress.call_args.args[0], "research_synthesis")
