@@ -82,7 +82,10 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         source = template.read_text(encoding="utf-8")
         self.assertNotIn("function appendSourcePageReader(", source)
         self.assertNotIn("SIFO_WEB_PAGE_URL", source)
-        self.assertIn("if(image){const h=safeWebUrl(image[2]);", source)
+        self.assertIn("video=alt.match(/^video:\\s*(.*)$/i)", source)
+        self.assertIn("if(video){", source)
+        self.assertIn("const h=safeVideoEmbedUrl(image[2])", source)
+        self.assertIn("n=document.createElement('iframe')", source)
         self.assertIn("n=document.createElement('img')", source)
         self.assertNotIn("n.referrerPolicy='no-referrer'", source)
         self.assertIn("else c.textContent=String(text??'')", source)
@@ -195,7 +198,10 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertNotIn("sifo-source-card", source)
         self.assertNotIn("sifo-sources-stack", source)
         self.assertNotIn("frame.src='/api/web-reader/", source)
-        self.assertNotIn("createElement('iframe')", source)
+        self.assertIn("function safeVideoEmbedUrl(raw)", source)
+        self.assertIn("if(host==='www.youtube-nocookie.com'", source)
+        self.assertIn("if(host==='player.bilibili.com'&&path==='/player.html')", source)
+        self.assertIn("n.referrerPolicy='strict-origin-when-cross-origin'", source)
         self.assertNotIn("frame.contentDocument", source)
 
 
