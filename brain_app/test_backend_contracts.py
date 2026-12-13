@@ -250,6 +250,12 @@ class MediaProviderEmbedResolutionTests(SimpleTestCase):
             ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + bvid),
         )
         self.assertEqual(
+            services._safe_video_embed(
+                "https://player.bilibili.com/player.html?bvid=" + bvid
+            ),
+            ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + bvid),
+        )
+        self.assertEqual(
             services._safe_video_embed("https://www.bilibili.com/bangumi/play/ep12345"),
             ("Bilibili", "https://player.bilibili.com/player.html?episodeId=12345"),
         )
