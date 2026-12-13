@@ -301,6 +301,8 @@ class MediaSearchTests(SimpleTestCase):
         ), patch.object(
             services, "_bilibili_search_candidates", return_value=[]
         ), patch.object(
+            services, "_youtube_embed_is_available", return_value=True
+        ), patch.object(
             services.requests, "get", return_value=peer_tube_response
         ) as peer_search, patch.object(
             services, "_media_host_is_public", return_value=True
@@ -308,7 +310,7 @@ class MediaSearchTests(SimpleTestCase):
             result = services.tool_video_search("Ayumi Hamasaki live", max_results=8)
 
         self.assertIn("![video: YouTube | Ayumi live concert", result)
-        self.assertIn("](https://www.youtube-nocookie.com/embed/AbCdEf12345)", result)
+        self.assertIn("](https://www.youtube.com/embed/AbCdEf12345)", result)
         self.assertIn("![video: Odysee | Ayumi Odysee video", result)
         self.assertIn(
             "](https://odysee.com/$/embed/@ayumi:abcd/artist-live:0123456789abcdef)",
@@ -368,6 +370,8 @@ class MediaSearchTests(SimpleTestCase):
         ), patch.object(
             services, "_bilibili_search_candidates", return_value=[]
         ), patch.object(
+            services, "_youtube_embed_is_available", return_value=True
+        ), patch.object(
             services.requests, "get", return_value=peer_tube_response
         ):
             result = services.tool_audio_search("Ayumi Hamasaki", max_results=4)
@@ -375,7 +379,7 @@ class MediaSearchTests(SimpleTestCase):
             result.startswith("![audio: YouTube | Ayumi Hamasaki song")
         )
         self.assertIn(
-            "](https://www.youtube-nocookie.com/embed/AbCdEf12345)",
+            "](https://www.youtube.com/embed/AbCdEf12345)",
             result,
         )
         self.assertIn("poster=https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg", result)
@@ -439,7 +443,7 @@ class MediaSearchTests(SimpleTestCase):
     def test_video_embed_supports_short_youtube_and_bilibili_av_links(self):
         self.assertEqual(
             services._safe_video_embed("https://youtu.be/AbCdEf12345"),
-            ("YouTube", "https://www.youtube-nocookie.com/embed/AbCdEf12345"),
+            ("YouTube", "https://www.youtube.com/embed/AbCdEf12345"),
         )
         self.assertEqual(
             services._safe_video_embed("https://www.bilibili.com/video/av123456/"),
