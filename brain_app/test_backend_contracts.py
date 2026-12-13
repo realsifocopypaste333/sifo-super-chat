@@ -751,28 +751,32 @@ class TTSConnectionRecoveryContractTests(SimpleTestCase):
         self.assertIn("This chat keeps its conversation ID; use Retry after reconnecting to check or resume it.", source)
         self.assertIn("The saved conversation can be checked and resumed with Retry.", source)
 
-    def test_ai_answer_supports_selection_only_karaoke_and_keeps_full_answer_playback(self):
+    def test_ai_answer_supports_selection_only_karaoke_in_the_karaoke_panel(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
-        self.assertIn("if(role==='ai')", source)
-        self.assertIn("uiLanguage()==='en'?'Sel.':'Blok'", source)
-        self.assertIn("playSelection.className='tts-selection-button'", source)
-        self.assertIn("button.tts-selection-button", source)
-        self.assertIn("min-width:32px!important", source)
-        self.assertIn("playSelection.title=uiLanguage()==='en'?'Play only the text selected in this AI answer'", source)
-        self.assertIn("playSelection.addEventListener('pointerdown',()=>{selectedSpeechText=extractSelectedSpeechText(c)}", source)
-        self.assertIn("const selectionText=selectedSpeechText||extractSelectedSpeechText(c)", source)
-        self.assertIn("playKaraoke(selectionText)", source)
+        self.assertIn('id="audio-play-selection"', source)
+        self.assertIn("audioSelectionButton.textContent=uiLanguage()==='en'?'♫ Play Selected':'♫ Baca Blok'", source)
+        self.assertIn("audioSelectionButton.title=uiLanguage()==='en'?'Read only the text selected inside one AI answer'", source)
+        self.assertIn("document.addEventListener('selectionchange',syncSelectedKaraokeText)", source)
+        self.assertIn("document.addEventListener('pointerdown',event=>", source)
+        self.assertIn("target.closest('#audio-play-selection')", source)
+        self.assertIn("const selectedText=cachedSelectedKaraokeText||extractSelectedAiSpeechText()", source)
+        self.assertIn("playKaraoke(selectedText)", source)
+        self.assertIn("audioSelectionButton.disabled=true", source)
         self.assertIn("play.onclick=()=>playKaraoke('',c)", source)
+        self.assertNotIn("tts-selection-button", source)
 
     def test_selected_karaoke_text_must_be_inside_the_same_ai_message(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
         self.assertIn("function extractSelectedSpeechText(content)", source)
+        self.assertIn("function extractSelectedAiSpeechText()", source)
         self.assertIn("const selection=window.getSelection?.()", source)
         self.assertIn("if(!selection||selection.isCollapsed||!selection.rangeCount)return ''", source)
         self.assertIn("const belongsToMessage=node=>node===content||content.contains(node)", source)
         self.assertIn("if(!belongsToMessage(range.startContainer)||!belongsToMessage(range.endContainer))return ''", source)
+        self.assertIn("element?.closest?.('.msg-row.ai .message-content')||null", source)
+        self.assertIn("if(!content||messageContentFor(range.endContainer)!==content)return ''", source)
         self.assertIn("holder.appendChild(range.cloneContents())", source)
         self.assertIn("return extractSpeechText(holder)", source)
 
