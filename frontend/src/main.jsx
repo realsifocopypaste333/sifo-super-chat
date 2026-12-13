@@ -844,7 +844,7 @@ function Scene({prefs}) {
   return <canvas id="sifo-playcanvas-bg" ref={canvas} aria-hidden="true" />;
 }
 function App(){
-  const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false);
+  const [prefs,setPrefs]=useState(readPrefs),[active,setActive]=useState("chat"),[customOpen,setCustomOpen]=useState(false),[sidebar,setSidebar]=useState(true),[legacyReady,setLegacyReady]=useState(false),[dragId,setDragId]=useState(null),[login,setLogin]=useState(false),[historyHidden,setHistoryHidden]=useState(false);
   const [compressionVisible,setCompressionVisible]=useState(()=>{try{return localStorage.getItem("sifo-show-compression-monitor")==="1"}catch{return false}});
   const [headerHeight,setHeaderHeight]=useState(()=>{try{const n=Number(localStorage.getItem("sifo-header-height-v3"));return Number.isFinite(n)&&n>=28?Math.min(240,n):72}catch{return 72}});
   const headerDrag=useRef(null);
@@ -887,6 +887,43 @@ function App(){
   };
   const frame=useRef(null),codeFrame=useRef(null);
   useEffect(()=>{
+    const onLegacyMessage=event=>{
+      if(event.origin!==window.location.origin||event.source!==frame.current?.contentWindow)return;
+      const data=event.data;
+      if(data?.source==="sifo-legacy"&&data?.type==="chat-history-visibility"&&typeof data.hidden==="boolean"){
+        setHistoryHidden(data.hidden);
+      }
+    };
+    window.addEventListener("message",onLegacyMessage);
+    return ()=>window.removeEventListener("message",onLegacyMessage);
+  },[]);
+  const toggleLegacyHistory=()=>{
+    const doc=frame.current?.contentDocument;
+    if(!doc?.body)return;
+    const panel=doc.getElementById("chat-history");
+    const currentHidden=()=>Boolean(doc.body.classList.contains("history-hidden")||panel?.hidden);
+    const before=currentHidden();
+    const innerToggle=doc.getElementById("history-toggle");
+    innerToggle?.click();
+    const after=currentHidden();
+    if(after!==before){setHistoryHidden(after);return;}
+    // Fallback keeps the shell control functional if the legacy click handler
+    // is not ready yet or was interrupted during initialization.
+    const nextHidden=!before;
+    doc.body.classList.toggle("history-hidden",nextHidden);
+    if(panel){panel.hidden=nextHidden;panel.setAttribute("aria-hidden",String(nextHidden));}
+    if(innerToggle){
+      innerToggle.setAttribute("aria-expanded",String(!nextHidden));
+      innerToggle.setAttribute("aria-label",nextHidden?"Tampilkan panel riwayat chat":"Sembunyikan panel riwayat chat");
+    }
+    try{
+      const saved=JSON.parse(doc.defaultView.localStorage.getItem("sifo-ui-preferences")||"{}");
+      saved.chatHistoryHidden=nextHidden;
+      doc.defaultView.localStorage.setItem("sifo-ui-preferences",JSON.stringify(saved));
+    }catch{}
+    setHistoryHidden(nextHidden);
+  };
+  useEffect(()=>{
     const panel=frame.current?.contentDocument?.getElementById("compression-monitor");
     if(panel)panel.hidden=!compressionVisible;
   },[compressionVisible,legacyReady]);
@@ -924,18 +961,16 @@ function App(){
       body,body :is(button,input,textarea,select,label,p,li,td,th,.bubble,.article-body,.chat-stream,.message,.field,.hint,.description,.muted){font-family:${prefs.fontFamily||"'Space Grotesk', Inter, system-ui, sans-serif"}!important}
       body :is(h1,h2,h3,h4,h5,h6,.page-title){font-family:${prefs.headingFont||"'Rajdhani', 'Arial Narrow', sans-serif"}!important;font-weight:${prefs.headingWeight||700}!important}
       body :is(code,pre,kbd,samp,.mono){font-family:${prefs.monoFont||"'JetBrains Mono', 'Fira Code', monospace"}!important;font-size:${prefs.codeFontSize||13}px!important}
-      /* Slim the actual left navigation and dock a narrow history rail beside chat. */
+      /* One dismissible history drawer shared by the React shell and legacy workspace. */
       @media(min-width:901px){
-        /* History is an overlay, never a grid column that steals chat width. */
         .app{display:grid!important;grid-template-columns:minmax(0,1fr)!important;grid-template-rows:minmax(0,1fr)!important;height:100dvh!important;width:100%!important;min-width:0!important}
         .workspace{grid-column:1!important;grid-row:1!important;min-width:0!important;width:100%!important;height:100dvh!important}
-        #chat-history.chat-history-panel{display:grid!important;position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;z-index:80!important;width:148px!important;min-width:0!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:6px!important;border:0!important;border-left:1px solid var(--line)!important;border-radius:0!important;box-shadow:-18px 0 40px #0008!important;overflow:hidden!important}
-        body.history-hidden .app{grid-template-columns:minmax(0,1fr)!important}
-        body.history-hidden #chat-history{display:none!important}
-        #chat-history .chat-history-list{min-height:0!important;max-height:none!important;overflow-y:auto!important}
-        .chat-history-heading{padding-inline:3px!important;font-size:8px!important;letter-spacing:.7px!important}
-        .chat-history-item{padding:6px!important}
       }
+      #chat-history.chat-history-panel{display:grid!important;position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;z-index:80!important;width:min(320px,88vw)!important;min-width:0!important;height:100dvh!important;max-height:none!important;margin:0!important;padding:12px!important;border:0!important;border-left:1px solid var(--line)!important;border-radius:0!important;box-shadow:-18px 0 40px #0008!important;overflow:hidden!important}
+      #chat-history[hidden],body.history-hidden #chat-history{display:none!important}
+      #chat-history .chat-history-list{min-height:0!important;max-height:none!important;overflow-y:auto!important}
+      .chat-history-heading{padding-inline:8px!important;font-size:10px!important;letter-spacing:1px!important}
+      .chat-history-item{padding:5px!important}
       .chat-layout{width:100%!important;max-width:none!important;padding-inline:5px!important}
       .chat-stream{padding-inline:2px!important}
       .msg-row.ai{width:100%!important;max-width:none!important}
@@ -1017,9 +1052,8 @@ function App(){
       @media(max-width:900px){
         .app{display:block!important;height:100dvh!important}
         .workspace{height:100dvh!important}
-        #chat-history.chat-history-panel{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;width:min(280px,85vw)!important;height:100dvh!important;z-index:60!important;border-radius:12px 0 0 12px!important;box-shadow:-15px 0 40px #0009!important}
-        body.history-hidden #chat-history{display:none!important}
-        body:not(.history-hidden) #chat-history{display:grid!important}
+        #chat-history.chat-history-panel{position:fixed!important;top:0!important;right:0!important;bottom:0!important;left:auto!important;width:min(280px,85vw)!important;height:100dvh!important;z-index:80!important;border-radius:12px 0 0 12px!important;box-shadow:-15px 0 40px #0009!important}
+        #chat-history[hidden],body.history-hidden #chat-history{display:none!important}
         .chat-layout{padding-inline:5px!important}
         #page-chat{height:100dvh!important}
         #page-chat .subtitle-panel{margin-top:auto!important}
@@ -1030,7 +1064,7 @@ function App(){
     const oldNav=doc.querySelectorAll("[data-page]");oldNav.forEach(el=>{if(el.dataset.page===active)el.click()});
     if(!doc.body.dataset.neuralBound){doc.body.dataset.neuralBound="1";doc.addEventListener("click",e=>{const nav=e.target.closest("[data-page]");if(nav)setActive(nav.dataset.page);});}
   },[prefs,active]);
-  const onFrameLoad=()=>{setLegacyReady(true);try{const d=frame.current.contentDocument;if(d?.location.pathname.includes("/accounts/login")){setLogin(true);return}setLogin(false);injectLegacy();translateDocument(d,prefs.language||"id")}catch{setLogin(false)}};
+  const onFrameLoad=()=>{setLegacyReady(true);try{const d=frame.current.contentDocument;if(d?.location.pathname.includes("/accounts/login")){setLogin(true);return}setLogin(false);injectLegacy();translateDocument(d,prefs.language||"id");const panel=d.getElementById("chat-history");setHistoryHidden(Boolean(d.body.classList.contains("history-hidden")||panel?.hidden))}catch{setLogin(false)}};
   useEffect(()=>{if(legacyReady)injectLegacy()},[legacyReady,injectLegacy]);
   useEffect(()=>{document.documentElement.lang=prefs.language==="en"?"en":"id";translateDocument(document,prefs.language||"id");if(frame.current?.contentDocument)translateDocument(frame.current.contentDocument,prefs.language||"id");if(codeFrame.current?.contentDocument)translateDocument(codeFrame.current.contentDocument,prefs.language||"id")},[prefs.language,legacyReady,active]);
   useEffect(()=>{let cancelled=false;(async()=>{try{const r=await fetch("/api/stats/",{credentials:"same-origin"});if(r.status===401||r.redirected&&r.url.includes("/accounts/login")){if(!cancelled){setLogin(true);window.location.assign("/accounts/login/?next=/")}}}catch{}})();return()=>{cancelled=true}},[]);
@@ -1048,7 +1082,7 @@ function App(){
       <button className="hamburger" onClick={()=>setSidebar(v=>!v)} aria-label={sidebar?"Tutup navigasi":"Buka navigasi"} aria-expanded={sidebar} title={sidebar?"Tutup panel kiri":"Buka panel kiri"}>☰</button>
       <div className="brand" aria-label="SIFO"><div className="brand-logo">S</div><div className="brand-wordmark"><strong>SIFO</strong></div></div>
       <div className="top-center"><span className="live-dot"/> SYSTEM ONLINE <i/> NEURAL INTERFACE 3D</div>
-      <div className="top-actions"><button type="button" className="top-icon tts-visibility-toggle" aria-label={prefs.ttsVisible===false?"Tampilkan panel TTS":"Sembunyikan panel TTS"} aria-pressed={prefs.ttsVisible!==false} title={prefs.ttsVisible===false?"Tampilkan TTS":"Sembunyikan TTS"} onClick={()=>update("ttsVisible",prefs.ttsVisible===false)}><span aria-hidden="true">♫</span><span className="tts-toggle-label">TTS</span></button><button type="button" className="top-icon token-status-toggle" aria-label={compressionVisible?"Sembunyikan status token dan compressor":"Tampilkan status token dan compressor"} aria-pressed={compressionVisible} title={compressionVisible?"Sembunyikan status token":"Tampilkan status token"} onClick={()=>{if(active!=="chat")go("chat");const next=!compressionVisible;try{localStorage.setItem("sifo-show-compression-monitor",next?"1":"0")}catch{}setCompressionVisible(next)}}><span aria-hidden="true">#</span></button><button className="top-icon" onClick={()=>frame.current?.contentDocument?.getElementById("history-toggle")?.click()} title="Riwayat chat">▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
+      <div className="top-actions"><button type="button" className="top-icon tts-visibility-toggle" aria-label={prefs.ttsVisible===false?"Tampilkan panel TTS":"Sembunyikan panel TTS"} aria-pressed={prefs.ttsVisible!==false} title={prefs.ttsVisible===false?"Tampilkan TTS":"Sembunyikan TTS"} onClick={()=>update("ttsVisible",prefs.ttsVisible===false)}><span aria-hidden="true">♫</span><span className="tts-toggle-label">TTS</span></button><button type="button" className="top-icon token-status-toggle" aria-label={compressionVisible?"Sembunyikan status token dan compressor":"Tampilkan status token dan compressor"} aria-pressed={compressionVisible} title={compressionVisible?"Sembunyikan status token":"Tampilkan status token"} onClick={()=>{if(active!=="chat")go("chat");const next=!compressionVisible;try{localStorage.setItem("sifo-show-compression-monitor",next?"1":"0")}catch{}setCompressionVisible(next)}}><span aria-hidden="true">#</span></button><button type="button" className="top-icon" aria-label={historyHidden?"Tampilkan riwayat chat":"Sembunyikan riwayat chat"} aria-pressed={!historyHidden} title={historyHidden?"Tampilkan riwayat chat":"Sembunyikan riwayat chat"} onClick={toggleLegacyHistory}>▤</button><button className="top-icon" onClick={()=>setCustomOpen(true)} title="Kustomisasi bebas">⚙</button><form method="post" action="/accounts/logout/"><input type="hidden" name="csrfmiddlewaretoken" value={document.cookie.match(/csrftoken=([^;]+)/)?.[1]||""}/><button className="top-icon" title="Keluar">⇥</button></form></div>
       <div className="topbar-resizer" role="separator" tabIndex={0} aria-orientation="horizontal" aria-label="Tarik batas bawah untuk mengubah tinggi header" aria-valuemin={28} aria-valuemax={240} aria-valuenow={headerHeight} title="Tarik area bawah header ke atas atau ke bawah" onPointerDown={startHeaderResize} onPointerMove={moveHeaderResize} onPointerUp={finishHeaderResize} onPointerCancel={cancelHeaderResize} onLostPointerCapture={cancelHeaderResize} onKeyDown={resizeHeaderKeyboard}><span className="resize-grip"/></div>
     </header>
     <div className={"body-grid "+(!sidebar?"sidebar-collapsed":"")}>
