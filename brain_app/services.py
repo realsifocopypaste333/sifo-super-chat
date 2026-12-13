@@ -1926,10 +1926,28 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
             )
             return {**source, "full_text": "", "fetch_error": exc.__class__.__name__}
         if isinstance(page, dict) and str(page.get("text") or "").strip():
+            fetched_title = page.get("title") or source["title"]
+            fetched_url = page.get("url") or source["url"]
+            # Recheck the final page after redirects. For numbered GTA editions,
+            # a valid search result must not redirect to a different game page.
+            if re.search(
+                r"\b(?:gta\s+(?:5|v|6|vi)|grand\s+theft\s+auto\s+(?:5|v|6|vi))\b",
+                subject,
+                re.I,
+            ) and _direct_web_lookup_relevance(subject, {
+                "title": fetched_title,
+                "url": fetched_url,
+                "snippet": source.get("snippet") or "",
+            }) <= 0:
+                logger.info(
+                    "Discarding mismatched GTA edition page after fetch: %s",
+                    fetched_url,
+                )
+                return None
             return {
                 **source,
-                "title": page.get("title") or source["title"],
-                "url": page.get("url") or source["url"],
+                "title": fetched_title,
+                "url": fetched_url,
                 "full_text": str(page.get("formatted_text") or page["text"]).strip(),
                 "page_description": str(page.get("description") or "").strip(),
                 "downloaded": True,
@@ -1945,7 +1963,7 @@ def _run_direct_web_lookup(query, response_language, progress_callback=None):
 
     if sources:
         with ThreadPoolExecutor(max_workers=min(8, len(sources))) as executor:
-            sources = list(executor.map(read_source, sources))
+            sources = [source for source in executor.map(read_source, sources) if source is not None]
 
     full_pages = sum(1 for source in sources if source.get("downloaded"))
     lines = [
