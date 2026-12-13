@@ -464,6 +464,44 @@ class ChatHistoryDeletionTests(SimpleTestCase):
             conversations = __import__("json").loads(response.content)["conversations"]
             self.assertEqual([item["id"] for item in conversations], ["owned-chat"])
 
+    def test_authenticated_loopback_user_recovers_legacy_owner_zero_history(self):
+        with self.connect() as db:
+            db.execute("UPDATE chat_sessions SET owner_id=0 WHERE id='owned-chat'")
+
+        request = RequestFactory().get("/api/chat/history/", HTTP_HOST="localhost")
+        request.user = SimpleNamespace(pk=7, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            response = views.api_chat_history(request)
+
+        self.assertEqual(response.status_code, 200)
+        conversations = __import__("json").loads(response.content)["conversations"]
+        self.assertEqual([item["id"] for item in conversations], ["owned-chat"])
+        with self.connect() as db:
+            self.assertEqual(
+                db.execute("SELECT owner_id FROM chat_sessions WHERE id='owned-chat'").fetchone()[0],
+                7,
+            )
+
+    def test_authenticated_loopback_user_does_not_claim_owner_zero_when_other_accounts_exist(self):
+        with self.connect() as db:
+            db.execute("UPDATE chat_sessions SET owner_id=0 WHERE id='owned-chat'")
+            db.execute(
+                "INSERT INTO chat_sessions(id,owner_id,title) VALUES('other-account-chat',8,'Private')"
+            )
+
+        request = RequestFactory().get("/api/chat/history/", HTTP_HOST="localhost")
+        request.user = SimpleNamespace(pk=7, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            response = views.api_chat_history(request)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(__import__("json").loads(response.content)["conversations"], [])
+        with self.connect() as db:
+            self.assertEqual(
+                db.execute("SELECT owner_id FROM chat_sessions WHERE id='owned-chat'").fetchone()[0],
+                0,
+            )
+
     def test_shared_knowledge_endpoint_exposes_only_answer_records_to_any_user(self):
         with self.connect() as db:
             db.executescript("""
