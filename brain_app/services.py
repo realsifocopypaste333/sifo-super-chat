@@ -1177,34 +1177,45 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
         # of the underlying upload.wikimedia.org asset. Resolve that page through
         # MediaWiki's Special:FilePath endpoint so the browser receives image bytes.
         if not raw_src:
+            # A few source templates put the File: page in img.src itself and
+            # omit the surrounding <a>. Check both the image and its ancestors.
+            linked_pages = [
+                str(image.get("src") or "").strip(),
+                str(image.get("resource") or "").strip(),
+            ]
             ancestor = image.parent
             while ancestor is not None:
                 if getattr(ancestor, "name", None) == "a":
-                    href = str(ancestor.get("href") or "").strip()
-                    linked_page = urljoin(page_url, href) if href else ""
-                    parsed_link = urlsplit(linked_page)
-                    file_match = re.search(
-                        r"/wiki/(?:File|Image):([^?#]+)$",
-                        unquote(parsed_link.path),
-                        re.I,
-                    )
-                    if file_match and parsed_link.scheme in {"http", "https"}:
-                        filename = file_match.group(1).strip("/")
-                        wiki_prefix = parsed_link.path.split("/wiki/", 1)[0]
-                        file_path = (
-                            wiki_prefix
-                            + "/wiki/Special:FilePath/"
-                            + quote(filename, safe="()_-.,'")
-                        )
-                        raw_src = urlunsplit((
-                            parsed_link.scheme,
-                            parsed_link.netloc,
-                            file_path,
-                            "",
-                            "",
-                        ))
-                        break
+                    linked_pages.append(str(ancestor.get("href") or "").strip())
                 ancestor = getattr(ancestor, "parent", None)
+
+            for linked_page_value in linked_pages:
+                if not linked_page_value:
+                    continue
+                linked_page = urljoin(page_url, linked_page_value)
+                parsed_link = urlsplit(linked_page)
+                file_match = re.search(
+                    r"/wiki/(?:File|Image):([^?#]+)$",
+                    unquote(parsed_link.path),
+                    re.I,
+                )
+                if not file_match or parsed_link.scheme not in {"http", "https"}:
+                    continue
+                filename = file_match.group(1).strip("/")
+                wiki_prefix = parsed_link.path.split("/wiki/", 1)[0]
+                file_path = (
+                    wiki_prefix
+                    + "/wiki/Special:FilePath/"
+                    + quote(filename, safe="()_-.,'")
+                )
+                raw_src = urlunsplit((
+                    parsed_link.scheme,
+                    parsed_link.netloc,
+                    file_path,
+                    "",
+                    "",
+                ))
+                break
 
         if not raw_src:
             return ""
