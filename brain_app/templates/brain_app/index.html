@@ -2385,6 +2385,14 @@ function renderAiProgress(root,payload={}){
  }
  root.dataset.stage=stage;
 }
+function isDirectMediaSearchInput(value){
+ const text=String(value||'').toLowerCase();
+ const media=/\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?)\b/.test(text);
+ const action=/\b(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|find|search|show|display|look\s+for|get|collect|fetch)\b/.test(text);
+ const startsWithMedia=/^\s*(?:photos?|photographs?|pictures?|pics?|images?|foto|gambar|potret|videos?|clips?)\b/.test(text);
+ const endsWithMedia=/\b(?:photos?|photographs?|pictures?|pics?|images?|foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?)\s*[?.!,]*$/.test(text);
+ return media&&(action||startsWithMedia||endsWithMedia);
+}
 async function send(options={}){
  const message=(options.message??$('msg-input').value).trim();
  if((!message&&!selectedFile)||activeChatRequestId)return;

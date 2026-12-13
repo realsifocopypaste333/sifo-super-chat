@@ -1606,6 +1606,69 @@ def tool_baca_url(url: str, include_raw: bool = False):
 
 
 
+def detect_direct_media_search_request(message):
+    """Deterministically route explicit photo/video lookup requests without an LLM call."""
+    text = re.sub(r"\s+", " ", str(message or "")).strip()
+    if not text or len(text) > 20_000:
+        return None
+
+    video_pattern = re.compile(r"\b(?:videos?|clips?|klip(?:-klip)?|rekaman video)\b", re.I)
+    image_pattern = re.compile(
+        r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
+        r"foto(?:-foto|nya)?|gambar(?:nya)?|potret)\b",
+        re.I,
+    )
+    action_pattern = re.compile(
+        r"\b(?:cari(?:kan)?|temukan|tampilkan|perlihatkan|lihat|"
+        r"find|search|show|display|look\s+for|get|collect|fetch)\b",
+        re.I,
+    )
+    video_match = video_pattern.search(text)
+    image_match = image_pattern.search(text)
+    selected = "video" if video_match and (not image_match or video_match.start() <= image_match.start()) else "image"
+    media_match = video_match if selected == "video" else image_match
+    if not media_match:
+        return None
+
+    starts_with_media = media_match.start() <= 8
+    ends_with_media = bool(re.search(
+        r"\b(?:photos?|photographs?|pictures?|pics?|images?|wallpapers?|foto(?:-foto|nya)?|"
+        r"gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?)\s*[?.!,]*$",
+        text,
+        re.I,
+    ))
+    if not action_pattern.search(text) and not starts_with_media and not ends_with_media:
+        return None
+
+    query = text
+    query = re.sub(
+        r"\b(?:from\s+all\s+(?:sources|sites)|dari\s+semua\s+sumber|"
+        r"from\s+the\s+web|from\s+web|di\s+web|di\s+internet|"
+        r"tampilkan\s+(?:hanya\s+)?(?:semua\s+)?(?:foto|gambar|video)(?:nya)?\s*(?:saja|only)?|"
+        r"show\s+(?:me\s+)?(?:only\s+)?(?:the\s+)?(?:photos?|pictures?|images?|videos?)\s*(?:only)?)\b",
+        " ",
+        query,
+        flags=re.I,
+    )
+    query = re.sub(
+        r"\b(?:please|tolong|carikan|cari|temukan|tampilkan|perlihatkan|lihat|"
+        r"find|search|show|display|look\s+for|get|collect|fetch|"
+        r"photos?|photographs?|pictures?|pics?|images?|wallpapers?|"
+        r"foto(?:-foto|nya)?|gambar(?:nya)?|potret|videos?|clips?|klip(?:-klip)?|"
+        r"of|for|me|the|some|all|from|dari|semua|sumber|on|in|web|internet|"
+        r"only|just|saja)\b",
+        " ",
+        query,
+        flags=re.I,
+    )
+    query = re.sub(r"[\[\]{}<>\"']", " ", query)
+    query = re.sub(r"^[\s,.:;!?-]+|[\s,.:;!?-]+$", "", query)
+    query = re.sub(r"\s+", " ", query).strip()
+    if not query:
+        return None
+    return {"kind": selected, "query": query[:400]}
+
+
 def _media_query(value):
     query = str(value or "").strip()
     if not query or len(query) > 400 or any(ord(ch) < 32 for ch in query):

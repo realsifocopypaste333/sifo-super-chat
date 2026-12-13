@@ -33,7 +33,8 @@ from .services import (
     get_db, proses_chat_ai, sinkronkan_semua_repo_git,
     simpan_markdown_ke_repo, safe_repo_name, CORE_BRAIN_REPO,
     get_cached_web_research_source, resolve_media_search_archive,
-    resolve_media_search_image,
+    resolve_media_search_image, detect_direct_media_search_request,
+    tool_image_search, tool_video_search,
 )
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
@@ -1936,6 +1937,7 @@ def api_chat_upload(request):
                 original_message,
                 flags=re.IGNORECASE,
             ) if not berkas and not is_retry else None
+            media_request = detect_direct_media_search_request(original_message) if not berkas else None
             if direct_page:
                 page_url = direct_page.group(1).rstrip(".,;)")
                 hasil = {
@@ -1944,6 +1946,34 @@ def api_chat_upload(request):
                     "gpu": None,
                     "compression": {},
                     "web_viewer": True,
+                }
+            elif media_request:
+                kind = media_request["kind"]
+                query = media_request["query"]
+                report_progress(
+                    "media_search",
+                    ("Searching and downloading photos directly from the web (no AI inference)."
+                     if language.startswith("en")
+                     else "Mencari dan mengunduh foto langsung dari web tanpa pemanggilan AI.")
+                )
+                media_answer = (
+                    tool_video_search(query, max_results=12)
+                    if kind == "video"
+                    else tool_image_search(query, max_results=12)
+                )
+                if not media_answer:
+                    media_answer = (
+                        "No matching media could be downloaded from the web."
+                        if language.startswith("en")
+                        else "Tidak ada foto/video yang berhasil ditemukan dan diunduh dari web."
+                    )
+                hasil = {
+                    "jawaban": media_answer,
+                    "otak": "SIFO Direct Web Media · tanpa AI",
+                    "gpu": None,
+                    "compression": {},
+                    "media_only": True,
+                    "media_kind": kind,
                 }
             else:
                 with ollama_request_scope(owner_id, request_id):
@@ -1978,7 +2008,7 @@ def api_chat_upload(request):
                 "retryable": True,
             }, status=502)
 
-        gpu_error = None if hasil.get("web_viewer") else _require_full_vulkan_gpu(hasil)
+        gpu_error = None if hasil.get("web_viewer") or hasil.get("media_only") else _require_full_vulkan_gpu(hasil)
         if gpu_error is not None:
             try:
                 _persist_chat_assistant_status(conversation_id, assistant_message_id, retry_text, request_id, "retryable")
@@ -2044,15 +2074,16 @@ def api_chat_upload(request):
             # original chat answer remains safely saved and usable by its owner.
             db.commit()
             shared_knowledge_indexed = False
-            try:
-                from . import chat_memory
-                shared_knowledge_indexed = chat_memory.sync_shared_answer_for_assistant(
-                    db, assistant_message_id
-                )
-                db.commit()
-            except Exception:
-                db.rollback()
-                logger.exception("Could not update the shared chat-knowledge index")
+            if not hasil.get("media_only"):
+                try:
+                    from . import chat_memory
+                    shared_knowledge_indexed = chat_memory.sync_shared_answer_for_assistant(
+                        db, assistant_message_id
+                    )
+                    db.commit()
+                except Exception:
+                    db.rollback()
+                    logger.exception("Could not update the shared chat-knowledge index")
         finally:
             db.close()
 

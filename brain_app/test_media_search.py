@@ -232,3 +232,34 @@ class MediaSearchArchiveTests(SimpleTestCase):
                 self.assertIsNone(services.resolve_media_search_image(asset_id, "../secrets.txt"))
                 self.assertIsNotNone(services.resolve_media_search_archive(asset_id))
                 self.assertIsNone(services.resolve_media_search_archive("../../etc"))
+
+
+
+class DirectMediaIntentTests(SimpleTestCase):
+    def test_photo_queries_are_routed_to_direct_search_with_clean_subject(self):
+        request = services.detect_direct_media_search_request(
+            "Cari foto Ayumi Hamasaki dari semua sumber, tampilkan fotonya saja"
+        )
+        self.assertEqual(request, {"kind": "image", "query": "Ayumi Hamasaki"})
+
+    def test_video_queries_are_routed_to_direct_search(self):
+        request = services.detect_direct_media_search_request(
+            "Find videos of Ayumi Hamasaki live on YouTube and Bilibili"
+        )
+        self.assertEqual(request, {"kind": "video", "query": "Ayumi Hamasaki live YouTube Bilibili"})
+
+    def test_media_subject_queries_without_action_are_still_direct(self):
+        self.assertEqual(
+            services.detect_direct_media_search_request("Ayumi Hamasaki photos"),
+            {"kind": "image", "query": "Ayumi Hamasaki"},
+        )
+        self.assertEqual(
+            services.detect_direct_media_search_request("foto kucing lucu"),
+            {"kind": "image", "query": "kucing lucu"},
+        )
+
+    def test_normal_chat_and_image_generation_are_not_misrouted(self):
+        self.assertIsNone(services.detect_direct_media_search_request("Who is Ayumi Hamasaki?"))
+        self.assertIsNone(services.detect_direct_media_search_request("Please create an image of a cat"))
+        self.assertIsNone(services.detect_direct_media_search_request("Explain how image search works"))
+        self.assertIsNone(services.detect_direct_media_search_request("cari foto"))
