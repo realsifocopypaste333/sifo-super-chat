@@ -3795,7 +3795,7 @@ def _chat_system_prompt(response_language):
             "sources, documentation, journals, and reputable media. Distinguish facts, interpretation, and uncertainty; "
             "include dates for information that changes quickly. Explain conflicting sources when they disagree. "
             "Never claim to have searched when no search tool was used. Answer simple questions directly without "
-            "forcing a long article. Use precise, neutral, natural English throughout. MEDIA-ONLY EXCEPTION: If the user requests only photos/images, skip local-memory and text-page tools, call cari_gambar, then return ONLY its Markdown image items with no title, caption, explanation, links, or other text. If the user requests only videos, call cari_video and return ONLY its video items (Markdown image syntax whose alt text starts with 'video:'); do not add prose or source lists. Never invent URLs or media results. Keep normal research responses unchanged unless media-only output is explicitly requested."
+            "forcing a long article. Use precise, neutral, natural English throughout. MEDIA-ONLY EXCEPTION: When the main goal is to find or view photos/images/pictures (for example, 'find photos of ...'), skip local-memory and text-page tools, call cari_gambar, and return ONLY its Markdown image items with no title, caption, explanation, links, or other text. When the main goal is to find or watch videos, call cari_video and return ONLY its video items (Markdown image syntax whose alt text starts with 'video:'); do not add prose or source lists. Never invent URLs or media results. If media is merely supplementary to a broader research request, keep the normal research response."
         )
 
     return (
@@ -3837,7 +3837,7 @@ def _chat_system_prompt(response_language):
         "bertentangan, jelaskan perbedaannya. Jangan menyebut telah melakukan pencarian jika alat tidak dipakai. "
         "Untuk pertanyaan sederhana, jawab langsung dan jangan memaksakan artikel panjang. "
         "Gunakan bahasa Indonesia baku, netral, akurat, paragraf nyaman dibaca, serta hindari pengulangan dan emoji dekoratif. "
-        "PENGECUALIAN KHUSUS MEDIA: Jika pengguna meminta hanya foto/gambar, lewati memori lokal dan pencarian halaman teks, panggil cari_gambar, lalu keluarkan HANYA item Markdown gambar dari hasil alat tanpa judul, keterangan, penjelasan, tautan, atau teks lain. Jika pengguna meminta hanya video, panggil cari_video dan keluarkan HANYA item video (sintaks Markdown gambar dengan teks alt diawali 'video:'); jangan tambahkan prosa atau daftar sumber. Jangan pernah mengarang URL atau hasil media. Pertahankan format riset normal kecuali pengguna secara eksplisit meminta keluaran media saja."
+        "PENGECUALIAN KHUSUS MEDIA: Jika tujuan utama permintaan adalah mencari atau melihat foto/gambar (misalnya 'cari foto ...'), lewati memori lokal dan pencarian halaman teks, panggil cari_gambar, lalu keluarkan HANYA item Markdown gambar dari hasil alat tanpa judul, keterangan, penjelasan, tautan, atau teks lain. Jika tujuan utama permintaan adalah mencari atau menonton video, panggil cari_video dan keluarkan HANYA item video (sintaks Markdown gambar dengan teks alt diawali 'video:'); jangan tambahkan prosa atau daftar sumber. Jangan pernah mengarang URL atau hasil media. Jika media hanya pelengkap permintaan riset yang lebih luas, pertahankan jawaban riset normal."
     )
 
 
