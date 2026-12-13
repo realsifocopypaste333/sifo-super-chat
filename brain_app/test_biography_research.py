@@ -205,8 +205,9 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertIn("# hyde larc en ciel", result["jawaban"].lower())
         self.assertNotIn("research brief", result["jawaban"].lower())
         self.assertIn("HYDE Official Biography", result["jawaban"])
-        self.assertIn("HYDE is the lead vocalist for L'Arc-en-Ciel.", result["jawaban"])
-        self.assertIn("Hideto Takarai is a Japanese musician.", result["jawaban"])
+        self.assertIn("Only extracted text/API data was received", result["jawaban"])
+        self.assertNotIn("HYDE is the lead vocalist for L'Arc-en-Ciel.", result["jawaban"])
+        self.assertNotIn("Hideto Takarai is a Japanese musician.", result["jawaban"])
         self.assertIn("https://en.wikipedia.org/wiki/Hyde_%28musician%29", result["jawaban"])
         self.assertNotIn("EmptyAssistantResponseError", result["jawaban"])
         self.assertNotIn("ollama:lfm3-nothink", result["jawaban"])
@@ -256,20 +257,38 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "description": "Page description retained.",
                 "text": f"FULL-PAGE-BODY-BEGIN {url}\nComplete extracted article text.\nFULL-PAGE-BODY-END {url}",
                 "formatted_text": f"![Source image](https://images.example.org/{title}.jpg)\n\nFULL-PAGE-BODY-BEGIN {url}\nComplete extracted article text.\nFULL-PAGE-BODY-END {url}",
+                "html_bytes": (
+                    f"<!doctype html><html><head><title>{title}</title></head>"
+                    f"<body><main>ORIGINAL-HTML-BEGIN {url}</main></body></html>"
+                ).encode("utf-8"),
+                "content_type": "text/html; charset=utf-8",
+                "encoding": "utf-8",
                 "downloaded": True,
             }
 
         progress = Mock()
+
+        def register_archive(archive_bytes, sources, owner_id):
+            self.assertEqual(archive_bytes, b"temporary-verified-7z")
+            self.assertEqual(owner_id, 7)
+            for index, source in enumerate(sources):
+                if source.get("html_bytes"):
+                    source["source_token"] = f"source_{index:02d}_" + ("A" * 24)
+            return sum(1 for source in sources if source.get("source_token"))
+
         with patch.object(services, "tool_web_search", side_effect=search) as web_search:
             with patch.object(services, "tool_baca_url", side_effect=read_page) as read:
-                with patch.object(services, "chat_llm") as chat:
-                    with patch.object(services, "konfig_aktif") as provider_config:
-                        with patch.object(services, "_retrieve_saved_chat_history") as memory:
-                            result = services.proses_chat_ai(
-                                query,
-                                response_language="id",
-                                progress_callback=progress,
-                            )
+                with patch.object(services, "_create_biography_7z_archive", return_value=b"temporary-verified-7z") as archive:
+                    with patch.object(services, "_register_web_research_sources", side_effect=register_archive) as register:
+                        with patch.object(services, "chat_llm") as chat:
+                            with patch.object(services, "konfig_aktif") as provider_config:
+                                with patch.object(services, "_retrieve_saved_chat_history") as memory:
+                                    result = services.proses_chat_ai(
+                                        query,
+                                        response_language="id",
+                                        progress_callback=progress,
+                                        chat_owner_id=7,
+                                    )
 
         self.assertEqual(web_search.call_count, 5)
         # The Grokipedia query returns a duplicate fixture result in this test.
@@ -281,22 +300,25 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertTrue(result["source_display_only"])
         self.assertEqual(result["research_sources"], 4)
         self.assertEqual(result["research_full_pages"], 3)
-        self.assertNotIn("[[SIFO_WEB_PAGE_URL:", result["jawaban"])
-        self.assertNotIn("[[SIFO_WEB_PAGE_FALLBACK]]", result["jawaban"])
-        self.assertIn("### 1.", result["jawaban"])
-        self.assertIn("#### Isi halaman sumber", result["jawaban"])
-        self.assertIn("![Source image](", result["jawaban"])
-        self.assertIn("FULL-PAGE-BODY-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb", result["jawaban"])
+        self.assertEqual(result["research_archive"]["archive_format"], "7z")
+        self.assertTrue(result["research_archive"]["temporary"])
+        self.assertEqual(result["research_archive"]["preview_count"], 3)
+        self.assertEqual(register.call_count, 1)
+        archive_sources = archive.call_args.args[0]
+        self.assertEqual(sum(1 for source in archive_sources if source.get("html_bytes")), 3)
+        self.assertIn("ORIGINAL-HTML-BEGIN https://en.wikipedia.org/wiki/Ultraman_Orb", archive_sources[0]["html_bytes"].decode("utf-8"))
+        self.assertEqual(result["jawaban"].count("[[SIFO_WEB_SOURCE_PAGE:"), 3)
+        self.assertIn("Halaman sumber asli", result["jawaban"])
+        self.assertNotIn("FULL-PAGE-BODY-BEGIN", result["jawaban"])
+        self.assertNotIn("Complete extracted article text.", result["jawaban"])
+        self.assertNotIn("![Source image](", result["jawaban"])
         self.assertNotIn("Page description retained.", result["jawaban"])
-        self.assertIn("hanya cuplikan pencarian", result["jawaban"])
+        self.assertIn("Halaman penuh tidak berhasil diambil", result["jawaban"])
         self.assertIn("General search excerpt", result["jawaban"])
         answer = result["jawaban"]
-        self.assertEqual(answer.count("## Sumber"), 1)
-        self.assertGreater(answer.rfind("## Sumber"), answer.rfind("FULL-PAGE-BODY-END"))
+        self.assertGreaterEqual(answer.count("---"), 4)
         self.assertNotIn("**Sumber:**", answer)
         self.assertNotIn("**Status:**", answer)
-        reference_section = answer.split("## Sumber", 1)[1]
-        self.assertIn("https://en.wikipedia.org/wiki/Ultraman_Orb", reference_section)
         self.assertNotIn("Hasil dari seluruh pencarian sumber ditampilkan sekaligus di bawah.", answer)
         self.assertEqual(progress.call_args_list[-2].args[0], "web_page_fetch")
         self.assertEqual(progress.call_args_list[-1].args[0], "finalizing")
@@ -1455,7 +1477,8 @@ class PublicBiographyResearchTests(SimpleTestCase):
         chat.assert_not_called()
         self.assertTrue(result.get("source_display_only"))
         self.assertIn("https://naruto.fandom.com/wiki/Naruto_Uzumaki", result["jawaban"])
-        self.assertIn("Naruto is a shinobi from Konohagakure.", result["jawaban"])
+        self.assertIn("Only extracted text/API data was received", result["jawaban"])
+        self.assertNotIn("Naruto is a shinobi from Konohagakure.", result["jawaban"])
         self.assertIn("Naruto Uzumaki", result["jawaban"])
         self.assertFalse(result.get("source_fallback", False))
         offline.assert_not_called()
@@ -1691,16 +1714,21 @@ class PublicBiographyResearchTests(SimpleTestCase):
         chat.assert_not_called()
         self.assertTrue(result.get("source_display_only"))
         self.assertIn("# Listyo Sigit Prabowo", answer)
-        self.assertIn("FULL-WIKIPEDIA-CONTENT", answer)
-        self.assertIn("WIKIPEDIA-END-MARKER", answer)
-        self.assertIn("FULL-INDONESIAN-CONTENT", answer)
-        self.assertIn("INDONESIAN-END-MARKER", answer)
+        self.assertIn("Only extracted text/API data was received", answer)
+        self.assertNotIn("FULL-WIKIPEDIA-CONTENT", answer)
+        self.assertNotIn("WIKIPEDIA-END-MARKER", answer)
+        self.assertNotIn("FULL-INDONESIAN-CONTENT", answer)
+        self.assertNotIn("INDONESIAN-END-MARKER", answer)
+        self.assertIn("https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo", answer)
+        self.assertIn("https://id.wikipedia.org/wiki/Listyo_Sigit_Prabowo", answer)
         self.assertNotIn("Research brief", answer)
         self.assertNotIn("EmptyAssistantResponseError", answer)
         self.assertNotIn("model unavailable", answer)
         self.assertNotIn("selected chat model", answer.lower())
 
     def test_full_source_fallback_is_saved_without_permanent_7z_archive(self):
+        import json
+
         evidence_text = (
             "SOURCE: English Wikipedia — Listyo Sigit Prabowo\n"
             "URL: https://en.wikipedia.org/wiki/Listyo_Sigit_Prabowo\n"
@@ -1733,10 +1761,12 @@ class PublicBiographyResearchTests(SimpleTestCase):
                 "lfm3-nothink:latest",
                 "en",
             )
-        self.assertIn("Complete source text retained", result["jawaban"])
+        self.assertIn("Only extracted text/API data was received", result["jawaban"])
+        self.assertNotIn("Complete source text retained", result["jawaban"])
         self.assertTrue(result["belajar"]["ok"])
         self.assertEqual(persist.call_count, 1)
-        self.assertIn("Complete source text retained", persist.call_args.kwargs["body"])
+        self.assertNotIn("Complete source text retained", persist.call_args.kwargs["body"])
+        self.assertNotIn("source_token", json.dumps(persist.call_args.kwargs["sources"]))
         self.assertIsNone(persist.call_args.kwargs["archive_bytes"])
 
     def test_biography_prompt_rejects_identity_mixups_and_unsupported_claims(self):
