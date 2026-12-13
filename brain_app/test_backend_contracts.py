@@ -822,9 +822,9 @@ class VoiceSynthesisTests(SimpleTestCase):
             media.KARAOKE_PARAGRAPH_PAUSE_SECONDS,
         )
 
-    def test_karaoke_has_no_silence_at_the_twelve_word_internal_chunk_boundary(self):
+    def test_karaoke_has_no_silence_at_internal_phrase_boundaries(self):
         voice = self.FakeVoice()
-        text = " ".join(f"kata{index}" for index in range(25))
+        text = " ".join(f"kata{index}" for index in range(65))
         with patch.object(media, "_muat_voice", return_value=voice):
             audio, timeline = media.karaoke_wav(text, "id", "custom-id")
 
@@ -835,7 +835,7 @@ class VoiceSynthesisTests(SimpleTestCase):
 
     def test_karaoke_keeps_a_short_natural_pause_after_a_sentence(self):
         voice = self.FakeVoice()
-        text = " ".join(f"kata{index}" for index in range(12)) + ". Lanjut sekarang."
+        text = " ".join(f"kata{index}" for index in range(32)) + ". Lanjut sekarang."
         with patch.object(media, "_muat_voice", return_value=voice):
             _audio, timeline = media.karaoke_wav(text, "id", "custom-id")
 
@@ -963,7 +963,7 @@ class VoiceSynthesisTests(SimpleTestCase):
         self.assertGreater(len(clean_text), 12000)
         self.assertEqual(sum(len(call.split()) for call in voice.calls), 3000)
         self.assertLess(len(voice.calls), 3000)
-        self.assertTrue(all(len(call.split()) <= 12 for call in voice.calls))
+        self.assertTrue(all(len(call.split()) <= 32 for call in voice.calls))
         self.assertTrue(all(
             clean_text[item["indeks_mulai"]:item["indeks_selesai"]] == item["teks"]
             for item in timeline
