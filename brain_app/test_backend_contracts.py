@@ -18,6 +18,34 @@ from brain_app import providers, debat, media, services, views
 
 
 
+class DirectMediaIntentRoutingTests(SimpleTestCase):
+    def test_indonesian_image_requests_bypass_the_ai_provider(self):
+        cases = (
+            ("arai gambara ayumi hamasaki", {"kind": "image", "query": "ayumi hamasaki"}),
+            ("cari gambar ayumi hamasaki", {"kind": "image", "query": "ayumi hamasaki"}),
+            ("gambar ayumi hamasaki", {"kind": "image", "query": "ayumi hamasaki"}),
+            ("tolong carikan foto Ayumi Hamasaki", {"kind": "image", "query": "Ayumi Hamasaki"}),
+            ("show me Ayumi Hamasaki images", {"kind": "image", "query": "Ayumi Hamasaki"}),
+        )
+        for message, expected in cases:
+            with self.subTest(message=message):
+                self.assertEqual(services.detect_direct_media_search_request(message), expected)
+
+    def test_explanatory_questions_are_not_misrouted_to_media_search(self):
+        self.assertIsNone(services.detect_direct_media_search_request("apa itu gambar digital?"))
+        self.assertIsNone(services.detect_direct_media_search_request("who is Ayumi Hamasaki?"))
+
+    def test_frontend_and_backend_share_typo_tolerant_media_aliases(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        start = source.index("function isDirectMediaSearchInput(")
+        end = source.index("\nasync function send(", start)
+        detector = source[start:end]
+        self.assertIn("gambar(?:a|nya)?", detector)
+        self.assertIn("|ari|arai|", detector)
+        self.assertIn("tunjuk(?:kan)?", detector)
+
+
 class DirectMediaStatusUiContractTests(SimpleTestCase):
     def test_direct_media_uses_ai_progress_and_never_overwrites_hermes_compressor(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
