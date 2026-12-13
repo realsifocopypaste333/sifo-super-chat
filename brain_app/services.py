@@ -1127,27 +1127,94 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
     output = []
 
     def image_markdown(image):
-        raw_src = (
-            image.get("data-src")
-            or image.get("data-original")
-            or image.get("data-lazy-src")
-            or image.get("src")
-            or ""
-        )
+        """Return a browser-loadable image URL, including MediaWiki file-page fallbacks."""
+        def usable_image_url(raw_value):
+            raw_value = str(raw_value or "").strip()
+            if not raw_value or raw_value.startswith(("data:", "blob:", "javascript:")):
+                return ""
+            absolute = urljoin(page_url, raw_value)
+            parsed_url = urlsplit(absolute)
+            if parsed_url.scheme.casefold() not in {"http", "https"}:
+                return ""
+            # A MediaWiki File: page is HTML, not an image. Never put it in <img src>.
+            if re.search(r"/wiki/(?:File|Image):", unquote(parsed_url.path), re.I):
+                return ""
+            return absolute.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
+
+        # Prefer explicit lazy-load sources, then the highest-resolution srcset item.
+        for attribute in ("data-src", "data-original", "data-lazy-src", "data-original-src"):
+            candidate = usable_image_url(image.get(attribute))
+            if candidate:
+                raw_src = candidate
+                break
+        else:
+            raw_src = ""
+
         if not raw_src:
-            srcset = str(image.get("data-srcset") or image.get("srcset") or "")
-            first = srcset.split(",", 1)[0].strip()
-            raw_src = first.split(" ", 1)[0] if first else ""
-        raw_src = str(raw_src).strip()
-        if not raw_src or raw_src.startswith("data:"):
+            srcset = str(image.get("data-srcset") or image.get("srcset") or "").strip()
+            choices = []
+            for item in srcset.split(","):
+                pieces = item.strip().split()
+                if not pieces:
+                    continue
+                candidate = usable_image_url(pieces[0])
+                if not candidate:
+                    continue
+                descriptor = pieces[1] if len(pieces) > 1 else ""
+                match = re.fullmatch(r"(\d+(?:\.\d+)?)(w|x)", descriptor)
+                score = float(match.group(1)) if match else 0.0
+                unit = match.group(2) if match else ""
+                choices.append((unit, score, candidate))
+            if choices:
+                preferred_unit = "w" if any(item[0] == "w" for item in choices) else "x"
+                matching = [item for item in choices if item[0] == preferred_unit]
+                raw_src = max(matching or choices, key=lambda item: item[1])[2]
+
+        if not raw_src:
+            raw_src = usable_image_url(image.get("src") or image.get("resource") or "")
+
+        # Some MediaWiki skins expose the File: page URL on the image instead
+        # of the underlying upload.wikimedia.org asset. Resolve that page through
+        # MediaWiki's Special:FilePath endpoint so the browser receives image bytes.
+        if not raw_src:
+            ancestor = image.parent
+            while ancestor is not None:
+                if getattr(ancestor, "name", None) == "a":
+                    href = str(ancestor.get("href") or "").strip()
+                    linked_page = urljoin(page_url, href) if href else ""
+                    parsed_link = urlsplit(linked_page)
+                    file_match = re.search(
+                        r"/wiki/(?:File|Image):([^?#]+)$",
+                        unquote(parsed_link.path),
+                        re.I,
+                    )
+                    if file_match and parsed_link.scheme in {"http", "https"}:
+                        filename = file_match.group(1).strip("/")
+                        wiki_prefix = parsed_link.path.split("/wiki/", 1)[0]
+                        file_path = (
+                            wiki_prefix
+                            + "/wiki/Special:FilePath/"
+                            + quote(filename, safe="()_-.,'")
+                        )
+                        raw_src = urlunsplit((
+                            parsed_link.scheme,
+                            parsed_link.netloc,
+                            file_path,
+                            "",
+                            "",
+                        ))
+                        break
+                ancestor = getattr(ancestor, "parent", None)
+
+        if not raw_src:
             return ""
-        absolute = urljoin(page_url, raw_src)
-        if urlparse(absolute).scheme.casefold() not in {"http", "https"}:
-            return ""
-        absolute = absolute.replace(" ", "%20").replace("(", "%28").replace(")", "%29")
-        alt = re.sub(r"\s+", " ", str(image.get("alt") or image.get("title") or "")).strip()
+        alt = re.sub(
+            r"\s+",
+            " ",
+            str(image.get("alt") or image.get("title") or "").strip(),
+        ).strip()
         alt = alt.replace("[", "(").replace("]", ")")
-        return f"![{alt}]({absolute})"
+        return f"![{alt}]({raw_src})"
 
     def inline_content(node):
         parts = []
@@ -1178,7 +1245,7 @@ def _format_extracted_article_content(article_root, page_url: str) -> str:
                 value = f"*{value}*"
             elif tag_name == "code":
                 value = "'" + value.replace(chr(96), "") + "'"
-            elif tag_name == "a":
+            elif tag_name == "a" and child.find("img") is None:
                 href = str(child.get("href") or "").strip()
                 absolute = urljoin(page_url, href) if href else ""
                 if absolute and urlparse(absolute).scheme.casefold() in {"http", "https"}:
