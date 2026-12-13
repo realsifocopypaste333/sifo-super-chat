@@ -1961,6 +1961,20 @@ def _resolve_chat_response_language(preference, latest_request):
     return max(matches)[1] if matches else language
 
 
+def _is_standalone_language_directive(message):
+    """Recognize a language-only command so it never enters the model workflow."""
+    text = re.sub(r"\\s+", " ", str(message or "")).strip().lower()
+    patterns = (
+        r"(?:please\\s+)?(?:pakai|gunakan|ubah|ganti)(?:\\s+yang|\\s+yg)?\\s+(?:bahasa\\s+)?indonesia",
+        r"(?:tolong\\s+)?(?:jawab|balas|gunakan|pakai)(?:\\s+dalam)?\\s+bahasa\\s+indonesia",
+        r"(?:please\\s+)?(?:use|switch to|respond in|reply in|answer in)\\s+(?:the\\s+)?indonesian",
+        r"(?:please\\s+)?(?:pakai|gunakan|ubah|ganti)(?:\\s+yang|\\s+yg)?\\s+(?:bahasa\\s+)?inggris",
+        r"(?:tolong\\s+)?(?:jawab|balas|gunakan|pakai)(?:\\s+dalam)?\\s+bahasa\\s+inggris",
+        r"(?:please\\s+)?(?:use|switch to|respond in|reply in|answer in)\\s+(?:the\\s+)?english",
+    )
+    return any(re.fullmatch(pattern, text) for pattern in patterns)
+
+
 def _chat_system_prompt(response_language):
     response_language = _normalize_chat_response_language(response_language)
     if response_language == "en":
@@ -3202,6 +3216,25 @@ def _retry_empty_chat_completion(
 def proses_chat_ai(pertanyaan, riwayat=None, summary_context=None, summary_through_message_id=0, response_language="id", chat_owner_id=None, chat_conversation_id=None, progress_callback=None, progress_language=None):
     progress_language = "en" if str(progress_language or response_language).lower().startswith("en") else "id"
     response_language = _resolve_chat_response_language(response_language, pertanyaan)
+
+    # Language-only commands are deterministic UI/conversation controls. Do not
+    # spend time on memory retrieval, skill planning, provider selection or LLM calls.
+    if _is_standalone_language_directive(pertanyaan):
+        answer = (
+            "Baik, mulai sekarang saya akan menggunakan bahasa Indonesia."
+            if response_language == "id"
+            else "Understood. I will use English from now on."
+        )
+        return {
+            "jawaban": answer,
+            "otak": "SIFO Language Switch · tanpa AI",
+            "jejak": [],
+            "skills_used": [],
+            "belajar": {"ok": False, "alasan": "Perintah bahasa ditangani secara langsung tanpa pemanggilan model."},
+            "gpu": None,
+            "language_switch": True,
+            "response_language": response_language,
+        }
 
     def report(stage, detail=""):
         if progress_callback:
