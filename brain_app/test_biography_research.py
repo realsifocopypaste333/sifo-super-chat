@@ -333,6 +333,14 @@ class PublicBiographyResearchTests(SimpleTestCase):
             }),
             0,
         )
+        self.assertEqual(
+            services._direct_web_lookup_relevance("GTA V", {
+                "title": "Grand Theft Auto VI - Wikipedia",
+                "url": "https://en.wikipedia.org/wiki/Grand_Theft_Auto_VI",
+                "snippet": "Grand Theft Auto V was the previous game.",
+            }),
+            0,
+        )
 
 
     def test_wikipedia_extraction_ignores_comments_and_preserves_infobox_text_order(self):
@@ -401,6 +409,42 @@ class PublicBiographyResearchTests(SimpleTestCase):
         self.assertGreater(services._direct_web_lookup_relevance(subject, correct), 0)
         self.assertEqual(services._direct_web_lookup_relevance(subject, wrong_edition), 0)
         self.assertEqual(services._direct_web_lookup_relevance(subject, incidental_mention), 0)
+
+
+    def test_direct_web_lookup_does_not_display_gta_vi_as_a_gta_v_source(self):
+        query = "GTA V — riset web lengkap"
+
+        def search(_search_query, max_results=8):
+            return (
+                "Judul: Grand Theft Auto VI - Wikipedia\n"
+                "URL: https://en.wikipedia.org/wiki/Grand_Theft_Auto_VI\n"
+                "Ringkasan: Grand Theft Auto V was the previous game.\n\n"
+                "Judul: Grand Theft Auto V - Wikipedia\n"
+                "URL: https://en.wikipedia.org/wiki/Grand_Theft_Auto_V\n"
+                "Ringkasan: Information about the requested 2013 game."
+            )
+
+        def read_page(url, include_raw=False):
+            self.assertEqual(url, "https://en.wikipedia.org/wiki/Grand_Theft_Auto_V")
+            return {
+                "title": "Grand Theft Auto V - Wikipedia",
+                "url": url,
+                "text": "GTA V source body.",
+                "formatted_text": "## Gameplay\n\nOriginal GTA V source paragraph.",
+                "downloaded": True,
+            }
+
+        with patch.object(services, "tool_web_search", side_effect=search), patch.object(
+            services, "tool_baca_url", side_effect=read_page
+        ) as read:
+            result = services._run_direct_web_lookup(query, "id")
+
+        self.assertEqual(read.call_count, 1)
+        self.assertIn("Grand Theft Auto V - Wikipedia", result["jawaban"])
+        self.assertIn("Original GTA V source paragraph.", result["jawaban"])
+        self.assertNotIn("Grand Theft Auto VI - Wikipedia", result["jawaban"])
+        self.assertEqual(result["research_sources"], 1)
+        self.assertEqual(result["research_full_pages"], 1)
 
     def test_direct_web_lookup_does_not_capture_ordinary_code_review(self):
         self.assertFalse(
