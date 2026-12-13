@@ -186,7 +186,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertNotIn("'autofocus','class','bgcolor'", source)
         self.assertIn("color:var(--text)!important", source)
         self.assertIn("background-color:transparent!important", source)
-        self.assertIn("clone.setAttribute('loading','eager')", source)
+        self.assertIn("clone.setAttribute('loading','lazy')", source)
         self.assertNotIn(" 'class','bgcolor'", source)
         self.assertNotIn("attachShadow(", source)
         self.assertNotIn("sifo-source-inline-host", source)
@@ -197,6 +197,33 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertNotIn("frame.src='/api/web-reader/", source)
         self.assertNotIn("createElement('iframe')", source)
         self.assertNotIn("frame.contentDocument", source)
+
+
+    def test_source_images_keep_inline_flow_and_have_safe_lazy_fallbacks(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("[data-sifo-source-content] img{display:inline-block;", source)
+        self.assertIn("[data-sifo-source-content] figure>img", source)
+        self.assertIn("[data-sifo-source-content] figcaption{display:block;", source)
+        self.assertIn("clone.setAttribute('loading','lazy')", source)
+        self.assertIn("clone.setAttribute('fetchpriority','auto')", source)
+        self.assertIn("'data-hi-res-src','data-image-url','data-url'", source)
+        self.assertIn("'data-hi-res-srcset','data-image-srcset'", source)
+        self.assertIn("clone.addEventListener('error',()=>", source)
+        self.assertIn("clone.dataset.sifoFallbackTried='true'", source)
+        self.assertIn("['srcdoc','nonce','integrity','autofocus','crossorigin'", source)
+
+    def test_source_tables_keep_readable_cells_and_horizontal_overflow(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("className='sifo-source-table-wrap'", source)
+        self.assertIn("table.parentElement?.closest('table')", source)
+        self.assertIn("width:max-content;min-width:100%;max-width:none;table-layout:auto", source)
+        self.assertIn("white-space:normal;overflow-wrap:anywhere;word-break:normal", source)
+        self.assertIn("sifo-source-table-wrap>table caption", source)
+        self.assertIn(".infobox,.vertical-navbox,.navbox,.metadata,[role=\\\"presentation\\\"]", source)
+        self.assertIn(".thumb.tright", source)
+        self.assertIn(".portable-infobox", source)
 
 
     def test_long_flattened_ai_paragraphs_are_split_into_readable_blocks(self):
