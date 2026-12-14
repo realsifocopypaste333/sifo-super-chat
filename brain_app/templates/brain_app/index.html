@@ -2728,6 +2728,7 @@ async function send(options={}){
  },900);
  $('send-btn').disabled=true;$('stop-btn').hidden=directMediaSearch;$('stop-btn').disabled=directMediaSearch;
  if(directMediaSearch)showMediaSearchStatus('running',0,directMediaTarget,directMediaKind,false,pending.progress);
+ else setCompressionMonitorVisible(false,false);
  // Hermes diagnostics are rendered only after an actionable backend result arrives.
  status(directMediaSearch
   ?(isEnglishUi?'Searching web media…':'Mencari media di web…')
