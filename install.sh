@@ -721,6 +721,29 @@ echo ""
 step "02" "$M_DEPS" "$M_DEPS"
 $SUDO apt update && $SUDO apt install -y sudo iproute2 procps ca-certificates nodejs npm python3-venv python3-pip git curl wget espeak-ng mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd 7zip socat
 
+# yt-dlp's current YouTube extractor needs an external JavaScript runtime.
+# Deno is the recommended runtime and is installed system-wide so the
+# systemd SIFO service can find it (not only an interactive user's shell).
+if ! command -v deno >/dev/null 2>&1 || ! deno --version 2>/dev/null | grep -Eq '^deno 2\\.[3-9]|^deno ([3-9][0-9])\\.'; then
+  DENO_INSTALLER="$(mktemp)"
+  if ! curl -fsSL https://deno.land/install.sh -o "$DENO_INSTALLER"; then
+    rm -f "$DENO_INSTALLER"
+    error "Unduhan installer Deno gagal; runtime JavaScript yang diperlukan yt-dlp tidak tersedia." "Could not download the Deno installer; the JavaScript runtime required by yt-dlp is unavailable."
+    exit 1
+  fi
+  if ! $SUDO env DENO_INSTALL=/usr/local sh "$DENO_INSTALLER"; then
+    rm -f "$DENO_INSTALLER"
+    error "Pemasangan Deno gagal; yt-dlp tidak dapat memakai runtime JavaScript yang diperlukan YouTube." "Deno installation failed; yt-dlp cannot use the JavaScript runtime required by YouTube."
+    exit 1
+  fi
+  rm -f "$DENO_INSTALLER"
+fi
+if ! command -v deno >/dev/null 2>&1; then
+  error "Deno tidak ditemukan di PATH systemd setelah instalasi." "Deno was not found in systemd's PATH after installation."
+  exit 1
+fi
+info "Runtime Deno tersedia untuk yt-dlp dan dukungan tantangan JavaScript YouTube." "Deno runtime is available for yt-dlp and YouTube JavaScript challenge support."
+
 echo ""
 step "03" "Runtime Ollama" "Ollama runtime"
 case "$OLLAMA_ACTION" in
