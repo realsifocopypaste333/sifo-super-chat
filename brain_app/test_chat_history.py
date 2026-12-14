@@ -480,7 +480,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertEqual(payload["media_video_chat_count"], 50)
         self.assertEqual(payload["media_video_remaining"], 1950)
         video_search.assert_called_once_with(
-            "Ayumi Hamasaki", max_results=50, page=1
+            "more Ayumi Hamasaki", max_results=50, page=1
         )
         generate.assert_not_called()
         gpu_guard.assert_not_called()
