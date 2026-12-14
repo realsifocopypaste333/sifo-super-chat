@@ -3135,12 +3135,14 @@ $('custom-provider-model-activate')?.addEventListener('click',async()=>{
  const model=chosen==='__auto__'?select?.dataset.autoModel:chosen;
  if(!profileId||!model){$('custom-provider-model-status').textContent='Pilih profil dan model terlebih dahulu.';return}
  if(chosen==='__auto__'){
-  $('custom-provider-model-status').textContent='Auto sudah aktif menggunakan '+model+'. Pilih model tertentu untuk menguji akses satu per satu.';
+  $('custom-provider-model-status').textContent='Auto sudah aktif menggunakan '+providerModelDisplayName('cloudflare_workers_ai',model)+' ('+model+'). Pilih model tertentu untuk menguji akses satu per satu.';
   return;
  }
- if(!window.confirm('Uji akses nyata untuk '+model+'? SIFO mengirim permintaan chat dengan maksimal 1 output token. Provider masih dapat mengenakan biaya prompt/minimum.'))return;
+ const chosenItem=providerModelCatalogueEntry({model_catalog:(await (await api('/api/provider/profiles/')).json()).profiles?.find(item=>item.id===profileId)?.model_catalog||[]},model);
+ const modelName=providerModelDisplayName('cloudflare_workers_ai',model,chosenItem);
+ if(!window.confirm('Uji akses nyata untuk '+modelName+' ('+model+')? SIFO mengirim permintaan chat dengan maksimal 1 output token. Provider masih dapat mengenakan biaya prompt/minimum.'))return;
  button.disabled=true;
- $('custom-provider-model-status').textContent='Mengirim probe maksimal 1 token untuk menguji akses nyata ke '+model+'…';
+ $('custom-provider-model-status').textContent='Mengirim probe maksimal 1 token untuk '+modelName+' ('+model+')…';
  try{
   const probe=await json('/api/provider/profiles/',{action:'probe_model',profile_id:profileId,model});
   const result=await json('/api/provider/profiles/',{action:'activate',profile_id:profileId,model});
@@ -3149,7 +3151,7 @@ $('custom-provider-model-activate')?.addEventListener('click',async()=>{
   const toolbar=$('model-select');
   if(toolbar&&[...toolbar.options].some(option=>option.value===choice))toolbar.value=choice;
   const settings=$('custom-ai-model-select');if(settings)settings.value=choice;
-  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+model+' berhasil menjalankan probe (HTTP '+probe.http_status+', maks. 1 output token) dan sudah diaktifkan. Model tersedia di pemilih AI utama.';
+  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+modelName+' ('+model+') berhasil menjalankan probe (HTTP '+probe.http_status+', maks. 1 output token) dan sudah diaktifkan. Model tersedia di pemilih AI utama.';
   select.dataset.autoModel=model;
  }catch(error){$('custom-provider-model-status').textContent='Model belum lolos uji akses atau aktivasi: '+error.message}
  finally{button.disabled=false}
@@ -3200,7 +3202,9 @@ $('custom-provider-auto-connect').onclick=async()=>{
   const priceNote=d.model_pricing?.tier_class
    ?(english?' · selected model pricing: '+d.model_pricing.tier_class:' · kategori harga model: '+d.model_pricing.tier_class)
    :'';
-  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+d.model+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+geminiNote+groqNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
+  const selectedModelName=providerModelDisplayName(d.provider,d.model,d.model_pricing||{});
+  const selectedModelLabel=d.provider==='cloudflare_workers_ai'?selectedModelName+' · ID: '+d.model:selectedModelName;
+  $('custom-provider-status').textContent=(english?'Connected: ':'Berhasil terhubung: ')+d.label+' · '+selectedModelLabel+' · '+d.total+(english?' models discovered.':' model ditemukan.')+priceNote+tierNote+geminiNote+groqNote+requestyNote+(english?' Model activated.':' Model sudah diaktifkan.');
   await loadModels();await loadCustomProvider();await loadCustomProfiles();
   populateCustomAiDetectedModels(d.profile_id,d.model);
   const profileChoice='custom_profile_'+d.profile_id+'::'+d.model;
