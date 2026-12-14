@@ -2529,6 +2529,51 @@ def uji_akses_model_custom_profile(profile_id, model):
     if model not in (profile.get("models") or []):
         raise RuntimeError("Model tidak termasuk katalog yang diizinkan untuk API key dan tier ini.")
 
+    if provider_id == "cloudflare_workers_ai":
+        # A one-token text probe alone gave false confidence: normal SIFO turns
+        # include the full search/workspace/LSP/skills tool schemas. Exercise that
+        # exact request shape so "verified" means usable in the real chat pipeline.
+        try:
+            from .services import TOOLS as SIFO_CHAT_TOOLS
+        except Exception as exc:
+            raise RuntimeError(
+                "Tidak dapat memuat skema tools chat SIFO untuk pengujian Cloudflare ("
+                + exc.__class__.__name__ + ")."
+            ) from exc
+        chat_result = _chat_openai_endpoint(
+            base_url,
+            api_key,
+            model,
+            [{"role": "user", "content": "Reply with exactly OK. Do not call any tools."}],
+            SIFO_CHAT_TOOLS,
+            max_tokens=1,
+        )
+        tool_mode = chat_result.get("_cloudflare_tool_mode", "native")
+        tool_support = {
+            "native": "full_tools",
+            "sanitized_tools": "sanitized_tools",
+            "plain_chat_fallback": "plain_chat_fallback",
+        }.get(tool_mode, "unknown")
+        return {
+            "ok": True,
+            "profile_id": profile_id,
+            "provider_id": provider_id,
+            "provider_label": provider_label,
+            "model": model,
+            "http_status": 200,
+            "max_output_tokens": 1,
+            "may_be_billable": True,
+            "tool_support": tool_support,
+            "message": (
+                "Model berhasil membalas probe chat SIFO dengan skema tools lengkap."
+                if tool_support == "full_tools" else
+                "Model berhasil membalas setelah skema tools SIFO dirapikan."
+                if tool_support == "sanitized_tools" else
+                "Model dapat chat teks, tetapi menolak skema tools SIFO; percakapan akan memakai fallback teks tanpa tools."
+            ),
+            "verification": checked.get("verification_status", "valid"),
+        }
+
     if provider_id == "anthropic":
         url = base_url.rstrip("/") + "/messages"
         headers = {
@@ -3907,6 +3952,9 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
     res = _cloudflare_post_chat(url, headers, payload) if cloudflare else requests.post(
         url, json=payload, headers=headers, timeout=180,
     )
+    cloudflare_tool_mode = "none"
+    if cloudflare and tools:
+        cloudflare_tool_mode = "native"
     if cloudflare and getattr(res, "status_code", 0) >= 400 and tools:
         if _cloudflare_tool_schema_rejected(res, key):
             sanitized_tools = _cloudflare_tool_schemas_for_retry(tools)
@@ -3916,6 +3964,7 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
                 retry = _cloudflare_post_chat(url, headers, retry_payload)
                 if getattr(retry, "status_code", 0) < 400:
                     res, payload = retry, retry_payload
+                    cloudflare_tool_mode = "sanitized_tools"
                 else:
                     res = retry
             if getattr(res, "status_code", 0) >= 400 and _cloudflare_tool_schema_rejected(res, key):
@@ -3931,6 +3980,7 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
                 retry = _cloudflare_post_chat(url, headers, retry_payload)
                 if getattr(retry, "status_code", 0) < 400:
                     res, payload = retry, retry_payload
+                    cloudflare_tool_mode = "plain_chat_fallback"
                 else:
                     res = retry
     if cloudflare and getattr(res, "status_code", 0) >= 400:
@@ -4017,7 +4067,10 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
         raise EmptyAssistantResponseError(
             f"Provider {model} mengembalikan jawaban chat kosong."
         )
-    return {"content": content, "tool_calls": tool_calls}
+    normalized = {"content": content, "tool_calls": tool_calls}
+    if cloudflare:
+        normalized["_cloudflare_tool_mode"] = cloudflare_tool_mode
+    return normalized
 
 
 def _litellm_retryable_error(error):
