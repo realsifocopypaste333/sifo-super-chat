@@ -1894,8 +1894,10 @@ function groupStandaloneMedia(container){
 function stopAllInlineMediaPlayers(){
  document.querySelectorAll('.sifo-inline-media-player').forEach(wrapper=>{
   const trigger=wrapper.__sifoTrigger;
+  const card=wrapper.closest('.sifo-media-card');
   if(trigger&&wrapper.parentNode)wrapper.replaceWith(trigger);
   else wrapper.remove();
+  if(card)card.classList.remove('sifo-media-card-playing');
  });
 }
 
