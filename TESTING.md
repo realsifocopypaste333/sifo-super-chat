@@ -57,7 +57,7 @@ Automated CI does not prove that the application works with the host's
 hardware, systemd, audio stack, GPU driver, Ollama installation, or local
 model files. On the target Debian machine, additionally verify:
 
-1. Install and start the primary stack using `sudo bash install.sh`. Verify that an existing Ollama binary and model store are reused and Hermes/OpenCode/LAN Bridge are not changed. Separately test `install-sifo-super-chat.sh` only when validating the no-Ollama/no-LiteLLM route.
+1. Run `sudo bash install.sh --help` and `sudo bash install-sifo-super-chat.sh --help`, then install the primary stack using `sudo bash install.sh`. Verify that an existing Ollama binary and model store are reused and Hermes/OpenCode/LAN Bridge are not changed. Separately test `install-sifo-super-chat.sh` only when validating the no-Ollama/no-LiteLLM route.
 2. Run `systemctl --no-pager --full status ollama sifo-litellm sifo-super-chat`.
 3. Run `curl -I http://127.0.0.1:7779/` (expect a login redirect) and exercise
    login, logout, and the UI in a browser.
