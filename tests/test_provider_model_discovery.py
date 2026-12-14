@@ -401,7 +401,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             )
         self.assertEqual(result["content"], "Real profile chat works")
         self.assertNotIn("_cloudflare_tool_mode", result)
-        self.assertEqual(\n            post.call_args.args[0],\n            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/google/gemma-4-26b-a4b-it",\n        )\n        self.assertEqual(post.call_args.kwargs["json"]["messages"], [{"role": "user", "content": "hello"}])\n        self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 1024)
+        self.assertEqual(\n            post.call_args.args[0],\n            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/google/gemma-4-26b-a4b-it",\n        )\n        self.assertEqual(post.call_args.kwargs["json"]["messages"], [{"role": "user", "content": "hello"}])\n        self.assertNotIn("max_tokens", post.call_args.kwargs["json"])
         self.assertEqual(post.call_args.kwargs["json"]["tools"], [tool])
 
     def test_cloudflare_saved_profile_probe_uses_full_sifo_tool_schema(self):
