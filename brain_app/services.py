@@ -3051,7 +3051,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
         page = max(1, min(int(page), 2 if media_kind == "video" else 1))
         if media_kind == "video":
             page_offset = 0 if page == 1 else 30
-            page_size = min(30 if page == 1 else 20, requested_results)
+            page_size = min(30 if page == 1 else 20, max(20, requested_results))
             if page_size <= 0:
                 return ""
             candidate_limit = max(50, page_offset + page_size)
