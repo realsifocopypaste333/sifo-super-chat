@@ -48,6 +48,17 @@ tts_ui_contract = [
 missing_tts_ui = [item for item in tts_ui_contract if item not in html and item not in js]
 if missing_tts_ui:
     raise SystemExit("TTS UI contract missing: " + ", ".join(missing_tts_ui))
+cloudflare_ui_contract = [
+    'id="universal-ai-account-id"',
+    'id="custom-provider-account-id"',
+    'value="cloudflare_workers_ai"',
+    "/^cfut_/i,'cloudflare_workers_ai'",
+    "account_id:accountId",
+]
+missing_cloudflare_ui = [item for item in cloudflare_ui_contract if item not in html and item not in js]
+if missing_cloudflare_ui:
+    raise SystemExit("Cloudflare Workers AI detector contract missing: " + ", ".join(missing_cloudflare_ui))
+
 if "setTimeout(()=>controller.abort(),300000)" in html:
     raise SystemExit("Karaoke TTS must not enforce a fixed five-minute synthesis timeout.")
 if '<textarea id="subtitle-text"' in html:
