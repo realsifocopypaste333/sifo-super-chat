@@ -51,6 +51,91 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         self.assertEqual(providers.discover_provider_models("openai"), providers.PROVIDERS["openai"]["models"])
 
 
+    def test_cloudflare_user_token_requires_account_id_and_builds_workers_ai_url(self):
+        token = "cfut_" + "a" * 48
+        with self.assertRaisesRegex(ValueError, "Account ID"):
+            providers.detect_custom_provider(token)
+
+        account_id = "0123456789abcdef0123456789abcdef"
+        provider, label, base_url = providers.detect_custom_provider(token, account_id=account_id)
+        self.assertEqual(provider, "cloudflare_workers_ai")
+        self.assertEqual(label, "Cloudflare Workers AI")
+        self.assertEqual(
+            base_url,
+            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+        )
+        self.assertEqual(providers._custom_provider_identity(base_url), ("cloudflare_workers_ai", "Cloudflare Workers AI"))
+
+    @patch.object(providers.requests, "get")
+    def test_cloudflare_catalog_verifies_bearer_token_and_lists_text_models(self, get):
+        verify = Mock()
+        verify.status_code = 200
+        verify.json.return_value = {"success": True, "result": {"status": "active"}}
+        catalogue = Mock()
+        catalogue.status_code = 200
+        catalogue.json.return_value = {"success": True, "result": [
+            {
+                "name": "@cf/meta/llama-3.1-8b-instruct",
+                "description": "Standard text generation model",
+                "task": "Text Generation",
+            },
+            {
+                "name": "@cf/meta/other-chat-model",
+                "description": "Another text generation model",
+                "task": "Text Generation",
+            },
+            {
+                "name": "@cf/baai/bge-large-en-v1.5",
+                "description": "Embedding model",
+                "task": "Text Embeddings",
+            },
+        ]}
+        get.side_effect = [verify, catalogue]
+
+        models = providers.discover_cloudflare_model_catalog(
+            "cfut_" + "b" * 48,
+            "0123456789abcdef0123456789abcdef",
+        )
+
+        self.assertEqual(
+            [item["id"] for item in models],
+            ["@cf/meta/llama-3.1-8b-instruct", "@cf/meta/other-chat-model"],
+        )
+        self.assertEqual(models[0]["tier_class"], "free")
+        self.assertEqual(models[1]["tier_class"], "unknown")
+        self.assertEqual(
+            get.call_args_list[0].args[0],
+            "https://api.cloudflare.com/client/v4/user/tokens/verify",
+        )
+        self.assertEqual(
+            get.call_args_list[0].kwargs["headers"]["Authorization"],
+            "Bearer " + "cfut_" + "b" * 48,
+        )
+        self.assertEqual(
+            get.call_args_list[1].args[0],
+            "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/models/search",
+        )
+        self.assertEqual(
+            get.call_args_list[1].kwargs["params"]["task"],
+            "Text Generation",
+        )
+
+    def test_cloudflare_auto_tier_only_exposes_the_maintained_default_model(self):
+        tier, message = providers._resolve_profile_account_tier(
+            "cloudflare_workers_ai", "auto", "cfut-test-token"
+        )
+        self.assertEqual(tier, "free_unconfirmed")
+        self.assertIn("does not expose", message)
+        catalog = [
+            {"id": "@cf/meta/llama-3.1-8b-instruct", "tier_class": "free"},
+            {"id": "@cf/meta/other-chat-model", "tier_class": "unknown"},
+        ]
+        allowed = providers._models_allowed_for_tier(
+            "cloudflare_workers_ai", catalog, tier
+        )
+        self.assertEqual([item["id"] for item in allowed], ["@cf/meta/llama-3.1-8b-instruct"])
+
+
 class FastModelMenuTests(SimpleTestCase):
     @patch.object(providers, "ollama_models", return_value=["llama3:latest"])
     @patch.object(providers, "discover_provider_models", side_effect=AssertionError("remote provider probe must not run"))
