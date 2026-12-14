@@ -423,7 +423,7 @@ class MediaSearchTests(SimpleTestCase):
         index.videos.assert_not_called()
         index.text.assert_not_called()
 
-    def test_video_search_returns_youtube_odysee_peertube_and_bilibili_embeds(self):
+    def test_video_search_keeps_only_official_youtube_results(self):
         index = Mock()
         index.videos.return_value = [
             {
@@ -431,96 +431,39 @@ class MediaSearchTests(SimpleTestCase):
                 "content": "https://www.youtube.com/watch?v=AbCdEf12345",
             },
             {
+                "title": "Ayumi Odysee mirror",
+                "content": "https://odysee.com/@ayumi:abcd/artist-live:0123456789abcdef",
+            },
+            {
                 "title": "Untrusted host",
                 "content": "https://video.evil.example/watch?v=AbCdEf12345",
             },
         ]
+        index.text.return_value = []
 
-        def provider_text_search(query, max_results=10):
-            if "site:odysee.com" in query:
-                return [{
-                    "title": "Ayumi Odysee video",
-                    "href": "https://odysee.com/@ayumi:abcd/artist-live:0123456789abcdef",
-                }]
-            if "site:bilibili.com/video" in query:
-                return [{
-                    "title": "Ayumi Hamasaki Bilibili",
-                    "href": "https://www.bilibili.com/video/BV1xx411c7mD/",
-                }]
-            return []
-
-        index.text.side_effect = provider_text_search
-        peer_tube_response = Mock()
-        peer_tube_response.json.return_value = {
-            "data": [{
-                "name": "Ayumi PeerTube live",
-                "url": "https://framatube.org/videos/watch/123e4567-e89b-12d3-a456-426614174000",
-                "embedUrl": "https://framatube.org/videos/embed/123e4567-e89b-12d3-a456-426614174000",
-            }]
-        }
-        with patch.object(services, "DDGS", return_value=index), patch.object(
-            services, "_youtube_search_candidates", return_value=[]
-        ), patch.object(
-            services, "_invidious_search_candidates", return_value=[]
-        ), patch.object(
-            services, "_piped_search_candidates", return_value=[]
-        ), patch.object(
-            services, "_odysee_search_candidates", return_value=[]
-        ), patch.object(
-            services, "_bilibili_search_candidates", return_value=[]
-        ), patch.object(
-            services, "_youtube_embed_is_available", return_value=True
-        ), patch.object(
-            services.requests, "get", return_value=peer_tube_response
-        ) as peer_search, patch.object(
-            services, "_media_host_is_public", return_value=True
-        ):
+        with patch.object(services, "DDGS", return_value=index), \\
+             patch.object(services, "_youtube_search_candidates", return_value=[]), \\
+             patch.object(services, "_invidious_search_candidates", return_value=[]), \\
+             patch.object(services, "_piped_search_candidates", return_value=[]), \\
+             patch.object(services, "_odysee_search_candidates") as odysee_search, \\
+             patch.object(services, "_bilibili_search_candidates") as bilibili_search, \\
+             patch.object(services, "_peertube_search_candidates") as peertube_search:
             result = services.tool_video_search("Ayumi Hamasaki live", max_results=8)
 
+        self.assertEqual(result.count("![video:"), 1)
         self.assertIn("![video: YouTube | Ayumi live concert", result)
         self.assertIn("](https://www.youtube.com/embed/AbCdEf12345)", result)
-        self.assertIn("![video: Odysee | Ayumi Odysee video", result)
-        self.assertIn(
-            "](https://odysee.com/$/embed/@ayumi:abcd/artist-live:0123456789abcdef)",
-            result,
-        )
-        self.assertIn("![video: PeerTube | Ayumi PeerTube live", result)
-        self.assertIn(
-            "](https://framatube.org/videos/embed/123e4567-e89b-12d3-a456-426614174000)",
-            result,
-        )
-        self.assertIn("![video: Bilibili | Ayumi Hamasaki Bilibili", result)
-        self.assertIn(
-            "](https://player.bilibili.com/player.html?bvid=BV1xx411c7mD)",
-            result,
-        )
-        self.assertIn(
-            "poster=https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg",
-            result,
-        )
-        self.assertIn(
-            "source=https://www.youtube.com/watch?v=AbCdEf12345",
-            result,
-        )
+        self.assertIn("source=https://www.youtube.com/watch?v=AbCdEf12345", result)
+        self.assertNotIn("odysee.com", result)
+        self.assertNotIn("bilibili.com", result)
+        self.assertNotIn("framatube.org", result)
         self.assertNotIn("evil.example", result)
+        odysee_search.assert_not_called()
+        bilibili_search.assert_not_called()
+        peertube_search.assert_not_called()
 
-        video_queries = [call.args for call in index.videos.call_args_list]
-        self.assertEqual(len(video_queries), 2)
-        self.assertIn(("Ayumi Hamasaki live",), video_queries)
-        self.assertIn(('"Ayumi Hamasaki live"',), video_queries)
-        text_queries = {
-            call.args[0] for call in index.text.call_args_list
-        }
-        self.assertTrue(any("site:youtube.com" in query for query in text_queries))
-        self.assertTrue(any("site:odysee.com" in query for query in text_queries))
-        self.assertTrue(any("site:bilibili.com/video" in query for query in text_queries))
-        self.assertTrue(any("site:vimeo.com" in query for query in text_queries))
-        self.assertTrue(any("site:dailymotion.com/video" in query for query in text_queries))
-        peer_search.assert_called_once()
-        self.assertEqual(
-            peer_search.call_args.kwargs["params"]["search"],
-            "Ayumi Hamasaki live",
-        )
+        text_queries = [call.args[0] for call in index.text.call_args_list]
+        self.assertTrue(all("site:youtube.com" in query for query in text_queries))
 
     def test_audio_search_returns_an_inline_audio_player(self):
         index = Mock()

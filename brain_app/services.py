@@ -2448,50 +2448,6 @@ def _media_candidate_poster(item, platform, embed_url):
 
 
 
-def _youtube_embed_is_available(watch_url: str):
-    """Check YouTube's public oEmbed endpoint; False means the player cannot embed it.
-
-    None means the endpoint could not give a trustworthy answer (rate limit,
-    transient network failure, or server error), so the search result is kept
-    with its direct YouTube fallback.
-    """
-    watch_url = _safe_public_media_url(watch_url)
-    if not watch_url:
-        return False
-    try:
-        parsed = urlsplit(watch_url)
-        if (parsed.hostname or "").casefold().rstrip(".") not in {
-            "youtube.com", "www.youtube.com", "m.youtube.com", "youtu.be",
-            "www.youtu.be",
-        }:
-            return False
-        response = requests.get(
-            "https://www.youtube.com/oembed",
-            params={"url": watch_url, "format": "json"},
-            headers={
-                "Accept": "application/json",
-                "User-Agent": "Mozilla/5.0 (compatible; SIFO media search)",
-            },
-            timeout=(3, 7),
-        )
-        if response.status_code == 200:
-            try:
-                payload = response.json()
-            except (TypeError, ValueError):
-                return None
-            return isinstance(payload, dict) and bool(payload.get("html"))
-        if response.status_code in {400, 404, 410}:
-            return False
-        # 401/403 can be anti-bot, regional, or unauthenticated oEmbed
-        # responses. They do not prove that the video itself forbids embeds.
-        if response.status_code in {401, 403}:
-            return None
-        return None
-    except requests.RequestException as exc:
-        logger.info("YouTube embed preflight unavailable: %s", exc.__class__.__name__)
-        return None
-
-
 def _youtube_search_candidates(query: str, max_results: int):
     """Force YouTube-first search through yt-dlp with several supported clients.
 
@@ -3111,7 +3067,7 @@ def _peertube_search_candidates(query: str, max_results: int):
 
 
 def _tool_platform_media_search(query: str, max_results: int, media_kind: str, page: int = 1) -> str:
-    """Return YouTube-first video batches (30 then 20) or a normal audio batch."""
+    """Return official YouTube video results; keep multi-provider audio search unchanged."""
     try:
         query = _media_query(query)
         requested_results = max(0, min(int(max_results), 50 if media_kind == "video" else 100))
@@ -3141,11 +3097,14 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
     # Other providers remain fallback results and are ordered after YouTube.
     provider_queries = (
         ("YouTube", "text", f"site:youtube.com {query}", min(100, candidate_limit * 2)),
-        ("Odysee", "text", f"site:odysee.com {query}", min(24, candidate_limit)),
-        ("Bilibili", "text", f"site:bilibili.com/video {query}", min(24, candidate_limit)),
-        ("Vimeo", "text", f"site:vimeo.com {query}", min(12, candidate_limit)),
-        ("Dailymotion", "text", f"site:dailymotion.com/video {query}", min(12, candidate_limit)),
     )
+    if media_kind != "video":
+        provider_queries += (
+            ("Odysee", "text", f"site:odysee.com {query}", min(24, candidate_limit)),
+            ("Bilibili", "text", f"site:bilibili.com/video {query}", min(24, candidate_limit)),
+            ("Vimeo", "text", f"site:vimeo.com {query}", min(12, candidate_limit)),
+            ("Dailymotion", "text", f"site:dailymotion.com/video {query}", min(12, candidate_limit)),
+        )
 
     def run_provider_search(platform, method_name, search_query, limit):
         try:
@@ -3224,7 +3183,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
                 youtube_futures = [
                     executor.submit(_youtube_search_candidates, query, candidate_limit)
                 ]
-            fallback_futures = [
+            fallback_futures = [] if media_kind == "video" else [
                 executor.submit(_odysee_search_candidates, query, min(50, candidate_limit), media_kind),
                 executor.submit(_bilibili_search_candidates, query, min(50, candidate_limit)),
                 executor.submit(_peertube_search_candidates, query, min(50, candidate_limit)),
@@ -3259,6 +3218,9 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             continue
 
         platform, embed_url = resolved
+        # Video results must remain on the official YouTube site/player.
+        if media_kind == "video" and platform != "YouTube":
+            continue
         dedupe_key = embed_url.casefold()
         if dedupe_key in seen:
             continue
@@ -3368,7 +3330,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "cari_video",
-            "description": "Cari maksimal 50 video per chat. Prioritaskan hingga 30 hasil YouTube terlebih dahulu melalui yt-dlp, Invidious, dan Piped; gunakan Odysee, PeerTube, Bilibili, Vimeo, serta Dailymotion sebagai hasil lanjutan jika diperlukan. Tampilkan pemutar langsung di chat.",
+            "description": "Cari maksimal 50 video per chat hanya dari YouTube. Gunakan yt-dlp, Invidious, dan Piped hanya untuk menemukan tautan video YouTube resmi. Putar hanya dengan embed resmi YouTube; selalu sediakan tautan Buka di YouTube resmi bila embed dibatasi. Jangan mengganti pemutar YouTube dengan frontend pihak ketiga.",
             "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
         },
     },

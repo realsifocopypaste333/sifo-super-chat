@@ -229,9 +229,6 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body .sifo-media-close{position:absolute;top:8px;right:8px;z-index:5;margin:0;padding:6px 10px;border:1px solid #ffffff55;border-radius:999px;background:#101827e8;color:#fff;font-size:12px;backdrop-filter:blur(8px)}
 #page-chat .article-body .sifo-video-embed{display:block;flex:none;width:100%;height:auto;min-height:0;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
 #page-chat .article-body .sifo-audio-embed{display:block;flex:none;width:100%;height:auto;min-height:0;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
-#page-chat .article-body .sifo-youtube-frontend-bar{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;padding:2px 0}
-#page-chat .article-body .sifo-youtube-frontend-label{color:var(--muted);font-size:12px;font-weight:650}
-#page-chat .article-body .sifo-youtube-frontend-select{max-width:100%;min-height:34px;padding:6px 30px 6px 10px;border:1px solid var(--line);border-radius:9px;background:var(--surface-2);color:var(--text);font:inherit;font-size:12px}
 #page-chat .article-body .sifo-player-status{min-width:0;color:var(--muted);font-size:12px;line-height:1.5} 
 #page-chat .article-body .sifo-audio-embed{height:56px;aspect-ratio:auto;background:transparent}
 #page-chat .article-body .sifo-audio-gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-auto-rows:auto}
@@ -1905,21 +1902,6 @@ function stopAllInlineMediaPlayers(){
  });
 }
 
-function youtubeFallbackPlayers(videoId){
- if(!/^[A-Za-z0-9_-]{11}$/.test(String(videoId||'')))return [];
- const ids=[
-  ['Invidious · Nadeko','https://inv.nadeko.net'],
-  ['Invidious · NerdVPN','https://invidious.nerdvpn.de'],
-  ['Invidious · ChocolateMoo','https://yt.chocolatemoo53.com'],
-  ['Invidious · Tiekoetter','https://invidious.tiekoetter.com']
- ];
- return ids.map(([name,base])=>({
-  name,
-  embed:base+'/embed/'+videoId+'?local=1&quality=dash&controls=1&region=ID',
-  watch:base+'/watch?v='+videoId+'#local=1'
- }));
-}
-
 document.addEventListener('click',event=>{
  const target=event.target instanceof Element?event.target:null;
  if(!target)return;
@@ -1956,147 +1938,43 @@ document.addEventListener('click',event=>{
 
  const isYouTubePlayer=(trigger.dataset.mediaPlatform||'').toLowerCase()==='youtube';
  const mediaKind=trigger.dataset.mediaKind==='audio'?'audio':'video';
- let sourceLink=null;
- let activeMedia=null;
- let activeType='';
 
  if(isYouTubePlayer){
-  const videoId=new URL(mediaUrl).pathname.split('/').filter(Boolean).pop();
-  const frontendOptions=youtubeFallbackPlayers(videoId);
-  if(!frontendOptions.length)return;
+  const videoId=new URL(mediaUrl).pathname.split('/').filter(Boolean).pop()||'';
+  if(!/^[A-Za-z0-9_-]{6,20}$/.test(videoId))return;
 
-  const frontendBar=document.createElement('div');
-  frontendBar.className='sifo-youtube-frontend-bar';
-  const frontendLabel=document.createElement('label');
-  frontendLabel.className='sifo-youtube-frontend-label';
-  frontendLabel.textContent=uiLanguage()==='en'?'Player':'Pemutar';
-  const sourceSelect=document.createElement('select');
-  sourceSelect.className='sifo-youtube-frontend-select';
-  sourceSelect.setAttribute('aria-label',frontendLabel.textContent);
-  const nativeOption=document.createElement('option');
-  nativeOption.value='native';
-  nativeOption.textContent=uiLanguage()==='en'?'SIFO native player (yt-dlp)':'Pemutar native SIFO (yt-dlp)';
-  sourceSelect.append(nativeOption);
-  frontendOptions.forEach((frontend,index)=>{
-   const option=document.createElement('option');
-   option.value='fallback-'+index;
-   option.textContent=frontend.name;
-   sourceSelect.append(option);
-  });
-  frontendBar.append(frontendLabel,sourceSelect);
-  wrapper.append(frontendBar);
+  const officialEmbed='https://www.youtube.com/embed/'+encodeURIComponent(videoId)+'?rel=0';
+  const n=document.createElement('iframe');
+  n.src=officialEmbed;
+  n.title=trigger.dataset.mediaTitle||'YouTube player';
+  n.loading='eager';
+  n.referrerPolicy='strict-origin-when-cross-origin';
+  n.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
+  n.allowFullscreen=true;
+  n.className=mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
+  wrapper.append(n);
 
-  const playerStatus=document.createElement('div');
-  playerStatus.className='sifo-player-status';
-  playerStatus.setAttribute('role','status');
-  playerStatus.textContent=uiLanguage()==='en'?'Preparing native stream…':'Menyiapkan stream native…';
-  wrapper.append(playerStatus);
+  const note=document.createElement('div');
+  note.className='sifo-player-status';
+  note.textContent=uiLanguage()==='en'
+   ?'If YouTube blocks embedding, open the official YouTube page below.'
+   :'Jika YouTube membatasi embed, buka halaman YouTube resmi melalui tautan di bawah.';
+  wrapper.append(note);
 
-  const replaceMedia=node=>{
-   if(activeMedia){
-    try{activeMedia.pause?.()}catch(_){}
-    activeMedia.removeAttribute('src');
-    activeMedia.load?.();
-   }
-   if(activeMedia&&activeMedia.parentNode)activeMedia.replaceWith(node);
-   else wrapper.insertBefore(node,playerStatus);
-   activeMedia=node;
-  };
-  const updateSourceLink=(label,url)=>{
-   if(!sourceLink){
-    sourceLink=document.createElement('a');
-    sourceLink.className='sifo-media-source-link';
-    sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';
-    wrapper.append(sourceLink);
-   }
-   sourceLink.href=url;
-   sourceLink.textContent=label;
-  };
-  let nativeErrorFallbackUsed=false;
-  const activateNative=()=>{
-   activeType='native';
-   playerStatus.textContent=uiLanguage()==='en'?'Fetching a public stream from SIFO…':'Mengambil stream publik melalui SIFO…';
-   if(sourceLink)sourceLink.remove();
-   sourceLink=null;
-   const media=document.createElement(mediaKind);
-   media.className=mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
-   media.controls=true;
-   media.preload='metadata';
-   if(mediaKind==='video'){
-    media.playsInline=true;
-    const poster=trigger.querySelector('.sifo-media-poster');
-    if(poster?.src)media.poster=poster.src;
-   }
-   media.src='/api/media/youtube/'+encodeURIComponent(videoId)+'/stream/?kind='+mediaKind;
-   media.addEventListener('loadedmetadata',()=>{
-    playerStatus.textContent=uiLanguage()==='en'?'Ready · SIFO native stream':'Siap · Stream native SIFO';
-   },{once:true});
-   media.addEventListener('playing',()=>{
-    playerStatus.textContent=uiLanguage()==='en'?'Playing · SIFO native stream':'Memutar · Stream native SIFO';
-   });
-   media.addEventListener('waiting',()=>{
-    playerStatus.textContent=uiLanguage()==='en'?'Buffering stream…':'Memuat buffer stream…';
-   });
-   media.addEventListener('error',()=>{
-    if(activeType!=='native')return;
-    playerStatus.textContent=uiLanguage()==='en'
-     ?'Native stream unavailable. Select an Invidious fallback below.'
-     :'Stream native tidak tersedia. Pilih player Invidious cadangan di bawah.';
-    if(!nativeErrorFallbackUsed){
-     nativeErrorFallbackUsed=true;
-     sourceSelect.value='fallback-0';
-     activateFallback(0);
-    }
-   });
-   replaceMedia(media);
-   media.play().catch(()=>{
-    playerStatus.textContent=uiLanguage()==='en'
-     ?'Stream ready. Press Play to start.'
-     :'Stream siap. Tekan Play untuk memulai.';
-   });
-  };
-  const activateFallback=index=>{
-   const frontend=frontendOptions[index];
-   if(!frontend)return;
-   activeType='fallback';
-   playerStatus.textContent=(uiLanguage()==='en'?'Opening ':'Membuka ')+frontend.name+'…';
-   const n=document.createElement('iframe');
-   n.className=mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
-   n.src=frontend.embed;
-   n.title=(trigger.dataset.mediaTitle||'YouTube video')+' · '+frontend.name;
-   n.loading='eager';
-   n.referrerPolicy='strict-origin-when-cross-origin';
-   n.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
-   n.allowFullscreen=true;
-   n.addEventListener('load',()=>{
-    if(activeType==='fallback')playerStatus.textContent=frontend.name+' · '+(uiLanguage()==='en'?'Player loaded':'Player dimuat');
-   },{once:true});
-   replaceMedia(n);
-   updateSourceLink(
-    (uiLanguage()==='en'?'Open in ':'Buka di ')+frontend.name,
-    frontend.watch
-   );
-   window.setTimeout(()=>{
-    if(activeType==='fallback'&&activeMedia===frame&&frame.isConnected){
-     playerStatus.textContent=frontend.name+' · '+(uiLanguage()==='en'
-      ?'Still loading? Switch player source above.'
-      :'Masih loading? Ganti sumber player di atas.');
-    }
-   },15000);
-  };
-  sourceSelect.addEventListener('change',()=>{
-   if(sourceSelect.value==='native')activateNative();
-   else activateFallback(Number(sourceSelect.value.replace('fallback-','')));
-  });
-  wrapper.__sifoStopPlayer=()=>{
-   if(activeMedia){
-    try{activeMedia.pause?.()}catch(_){}
-    activeMedia.removeAttribute('src');
-    activeMedia.load?.();
-   }
-  };
+  const watchLink=document.createElement('a');
+  const sourceCandidate=trigger.dataset.mediaSource&&safeWebUrl(trigger.dataset.mediaSource);
+  const sourceHost=sourceCandidate?new URL(sourceCandidate).hostname.toLowerCase():'';
+  watchLink.href=['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtu.be'].includes(sourceHost)
+   ?sourceCandidate
+   :'https://www.youtube.com/watch?v='+encodeURIComponent(videoId);
+  watchLink.target='_blank';
+  watchLink.rel='noopener noreferrer';
+  watchLink.className='sifo-media-source-link';
+  watchLink.textContent=uiLanguage()==='en'?'Open official YouTube':'Buka YouTube resmi';
+  wrapper.append(watchLink);
+
+  wrapper.__sifoStopPlayer=()=>{n.src='about:blank'};
   trigger.replaceWith(wrapper);
-  activateNative();
   return;
  }
 
@@ -2111,12 +1989,15 @@ document.addEventListener('click',event=>{
  wrapper.append(n);
  const sourceUrl=trigger.dataset.mediaSource&&safeWebUrl(trigger.dataset.mediaSource);
  if(sourceUrl&&new URL(sourceUrl).protocol==='https:'){
-  sourceLink=document.createElement('a');sourceLink.href=sourceUrl;
-  sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';
+  const sourceLink=document.createElement('a');
+  sourceLink.href=sourceUrl;
+  sourceLink.target='_blank';
+  sourceLink.rel='noopener noreferrer';
   sourceLink.className='sifo-media-source-link';
   sourceLink.textContent=(uiLanguage()==='en'?'Open original on ':'Buka sumber asli di ')+(trigger.dataset.mediaPlatform||'platform');
   wrapper.append(sourceLink);
  }
+ wrapper.__sifoStopPlayer=()=>{n.src='about:blank'};
  trigger.replaceWith(wrapper);
 });
 
