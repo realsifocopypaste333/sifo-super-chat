@@ -75,7 +75,12 @@ install_launchers() {
   local main_comment_en main_comment_id stop_comment_en stop_comment_id
   mkdir -p "$APP_DIR"
   install_icons
-  if [ -r "$HOME/.config/sifo/install-profile" ] && grep -qx 'core' "$HOME/.config/sifo/install-profile"; then
+  if [ -r "$HOME/.config/sifo/install-profile" ] && grep -qx 'standalone' "$HOME/.config/sifo/install-profile"; then
+    main_comment_en="Start SIFO Super Chat only"
+    main_comment_id="Mulai SIFO Super Chat saja"
+    stop_comment_en="Stop only SIFO and its internal Git/SQLite service"
+    stop_comment_id="Hentikan hanya SIFO dan layanan internal Git/SQLite"
+  elif [ -r "$HOME/.config/sifo/install-profile" ] && grep -qx 'core' "$HOME/.config/sifo/install-profile"; then
     main_comment_en="Start only services selected by the installation profile"
     main_comment_id="Mulai hanya layanan yang dipilih sesuai profil instalasi"
     stop_comment_en="Stop and verify every recognized SIFO and companion systemd service"
@@ -118,7 +123,7 @@ GenericName=Stop All AI Applications and Servers
 GenericName[id]=Matikan Semua Aplikasi dan Server AI
 Comment=$stop_comment_en
 Comment[id]=$stop_comment_id
-Exec="/bin/bash" "$DIR/sifo-control-center.sh" stop-all
+Exec="/bin/bash" "$DIR/sifo-ctl.sh" stop-all
 TryExec=/bin/bash
 Icon=$STOP_ID
 Terminal=true
