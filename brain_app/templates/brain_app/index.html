@@ -3713,6 +3713,14 @@ async function loadModels(){
    const provider=profile.provider_id||'custom';
    const tier=profile.resolved_tier||'unresolved';
    const klass=item.account_cost_class||item.tier_class||'unknown';
+   if(provider==='cloudflare_workers_ai'){
+    const allocation=klass==='paid'
+     ?(english?'Paid billing method required':'Memerlukan metode pembayaran berbayar')
+     :(english?'Workers Free eligible · shared 10,000 Neurons/day':'Memenuhi alokasi Workers Free · 10.000 Neurons/hari bersama');
+    const task=item.task||'Text Generation';
+    const summary=typeof item.description==='string'?item.description.trim().slice(0,180):'';
+    return task+' · '+allocation+(summary?' · '+summary:'');
+   }
    if(provider==='openrouter'){
     if(klass==='free')return english?'Free · no top-up required':'Gratis · tanpa top-up';
     if(klass==='zero_price_credit_may_be_required')return english?'$0 token price · credits may be required':'Harga token $0 · mungkin perlu saldo';
