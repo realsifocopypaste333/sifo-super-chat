@@ -441,13 +441,7 @@ class MediaSearchTests(SimpleTestCase):
         ]
         index.text.return_value = []
 
-        with patch.object(services, "DDGS", return_value=index), \\
-             patch.object(services, "_youtube_search_candidates", return_value=[]), \\
-             patch.object(services, "_invidious_search_candidates", return_value=[]), \\
-             patch.object(services, "_piped_search_candidates", return_value=[]), \\
-             patch.object(services, "_odysee_search_candidates") as odysee_search, \\
-             patch.object(services, "_bilibili_search_candidates") as bilibili_search, \\
-             patch.object(services, "_peertube_search_candidates") as peertube_search:
+        with patch.object(services, "DDGS", return_value=index), patch.object(services, "_youtube_search_candidates", return_value=[]), patch.object(services, "_invidious_search_candidates", return_value=[]), patch.object(services, "_piped_search_candidates", return_value=[]), patch.object(services, "_odysee_search_candidates") as odysee_search, patch.object(services, "_bilibili_search_candidates") as bilibili_search, patch.object(services, "_peertube_search_candidates") as peertube_search:
             result = services.tool_video_search("Ayumi Hamasaki live", max_results=8)
 
         self.assertEqual(result.count("![video:"), 1)
