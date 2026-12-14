@@ -2448,6 +2448,12 @@ def _media_candidate_poster(item, platform, embed_url):
 
 
 
+VIDEO_SEARCH_BATCH_SIZE = 50
+VIDEO_SEARCH_MAX_RESULTS = 2000
+VIDEO_SEARCH_MAX_PAGES = VIDEO_SEARCH_MAX_RESULTS // VIDEO_SEARCH_BATCH_SIZE
+YOUTUBE_SEARCH_SORT_LIMIT = 1000
+
+
 def _youtube_search_candidates(query: str, max_results: int):
     """Force YouTube-first search through yt-dlp with several supported clients.
 
@@ -2457,7 +2463,7 @@ def _youtube_search_candidates(query: str, max_results: int):
     try:
         import yt_dlp
 
-        limit = max(1, min(int(max_results), 100))
+        limit = max(1, min(int(max_results), VIDEO_SEARCH_MAX_RESULTS))
         attempts = (
             ("ytsearch", "tv,web_safari,ios,android"),
             ("ytsearch", "tv"),
@@ -2557,9 +2563,10 @@ def _youtube_search_candidates(query: str, max_results: int):
                 )
                 continue
 
-            # A non-empty result is already YouTube's own search output. Do not
-            # wait for alternate sort modes to finish before returning it.
-            if candidates:
+            # Preserve the fast relevance-first path for ordinary batches.
+            # Beyond YouTube's roughly 1,000-result search window, merge the
+            # date-sorted search so later batches can include additional unique IDs.
+            if candidates and limit <= YOUTUBE_SEARCH_SORT_LIMIT:
                 break
 
         if not candidates:
@@ -3070,14 +3077,14 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
     """Return official YouTube video results; keep multi-provider audio search unchanged."""
     try:
         query = _media_query(query)
-        requested_results = max(0, min(int(max_results), 50 if media_kind == "video" else 100))
-        page = max(1, min(int(page), 2 if media_kind == "video" else 1))
+        requested_results = max(0, min(int(max_results), VIDEO_SEARCH_BATCH_SIZE if media_kind == "video" else 100))
+        page = max(1, min(int(page), VIDEO_SEARCH_MAX_PAGES if media_kind == "video" else 1))
         if media_kind == "video":
-            page_offset = 0 if page == 1 else 30
-            page_size = min(30 if page == 1 else 20, max(20, requested_results))
+            page_offset = (page - 1) * VIDEO_SEARCH_BATCH_SIZE
+            page_size = min(VIDEO_SEARCH_BATCH_SIZE, requested_results)
             if page_size <= 0:
                 return ""
-            candidate_limit = max(50, page_offset + page_size)
+            candidate_limit = page_offset + page_size
         else:
             page_offset = 0
             page_size = max(1, requested_results)
@@ -3278,13 +3285,13 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
                 f"![{media_kind}: {platform} | {title}{metadata}]({embed_url})"
             )
 
-    # Page 1 reserves 30 slots; page 2 adds at most 20 more. The service never
-    # emits more than 50 video cards for one search request.
+    # Return one bounded 50-result batch. Later pages are requested explicitly
+    # and use a cumulative candidate window so earlier IDs can be skipped safely.
     return "\n\n".join(entries[page_offset:page_offset + page_size])
 
 
 def tool_video_search(query: str, max_results: int = 50, page: int = 1) -> str:
-    """Search only YouTube: 30 official results on page one, up to 20 on page two."""
+    """Search YouTube in 50-result batches, up to 2,000 available results."""
     return _tool_platform_media_search(query, max_results, "video", page=page)
 
 
@@ -3330,7 +3337,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "cari_video",
-            "description": "Cari maksimal 50 video per chat hanya dari YouTube. Gunakan yt-dlp, Invidious, dan Piped hanya untuk menemukan tautan video YouTube resmi. Putar hanya dengan embed resmi YouTube; selalu sediakan tautan Buka di YouTube resmi bila embed dibatasi. Jangan mengganti pemutar YouTube dengan frontend pihak ketiga.",
+            "description": "Cari video YouTube hingga 2.000 hasil tersedia, kirim bertahap maksimal 50 hasil per halaman. Gunakan yt-dlp, Invidious, dan Piped hanya untuk menemukan tautan video YouTube resmi. Putar hanya dengan embed resmi YouTube; selalu sediakan tautan Buka di YouTube resmi bila embed dibatasi. Jangan mengganti pemutar YouTube dengan frontend pihak ketiga.",
             "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
         },
     },
