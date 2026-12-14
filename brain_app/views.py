@@ -35,6 +35,7 @@ from .services import (
     get_cached_web_research_source, resolve_media_search_archive,
     resolve_media_search_image, detect_direct_media_search_request,
     tool_image_search, tool_video_search, tool_audio_search,
+    VIDEO_SEARCH_BATCH_SIZE, VIDEO_SEARCH_MAX_RESULTS, VIDEO_SEARCH_MAX_PAGES,
 )
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
@@ -731,10 +732,10 @@ _CHAT_VIDEO_CARD_RE = re.compile(r"!\[video:[^\]]+\]\([^)]+\)", re.IGNORECASE)
 
 
 def _limit_video_cards_for_chat(answer, remaining, language="id"):
-    """Enforce the 50-card conversation budget on direct and AI-generated answers."""
+    """Enforce the bounded 2,000-card conversation budget on video results."""
     text = str(answer or "")
     try:
-        limit = max(0, min(int(remaining), 50))
+        limit = max(0, min(int(remaining), VIDEO_SEARCH_MAX_RESULTS))
     except (TypeError, ValueError):
         limit = 0
     kept = 0
@@ -751,9 +752,9 @@ def _limit_video_cards_for_chat(answer, remaining, language="id"):
     limited = _CHAT_VIDEO_CARD_RE.sub(keep_or_drop, text)
     if removed:
         notice = (
-            f"\n\nBatas 50 video per percakapan tercapai. {removed} kartu video tambahan tidak ditampilkan."
+            f"\n\nBatas {VIDEO_SEARCH_MAX_RESULTS:,} video per percakapan tercapai. {removed} kartu video tambahan tidak ditampilkan."
             if not str(language or "id").lower().startswith("en")
-            else f"\n\nThe 50-video limit for this chat has been reached. {removed} additional video cards were omitted."
+            else f"\n\nThe {VIDEO_SEARCH_MAX_RESULTS:,}-video limit for this chat has been reached. {removed} additional video cards were omitted."
         )
         limited = limited.rstrip() + notice
     return limited
@@ -763,19 +764,19 @@ def _build_direct_media_result(
     image_target=201,
     language="id",
     video_page=1,
-    video_limit=50,
+    video_limit=VIDEO_SEARCH_MAX_RESULTS,
     video_used_count=0,
 ):
     """Execute a classified media lookup without entering the AI/model pipeline."""
     kind = media_request["kind"]
     query = media_request["query"]
     try:
-        video_page = max(1, min(int(video_page), 2))
+        video_page = max(1, min(int(video_page), VIDEO_SEARCH_MAX_PAGES))
     except (TypeError, ValueError):
         video_page = 1
     try:
-        video_limit = max(0, min(int(video_limit), 50))
-        video_used_count = max(0, min(int(video_used_count), 50))
+        video_limit = max(0, min(int(video_limit), VIDEO_SEARCH_MAX_RESULTS))
+        video_used_count = max(0, min(int(video_used_count), VIDEO_SEARCH_MAX_RESULTS))
     except (TypeError, ValueError):
         video_limit, video_used_count = 0, 0
 
@@ -797,9 +798,9 @@ def _build_direct_media_result(
         media_target_count = 50
         if video_limit <= 0:
             media_answer = (
-                "Batas 50 video untuk percakapan ini sudah tercapai. Mulai percakapan baru untuk mencari video lagi."
+                f"Batas {VIDEO_SEARCH_MAX_RESULTS:,} video untuk percakapan ini sudah tercapai. Mulai percakapan baru untuk mencari video lagi."
                 if not str(language or "id").lower().startswith("en")
-                else "This chat has reached its 50-video limit. Start a new chat to search for more videos."
+                else f"This chat has reached its {VIDEO_SEARCH_MAX_RESULTS:,}-video limit. Start a new chat to search for more videos."
             )
         else:
             media_answer = tool_video_search(
@@ -808,9 +809,11 @@ def _build_direct_media_result(
                 page=video_page,
             )
         media_count = media_answer.count("![video:")
-        media_remaining = max(0, 50 - video_used_count - media_count)
+        media_remaining = max(0, VIDEO_SEARCH_MAX_RESULTS - video_used_count - media_count)
         media_has_next_page = (
-            video_page == 1 and media_count >= 30 and media_remaining > 0
+            video_page < VIDEO_SEARCH_MAX_PAGES
+            and media_count >= VIDEO_SEARCH_BATCH_SIZE
+            and media_remaining > 0
         )
         fallback_id = "Tidak ada hasil video YouTube untuk pencarian ini."
         fallback_en = "No YouTube video results were found for this search."
@@ -828,8 +831,8 @@ def _build_direct_media_result(
         "media_archive": "/archive/" in media_answer,
         "media_query": query if kind == "video" else "",
         "media_page": int(video_page) if kind == "video" else 1,
-        "media_video_total_limit": 50 if kind == "video" else 0,
-        "media_video_chat_count": min(50, video_used_count + media_count) if kind == "video" else 0,
+        "media_video_total_limit": VIDEO_SEARCH_MAX_RESULTS if kind == "video" else 0,
+        "media_video_chat_count": min(VIDEO_SEARCH_MAX_RESULTS, video_used_count + media_count) if kind == "video" else 0,
         "media_video_remaining": media_remaining,
         "media_has_next_page": media_has_next_page,
     }
@@ -2129,7 +2132,7 @@ def api_chat_upload(request):
                 for item in riwayat
                 if item.get("role") == "assistant"
             )
-            video_remaining = max(0, 50 - video_used_count)
+            video_remaining = max(0, VIDEO_SEARCH_MAX_RESULTS - video_used_count)
             if direct_page:
                 page_url = direct_page.group(1).rstrip(".,;)")
                 hasil = {
@@ -2223,7 +2226,7 @@ def api_chat_upload(request):
             answer = str(answer)
         answer = _limit_video_cards_for_chat(
             answer,
-            max(0, 50 - video_used_count),
+            max(0, VIDEO_SEARCH_MAX_RESULTS - video_used_count),
             language=language,
         )
 
