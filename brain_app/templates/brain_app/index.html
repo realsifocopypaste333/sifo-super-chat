@@ -2744,9 +2744,9 @@ async function send(options={}){
    const page=Math.max(1,Number(d.media_page)||1);
    const next=document.createElement('button');
    next.type='button';next.className='sifo-video-next-page';
-   next.textContent=uiLanguage()==='en'?'Next 20 videos →':'Video berikutnya (20) →';
+   next.textContent=uiLanguage()==='en'?'Load next 50 videos →':'Muat 50 video berikutnya →';
    next.style.cssText='display:inline-flex;align-items:center;gap:8px;margin:12px 0;padding:9px 14px;border:1px solid var(--border-color,#888);border-radius:10px;background:var(--surface-2,transparent);color:inherit;cursor:pointer;font-weight:600';
-   next.addEventListener('click',()=>{next.disabled=true;next.textContent=uiLanguage()==='en'?'Loading next videos…':'Memuat video berikutnya…';send({message,mediaPage:page+1})},{once:true});
+   next.addEventListener('click',()=>{next.disabled=true;next.textContent=uiLanguage()==='en'?'Loading next 50 videos…':'Memuat 50 video berikutnya…';send({message,mediaPage:page+1})},{once:true});
    pending.content.append(next);
   }
   history.push({role:'assistant',content:String(answer)});
