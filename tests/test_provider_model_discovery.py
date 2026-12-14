@@ -515,6 +515,86 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             "Text Generation",
         )
 
+    def test_cloudflare_catalog_extracts_explicit_function_calling_capability(self):
+        self.assertTrue(providers._cloudflare_model_function_calling({
+            "properties": [{"property_id": "function_calling", "value": "true"}],
+        }))
+        self.assertFalse(providers._cloudflare_model_function_calling({
+            "properties": [{"property_id": "function_calling", "value": "false"}],
+        }))
+        self.assertTrue(providers._cloudflare_model_function_calling({
+            "function_calling": True,
+        }))
+        self.assertIsNone(providers._cloudflare_model_function_calling({
+            "task": "Text Generation",
+        }))
+
+    def test_cloudflare_auto_uses_new_model_only_when_function_calling_is_explicit(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        unknown_text_model = {
+            "id": "@cf/vendor/plain-chat-model",
+            "tier_class": "free",
+            "function_calling": False,
+        }
+        new_tool_model = {
+            "id": "@cf/vendor/new-agent-model",
+            "tier_class": "free",
+            "function_calling": True,
+        }
+        with (
+            patch.object(
+                providers, "detect_custom_provider",
+                return_value=(
+                    "cloudflare_workers_ai", "Cloudflare Workers AI",
+                    f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+                ),
+            ),
+            patch.object(
+                providers, "_resolve_profile_account_tier",
+                return_value=("free_unconfirmed", "Workers Free test"),
+            ),
+            patch.object(
+                providers, "discover_profile_model_catalog",
+                return_value=[unknown_text_model, new_tool_model],
+            ),
+            patch.object(
+                providers, "_persist_verified_custom_profile",
+                return_value={"id": "cloudflare-new-model"},
+            ),
+            patch.object(providers, "aktifkan_custom_profile"),
+            patch.object(providers, "simpan_konfig"),
+        ):
+            result = providers.auto_configure_custom_provider(
+                "cfut_" + "g" * 48, account_tier="auto", account_id=account_id
+            )
+        self.assertEqual(result["model"], "@cf/vendor/new-agent-model")
+
+    def test_cloudflare_auto_refuses_to_guess_when_catalog_has_no_tool_capable_model(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        catalog = [{
+            "id": "@cf/vendor/plain-chat-model",
+            "tier_class": "free",
+            "function_calling": False,
+        }]
+        with (
+            patch.object(
+                providers, "detect_custom_provider",
+                return_value=(
+                    "cloudflare_workers_ai", "Cloudflare Workers AI",
+                    f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+                ),
+            ),
+            patch.object(
+                providers, "_resolve_profile_account_tier",
+                return_value=("free_unconfirmed", "Workers Free test"),
+            ),
+            patch.object(providers, "discover_profile_model_catalog", return_value=catalog),
+        ):
+            with self.assertRaisesRegex(RuntimeError, "function calling"):
+                providers.auto_configure_custom_provider(
+                    "cfut_" + "h" * 48, account_tier="auto", account_id=account_id
+                )
+
     def test_cloudflare_auto_tier_allows_current_free_models_and_blocks_paid_only_models(self):
         tier, message = providers._resolve_profile_account_tier(
             "cloudflare_workers_ai", "auto", "cfut-test-token"
