@@ -135,10 +135,18 @@ managed = {
     "DJANGO_DEBUG": "0",
     "DJANGO_SECRET_KEY": values.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(64),
     "SIFO_DJANGO_BIND_HOST": "127.0.0.1",
-    "SIFO_PROMPT_COMPRESSION": "off",
-    "SIFO_STANDALONE": "1",
-    "SIFO_EMBEDDINGS": "off",
 }
+# These flags were forced by older standalone installers and hid existing
+# local Ollama/LiteLLM integrations. Remove only those installer-owned values.
+lines = [
+    line for line in lines
+    if not (
+        "=" in line and not line.lstrip().startswith("#")
+        and line.split("=", 1)[0].strip() in {
+            "SIFO_STANDALONE", "SIFO_EMBEDDINGS", "SIFO_PROMPT_COMPRESSION"
+        }
+    )
+]
 kept = [line for line in lines if not (
     "=" in line and not line.lstrip().startswith("#")
     and line.split("=", 1)[0].strip() in managed
@@ -157,8 +165,49 @@ PYENV
 as_root chown "$RUN_USER:$RUN_GROUP" "$DIR/.env"
 as_root chmod 0600 "$DIR/.env"
 
-# Move only local-runtime defaults to a direct API profile; preserve existing API profiles.
+# Preserve the user's AI provider and all provider settings.
+# Older standalone installers replaced Ollama/LiteLLM with OpenAI. If that
+# exact migration happened, restore the latest pre-standalone backup first.
 as_user python3 - "$DIR/brain_config.json" <<'PYCONFIG'
+import json, os, pathlib, sys, tempfile
+path = pathlib.Path(sys.argv[1])
+data = {}
+if path.exists():
+    try:
+        current = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(current, dict):
+            data = current
+    except (OSError, json.JSONDecodeError):
+        pass
+provider = str(data.get("provider") or "").strip().lower()
+model = str(data.get("model") or "").strip().lower()
+if provider in {"openai", "custom_openai"} and model == "gpt-4o-mini":
+    backups = sorted(path.parent.glob(path.name + ".before-standalone-*"), key=lambda p: p.stat().st_mtime, reverse=True)
+    for backup in backups:
+        try:
+            previous = json.loads(backup.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(previous, dict) and str(previous.get("provider") or "").strip().lower() in {"ollama", "litellm"}:
+            data = previous
+            fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as f:
+                    json.dump(data, f, ensure_ascii=False, indent=2)
+                    f.write("\\n"); f.flush(); os.fsync(f.fileno())
+                os.chmod(tmp, 0o600)
+                pathlib.Path(tmp).replace(path)
+            except Exception:
+                try: pathlib.Path(tmp).unlink()
+                except FileNotFoundError: pass
+                raise
+            print("Restored the previous Ollama/LiteLLM provider configuration from backup.")
+            break
+    else:
+        print("Existing provider configuration preserved; no backup migration found.")
+else:
+    print("Existing provider configuration preserved; no provider changes made.")
+PYCONFIG'
 import os, json, pathlib, sys, tempfile
 from datetime import datetime, timezone
 path = pathlib.Path(sys.argv[1])
