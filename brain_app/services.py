@@ -3093,8 +3093,8 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             ("Exact phrase", "videos", f'"{query}"', min(60, candidate_limit))
         )
 
-    # Search YouTube through yt-dlp, Invidious and Piped independently.
-    # Other providers remain fallback results and are ordered after YouTube.
+    # yt-dlp is the primary YouTube search path. Invidious/Piped may only
+    # supplement YouTube video IDs; they are never used as replacement players.
     provider_queries = (
         ("YouTube", "text", f"site:youtube.com {query}", min(100, candidate_limit * 2)),
     )
@@ -3152,8 +3152,8 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
         except Exception as exc:
             logger.warning("Primary yt-dlp YouTube search failed: %s", exc.__class__.__name__)
 
-    # When yt-dlp has enough YouTube videos to fill this page, do not wait for
-    # DDGS, Invidious, Piped, Odysee or PeerTube. They are true fallbacks only.
+    # A full yt-dlp YouTube page returns immediately. If it is short, use
+    # YouTube-only search/index sources to find more official YouTube video IDs.
     youtube_page_is_full = (
         media_kind == "video"
         and len(youtube_primary_results) >= page_offset + page_size
@@ -3284,7 +3284,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
 
 
 def tool_video_search(query: str, max_results: int = 50, page: int = 1) -> str:
-    """Search YouTube first: 30 results on page one, up to 20 on page two."""
+    """Search only YouTube: 30 official results on page one, up to 20 on page two."""
     return _tool_platform_media_search(query, max_results, "video", page=page)
 
 
