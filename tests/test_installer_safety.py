@@ -64,15 +64,26 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn("systemctl stop sifo-super-chat sifo-litellm ollama", source)
         self.assertIn("stop sifo-super-chat.service sifo-litellm.service", source)
 
-    def test_installer_exposes_five_profiles_and_cancel_precedes_host_changes(self):
+    def test_installer_exposes_standalone_submenu_and_cancel_precedes_host_changes(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("INSTALLATION PROFILE / PROFIL INSTALASI", source)
         for option in ("INSTALL ULANG SEMUA", "HANYA SIFO SUPER CHAT",
-                       "INSTALL MANUAL SATU PER SATU", "SUDAH ADA SEMUA (SKIP)", "BATAL"):
+                       "PILIH INSTALASI KHUSUS SIFO SUPER CHAT",
+                       "INSTALL MANUAL SATU PER SATU", "SUDAH ADA SEMUA (SKIP)", "BATAL",
+                       "HANYA SIFO SUPER CHAT (MANDIRI)"):
             self.assertIn(option, source)
-        self.assertLess(source.index('5) say "Instalasi dibatalkan'),
-                        source.index('SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"'))
+        host_changes = source.index('SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"')
+        self.assertLess(source.index('    6)\\n      say "Instalasi dibatalkan'), host_changes)
+        standalone_menu = source.index('    3)\\n      printf')
+        standalone_dispatch = source.index('exec bash "$DIR/install-sifo-super-chat.sh"', standalone_menu)
+        self.assertLess(standalone_dispatch, host_changes)
+        self.assertIn('exec sudo bash "$DIR/install-sifo-super-chat.sh"', source)
+        self.assertIn('standalone_args=("--lang=$LC")', source)
+        self.assertIn('standalone_args+=("--skip-voice")', source)
+        self.assertIn('Pilihan [1/2/3/4/5/6] (default 4)', source)
+        self.assertIn('Pilihan [1/2] (default 2)', source)
         self.assertIn('INSTALL_SELECTION_MODE="core"', source)
+        self.assertIn('INSTALL_SELECTION_MODE="manual"', source)
         self.assertIn('INSTALL_SELECTION_MODE="skip"', source)
         self.assertIn('cleanup_companion_integrations_for_core', source)
         self.assertIn('INSTALL_SELECTION_MODE" != "core"', source)
