@@ -291,7 +291,7 @@ Use **Apply Changes** to apply the selected appearance. **Reset Defaults** retur
 
 **Language is separate from voice:** the top-bar ID / EN selector changes interface copy and UI accessibility labels/tooltips in both the React shell and embedded workspace. It does not translate conversations or change Piper voice profiles or dictation/STT language; those are configured independently in Voice Studio.
 
-After installation, only the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/` is opened automatically. INSTALL ALL and SKIP leave Hermes Gateway, native Hermes Webapp (`8000`), modified Hermes WebUI (`8787`), LAN Bridge and OpenCode Web stopped and disabled for automatic startup while preserving their configuration and data. To use native Hermes manually, run `sifo-ecosystem native-webui-open` from the desktop; this prepares loopback access and uses the official one-use `hermes webapp` browser handoff. MANUAL still offers per-component install/update choices, but companion services remain stopped until the user starts them explicitly with `sifo-ecosystem`.
+After installation, only the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/` is opened automatically. The fixed SIFO Core installer does not install or manage Hermes Gateway, Hermes WebUI, LAN Bridge or OpenCode. Any separately installed companion application is operated independently.
 
 
 ## 16. Lisensi setiap bagian proyek dan aset
