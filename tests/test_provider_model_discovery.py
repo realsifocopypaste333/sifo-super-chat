@@ -410,7 +410,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             post.call_args.kwargs["json"]["messages"],
             [{"role": "user", "content": "hello"}],
         )
-        self.assertNotIn("max_tokens", post.call_args.kwargs["json"])
+        self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 2048)
         self.assertEqual(post.call_args.kwargs["json"]["tools"], [tool])
 
     def test_cloudflare_saved_profile_probe_uses_full_sifo_tool_schema(self):
