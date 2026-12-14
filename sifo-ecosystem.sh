@@ -1178,7 +1178,11 @@ cmd_repair_existing() {
     gateway_scope=system; gateway_unit="$gateway_system_unit"
   fi
   if [[ -n "$gateway_unit" ]]; then
-    unit_state="$([[ "$gateway_scope" == user ]] && user_systemctl is-active "$gateway_unit" 2>/dev/null || systemctl_root is-active "$gateway_unit" 2>/dev/null || true)"
+    if [[ "$gateway_scope" == user ]]; then
+      unit_state="$(user_systemctl is-active "$gateway_unit" 2>/dev/null || true)"
+    else
+      unit_state="$(systemctl_root is-active "$gateway_unit" 2>/dev/null || true)"
+    fi
     if [[ "$unit_state" == active ]]; then
       say "KEEP: $gateway_unit sudah active."
     elif [[ "$unit_state" == activating ]]; then
