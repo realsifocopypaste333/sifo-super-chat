@@ -607,6 +607,7 @@ class InstallerDocumentationTests(unittest.TestCase):
         readme = (root / "README.md").read_text(encoding="utf-8")
         install_guide = (root / "docs/INSTALL-SIFO-ONLY.md").read_text(encoding="utf-8")
         checklist = (root / "docs/RELEASE-CHECKLIST.md").read_text(encoding="utf-8")
+        testing = (root / "TESTING.md").read_text(encoding="utf-8")
         controller = (root / "sifo-ctl.sh").read_text(encoding="utf-8")
 
         self.assertIn("Pilihan [1/2/3/4/5/6] (default 4)", installer)
@@ -625,6 +626,9 @@ class InstallerDocumentationTests(unittest.TestCase):
         self.assertIn("six choices", help_doc)
         self.assertIn("enam pilihan", help_doc)
         self.assertIn("all six main installer menu choices", checklist)
+        self.assertIn("Documentation/help regression tests", testing)
+        self.assertIn("install-sifo-super-chat.sh --help", testing)
+        self.assertIn("sifo-ctl.sh --help", testing)
         self.assertNotIn("offers five profiles", technical)
         self.assertNotIn("menampilkan lima profil", help_doc)
         self.assertNotIn("choose one of five profiles", help_doc)
