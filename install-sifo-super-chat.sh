@@ -31,8 +31,8 @@ Penggunaan: sudo bash install-sifo-super-chat.sh [--lang=id|--lang=en] [--skip-v
 Installer SIFO saja: memasang SIFO dan Git/SQLite Orchestrator internalnya.
 Installer ini tidak memasang, menjalankan, menghentikan, menghapus, menonaktifkan,
 atau mengonfigurasi Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge. Aplikasi
-dan layanan yang sudah ada dibiarkan tidak tersentuh. Sebelum memakai chat AI,
-tambahkan dan aktifkan API key langsung dari halaman Custom AI Models.
+dan layanan yang sudah ada dibiarkan tidak tersentuh. Gunakan provider yang sudah dikonfigurasi,
+termasuk integrasi Ollama dan LiteLLM; API key langsung hanya diperlukan untuk provider API.
 
 Jalur melalui installer utama: jalankan "sudo bash install.sh", pilih bahasa,
 pilih 3, lalu pilih 1 pada submenu SIFO mandiri. Default menu utama 4; default
