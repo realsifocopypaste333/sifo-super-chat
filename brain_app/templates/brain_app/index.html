@@ -3036,13 +3036,55 @@ async function loadCustomProvider(){
  try{const d=await(await api('/api/konfig/')).json();const x=d.custom||{};$('custom-provider-label').value=x.label||'';$('custom-provider-model').value=x.model||'';$('custom-provider-url').value=x.base_url||'';$('custom-provider-key').value='';$('custom-provider-current').textContent=x.model?'Tersimpan: '+x.label+' · '+x.model+' · '+(x.key_ada?'API key tersimpan':'tanpa API key'):'Belum ada Custom API tersimpan.'}
  catch(e){$('custom-provider-status').textContent='Gagal memuat: '+e.message}
 }
+function providerModelDisplayName(providerId,modelId,metadata={}){
+ const id=String(modelId||'').trim();
+ if(providerId==='cloudflare_workers_ai'){
+  for(const field of ['display_name','displayName','title','label','name']){
+   const candidate=String(metadata?.[field]||'').trim();
+   if(candidate&&candidate!==id&&!candidate.startsWith('@cf/')&&/\s/.test(candidate))return candidate;
+  }
+  const parts=id.replace(/^@cf\//,'').split('/');
+  const publisherSlug=parts.length>1?parts.shift():'';
+  const slug=parts.join('/')||id;
+  const publishers={
+   google:'Google',qwen:'Qwen','zai-org':'Z.ai',openai:'OpenAI',meta:'Meta',
+   'meta-llama':'Meta','deepseek-ai':'DeepSeek',moonshotai:'Moonshot AI',
+   mistralai:'Mistral AI',nvidia:'NVIDIA',microsoft:'Microsoft',baai:'BAAI',
+   'black-forest-labs':'Black Forest Labs',stabilityai:'Stability AI',
+   deepgram:'Deepgram',writer:'Writer',tiiuae:'TII'
+  };
+  const names={
+   glm:'GLM',gpt:'GPT',oss:'OSS',fp8:'FP8',it:'IT',a4b:'A4B',a2b:'A2B',
+   a12b:'A12B',moe:'MoE',vl:'VL',bge:'BGE',llama:'Llama',gemma:'Gemma',
+   qwen:'Qwen',deepseek:'DeepSeek',kimi:'Kimi',mistral:'Mistral',
+   nemotron:'Nemotron',flux:'FLUX',whisper:'Whisper',nova:'Nova',
+   aura:'Aura',instruct:'Instruct',chat:'Chat',fast:'Fast',embed:'Embed',coder:'Coder'
+  };
+  const tokens=slug.replace(/([a-z])([0-9])/gi,'$1 $2').split(/[-_\s]+/).filter(Boolean);
+  const title=tokens.map(token=>{
+   const size=token.match(/^(\d+(?:\.\d+)?)(b|m|k)$/i);
+   if(size)return size[1]+size[2].toUpperCase();
+   return names[token.toLowerCase()]||(token.toUpperCase()===token?token:token[0].toUpperCase()+token.slice(1));
+  }).join(' ')||id;
+  const publisher=publishers[publisherSlug]||(publisherSlug?publisherSlug.replace(/-/g,' ').replace(/\b\w/g,c=>c.toUpperCase()):'');
+  return publisher?title+' ('+publisher+')':title;
+ }
+ const supplied=String(metadata?.display_name||metadata?.title||metadata?.name||'').trim();
+ return supplied&&supplied!==id&&!supplied.startsWith('@cf/')?supplied:id;
+}
+function providerModelCatalogueEntry(profile,modelId){
+ const entries=[...(Array.isArray(profile?.full_model_catalog)?profile.full_model_catalog:[]),
+  ...(Array.isArray(profile?.model_catalog)?profile.model_catalog:[])];
+ return entries.find(entry=>entry&&entry.id===modelId)||{};
+}
 function populateCustomAiDetectedModels(profileId,autoModel){
  const panel=$('custom-provider-model-refinement'),select=$('custom-provider-auto-model-choice');
  if(!panel||!select)return;
  panel.hidden=false;
  select.replaceChildren();
  const autoLabel='Auto · '+(autoModel||'rekomendasi SIFO');
- select.add(new Option(autoLabel,'__auto__'));
+ const autoOption=new Option(autoLabel,'__auto__');
+ select.add(autoOption);
  select.dataset.profileId=profileId||'';
  select.dataset.autoModel=autoModel||'';
  const load=async()=>{
@@ -3052,6 +3094,9 @@ function populateCustomAiDetectedModels(profileId,autoModel){
   const catalog=Array.isArray(profile.model_catalog)?profile.model_catalog:[];
   const models=catalog.length?catalog:(profile.models||[]).map(id=>({id}));
   const seen=new Set();
+  const displayName=providerModelDisplayName(profile.provider_id,autoModel,
+   models.find(item=>(typeof item==='string'?item:item?.id)===autoModel)||{});
+  autoOption.textContent='Auto · '+displayName+(profile.provider_id==='cloudflare_workers_ai'?' · ID: '+autoModel:'');
   models.forEach(item=>{
    const id=typeof item==='string'?item:item?.id;
    if(!id||seen.has(id))return;
@@ -3060,8 +3105,9 @@ function populateCustomAiDetectedModels(profileId,autoModel){
    const price=item.prompt_price!=null||item.completion_price!=null
     ?' · in '+(item.prompt_price??'?')+' / out '+(item.completion_price??'?'):'';
    const context=item.context_length?' · '+Number(item.context_length).toLocaleString()+' ctx':'';
-   const name=item.name&&item.name!==id?item.name+' · ':'';
-   select.add(new Option(name+id+' · '+tier+price+context,id));
+   const name=providerModelDisplayName(profile.provider_id,id,item);
+   const technicalId=profile.provider_id==='cloudflare_workers_ai'?' · ID: '+id:'';
+   select.add(new Option(name+technicalId+' · '+tier+price+context,id));
   });
   const summary=$('custom-provider-model-summary');
   if(summary)summary.textContent=(profile.provider_label||'Provider')+' · '+models.length+' model dari katalog API key ini. Auto tetap menjadi rekomendasi awal. Setiap model yang dipilih akan diperiksa ulang terhadap key, endpoint, dan tier sebelum diaktifkan.';
@@ -3175,6 +3221,10 @@ function renderUniversalAiResults(result,profile){
  const rawCatalog=Array.isArray(profile.model_catalog)&&profile.model_catalog.length
   ?profile.model_catalog:(Array.isArray(profile.models)&&profile.models.length?profile.models:(result.models||[]));
  const modelTotal=rawCatalog.length;
+ const providerId=profile.provider_id||result.provider||'';
+ const autoModelEntry=rawCatalog.find(item=>item&&typeof item==='object'&&item.id===result.model)||{};
+ const autoModelName=providerModelDisplayName(providerId,result.model,autoModelEntry);
+ const autoModelValue=providerId==='cloudflare_workers_ai'?autoModelName+' · ID: '+result.model:autoModelName;
  const fields=[
   ['Provider',result.provider_label||result.label||result.provider],
   ['Provider ID',result.provider],
@@ -3182,7 +3232,7 @@ function renderUniversalAiResults(result,profile){
   ['Endpoint',result.base_url||profile.base_url],
   ['Tier akun',result.resolved_tier||profile.resolved_tier||result.account_tier||'auto'],
   ['Metode deteksi tier',profile.tier_detection||result.tier_detection||'—'],
-  ['Model otomatis',result.model],
+  ['Model otomatis',autoModelValue],
   ['Total model ditemukan',String(modelTotal)],
   ['Status verifikasi',profile.verification_status||result.verification_status||'valid'],
   ['Pesan verifikasi',profile.verification_message||'Tidak ada peringatan'],
@@ -3203,12 +3253,16 @@ function renderUniversalAiResults(result,profile){
  universalAiDetectedModels.forEach(model=>{
   const row=document.createElement('div');row.className='list-item';row.dataset.model=model.id;
   const info=document.createElement('span');
-  const title=document.createElement('strong');title.textContent=model.id;
+  const title=document.createElement('strong');title.textContent=providerModelDisplayName(providerId,model.id,model);
   const detail=document.createElement('small');
   const tier=model.tier_class||model.price_class||model.account_cost_class||'tier belum diketahui';
   const price=(model.prompt_price!=null?'Input: '+model.prompt_price:'')
    +(model.completion_price!=null?' · Output: '+model.completion_price:'');
-  detail.textContent=tier+(price?' · '+price:'')+(model.context_length?' · Context '+model.context_length:'');
+  const description=typeof model.description==='string'&&model.description.trim()
+   ?' · '+model.description.trim().slice(0,220):'';
+  const technicalId=providerId==='cloudflare_workers_ai'?'ID: '+model.id+' · ':'';
+  const task=model.task?' · '+model.task:'';
+  detail.textContent=technicalId+tier+(price?' · '+price:'')+(model.context_length?' · Context '+model.context_length:'')+task+description;
   info.append(title,detail);
   const isActive=model.id===result.model;
   const activate=document.createElement('button');activate.type='button';activate.className='btn';
@@ -3228,8 +3282,10 @@ function renderUniversalAiResults(result,profile){
      const button=item.querySelector('button'),selected=item.dataset.model===model.id;
      if(button){button.disabled=selected;button.textContent=selected?'Aktif':'Aktifkan model'}
     });
-    $('universal-ai-summary').textContent='Model aktif saat ini: '+model.id+' · '+universalAiDetectedModels.length+' model tetap tersedia untuk dipilih.';
-    $('universal-ai-status').textContent='Berhasil: '+model.id+' sekarang aktif dan tersedia di pemilih model utama serta AI Model Manager.';
+    const activeName=providerModelDisplayName(providerId,model.id,model);
+    const activeLabel=providerId==='cloudflare_workers_ai'?activeName+' ('+model.id+')':activeName;
+    $('universal-ai-summary').textContent='Model aktif saat ini: '+activeLabel+' · '+universalAiDetectedModels.length+' model tetap tersedia untuk dipilih.';
+    $('universal-ai-status').textContent='Berhasil: '+activeLabel+' sekarang aktif dan tersedia di pemilih model utama serta AI Model Manager.';
    }catch(error){
     activate.disabled=false;activate.textContent='Coba lagi';
     $('universal-ai-status').textContent='Gagal mengaktifkan '+model.id+': '+error.message;
@@ -3643,8 +3699,7 @@ async function loadModels(){
    const n=Number(value);return Number.isFinite(n)&&n>=0?'$'+(n*1000000).toFixed(n*1000000<0.01?5:3):null;
   };
   const describeModel=(profile,model)=>{
-   const item=(profile.full_model_catalog||[]).find(entry=>entry.id===model)||
-    (profile.model_catalog||[]).find(entry=>entry.id===model)||{};
+   const item=providerModelCatalogueEntry(profile,model);
    const provider=profile.provider_id||'custom';
    const tier=profile.resolved_tier||'unresolved';
    const klass=item.account_cost_class||item.tier_class||'unknown';
@@ -3759,7 +3814,9 @@ async function loadModels(){
      const allowed=selectable.has(model)&&p.key_ada!==false;
      const description=describeModel(p,model);
      const reason=allowed?'':disabledReason(p,model);
-     const label=model+'  ·  '+description+(allowed?'':'  ·  '+reason);
+     const modelName=providerModelDisplayName(p.provider_id,model,providerModelCatalogueEntry(p,model));
+     const technicalId=p.provider_id==='cloudflare_workers_ai'?'  ·  ID: '+model:'';
+     const label=modelName+technicalId+'  ·  '+description+(allowed?'':'  ·  '+reason);
      const primaryOption=new Option(label,value);
      const settingsOption=new Option(label,value);
      primaryOption.disabled=!allowed;settingsOption.disabled=!allowed;
@@ -3770,8 +3827,8 @@ async function loadModels(){
      const tile=document.createElement('button');tile.type='button';
      tile.className='custom-ai-model-option'+(isActive?' is-active':'');
      tile.disabled=!allowed;tile.setAttribute('aria-pressed',String(!!isActive));
-     const title=document.createElement('strong');title.textContent=model;
-     const detail=document.createElement('small');detail.textContent=description+(reason?' · '+reason:'');
+     const title=document.createElement('strong');title.textContent=modelName;
+     const detail=document.createElement('small');detail.textContent=(technicalId?technicalId.trim()+' · ':'')+description+(reason?' · '+reason:'');
      tile.append(title,detail);
      tile.addEventListener('click',()=>{custom.value=value;activateModel(value);});
      modelGrid.append(tile);
@@ -3806,7 +3863,9 @@ async function loadModels(){
      :['google','groq'].includes(activeProfile.provider_id)&&activeProfile.resolved_tier==='free_unconfirmed'
       ?(english?'Free-eligible model filter · billing unknown':'filter model eligible Free · billing belum diketahui')
       :(activeProfile.resolved_tier||'free').toUpperCase()+' tier';
-    info.textContent='Aktif: '+(activeProfile.provider_label||'Custom Endpoint')+' · '+activeProfile.label+' / '+d.active.model+' · '+tier;
+    const activeName=providerModelDisplayName(activeProfile.provider_id,d.active.model,providerModelCatalogueEntry(activeProfile,d.active.model));
+    const activeModelText=activeProfile.provider_id==='cloudflare_workers_ai'?activeName+' ('+d.active.model+')':activeName;
+    info.textContent='Aktif: '+(activeProfile.provider_label||'Custom Endpoint')+' · '+activeProfile.label+' / '+activeModelText+' · '+tier;
    }else{
     info.textContent='Belum ada profil Custom AI aktif.';
    }
@@ -3837,7 +3896,9 @@ async function activateModel(value){
     if(select&&[...select.options].some(option=>option.value===value))select.value=value;
    });
   }
-  status('Model aktif: '+model);
+  const activeProfile=(await (await api('/api/provider/profiles/')).json()).profiles?.find(profile=>profile.id===provider.slice('custom_profile_'.length));
+  status('Model aktif: '+providerModelDisplayName(activeProfile?.provider_id,model,providerModelCatalogueEntry(activeProfile||{},model))+
+   (activeProfile?.provider_id==='cloudflare_workers_ai'?' ('+model+')':''));
  }catch(e){status(e.message);await loadModels()}
 }
 $('model-select').onchange=e=>activateModel(e.target.value);
