@@ -1479,7 +1479,7 @@ if path.exists():
                 try:
                     with os.fdopen(fd, "w", encoding="utf-8") as stream:
                         json.dump(previous, stream, ensure_ascii=False, indent=2)
-                        stream.write("\\n")
+                        stream.write("\n")
                         stream.flush()
                         os.fsync(stream.fileno())
                     os.chmod(tmp, 0o600)
@@ -1499,7 +1499,7 @@ if env_path.exists():
         and line.split("=", 1)[0].strip() in {"SIFO_STANDALONE", "SIFO_EMBEDDINGS", "SIFO_PROMPT_COMPRESSION"}
     )]
     if filtered != lines:
-        env_path.write_text("\\n".join(filtered) + "\\n", encoding="utf-8")
+        env_path.write_text("\n".join(filtered) + "\n", encoding="utf-8")
 PYRECOVER
 
 ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
