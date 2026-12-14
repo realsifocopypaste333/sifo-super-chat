@@ -4202,6 +4202,9 @@ function setCompressionState(state,badge,title,description){
 }
 function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan dievaluasi ketika pesan terkumpul dan ambang tercapai.'){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
+ // A reset/new/history-loaded chat has no live compressor event to display.
+ // Historical diagnostics are rendered explicitly after the conversation is loaded.
+ setCompressionMonitorVisible(false,false);
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  setCompressionState('idle','STANDBY','Compressor siap memantau',message);
  compressionText('compression-engine-value','Hermes ContextCompressor');
@@ -4274,11 +4277,10 @@ function setCompressionMonitorVisible(visible,save=true){
  }
 }
 function loadCompressionMonitorPreference(){
- // The AI status is part of the normal chat surface and is visible by default.
- // Respect an explicit hide choice only if a future UI control stores "0".
- let shown=true;
- try{shown=localStorage.getItem('sifo-show-compression-monitor')!=='0'}catch(e){}
- setCompressionMonitorVisible(shown,false);
+ // Never replay a previous request's transient panel on page load. A real
+ // compressor event will reveal it for the active request or restored history.
+ // Ignore the legacy localStorage flag written by older builds on every request.
+ setCompressionMonitorVisible(false,false);
 }
 loadCompressionMonitorPreference();
 const compressionMonitorScroll=$('compression-monitor-scroll');
@@ -4286,7 +4288,7 @@ $('compression-scroll-up')?.addEventListener('click',()=>compressionMonitorScrol
 $('compression-scroll-down')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
 function setCompressionRunning(){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
- setCompressionMonitorVisible(true,true);
+ setCompressionMonitorVisible(true,false);
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  setCompressionState('running','CHECKING','Memeriksa konteks dan GPU Vulkan','Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.');
  compressionText('compression-reason-value','Permintaan sedang dievaluasi oleh compressor.');
@@ -4299,12 +4301,18 @@ function setCompressionFailure(message){
 }
 function renderCompressionStatus(stats,response={}){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
- setCompressionMonitorVisible(true,true);
- compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  if(!stats||typeof stats!=='object'||Array.isArray(stats)){
   stats={mode:'not_run',reason:'compression_not_run',estimated_tokens_saved:0,messages_compressed:0,summary_updated:false};
  }
  const reason=String(stats.reason||'compression_diagnostics_not_recorded');
+ // `not_run` is valid for media/source-reader/special routes, but it is not a
+ // compressor event. Do not resurrect that stale diagnostic when history opens.
+ if(reason==='compression_not_run'||String(stats.mode||'').toLowerCase()==='not_run'){
+  setCompressionMonitorVisible(false,false);
+  return;
+ }
+ setCompressionMonitorVisible(true,false);
+ compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  const statsConfiguredMode=String(stats.configured_mode||'tidak diketahui');
  const info=COMPRESSION_REASON_INFO[reason]||{
   state:'idle',
