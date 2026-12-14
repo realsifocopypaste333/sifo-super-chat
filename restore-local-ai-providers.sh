@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Restore SIFO local-provider integration and the normal companion-service view.
-# Never install, remove, disable, or reconfigure external runtimes. The final
-# SIFO start-all only starts services already detected by the ecosystem manager.
+# Restore only the legacy SIFO provider/profile markers. For optional
+# systemd repair, delegate to the existing-unit-only manager command below.
+# Never install, remove, disable, or reconfigure external AI runtimes.
 
 DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 if [[ ! -f "$DIR/manage.py" ]]; then
@@ -244,15 +244,8 @@ fi
 # command below does not depend on start-components and only repairs existing
 # unhealthy components plus the specifically missing Hermes Agent CLI.
 
-# 5) Restart only SIFO itself to reload the restored provider settings, then
-# repair only Hermes Agent / existing unhealthy WebUI / existing inactive OpenCode.
-if command -v systemctl >/dev/null 2>&1 && systemctl cat sifo-super-chat.service >/dev/null 2>&1; then
-  systemctl daemon-reload
-  systemctl restart sifo-super-chat.service
-  systemctl is-active --quiet sifo-super-chat.service
-  printf '[OK] SIFO Super Chat direstart; Ollama dan LiteLLM tidak direstart.\n'
-fi
-
+# 5) Only inspect/repair already-installed Hermes and OpenCode systemd units.
+# Do not restart SIFO, Ollama, or LiteLLM as part of this targeted operation.
 if [[ -f "$DIR/sifo-ecosystem.sh" ]]; then
   if SUDO_USER="$RUN_USER" USER="$RUN_USER" HOME="$APP_HOME" PATH="$APP_HOME/.local/bin:$APP_HOME/.hermes/bin:$APP_HOME/.opencode/bin:/usr/local/bin:/usr/bin:/bin" bash "$DIR/sifo-ecosystem.sh" repair-existing; then
     printf '[OK] Perbaikan komponen bermasalah selesai.\n'
@@ -263,5 +256,5 @@ else
   printf '[WARN] sifo-ecosystem.sh tidak ditemukan; provider dipulihkan, tetapi perbaikan Hermes/OpenCode dilewati.\n' >&2
 fi
 
-printf '\n[SELESAI] Hanya Hermes Agent yang dipasang bila belum ada; unit WebUI/OpenCode existing hanya diperbaiki bila tidak sehat.\n'
-printf '[INFO] Ollama/LiteLLM dan layanan lain yang sehat tidak disentuh; Gateway/Bridge yang tidak ada tetap dilewati.\n'
+printf '\n[SELESAI] Tidak ada komponen yang diinstal ulang. Hanya unit systemd existing yang diperiksa/diperbaiki.\n'
+printf '[INFO] SIFO, Ollama, LiteLLM, serta layanan sehat lainnya tidak direstart atau diubah.\n'
