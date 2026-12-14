@@ -3181,49 +3181,59 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             return []
 
     candidates = []
-    # YouTube is the primary provider. Run its direct yt-dlp search first and
-    # collect those cards before waiting for any search index or alternate site.
+    youtube_primary_results = []
     if media_kind == "video":
+        # YouTube is the primary provider. Run its direct yt-dlp search first
+        # and collect those cards before waiting for any search index or site.
         try:
-            candidates.extend(
-                _youtube_search_candidates(query, candidate_limit) or []
-            )
+            youtube_primary_results = _youtube_search_candidates(
+                query, candidate_limit
+            ) or []
+            candidates.extend(youtube_primary_results)
         except Exception as exc:
             logger.warning("Primary yt-dlp YouTube search failed: %s", exc.__class__.__name__)
 
-    with ThreadPoolExecutor(
-        max_workers=min(20, len(search_jobs) + len(provider_queries) + 8),
-        thread_name_prefix="sifo-media-search",
-    ) as executor:
-        futures = [
-            executor.submit(run_provider_search, platform, method_name, search_query, limit)
-            for platform, method_name, search_query, limit in search_jobs
-        ]
-        provider_futures = [
-            executor.submit(run_provider_search, platform, method_name, search_query, limit)
-            for platform, method_name, search_query, limit in provider_queries
-        ]
-        if media_kind == "video":
-            # Additional YouTube indexes are fallbacks only; yt-dlp has
-            # already been tried synchronously above.
-            youtube_futures = [
-                executor.submit(_invidious_search_candidates, query, candidate_limit),
-                executor.submit(_piped_search_candidates, query, candidate_limit),
+    # When yt-dlp has enough YouTube videos to fill this page, do not wait for
+    # DDGS, Invidious, Piped, Odysee or PeerTube. They are true fallbacks only.
+    youtube_page_is_full = (
+        media_kind == "video"
+        and len(youtube_primary_results) >= page_offset + page_size
+    )
+
+    if not youtube_page_is_full:
+        with ThreadPoolExecutor(
+            max_workers=min(20, len(search_jobs) + len(provider_queries) + 8),
+            thread_name_prefix="sifo-media-search",
+        ) as executor:
+            futures = [
+                executor.submit(run_provider_search, platform, method_name, search_query, limit)
+                for platform, method_name, search_query, limit in search_jobs
             ]
-        else:
-            youtube_futures = [
-                executor.submit(_youtube_search_candidates, query, candidate_limit)
+            provider_futures = [
+                executor.submit(run_provider_search, platform, method_name, search_query, limit)
+                for platform, method_name, search_query, limit in provider_queries
             ]
-        fallback_futures = [
-            executor.submit(_odysee_search_candidates, query, min(50, candidate_limit), media_kind),
-            executor.submit(_bilibili_search_candidates, query, min(50, candidate_limit)),
-            executor.submit(_peertube_search_candidates, query, min(50, candidate_limit)),
-        ]
-        for future in futures + provider_futures + youtube_futures + fallback_futures:
-            try:
-                candidates.extend(future.result() or [])
-            except Exception as exc:
-                logger.info("Media provider result unavailable: %s", exc.__class__.__name__)
+            if media_kind == "video":
+                # Additional YouTube indexes are fallbacks only; yt-dlp has
+                # already been tried synchronously above.
+                youtube_futures = [
+                    executor.submit(_invidious_search_candidates, query, candidate_limit),
+                    executor.submit(_piped_search_candidates, query, candidate_limit),
+                ]
+            else:
+                youtube_futures = [
+                    executor.submit(_youtube_search_candidates, query, candidate_limit)
+                ]
+            fallback_futures = [
+                executor.submit(_odysee_search_candidates, query, min(50, candidate_limit), media_kind),
+                executor.submit(_bilibili_search_candidates, query, min(50, candidate_limit)),
+                executor.submit(_peertube_search_candidates, query, min(50, candidate_limit)),
+            ]
+            for future in futures + provider_futures + youtube_futures + fallback_futures:
+                try:
+                    candidates.extend(future.result() or [])
+                except Exception as exc:
+                    logger.info("Media provider result unavailable: %s", exc.__class__.__name__)
 
     grouped = {}
     seen = set()
