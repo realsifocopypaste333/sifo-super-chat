@@ -1896,6 +1896,11 @@ function stopAllInlineMediaPlayers(){
  });
 }
 
+function sendYouTubePlayerCommand(frame,func,args=[]){
+ if(!frame?.contentWindow)return;
+ frame.contentWindow.postMessage(JSON.stringify({event:'command',func,args}), 'https://www.youtube.com');
+}
+
 document.addEventListener('click',event=>{
  const target=event.target instanceof Element?event.target:null;
  if(!target)return;
@@ -1905,6 +1910,27 @@ document.addEventListener('click',event=>{
   const trigger=wrapper&&wrapper.__sifoTrigger;
   if(wrapper&&trigger&&wrapper.parentNode)wrapper.replaceWith(trigger);
   else if(wrapper)wrapper.remove();
+  return;
+ }
+
+ const control=target.closest('[data-sifo-youtube-command]');
+ if(control){
+  const wrapper=control.closest('.sifo-inline-media-player');
+  const frame=wrapper?.querySelector('iframe.sifo-video-embed');
+  if(frame){
+   const command=control.dataset.sifoYoutubeCommand;
+   if(command==='loop'){
+    const enabled=control.getAttribute('aria-pressed')!=='true';
+    control.setAttribute('aria-pressed',String(enabled));
+    control.textContent=enabled?'↻ Loop: On':'↻ Loop: Off';
+    sendYouTubePlayerCommand(frame,'setLoop',[enabled]);
+   }else if(command==='volume'){
+    const slider=wrapper.querySelector('.sifo-youtube-volume');
+    sendYouTubePlayerCommand(frame,'setVolume',[Number(slider?.value||100)]);
+   }else{
+    sendYouTubePlayerCommand(frame,command);
+   }
+  }
   return;
  }
 
@@ -1929,9 +1955,14 @@ document.addEventListener('click',event=>{
  const isYouTubePlayer=(trigger.dataset.mediaPlatform||'').toLowerCase()==='youtube';
  if(isYouTubePlayer){
   const youtubePlayerUrl=new URL(mediaUrl);
+  const videoId=youtubePlayerUrl.pathname.split('/').filter(Boolean).pop();
   youtubePlayerUrl.searchParams.set('autoplay','1');
   youtubePlayerUrl.searchParams.set('playsinline','1');
   youtubePlayerUrl.searchParams.set('rel','0');
+  youtubePlayerUrl.searchParams.set('controls','1');
+  youtubePlayerUrl.searchParams.set('enablejsapi','1');
+  youtubePlayerUrl.searchParams.set('origin',location.origin);
+  youtubePlayerUrl.searchParams.set('loop','0');
   n.src=youtubePlayerUrl.href;
  }else n.src=mediaUrl;
  n.title=trigger.dataset.mediaTitle||'Media player';
@@ -1941,6 +1972,35 @@ document.addEventListener('click',event=>{
  n.allowFullscreen=true;
  n.className=trigger.dataset.mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
  wrapper.append(closeButton,n);
+
+ if(isYouTubePlayer){
+  const controls=document.createElement('div');
+  controls.className='sifo-youtube-controls';
+  controls.style.cssText='display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 0';
+  const labels=[
+   ['playVideo',uiLanguage()==='en'?'▶ Play':'▶ Putar'],
+   ['pauseVideo',uiLanguage()==='en'?'Ⅱ Pause':'Ⅱ Jeda'],
+   ['stopVideo',uiLanguage()==='en'?'■ Stop':'■ Berhenti'],
+   ['loop',uiLanguage()==='en'?'↻ Loop: Off':'↻ Ulang: Mati']
+  ];
+  labels.forEach(([command,label])=>{
+   const button=document.createElement('button');
+   button.type='button';button.dataset.sifoYoutubeCommand=command;
+   button.textContent=label;button.style.cssText='padding:7px 11px;border:1px solid var(--border-color,#888);border-radius:8px;background:var(--surface-2,transparent);color:inherit;cursor:pointer';
+   if(command==='loop')button.setAttribute('aria-pressed','false');
+   controls.append(button);
+  });
+  const volumeLabel=document.createElement('label');
+  volumeLabel.textContent=uiLanguage()==='en'?'Volume':'Volume';
+  volumeLabel.style.cssText='display:flex;align-items:center;gap:6px;font-size:13px';
+  const volume=document.createElement('input');
+  volume.type='range';volume.min='0';volume.max='100';volume.value='100';
+  volume.className='sifo-youtube-volume';volume.dataset.sifoYoutubeCommand='volume';
+  volume.setAttribute('aria-label',uiLanguage()==='en'?'YouTube volume':'Volume YouTube');
+  volume.addEventListener('input',()=>sendYouTubePlayerCommand(n,'setVolume',[Number(volume.value)]));
+  volumeLabel.append(volume);controls.append(volumeLabel);wrapper.append(controls);
+ }
+
  const sourceUrl=trigger.dataset.mediaSource&&safeWebUrl(trigger.dataset.mediaSource);
  if(sourceUrl&&new URL(sourceUrl).protocol==='https:'){
   const sourceLink=document.createElement('a');sourceLink.href=sourceUrl;
