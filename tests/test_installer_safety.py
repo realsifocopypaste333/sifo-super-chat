@@ -61,8 +61,14 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_installer_does_not_kill_unknown_listener_or_stop_ollama(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertNotIn("fuser -k 7779", source)
-        self.assertNotIn("systemctl stop sifo-super-chat sifo-litellm ollama", source)
-        self.assertIn("stop sifo-super-chat.service sifo-litellm.service", source)
+        self.assertIn(
+            "systemctl stop sifo-super-chat.service sifo-git-orchestrator.service sifo-litellm.service",
+            source,
+        )
+        self.assertNotIn(
+            "systemctl stop sifo-super-chat.service sifo-litellm.service ollama",
+            source,
+        )
 
     def test_installer_exposes_standalone_submenu_and_cancel_precedes_host_changes(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
@@ -96,7 +102,11 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('opencode-web.pid', source)
         self.assertIn('hermes uninstall --yes', source)
         self.assertIn('status --porcelain --untracked-files=normal', source)
-        self.assertIn('OpenCode Web is stopped and its user-local CLI is removed when identified', source)
+        self.assertIn("# Stop only the OpenCode Web process recorded by SIFO's own manager.", source)
+        self.assertIn(
+            "User-local OpenCode CLI removed; OpenCode configuration and data are preserved.",
+            source,
+        )
         self.assertIn('OpenCode data is preserved', source)
         self.assertIn('$APP_HOME/.opencode/bin/opencode', source)
         self.assertIn('$APP_HOME/.local/bin/opencode', source)
@@ -190,8 +200,9 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_automatic_profiles_leave_hermes_and_companion_webuis_stopped(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
-        self.assertIn('for optional_user_unit in litellm.service; do', installer)
-        self.assertNotIn('for optional_user_unit in litellm.service hermes-gateway.service; do', installer)
+        self.assertIn('LEGACY_USER_LITELLM_FILE=', installer)
+        self.assertIn('run_user_systemctl disable --now litellm.service', installer)
+        self.assertNotIn('run_user_systemctl start litellm.service', installer)
         self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1', installer)
         self.assertIn('export SIFO_INSTALLER_NO_COMPANION_AUTOSTART', installer)
         self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual', installer)
@@ -241,7 +252,7 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn(".env.backup.", source)
         self.assertNotIn("rm -rf venv", source)
-        self.assertIn("python3 -m venv --upgrade venv", source)
+        self.assertIn('run_as_app_user python3 -m venv --upgrade "$DIR/venv"', source)
 
     def test_voice_download_is_single_optional_step(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
@@ -310,7 +321,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('SIFO_SYSTEMD_ALREADY_STOPPED', ecosystem)
         self.assertIn('cmd_stop()', ecosystem)
         self.assertIn('opencode-web.pid', ecosystem)
-        self.assertIn('sifo-control-center.sh" stop-all', desktop)
+        self.assertIn('Exec="/bin/bash" "$DIR/sifo-ctl.sh" stop-all', desktop)
         self.assertIn('main_comment_id="Mulai hanya layanan yang dipilih sesuai profil instalasi"', desktop)
         self.assertIn('Name=Start SIFO Profile', desktop)
         self.assertIn('Name=Stop All SIFO', desktop)
@@ -327,7 +338,7 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_systemd_web_stop_propagates_to_all_ai_services(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn(
-            "PropagatesStopTo=sifo-litellm.service litellm.service ollama.service",
+            "PropagatesStopTo=sifo-litellm.service ollama.service sifo-git-orchestrator.service",
             installer,
         )
         self.assertNotIn("ExecStopPost=", installer)
@@ -632,6 +643,20 @@ class InstallerDocumentationTests(unittest.TestCase):
         self.assertNotIn("offers five profiles", technical)
         self.assertNotIn("menampilkan lima profil", help_doc)
         self.assertNotIn("choose one of five profiles", help_doc)
+
+
+
+
+class StandaloneInstallerPythonBlockTests(unittest.TestCase):
+    def test_brain_config_atomic_write_imports_os(self):
+        source = (ROOT / "install-sifo-super-chat.sh").read_text(encoding="utf-8")
+        start = source.index('as_user python3 - "$DIR/brain_config.json" <<\'PYCONFIG\'')
+        start = source.index("\\n", start) + 1
+        end = source.index("\\nPYCONFIG", start)
+        block = source[start:end]
+        self.assertRegex(block, r"(?m)^import\\s+.*\\bos\\b")
+        self.assertLess(block.index("import os"), block.index("os.fdopen"))
+        self.assertIn("os.fsync(fd)", block)
 
 
 if __name__ == "__main__":
