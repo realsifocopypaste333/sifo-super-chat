@@ -94,6 +94,7 @@ Sebelum digunakan untuk lingkungan produksi, periksa [Checklist Rilis dan Verifi
 | [Provider Configuration](docs/PROVIDER-CONFIGURATION.md) | Local and online AI providers / Penyedia AI lokal dan online |
 | [Code Studio](docs/CODE-STUDIO.md) | Coding workspace and its safety limits / Ruang kerja pemrograman dan batas keamanannya |
 | [Voice Studio](docs/VOICE-STUDIO.md) | Voice models and speech features / Model suara dan fitur ucapan |
+| [Web Research & Media Search](docs/WEB-RESEARCH-AND-MEDIA.md) | Wikipedia and source-page research, YouTube-first video search, multi-platform audio, image downloads and 7z archives / Riset Wikipedia dan halaman sumber, video YouTube, audio multi-platform, unduhan gambar dan arsip 7z |
 | [UI/UX Guide](docs/UI-UX-GUIDE.md) | Interface, layout, and preferences / Antarmuka, tata letak, dan preferensi |
 | [Git + SQLite Orchestrator](ORCHESTRATOR.md) | Knowledge storage, versioning, and recovery / Penyimpanan pengetahuan, versi, dan pemulihan |
 | [Three-store Orchestrator](docs/THREE-STORE-ORCHESTRATOR.md) | Technical design for work tracking / Rancangan teknis pencatatan pekerjaan |
