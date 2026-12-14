@@ -38,21 +38,21 @@ SIFO is the workspace that connects the tools; the AI model is supplied by Ollam
 
 ### Get started
 
-The installers target Debian/Ubuntu systems that use APT. To select SIFO-only from the main interactive installer, run:
+The main installer targets Debian/Ubuntu systems that use APT. Its fixed primary route installs **SIFO Super Chat + Ollama Vulkan + LiteLLM**:
 
 ```bash
 sudo bash install.sh
 ```
 
-After choosing the language, select **3. SIFO Super Chat Standalone**, then select **1. SIFO Super Chat Only (Standalone)** in the submenu. The submenu's default is **2. Back**, so choose 1 explicitly. Main-menu option 2 is the separate legacy SIFO Core (Ollama + LiteLLM), not the standalone mode.
+If Ollama is already installed, its binary and local models are reused. Existing model tags are preserved, a matching SIFO LiteLLM unit is kept, and healthy services are not restarted when their managed configuration is already correct. The main installer does not install, stop, disable or configure Hermes, OpenCode or LAN Bridge.
 
-You can also start the dedicated installer directly:
+For a separate SIFO-only installation **without adding Ollama or LiteLLM**, use:
 
 ```bash
 sudo bash install-sifo-super-chat.sh
 ```
 
-Both routes use the standalone installer. It installs SIFO and its internal Git/SQLite Orchestrator without installing or managing Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge; existing instances and their services are left untouched. Before using AI chat, add and activate a direct API key from the **Custom AI Models** page. Use the other main-installer profiles only when you intentionally want the legacy or companion-stack behavior.
+Configure and activate the AI provider you intend to use in SIFO before starting chat.
 
 Start with the user guide for prerequisites and setup:
 
@@ -92,21 +92,21 @@ SIFO adalah ruang kerja yang menghubungkan berbagai alat; model AI disediakan ol
 
 ### Mulai menggunakan SIFO
 
-Installer mendukung Debian/Ubuntu berbasis APT. Untuk memilih mode SIFO saja melalui installer utama, jalankan:
+Installer utama mendukung Debian/Ubuntu berbasis APT. Jalur utamanya memasang **SIFO Super Chat + Ollama Vulkan + LiteLLM**:
 
 ```bash
 sudo bash install.sh
 ```
 
-Setelah memilih bahasa, pilih **3. Pilih Instalasi Khusus SIFO Super Chat**, lalu pilih **1. Hanya SIFO Super Chat (Mandiri)** pada submenu. Default submenu adalah **2. Kembali**, jadi pilih 1 secara eksplisit. Pilihan utama nomor 2 adalah profil lama SIFO Core (Ollama + LiteLLM), bukan mode mandiri.
+Jika Ollama sudah terpasang, binary dan model lokalnya digunakan kembali. Tag model yang sudah ada tidak dihapus atau diganti, unit LiteLLM SIFO yang sudah sesuai dipertahankan, dan layanan sehat tidak direstart bila konfigurasi terkelolanya sudah cocok. Installer utama tidak memasang, menghentikan, menonaktifkan atau mengubah Hermes, OpenCode, maupun LAN Bridge.
 
-Installer khusus juga dapat dijalankan langsung:
+Untuk instalasi SIFO saja **tanpa menambahkan Ollama atau LiteLLM**, gunakan installer terpisah:
 
 ```bash
 sudo bash install-sifo-super-chat.sh
 ```
 
-Kedua jalur menjalankan installer mandiri. Installer memasang SIFO dan Git/SQLite Orchestrator internal tanpa memasang atau mengelola Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge; aplikasi dan layanan tersebut yang sudah ada dibiarkan apa adanya. Sebelum memakai chat AI, tambahkan dan aktifkan API key langsung dari halaman **Custom AI Models**. Gunakan profil installer utama yang lain hanya bila memang menginginkan perilaku legacy atau stack pendamping.
+Konfigurasikan provider AI yang ingin digunakan melalui pengaturan SIFO sebelum mengirim chat.
 
 Mulailah dari panduan pengguna untuk melihat persyaratan dan langkah pemasangan:
 
