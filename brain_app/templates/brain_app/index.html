@@ -4094,7 +4094,7 @@ function fmtTime(n){n=Math.max(0,Math.floor(Number(n)||0));return String(Math.fl
 const COMPRESSION_REASON_INFO={
  compression_not_run:{state:'idle',badge:'NOT RUN',title:'Compressor tidak dijalankan',text:'Jalur permintaan ini tidak memanggil compressor konteks. Ini normal untuk pencarian media, pembaca sumber, atau proses khusus; bukan tanda kegagalan. Riwayat tetap tersimpan.'},
  compression_diagnostics_not_recorded:{state:'idle',badge:'LEGACY DATA',title:'Diagnostik kompresi tidak tercatat',text:'Riwayat ini tidak membawa kode diagnostik compressor yang lengkap. Ini bukan bukti kompresi gagal; transkrip asli tetap disimpan.'},
- unknown_mode_safe_default_applied:{state:'idle',badge:'SAFE DEFAULT',title:'Mode kompresi tidak dikenal',text:'Mode konfigurasi "'+String(statsConfiguredMode||'tidak diketahui')+'" tidak dikenali. SIFO memakai perilaku aman dan mempertahankan riwayat asli.'},
+ unknown_mode_safe_default_applied:{state:'idle',badge:'SAFE DEFAULT',title:'Mode kompresi tidak dikenal',text:'Mode konfigurasi tidak dikenali. SIFO memakai perilaku aman dan mempertahankan riwayat asli.'},
  'unknown_mode; safe default applied':{state:'idle',badge:'SAFE DEFAULT',title:'Mode kompresi tidak dikenal',text:'Mode kompresi sebelumnya tidak dikenali. SIFO memakai perilaku aman dan mempertahankan riwayat asli.'},
  compacted:{state:'success',badge:'COMPACTED',title:'Kompresi berhasil',text:'Riwayat lama sudah dipadatkan menjadi ringkasan terstruktur dan checkpoint disimpan.'},
  below_compression_threshold:{state:'idle',badge:'STANDBY',title:'Belum perlu dikompres',text:'Estimasi konteks masih di bawah ambang pemicu. Riwayat lengkap dipakai tanpa pemadatan.'},
@@ -4241,6 +4241,9 @@ function renderCompressionStatus(stats,response={}){
   title:'Kode status compressor belum dikenali',
   text:'Kode status SIFO "'+reason+'" belum memiliki keterangan di panel ini. Data percakapan tetap dipertahankan; kode ini sendiri bukan bukti kompresi gagal.'
  };
+ const infoText=reason==='unknown_mode_safe_default_applied'
+  ?info.text+' Nilai konfigurasi yang diterima: '+statsConfiguredMode+'.'
+  :info.text;
  const state=stats.enabled===false?'off':(stats.summary_updated===true?'success':info.state);
  const saved=Number(stats.estimated_tokens_saved)||0;
  const before=Number(stats.estimated_tokens_before)||0;
@@ -4262,7 +4265,7 @@ function renderCompressionStatus(stats,response={}){
   stats.summary_updated?'Kompresi berhasil':(stats.enabled===false?'Compressor nonaktif':info.title),
   stats.summary_updated
    ?'Ringkasan checkpoint diperbarui. Pesan asli tetap tersimpan di arsip SQLite.'
-   :info.text
+   :infoText
  );
  compressionText('compression-engine-value',method);
  compressionText('compression-method-value',mode==='hermes_vulkan'?'Hermes structured summary + protected window':mode);
@@ -4279,7 +4282,7 @@ function renderCompressionStatus(stats,response={}){
  compressionText('compression-gpu-value',compressorGpu==null?'Tidak dipakai / belum dipastikan':compressionNumber(compressorGpu)+'% · '+(Number(compressorGpu)>=100?'VRAM penuh':'tidak penuh'));
  compressionText('compression-chat-gpu-value',compressionGpuText(chatGpu));
  compressionText('compression-archive-value',stats.archive==='original_messages_retained_in_sqlite'||stats.summary_updated?'Transkrip asli tetap di SQLite':'Riwayat asli tidak dipotong');
- compressionText('compression-reason-value',info.text+(stats.error?' · '+stats.error:''));
+ compressionText('compression-reason-value',infoText+(stats.error?' · '+stats.error:''));
  compressionText('compression-reason-code',reason);
  compressionText('compression-mode-value',mode);
  compressionText('compression-safety-value','Pesan awal dan terbaru dilindungi; transkrip asli SQLite tidak ditimpa; tanpa CPU fallback');
