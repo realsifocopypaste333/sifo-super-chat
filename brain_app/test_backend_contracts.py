@@ -183,6 +183,62 @@ class DirectMediaResultRoutingTests(SimpleTestCase):
         self.assertEqual(result["media_count"], 1)
         self.assertIn("![audio:", result["jawaban"])
 
+    def test_video_search_pages_50_results_and_supports_more_than_1000(self):
+        video_batch = "\n\n".join(
+            f"![video: YouTube | Ayumi video {number}](https://www.youtube.com/embed/AbCdEf12345)"
+            for number in range(50)
+        )
+        with patch.object(views, "tool_video_search", return_value=video_batch) as search:
+            result = views._build_direct_media_result(
+                {"kind": "video", "query": "Ayumi Hamasaki"},
+                language="id",
+                video_page=21,
+                video_limit=2000,
+                video_used_count=1000,
+            )
+
+        search.assert_called_once_with(
+            "Ayumi Hamasaki", max_results=2000, page=21
+        )
+        self.assertEqual(result["media_count"], 50)
+        self.assertEqual(result["media_target"], 2000)
+        self.assertEqual(result["media_video_total_limit"], 2000)
+        self.assertEqual(result["media_video_chat_count"], 1050)
+        self.assertEqual(result["media_video_remaining"], 950)
+        self.assertTrue(result["media_has_next_page"])
+        self.assertEqual(result["media_page"], 21)
+
+    def test_video_search_stops_after_the_2000_result_budget(self):
+        video_batch = "\n\n".join(
+            f"![video: YouTube | Ayumi video {number}](https://www.youtube.com/embed/AbCdEf12345)"
+            for number in range(50)
+        )
+        with patch.object(views, "tool_video_search", return_value=video_batch) as search:
+            result = views._build_direct_media_result(
+                {"kind": "video", "query": "Ayumi Hamasaki"},
+                language="id",
+                video_page=40,
+                video_limit=50,
+                video_used_count=1950,
+            )
+
+        search.assert_called_once_with(
+            "Ayumi Hamasaki", max_results=50, page=40
+        )
+        self.assertEqual(result["media_video_chat_count"], 2000)
+        self.assertEqual(result["media_video_remaining"], 0)
+        self.assertFalse(result["media_has_next_page"])
+
+    def test_chat_video_card_budget_no_longer_truncates_at_50(self):
+        answer = "\n\n".join(
+            f"![video: YouTube | Video {number}](https://www.youtube.com/embed/AbCdEf12345)"
+            for number in range(75)
+        )
+        limited = views._limit_video_cards_for_chat(answer, 2000, "id")
+        self.assertEqual(limited.count("![video:"), 75)
+        self.assertNotIn("Batas 2,000 video", limited)
+
+
 class DirectMediaSearchRankingTests(SimpleTestCase):
     def test_video_search_ranks_matching_titles_and_drops_unrelated_results(self):
         ddgs = Mock()
@@ -511,6 +567,8 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("if(video&&platform.toLowerCase()!=='youtube')", source)
         self.assertIn("if(mediaKind==='video'&&!isYouTubePlayer)return", source)
         self.assertIn("sifo-video-next-page", source)
+        self.assertIn("Muat 50 video berikutnya", source)
+        self.assertIn("Load next 50 videos", source)
         self.assertIn("mediaPage:page+1", source)
         self.assertIn("media_page", source)
         self.assertIn(".sifo-video-embed{display:block", source)
