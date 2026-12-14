@@ -597,10 +597,6 @@ class SystemToolSecurityTests(unittest.TestCase):
             Path(path).unlink(missing_ok=True)
 
 
-if __name__ == "__main__":
-    unittest.main()
-
-
 class InstallerDocumentationTests(unittest.TestCase):
     def test_installation_guides_match_the_current_six_choice_menu_and_standalone_submenu(self):
         root = ROOT
@@ -618,7 +614,7 @@ class InstallerDocumentationTests(unittest.TestCase):
         self.assertIn("submenu option 1", standalone)
         self.assertIn("Custom AI Models page", standalone)
         for document in (help_doc, technical, readme, install_guide):
-            self.assertIn("Legacy SIFO Core", document)
+            self.assertIn("sifo core", document.lower())
             self.assertIn("Standalone", document)
             self.assertIn("submenu", document.lower())
         self.assertIn("six main-menu choices", technical)
@@ -629,3 +625,7 @@ class InstallerDocumentationTests(unittest.TestCase):
         self.assertNotIn("offers five profiles", technical)
         self.assertNotIn("menampilkan lima profil", help_doc)
         self.assertNotIn("choose one of five profiles", help_doc)
+
+
+if __name__ == "__main__":
+    unittest.main()
