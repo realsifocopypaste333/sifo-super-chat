@@ -248,6 +248,37 @@ def _valid_custom_base_url(value):
     return value.strip().rstrip("/")
 
 
+def _cloudflare_response_detail(payload, api_key=""):
+    """Extract Cloudflare's standard errors[] envelope without exposing secrets."""
+    parts = []
+    if isinstance(payload, dict):
+        errors = payload.get("errors")
+        if isinstance(errors, list):
+            for item in errors[:4]:
+                if not isinstance(item, dict):
+                    continue
+                code = item.get("code")
+                message = item.get("message") or item.get("detail")
+                if message:
+                    prefix = f"[{code}] " if code is not None else ""
+                    parts.append(prefix + str(message).strip())
+        error = payload.get("error")
+        if isinstance(error, dict):
+            message = error.get("message") or error.get("detail")
+            if message:
+                parts.append(str(message).strip())
+        elif isinstance(error, str) and error.strip():
+            parts.append(error.strip())
+        if not parts:
+            message = payload.get("message") or payload.get("detail")
+            if isinstance(message, str) and message.strip():
+                parts.append(message.strip())
+    detail = "; ".join(dict.fromkeys(part for part in parts if part))
+    if api_key and detail:
+        detail = detail.replace(api_key, "[redacted]")
+    return detail[:700]
+
+
 def _provider_models_http_error(response, provider_label, api_key=""):
     """Classify read-only model-catalogue failures without leaking credentials."""
     status = response.status_code
@@ -266,6 +297,10 @@ def _provider_models_http_error(response, provider_label, api_key=""):
             if api_key:
                 message = message.replace(api_key, "[redacted]")
             detail = " Detail provider: " + message
+        elif str(provider_label).lower().startswith("cloudflare"):
+            message = _cloudflare_response_detail(payload, api_key)
+            if message:
+                detail = " Detail Cloudflare: " + message
     except (ValueError, TypeError, AttributeError):
         pass
     if status == 401:
@@ -810,7 +845,9 @@ def normalize_provider_api_key(value):
     if "=" in key:
         name, candidate = key.split("=", 1)
         env_name = name.strip()
-        if env_name and all(ch.isalnum() or ch == "_" for ch in env_name) and "API_KEY" in env_name.upper():
+        env_label = env_name.upper()
+        is_api_credential = any(marker in env_label for marker in ("API_KEY", "API_TOKEN", "AUTH_TOKEN"))
+        if env_name and all(ch.isalnum() or ch == "_" for ch in env_name) and is_api_credential:
             key = candidate.strip()
     if len(key) >= 2 and key[0] == key[-1] and key[0] in {"'", '"'}:
         key = key[1:-1].strip()
@@ -1129,6 +1166,91 @@ def _cloudflare_model_display_name(model_id, item=None):
     return f"{title} ({publisher})" if publisher else title
 
 
+def _cloudflare_token_verify_urls(api_key, account_id):
+    """Return the correct token-verification route for the credential format."""
+    if api_key.startswith("cfut_"):
+        return [
+            "https://api.cloudflare.com/client/v4/user/tokens/verify"
+        ]
+    if api_key.startswith("cfat_"):
+        return [
+            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/tokens/verify"
+        ]
+    if api_key.startswith("cfk_"):
+        raise ValueError(
+            "Cloudflare Global API Key (cfk_) bukan API Token Bearer. "
+            "SIFO saat ini memerlukan User API Token (cfut_) atau Account API Token (cfat_). "
+            "Buat token Workers AI dari Cloudflare Dashboard."
+        )
+    # Before the prefixed format, user and account API tokens were both
+    # 40-character alphanumeric strings. Their verification endpoints differ,
+    # so try the account-scoped route and then the user route.
+    if re.fullmatch(r"[A-Za-z0-9]{40}", api_key):
+        return [
+            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/tokens/verify",
+            "https://api.cloudflare.com/client/v4/user/tokens/verify",
+        ]
+    raise ValueError(
+        "Format Cloudflare API Token tidak dikenali. Gunakan cfut_ (User API Token) "
+        "atau cfat_ (Account API Token). Token lama 40 karakter dapat dipakai "
+        "dengan memilih Cloudflare Workers AI secara manual."
+    )
+
+
+def _cloudflare_verify_token(api_key, account_id):
+    """Verify User and Account API Tokens through their distinct Cloudflare routes."""
+    urls = _cloudflare_token_verify_urls(api_key, account_id)
+    last_response = None
+    last_payload = None
+    for index, verify_url in enumerate(urls):
+        try:
+            response = requests.get(
+                verify_url,
+                headers={"Authorization": f"Bearer {api_key}", "Accept": "application/json"},
+                timeout=(5, 20),
+            )
+        except requests.RequestException as exc:
+            raise ModelAccessUncertain(
+                "Tidak dapat menghubungi Cloudflare Token Verify API ("
+                + exc.__class__.__name__ + "). Periksa koneksi HTTPS keluar."
+            ) from exc
+        last_response = response
+        if response.status_code == 429 or response.status_code >= 500:
+            _provider_models_http_error(response, "Cloudflare Token Verify", api_key)
+        try:
+            payload = response.json()
+        except (ValueError, TypeError) as exc:
+            if index + 1 < len(urls):
+                continue
+            raise RuntimeError("Cloudflare Token Verify mengembalikan JSON yang tidak valid.") from exc
+        last_payload = payload
+        result = payload.get("result") if isinstance(payload, dict) else None
+        if (
+            response.status_code < 400
+            and isinstance(payload, dict)
+            and payload.get("success") is True
+            and isinstance(result, dict)
+            and str(result.get("status", "")).lower() == "active"
+        ):
+            return result
+        if index + 1 < len(urls):
+            continue
+        if response.status_code >= 400:
+            _provider_models_http_error(response, "Cloudflare Token Verify", api_key)
+        detail = _cloudflare_response_detail(payload, api_key)
+        raise ProviderAuthenticationError(
+            "Cloudflare Token Verify tidak mengonfirmasi token aktif."
+            + (f" Detail Cloudflare: {detail}" if detail else "")
+        )
+    if last_response is not None and last_response.status_code >= 400:
+        _provider_models_http_error(last_response, "Cloudflare Token Verify", api_key)
+    detail = _cloudflare_response_detail(last_payload, api_key)
+    raise ProviderAuthenticationError(
+        "Cloudflare tidak dapat memverifikasi User/Account API Token."
+        + (f" Detail Cloudflare: {detail}" if detail else "")
+    )
+
+
 def discover_cloudflare_model_catalog(api_key, account_id):
     """Verify a scoped Cloudflare token, then fetch its account's Workers AI text models.
 
@@ -1136,11 +1258,6 @@ def discover_cloudflare_model_catalog(api_key, account_id):
     neurons. The separate Workers AI OpenAI-compatible endpoint is used at runtime.
     """
     api_key = normalize_provider_api_key(api_key)
-    if not api_key.startswith(("cfut_", "cfat_")):
-        raise ValueError(
-            "Cloudflare Workers AI memerlukan User API Token (cfut_) atau Account API Token (cfat_). "
-            "Global API Key (cfk_) memakai skema autentikasi berbeda dan belum didukung detektor ini."
-        )
     account_id = str(account_id or "").strip()
     if not re.fullmatch(r"[0-9a-fA-F]{32}", account_id):
         raise ValueError(
@@ -1148,28 +1265,8 @@ def discover_cloudflare_model_catalog(api_key, account_id):
             "Ambil dari halaman Overview akun Cloudflare."
         )
 
+    _cloudflare_verify_token(api_key, account_id)
     headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
-    verify_url = "https://api.cloudflare.com/client/v4/user/tokens/verify"
-    try:
-        verify = requests.get(verify_url, headers=headers, timeout=(5, 20))
-    except requests.RequestException as exc:
-        raise ModelAccessUncertain(
-            "Tidak dapat menghubungi Cloudflare Token Verify API ("
-            + exc.__class__.__name__ + "). Periksa jaringan keluar HTTPS."
-        ) from exc
-    if verify.status_code >= 400:
-        _provider_models_http_error(verify, "Cloudflare Token Verify", api_key)
-    try:
-        verify_payload = verify.json()
-    except (ValueError, TypeError) as exc:
-        raise RuntimeError("Cloudflare Token Verify mengembalikan JSON yang tidak valid.") from exc
-    token_result = verify_payload.get("result") if isinstance(verify_payload, dict) else None
-    if not isinstance(verify_payload, dict) or verify_payload.get("success") is not True:
-        _provider_models_http_error(verify, "Cloudflare Token Verify", api_key)
-    if not isinstance(token_result, dict) or str(token_result.get("status", "")).lower() != "active":
-        raise ProviderAuthenticationError(
-            "Cloudflare menolak token atau status token bukan active. Buat token baru dengan scope Workers AI."
-        )
 
     endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/models/search"
     records, seen = [], set()
@@ -1620,7 +1717,7 @@ def detect_custom_provider(api_key, provider_hint="", account_id=""):
     if provider == "cloudflare":
         provider = "cloudflare_workers_ai"
     if not provider:
-        if key.startswith(("cfut_", "cfat_")):
+        if key.startswith(("cfut_", "cfat_", "cfk_")):
             provider = "cloudflare_workers_ai"
         elif key.startswith("sk-or-v1-"):
             provider = "openrouter"
@@ -1740,10 +1837,8 @@ def detect_custom_provider(api_key, provider_hint="", account_id=""):
     if provider not in presets:
         raise ValueError("Provider belum didukung untuk deteksi otomatis.")
     if provider == "cloudflare_workers_ai":
-        if not key.startswith(("cfut_", "cfat_")):
-            raise ValueError(
-                "Cloudflare Workers AI memerlukan User API Token (cfut_) atau Account API Token (cfat_)."
-            )
+        # Validate credential format before constructing the account-scoped endpoint.
+        _cloudflare_token_verify_urls(key, "00000000000000000000000000000000")
         account_id = str(account_id or "").strip()
         if not re.fullmatch(r"[0-9a-fA-F]{32}", account_id):
             raise ValueError(
@@ -2458,6 +2553,8 @@ def uji_akses_model_custom_profile(profile_id, model):
     try:
         response = requests.post(url, headers=headers, json=payload, timeout=(5, 25))
         if response.status_code >= 400:
+            if provider_id == "cloudflare_workers_ai":
+                _cloudflare_chat_http_error(response, model, api_key)
             detail = ""
             try:
                 body = response.json()
@@ -3644,6 +3741,54 @@ def _chat_ollama(model, messages, tools, max_tokens=None):
     return {"content": msg.get("content", ""), "tool_calls": tool_calls}
 
 
+def _cloudflare_chat_http_error(response, model, api_key=""):
+    """Translate Workers AI HTTP failures into actionable, secret-safe diagnostics."""
+    status = getattr(response, "status_code", 0)
+    try:
+        payload = response.json()
+    except (ValueError, TypeError, AttributeError):
+        payload = {}
+    detail = _cloudflare_response_detail(payload, api_key)
+    suffix = f" Detail Cloudflare: {detail}" if detail else ""
+    if status == 401:
+        raise ProviderAuthenticationError(
+            "Cloudflare Workers AI menolak token (HTTP 401). Periksa token aktif, jenis cfut_/cfat_, "
+            "Account ID, serta permission token." + suffix
+        )
+    if status == 403:
+        code_text = detail.casefold()
+        if "5035" in code_text or "paid" in code_text or "billing" in code_text:
+            raise AccountTierMismatch(
+                f"Model Cloudflare '{model}' ditolak untuk plan/billing akun ini (HTTP 403). "
+                "Model ini mungkin memerlukan Workers Paid atau kredit AI Gateway." + suffix
+            )
+        raise AccountTierMismatch(
+            f"Cloudflare menolak akses ke model '{model}' (HTTP 403). Periksa Workers AI Read/Edit, "
+            "scope Account ID, batasan model, serta plan akun." + suffix
+        )
+    if status == 404:
+        raise ModelUnavailable(
+            f"Cloudflare tidak menemukan endpoint atau Model ID '{model}' (HTTP 404). "
+            "Muat ulang katalog model dan pastikan ID memakai awalan @cf/." + suffix
+        )
+    if status == 429:
+        headers = getattr(response, "headers", {})
+        retry = headers.get("Retry-After") if hasattr(headers, "get") else None
+        retry_note = f" Retry-After: {retry}." if isinstance(retry, (str, int, float)) else ""
+        raise ModelAccessUncertain(
+            f"Cloudflare membatasi permintaan untuk model '{model}' (HTTP 429). "
+            "Periksa rate limit dan sisa alokasi Neurons harian." + retry_note + suffix
+        )
+    if status >= 500:
+        raise ModelAccessUncertain(
+            f"Cloudflare Workers AI sedang mengalami gangguan (HTTP {status}) untuk model '{model}'. "
+            "Coba lagi setelah layanan pulih." + suffix
+        )
+    raise RuntimeError(
+        f"Cloudflare gagal menjalankan model '{model}' (HTTP {status})." + suffix
+    )
+
+
 def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None):
     payload = {"model": model, "messages": _to_openai_messages(messages)}
     if tools:
@@ -3654,6 +3799,8 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
         f"{base_url.rstrip('/')}/chat/completions", json=payload,
         headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
     )
+    if res.status_code >= 400 and _cloudflare_account_id_from_base_url(base_url):
+        _cloudflare_chat_http_error(res, model, key)
     res.raise_for_status()
     try:
         body = res.json()
