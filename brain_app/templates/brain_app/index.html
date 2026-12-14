@@ -2740,14 +2740,49 @@ async function send(options={}){
   else renderCompressionStatus(d.compression,d);
   const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);
-  if(d.media_only&&d.media_kind==='video'&&d.media_has_next_page===true){
+  if(d.media_only&&d.media_kind==='video'){
    const page=Math.max(1,Number(d.media_page)||1);
-   const next=document.createElement('button');
-   next.type='button';next.className='sifo-video-next-page';
-   next.textContent=uiLanguage()==='en'?'Load next 50 videos →':'Muat 50 video berikutnya →';
-   next.style.cssText='display:inline-flex;align-items:center;gap:8px;margin:12px 0;padding:9px 14px;border:1px solid var(--border-color,#888);border-radius:10px;background:var(--surface-2,transparent);color:inherit;cursor:pointer;font-weight:600';
-   next.addEventListener('click',()=>{next.disabled=true;next.textContent=uiLanguage()==='en'?'Loading next 50 videos…':'Memuat 50 video berikutnya…';send({message,mediaPage:page+1})},{once:true});
-   pending.content.append(next);
+   const navigation=document.createElement('div');
+   navigation.className='sifo-video-pagination';
+   navigation.style.cssText='display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:14px 0 4px';
+   const makeNavigationButton=(className,label)=>{
+    const button=document.createElement('button');
+    button.type='button';button.className=className;button.textContent=label;
+    button.style.cssText='display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--line,#888);border-radius:10px;background:var(--surface-2,transparent);color:inherit;cursor:pointer;font-weight:600';
+    return button;
+   };
+   if(page>1){
+    const previous=makeNavigationButton(
+     'sifo-video-previous-page',
+     uiLanguage()==='en'?'← Previous 50 videos':'← 50 Video Sebelumnya'
+    );
+    previous.setAttribute('aria-label',uiLanguage()==='en'?'Load previous 50 videos':'Muat 50 video sebelumnya');
+    previous.addEventListener('click',()=>{
+     previous.disabled=true;
+     previous.textContent=uiLanguage()==='en'?'Loading previous 50 videos…':'Memuat 50 video sebelumnya…';
+     send({message,mediaPage:page-1});
+    },{once:true});
+    navigation.append(previous);
+   }
+   const pageIndicator=document.createElement('span');
+   pageIndicator.className='sifo-video-page-indicator';
+   pageIndicator.textContent=uiLanguage()==='en'?'Page '+page:'Halaman '+page;
+   pageIndicator.style.cssText='padding:8px 10px;color:var(--muted);font-size:12px;font-weight:700';
+   navigation.append(pageIndicator);
+   if(d.media_has_next_page===true){
+    const next=makeNavigationButton(
+     'sifo-video-next-page',
+     uiLanguage()==='en'?'Next 50 videos →':'50 Video Berikutnya →'
+    );
+    next.setAttribute('aria-label',uiLanguage()==='en'?'Load next 50 videos':'Muat 50 video berikutnya');
+    next.addEventListener('click',()=>{
+     next.disabled=true;
+     next.textContent=uiLanguage()==='en'?'Loading next 50 videos…':'Memuat 50 video berikutnya…';
+     send({message,mediaPage:page+1});
+    },{once:true});
+    navigation.append(next);
+   }
+   pending.content.append(navigation);
   }
   history.push({role:'assistant',content:String(answer)});
   if(!d.media_only){tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));}
