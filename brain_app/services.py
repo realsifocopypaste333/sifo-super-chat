@@ -2525,7 +2525,7 @@ def _youtube_search_candidates(query: str, max_results: int):
                 if re.fullmatch(r"[A-Za-z0-9_-]{11}", value):
                     return value
                 match = re.search(
-                    r"(?:[?&]v=|youtu\\.be/|/(?:embed|shorts|live)/)"
+                    r"(?:[?&]v=|youtu\.be/|/(?:embed|shorts|live)/)"
                     r"([A-Za-z0-9_-]{11})(?:[&#/?]|$)",
                     value,
                     flags=re.IGNORECASE,
