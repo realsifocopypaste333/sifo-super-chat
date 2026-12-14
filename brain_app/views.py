@@ -138,24 +138,25 @@ def _get_youtube_stream_format(video_id, media_kind="video"):
         # yt-dlp's Python API expects CLI-style extractor arguments as a list.
         # Explicit clients avoid server-dependent automatic client selection.
         "extractor_args": {
-            "youtube": [
-                "player_client=android,ios,web_safari,tv,override",
-            ],
+            "youtube": {
+                "player_client": ["tv", "web_safari", "ios", "android"],
+            },
         },
     }
     watch_url = "https://www.youtube.com/watch?v=" + video_id
     info = None
     last_error = None
     client_profiles = (
-        "android,ios,web_safari,tv",
-        "android",
-        "ios",
-        "web_safari",
+        ["tv", "web_safari", "ios", "android"],
+        ["tv"],
+        ["web_safari"],
+        ["ios"],
+        ["android"],
     )
     for player_clients in client_profiles:
-        options["extractor_args"]["youtube"] = [
-            f"player_client={player_clients},override",
-        ]
+        options["extractor_args"]["youtube"] = {
+            "player_client": list(player_clients),
+        }
         try:
             with yt_dlp.YoutubeDL(options) as extractor:
                 candidate_info = extractor.extract_info(watch_url, download=False)
