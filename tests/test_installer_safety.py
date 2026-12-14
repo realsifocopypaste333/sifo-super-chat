@@ -107,10 +107,17 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("hermes gateway install", ecosystem)
         self.assertIn("for ((attempt=0; attempt<30; attempt++))", ecosystem)
         self.assertIn("Hermes Webapp benar-benar dilayani Gateway", ecosystem)
+        native_open_start = ecosystem.index("cmd_native_webui_open() {")
+        native_open_end = ecosystem.index("\\ncmd_companion_ui_stop()", native_open_start)
+        native_open = ecosystem[native_open_start:native_open_end]
+        self.assertIn("native_webui_prepare_local || return 1", native_open)
         repair = ecosystem[ecosystem.index("repair_systemd_one() {"):]
         gateway_repair = repair[repair.index("    gateway)"):]
         gateway_repair = gateway_repair[:gateway_repair.index("    opencode)")]
-        self.assertIn("native_webui_prepare_local || return 1", gateway_repair)
+        self.assertIn("gateway_unit_for_scope user", gateway_repair)
+        self.assertIn("gateway_unit_for_scope system", gateway_repair)
+        self.assertIn('user_systemctl is-active --quiet "$gu"', gateway_repair)
+        self.assertIn('systemctl_root is-active --quiet "$gs"', gateway_repair)
         self.assertIn("session-token", ecosystem)
         self.assertIn("# Keep the existing session-token intact; repair only ownership and mode.", ecosystem)
 
@@ -169,12 +176,14 @@ class InstallerSafetyTests(unittest.TestCase):
         stop_at = ecosystem.index("\ncmd_stop() {", start_at)
         start_body = ecosystem[start_at:stop_at]
         self.assertIn("systemctl_root start litellm.service", start_body)
-        self.assertIn("user_systemctl start hermes-gateway.service", start_body)
-        self.assertIn("systemctl_root start hermes-gateway.service", start_body)
+        self.assertIn("gateway_unit_for_scope user", start_body)
+        self.assertIn("gateway_unit_for_scope system", start_body)
+        self.assertIn('user_systemctl start "$gateway_user_unit"', start_body)
+        self.assertIn('systemctl_root start "$gateway_system_unit"', start_body)
         self.assertIn("cmd_webui_restart", start_body)
         self.assertIn("start_opencode_web", start_body)
         self.assertIn("native_webui_prepare_local", start_body)
-        self.assertLess(start_body.index("ollama.service"), start_body.index("hermes-gateway.service"))
+        self.assertLess(start_body.index("ollama.service"), start_body.index("gateway_unit_for_scope user"))
         self.assertLess(start_body.index("hermes-gateway.service"), start_body.index("cmd_webui_restart"))
         self.assertLess(start_body.index("cmd_webui_restart"), start_body.index("start_opencode_web"))
         self.assertIn("opencode-web.service", ecosystem)
@@ -585,8 +594,8 @@ class InstallerDocumentationTests(unittest.TestCase):
         self.assertIn("Hermes, OpenCode, and LAN Bridge are not installed", installer)
         self.assertNotIn("INSTALLATION PROFILE / PROFIL INSTALASI", installer)
         self.assertNotIn("main-menu option 3, then submenu option 1", installer)
-        self.assertIn("select 1 in the SIFO standalone submenu", standalone)
-        self.assertIn("Custom AI Models page", standalone)
+        self.assertIn("This installer can be run separately.", standalone)
+        self.assertIn("direct API keys are optional.", standalone)
         self.assertIn("-h|--help|help)", controller)
         self.assertIn("stop-deps", controller)
         for document in (help_doc, technical, readme):
@@ -614,9 +623,9 @@ class StandaloneInstallerPythonBlockTests(unittest.TestCase):
         block = "\n".join(lines[start + 1:end])
         self.assertRegex(block, r"(?m)^import\s+.*\bos\b")
         self.assertLess(block.index("import os"), block.index("os.fdopen"))
-        self.assertIn("f.flush()", block)
-        self.assertIn("os.fsync(f.fileno())", block)
-        self.assertIn("pathlib.Path(tmp).replace(path)", block)
+        self.assertIn("handle.flush()", block)
+        self.assertIn("os.fsync(handle.fileno())", block)
+        self.assertIn("os.replace(temporary, path)", block)
 
 
 if __name__ == "__main__":
