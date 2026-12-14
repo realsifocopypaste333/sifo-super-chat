@@ -11,14 +11,34 @@ for arg in "$@"; do
     --skip-voice) SKIP_VOICE=1 ;;
     --no-desktop) NO_DESKTOP=1 ;;
     --help|-h)
-      cat <<'HELP'
+      if [[ "$LANG_CODE" == en ]]; then
+        cat <<'HELP'
 Usage: sudo bash install-sifo-super-chat.sh [--lang=id|--lang=en] [--skip-voice] [--no-desktop]
 
 SIFO-only installer: installs SIFO and its internal Git/SQLite Orchestrator.
-It does not install, start, stop, remove or configure Ollama, LiteLLM, Hermes,
-OpenCode or LAN Bridge. Existing copies of those applications/services are left
-untouched. AI chat uses a direct API provider configured in SIFO Settings.
+It does not install, start, stop, remove, disable or configure Ollama, LiteLLM,
+Hermes, OpenCode or LAN Bridge. Existing applications and services are left untouched.
+Before using AI chat, add and activate a direct API key on the Custom AI Models page.
+
+Main-installer route: run "sudo bash install.sh", choose a language, select 3,
+then select 1 in the SIFO standalone submenu. Main-menu default is 4; submenu
+default is 2 (Back). This script can also be run directly.
 HELP
+      else
+        cat <<'HELP'
+Penggunaan: sudo bash install-sifo-super-chat.sh [--lang=id|--lang=en] [--skip-voice] [--no-desktop]
+
+Installer SIFO saja: memasang SIFO dan Git/SQLite Orchestrator internalnya.
+Installer ini tidak memasang, menjalankan, menghentikan, menghapus, menonaktifkan,
+atau mengonfigurasi Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge. Aplikasi
+dan layanan yang sudah ada dibiarkan tidak tersentuh. Sebelum memakai chat AI,
+tambahkan dan aktifkan API key langsung dari halaman Custom AI Models.
+
+Jalur melalui installer utama: jalankan "sudo bash install.sh", pilih bahasa,
+pilih 3, lalu pilih 1 pada submenu SIFO mandiri. Default menu utama 4; default
+submenu 2 (Kembali). Skrip ini juga dapat dijalankan langsung.
+HELP
+      fi
       exit 0 ;;
     *) printf '[ERROR] Unknown option: %s\n' "$arg" >&2; exit 2 ;;
   esac
