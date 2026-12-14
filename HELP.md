@@ -37,7 +37,31 @@ User and staff roles are different. Staff-only controls are hidden or disabled f
 - Use the microphone button to start/stop recording; browser microphone permission and a secure context (localhost or HTTPS) are required.
 - Use **Dengarkan** on an AI response to generate karaoke-style TTS.
 - Chat conversations are saved in the project SQLite database and listed in the chat-history drawer. The history API scopes conversations to the signed-in account; one user cannot open or delete another user's conversation. Knowledge & Files and provider/model settings remain shared workspace resources, not private per-user storage.
-- Message content is displayed as text. A full Markdown renderer/code highlighter is not shipped in this UI yet.
+- Message content is displayed as text. The source and media renderer handles SIFO's dedicated source/video/audio/image markers; a general-purpose Markdown editor and code highlighter are not shipped in this UI.
+
+### Web research, Wikipedia and source pages
+
+To request direct source retrieval, include both an action and a source term. For example:
+
+- `Search Ayumi Hamasaki on Wikipedia, Fandom/Wikia, and the official website. Show the source pages.`
+- `Cari informasi tentang [topik] di Wikipedia, Fandom, dan situs resmi.`
+- `Research [topic] on the web; check references and publication dates.`
+
+SIFO runs five complementary searches in parallel (exact subject, English Wikipedia, Fandom/Wikia, Grokipedia, and official sources), then deduplicates and selects up to ten relevant pages. It fetches the selected pages and displays separate source panels. When possible, a temporary 7z archive backs the source previews. A pasted public HTTPS URL can also be used to open a specific page.
+
+**Wikipedia fidelity:** SIFO first tries to retrieve the public article page. If that fails for an English or Indonesian Wikipedia article, it can use the official MediaWiki `action=parse` API as a fallback. That fallback preserves the parsed article structure but is API-rendered HTML, not byte-for-byte original page HTML or the complete Wikipedia site chrome. Other sites may provide only an excerpt or may block retrieval.
+
+This direct route displays source material; it is not an AI-written summary or a guarantee that the sources are correct. Read the linked page, verify the publication/event dates and follow its references. After the source panels appear, ask AI to compare sources, identify disagreements, or summarise the evidence. See [Web Research & Media Search](docs/WEB-RESEARCH-AND-MEDIA.md) for detailed behavior and examples.
+
+### Video, audio and image search
+
+Use explicit natural-language requests in the chat:
+
+- **Video:** `Cari video [subject] [year/event]`. SIFO searches YouTube first and displays official YouTube players. Results are shown in batches of 50, up to a conversation cap of 2,000 cards; use **Previous 50 videos** and **Next 50 videos** to request another page. Invidious/Piped are discovery fallbacks for YouTube IDs only, not replacement players. If the embed is blocked, use **Watch on YouTube** below the player.
+- **Audio:** `Cari audio [artist/title]` or `Cari podcast [topic]`. Up to 12 results may be shown from YouTube, Odysee, Bilibili, Vimeo, Dailymotion and PeerTube, depending on availability and supported embeds.
+- **Images:** `Cari gambar [subject]` or `Cari foto [subject] [year/event]`. The current chat flow targets 201 validated, unique downloaded images and a verified 7z archive. If fewer than 201 valid images are found, it does not publish a partial collage. Individual images and the archive are temporary server-side copies, cleaned up after about 24 hours.
+
+Use exact names, titles, years, editions and event details to improve relevance. Search results do not prove image reuse rights; check the original owner and license before republishing. These searches require outbound internet access from the SIFO server. Query text and requested URLs are sent to the relevant external search service or website, so do not submit secrets or private information.
 
 ## 4. Model Center and AI providers
 
@@ -160,6 +184,13 @@ See [SECURITY.md](SECURITY.md), [LAN-MULTIUSER.md](LAN-MULTIUSER.md) and [docs/R
 | Auto shows billing tier unknown | Expected for Gemini project keys and Groq inference keys: neither exposes project/organization billing tier through the key. Confirm it in the provider console |
 | A key is recognized but no models appear | Check network access, API restrictions and authenticated model-list permissions; refresh/verify the saved profile |
 | Chat returns provider error | Check SIFO, Ollama/LiteLLM and provider logs; use the provider's returned status/message to distinguish invalid key, access denied, model mismatch and rate limiting |
+| Direct research does not show source panels | Include a search action (search/check/research/read) and a source term (Wikipedia, web, Fandom, official source, references) |
+| Wikipedia is shown as an excerpt | Check the source URL; if page retrieval fails, the MediaWiki API fallback only covers English and Indonesian Wikipedia article URLs |
+| YouTube player is unavailable | Use **Watch on YouTube** below the player; the owner or YouTube may restrict embedding or playback |
+| Video Previous/Next controls are missing | Previous is hidden on page 1; Next is hidden when fewer than 50 results remain or the conversation limit is reached |
+| Audio search returns few results | Try a shorter title/artist query; supported platform indexes and embed permissions vary |
+| Image collection does not publish | The chat flow requires 201 validated unique images and a verified 7z; check internet, disk space, 7z, and query specificity. Partial collections are not published |
+| Image archive link expired | Search again; temporary media collections are cleaned up after about 24 hours |
 | Microphone unavailable | Grant browser microphone permission; use localhost or HTTPS |
 | TTS/STT unavailable | Check Voice Studio status and installed model assets |
 | File upload rejected | Check `MAX_UPLOAD_MB`, Django request limits and Nginx `client_max_body_size` |
@@ -315,7 +346,31 @@ Buka alamat SIFO yang diberikan administrator. Masuk menggunakan akun Django yan
 - Gunakan tombol mikrofon untuk mulai atau menghentikan rekaman. Izin mikrofon browser dan konteks aman (localhost atau HTTPS) diperlukan.
 - Gunakan Dengarkan pada jawaban AI untuk membuat TTS bergaya karaoke.
 - Riwayat chat yang terlihat disimpan dalam memori browser selama sesi halaman aktif. Memuat ulang halaman menghapus percakapan yang terlihat; arsip permanen per pengguna belum tersedia.
-- Pesan ditampilkan sebagai teks. Renderer Markdown penuh dan penyorot sintaks kode belum disertakan pada UI ini.
+- Renderer sumber dan media menangani penanda khusus SIFO untuk halaman sumber, video, audio, dan gambar; renderer Markdown umum penuh dan penyorot sintaks kode belum disertakan pada UI ini.
+
+### Riset web, Wikipedia dan halaman sumber
+
+Untuk meminta pengambilan sumber langsung, sertakan kata kerja tindakan dan istilah sumber sekaligus. Contoh:
+
+- `Cari Ayumi Hamasaki di Wikipedia, Fandom/Wikia, dan situs resmi. Tampilkan halaman sumbernya.`
+- `Cari informasi tentang [topik] di Wikipedia, Fandom, dan sumber resmi.`
+- `Riset [topik] di web; periksa referensi dan tanggal publikasi.`
+
+SIFO menjalankan lima pencarian yang saling melengkapi secara paralel (subjek persis, Wikipedia bahasa Inggris, Fandom/Wikia, Grokipedia, dan sumber resmi), lalu membuang duplikasi dan memilih maksimal sepuluh halaman yang relevan. Halaman terpilih diambil dan ditampilkan dalam panel sumber terpisah. Jika memungkinkan, pratinjau sumber menggunakan arsip 7z sementara. URL HTTPS publik juga dapat ditempel untuk membuka satu halaman tertentu.
+
+**Ketepatan tampilan Wikipedia:** SIFO terlebih dahulu mencoba mengambil halaman artikel publik. Jika cara tersebut gagal untuk artikel Wikipedia bahasa Inggris atau Indonesia, SIFO dapat memakai fallback resmi MediaWiki API `action=parse`. Fallback ini mempertahankan struktur artikel hasil parse, tetapi HTML-nya dirender oleh API; bukan HTML halaman asli byte-for-byte atau seluruh tampilan situs Wikipedia. Situs lain mungkin hanya memberikan cuplikan atau memblokir pengambilan.
+
+Jalur langsung ini menampilkan materi sumber, bukan ringkasan yang ditulis AI dan bukan jaminan bahwa semua sumber benar. Baca halaman tertaut, periksa tanggal publikasi/tanggal kejadian, dan ikuti referensinya. Setelah panel sumber tampil, minta AI membandingkan sumber, menemukan perbedaan, atau merangkum bukti. Lihat [Panduan Riset Web & Pencarian Media](docs/WEB-RESEARCH-AND-MEDIA.md) untuk detail dan contoh.
+
+### Pencarian video, audio dan gambar
+
+Gunakan permintaan bahasa alami yang eksplisit di chat:
+
+- **Video:** `Cari video [subjek] [tahun/acara]`. SIFO mengutamakan pencarian YouTube dan menampilkan pemutar resmi YouTube. Hasil dikirim per 50 video, dengan batas percakapan 2.000 kartu; gunakan **50 Video Sebelumnya** dan **50 Video Berikutnya** untuk meminta halaman lain. Invidious/Piped hanya membantu menemukan ID YouTube, bukan menjadi pemutar pengganti. Jika embed diblokir, gunakan **Tonton di YouTube** di bawah pemutar.
+- **Audio:** `Cari audio [artis/judul]` atau `Cari podcast [topik]`. Hingga 12 hasil dapat ditampilkan dari YouTube, Odysee, Bilibili, Vimeo, Dailymotion, dan PeerTube, bergantung pada ketersediaan dan embed yang didukung.
+- **Gambar:** `Cari gambar [subjek]` atau `Cari foto [subjek] [tahun/acara]`. Alur chat saat ini menargetkan 201 gambar valid dan unik yang diunduh serta arsip 7z terverifikasi. Jika gambar valid kurang dari 201, collage parsial tidak diterbitkan. Gambar individual dan arsip adalah salinan sementara di server dan dibersihkan setelah sekitar 24 jam.
+
+Gunakan nama, judul, tahun, edisi, dan detail acara yang tepat agar hasil lebih relevan. Hasil pencarian tidak membuktikan hak untuk menggunakan ulang gambar; periksa pemilik asli dan lisensinya sebelum menerbitkan ulang. Pencarian ini membutuhkan akses internet keluar dari server SIFO. Teks kata pencarian dan URL yang diminta dikirim ke layanan pencarian atau situs eksternal terkait; jangan kirim rahasia atau informasi privat.
 
 ## 4. Model Center dan provider AI
 
@@ -420,6 +475,13 @@ Gunakan hanya pada jaringan tepercaya. Sebelum mengekspos aplikasi ke internet a
 | Auto menampilkan billing tier belum diketahui | Normal untuk key project Gemini dan key inference Groq: keduanya tidak membuka status billing project/organisasi melalui key. Periksa langsung di console provider |
 | Key dikenali tetapi model tidak muncul | Periksa jaringan, API restriction dan izin katalog model terautentikasi; segarkan/verifikasi profil tersimpan |
 | Chat mengembalikan error provider | Periksa log SIFO, Ollama/LiteLLM, dan provider; gunakan status/pesan provider untuk membedakan key invalid, akses ditolak, model tidak cocok, dan rate limit |
+| Riset langsung tidak menampilkan panel sumber | Sertakan kata kerja pencarian (cari/cek/riset/baca) dan istilah sumber (Wikipedia, web, Fandom, sumber resmi, referensi) |
+| Wikipedia hanya tampil sebagai cuplikan | Periksa URL sumber; jika pengambilan halaman gagal, fallback MediaWiki API hanya mencakup URL artikel Wikipedia bahasa Inggris dan Indonesia |
+| Pemutar YouTube tidak tersedia | Gunakan **Tonton di YouTube** di bawah pemutar; pemilik atau YouTube dapat membatasi embed/pemutaran |
+| Kontrol Sebelumnya/Berikutnya tidak tampil | Sebelumnya tersembunyi di halaman 1; Berikutnya tersembunyi jika sisa hasil kurang dari 50 atau batas percakapan tercapai |
+| Pencarian audio menghasilkan sedikit hasil | Coba kata pencarian judul/artis yang lebih pendek; indeks dan izin embed tiap platform berbeda |
+| Pengumpulan gambar tidak diterbitkan | Alur chat membutuhkan 201 gambar unik yang tervalidasi dan 7z terverifikasi; periksa internet, ruang disk, 7z, dan ketepatan kata pencarian. Koleksi parsial tidak diterbitkan |
+| Tautan arsip gambar kedaluwarsa | Lakukan pencarian ulang; koleksi media sementara dibersihkan setelah sekitar 24 jam |
 | Mikrofon tidak tersedia | Berikan izin mikrofon browser; gunakan localhost atau HTTPS |
 | TTS/STT tidak tersedia | Periksa status Voice Studio dan aset model yang terpasang |
 | Unggahan file ditolak | Periksa `MAX_UPLOAD_MB`, batas request Django, dan `client_max_body_size` Nginx |
