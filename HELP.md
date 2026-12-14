@@ -230,20 +230,15 @@ bash sifo-ctl.sh foreground
 bash sifo-ctl.sh open
 ```
 
-- In the normal/legacy profile, `stop` stops SIFO-launched processes without stopping an independently system-managed Ollama service. In the standalone profile, service controls are scoped to SIFO and its internal Git/SQLite Orchestrator.
-- In the normal/legacy profile, `restart-all` runs the complete `stop-all` and verification flow first, then starts the configured local runtime and the SIFO React + PlayCanvas UI. If shutdown is incomplete, restart is aborted. In the standalone profile, it restarts only SIFO and its internal Git/SQLite service; it does not start or stop external runtimes.
-- Optional Hermes/WebUI/Bridge/OpenCode services remain manual by installer policy; the isolated `sifo-next.service` rebuild is managed separately. No external software, models or configuration are removed by the standalone lifecycle controls.
-- **OpenCode Web:** SIFO starts the installed CLI on `0.0.0.0:49374` and stores server output in `~/.local/state/sifo/opencode-web.log` with permission `0600`. Authentication details depend on the installed OpenCode version; inspect the log and verify authentication before allowing LAN access. Use a firewall/VPN and never expose the port directly to the public internet.
-- During installation, after choosing the language, the main menu offers six choices before the main installer changes services or system configuration:
-  1. **Install ulang semua / Reinstall all:** install or update SIFO and all supported companion integrations, including Hermes Agent/Gateway, native and modified Hermes WebUI, OpenCode and LAN Bridge.
-  2. **Legacy SIFO Core (Ollama + LiteLLM):** the traditional local-runtime profile. This is not the SIFO-only standalone installation; it retains the legacy Ollama/LiteLLM path and its recognized companion-integration cleanup behavior.
-  3. **Pilih Instalasi Khusus SIFO Super Chat / SIFO Super Chat Standalone:** opens a submenu. Choose **1. Hanya SIFO Super Chat (Mandiri) / SIFO Super Chat Only (Standalone)** to hand off to `install-sifo-super-chat.sh`, or **2. Kembali / Back** to return to the main menu. The standalone installer runs before the main installer performs host changes. It installs SIFO and its internal Git/SQLite Orchestrator only; it does not install, start, stop, remove, disable or configure existing Ollama, LiteLLM, Hermes, OpenCode or LAN Bridge services.
-  4. **Install manual satu per satu / Manual one by one:** ask before each optional companion component; only approved components are installed or updated.
-  5. **Sudah ada semua (skip) / Already installed (skip):** keep detected companions without reinstalling and offer/install missing components while updating SIFO core.
-  6. **Batal / Cancel:** exit before stopping services or changing the system.
-- The main-menu default is **4 (Manual)**. The standalone submenu default is **2 (Back)**, so an explicit selection of **1** is required to launch the SIFO-only installer. The language choice and `--skip-voice` flag are passed to the dedicated installer.
-- All main-installer profiles leave companion services stopped by default according to installer policy. The standalone profile is stricter: its installer does not manage those external services at all. User-scope systemd operations in the main installer require the installing desktop user's bus.
+- In the **SIFO Core** profile, `stop` controls SIFO and its core proxy while Ollama remains independently managed. The dedicated standalone installer has a separate, narrower lifecycle.
+- `restart-all` verifies shutdown before starting the core stack. It does not start companion agent services in the fixed Core installation.
+- **Main installer:** `sudo bash install.sh` installs SIFO Super Chat, Ollama Vulkan and LiteLLM. Existing Ollama binaries, models and already-correct LiteLLM units are reused; an unchanged Ollama configuration is not rewritten and a healthy Ollama/LiteLLM process is not restarted unnecessarily.
+- **Companion isolation:** the main installer does not install, stop, disable or configure Hermes, OpenCode or LAN Bridge, and it does not install `socat`.
+- **SIFO standalone:** `sudo bash install-sifo-super-chat.sh` is a separate option for users who want only SIFO and its internal Git/SQLite Orchestrator, without installing Ollama or LiteLLM.
+- Use `--skip-voice` to skip the optional Piper/Whisper voice-model download prompt. The main installer's supported options are `--lang=id`, `--lang=en`, `--skip-voice` and `--help`.
 
+
+### Safe uninstall
 
 ### Safe uninstall
 
@@ -511,16 +506,16 @@ bash sifo-ctl.sh open
 
 Menu desktop Linux menyediakan super-sifo-chat untuk membuka dashboard dan super-sifo-chat-stop untuk menghentikan unit yang masuk daftar izin. Keduanya dapat dihapus tanpa menghapus data menggunakan bash sifo-desktop.sh --remove.
 
-Setelah memilih bahasa, menu utama installer menampilkan enam pilihan:
-1. **Install ulang semua** — memasang/memperbarui SIFO dan seluruh integrasi pendamping yang didukung, termasuk Hermes Agent/Gateway, Hermes WebUI bawaan dan modifan, OpenCode, serta LAN Bridge.
-2. **SIFO Core Tradisional (Ollama + LiteLLM)** — jalur core lama yang tetap menggunakan runtime lokal Ollama dan LiteLLM beserta perilaku cleanup integrasi pendamping yang dikenali. Ini **bukan** instalasi SIFO mandiri.
-3. **Pilih Instalasi Khusus SIFO Super Chat** — membuka submenu. Pilih **1. Hanya SIFO Super Chat (Mandiri)** untuk meneruskan ke `install-sifo-super-chat.sh`, atau **2. Kembali** untuk kembali ke menu utama. Installer mandiri dijalankan sebelum installer utama mengubah service atau konfigurasi host. Mode ini hanya memasang SIFO dan Git/SQLite Orchestrator internal; layanan Ollama, LiteLLM, Hermes, OpenCode, dan LAN Bridge yang sudah ada tidak dipasang, dihentikan, dihapus, dinonaktifkan, atau dikonfigurasi oleh installer mandiri.
-4. **Install manual satu per satu** — meminta persetujuan sebelum memasang atau memperbarui setiap komponen pendamping opsional.
-5. **Sudah ada semua (skip)** — mempertahankan komponen pendamping yang terdeteksi tanpa reinstall dan menawarkan/memasang komponen yang belum ada sambil memperbarui SIFO.
-6. **Batal** — keluar sebelum service dihentikan atau sistem diubah.
+**Installer utama sekarang memakai profil tetap SIFO Core.** Jalankan `sudo bash install.sh` untuk memasang SIFO Super Chat, Ollama Vulkan, dan LiteLLM. Jika Ollama sudah tersedia, binary dan model lokal dipertahankan; model yang sudah ada tidak diunduh ulang. Unit LiteLLM SIFO yang sudah sesuai juga dipertahankan.
 
-Default menu utama adalah **4 (Manual)**. Default submenu SIFO mandiri adalah **2 (Kembali)**, sehingga Anda harus memilih **1** secara eksplisit untuk menjalankan installer SIFO saja. Pilihan bahasa dan flag `--skip-voice` diteruskan ke installer khusus. Profil installer utama tetap menghentikan service pendamping sesuai kebijakan masing-masing; installer mandiri memiliki batas lebih ketat dan tidak mengelola service eksternal sama sekali.
+Installer utama tidak memasang, menghentikan, menonaktifkan, atau mengubah Hermes, OpenCode, maupun LAN Bridge. Paket `socat` tidak dipasang oleh profil ini.
 
+Untuk SIFO tanpa Ollama/LiteLLM, gunakan installer terpisah `sudo bash install-sifo-super-chat.sh`.
+
+Opsi installer utama: `--lang=id`, `--lang=en`, `--skip-voice`, dan `--help`.
+
+
+Perintah `restart-all`
 
 Perintah `restart-all` menjalankan `stop-all`, memverifikasi penghentian, lalu memulai kembali Ollama, LiteLLM, dan SIFO React + PlayCanvas. Jika pemeriksaan shutdown gagal, startup dibatalkan. Jalankan dari sesi desktop pengguna agar user manager dapat diperiksa. Hermes/WebUI/Bridge/OpenCode opsional tetap manual; SIFO Next merupakan layanan rebuild terpisah.
 OpenCode Web berjalan pada `0.0.0.0:49374`. Output proses disimpan di `~/.local/state/sifo/opencode-web.log` dengan permission `0600`; autentikasi bergantung pada versi OpenCode yang terpasang, jadi periksa log sebelum mengizinkan akses LAN. Batasi port dengan firewall/VPN dan jangan ekspos ke internet publik.
