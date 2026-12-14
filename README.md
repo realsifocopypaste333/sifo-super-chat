@@ -38,7 +38,15 @@ SIFO is the workspace that connects the tools; the AI model is supplied by Ollam
 
 ### Get started
 
-The current installer targets Debian/Ubuntu systems that use APT. Start with the user guide for prerequisites and setup:
+The current installers target Debian/Ubuntu systems that use APT. For a SIFO-only installation, use the dedicated standalone installer:
+
+```bash
+sudo bash install-sifo-super-chat.sh
+```
+
+It installs SIFO and its internal Git/SQLite Orchestrator without installing or managing Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge. Existing instances of those services are left untouched. Configure a direct online API provider and its key in SIFO Settings before using AI chat. Use the main `install.sh` only when you explicitly want the broader companion stack.
+
+Start with the user guide for prerequisites and setup:
 
 - [User guide and getting started](HELP.md)
 - [Detailed technical reference](TECHNICAL-REFERENCE.md)
@@ -76,7 +84,15 @@ SIFO adalah ruang kerja yang menghubungkan berbagai alat; model AI disediakan ol
 
 ### Mulai menggunakan SIFO
 
-Installer saat ini ditujukan untuk Debian/Ubuntu yang menggunakan APT. Mulailah dari panduan pengguna untuk melihat persyaratan dan langkah pemasangan:
+Installer mendukung Debian/Ubuntu berbasis APT. Untuk pemasangan khusus SIFO saja, jalankan installer mandiri:
+
+```bash
+sudo bash install-sifo-super-chat.sh
+```
+
+Installer ini memasang SIFO dan Git/SQLite Orchestrator internal tanpa memasang atau mengelola Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge. Komponen tersebut yang sudah terpasang akan dibiarkan apa adanya. Sebelum memakai chat AI, pilih provider API langsung dan masukkan API key melalui Settings SIFO. Gunakan `install.sh` utama hanya bila memang ingin memasang stack pendamping yang lebih lengkap.
+
+Mulailah dari panduan pengguna untuk melihat persyaratan dan langkah pemasangan:
 
 - [Panduan pengguna dan cara memulai](HELP.md)
 - [Referensi teknis lengkap](TECHNICAL-REFERENCE.md)
