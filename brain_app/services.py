@@ -3032,10 +3032,6 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             entries.append(
                 f"![{media_kind}: {platform} | {title}{metadata}]({embed_url})"
             )
-            if len(entries) >= max_results:
-                break
-        if len(entries) >= max_results:
-            break
     # Stable page windows are applied after provider ranking/deduplication.
     # Providers are queried with a broad bounded candidate pool so Next can
     # request a different slice without changing the user's topic.
