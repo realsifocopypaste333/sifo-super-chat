@@ -419,6 +419,9 @@ class MediaSearchTests(SimpleTestCase):
         self.assertTrue(all(card.startswith("![video: YouTube |") for card in first_cards))
         self.assertTrue(all(card.startswith("![video: YouTube |") for card in second_cards))
         self.assertTrue(set(first_cards).isdisjoint(second_cards))
+        # A full YouTube page must return without waiting for any fallback index.
+        index.videos.assert_not_called()
+        index.text.assert_not_called()
 
     def test_video_search_returns_youtube_odysee_peertube_and_bilibili_embeds(self):
         index = Mock()
