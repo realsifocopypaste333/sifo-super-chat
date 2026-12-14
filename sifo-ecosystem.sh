@@ -35,7 +35,7 @@ user_bin_path() {
   printf '%s' "$USER_HOME/.local/bin:$USER_HOME/.hermes/bin:$USER_HOME/.opencode/bin:$USER_HOME/.local/share/uv/tools/hermes-agent/bin:$USER_HOME/.local/pipx/venvs/hermes-agent/bin:$USER_HOME/.cargo/bin:$USER_HOME/.npm-global/bin:$login_path:/usr/local/bin:/usr/bin:/bin"
 }
 gateway_unit_for_scope() {
-  local scope="$1" listing=""
+  local scope="$1" listing="" found=""
   if [[ "$scope" == user ]]; then
     listing="$(user_systemctl list-unit-files --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
     if [[ -z "$listing" ]]; then
@@ -47,7 +47,16 @@ gateway_unit_for_scope() {
       listing="$(systemctl_root list-units --all --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
     fi
   fi
-  printf '%s\n' "$listing" | awk '$1 ~ /^hermes-gateway.*\\.service$/ {print $1}' | sort -u | awk 'NR==1 {first=$0} $0=="hermes-gateway.service" {exact=$0} END {if (exact != "") print exact; else if (first != "") print first}'
+  found="$(printf '%s\\n' "$listing" | awk '$1 ~ /^hermes-gateway.*\\.service$/ {print $1}' | sort -u | awk 'NR==1 {first=$0} $0=="hermes-gateway.service" {exact=$0} END {if (exact != "") print exact; else if (first != "") print first}')"
+  if [[ -n "$found" ]]; then
+    printf '%s' "$found"
+  elif [[ "$scope" == user ]] && user_systemctl cat hermes.service >/dev/null 2>&1; then
+    # Older Hermes Agent releases used hermes.service. Recognize it without
+    # renaming, migrating, deleting, or regenerating the user's unit.
+    printf '%s' "hermes.service"
+  elif [[ "$scope" == system ]] && systemctl_root cat hermes.service >/dev/null 2>&1; then
+    printf '%s' "hermes.service"
+  fi
 }
 user_has_command() {
   run_as_user env PATH="$(user_bin_path)" bash -c 'command -v "$1" >/dev/null 2>&1' _ "$1"
@@ -143,14 +152,14 @@ remove_sifo_webui_lan_override() {
 
 start_existing_webui_unit() {
   local scope="$1" unit_state=""
-  # Only start/restart the existing unit. Do not rewrite its bind or drop-in
-  # configuration during a service-state repair.
+  # Only start/restart the existing unit. Do not rewrite bind settings or
+  # systemd drop-ins during a service-state repair.
   if [[ "$scope" == user ]]; then
     unit_state="$(user_systemctl is-active hermes-webui.service 2>/dev/null || true)"
-    # "activating" means the old start job is stuck; start is a no-op then.
     if [[ "$unit_state" == active || "$unit_state" == activating ]]; then
       user_systemctl restart hermes-webui.service
     else
+      [[ "$unit_state" != failed ]] || user_systemctl reset-failed hermes-webui.service 2>/dev/null || true
       user_systemctl start hermes-webui.service
     fi
   else
@@ -158,6 +167,7 @@ start_existing_webui_unit() {
     if [[ "$unit_state" == active || "$unit_state" == activating ]]; then
       systemctl_root restart hermes-webui.service
     else
+      [[ "$unit_state" != failed ]] || systemctl_root reset-failed hermes-webui.service 2>/dev/null || true
       systemctl_root start hermes-webui.service
     fi
   fi
@@ -750,8 +760,8 @@ install_one() {
         say "Hermes Agent CLI belum ada. Jalankan: $0 install agent"
         return 1
       fi
-      if has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service; then
-        say "Hermes Gateway service sudah ada; tidak install ulang."
+      if [[ -n "$(gateway_unit_for_scope user || true)" || -n "$(gateway_unit_for_scope system || true)" ]]; then
+        say "Hermes Gateway service existing sudah ada; tidak install ulang."
         return 0
       fi
       say "Memasang Hermes Gateway melalui CLI resmi Hermes sebagai pengguna $USER_NAME."
@@ -817,7 +827,7 @@ component_exists() {
   case "$1" in
     agent|hermes-agent) user_has_command hermes ;;
     webui) has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || port_open "$WEBUI_PORT" || webui_dir >/dev/null 2>&1 ;;
-    gateway) has_user_unit hermes-gateway.service || has_sys_unit hermes-gateway.service || port_open 8000 ;;
+    gateway) [[ -n "$(gateway_unit_for_scope user || true)" || -n "$(gateway_unit_for_scope system || true)" ]] || port_open 8000 ;;
     opencode) user_has_command opencode ;;
     litellm) has_user_unit litellm.service || has_sys_unit sifo-litellm.service || port_open 4000 ;;
 
@@ -1732,12 +1742,18 @@ repair_systemd_one() {
     agent)
       if user_has_command hermes; then say "OK: Hermes Agent CLI tersedia. Tidak ada unit mandiri; daemon-nya Hermes Gateway."; else say "SKIP: Hermes Agent belum terpasang."; return 1; fi ;;
     gateway)
-      user_has_command hermes || { say "ERROR: Hermes Agent CLI belum tersedia."; return 1; }
-      native_webui_prepare_local || return 1
-      if has_user_unit hermes-gateway.service; then user_systemctl is-active --quiet hermes-gateway.service || return 1
-      elif has_sys_unit hermes-gateway.service; then systemctl_root is-active --quiet hermes-gateway.service || return 1
-      else return 1; fi
-      say "OK: Hermes Gateway aktif dan Webapp terverifikasi pada 127.0.0.1:8000." ;;
+      local gu gs
+      gu="$(gateway_unit_for_scope user || true)"
+      gs="$(gateway_unit_for_scope system || true)"
+      if [[ -n "$gu" ]] && user_systemctl is-active --quiet "$gu" 2>/dev/null; then
+        say "OK: Hermes Gateway user unit $gu aktif."
+      elif [[ -n "$gs" ]] && systemctl_root is-active --quiet "$gs" 2>/dev/null; then
+        say "OK: Hermes Gateway system unit $gs aktif."
+      else
+        say "ERROR: Hermes Gateway unit existing belum aktif atau tidak ditemukan."
+        return 1
+      fi
+      ;;
     opencode)
       user_has_command opencode || { say "SKIP: OpenCode CLI belum terpasang."; return 1; }
       start_opencode_web || return 1
