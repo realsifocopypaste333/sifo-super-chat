@@ -795,7 +795,7 @@ def _build_direct_media_result(
         fallback_id = "Tidak ada hasil audio yang bisa diputar dari sumber yang didukung."
         fallback_en = "No playable audio results were found on supported sources."
     else:
-        media_target_count = 50
+        media_target_count = VIDEO_SEARCH_MAX_RESULTS
         if video_limit <= 0:
             media_answer = (
                 f"Batas {VIDEO_SEARCH_MAX_RESULTS:,} video untuk percakapan ini sudah tercapai. Mulai percakapan baru untuk mencari video lagi."
