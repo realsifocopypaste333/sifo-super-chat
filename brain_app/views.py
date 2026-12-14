@@ -727,14 +727,29 @@ def _require_vulkan_gpu_acceleration(result):
 _require_full_vulkan_gpu = _require_vulkan_gpu_acceleration
 
 
-def _build_direct_media_result(media_request, image_target=201, language="id", video_page=1):
+def _build_direct_media_result(
+    media_request,
+    image_target=201,
+    language="id",
+    video_page=1,
+    video_limit=50,
+    video_used_count=0,
+):
     """Execute a classified media lookup without entering the AI/model pipeline."""
     kind = media_request["kind"]
     query = media_request["query"]
     try:
-        video_page = max(1, min(int(video_page), 10))
+        video_page = max(1, min(int(video_page), 2))
     except (TypeError, ValueError):
         video_page = 1
+    try:
+        video_limit = max(0, min(int(video_limit), 50))
+        video_used_count = max(0, min(int(video_used_count), 50))
+    except (TypeError, ValueError):
+        video_limit, video_used_count = 0, 0
+
+    media_has_next_page = False
+    media_remaining = 0
     if kind == "image":
         media_answer = tool_image_search(query, max_results=image_target)
         media_count = media_answer.count("/images/photo-")
@@ -748,11 +763,26 @@ def _build_direct_media_result(media_request, image_target=201, language="id", v
         fallback_id = "Tidak ada hasil audio yang bisa diputar dari sumber yang didukung."
         fallback_en = "No playable audio results were found on supported sources."
     else:
-        media_answer = tool_video_search(query, max_results=20, page=video_page)
+        media_target_count = 50
+        if video_limit <= 0:
+            media_answer = (
+                "Batas 50 video untuk percakapan ini sudah tercapai. Mulai percakapan baru untuk mencari video lagi."
+                if not str(language or "id").lower().startswith("en")
+                else "This chat has reached its 50-video limit. Start a new chat to search for more videos."
+            )
+        else:
+            media_answer = tool_video_search(
+                query,
+                max_results=video_limit,
+                page=video_page,
+            )
         media_count = media_answer.count("![video:")
-        media_target_count = 0
-        fallback_id = "Tidak ada video yang bisa diputar dari sumber yang didukung."
-        fallback_en = "No playable video results were found on supported sources."
+        media_remaining = max(0, 50 - video_used_count - media_count)
+        media_has_next_page = (
+            video_page == 1 and media_count >= 30 and media_remaining > 0
+        )
+        fallback_id = "Tidak ada video YouTube yang tersedia saat ini, dan tidak ada hasil cadangan yang bisa diputar."
+        fallback_en = "No YouTube videos are available right now, and no playable fallback results were found."
     if not media_answer:
         media_answer = fallback_en if str(language or "id").lower().startswith("en") else fallback_id
     return {
@@ -767,6 +797,10 @@ def _build_direct_media_result(media_request, image_target=201, language="id", v
         "media_archive": "/archive/" in media_answer,
         "media_query": query if kind == "video" else "",
         "media_page": int(video_page) if kind == "video" else 1,
+        "media_video_total_limit": 50 if kind == "video" else 0,
+        "media_video_chat_count": min(50, video_used_count + media_count) if kind == "video" else 0,
+        "media_video_remaining": media_remaining,
+        "media_has_next_page": media_has_next_page,
     }
 
 
@@ -2058,6 +2092,12 @@ def api_chat_upload(request):
                 flags=re.IGNORECASE,
             ) if not berkas and not is_retry else None
             media_request = detect_direct_media_search_request(original_message) if not berkas else None
+            video_used_count = sum(
+                str(item.get("content") or "").count("![video:")
+                for item in riwayat
+                if item.get("role") == "assistant"
+            )
+            video_remaining = max(0, 50 - video_used_count)
             if direct_page:
                 page_url = direct_page.group(1).rstrip(".,;)")
                 hasil = {
@@ -2086,8 +2126,12 @@ def api_chat_upload(request):
                     )
                 )
                 hasil = _build_direct_media_result(
-                    media_request, image_target=201, language=language,
+                    media_request,
+                    image_target=201,
+                    language=language,
                     video_page=request.POST.get("media_page", "1"),
+                    video_limit=video_remaining,
+                    video_used_count=video_used_count,
                 )
                 report_progress(
                     "media_playback" if kind in {"video", "audio"} else "media_download",
