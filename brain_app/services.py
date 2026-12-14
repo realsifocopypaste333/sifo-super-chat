@@ -3265,7 +3265,12 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
     platform_order = ["YouTube", "Odysee", "Bilibili", "Vimeo", "Dailymotion", "PeerTube"]
     platform_rank = {name: index for index, name in enumerate(platform_order)}
     for platform_results in grouped.values():
-        platform_results.sort(key=lambda result: (-result[0], result[1]))
+        if media_kind == "video":
+            # Preserve the provider's cumulative search order so adding the
+            # date-sorted tail cannot reshuffle IDs already shown on earlier pages.
+            platform_results.sort(key=lambda result: result[1])
+        else:
+            platform_results.sort(key=lambda result: (-result[0], result[1]))
 
     active_platforms = sorted(
         grouped,
