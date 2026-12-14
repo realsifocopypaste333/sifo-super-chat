@@ -2535,6 +2535,7 @@ def _youtube_search_candidates(query: str, max_results: int):
                 "title": entry.get("title") or "YouTube video",
                 "href": page_url,
                 "description": entry.get("description") or "",
+                "_sifo_trusted_youtube_search": True,
             }
             thumbnail = entry.get("thumbnail")
             if isinstance(thumbnail, str) and thumbnail.startswith("https://"):
@@ -2566,6 +2567,9 @@ PIPED_SEARCH_APIS = (
 def _youtube_frontend_candidate(item):
     """Convert an Invidious/Piped video record into a safe YouTube search result."""
     if not isinstance(item, dict):
+        return None
+    item_type = str(item.get("type") or "").casefold()
+    if item_type and item_type not in {"video", "stream", "shortvideo"}:
         return None
     video_id = str(item.get("videoId") or item.get("video_id") or item.get("id") or "").strip()
     if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
