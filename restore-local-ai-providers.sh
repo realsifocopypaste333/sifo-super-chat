@@ -211,15 +211,68 @@ if changed == 0:
     print("[OK] Tidak ada override standalone pada unit SIFO.")
 PY
 
-# 4) Reload and restart SIFO only. Never start/stop/restart Ollama or LiteLLM.
-if command -v systemctl >/dev/null 2>&1 && systemctl cat sifo-super-chat.service >/dev/null 2>&1; then
-  systemctl daemon-reload
-  systemctl restart sifo-super-chat.service
-  systemctl is-active --quiet sifo-super-chat.service
-  printf '[OK] SIFO Super Chat direstart dengan provider lokal tidak dibatasi.\n'
+# 4) Restore the normal SIFO ecosystem view. The old standalone installer
+# wrote this marker; sifo-ctl treated it as "hide all companion services".
+# Back it up, then remove ONLY known restrictive profile markers.
+PROFILE_DIR="$APP_HOME/.config/sifo"
+PROFILE_FILE="$PROFILE_DIR/install-profile"
+if [[ -L "$PROFILE_DIR" || -L "$PROFILE_FILE" ]]; then
+  printf '[ERROR] Profil SIFO berupa symlink; pemulihan profil dibatalkan dengan aman.\n' >&2
+  exit 1
+fi
+if [[ -f "$PROFILE_FILE" ]]; then
+  PROFILE_VALUE="$(tr -d '\r\n' < "$PROFILE_FILE")"
+  case "$PROFILE_VALUE" in
+    standalone|core)
+      PROFILE_BACKUP="$PROFILE_FILE.before-ecosystem-restore-$STAMP"
+      cp -a -- "$PROFILE_FILE" "$PROFILE_BACKUP"
+      rm -f -- "$PROFILE_FILE"
+      printf '[OK] Pembatas profil "%s" dilepas; salinan disimpan: %s\n' "$PROFILE_VALUE" "$PROFILE_BACKUP"
+      ;;
+    *)
+      printf '[INFO] Profil SIFO "%s" tidak termasuk penanda pembatas; dipertahankan.\n' "$PROFILE_VALUE"
+      ;;
+  esac
 else
-  printf '[WARN] Unit sifo-super-chat.service tidak ditemukan; perubahan config tersimpan, restart SIFO secara manual.\n'
+  printf '[OK] Tidak ada penanda profil mandiri yang membatasi ekosistem.\n'
 fi
 
-printf '\n[SELESAI] Ollama/LiteLLM tidak diinstal ulang, tidak dihentikan, dan tidak diubah.\n'
-printf '[INFO] Profil layanan SIFO dan komponen lain tidak diubah.\n'
+# Preserve a user's existing manual component selection. If no selection was
+# ever saved, use "all": the manager will START only components it can detect;
+# it will not install absent Hermes/OpenCode/Bridge packages or units.
+START_COMPONENTS="$PROFILE_DIR/start-components"
+if [[ -L "$START_COMPONENTS" ]]; then
+  printf '[ERROR] start-components berupa symlink; tidak diubah.\n' >&2
+  exit 1
+elif [[ -f "$START_COMPONENTS" ]]; then
+  printf '[OK] Pilihan komponen sebelumnya dipertahankan: %s\n' "$(tr '\n' ' ' < "$START_COMPONENTS")"
+else
+  install -d -o "$RUN_USER" -g "$(id -gn "$RUN_USER")" -m 0755 "$PROFILE_DIR"
+  START_TMP="$(mktemp)"
+  printf 'all\n' > "$START_TMP"
+  install -o "$RUN_USER" -g "$(id -gn "$RUN_USER")" -m 0644 "$START_TMP" "$START_COMPONENTS"
+  rm -f -- "$START_TMP"
+  printf '[OK] Profil ekosistem default dibuat: semua komponen yang SUDAH TERPASANG boleh dijalankan; yang belum ada dilewati.\n'
+fi
+
+# 5) Reload/restart SIFO and ask its manager to start already-installed
+# companions. Missing services are skipped; this script never installs them.
+if command -v systemctl >/dev/null 2>&1 && systemctl cat sifo-super-chat.service >/dev/null 2>&1; then
+  systemctl daemon-reload
+fi
+if [[ -x "$DIR/sifo-ctl.sh" ]]; then
+  if SUDO_USER="\${RUN_USER}" HOME="\${APP_HOME}" SIFO_LANG="\${SIFO_LANG:-id}" bash "$DIR/sifo-ctl.sh" start-all; then
+    printf '[OK] SIFO dan komponen ekosistem yang tersedia sudah diminta berjalan.\n'
+  else
+    printf '[WARN] Sebagian komponen tidak berhasil berjalan; tidak ada instalasi/penghapusan/disable yang dilakukan. Periksa status SIFO.\n' >&2
+  fi
+elif command -v systemctl >/dev/null 2>&1 && systemctl cat sifo-super-chat.service >/dev/null 2>&1; then
+  systemctl restart sifo-super-chat.service
+  systemctl is-active --quiet sifo-super-chat.service
+  printf '[OK] SIFO Super Chat direstart.\n'
+else
+  printf '[WARN] sifo-ctl.sh/unit SIFO tidak ditemukan; konfigurasi dipulihkan tetapi layanan tidak direstart otomatis.\n' >&2
+fi
+
+printf '\n[SELESAI] Tidak ada layanan eksternal yang diinstal, dihapus, dinonaktifkan, atau dikonfigurasi ulang.\n'
+printf '[INFO] Ollama, LiteLLM, Hermes, OpenCode, LAN Bridge, model, dan konfigurasi existing dipertahankan. Komponen yang tidak ada dilewati.\n'
