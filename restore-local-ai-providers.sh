@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# Restore the SIFO local-provider integration that older standalone installers
-# accidentally hid. This script deliberately does not install or manage
-# Ollama/LiteLLM, their models, their configs, or their service state.
+# Restore SIFO local-provider integration and the normal companion-service view.
+# Never install, remove, disable, or reconfigure external runtimes. The final
+# SIFO start-all only starts services already detected by the ecosystem manager.
 
 DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 if [[ ! -f "$DIR/manage.py" ]]; then
@@ -21,7 +21,7 @@ APP_HOME="${APP_HOME:-$(dirname "$DIR")}"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 CHANGED=0
 
-printf '=== RESTORE OLLAMA + LITELLM IN SIFO SUPER CHAT ===\n'
+printf '=== RESTORE SIFO PROVIDERS + HERMES/OPENCODE ECOSYSTEM ===\n'
 
 # 1) Restore the exact pre-standalone provider config. The old installer saved
 # this file before changing Ollama/LiteLLM to OpenAI. Never guess a provider.
@@ -247,7 +247,7 @@ START_COMPONENTS="$PROFILE_DIR/start-components"
 if [[ -L "$START_COMPONENTS" ]]; then
   printf '[ERROR] start-components berupa symlink; tidak diubah.\n' >&2
   exit 1
-elif [[ -f "$START_COMPONENTS" ]]; then
+elif [[ -s "$START_COMPONENTS" ]]; then
   printf '[OK] Pilihan komponen sebelumnya dipertahankan: %s\n' "$(tr '\n' ' ' < "$START_COMPONENTS")"
 else
   install -d -o "$RUN_USER" -g "$(id -gn "$RUN_USER")" -m 0755 "$PROFILE_DIR"
@@ -278,4 +278,4 @@ else
 fi
 
 printf '\n[SELESAI] Tidak ada layanan eksternal yang diinstal, dihapus, dinonaktifkan, atau dikonfigurasi ulang.\n'
-printf '[INFO] Ollama, LiteLLM, Hermes, OpenCode, LAN Bridge, model, dan konfigurasi existing dipertahankan. Komponen yang tidak ada dilewati.\n'
+printf '[INFO] Komponen existing boleh dijalankan oleh manager SIFO; tidak ada yang diinstal ulang, dihapus, dinonaktifkan, atau dikonfigurasi ulang. Komponen yang tidak ada dilewati.\n'
