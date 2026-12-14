@@ -4426,6 +4426,14 @@ def _chat_openai(provider, model, messages, tools, max_tokens=None):
                     model, messages, tools, api_key=profile.get("api_key", ""),
                     base_url=profile.get("base_url", ""), **token_args
                 )
+            if profile_provider == "cloudflare_workers_ai":
+                # Activated custom profiles are selected in konfig_aktif() as
+                # provider=custom_openai. Route this real chat path through the
+                # Cloudflare-native adapter too, not only custom_profile_<id>.
+                return _cloudflare_native_run(
+                    profile["base_url"], profile["api_key"], model, messages, tools,
+                    **token_args
+                )
             return _chat_openai_endpoint(
                 profile["base_url"], profile["api_key"], model, messages, tools, **token_args
             )
