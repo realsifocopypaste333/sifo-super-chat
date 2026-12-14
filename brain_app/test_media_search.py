@@ -67,6 +67,7 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
                 "id": "AbCdEf12345",
                 "title": "Ayumi Hamasaki alternate search result",
             }]},
+            {"entries": []},
         ]
 
         class FakeYoutubeDL:
@@ -91,7 +92,7 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
 
         self.assertEqual(len(results), 1)
         self.assertEqual(results[0]["title"], "Ayumi Hamasaki alternate search result")
-        self.assertEqual(len(calls), 3)
+        self.assertEqual(len(calls), 4)
         self.assertEqual(calls[0]["query"], "ytsearch4:Ayumi Hamasaki")
         self.assertEqual(
             calls[1]["options"]["extractor_args"]["youtube"]["player_client"],
@@ -102,6 +103,8 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             calls[2]["options"]["extractor_args"]["youtube"]["player_client"],
             ["tv", "web_safari", "ios", "android"],
         )
+        self.assertEqual(calls[3]["query"], "ytsearchdate4:Ayumi Hamasaki")
+        self.assertEqual(calls[3]["options"]["extractor_args"]["youtube"]["player_client"], ["web_safari"])
 
     def test_invidious_api_search_normalizes_video_ids_to_youtube_watch_urls(self):
         response = Mock()
