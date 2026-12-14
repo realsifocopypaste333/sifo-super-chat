@@ -240,8 +240,6 @@ bash sifo-ctl.sh open
 
 ### Safe uninstall
 
-### Safe uninstall
-
 Run from the SIFO project directory:
 
 ```bash
@@ -515,8 +513,6 @@ Untuk SIFO tanpa Ollama/LiteLLM, gunakan installer terpisah `sudo bash install-s
 Opsi installer utama: `--lang=id`, `--lang=en`, `--skip-voice`, dan `--help`.
 
 
-Perintah `restart-all`
-
 Perintah `restart-all` menjalankan `stop-all`, memverifikasi penghentian, lalu memulai kembali Ollama, LiteLLM, dan SIFO React + PlayCanvas. Jika pemeriksaan shutdown gagal, startup dibatalkan. Jalankan dari sesi desktop pengguna agar user manager dapat diperiksa. Hermes/WebUI/Bridge/OpenCode opsional tetap manual; SIFO Next merupakan layanan rebuild terpisah.
 OpenCode Web berjalan pada `0.0.0.0:49374`. Output proses disimpan di `~/.local/state/sifo/opencode-web.log` dengan permission `0600`; autentikasi bergantung pada versi OpenCode yang terpasang, jadi periksa log sebelum mengizinkan akses LAN. Batasi port dengan firewall/VPN dan jangan ekspos ke internet publik.
 
@@ -526,7 +522,7 @@ Uninstall default mempertahankan folder proyek dan data. Mode --purge membuat se
 
 Pemilih ID / EN pada top bar mengganti bahasa antarmuka workspace React dan legacy, termasuk label, tooltip, placeholder, serta nama aksesibilitas. Pemilih ini tidak mengganti bahasa TTS Piper atau STT dan tidak menerjemahkan jawaban model. Pengaturan suara tetap berada di Voice Studio.
 
-Setelah instalasi, hanya SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/` yang dibuka otomatis. Profil INSTALL ALL dan SKIP membiarkan Hermes Gateway, Hermes Webapp bawaan (`8000`), Hermes WebUI modifan (`8787`), LAN Bridge, dan OpenCode Web berhenti serta menonaktifkan startup otomatis sambil mempertahankan konfigurasi dan data. Untuk memakai Hermes bawaan secara manual, jalankan `sifo-ecosystem native-webui-open` dari desktop; perintah ini menyiapkan akses loopback dan menggunakan handoff browser satu kali resmi `hermes webapp`. Profil MANUAL tetap menawarkan pilihan pemasangan/pembaruan satu per satu, tetapi layanan pendamping tetap berhenti sampai pengguna menjalankannya secara manual melalui `sifo-ecosystem`.
+Setelah instalasi, hanya SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/` yang dibuka otomatis. Profil SIFO Core tidak memasang atau mengelola Hermes Gateway, Hermes WebUI, LAN Bridge, maupun OpenCode. Instalasi komponen pendamping, bila dibutuhkan, dilakukan terpisah melalui pengelola masing-masing.
 
 Kelompok kontrol di sisi kanan top bar mencakup pemilih bahasa, status Local AI Core, riwayat chat, Preferences/Customizer, dan sign-out. Pada layar kecil, teks status bagian tengah dapat disembunyikan agar tombol tetap terlihat.
 
