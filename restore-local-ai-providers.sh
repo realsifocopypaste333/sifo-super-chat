@@ -77,7 +77,7 @@ elif provider in {"openai", "custom_openai"} and model == "gpt-4o-mini":
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as handle:
                 json.dump(data, handle, ensure_ascii=False, indent=2)
-                handle.write("\\n")
+                handle.write("\n")
                 handle.flush()
                 os.fsync(handle.fileno())
             os.chmod(temporary, stat.S_IMODE(metadata.st_mode))
@@ -128,7 +128,7 @@ else:
     fd, temporary = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
     try:
         with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            handle.write("\\n".join(kept) + "\\n")
+            handle.write("\n".join(kept) + "\n")
             handle.flush()
             os.fsync(handle.fileno())
         os.chmod(temporary, stat.S_IMODE(metadata.st_mode))
@@ -182,7 +182,7 @@ for path in paths:
             }
         if not remove:
             output.append(line)
-    updated = "\\n".join(output) + ("\\n" if output else "")
+    updated = "\n".join(output) + ("\n" if output else "")
     if updated == original:
         continue
     metadata = path.stat()
