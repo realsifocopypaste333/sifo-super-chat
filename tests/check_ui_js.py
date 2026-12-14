@@ -635,4 +635,28 @@ for item in (
     if item not in html:
         raise SystemExit("Media gallery style contract missing: " + item)
 
+
+compression_monitor_contract = [
+    "const routineSkipReasons=new Set([",
+    "'compression_not_run'",
+    "'below_compression_threshold'",
+    "'insufficient_middle_window'",
+    "'no_compressible_middle'",
+    "if(routineSkipReasons.has(reason)||String(stats.mode||'').toLowerCase()==='not_run'){",
+    "setCompressionMonitorVisible(false,false);",
+]
+missing_compression_monitor = [
+    item for item in compression_monitor_contract
+    if item not in html and item not in js
+]
+if missing_compression_monitor:
+    raise SystemExit(
+        "Compression monitor visibility contract missing: "
+        + ", ".join(missing_compression_monitor)
+    )
+if "setCompressionRunning()" in js or "evaluating_context_and_vulkan" in js:
+    raise SystemExit(
+        "Hermes CHECKING must not be triggered unconditionally for every chat request."
+    )
+
 print(f"UI static checks passed: {len(ids)} unique IDs, {len(refs)} DOM references, {len(routes)} URL routes, {len(api_paths)} UI API paths; JavaScript syntax OK.")
