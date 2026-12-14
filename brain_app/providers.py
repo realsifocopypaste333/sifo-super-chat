@@ -3625,6 +3625,14 @@ def generate_llm(prompt, json_mode=False):
             return _generate_gemini(
                 model, prompt, api_key=profile.get("api_key", ""), json_mode=json_mode
             )
+        if profile and _custom_provider_identity(profile.get("base_url", ""))[0] == "cloudflare_workers_ai":
+            result = _cloudflare_native_run(
+                profile["base_url"], profile["api_key"], model,
+                [{"role": "user", "content": prompt}],
+                tools=[],
+                response_format={"type": "json_object"} if json_mode else None,
+            )
+            return result.get("content") or ""
         base_url = profile["base_url"] if profile else PROVIDERS[provider]["base_url"]
         key = profile["api_key"] if profile else _api_key(provider)
         payload = {"model": model, "messages": [{"role": "user", "content": prompt}]}
@@ -4045,7 +4053,7 @@ def _cloudflare_native_run_messages(messages):
 
 def _cloudflare_native_run(
     base_url, key, model, messages, tools=None, max_tokens=None,
-    _include_cloudflare_tool_mode=False,
+    response_format=None, _include_cloudflare_tool_mode=False,
 ):
     """Run Workers AI through its documented native REST API, not the compat shim."""
     account_id = _cloudflare_account_id_from_base_url(base_url)
@@ -4067,6 +4075,8 @@ def _cloudflare_native_run(
     payload = {"messages": _cloudflare_native_run_messages(messages)}
     if tools:
         payload["tools"] = tools
+    if isinstance(response_format, dict) and response_format:
+        payload["response_format"] = response_format
     # Workers AI's native REST schema documents max_tokens (not
     # max_completion_tokens) for chat-style Messages requests. Let Cloudflare
     # apply its documented model default unless SIFO explicitly supplies a cap.
