@@ -3152,7 +3152,31 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
         try:
             search_client = DDGS()
             method = getattr(search_client, method_name)
-            return method(search_query, max_results=limit) or []
+            results = method(search_query, max_results=limit) or []
+            if platform != "YouTube":
+                return results
+
+            # This DDGS query is explicitly restricted to site:youtube.com.
+            # Keep valid YouTube watch URLs even if title/snippet language
+            # differs from the search terms; the provider already filtered it.
+            trusted = []
+            for item in results:
+                if not isinstance(item, dict):
+                    continue
+                candidate = dict(item)
+                candidate_url = next(
+                    (
+                        candidate.get(key) for key in
+                        ("href", "url", "watch_url", "watchUrl", "content_url", "contentUrl")
+                        if isinstance(candidate.get(key), str) and candidate.get(key).strip()
+                    ),
+                    "",
+                )
+                resolved = _safe_video_embed(candidate_url)
+                if resolved and resolved[0] == "YouTube":
+                    candidate["_sifo_trusted_youtube_search"] = True
+                trusted.append(candidate)
+            return trusted
         except Exception as exc:
             logger.info("%s video discovery unavailable: %s", platform, exc.__class__.__name__)
             return []
