@@ -433,7 +433,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertTrue(payload["media_only"])
         self.assertEqual(payload["media_kind"], "video")
         self.assertEqual(payload["jawaban"], video_markdown)
-        video_search.assert_called_once_with("Ayumi Hamasaki live", max_results=12)
+        video_search.assert_called_once_with("Ayumi Hamasaki live", max_results=20, page=1)
         generate.assert_not_called()
         gpu_guard.assert_not_called()
         self.assertEqual(self.messages(conversation_id)[-1][2], video_markdown)
