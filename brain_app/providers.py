@@ -552,6 +552,26 @@ _GROQ_FREE_PLAN_CHAT_MODEL_IDS = {
     "qwen/qwen3.8-27b",
 }
 
+# Cloudflare's current pricing documentation identifies these models as
+# requiring a paid billing method. Other current catalogue models are eligible
+# for the shared Workers Free daily neuron allocation; usage is not unlimited.
+_CLOUDFLARE_PAID_BILLING_MODEL_IDS = {
+    "@cf/moonshotai/kimi-k2.6",
+    "@cf/moonshotai/kimi-k2.7-code",
+    "@cf/zai-org/glm-5.2",
+    "@cf/zai-org/glm-5.3",
+    "@cf/zai-org/glm-5.3-flash",
+    "@cf/deepseek-ai/deepseek-v4-flash-0731",
+    "@cf/deepseek-ai/deepseek-v4.1-flash-1017",
+    "@cf/deepseek-ai/deepseek-v4-pro-0813",
+    "@cf/thinkingmachines/inkling-2-small",
+}
+_CLOUDFLARE_AUTO_PREFERRED_MODEL_IDS = (
+    "@cf/google/gemma-4-26b-a4b-it",
+    "@cf/qwen/qwen3.8-27b",
+    "@cf/zai-org/glm-4.7-flash",
+)
+
 
 def _number_or_none(value):
     try:
@@ -1143,15 +1163,16 @@ def discover_cloudflare_model_catalog(api_key, account_id):
             }:
                 continue
             seen.add(model_id)
-            is_auto_free = model_id == "@cf/meta/llama-3.1-8b-instruct"
+            requires_paid_billing = model_id in _CLOUDFLARE_PAID_BILLING_MODEL_IDS
             records.append(_catalog_record(
                 model_id,
-                "free" if is_auto_free else "unknown",
+                "paid" if requires_paid_billing else "free",
                 item.get("display_name") or item.get("name") or item.get("description") or model_id,
                 (
-                    "Cloudflare Workers AI standard Auto candidate; the API token does not expose account billing."
-                    if is_auto_free else
-                    "Cloudflare Workers AI account catalogue; per-model billing eligibility is not exposed by this endpoint."
+                    "Cloudflare pricing documentation: this model requires a paid billing method."
+                    if requires_paid_billing else
+                    "Eligible for the shared Workers Free allocation of 10,000 Neurons/day; "
+                    "over-limit behavior depends on the account's Workers plan."
                 ),
             ))
         if len(entries) < 100:
@@ -1381,16 +1402,17 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
     if requested not in {"auto", "free", "paid"}:
         raise ValueError("Account tier harus Auto, Free, atau Paid.")
     if provider_id == "cloudflare_workers_ai":
-        # Cloudflare's token verification does not disclose the account's billing
-        # plan. Auto is therefore conservative: only expose the maintained,
-        # standard Workers AI model used by the official compatibility example.
+        # Cloudflare token verification does not disclose the account's Workers
+        # plan. Auto allows models documented as Workers-Free eligible, while
+        # excluding models that explicitly require paid billing.
         if requested == "paid":
             return "paid", "user_confirmed: Cloudflare Paid usage selected explicitly; check account billing and neuron consumption."
         if requested == "free":
-            return "free", "user_selected: only the maintained Cloudflare Workers AI Auto candidate is enabled."
+            return "free", "user_selected: models eligible for Workers Free; 10,000 Neurons/day shared allocation applies."
         return "free_unconfirmed", (
-            "free_model_filter: Auto enables the maintained standard Workers AI candidate only. "
-            "The token does not reveal account billing; Cloudflare free neuron allowance and any paid overage depend on the account plan."
+            "free_model_filter: Auto excludes models documented as requiring paid billing. "
+            "The token does not reveal the account's Workers plan. Workers AI includes a shared 10,000 Neurons/day "
+            "free allocation; Workers Free requests stop above the limit, while Workers Paid bills overage."
         )
     if provider_id == "requesty":
         # Requesty billing is model-based, not a single Free/Paid key tier.
@@ -1684,7 +1706,7 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
             "Auto hanya memilih model Free yang terverifikasi. Pilih Paid hanya jika billing provider aktif."
         )
     preferred = {
-        "cloudflare_workers_ai": ("@cf/meta/llama-3.1-8b-instruct",),
+        "cloudflare_workers_ai": _CLOUDFLARE_AUTO_PREFERRED_MODEL_IDS,
         "requesty": (
             "nvidia/nemotron-3.5-lightning-30b-a3b",
             "google/gemma-4-31b-it",
@@ -1703,10 +1725,10 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
         free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
         model = next((candidate for candidate in preferred if candidate in free_ids), None)
         if not model:
-            raise RuntimeError(
-                "Token Cloudflare valid, tetapi model Auto standar tidak tersedia pada katalog akun ini. "
-                "Pilih Paid secara eksplisit hanya setelah memeriksa batas dan tagihan Workers AI."
-            )
+            # The live account catalogue can change independently of SIFO releases.
+            # Fall back to the first active Text Generation model documented as
+            # Workers-Free eligible rather than relying on one legacy model ID.
+            model = free_ids[0] if free_ids else None
     if provider == "google":
         if resolved_tier in {"free", "free_unconfirmed"}:
             free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
