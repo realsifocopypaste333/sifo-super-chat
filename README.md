@@ -38,7 +38,7 @@ SIFO is the workspace that connects the tools; the AI model is supplied by Ollam
 
 ### Get started
 
-The main installer targets Debian/Ubuntu systems that use APT. Its fixed primary route installs **SIFO Super Chat + Ollama Vulkan + LiteLLM**:
+The main installer targets Debian/Ubuntu systems that use APT. Its fixed **SIFO Core** route installs **SIFO Super Chat + Ollama Vulkan + LiteLLM**:
 
 ```bash
 sudo bash install.sh
@@ -92,7 +92,7 @@ SIFO adalah ruang kerja yang menghubungkan berbagai alat; model AI disediakan ol
 
 ### Mulai menggunakan SIFO
 
-Installer utama mendukung Debian/Ubuntu berbasis APT. Jalur utamanya memasang **SIFO Super Chat + Ollama Vulkan + LiteLLM**:
+Installer utama mendukung Debian/Ubuntu berbasis APT. Jalur **SIFO Core** utamanya memasang **SIFO Super Chat + Ollama Vulkan + LiteLLM**:
 
 ```bash
 sudo bash install.sh
