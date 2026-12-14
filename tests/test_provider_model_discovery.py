@@ -196,6 +196,171 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         self.assertIn("5035", str(raised.exception))
         self.assertIn("Workers Paid", str(raised.exception))
 
+    def test_cloudflare_tool_schema_rejection_retries_with_sanitized_tools(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        rejected = Mock(status_code=400)
+        rejected.json.return_value = {
+            "success": False,
+            "errors": [{
+                "code": 7003,
+                "message": "Invalid tool JSON schema: unsupported schema annotations",
+            }],
+        }
+        accepted = Mock(status_code=200)
+        accepted.json.return_value = {
+            "choices": [{"message": {"content": "Cloudflare chat works"}}],
+        }
+        tools = [{
+            "type": "function",
+            "function": {
+                "name": "lookup",
+                "strict": True,
+                "description": "Lookup a local value.",
+                "parameters": {
+                    "$schema": "https://json-schema.org/draft/2020-12/schema",
+                    "type": "object",
+                    "properties": {
+                        "query": {"type": "string", "default": "hello"},
+                    },
+                    "required": ["query"],
+                },
+            },
+        }]
+        with patch.object(
+            providers.requests, "post", side_effect=[rejected, accepted]
+        ) as post:
+            result = providers._chat_openai_endpoint(
+                base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
+                [{"role": "user", "content": "hello"}], tools, max_tokens=32,
+            )
+        self.assertEqual(result["content"], "Cloudflare chat works")
+        self.assertEqual(post.call_count, 2)
+        first_payload = post.call_args_list[0].kwargs["json"]
+        retry_payload = post.call_args_list[1].kwargs["json"]
+        self.assertIn("tools", first_payload)
+        self.assertNotIn("$schema", retry_payload["tools"][0]["function"]["parameters"])
+        self.assertNotIn("default", retry_payload["tools"][0]["function"]["parameters"]["properties"]["query"])
+        self.assertNotIn("strict", retry_payload["tools"][0]["function"])
+        self.assertEqual(retry_payload["max_completion_tokens"], 32)
+        self.assertNotIn("max_tokens", retry_payload)
+
+    def test_cloudflare_tool_schema_failure_falls_back_to_plain_chat_with_context(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        rejected1 = Mock(status_code=400)
+        rejected1.json.return_value = {
+            "errors": [{"code": 7003, "message": "Invalid function tool schema"}],
+        }
+        rejected2 = Mock(status_code=400)
+        rejected2.json.return_value = {
+            "errors": [{"code": 7003, "message": "Function tool schema is unsupported"}],
+        }
+        accepted = Mock(status_code=200)
+        accepted.json.return_value = {
+            "choices": [{"message": {"content": "I can still answer in plain chat."}}],
+        }
+        messages = [
+            {"role": "system", "content": "You are SIFO."},
+            {"role": "user", "content": "Continue our discussion."},
+            {
+                "role": "assistant", "content": None,
+                "tool_calls": [{
+                    "id": "call-1", "name": "cari_pengetahuan_lokal",
+                    "arguments": {"query": "previous context"},
+                }],
+            },
+            {"role": "tool", "tool_call_id": "call-1", "content": "Previous facts."},
+            {"role": "user", "content": "What does that mean?"},
+        ]
+        tools = [{
+            "type": "function",
+            "function": {
+                "name": "lookup", "description": "Lookup.",
+                "parameters": {"type": "object", "properties": {"q": {"type": "string"}}},
+            },
+        }]
+        with patch.object(
+            providers.requests, "post", side_effect=[rejected1, rejected2, accepted]
+        ) as post:
+            result = providers._chat_openai_endpoint(
+                base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
+                messages, tools,
+            )
+        self.assertEqual(result["content"], "I can still answer in plain chat.")
+        self.assertEqual(post.call_count, 3)
+        plain_payload = post.call_args_list[2].kwargs["json"]
+        self.assertNotIn("tools", plain_payload)
+        self.assertFalse(any(message.get("role") == "tool" for message in plain_payload["messages"]))
+        self.assertFalse(any(message.get("tool_calls") for message in plain_payload["messages"]))
+        self.assertTrue(any(
+            message.get("role") == "system" and "Tool calling is unavailable" in message.get("content", "")
+            for message in plain_payload["messages"]
+        ))
+        self.assertTrue(any(
+            message.get("role") == "user" and "Previous tool result" in message.get("content", "")
+            for message in plain_payload["messages"]
+        ))
+
+    def test_cloudflare_does_not_hide_authentication_failure_with_plain_chat_retry(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        denied = Mock(status_code=401)
+        denied.json.return_value = {
+            "errors": [{"code": 10000, "message": "Invalid API token"}],
+        }
+        with patch.object(providers.requests, "post", return_value=denied) as post:
+            with self.assertRaises(providers.ProviderAuthenticationError):
+                providers._chat_openai_endpoint(
+                    base_url, "cfut_bad-token", "@cf/google/gemma-4-26b-a4b-it",
+                    [{"role": "user", "content": "hello"}],
+                    [{"type": "function", "function": {"name": "lookup", "parameters": {"type": "object"}}}],
+                )
+        post.assert_called_once()
+
+    def test_cloudflare_flattens_structured_text_parts_into_chat_content(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "choices": [{
+                "message": {
+                    "content": [
+                        {"type": "text", "text": "Hello "},
+                        {"type": "output_text", "text": "from Cloudflare"},
+                        {"type": "image_url", "image_url": {"url": "https://example.invalid/image"}},
+                    ],
+                },
+            }],
+        }
+        with patch.object(providers.requests, "post", return_value=response):
+            result = providers._chat_openai_endpoint(
+                base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
+                [{"role": "user", "content": "hello"}], [],
+            )
+        self.assertEqual(result["content"], "Hello from Cloudflare")
+
+    def test_cloudflare_quota_and_capacity_codes_have_different_diagnostics(self):
+        quota = Mock(status_code=429)
+        quota.headers = {}
+        quota.json.return_value = {
+            "errors": [{"code": 3036, "message": "You have used up your daily free allocation"}],
+        }
+        with self.assertRaises(providers.ModelAccessUncertain) as quota_error:
+            providers._cloudflare_chat_http_error(quota, "@cf/google/gemma-4-26b-a4b-it")
+        self.assertIn("kuota", str(quota_error.exception).lower())
+        self.assertIn("3036", str(quota_error.exception))
+
+        capacity = Mock(status_code=429)
+        capacity.headers = {"Retry-After": "2"}
+        capacity.json.return_value = {
+            "errors": [{"code": 3040, "message": "Capacity temporarily exceeded"}],
+        }
+        with self.assertRaises(providers.ModelAccessUncertain) as capacity_error:
+            providers._cloudflare_chat_http_error(capacity, "@cf/google/gemma-4-26b-a4b-it")
+        self.assertIn("kapasitas", str(capacity_error.exception).lower())
+        self.assertIn("bukan bukti kuota", str(capacity_error.exception).lower())
+
     @patch.object(providers.requests, "get")
     def test_cloudflare_catalog_verifies_bearer_token_and_lists_text_models(self, get):
         verify = Mock()
