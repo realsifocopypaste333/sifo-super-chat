@@ -1,0 +1,223 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# Restore the SIFO local-provider integration that older standalone installers
+# accidentally hid. This script deliberately does not install or manage
+# Ollama/LiteLLM, their models, their configs, or their service state.
+
+DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
+if [[ ! -f "$DIR/manage.py" || ! -f "$DIR/brain_config.json" ]]; then
+  printf '[ERROR] Jalankan skrip ini dari clone SIFO yang berisi manage.py dan brain_config.json.\n' >&2
+  exit 1
+fi
+if (( EUID != 0 )); then
+  printf '[ERROR] Jalankan: sudo bash restore-local-ai-providers.sh\n' >&2
+  exit 1
+fi
+
+RUN_USER="${SUDO_USER:-$(stat -c '%U' "$DIR")}"
+APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
+APP_HOME="${APP_HOME:-$(dirname "$DIR")}"
+STAMP="$(date +%Y%m%d-%H%M%S)"
+CHANGED=0
+
+printf '=== RESTORE OLLAMA + LITELLM IN SIFO SUPER CHAT ===\n'
+
+# 1) Restore the exact pre-standalone provider config. The old installer saved
+# this file before changing Ollama/LiteLLM to OpenAI. Never guess a provider.
+python3 - "$DIR/brain_config.json" "$RUN_USER" "$STAMP" <<'PY'
+import json
+import os
+import pathlib
+import pwd
+import shutil
+import stat
+import sys
+import tempfile
+
+config = pathlib.Path(sys.argv[1])
+run_user = sys.argv[2]
+stamp = sys.argv[3]
+current = {}
+if config.is_file():
+    try:
+        value = json.loads(config.read_text(encoding="utf-8"))
+        if isinstance(value, dict):
+            current = value
+    except (OSError, json.JSONDecodeError):
+        pass
+
+provider = str(current.get("provider") or "").strip().lower()
+model = str(current.get("model") or "").strip().lower()
+backups = sorted(
+    config.parent.glob(config.name + ".before-standalone-*"),
+    key=lambda item: item.stat().st_mtime,
+    reverse=True,
+)
+if provider in {"ollama", "litellm"}:
+    print(f"[OK] brain_config.json sudah memakai provider {provider}; tidak diubah.")
+elif provider in {"openai", "custom_openai"} and model == "gpt-4o-mini":
+    restored = None
+    for backup in backups:
+        try:
+            candidate = json.loads(backup.read_text(encoding="utf-8"))
+        except (OSError, json.JSONDecodeError):
+            continue
+        if isinstance(candidate, dict):
+            restored = (backup, candidate)
+            break
+    if restored is None:
+        print("[WARN] Backup provider sebelum standalone tidak ditemukan; brain_config.json dibiarkan aman.")
+    else:
+        backup, data = restored
+        metadata = config.stat()
+        saved = config.with_name(config.name + ".before-provider-restore-" + stamp)
+        shutil.copy2(config, saved)
+        fd, temporary = tempfile.mkstemp(prefix=config.name + ".", suffix=".tmp", dir=str(config.parent))
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                json.dump(data, handle, ensure_ascii=False, indent=2)
+                handle.write("\\n")
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.chmod(temporary, stat.S_IMODE(metadata.st_mode))
+            os.chown(temporary, metadata.st_uid, metadata.st_gid)
+            os.replace(temporary, config)
+        except Exception:
+            try:
+                os.unlink(temporary)
+            except FileNotFoundError:
+                pass
+            raise
+        print(f"[OK] Konfigurasi provider dipulihkan dari {backup.name}.")
+        print(f"[OK] Konfigurasi sebelumnya dicadangkan sebagai {saved.name}.")
+else:
+    print(f"[INFO] Provider saat ini '{provider or 'belum ditetapkan'}' tidak cocok dengan migrasi lama; konfigurasi tidak diubah.")
+PY
+
+# 2) Remove only the installer-owned flags from .env. Keep every other line,
+# key, credential, provider setting, and comment untouched.
+if [[ -f "$DIR/.env" && ! -L "$DIR/.env" ]]; then
+  python3 - "$DIR/.env" "$STAMP" <<'PY'
+import os
+import pathlib
+import shutil
+import stat
+import sys
+import tempfile
+
+path = pathlib.Path(sys.argv[1])
+stamp = sys.argv[2]
+text = path.read_text(encoding="utf-8")
+lines = text.splitlines()
+blocked = {"SIFO_STANDALONE", "SIFO_EMBEDDINGS", "SIFO_PROMPT_COMPRESSION"}
+kept = [
+    line for line in lines
+    if not (
+        "=" in line
+        and not line.lstrip().startswith("#")
+        and line.split("=", 1)[0].strip() in blocked
+    )
+]
+if len(kept) == len(lines):
+    print("[OK] .env tidak memiliki flag pembatas provider.")
+else:
+    metadata = path.stat()
+    backup = path.with_name(path.name + ".before-provider-restore-" + stamp)
+    shutil.copy2(path, backup)
+    fd, temporary = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write("\\n".join(kept) + "\\n")
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, stat.S_IMODE(metadata.st_mode))
+        os.chown(temporary, metadata.st_uid, metadata.st_gid)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+    print(f"[OK] Flag pembatas provider dihapus dari .env; backup: {backup.name}.")
+PY
+else
+  printf '[INFO] .env tidak ditemukan atau berupa symlink; tidak disentuh.\n'
+fi
+
+# 3) Remove only the two environment overrides written by the old standalone
+# installer from the SIFO service and its own drop-ins. Backup each changed file.
+python3 - "$STAMP" <<'PY'
+import glob
+import os
+import pathlib
+import shutil
+import sys
+import tempfile
+
+stamp = sys.argv[1]
+paths = [pathlib.Path("/etc/systemd/system/sifo-super-chat.service")]
+for pattern in (
+    "/etc/systemd/system/sifo-super-chat.service.d/*.conf",
+    "/etc/systemd/system/sifo-super-chat.service.d/*.service",
+):
+    paths.extend(pathlib.Path(item) for item in glob.glob(pattern))
+
+blocked = {"SIFO_STANDALONE", "SIFO_EMBEDDINGS"}
+changed = 0
+for path in paths:
+    if not path.is_file() or path.is_symlink():
+        continue
+    original = path.read_text(encoding="utf-8")
+    output = []
+    for line in original.splitlines():
+        stripped = line.strip()
+        remove = False
+        if stripped.startswith("Environment="):
+            assignment = stripped.split("=", 1)[1].strip().strip('"').strip("'")
+            key = assignment.split("=", 1)[0].strip()
+            remove = key in blocked and assignment in {
+                "SIFO_STANDALONE=1", "SIFO_EMBEDDINGS=off"
+            }
+        if not remove:
+            output.append(line)
+    updated = "\\n".join(output) + ("\\n" if output else "")
+    if updated == original:
+        continue
+    metadata = path.stat()
+    backup = path.with_name(path.name + ".before-provider-restore-" + stamp)
+    shutil.copy2(path, backup)
+    fd, temporary = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(updated)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.chmod(temporary, metadata.st_mode & 0o7777)
+        os.chown(temporary, metadata.st_uid, metadata.st_gid)
+        os.replace(temporary, path)
+    except Exception:
+        try:
+            os.unlink(temporary)
+        except FileNotFoundError:
+            pass
+        raise
+    changed += 1
+    print(f"[OK] Flag standalone dihapus dari {path}; backup: {backup.name}.")
+if changed == 0:
+    print("[OK] Tidak ada override standalone pada unit SIFO.")
+PY
+
+# 4) Reload and restart SIFO only. Never start/stop/restart Ollama or LiteLLM.
+if command -v systemctl >/dev/null 2>&1 && systemctl cat sifo-super-chat.service >/dev/null 2>&1; then
+  systemctl daemon-reload
+  systemctl restart sifo-super-chat.service
+  systemctl is-active --quiet sifo-super-chat.service
+  printf '[OK] SIFO Super Chat direstart dengan provider lokal tidak dibatasi.\n'
+else
+  printf '[WARN] Unit sifo-super-chat.service tidak ditemukan; perubahan config tersimpan, restart SIFO secara manual.\n'
+fi
+
+printf '\n[SELESAI] Ollama/LiteLLM tidak diinstal ulang, tidak dihentikan, dan tidak diubah.\n'
+printf '[INFO] Profil layanan SIFO dan komponen lain tidak diubah.\n'
