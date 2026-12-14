@@ -415,7 +415,6 @@ if command -v systemctl >/dev/null 2>&1; then
   fi
   success "Pemeriksaan status systemd selesai. Status di atas berasal langsung dari systemctl show." "Systemd status checks completed. The states above are read directly from systemctl show."
 fi
-cleanup_companion_integrations_for_core
 
 # The intro animation runs only after services have been stopped.
 # The fixed Core profile never installs companion applications.
