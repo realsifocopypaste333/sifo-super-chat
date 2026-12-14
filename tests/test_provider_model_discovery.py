@@ -177,6 +177,8 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         )
         self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer cfut_test-token")
         self.assertEqual(post.call_args.kwargs["json"]["model"], "@cf/google/gemma-4-26b-a4b-it")
+        self.assertEqual(post.call_args.kwargs["json"]["max_completion_tokens"], 16)
+        self.assertNotIn("max_tokens", post.call_args.kwargs["json"])
 
     def test_cloudflare_chat_403_preserves_official_error_code_and_reason(self):
         account_id = "0123456789abcdef0123456789abcdef"
@@ -252,10 +254,6 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         rejected1.json.return_value = {
             "errors": [{"code": 7003, "message": "Invalid function tool schema"}],
         }
-        rejected2 = Mock(status_code=400)
-        rejected2.json.return_value = {
-            "errors": [{"code": 7003, "message": "Function tool schema is unsupported"}],
-        }
         accepted = Mock(status_code=200)
         accepted.json.return_value = {
             "choices": [{"message": {"content": "I can still answer in plain chat."}}],
@@ -281,15 +279,15 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             },
         }]
         with patch.object(
-            providers.requests, "post", side_effect=[rejected1, rejected2, accepted]
+            providers.requests, "post", side_effect=[rejected1, accepted]
         ) as post:
             result = providers._chat_openai_endpoint(
                 base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
                 messages, tools,
             )
         self.assertEqual(result["content"], "I can still answer in plain chat.")
-        self.assertEqual(post.call_count, 3)
-        plain_payload = post.call_args_list[2].kwargs["json"]
+        self.assertEqual(post.call_count, 2)
+        plain_payload = post.call_args_list[1].kwargs["json"]
         self.assertNotIn("tools", plain_payload)
         self.assertFalse(any(message.get("role") == "tool" for message in plain_payload["messages"]))
         self.assertFalse(any(message.get("tool_calls") for message in plain_payload["messages"]))
