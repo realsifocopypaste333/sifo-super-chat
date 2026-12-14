@@ -4077,11 +4077,10 @@ def _cloudflare_native_run(
         payload["tools"] = tools
     if isinstance(response_format, dict) and response_format:
         payload["response_format"] = response_format
-    # Workers AI's native REST schema documents max_tokens (not
-    # max_completion_tokens) for chat-style Messages requests. Let Cloudflare
-    # apply its documented model default unless SIFO explicitly supplies a cap.
-    if max_tokens is not None:
-        payload["max_tokens"] = max(1, int(max_tokens))
+    # Workers AI's native Messages API defaults to only 256 output tokens.
+    # Use a practical chat budget unless the caller (e.g. the 64-token explicit
+    # access probe) supplies a smaller, intentional cap.
+    payload["max_tokens"] = max(1, int(max_tokens)) if max_tokens is not None else 2048
 
     tool_mode = "native" if tools else "none"
 
