@@ -44,6 +44,11 @@ PORT_WEB="${PORT_WEB:-7779}"
 PORT_LITELLM="${PORT_LITELLM:-4000}"
 PORT_OLLAMA="${PORT_OLLAMA:-11434}"
 B="${SIFO_LANG:-id}"
+PROFILE_USER="${SUDO_USER:-$(id -un)}"
+PROFILE_HOME="$(getent passwd "$PROFILE_USER" | cut -d: -f6)"
+PROFILE_HOME="${PROFILE_HOME:-$HOME}"
+SIFO_STANDALONE=0
+if [[ -r "$PROFILE_HOME/.config/sifo/install-profile" ]] && grep -qx standalone "$PROFILE_HOME/.config/sifo/install-profile"; then SIFO_STANDALONE=1; fi
 RUN="$DIR/run"
 mkdir -p "$RUN"
 
@@ -302,7 +307,9 @@ cmd_start() {
     info "$(m id "Git/SQLite orchestrator belum dipasang; jalankan tools/enable-git-orchestrator.sh sekali." && m en "Git/SQLite orchestrator is not installed; run tools/enable-git-orchestrator.sh once.")"
   fi
   # One entry point owns dependency ordering and all companion start actions.
-  if ! run_ecosystem start; then
+  if [[ "$SIFO_STANDALONE" -eq 1 ]]; then
+    info "$(m id "Profil mandiri: layanan AI/agent eksternal dilewati." && m en "Standalone profile: external AI/agent services are skipped.")"
+  elif ! run_ecosystem start; then
     gal "$(m id "Sebagian service gagal start; periksa status dan journal masing-masing." && m en "Some services failed to start; inspect their status and journals.")"
     result=1
   fi
@@ -462,14 +469,18 @@ cmd_stop_core() {
   if [[ "${SIFO_SYSTEMD_ALREADY_STOPPED:-0}" == "1" ]]; then
     info "$(m id "Unit systemd SIFO sudah diverifikasi berhenti; memeriksa PID manual yang tercatat..." && m en "SIFO systemd units were verified stopped; checking tracked manual PIDs...")"
     stop_tracked_process web "SIFO Web" || result=1
-    stop_tracked_process litellm "LiteLLM" || result=1
-    stop_tracked_process ollama "Ollama" || result=1
+    if [[ "$SIFO_STANDALONE" -ne 1 ]]; then
+      stop_tracked_process litellm "LiteLLM" || result=1
+      stop_tracked_process ollama "Ollama" || result=1
+    fi
   else
     info "$(m id "Menghentikan dan memverifikasi layanan inti SIFO, termasuk Ollama..." && m en "Stopping and verifying the SIFO core services, including Ollama...")"
     hentikan_unit sifo-super-chat.service "SIFO Web" "web" || result=1
     hentikan_unit sifo-git-orchestrator.service "Git/SQLite orchestrator" "orchestrator" || result=1
-    hentikan_unit sifo-litellm.service "SIFO LiteLLM" "litellm" || result=1
-    hentikan_unit ollama.service "Ollama" "ollama" || result=1
+    if [[ "$SIFO_STANDALONE" -ne 1 ]]; then
+      hentikan_unit sifo-litellm.service "SIFO LiteLLM" "litellm" || result=1
+      hentikan_unit ollama.service "Ollama" "ollama" || result=1
+    fi
   fi
   echo
   if [[ "$result" -eq 0 ]]; then
@@ -481,6 +492,10 @@ cmd_stop_core() {
 }
 
 cmd_stop_deps() {
+  if [[ "$SIFO_STANDALONE" -eq 1 ]]; then
+    info "$(m id "Profil mandiri: tidak ada dependensi LiteLLM untuk dihentikan." && m en "Standalone profile: no LiteLLM dependency to stop.")"
+    return 0
+  fi
   hentikan_unit sifo-litellm.service "litellm" "litellm" >/dev/null 2>&1 || true
   return 0
 }
@@ -496,16 +511,21 @@ port_listening() {
 
 verify_sifo_ports_stopped() {
   local port result=0
-  local ports=(
-    "$PORT_WEB"
-    "${SIFO_DJANGO_PORT:-7780}"
-    "$PORT_LITELLM"
-    "$PORT_OLLAMA"
-    "8000"
-    "${SIFO_MODIFIED_WEBUI_PORT:-8787}"
-    "${SIFO_LAN_BRIDGE_PORT:-8888}"
-    "${SIFO_OPENCODE_PORT:-49374}"
-  )
+  local ports
+  if [[ "$SIFO_STANDALONE" -eq 1 ]]; then
+    ports=("$PORT_WEB" "${SIFO_DJANGO_PORT:-7780}")
+  else
+    ports=(
+      "$PORT_WEB"
+      "${SIFO_DJANGO_PORT:-7780}"
+      "$PORT_LITELLM"
+      "$PORT_OLLAMA"
+      "8000"
+      "${SIFO_MODIFIED_WEBUI_PORT:-8787}"
+      "${SIFO_LAN_BRIDGE_PORT:-8888}"
+      "${SIFO_OPENCODE_PORT:-49374}"
+    )
+  fi
   local checked=" "
   for port in "${ports[@]}"; do
     [[ "$port" =~ ^[0-9]{1,5}$ ]] || continue
@@ -524,6 +544,13 @@ verify_sifo_ports_stopped() {
 cmd_stop_all() {
   banner_action "✦  STOP ALL  ✦" "$MERAH"
   info "$(m id "Menghentikan dan memverifikasi seluruh layanan SIFO, Hermes, OpenCode, dan pendamping yang dikenali..." && m en "Stopping and verifying all recognized SIFO, Hermes, OpenCode, and companion services...")"
+  if [[ "$SIFO_STANDALONE" -eq 1 ]]; then
+    info "$(m id "Profil mandiri: hanya SIFO dan Git/SQLite internal yang dihentikan." && m en "Standalone profile: stopping only SIFO and its internal Git/SQLite service.")"
+    local standalone_result=0
+    cmd_stop_core || standalone_result=1
+    verify_sifo_ports_stopped || standalone_result=1
+    return "$standalone_result"
+  fi
   local helper="/usr/local/sbin/sifo-system-stop"
   local result=0 systemd_stopped=0
 
@@ -641,6 +668,13 @@ baris_status() {
 }
 cmd_status() {
   banner
+  if [[ "$SIFO_STANDALONE" -eq 1 ]]; then
+    m id "Status layanan profil mandiri SIFO:"
+    m en "SIFO standalone service status:"
+    baris_status sifo-git-orchestrator.service 0
+    baris_status sifo-super-chat.service "$PORT_WEB"
+    return 0
+  fi
   m id "Status lengkap seluruh layanan SIFO dan komponen pendamping:"
   m en "Complete status of all SIFO and companion services:"
   if ! run_ecosystem status; then
@@ -662,6 +696,11 @@ cmd_foreground() {
   banner
   m id "Mode FOREGROUND: begitu web ditutup (Ctrl+C), SEMUA layanan ikut mati."
   m en "FOREGROUND mode: as soon as the web app is closed (Ctrl+C), ALL services stop."
+  if [[ "$SIFO_STANDALONE" -eq 1 ]]; then
+    info "$(m id "Profil mandiri: tidak menyalakan runtime AI eksternal." && m en "Standalone profile: no external AI runtime will be started.")"
+    SIFO_ALLOW_SHUTDOWN=1 "$DIR/venv/bin/python3" "$DIR/manage.py" runserver "127.0.0.1:$PORT_WEB" --noreload
+    return $?
+  fi
   mulai_ollama
   mulai_litellm
   echo
