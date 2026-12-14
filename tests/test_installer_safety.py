@@ -325,7 +325,10 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('main_comment_id="Mulai hanya layanan yang dipilih sesuai profil instalasi"', desktop)
         self.assertIn('Name=Start SIFO Profile', desktop)
         self.assertIn('Name=Stop All SIFO', desktop)
-        self.assertIn('Stop All is independent of install profile', helper)
+        self.assertIn("SYSTEM_UNITS=(", helper)
+        self.assertIn("USER_UNITS=(", helper)
+        self.assertIn('for unit in "${SYSTEM_UNITS[@]}"', helper)
+        self.assertIn('for unit in "${USER_UNITS[@]}"', helper)
         self.assertIn('companion_selected gateway || companion_selected webui', controller)
         self.assertIn('start_component_selected bridge', ecosystem)
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
@@ -659,7 +662,9 @@ class StandaloneInstallerPythonBlockTests(unittest.TestCase):
         block = "\n".join(lines[start + 1:end])
         self.assertRegex(block, r"(?m)^import\s+.*\bos\b")
         self.assertLess(block.index("import os"), block.index("os.fdopen"))
-        self.assertIn("os.fsync(fd)", block)
+        self.assertIn("f.flush()", block)
+        self.assertIn("os.fsync(f.fileno())", block)
+        self.assertIn("pathlib.Path(tmp).replace(path)", block)
 
 
 if __name__ == "__main__":
