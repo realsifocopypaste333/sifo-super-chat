@@ -244,7 +244,357 @@ START_COMPONENTS="$PROFILE_DIR/start-components"
 as_user mkdir -p "$PROFILE_DIR"
 [[ ! -L "$PROFILE_DIR" && ! -L "$PROFILE_FILE" && ! -L "$START_COMPONENTS" ]] || die "SIFO profile path is a symlink; refusing to change an unverified target."
 if [[ -f "$PROFILE_FILE" ]] && grep -Eq '^(standalone|core)
+if [[ -e "$DIR/venv" && ! -x "$DIR/venv/bin/python3" ]]; then
+  die "Existing venv is invalid; it was not removed. Inspect $DIR/venv."
+fi
+if [[ ! -x "$DIR/venv/bin/python3" ]]; then
+  as_user python3 -m venv "$DIR/venv"
+else
+  as_root chown -R "$RUN_USER:$RUN_GROUP" "$DIR/venv"
+  as_user python3 -m venv --upgrade "$DIR/venv"
+fi
+if ! as_user "$DIR/venv/bin/python3" -m pip --version >/dev/null 2>&1; then
+  as_user "$DIR/venv/bin/python3" -m ensurepip --upgrade
+fi
+info "Installing SIFO Python libraries without LiteLLM..."
+as_user "$DIR/venv/bin/python3" -m pip install --disable-pip-version-check -r "$DIR/requirements-sifo-only.txt"
+as_user "$DIR/venv/bin/python3" -c 'from readability import Document; import django, requests' || die "Core Python dependency check failed."
 
+info "Installing/building React and PlayCanvas frontend..."
+if [[ -d "$DIR/frontend/node_modules" ]]; then as_root chown -R "$RUN_USER:$RUN_GROUP" "$DIR/frontend/node_modules"; fi
+as_user npm install --prefix "$DIR/frontend" --no-audit --no-fund
+as_user npm run build --prefix "$DIR/frontend"
+for file in "$DIR/brain_app/static/brain_app/frontend/app.js" "$DIR/brain_app/static/brain_app/frontend/index.html" "$DIR/brain_app/static/brain_app/frontend/scene3d.js"; do
+  [[ -s "$file" ]] || die "Frontend build artifact missing: $file"
+done
+ok "SIFO frontend built."
+
+# Optional speech assets belong to SIFO, not a separate AI server/agent.
+if [[ "$SKIP_VOICE" -eq 0 ]]; then
+  if [[ "$LANG_CODE" == id ]]; then
+    read -r -p "Unduh Piper ID/EN dan Whisper Small (sekitar 500 MB)? [y/N]: " voice_answer || voice_answer=n
+  else
+    read -r -p "Download Piper ID/EN and Whisper Small (about 500 MB)? [y/N]: " voice_answer || voice_answer=n
+  fi
+  if [[ "$voice_answer" =~ ^[Yy]$ ]]; then
+    as_user "$DIR/venv/bin/python3" - <<'PYVOICE' || warn "Voice download failed; install voice assets later in Voice Studio."
+import os, shutil
+from huggingface_hub import hf_hub_download, snapshot_download
+root = os.path.join(os.getcwd(), "models")
+os.makedirs(root, exist_ok=True)
+assets = [
+    ("rhasspy/piper-voices", "id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx", "id_ID-news_tts-medium.onnx"),
+    ("rhasspy/piper-voices", "id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx.json", "id_ID-news_tts-medium.onnx.json"),
+    ("rhasspy/piper-voices", "en/en_US/lessac/medium/en_US-lessac-medium.onnx", "en_US-lessac-medium.onnx"),
+    ("rhasspy/piper-voices", "en/en_US/lessac/medium/en_US-lessac-medium.onnx.json", "en_US-lessac-medium.onnx.json"),
+]
+for repo, filename, target in assets:
+    destination = os.path.join(root, target)
+    if not os.path.exists(destination):
+        shutil.copy2(hf_hub_download(repo_id=repo, filename=filename), destination)
+whisper = os.path.join(root, "faster-whisper-small")
+if not os.path.exists(os.path.join(whisper, "model.bin")):
+    snapshot_download(repo_id="Systran/faster-whisper-small", local_dir=whisper)
+print("SIFO voice assets ready")
+PYVOICE
+  fi
+fi
+
+# Initialize SIFO's own databases and Git/SQLite orchestration.
+info "Initializing SIFO database and internal Git/SQLite Orchestrator..."
+cd "$DIR"
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator recover
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" migrate --noinput
+HAS_STAFF="$(as_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from django.contrib.auth import get_user_model; print('yes' if get_user_model().objects.filter(is_staff=True).exists() else 'no')" | tail -n 1)"
+if [[ "$HAS_STAFF" != yes ]]; then
+  say "Buat akun administrator SIFO pertama." "Create the first SIFO administrator account."
+  as_user "$DIR/venv/bin/python3" "$DIR/manage.py" createsuperuser
+fi
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print(buat_skill_contoh())"
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator check
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator init
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator check
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" check
+
+# Replace only SIFO-owned systemd units. Never operate on external service units.
+for unit in sifo-super-chat.service sifo-git-orchestrator.service; do
+  unit_path="/etc/systemd/system/$unit"
+  if as_root test -f "$unit_path"; then as_root cp -a "$unit_path" "$unit_path.backup.$(date +%Y%m%d-%H%M%S)"; fi
+done
+as_root tee /etc/systemd/system/sifo-git-orchestrator.service >/dev/null <<UNIT_ORCH
+[Unit]
+Description=SIFO Git and SQLite Orchestrator
+After=local-fs.target
+Before=sifo-super-chat.service
+PartOf=sifo-super-chat.service
+
+[Service]
+Type=simple
+User=$RUN_USER
+Group=$RUN_GROUP
+WorkingDirectory=$DIR
+EnvironmentFile=-$DIR/.env
+ExecStart=$DIR/venv/bin/python3 $DIR/manage.py sifo_git_orchestrator daemon --interval 15 --snapshot-interval 900
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+UNIT_ORCH
+as_root tee /etc/systemd/system/sifo-super-chat.service >/dev/null <<UNIT_WEB
+[Unit]
+Description=SIFO Super Chat
+Wants=network-online.target
+After=network-online.target sifo-git-orchestrator.service
+Requires=sifo-git-orchestrator.service
+PropagatesStopTo=sifo-git-orchestrator.service
+
+[Service]
+Type=simple
+User=$RUN_USER
+Group=$RUN_GROUP
+WorkingDirectory=$DIR
+EnvironmentFile=-$DIR/.env
+Environment=NODE_ENV=production
+Environment=WEB_BIND_HOST=0.0.0.0
+Environment=WEB_PORT=7779
+Environment=SIFO_DJANGO_PORT=7780
+Environment=SIFO_DJANGO_BIND_HOST=127.0.0.1
+ExecStartPre=$DIR/venv/bin/python3 $DIR/manage.py sifo_orchestrator recover
+ExecStart=/usr/bin/node $DIR/frontend/server.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+UNIT_WEB
+as_root systemctl daemon-reload
+as_root systemctl enable sifo-git-orchestrator.service sifo-super-chat.service
+if ! as_root systemctl is-active --quiet sifo-git-orchestrator.service; then as_root systemctl start sifo-git-orchestrator.service; fi
+as_root systemctl restart sifo-super-chat.service
+
+REQUIRES="$(as_root systemctl show sifo-super-chat.service -p Requires --value)"
+case " $REQUIRES " in
+  *" sifo-git-orchestrator.service "*) ;;
+  *) die "SIFO is not linked to its internal Git/SQLite Orchestrator." ;;
+esac
+case " $REQUIRES " in
+  *" ollama.service "*|*" sifo-litellm.service "*|*" litellm.service "*|*" hermes-gateway.service "*|*" hermes-webui.service "*|*" opencode-web.service "*)
+    die "SIFO main unit still declares a forbidden external dependency." ;;
+esac
+as_root systemctl is-active --quiet sifo-git-orchestrator.service || die "SIFO Git/SQLite Orchestrator is not active."
+as_root systemctl is-active --quiet sifo-super-chat.service || die "SIFO Super Chat service is not active."
+
+HEALTHY=0
+for _ in $(seq 1 40); do
+  if curl -fsS --max-time 2 http://127.0.0.1:7779/healthz >/dev/null 2>&1; then HEALTHY=1; break; fi
+  sleep 1
+done
+[[ "$HEALTHY" -eq 1 ]] || die "SIFO did not respond on port 7779. Inspect: sudo journalctl -u sifo-super-chat -n 100 --no-pager"
+
+if [[ "$NO_DESKTOP" -eq 0 && -f "$DIR/sifo-desktop.sh" ]]; then
+  as_user env HOME="$APP_HOME" SIFO_LANG="$LANG_CODE" bash "$DIR/sifo-desktop.sh" install || warn "Desktop shortcuts were not created; SIFO is still running."
+fi
+printf '\n'
+ok "SIFO Super Chat installed and responding at http://127.0.0.1:7779"
+say "Git/SQLite internal aktif; tidak ada layanan AI/agent eksternal yang dipasang atau disentuh." "Internal Git/SQLite is active; no external AI/agent service was installed or modified."
+say "Untuk chat AI, gunakan provider yang sudah dikonfigurasi, termasuk Ollama/LiteLLM; API key hanya diperlukan untuk provider API langsung." "For AI chat, use an already configured provider, including Ollama/LiteLLM; an API key is needed only for direct API providers."
+say "Perintah layanan: bash sifo-ctl.sh start | stop | restart | status" "Service commands: bash sifo-ctl.sh start | stop | restart | status"
+say "Alamat LAN (bila firewall mengizinkan): http://IP-SERVER:7779" "LAN address (when allowed by your firewall): http://SERVER-IP:7779"
+printf '\n'
+ "$PROFILE_FILE"; then
+  PROFILE_BACKUP="$PROFILE_FILE.before-normal-profile-$(date +%Y%m%d-%H%M%S)"
+  as_user cp -a "$PROFILE_FILE" "$PROFILE_BACKUP"
+  as_user rm -f "$PROFILE_FILE"
+  say "Penanda pembatas lama dicadangkan dan dilepas; layanan pendamping kembali terlihat." "The old restrictive profile marker was backed up and removed; companion services are visible again."
+fi
+# Never overwrite a previously saved manual/all selection.
+
+
+# Reuse a valid SIFO virtualenv; never delete an existing one.
+if [[ -e "$DIR/venv" && ! -x "$DIR/venv/bin/python3" ]]; then
+  die "Existing venv is invalid; it was not removed. Inspect $DIR/venv."
+fi
+if [[ ! -x "$DIR/venv/bin/python3" ]]; then
+  as_user python3 -m venv "$DIR/venv"
+else
+  as_root chown -R "$RUN_USER:$RUN_GROUP" "$DIR/venv"
+  as_user python3 -m venv --upgrade "$DIR/venv"
+fi
+if ! as_user "$DIR/venv/bin/python3" -m pip --version >/dev/null 2>&1; then
+  as_user "$DIR/venv/bin/python3" -m ensurepip --upgrade
+fi
+info "Installing SIFO Python libraries without LiteLLM..."
+as_user "$DIR/venv/bin/python3" -m pip install --disable-pip-version-check -r "$DIR/requirements-sifo-only.txt"
+as_user "$DIR/venv/bin/python3" -c 'from readability import Document; import django, requests' || die "Core Python dependency check failed."
+
+info "Installing/building React and PlayCanvas frontend..."
+if [[ -d "$DIR/frontend/node_modules" ]]; then as_root chown -R "$RUN_USER:$RUN_GROUP" "$DIR/frontend/node_modules"; fi
+as_user npm install --prefix "$DIR/frontend" --no-audit --no-fund
+as_user npm run build --prefix "$DIR/frontend"
+for file in "$DIR/brain_app/static/brain_app/frontend/app.js" "$DIR/brain_app/static/brain_app/frontend/index.html" "$DIR/brain_app/static/brain_app/frontend/scene3d.js"; do
+  [[ -s "$file" ]] || die "Frontend build artifact missing: $file"
+done
+ok "SIFO frontend built."
+
+# Optional speech assets belong to SIFO, not a separate AI server/agent.
+if [[ "$SKIP_VOICE" -eq 0 ]]; then
+  if [[ "$LANG_CODE" == id ]]; then
+    read -r -p "Unduh Piper ID/EN dan Whisper Small (sekitar 500 MB)? [y/N]: " voice_answer || voice_answer=n
+  else
+    read -r -p "Download Piper ID/EN and Whisper Small (about 500 MB)? [y/N]: " voice_answer || voice_answer=n
+  fi
+  if [[ "$voice_answer" =~ ^[Yy]$ ]]; then
+    as_user "$DIR/venv/bin/python3" - <<'PYVOICE' || warn "Voice download failed; install voice assets later in Voice Studio."
+import os, shutil
+from huggingface_hub import hf_hub_download, snapshot_download
+root = os.path.join(os.getcwd(), "models")
+os.makedirs(root, exist_ok=True)
+assets = [
+    ("rhasspy/piper-voices", "id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx", "id_ID-news_tts-medium.onnx"),
+    ("rhasspy/piper-voices", "id/id_ID/news_tts/medium/id_ID-news_tts-medium.onnx.json", "id_ID-news_tts-medium.onnx.json"),
+    ("rhasspy/piper-voices", "en/en_US/lessac/medium/en_US-lessac-medium.onnx", "en_US-lessac-medium.onnx"),
+    ("rhasspy/piper-voices", "en/en_US/lessac/medium/en_US-lessac-medium.onnx.json", "en_US-lessac-medium.onnx.json"),
+]
+for repo, filename, target in assets:
+    destination = os.path.join(root, target)
+    if not os.path.exists(destination):
+        shutil.copy2(hf_hub_download(repo_id=repo, filename=filename), destination)
+whisper = os.path.join(root, "faster-whisper-small")
+if not os.path.exists(os.path.join(whisper, "model.bin")):
+    snapshot_download(repo_id="Systran/faster-whisper-small", local_dir=whisper)
+print("SIFO voice assets ready")
+PYVOICE
+  fi
+fi
+
+# Initialize SIFO's own databases and Git/SQLite orchestration.
+info "Initializing SIFO database and internal Git/SQLite Orchestrator..."
+cd "$DIR"
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator recover
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" migrate --noinput
+HAS_STAFF="$(as_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from django.contrib.auth import get_user_model; print('yes' if get_user_model().objects.filter(is_staff=True).exists() else 'no')" | tail -n 1)"
+if [[ "$HAS_STAFF" != yes ]]; then
+  say "Buat akun administrator SIFO pertama." "Create the first SIFO administrator account."
+  as_user "$DIR/venv/bin/python3" "$DIR/manage.py" createsuperuser
+fi
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" shell -c "from brain_app.skills import buat_skill_contoh; print(buat_skill_contoh())"
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator check
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_orchestrator sync
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator init
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" sifo_git_orchestrator check
+as_user "$DIR/venv/bin/python3" "$DIR/manage.py" check
+
+# Replace only SIFO-owned systemd units. Never operate on external service units.
+for unit in sifo-super-chat.service sifo-git-orchestrator.service; do
+  unit_path="/etc/systemd/system/$unit"
+  if as_root test -f "$unit_path"; then as_root cp -a "$unit_path" "$unit_path.backup.$(date +%Y%m%d-%H%M%S)"; fi
+done
+as_root tee /etc/systemd/system/sifo-git-orchestrator.service >/dev/null <<UNIT_ORCH
+[Unit]
+Description=SIFO Git and SQLite Orchestrator
+After=local-fs.target
+Before=sifo-super-chat.service
+PartOf=sifo-super-chat.service
+
+[Service]
+Type=simple
+User=$RUN_USER
+Group=$RUN_GROUP
+WorkingDirectory=$DIR
+EnvironmentFile=-$DIR/.env
+ExecStart=$DIR/venv/bin/python3 $DIR/manage.py sifo_git_orchestrator daemon --interval 15 --snapshot-interval 900
+Restart=always
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+UNIT_ORCH
+as_root tee /etc/systemd/system/sifo-super-chat.service >/dev/null <<UNIT_WEB
+[Unit]
+Description=SIFO Super Chat
+Wants=network-online.target
+After=network-online.target sifo-git-orchestrator.service
+Requires=sifo-git-orchestrator.service
+PropagatesStopTo=sifo-git-orchestrator.service
+
+[Service]
+Type=simple
+User=$RUN_USER
+Group=$RUN_GROUP
+WorkingDirectory=$DIR
+EnvironmentFile=-$DIR/.env
+Environment=NODE_ENV=production
+Environment=WEB_BIND_HOST=0.0.0.0
+Environment=WEB_PORT=7779
+Environment=SIFO_DJANGO_PORT=7780
+Environment=SIFO_DJANGO_BIND_HOST=127.0.0.1
+ExecStartPre=$DIR/venv/bin/python3 $DIR/manage.py sifo_orchestrator recover
+ExecStart=/usr/bin/node $DIR/frontend/server.mjs
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+KillSignal=SIGTERM
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target
+UNIT_WEB
+as_root systemctl daemon-reload
+as_root systemctl enable sifo-git-orchestrator.service sifo-super-chat.service
+if ! as_root systemctl is-active --quiet sifo-git-orchestrator.service; then as_root systemctl start sifo-git-orchestrator.service; fi
+as_root systemctl restart sifo-super-chat.service
+
+REQUIRES="$(as_root systemctl show sifo-super-chat.service -p Requires --value)"
+case " $REQUIRES " in
+  *" sifo-git-orchestrator.service "*) ;;
+  *) die "SIFO is not linked to its internal Git/SQLite Orchestrator." ;;
+esac
+case " $REQUIRES " in
+  *" ollama.service "*|*" sifo-litellm.service "*|*" litellm.service "*|*" hermes-gateway.service "*|*" hermes-webui.service "*|*" opencode-web.service "*)
+    die "SIFO main unit still declares a forbidden external dependency." ;;
+esac
+as_root systemctl is-active --quiet sifo-git-orchestrator.service || die "SIFO Git/SQLite Orchestrator is not active."
+as_root systemctl is-active --quiet sifo-super-chat.service || die "SIFO Super Chat service is not active."
+
+HEALTHY=0
+for _ in $(seq 1 40); do
+  if curl -fsS --max-time 2 http://127.0.0.1:7779/healthz >/dev/null 2>&1; then HEALTHY=1; break; fi
+  sleep 1
+done
+[[ "$HEALTHY" -eq 1 ]] || die "SIFO did not respond on port 7779. Inspect: sudo journalctl -u sifo-super-chat -n 100 --no-pager"
+
+if [[ "$NO_DESKTOP" -eq 0 && -f "$DIR/sifo-desktop.sh" ]]; then
+  as_user env HOME="$APP_HOME" SIFO_LANG="$LANG_CODE" bash "$DIR/sifo-desktop.sh" install || warn "Desktop shortcuts were not created; SIFO is still running."
+fi
+printf '\n'
+ok "SIFO Super Chat installed and responding at http://127.0.0.1:7779"
+say "Git/SQLite internal aktif; tidak ada layanan AI/agent eksternal yang dipasang atau disentuh." "Internal Git/SQLite is active; no external AI/agent service was installed or modified."
+say "Untuk chat AI, gunakan provider yang sudah dikonfigurasi, termasuk Ollama/LiteLLM; API key hanya diperlukan untuk provider API langsung." "For AI chat, use an already configured provider, including Ollama/LiteLLM; an API key is needed only for direct API providers."
+say "Perintah layanan: bash sifo-ctl.sh start | stop | restart | status" "Service commands: bash sifo-ctl.sh start | stop | restart | status"
+say "Alamat LAN (bila firewall mengizinkan): http://IP-SERVER:7779" "LAN address (when allowed by your firewall): http://SERVER-IP:7779"
+printf '\n'
+ "$PROFILE_FILE"; then
+  PROFILE_BACKUP="$PROFILE_FILE.before-normal-profile-$(date +%Y%m%d-%H%M%S)"
+  as_user cp -a "$PROFILE_FILE" "$PROFILE_BACKUP"
+  as_user rm -f "$PROFILE_FILE"
+  say "Penanda pembatas lama dicadangkan dan dilepas; layanan pendamping kembali terlihat." "The old restrictive profile marker was backed up and removed; companion services are visible again."
+fi
+# Never overwrite a previously saved manual/all selection.
 
 # Reuse a valid SIFO virtualenv; never delete an existing one.
 if [[ -e "$DIR/venv" && ! -x "$DIR/venv/bin/python3" ]]; then
