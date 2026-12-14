@@ -20,9 +20,8 @@ It does not install, start, stop, remove, disable or configure Ollama, LiteLLM,
 Hermes, OpenCode or LAN Bridge. Existing applications and services are left untouched.
 Use any provider already configured in SIFO, including existing Ollama and LiteLLM integrations; direct API keys are optional.
 
-Main-installer route: run "sudo bash install.sh", choose a language, select 3,
-then select 1 in the SIFO standalone submenu. Main-menu default is 4; submenu
-default is 2 (Back). This script can also be run directly.
+This installer can be run separately. The fixed main installer uses the
+SIFO Core profile (SIFO Super Chat + Ollama Vulkan + LiteLLM).
 HELP
       else
         cat <<'HELP'
@@ -34,9 +33,8 @@ atau mengonfigurasi Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge. Aplikasi
 dan layanan yang sudah ada dibiarkan tidak tersentuh. Gunakan provider yang sudah dikonfigurasi,
 termasuk integrasi Ollama dan LiteLLM; API key langsung hanya diperlukan untuk provider API.
 
-Jalur melalui installer utama: jalankan "sudo bash install.sh", pilih bahasa,
-pilih 3, lalu pilih 1 pada submenu SIFO mandiri. Default menu utama 4; default
-submenu 2 (Kembali). Skrip ini juga dapat dijalankan langsung.
+Installer ini dijalankan secara terpisah. Installer utama menggunakan profil
+SIFO Core (SIFO Super Chat + Ollama Vulkan + LiteLLM).
 HELP
       fi
       exit 0 ;;
