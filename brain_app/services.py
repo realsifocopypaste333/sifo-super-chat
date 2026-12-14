@@ -2493,119 +2493,124 @@ def _youtube_embed_is_available(watch_url: str):
 
 
 def _youtube_search_candidates(query: str, max_results: int):
-    """Use yt-dlp's maintained YouTube search extractor without downloading media."""
+    """Force YouTube-first search through yt-dlp with several supported clients.
+
+    The Python API must receive extractor_args as a list of CLI-style strings.
+    The explicit player_client override avoids relying on yt-dlp's changing
+    automatic defaults (which may select clients unavailable on a server).
+    """
     try:
         import yt_dlp
 
         limit = max(1, min(int(max_results), 100))
-        options = {
-            "quiet": True,
-            "no_warnings": True,
-            "skip_download": True,
-            "extract_flat": "in_playlist",
-            "playlistend": limit,
-            "socket_timeout": 12,
-            "retries": 1,
-            "extractor_retries": 1,
-        }
-        with yt_dlp.YoutubeDL(options) as extractor:
-            payload = extractor.extract_info(
-                f"ytsearch{limit}:{query}", download=False
-            )
-        entries = payload.get("entries", []) if isinstance(payload, dict) else []
-        candidates = []
-        for entry in entries or []:
-            if not isinstance(entry, dict):
-                continue
-            availability = str(entry.get("availability") or "").casefold()
-            if availability in {
-                "private", "needs_auth", "subscriber_only",
-                "premium_only",
-            }:
-                continue
-            video_id = str(entry.get("id") or "").strip()
-            page_url = entry.get("webpage_url") or entry.get("original_url")
-            if not isinstance(page_url, str) or not page_url.startswith("https://"):
-                if not re.fullmatch(r"[A-Za-z0-9_-]{6,20}", video_id):
-                    continue
-                page_url = "https://www.youtube.com/watch?v=" + video_id
-            if not _safe_video_embed(page_url):
-                continue
-            candidate = {
-                "title": entry.get("title") or "YouTube video",
-                "href": page_url,
-                "description": entry.get("description") or "",
-                "_sifo_trusted_youtube_search": True,
-            }
-            thumbnail = entry.get("thumbnail")
-            if isinstance(thumbnail, str) and thumbnail.startswith("https://"):
-                candidate["thumbnail"] = thumbnail
-            candidates.append(candidate)
-        return candidates[:limit]
-    except Exception as exc:
-        logger.info("YouTube direct search unavailable: %s", exc.__class__.__name__)
-        return []
-
-
-
-def _youtube_innertube_search_candidates(query: str, max_results: int):
-    """Use the local Node YouTube.js InnerTube bridge as the primary YouTube search."""
-    token = str(os.environ.get("SIFO_YOUTUBE_BRIDGE_TOKEN") or "").strip()
-    try:
-        limit = max(1, min(int(max_results), 100))
-        port = int(os.environ.get("WEB_PORT", "7779"))
-        if not token or not 1 <= port <= 65535:
-            return []
-        response = requests.post(
-            f"http://127.0.0.1:{port}/_sifo-internal/youtube/search",
-            json={"query": str(query or "")[:400], "limit": limit},
-            headers={"X-SIFO-YOUTUBE-BRIDGE": token, "Accept": "application/json"},
-            timeout=(2, 25),
+        attempts = (
+            ("ytsearch", "android,ios,web_safari,tv"),
+            ("ytsearch", "android"),
+            ("ytsearchdate", "android,ios,web_safari,tv"),
+            ("ytsearchdate", "web_safari"),
         )
-        response.raise_for_status()
-        payload = response.json()
-        records = payload.get("items", []) if isinstance(payload, dict) else []
-        if not isinstance(records, list):
-            return []
-
         candidates = []
         seen_ids = set()
-        for item in records:
-            if not isinstance(item, dict):
-                continue
-            video_id = str(item.get("video_id") or item.get("id") or "").strip()
-            if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) or video_id in seen_ids:
-                continue
-            seen_ids.add(video_id)
-            watch_url = "https://www.youtube.com/watch?v=" + video_id
-            if not _safe_video_embed(watch_url):
-                continue
-            title = str(item.get("title") or "YouTube video").strip()[:300]
-            candidate = {
-                "title": title or "YouTube video",
-                "href": watch_url,
-                "description": str(item.get("description") or "")[:1200],
-                "_sifo_trusted_youtube_search": True,
-            }
-            thumbnail = _safe_public_media_url(item.get("thumbnail"))
-            if thumbnail:
-                candidate["thumbnail"] = thumbnail
-            if item.get("author"):
-                candidate["channel"] = str(item["author"])[:180]
-            if item.get("duration"):
-                candidate["duration"] = str(item["duration"])[:40]
-            if item.get("view_count"):
-                candidate["view_count"] = str(item["view_count"])[:80]
-            candidates.append(candidate)
+
+        def extract_video_id(entry):
+            for value in (
+                entry.get("id"),
+                entry.get("url"),
+                entry.get("webpage_url"),
+                entry.get("original_url"),
+            ):
+                if not isinstance(value, str):
+                    continue
+                value = value.strip()
+                if re.fullmatch(r"[A-Za-z0-9_-]{11}", value):
+                    return value
+                match = re.search(
+                    r"(?:[?&]v=|youtu\\.be/|/(?:embed|shorts|live)/)"
+                    r"([A-Za-z0-9_-]{11})(?:[&#/?]|$)",
+                    value,
+                    flags=re.IGNORECASE,
+                )
+                if match:
+                    return match.group(1)
+            return ""
+
+        for search_prefix, player_clients in attempts:
             if len(candidates) >= limit:
                 break
-        return candidates
-    except (requests.RequestException, TypeError, ValueError, json.JSONDecodeError) as exc:
-        logger.warning("YouTube InnerTube bridge unavailable: %s", exc.__class__.__name__)
-        return []
+            try:
+                options = {
+                    "quiet": True,
+                    "no_warnings": True,
+                    "skip_download": True,
+                    "extract_flat": "in_playlist",
+                    "playlistend": limit,
+                    "ignoreerrors": True,
+                    "socket_timeout": 10,
+                    "retries": 2,
+                    "extractor_retries": 2,
+                    "extractor_args": {
+                        "youtube": [
+                            f"player_client={player_clients},override",
+                        ],
+                    },
+                }
+                with yt_dlp.YoutubeDL(options) as extractor:
+                    payload = extractor.extract_info(
+                        f"{search_prefix}{limit}:{query}",
+                        download=False,
+                    )
+                entries = payload.get("entries", []) if isinstance(payload, dict) else []
+                for entry in entries or []:
+                    if not isinstance(entry, dict):
+                        continue
+                    video_id = extract_video_id(entry)
+                    if (
+                        not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id)
+                        or video_id in seen_ids
+                    ):
+                        continue
+
+                    # Only discard explicitly private videos. Availability
+                    # labels such as needs_auth can be stale or client-specific;
+                    # the browser/player will decide actual playback availability.
+                    availability = str(entry.get("availability") or "").casefold()
+                    if availability == "private":
+                        continue
+
+                    page_url = "https://www.youtube.com/watch?v=" + video_id
+                    if not _safe_video_embed(page_url):
+                        continue
+
+                    candidate = {
+                        "title": entry.get("title") or "YouTube video",
+                        "href": page_url,
+                        "description": entry.get("description") or "",
+                        "_sifo_trusted_youtube_search": True,
+                    }
+                    thumbnail = entry.get("thumbnail")
+                    if isinstance(thumbnail, str) and thumbnail.startswith("https://"):
+                        candidate["thumbnail"] = thumbnail
+                    seen_ids.add(video_id)
+                    candidates.append(candidate)
+                    if len(candidates) >= limit:
+                        break
+            except Exception as exc:
+                logger.info(
+                    "yt-dlp %s (%s) search attempt failed: %s",
+                    search_prefix, player_clients, exc.__class__.__name__,
+                )
+                continue
+
+            # A non-empty result is already YouTube's own search output. Do not
+            # wait for alternate sort modes to finish before returning it.
+            if candidates:
+                break
+
+        return candidates[:limit]
     except Exception as exc:
-        logger.warning("YouTube InnerTube search failed: %s", exc.__class__.__name__)
+        logger.warning("yt-dlp YouTube search unavailable: %s", exc.__class__.__name__)
         return []
+
 
 # Read-only public search adapters. YouTube IDs are normalized back to the
 # canonical youtube.com URL so the chat renderer always uses its trusted
@@ -3164,7 +3169,6 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
         ]
         if media_kind == "video":
             youtube_futures = [
-                executor.submit(_youtube_innertube_search_candidates, query, candidate_limit),
                 executor.submit(_youtube_search_candidates, query, candidate_limit),
                 executor.submit(_invidious_search_candidates, query, candidate_limit),
                 executor.submit(_piped_search_candidates, query, candidate_limit),
