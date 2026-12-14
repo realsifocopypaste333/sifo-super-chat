@@ -193,12 +193,12 @@ class DirectMediaResultRoutingTests(SimpleTestCase):
                 {"kind": "video", "query": "Ayumi Hamasaki"},
                 language="id",
                 video_page=21,
-                video_limit=2000,
+                video_limit=1000,
                 video_used_count=1000,
             )
 
         search.assert_called_once_with(
-            "Ayumi Hamasaki", max_results=2000, page=21
+            "Ayumi Hamasaki", max_results=1000, page=21
         )
         self.assertEqual(result["media_count"], 50)
         self.assertEqual(result["media_target"], 2000)
