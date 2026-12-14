@@ -29,11 +29,14 @@ run_as_user() {
     sudo -u "$USER_NAME" env HOME="$USER_HOME" XDG_RUNTIME_DIR="$RUNTIME" DBUS_SESSION_BUS_ADDRESS="unix:path=$RUNTIME/bus" "$@"
   fi
 }
+user_bin_path() {
+  printf '%s' "$USER_HOME/.local/bin:$USER_HOME/.hermes/bin:$USER_HOME/.opencode/bin:$USER_HOME/.cargo/bin:$USER_HOME/.npm-global/bin:/usr/local/bin:/usr/bin:/bin"
+}
 user_has_command() {
-  run_as_user bash -lc 'command -v "$1" >/dev/null 2>&1' _ "$1"
+  run_as_user env PATH="$(user_bin_path)" bash -c 'command -v "$1" >/dev/null 2>&1' _ "$1"
 }
 user_command_path() {
-  run_as_user bash -lc 'command -v "$1"' _ "$1"
+  run_as_user env PATH="$(user_bin_path)" bash -c 'command -v "$1"' _ "$1"
 }
 systemctl_root() { if (( EUID == 0 )); then systemctl "$@"; else sudo systemctl "$@"; fi; }
 has_sys_unit() { systemctl_root cat "$1" >/dev/null 2>&1; }
@@ -128,10 +131,19 @@ start_existing_webui_unit() {
   remove_sifo_webui_lan_override "$scope" || return 1
   if [[ "$scope" == user ]]; then
     unit_state="$(user_systemctl is-active hermes-webui.service 2>/dev/null || true)"
-    if [[ "$unit_state" == active ]]; then user_systemctl restart hermes-webui.service; else user_systemctl start hermes-webui.service; fi
+    # "activating" means the old start job is stuck; start is a no-op then.
+    if [[ "$unit_state" == active || "$unit_state" == activating ]]; then
+      user_systemctl restart hermes-webui.service
+    else
+      user_systemctl start hermes-webui.service
+    fi
   else
     unit_state="$(systemctl_root is-active hermes-webui.service 2>/dev/null || true)"
-    if [[ "$unit_state" == active ]]; then systemctl_root restart hermes-webui.service; else systemctl_root start hermes-webui.service; fi
+    if [[ "$unit_state" == active || "$unit_state" == activating ]]; then
+      systemctl_root restart hermes-webui.service
+    else
+      systemctl_root start hermes-webui.service
+    fi
   fi
 }
 
@@ -311,7 +323,9 @@ cmd_status() {
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
   status_one "OpenCode Web" user opencode-web.service "$OPENCODE_PORT"
-  bridge_diagnose
+  # LAN Bridge is optional. Its absence must not make the whole ecosystem
+  # status command return failure or hide the Hermes/OpenCode results.
+  bridge_diagnose || true
   if user_has_command opencode; then
     say "  OpenCode CLI             TERPASANG ($(user_command_path opencode))"
   else
@@ -658,8 +672,8 @@ install_one() {
         return 0
       fi
       command -v curl >/dev/null || { say "curl tidak ditemukan."; return 1; }
-      say "Memasang Hermes Agent CLI dari installer resmi Nous Research untuk pengguna $USER_NAME."
-      run_as_user bash -lc 'curl -fsSL https://hermes-agent.nousresearch.com/install.sh | bash'
+      say "Memasang Hermes Agent CLI yang belum tersedia dari installer resmi Nous Research untuk pengguna $USER_NAME."
+      run_as_user env PATH="$(user_bin_path)" bash -c 'curl -fsSL https://hermesagent.com/install.sh | bash'
       if user_has_command hermes; then
         say "Hermes Agent berhasil dipasang: $(user_command_path hermes)"
       else
@@ -1066,6 +1080,60 @@ cmd_webui_restart() {
   return 1
 }
 
+
+cmd_repair_existing() {
+  local failures=0 unit_state=""
+  say "=== REPAIR ONLY BROKEN / MISSING EXISTING COMPONENTS ==="
+
+  # Hermes Agent CLI is required by the existing modified WebUI. Install only
+  # this missing CLI; never reinstall an already detectable Hermes installation.
+  if user_has_command hermes; then
+    say "KEEP: Hermes Agent CLI sudah tersedia: $(user_command_path hermes)"
+  else
+    say "REPAIR: Hermes Agent CLI tidak ditemukan; memasang CLI saja dari Nous Research."
+    if ! install_one agent; then
+      say "ERROR: Hermes Agent CLI belum berhasil dipasang. WebUI Hermes tidak akan disentuh tanpa CLI."
+      failures=1
+    fi
+  fi
+
+  # Restart the modified WebUI only when its existing endpoint is unhealthy.
+  if has_user_unit hermes-webui.service || has_sys_unit hermes-webui.service || webui_dir >/dev/null 2>&1; then
+    if webui_healthy; then
+      say "KEEP: Hermes WebUI modifan sudah sehat; tidak direstart."
+    elif user_has_command hermes; then
+      say "REPAIR: Hermes WebUI modifan ditemukan tetapi belum sehat; memulihkan unit/checkout yang sudah ada."
+      cmd_webui_restart || failures=1
+    else
+      say "SKIP: Hermes WebUI belum bisa dipulihkan karena CLI Hermes belum tersedia."
+      failures=1
+    fi
+  else
+    say "SKIP: Hermes WebUI modifan tidak terpasang."
+  fi
+
+  # OpenCode Web is handled only when its existing user unit is present.
+  # A healthy listener is kept; an inactive unit is started without replacing it.
+  if has_user_unit opencode-web.service; then
+    unit_state="$(user_systemctl is-active opencode-web.service 2>/dev/null || true)"
+    if [[ "$unit_state" == active ]] && port_open "$OPENCODE_PORT"; then
+      say "KEEP: OpenCode Web sudah aktif di port $OPENCODE_PORT."
+    elif user_has_command opencode; then
+      say "REPAIR: OpenCode Web sudah terpasang tetapi statusnya $unit_state; menyalakan unit existing."
+      start_opencode_web || failures=1
+    else
+      say "ERROR: unit OpenCode Web ada tetapi CLI OpenCode tidak ditemukan; unit tidak diubah."
+      failures=1
+    fi
+  else
+    say "SKIP: OpenCode Web unit tidak terpasang."
+  fi
+
+  # No Gateway unit, LAN Bridge, Ollama, LiteLLM, or other healthy service is
+  # installed/restarted by this targeted repair command.
+  cmd_status
+  return "$failures"
+}
 
 webui_diagnose() {
   say "=== DIAGNOSTIK SIFO MODIFIED WEBUI :$WEBUI_PORT ==="
@@ -1657,6 +1725,7 @@ EOF
 }
 case "${1:-status}" in
   status) cmd_status ;;
+  repair-existing) cmd_repair_existing ;;
   start) cmd_start ;;
   stop) cmd_stop ;;
   webui-restart) cmd_webui_restart ;;
