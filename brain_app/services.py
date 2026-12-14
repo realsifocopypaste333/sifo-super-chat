@@ -2546,6 +2546,179 @@ def _youtube_search_candidates(query: str, max_results: int):
         return []
 
 
+# Read-only public search adapters. YouTube IDs are normalized back to the
+# canonical youtube.com URL so the chat renderer always uses its trusted
+# provider allowlist. These endpoints are fallbacks, not media downloaders.
+INVIDIOUS_SEARCH_INSTANCES = (
+    "https://inv.nadeko.net",
+    "https://invidious.nerdvpn.de",
+    "https://yt.chocolatemoo53.com",
+    "https://invidious.tiekoetter.com",
+)
+PIPED_SEARCH_APIS = (
+    "https://pipedapi.kavin.rocks",
+    "https://pipedapi.adminforge.de",
+    "https://pipedapi.leptons.xyz",
+    "https://api.piped.private.coffee",
+)
+
+
+def _youtube_frontend_candidate(item):
+    """Convert an Invidious/Piped video record into a safe YouTube search result."""
+    if not isinstance(item, dict):
+        return None
+    video_id = str(item.get("videoId") or item.get("video_id") or item.get("id") or "").strip()
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+        raw_url = str(item.get("url") or item.get("watchUrl") or "")
+        match = re.search(r"(?:[?&]v=|/watch/)([A-Za-z0-9_-]{11})(?:[&#/]|$)", raw_url)
+        video_id = match.group(1) if match else ""
+    if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id):
+        return None
+    page_url = "https://www.youtube.com/watch?v=" + video_id
+    if not _safe_video_embed(page_url):
+        return None
+
+    title = BeautifulSoup(
+        str(item.get("title") or item.get("name") or "YouTube video"),
+        "html.parser",
+    ).get_text(" ", strip=True)
+    candidate = {
+        "title": title[:300] or "YouTube video",
+        "href": page_url,
+        "description": str(
+            item.get("description") or item.get("shortDescription") or ""
+        )[:1200],
+        "_sifo_trusted_youtube_search": True,
+    }
+    thumbnails = item.get("videoThumbnails")
+    thumbnail = item.get("thumbnail") or item.get("thumbnailUrl") or item.get("thumbnail_url")
+    if isinstance(thumbnails, list):
+        for thumb in reversed(thumbnails):
+            if isinstance(thumb, dict) and isinstance(thumb.get("url"), str):
+                thumbnail = thumb["url"]
+                break
+    if isinstance(thumbnail, str):
+        thumbnail = thumbnail.strip()
+        if thumbnail.startswith("//"):
+            thumbnail = "https:" + thumbnail
+        if thumbnail.startswith("https://"):
+            candidate["thumbnail"] = thumbnail
+    return candidate
+
+
+def _invidious_instance_search(instance, query, page):
+    """Fetch one Invidious API page; the API returns public YouTube video IDs."""
+    response = requests.get(
+        instance.rstrip("/") + "/api/v1/search",
+        params={"q": query, "type": "video", "page": page},
+        headers={"Accept": "application/json", "User-Agent": "SIFO-VideoSearch/1.0"},
+        timeout=(3, 5),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, list):
+        return []
+    return [
+        candidate
+        for candidate in (_youtube_frontend_candidate(item) for item in payload)
+        if candidate
+    ]
+
+
+def _invidious_search_candidates(query: str, max_results: int):
+    """Search multiple allowlisted Invidious instances to survive a single outage."""
+    limit = max(1, min(int(max_results), 100))
+    candidates = []
+    with ThreadPoolExecutor(max_workers=len(INVIDIOUS_SEARCH_INSTANCES) * 2) as executor:
+        futures = [
+            executor.submit(_invidious_instance_search, instance, query, page)
+            for instance in INVIDIOUS_SEARCH_INSTANCES
+            for page in (1, 2)
+        ]
+        for future in futures:
+            try:
+                candidates.extend(future.result() or [])
+            except Exception as exc:
+                logger.debug("Invidious search endpoint unavailable: %s", exc.__class__.__name__)
+    unique = []
+    seen = set()
+    for candidate in candidates:
+        key = candidate["href"].casefold()
+        if key not in seen:
+            seen.add(key)
+            unique.append(candidate)
+        if len(unique) >= limit:
+            break
+    return unique
+
+
+def _piped_instance_search(instance, query, limit):
+    """Search one Piped API and follow its next-page token once when needed."""
+    headers = {"Accept": "application/json", "User-Agent": "SIFO-VideoSearch/1.0"}
+    response = requests.get(
+        instance.rstrip("/") + "/search",
+        params={"q": query, "filter": "videos"},
+        headers=headers,
+        timeout=(3, 5),
+    )
+    response.raise_for_status()
+    payload = response.json()
+    if not isinstance(payload, dict):
+        return []
+    records = payload.get("items") or payload.get("results") or []
+    candidates = [
+        candidate
+        for candidate in (_youtube_frontend_candidate(item) for item in records)
+        if candidate
+    ]
+    next_page = payload.get("nextpage")
+    if len(candidates) < limit and isinstance(next_page, str) and next_page:
+        next_response = requests.get(
+            instance.rstrip("/") + "/nextpage/search",
+            params={"nextpage": next_page, "q": query, "filter": "videos"},
+            headers=headers,
+            timeout=(3, 5),
+        )
+        next_response.raise_for_status()
+        next_payload = next_response.json()
+        next_records = (
+            next_payload.get("items") or next_payload.get("results") or []
+            if isinstance(next_payload, dict) else []
+        )
+        candidates.extend(
+            candidate
+            for candidate in (_youtube_frontend_candidate(item) for item in next_records)
+            if candidate
+        )
+    return candidates[:limit]
+
+
+def _piped_search_candidates(query: str, max_results: int):
+    """Use independent open-source Piped API instances as a YouTube search fallback."""
+    limit = max(1, min(int(max_results), 100))
+    candidates = []
+    with ThreadPoolExecutor(max_workers=len(PIPED_SEARCH_APIS)) as executor:
+        futures = [
+            executor.submit(_piped_instance_search, instance, query, limit)
+            for instance in PIPED_SEARCH_APIS
+        ]
+        for future in futures:
+            try:
+                candidates.extend(future.result() or [])
+            except Exception as exc:
+                logger.debug("Piped search endpoint unavailable: %s", exc.__class__.__name__)
+    unique = []
+    seen = set()
+    for candidate in candidates:
+        key = candidate["href"].casefold()
+        if key not in seen:
+            seen.add(key)
+            unique.append(candidate)
+        if len(unique) >= limit:
+            break
+    return unique
+
+
 _BILIBILI_WBI_MIXIN_KEY_TABLE = (
     46, 47, 18, 2, 53, 8, 23, 32, 15, 50, 10, 31, 58, 3, 45, 35,
     27, 43, 5, 49, 33, 9, 42, 19, 29, 28, 14, 39, 12, 38, 41, 13,
@@ -2867,40 +3040,40 @@ def _peertube_search_candidates(query: str, max_results: int):
 
 
 def _tool_platform_media_search(query: str, max_results: int, media_kind: str, page: int = 1) -> str:
-    """Search each supported video provider, rank relevant matches, and emit playable cards."""
+    """Return YouTube-first video batches (30 then 20) or a normal audio batch."""
     try:
         query = _media_query(query)
-        # Video pages must be able to return a useful 20-result batch; keep a
-        # hard upper bound to avoid unbounded provider requests.
-        requested_results = min(int(max_results), 100)
-        max_results = (
-            max(20, requested_results) if media_kind == "video"
-            else max(1, requested_results)
-        )
-        page = max(1, min(int(page), 10))
+        requested_results = max(0, min(int(max_results), 50 if media_kind == "video" else 100))
+        page = max(1, min(int(page), 2 if media_kind == "video" else 1))
+        if media_kind == "video":
+            page_offset = 0 if page == 1 else 30
+            page_size = min(30 if page == 1 else 20, requested_results)
+            if page_size <= 0:
+                return ""
+            candidate_limit = max(50, page_offset + page_size)
+        else:
+            page_offset = 0
+            page_size = max(1, requested_results)
+            candidate_limit = page_size
     except (TypeError, ValueError):
         return ""
 
     search_jobs = [
-        ("Video index", "videos", query, min(100, max_results * 2)),
+        ("Video index", "videos", query, min(100, candidate_limit * 2)),
     ]
     if len(_media_search_tokens(query)) > 1:
         search_jobs.append(
-            ("Exact phrase", "videos", f'"{query}"', min(24, max_results))
+            ("Exact phrase", "videos", f'"{query}"', min(60, candidate_limit))
         )
 
-    # Query each major provider independently. Keeping the calls concurrent
-    # prevents a slow source from delaying every other provider's results.
+    # Search YouTube through yt-dlp, Invidious and Piped independently.
+    # Other providers remain fallback results and are ordered after YouTube.
     provider_queries = (
-        ("YouTube", f"site:youtube.com {query}", min(100, max_results * 3)),
-        ("Odysee", f"site:odysee.com {query}", min(24, max_results)),
-        ("Bilibili", f"site:bilibili.com/video {query}", min(24, max_results)),
-        ("Vimeo", f"site:vimeo.com {query}", min(12, max_results)),
-        ("Dailymotion", f"site:dailymotion.com/video {query}", min(12, max_results)),
-    )
-    search_jobs.extend(
-        (platform, "text", search_query, limit)
-        for platform, search_query, limit in provider_queries
+        ("YouTube", f"site:youtube.com {query}", min(100, candidate_limit * 2)),
+        ("Odysee", f"site:odysee.com {query}", min(24, candidate_limit)),
+        ("Bilibili", f"site:bilibili.com/video {query}", min(24, candidate_limit)),
+        ("Vimeo", f"site:vimeo.com {query}", min(12, candidate_limit)),
+        ("Dailymotion", f"site:dailymotion.com/video {query}", min(12, candidate_limit)),
     )
 
     def run_provider_search(platform, method_name, search_query, limit):
@@ -2909,45 +3082,42 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             method = getattr(search_client, method_name)
             return method(search_query, max_results=limit) or []
         except Exception as exc:
-            logger.info(
-                "%s video discovery unavailable: %s",
-                platform,
-                exc.__class__.__name__,
-            )
+            logger.info("%s video discovery unavailable: %s", platform, exc.__class__.__name__)
             return []
 
     candidates = []
     with ThreadPoolExecutor(
-        max_workers=min(12, len(search_jobs) + 4),
+        max_workers=min(20, len(search_jobs) + len(provider_queries) + 8),
         thread_name_prefix="sifo-media-search",
     ) as executor:
         futures = [
-            executor.submit(
-                run_provider_search, platform, method_name, search_query, limit
-            )
+            executor.submit(run_provider_search, platform, method_name, search_query, limit)
             for platform, method_name, search_query, limit in search_jobs
         ]
-        # Native provider adapters keep major platforms discoverable even when
-        # a metasearch engine omits or downranks their domains.
-        direct_futures = [
-            executor.submit(
-                _youtube_search_candidates, query, min(100, max(24, max_results * 3))
-            ),
-            executor.submit(_odysee_search_candidates, query, min(24, max_results), media_kind),
-            executor.submit(_bilibili_search_candidates, query, min(24, max_results)),
+        provider_futures = [
+            executor.submit(run_provider_search, platform, method_name, search_query, limit)
+            for platform, method_name, search_query, limit in provider_queries
         ]
-        peertube_future = executor.submit(
-            _peertube_search_candidates, query, min(48, max_results * 2)
-        )
-        for future in futures + direct_futures:
+        if media_kind == "video":
+            youtube_futures = [
+                executor.submit(_youtube_search_candidates, query, candidate_limit),
+                executor.submit(_invidious_search_candidates, query, candidate_limit),
+                executor.submit(_piped_search_candidates, query, candidate_limit),
+            ]
+        else:
+            youtube_futures = [
+                executor.submit(_youtube_search_candidates, query, candidate_limit)
+            ]
+        fallback_futures = [
+            executor.submit(_odysee_search_candidates, query, min(50, candidate_limit), media_kind),
+            executor.submit(_bilibili_search_candidates, query, min(50, candidate_limit)),
+            executor.submit(_peertube_search_candidates, query, min(50, candidate_limit)),
+        ]
+        for future in futures + provider_futures + youtube_futures + fallback_futures:
             try:
                 candidates.extend(future.result() or [])
             except Exception as exc:
-                logger.info("Video provider result unavailable: %s", exc.__class__.__name__)
-        try:
-            candidates.extend(peertube_future.result() or [])
-        except Exception as exc:
-            logger.info("PeerTube provider result unavailable: %s", exc.__class__.__name__)
+                logger.info("Media provider result unavailable: %s", exc.__class__.__name__)
 
     grouped = {}
     seen = set()
@@ -2957,7 +3127,6 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
 
         resolved = None
         source_url = ""
-        # Result fields vary between DDGS, SepiaSearch, and federated instances.
         for key in (
             "href", "url", "watch_url", "watchUrl", "content_url", "contentUrl",
             "embedUrl", "embed_url", "iframe_src", "iframeSrc", "content",
@@ -2991,6 +3160,11 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             "Audio" if media_kind == "audio" else "Video",
         )
         relevance = _media_relevance_score(query, title_source, description)
+        # Results from a provider's own YouTube search endpoint are already
+        # query-filtered. Do not discard them because localized/short metadata
+        # happens not to repeat the search terms.
+        if relevance <= 0 and platform == "YouTube" and item.get("_sifo_trusted_youtube_search"):
+            relevance = 0.25
         if relevance <= 0:
             continue
 
@@ -3007,13 +3181,6 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             (relevance, source_index, title, embed_url, metadata)
         )
 
-    # Never suppress a valid YouTube search result because the oEmbed
-    # endpoint is rate-limited, region-gated, or says embedding is disabled.
-    # The card remains visible and the renderer always provides its canonical
-    # Watch on YouTube link when inline playback is unavailable.
-
-    # YouTube has first priority: exhaust its relevant, embeddable results
-    # before using Odysee, Bilibili, Vimeo, Dailymotion, or PeerTube as fallback.
     platform_order = ["YouTube", "Odysee", "Bilibili", "Vimeo", "Dailymotion", "PeerTube"]
     platform_rank = {name: index for index, name in enumerate(platform_order)}
     for platform_results in grouped.values():
@@ -3032,17 +3199,14 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             entries.append(
                 f"![{media_kind}: {platform} | {title}{metadata}]({embed_url})"
             )
-    # Stable page windows are applied after provider ranking/deduplication.
-    # Providers are queried with a broad bounded candidate pool so Next can
-    # request a different slice without changing the user's topic.
-    start = (page - 1) * max_results
-    return "\n\n".join(entries[start:start + max_results])
+
+    # Page 1 reserves 30 slots; page 2 adds at most 20 more. The service never
+    # emits more than 50 video cards for one search request.
+    return "\n\n".join(entries[page_offset:page_offset + page_size])
 
 
-
-
-def tool_video_search(query: str, max_results: int = 20, page: int = 1) -> str:
-    """Search supported video sources and return one 20-result page."""
+def tool_video_search(query: str, max_results: int = 50, page: int = 1) -> str:
+    """Search YouTube first: 30 results on page one, up to 20 on page two."""
     return _tool_platform_media_search(query, max_results, "video", page=page)
 
 
