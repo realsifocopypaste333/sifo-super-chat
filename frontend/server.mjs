@@ -46,26 +46,28 @@ let shuttingDown = false;
 const app = express();
 app.disable("x-powered-by");
 
-let youtubeClientPromise = null;
+const youtubeClientPromises = new Map();
 const youtubeSearchCache = new Map();
 const youtubeSearchInFlight = new Map();
 const YOUTUBE_SEARCH_CACHE_TTL_MS = 60_000;
 
-async function getYoutubeInnerTubeClient() {
-  if (!youtubeClientPromise) {
-    youtubeClientPromise = import("youtubei.js")
+async function getYoutubeInnerTubeClient(clientType) {
+  if (!youtubeClientPromises.has(clientType)) {
+    const promise = import("youtubei.js")
       .then(({ Innertube }) => Innertube.create({
+        client_type: clientType,
         lang: "en",
         location: "ID",
         retrieve_player: false,
         enable_session_cache: true,
       }))
       .catch((error) => {
-        youtubeClientPromise = null;
+        youtubeClientPromises.delete(clientType);
         throw error;
       });
+    youtubeClientPromises.set(clientType, promise);
   }
-  return youtubeClientPromise;
+  return youtubeClientPromises.get(clientType);
 }
 
 function youtubeText(value) {
@@ -90,9 +92,26 @@ async function searchYoutubeInnerTube(query, requestedLimit) {
   }
 
   const operation = (async () => {
-    const client = await getYoutubeInnerTubeClient();
-    const search = await client.search(query, { type: "video" });
-    const records = Array.from(search?.results || []);
+    let records = [];
+    let lastError = null;
+    for (const clientType of ["WEB", "ANDROID"]) {
+      try {
+        const client = await getYoutubeInnerTubeClient(clientType);
+        const search = await client.search(query, { type: "video" });
+        const batch = Array.from(search?.results || []).filter((video) =>
+          /^[A-Za-z0-9_-]{11}$/.test(String(video?.video_id || video?.id || ""))
+        );
+        if (batch.length > 0) {
+          records = batch;
+          break;
+        }
+      } catch (error) {
+        lastError = error;
+        console.warn("[SIFO] YouTube InnerTube " + clientType + " search failed: " + (error?.name || "Error"));
+      }
+    }
+    if (records.length === 0 && lastError) throw lastError;
+
     const seen = new Set();
     const items = [];
 
