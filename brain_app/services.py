@@ -2495,9 +2495,8 @@ def _youtube_embed_is_available(watch_url: str):
 def _youtube_search_candidates(query: str, max_results: int):
     """Force YouTube-first search through yt-dlp with several supported clients.
 
-    The Python API must receive extractor_args as a list of CLI-style strings.
-    The explicit player_client override avoids relying on yt-dlp's changing
-    automatic defaults (which may select clients unavailable on a server).
+    Use yt-dlp's documented nested Python extractor_args structure and try
+    several real YouTube player clients if a client is blocked or returns no IDs.
     """
     try:
         import yt_dlp
@@ -3182,6 +3181,16 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             return []
 
     candidates = []
+    # YouTube is the primary provider. Run its direct yt-dlp search first and
+    # collect those cards before waiting for any search index or alternate site.
+    if media_kind == "video":
+        try:
+            candidates.extend(
+                _youtube_search_candidates(query, candidate_limit) or []
+            )
+        except Exception as exc:
+            logger.warning("Primary yt-dlp YouTube search failed: %s", exc.__class__.__name__)
+
     with ThreadPoolExecutor(
         max_workers=min(20, len(search_jobs) + len(provider_queries) + 8),
         thread_name_prefix="sifo-media-search",
@@ -3195,8 +3204,9 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
             for platform, method_name, search_query, limit in provider_queries
         ]
         if media_kind == "video":
+            # Additional YouTube indexes are fallbacks only; yt-dlp has
+            # already been tried synchronously above.
             youtube_futures = [
-                executor.submit(_youtube_search_candidates, query, candidate_limit),
                 executor.submit(_invidious_search_candidates, query, candidate_limit),
                 executor.submit(_piped_search_candidates, query, candidate_limit),
             ]
