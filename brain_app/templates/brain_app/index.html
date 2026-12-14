@@ -1993,6 +1993,11 @@ document.addEventListener('click',event=>{
   wrapper.append(playerStatus);
 
   const replaceMedia=node=>{
+   if(activeMedia){
+    try{activeMedia.pause?.()}catch(_){}
+    activeMedia.removeAttribute('src');
+    activeMedia.load?.();
+   }
    if(activeMedia&&activeMedia.parentNode)activeMedia.replaceWith(node);
    else wrapper.insertBefore(node,playerStatus);
    activeMedia=node;
@@ -2055,18 +2060,18 @@ document.addEventListener('click',event=>{
    if(!frontend)return;
    activeType='fallback';
    playerStatus.textContent=(uiLanguage()==='en'?'Opening ':'Membuka ')+frontend.name+'…';
-   const frame=document.createElement('iframe');
-   frame.className=mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
-   frame.src=frontend.embed;
-   frame.title=(trigger.dataset.mediaTitle||'YouTube video')+' · '+frontend.name;
-   frame.loading='eager';
-   frame.referrerPolicy='strict-origin-when-cross-origin';
-   frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
-   frame.allowFullscreen=true;
-   frame.addEventListener('load',()=>{
+   const n=document.createElement('iframe');
+   n.className=mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
+   n.src=frontend.embed;
+   n.title=(trigger.dataset.mediaTitle||'YouTube video')+' · '+frontend.name;
+   n.loading='eager';
+   n.referrerPolicy='strict-origin-when-cross-origin';
+   n.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
+   n.allowFullscreen=true;
+   n.addEventListener('load',()=>{
     if(activeType==='fallback')playerStatus.textContent=frontend.name+' · '+(uiLanguage()==='en'?'Player loaded':'Player dimuat');
    },{once:true});
-   replaceMedia(frame);
+   replaceMedia(n);
    updateSourceLink(
     (uiLanguage()==='en'?'Open in ':'Buka di ')+frontend.name,
     frontend.watch
@@ -2095,15 +2100,15 @@ document.addEventListener('click',event=>{
   return;
  }
 
- const frame=document.createElement('iframe');
- frame.src=mediaUrl;
- frame.title=trigger.dataset.mediaTitle||'Media player';
- frame.loading='eager';
- frame.referrerPolicy='strict-origin-when-cross-origin';
- frame.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
- frame.allowFullscreen=true;
- frame.className=mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
- wrapper.append(frame);
+ const n=document.createElement('iframe');
+ n.src=mediaUrl;
+ n.title=trigger.dataset.mediaTitle||'Media player';
+ n.loading='eager';
+ n.referrerPolicy='strict-origin-when-cross-origin';
+ n.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
+ n.allowFullscreen=true;
+ n.className=mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
+ wrapper.append(n);
  const sourceUrl=trigger.dataset.mediaSource&&safeWebUrl(trigger.dataset.mediaSource);
  if(sourceUrl&&new URL(sourceUrl).protocol==='https:'){
   sourceLink=document.createElement('a');sourceLink.href=sourceUrl;
