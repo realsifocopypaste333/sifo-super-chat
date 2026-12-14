@@ -18,6 +18,21 @@ from brain_app import providers, debat, media, services, views
 
 
 
+class HermesCompressionStatusUiContractTests(SimpleTestCase):
+    def test_history_status_never_treats_empty_or_legacy_stats_as_unknown_failure(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("compression_not_run:", source)
+        self.assertIn("compression_diagnostics_not_recorded:", source)
+        self.assertIn("unknown_mode_safe_default_applied:", source)
+        self.assertIn("Kode status compressor belum dikenali", source)
+        self.assertNotIn(
+            "SIFO mengembalikan status kompresi tanpa keterangan khusus untuk kode ini.",
+            source,
+        )
+        self.assertIn("stats={mode:'not_run',reason:'compression_not_run'", source)
+
+
 class DirectMediaIntentRoutingTests(SimpleTestCase):
     def test_indonesian_image_requests_bypass_the_ai_provider(self):
         cases = (

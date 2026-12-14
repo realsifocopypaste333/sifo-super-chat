@@ -460,6 +460,32 @@ def api_chat_history(request):
     ]})
 
 
+def _normalize_compression_diagnostics(stats):
+    """Give legacy or intentionally skipped compression paths an explicit, truthful status."""
+    normalized = dict(stats) if isinstance(stats, dict) else {}
+    if isinstance(normalized.get("reason"), str) and normalized["reason"].strip():
+        return normalized
+
+    # These fields identify metadata written by chat recovery, not compressor diagnostics.
+    recovery_fields = {
+        "chat_model", "chat_gpu", "sifo_request_id",
+        "sifo_generation_status", "sifo_progress",
+    }
+    payload_fields = set(normalized) - recovery_fields
+    if payload_fields:
+        # Older rows may contain token-usage metrics or partial compressor fields, but
+        # no reason code. Do not misreport those records as a compressor failure.
+        normalized["reason"] = "compression_diagnostics_not_recorded"
+    else:
+        # Empty compressor payloads are normal for direct media/source-reader paths.
+        normalized.setdefault("mode", "not_run")
+        normalized["reason"] = "compression_not_run"
+        normalized.setdefault("estimated_tokens_saved", 0)
+        normalized.setdefault("messages_compressed", 0)
+        normalized.setdefault("summary_updated", False)
+    return normalized
+
+
 @require_GET
 @_authenticated_api_required
 def api_chat_conversation_detail(request, conversation_id):
@@ -489,6 +515,8 @@ def api_chat_conversation_detail(request, conversation_id):
         compression_stats = json.loads(state[0] or "{}") if state else None
         if not isinstance(compression_stats, dict):
             compression_stats = None
+        elif compression_stats is not None:
+            compression_stats = _normalize_compression_diagnostics(compression_stats)
     except (TypeError, ValueError, json.JSONDecodeError):
         compression_stats = None
 
@@ -2115,7 +2143,7 @@ def api_chat_upload(request):
             )
             if updated.rowcount != 1:
                 raise RuntimeError("Pesan jawaban sementara tidak ditemukan; transkrip tidak dapat diselesaikan.")
-            compression_stats = dict(hasil.get("compression") or {})
+            compression_stats = _normalize_compression_diagnostics(hasil.get("compression"))
             compression_stats["chat_model"] = hasil.get("otak")
             compression_stats["chat_gpu"] = hasil.get("gpu")
             compression_stats["sifo_request_id"] = request_id
@@ -2171,6 +2199,7 @@ def api_chat_upload(request):
         finally:
             db.close()
 
+        hasil["compression"] = compression_stats
         hasil["conversation_id"] = conversation_id
         hasil["memori_bersama"] = {
             "diindeks": bool(shared_knowledge_indexed),

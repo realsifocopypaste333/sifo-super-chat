@@ -385,8 +385,12 @@ def compress_chat_messages(messages, previous_summary="", compacted_through=0, q
         "summary_updated": False,
     }
 
-    if raw_mode not in {"hermes", "safe", "llmlingua2", "1", "true", "on", "enabled"}:
-        return head + pending, active_summary, None, {**common_stats, "reason": "unknown_mode; safe default applied"}
+    if raw_mode not in {"hermes", "hermes_vulkan", "safe", "llmlingua2", "1", "true", "on", "enabled"}:
+        return head + pending, active_summary, None, {
+            **common_stats,
+            "reason": "unknown_mode_safe_default_applied",
+            "configured_mode": raw_mode,
+        }
 
     if base_tokens < int(context_tokens * threshold):
         return head + pending, active_summary, None, {**common_stats, "reason": "below_compression_threshold"}

@@ -70,7 +70,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
             "jejak": [],
             "belajar": {"ok": False},
             "gpu": None,
-            "compression": {"prompt_tokens": 12, "output_tokens": 24},
+            "compression": {},
             "_compression_state": {"summary": "", "through_message_id": 0},
         }
 
@@ -117,6 +117,9 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
             ).fetchone()[0])
         self.assertEqual(stats["sifo_request_id"], request_id)
         self.assertEqual(stats["sifo_generation_status"], "complete")
+        self.assertEqual(stats["reason"], "compression_not_run")
+        payload_compression = __import__("json").loads(response.content)["compression"]
+        self.assertEqual(payload_compression["reason"], "compression_not_run")
         self.assertFalse(views._chat_upload_is_active(7, conversation_id))
 
     def test_provider_failure_keeps_prompt_and_retry_reuses_same_assistant_row(self):
@@ -238,6 +241,66 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
             generate.assert_not_called()
         finally:
             views._release_chat_upload(slot)
+
+    def test_history_normalizes_empty_compressor_stats_as_not_run(self):
+        conversation_id = "1" * 32
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id) VALUES(?, 7)",
+                (conversation_id,),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'user', ?)",
+                (conversation_id, "Find a video"),
+            )
+            db.execute(
+                """INSERT INTO chat_context_state(
+                       conversation_id, summary, through_message_id, last_stats_json
+                   ) VALUES(?, '', 0, '{}')""",
+                (conversation_id,),
+            )
+
+        request = RequestFactory().get(f"/api/chat/history/{conversation_id}/")
+        request.user = SimpleNamespace(pk=7, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            response = views.api_chat_conversation_detail(request, conversation_id)
+
+        payload = __import__("json").loads(response.content)
+        self.assertEqual(payload["compression"]["reason"], "compression_not_run")
+        self.assertEqual(payload["compression"]["mode"], "not_run")
+        self.assertEqual(payload["generation_status"], "complete")
+
+    def test_history_labels_legacy_token_usage_without_compressor_reason(self):
+        conversation_id = "2" * 32
+        legacy_stats = {"prompt_tokens": 120, "output_tokens": 35}
+        with self.connect() as db:
+            db.execute(
+                "INSERT INTO chat_sessions(id, owner_id) VALUES(?, 7)",
+                (conversation_id,),
+            )
+            db.execute(
+                "INSERT INTO chat_messages(conversation_id, role, content) VALUES(?, 'user', ?)",
+                (conversation_id, "Legacy conversation"),
+            )
+            db.execute(
+                """INSERT INTO chat_context_state(
+                       conversation_id, summary, through_message_id, last_stats_json
+                   ) VALUES(?, '', 0, ?)""",
+                (conversation_id, __import__("json").dumps(legacy_stats)),
+            )
+
+        request = RequestFactory().get(f"/api/chat/history/{conversation_id}/")
+        request.user = SimpleNamespace(pk=7, is_authenticated=True)
+        with patch("brain_app.views.get_db", side_effect=self.connect):
+            response = views.api_chat_conversation_detail(request, conversation_id)
+
+        payload = __import__("json").loads(response.content)
+        self.assertEqual(
+            payload["compression"]["reason"],
+            "compression_diagnostics_not_recorded",
+        )
+        self.assertEqual(payload["compression"]["prompt_tokens"], 120)
+        self.assertEqual(payload["compression"]["output_tokens"], 35)
 
     def test_history_reports_processing_only_while_request_slot_is_active(self):
         conversation_id = "f" * 32

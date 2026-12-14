@@ -4092,6 +4092,10 @@ $('voice-save').onclick=async()=>{if(!IS_STAFF)return;const b=$('voice-save');b.
 $('tts-play').onclick=async()=>{const b=$('tts-play'),audio=$('tts-audio');b.disabled=true;$('voice-status').textContent='Membuat audio Piper…';try{if(!$('tts-voice').value)await loadVoiceStatus();const voiceId=$('tts-voice').value;if(!voiceId)throw Error('Tidak ada model Piper yang siap untuk bahasa ini. Periksa katalog suara dan file model.');const r=await api('/api/suara/tts/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({teks:$('tts-text').value,bahasa:$('tts-language').value,voice_id:voiceId})});if(ttsStudioObjectUrl)URL.revokeObjectURL(ttsStudioObjectUrl);const blob=await r.blob();ttsStudioObjectUrl=URL.createObjectURL(blob);audio.pause();audio.src=ttsStudioObjectUrl;audio.load();try{await audio.play();$('voice-status').textContent='Audio berhasil dibuat dan sedang diputar.'}catch(playError){$('voice-status').textContent='Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.'}}catch(e){$('voice-status').textContent='TTS gagal: '+e.message}finally{b.disabled=false}};
 function fmtTime(n){n=Math.max(0,Math.floor(Number(n)||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 const COMPRESSION_REASON_INFO={
+ compression_not_run:{state:'idle',badge:'NOT RUN',title:'Compressor tidak dijalankan',text:'Jalur permintaan ini tidak memanggil compressor konteks. Ini normal untuk pencarian media, pembaca sumber, atau proses khusus; bukan tanda kegagalan. Riwayat tetap tersimpan.'},
+ compression_diagnostics_not_recorded:{state:'idle',badge:'LEGACY DATA',title:'Diagnostik kompresi tidak tercatat',text:'Riwayat ini tidak membawa kode diagnostik compressor yang lengkap. Ini bukan bukti kompresi gagal; transkrip asli tetap disimpan.'},
+ unknown_mode_safe_default_applied:{state:'idle',badge:'SAFE DEFAULT',title:'Mode kompresi tidak dikenal',text:'Mode konfigurasi "'+String(statsConfiguredMode||'tidak diketahui')+'" tidak dikenali. SIFO memakai perilaku aman dan mempertahankan riwayat asli.'},
+ 'unknown_mode; safe default applied':{state:'idle',badge:'SAFE DEFAULT',title:'Mode kompresi tidak dikenal',text:'Mode kompresi sebelumnya tidak dikenali. SIFO memakai perilaku aman dan mempertahankan riwayat asli.'},
  compacted:{state:'success',badge:'COMPACTED',title:'Kompresi berhasil',text:'Riwayat lama sudah dipadatkan menjadi ringkasan terstruktur dan checkpoint disimpan.'},
  below_compression_threshold:{state:'idle',badge:'STANDBY',title:'Belum perlu dikompres',text:'Estimasi konteks masih di bawah ambang pemicu. Riwayat lengkap dipakai tanpa pemadatan.'},
  insufficient_middle_window:{state:'idle',badge:'STANDBY',title:'Riwayat belum cukup panjang',text:'Jumlah pesan lama belum memenuhi syarat untuk membentuk bagian tengah yang aman diringkas.'},
@@ -4226,13 +4230,16 @@ function renderCompressionStatus(stats,response={}){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
  setCompressionMonitorVisible(true,true);
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
- if(!stats){setCompressionFailure('Respons API tidak menyertakan objek compression.');return}
- const reason=String(stats.reason||'unknown');
+ if(!stats||typeof stats!=='object'||Array.isArray(stats)){
+  stats={mode:'not_run',reason:'compression_not_run',estimated_tokens_saved:0,messages_compressed:0,summary_updated:false};
+ }
+ const reason=String(stats.reason||'compression_diagnostics_not_recorded');
+ const statsConfiguredMode=String(stats.configured_mode||'tidak diketahui');
  const info=COMPRESSION_REASON_INFO[reason]||{
-  state:stats.summary_updated?'success':'warning',
-  badge:stats.summary_updated?'COMPACTED':'CHECK',
-  title:stats.summary_updated?'Kompresi berhasil':'Status compressor perlu diperiksa',
-  text:'SIFO mengembalikan status kompresi tanpa keterangan khusus untuk kode ini.'
+  state:'idle',
+  badge:'UNKNOWN',
+  title:'Kode status compressor belum dikenali',
+  text:'Kode status SIFO "'+reason+'" belum memiliki keterangan di panel ini. Data percakapan tetap dipertahankan; kode ini sendiri bukan bukti kompresi gagal.'
  };
  const state=stats.enabled===false?'off':(stats.summary_updated===true?'success':info.state);
  const saved=Number(stats.estimated_tokens_saved)||0;
@@ -4244,8 +4251,8 @@ function renderCompressionStatus(stats,response={}){
  const chatGpu=response.gpu||stats.chat_gpu||null;
  const compressorGpu=stats.gpu_percent;
  const summaryTokens=Number(stats.summary_tokens)||0;
- const method=String(stats.engine||'Hermes ContextCompressor port');
- const mode=String(stats.mode||'hermes_vulkan');
+ const method=String(stats.engine||(reason==='compression_not_run'?'Tidak dijalankan':'Hermes ContextCompressor port'));
+ const mode=String(stats.mode||(reason==='compression_not_run'?'not_run':'hermes_vulkan'));
  const model=String(stats.compressor_model||'Belum dipanggil pada permintaan ini');
  const chatModel=String(response.otak||stats.chat_model||'Tidak dilaporkan');
  const contextPressure=limit>0&&before>0?' · '+Math.min(999,Math.round(before/limit*100))+'% dari window':'';
@@ -4259,7 +4266,7 @@ function renderCompressionStatus(stats,response={}){
  );
  compressionText('compression-engine-value',method);
  compressionText('compression-method-value',mode==='hermes_vulkan'?'Hermes structured summary + protected window':mode);
- compressionText('compression-backend-value',stats.backend||'Ollama Vulkan · CPU fallback dilarang');
+ compressionText('compression-backend-value',stats.backend||(reason==='compression_not_run'?'Tidak digunakan pada jalur ini':'Ollama Vulkan · CPU fallback dilarang'));
  compressionText('compression-model-value',model);
  compressionText('compression-chat-model-value',chatModel);
  compressionText('compression-threshold-value',Number.isFinite(threshold)?Math.round(threshold*100)+'% · '+compressionNumber(limit)+' token':'—');

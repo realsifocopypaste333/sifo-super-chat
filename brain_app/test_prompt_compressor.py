@@ -46,6 +46,32 @@ class HermesVulkanPromptCompressionTests(SimpleTestCase):
         self.assertEqual(stats["reason"], "below_compression_threshold")
 
     @patch.dict("os.environ", {
+        "SIFO_PROMPT_COMPRESSION": "hermes_vulkan",
+        "SIFO_PROMPT_COMPRESSION_CONTEXT_TOKENS": "8192",
+        "SIFO_PROMPT_COMPRESSION_THRESHOLD": "0.50",
+    })
+    def test_hermes_vulkan_mode_alias_is_accepted(self):
+        _, _, state, stats = prompt_compressor.compress_chat_messages(
+            self._history(6), query="Continue the current task"
+        )
+        self.assertIsNone(state)
+        self.assertEqual(stats["reason"], "below_compression_threshold")
+        self.assertNotIn("configured_mode", stats)
+
+    @patch.dict("os.environ", {
+        "SIFO_PROMPT_COMPRESSION": "unknown_future_mode",
+        "SIFO_PROMPT_COMPRESSION_CONTEXT_TOKENS": "8192",
+        "SIFO_PROMPT_COMPRESSION_THRESHOLD": "0.50",
+    })
+    def test_unknown_mode_returns_a_stable_diagnostic_code(self):
+        _, _, state, stats = prompt_compressor.compress_chat_messages(
+            self._history(6), query="Continue the current task"
+        )
+        self.assertIsNone(state)
+        self.assertEqual(stats["reason"], "unknown_mode_safe_default_applied")
+        self.assertEqual(stats["configured_mode"], "unknown_future_mode")
+
+    @patch.dict("os.environ", {
         "SIFO_PROMPT_COMPRESSION": "hermes",
         "SIFO_PROMPT_COMPRESSION_CONTEXT_TOKENS": "8192",
         "SIFO_PROMPT_COMPRESSION_THRESHOLD": "0.50",
