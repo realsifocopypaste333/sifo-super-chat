@@ -18,6 +18,48 @@ from brain_app import providers, debat, media, services, views
 
 
 
+class HermesCompressionHistoryRestoreTests(SimpleTestCase):
+    def test_not_run_diagnostics_do_not_reopen_the_compressor_panel(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        renderer_start = source.index("function renderCompressionStatus(stats,response={}){")
+        renderer_end = source.index("\nfunction estimateTokens", renderer_start)
+        renderer = source[renderer_start:renderer_end]
+        self.assertIn("reason==='compression_not_run'", renderer)
+        self.assertIn("String(stats.mode||'').toLowerCase()==='not_run'", renderer)
+        self.assertIn("setCompressionMonitorVisible(false,false);", renderer)
+        self.assertIn("return;", renderer)
+        self.assertLess(
+            renderer.index("setCompressionMonitorVisible(false,false);"),
+            renderer.index("setCompressionMonitorVisible(true,false);"),
+        )
+
+    def test_history_restore_resets_panel_before_replaying_saved_diagnostics(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        restore_start = source.index("async function openChatConversation(id){")
+        restore_end = source.index("\nasync function deleteChatConversation", restore_start)
+        restore = source[restore_start:restore_end]
+        self.assertIn("resetCompressionStatus('Riwayat dibuka.", restore)
+        self.assertIn("if(d.compression)renderCompressionStatus(d.compression", restore)
+        reset_start = source.index("function resetCompressionStatus(")
+        reset_end = source.index("\nfunction showMediaSearchStatus", reset_start)
+        reset = source[reset_start:reset_end]
+        self.assertIn("setCompressionMonitorVisible(false,false);", reset)
+
+    def test_compressor_panel_is_hidden_on_fresh_page_load_and_not_persisted_as_activity(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        load_start = source.index("function loadCompressionMonitorPreference(){")
+        load_end = source.index("\nloadCompressionMonitorPreference();", load_start)
+        loader = source[load_start:load_end]
+        self.assertIn("setCompressionMonitorVisible(false,false);", loader)
+        self.assertNotIn("localStorage.getItem('sifo-show-compression-monitor')", loader)
+        running_start = source.index("function setCompressionRunning(){")
+        running_end = source.index("\nfunction setCompressionFailure", running_start)
+        self.assertIn("setCompressionMonitorVisible(true,false);", source[running_start:running_end])
+
+
 class HermesCompressionStatusUiContractTests(SimpleTestCase):
     def test_history_status_never_treats_empty_or_legacy_stats_as_unknown_failure(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
