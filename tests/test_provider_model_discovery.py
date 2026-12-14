@@ -51,6 +51,30 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         self.assertEqual(providers.discover_provider_models("openai"), providers.PROVIDERS["openai"]["models"])
 
 
+    def test_cloudflare_model_names_are_human_readable_and_keep_provider(self):
+        self.assertEqual(
+            providers._cloudflare_model_display_name(
+                "@cf/google/gemma-4-26b-a4b-it",
+                {"name": "@cf/google/gemma-4-26b-a4b-it"},
+            ),
+            "Gemma 4 26B A4B IT (Google)",
+        )
+        self.assertEqual(
+            providers._cloudflare_model_display_name("@cf/qwen/qwen3.8-27b", {}),
+            "Qwen 3.8 27B (Qwen)",
+        )
+        self.assertEqual(
+            providers._cloudflare_model_display_name("@cf/zai-org/glm-4.7-flash", {}),
+            "GLM 4.7 Flash (Z.ai)",
+        )
+        self.assertEqual(
+            providers._cloudflare_model_display_name(
+                "@cf/google/gemma-4-26b-a4b-it",
+                {"display_name": "Google Gemma 4"},
+            ),
+            "Google Gemma 4",
+        )
+
     def test_cloudflare_user_token_requires_account_id_and_builds_workers_ai_url(self):
         token = "cfut_" + "a" * 48
         with self.assertRaisesRegex(ValueError, "Account ID"):
