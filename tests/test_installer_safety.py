@@ -108,7 +108,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("for ((attempt=0; attempt<30; attempt++))", ecosystem)
         self.assertIn("Hermes Webapp benar-benar dilayani Gateway", ecosystem)
         native_open_start = ecosystem.index("cmd_native_webui_open() {")
-        native_open_end = ecosystem.index("\\ncmd_companion_ui_stop()", native_open_start)
+        native_open_end = ecosystem.index("cmd_companion_ui_stop() {", native_open_start)
         native_open = ecosystem[native_open_start:native_open_end]
         self.assertIn("native_webui_prepare_local || return 1", native_open)
         repair = ecosystem[ecosystem.index("repair_systemd_one() {"):]
@@ -184,7 +184,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("start_opencode_web", start_body)
         self.assertIn("native_webui_prepare_local", start_body)
         self.assertLess(start_body.index("ollama.service"), start_body.index("gateway_unit_for_scope user"))
-        self.assertLess(start_body.index("hermes-gateway.service"), start_body.index("cmd_webui_restart"))
+        self.assertLess(start_body.index("gateway_unit_for_scope user"), start_body.index("cmd_webui_restart"))
         self.assertLess(start_body.index("cmd_webui_restart"), start_body.index("start_opencode_web"))
         self.assertIn("opencode-web.service", ecosystem)
         self.assertIn("Description=OpenCode Web (SIFO managed)", ecosystem)
