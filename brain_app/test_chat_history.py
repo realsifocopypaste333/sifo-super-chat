@@ -439,7 +439,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertEqual(self.messages(conversation_id)[-1][2], video_markdown)
 
 
-    def test_video_search_stops_at_50_cards_for_the_same_conversation(self):
+    def test_video_search_continues_after_first_50_cards_in_same_conversation(self):
         conversation_id = "9" * 32
         previous_cards = "\n\n".join(
             f"![video: YouTube | Video {number}](https://www.youtube.com/embed/AbCdEf{number:05d})"
@@ -460,7 +460,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
             )
 
         with patch("brain_app.views.get_db", side_effect=self.connect), \
-             patch("brain_app.views.tool_video_search") as video_search, \
+             patch("brain_app.views.tool_video_search", return_value="") as video_search, \
              patch("brain_app.views.proses_chat_ai") as generate, \
              patch("brain_app.views._require_full_vulkan_gpu") as gpu_guard:
             response = views.api_chat_upload(
@@ -476,11 +476,12 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         self.assertTrue(payload["media_only"])
         self.assertEqual(payload["media_kind"], "video")
         self.assertEqual(payload["media_count"], 0)
-        self.assertEqual(payload["media_video_total_limit"], 50)
+        self.assertEqual(payload["media_video_total_limit"], 2000)
         self.assertEqual(payload["media_video_chat_count"], 50)
-        self.assertEqual(payload["media_video_remaining"], 0)
-        self.assertIn("50-video limit", payload["jawaban"])
-        video_search.assert_not_called()
+        self.assertEqual(payload["media_video_remaining"], 1950)
+        video_search.assert_called_once_with(
+            "Ayumi Hamasaki", max_results=50, page=1
+        )
         generate.assert_not_called()
         gpu_guard.assert_not_called()
 
@@ -492,7 +493,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         )
         limited = views._limit_video_cards_for_chat(cards, 7, language="en")
         self.assertEqual(limited.count("![video:"), 7)
-        self.assertIn("50-video limit for this chat", limited)
+        self.assertIn("2,000-video limit for this chat", limited)
         self.assertIn("5 additional video cards were omitted", limited)
 
 
