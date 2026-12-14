@@ -1069,6 +1069,63 @@ def _cloudflare_account_id_from_base_url(base_url):
     return match.group(1) if match else ""
 
 
+def _cloudflare_model_display_name(model_id, item=None):
+    """Build a readable model title from Cloudflare catalogue metadata and model ID."""
+    item = item if isinstance(item, dict) else {}
+    for field in ("display_name", "displayName", "title", "label", "name"):
+        candidate = item.get(field)
+        if not isinstance(candidate, str):
+            continue
+        candidate = candidate.strip()
+        if candidate and candidate != model_id and not candidate.startswith("@cf/"):
+            # Cloudflare may return another slug in name; prefer actual labels.
+            if re.search(r"\s", candidate):
+                return candidate[:180]
+
+    publisher = ""
+    slug = ""
+    parts = str(model_id or "").removeprefix("@cf/").split("/", 1)
+    if len(parts) == 2:
+        publisher_slug, slug = parts
+        publisher_names = {
+            "google": "Google", "qwen": "Qwen", "zai-org": "Z.ai",
+            "openai": "OpenAI", "meta": "Meta", "meta-llama": "Meta",
+            "deepseek-ai": "DeepSeek", "moonshotai": "Moonshot AI",
+            "mistralai": "Mistral AI", "nvidia": "NVIDIA",
+            "microsoft": "Microsoft", "baai": "BAAI",
+            "black-forest-labs": "Black Forest Labs", "stabilityai": "Stability AI",
+            "deepgram": "Deepgram", "writer": "Writer", "tiiuae": "TII",
+        }
+        publisher = publisher_names.get(publisher_slug, publisher_slug.replace("-", " ").title())
+    else:
+        slug = str(model_id or "").rsplit("/", 1)[-1].removeprefix("@cf/")
+
+    # Separate family names from embedded version numbers, then normalize
+    # common model acronyms while retaining sizes and quantization suffixes.
+    slug = re.sub(r"([a-z])([0-9])", r"\1 \2", slug, flags=re.IGNORECASE)
+    token_names = {
+        "glm": "GLM", "gpt": "GPT", "oss": "OSS", "fp8": "FP8",
+        "it": "IT", "a4b": "A4B", "a2b": "A2B", "a12b": "A12B",
+        "moe": "MoE", "vl": "VL", "bge": "BGE", "llama": "Llama",
+        "gemma": "Gemma", "qwen": "Qwen", "deepseek": "DeepSeek",
+        "kimi": "Kimi", "mistral": "Mistral", "nemotron": "Nemotron",
+        "flux": "FLUX", "whisper": "Whisper", "nova": "Nova",
+        "aura": "Aura", "instruct": "Instruct", "chat": "Chat",
+        "fast": "Fast", "embed": "Embed", "coder": "Coder",
+    }
+    words = []
+    for token in re.split(r"[-_\s]+", slug):
+        if not token:
+            continue
+        size = re.fullmatch(r"(\d+(?:\.\d+)?)(b|m|k)", token, flags=re.IGNORECASE)
+        if size:
+            words.append(size.group(1) + size.group(2).upper())
+        else:
+            words.append(token_names.get(token.lower(), token.upper() if token.isupper() else token[:1].upper() + token[1:]))
+    title = " ".join(words).strip() or str(model_id)
+    return f"{title} ({publisher})" if publisher else title
+
+
 def discover_cloudflare_model_catalog(api_key, account_id):
     """Verify a scoped Cloudflare token, then fetch its account's Workers AI text models.
 
@@ -1164,17 +1221,29 @@ def discover_cloudflare_model_catalog(api_key, account_id):
                 continue
             seen.add(model_id)
             requires_paid_billing = model_id in _CLOUDFLARE_PAID_BILLING_MODEL_IDS
-            records.append(_catalog_record(
+            record = _catalog_record(
                 model_id,
                 "paid" if requires_paid_billing else "free",
-                item.get("display_name") or item.get("name") or item.get("description") or model_id,
+                _cloudflare_model_display_name(model_id, item),
                 (
                     "Cloudflare pricing documentation: this model requires a paid billing method."
                     if requires_paid_billing else
                     "Eligible for the shared Workers Free allocation of 10,000 Neurons/day; "
                     "over-limit behavior depends on the account's Workers plan."
                 ),
-            ))
+            )
+            description = item.get("description")
+            if isinstance(description, str) and description.strip():
+                record["description"] = description.strip()[:1200]
+            task_value = item.get("task")
+            if isinstance(task_value, dict):
+                task_value = task_value.get("name") or task_value.get("type")
+            if isinstance(task_value, str) and task_value.strip():
+                record["task"] = task_value.strip()[:100]
+            author = item.get("author")
+            if isinstance(author, str) and author.strip():
+                record["author"] = author.strip()[:120]
+            records.append(record)
         if len(entries) < 100:
             break
 
@@ -2077,8 +2146,9 @@ def _safe_profile_summary(profile):
             full_model_catalog.append({
                 key: item.get(key)
                 for key in (
-                    "id", "name", "tier_class", "source", "prompt_price",
-                    "completion_price", "context_length", "api",
+                    "id", "name", "description", "author", "task",
+                    "tier_class", "source", "prompt_price", "completion_price",
+                    "context_length", "api",
                 )
                 if item.get(key) is not None
             })
