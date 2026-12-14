@@ -18,7 +18,7 @@
 #    app is closed, ALL services stop with it.
 #
 #  Pemakaian / Usage:
-#    bash sifo-ctl.sh start|stop|stop-all|restart-all|restart|status|foreground|open
+#    bash sifo-ctl.sh {start|start-all|stop|stop-all|stop-deps|restart|restart-all|status|foreground|open|--help}
 # ============================================================
 set -u
 
@@ -734,10 +734,20 @@ case "${1:-status}" in
   status)     cmd_status ;;
   foreground) cmd_foreground ;;
   open)       cmd_open ;;
+  -h|--help|help)
+    banner
+    m id "Pemakaian: bash sifo-ctl.sh {start|start-all|stop|stop-all|stop-deps|restart|restart-all|status|foreground|open}"
+    m en "Usage: bash sifo-ctl.sh {start|start-all|stop|stop-all|stop-deps|restart|restart-all|status|foreground|open}"
+    if [[ "$SIFO_STANDALONE" -eq 1 ]]; then
+      m id "Profil mandiri aktif: perintah layanan hanya mengelola SIFO dan Git/SQLite Orchestrator internal."
+      m en "Standalone profile is active: service commands manage only SIFO and its internal Git/SQLite Orchestrator."
+    fi
+    exit 0
+    ;;
   *)
     banner
-    m id "Pemakaian: bash sifo-ctl.sh {start-all|stop-all|restart-all|status|open}"
-    m en "Usage: bash sifo-ctl.sh {start-all|stop-all|restart-all|status|open}"
+    m id "Argumen tidak dikenal. Jalankan: bash sifo-ctl.sh --help"
+    m en "Unknown argument. Run: bash sifo-ctl.sh --help"
     exit 2
     ;;
 esac
