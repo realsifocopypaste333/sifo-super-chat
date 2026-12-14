@@ -607,12 +607,15 @@ class InstallerDocumentationTests(unittest.TestCase):
         readme = (root / "README.md").read_text(encoding="utf-8")
         install_guide = (root / "docs/INSTALL-SIFO-ONLY.md").read_text(encoding="utf-8")
         checklist = (root / "docs/RELEASE-CHECKLIST.md").read_text(encoding="utf-8")
+        controller = (root / "sifo-ctl.sh").read_text(encoding="utf-8")
 
         self.assertIn("Pilihan [1/2/3/4/5/6] (default 4)", installer)
         self.assertIn("Pilihan [1/2] (default 2)", installer)
         self.assertIn("main-menu option 3, then submenu option 1", installer)
-        self.assertIn("submenu option 1", standalone)
+        self.assertIn("select 1 in the SIFO standalone submenu", standalone)
         self.assertIn("Custom AI Models page", standalone)
+        self.assertIn("-h|--help|help)", controller)
+        self.assertIn("stop-deps", controller)
         for document in (help_doc, technical, readme, install_guide):
             self.assertIn("sifo core", document.lower())
             self.assertIn("Standalone", document)
