@@ -2592,15 +2592,15 @@ def uji_akses_model_custom_profile(profile_id, model):
                 + exc.__class__.__name__ + ")."
             ) from exc
         try:
-            chat_result = _chat_openai_endpoint(
+            chat_result = _cloudflare_native_run(
                 base_url,
                 api_key,
                 model,
                 [{"role": "user", "content": "Reply with exactly OK. Do not call any tools."}],
                 SIFO_CHAT_TOOLS,
-                # Selected Workers AI defaults support reasoning; one token can
-                # be consumed before any final answer is emitted. Keep the probe
-                # small but large enough to observe a real chat completion.
+                # Use the same native Workers AI Run API and tool schema as a
+                # real SIFO chat request. A short but usable output budget keeps
+                # this explicit, potentially billable probe bounded.
                 max_tokens=64,
                 _include_cloudflare_tool_mode=True,
             )
@@ -4000,6 +4000,187 @@ def _cloudflare_post_chat(url, headers, payload):
     return requests.post(url, json=payload, headers=headers, timeout=180)
 
 
+def _cloudflare_native_run_messages(messages):
+    """Map SIFO conversation history to the documented Workers AI Run Messages shape.
+
+    The native REST schema accepts role/content messages, but not OpenAI's
+    tool_call_id or assistant.tool_calls history fields. Preserve executed calls
+    as assistant text and keep tool output as role=tool content.
+    """
+    wire = []
+    for message in messages or []:
+        if not isinstance(message, dict):
+            continue
+        role = message.get("role")
+        if role not in {"system", "user", "assistant", "tool"}:
+            continue
+        content = message.get("content")
+        if content is None:
+            content = ""
+        elif not isinstance(content, str):
+            content = json.dumps(content, ensure_ascii=False)
+
+        previous_calls = message.get("tool_calls") if role == "assistant" else None
+        if isinstance(previous_calls, list) and previous_calls:
+            summary = [
+                {
+                    "name": str(call.get("name") or ""),
+                    "arguments": call.get("arguments") or {},
+                }
+                for call in previous_calls if isinstance(call, dict)
+            ]
+            call_context = "Previously requested tool calls (already handled by SIFO): " + json.dumps(
+                summary, ensure_ascii=False
+            )
+            content = (content.strip() + "\n\n" + call_context).strip()
+
+        if role == "tool":
+            tool_name = str(message.get("name") or "tool").strip() or "tool"
+            content = f"Tool result ({tool_name}):\n{content}"
+        if not content.strip():
+            continue
+        wire.append({"role": role, "content": content})
+    return wire
+
+
+def _cloudflare_native_run(
+    base_url, key, model, messages, tools=None, max_tokens=None,
+    _include_cloudflare_tool_mode=False,
+):
+    """Run Workers AI through its documented native REST API, not the compat shim."""
+    account_id = _cloudflare_account_id_from_base_url(base_url)
+    if not account_id:
+        raise ValueError("Cloudflare Workers AI Base URL tidak memuat Account ID yang valid.")
+    model = str(model or "").strip()
+    if not model or len(model) > 200 or any(ch.isspace() for ch in model):
+        raise ValueError("Cloudflare Model ID tidak valid.")
+
+    url = (
+        "https://api.cloudflare.com/client/v4/accounts/"
+        + account_id + "/ai/run/" + quote(model, safe="@/")
+    )
+    headers = {
+        "Authorization": f"Bearer {key}",
+        "Accept": "application/json",
+        "Content-Type": "application/json",
+    }
+    payload = {"messages": _cloudflare_native_run_messages(messages)}
+    if tools:
+        payload["tools"] = tools
+    # Workers AI's native REST schema documents max_tokens (not
+    # max_completion_tokens) for chat-style Messages requests.
+    payload["max_tokens"] = max(1, int(max_tokens)) if max_tokens is not None else 1024
+
+    tool_mode = "native" if tools else "none"
+
+    def send(request_payload):
+        return requests.post(url, json=request_payload, headers=headers, timeout=180)
+
+    response = send(payload)
+    if getattr(response, "status_code", 0) >= 400 and tools:
+        if _cloudflare_tool_schema_rejected(response, key):
+            sanitized_tools = _cloudflare_tool_schemas_for_retry(tools)
+            retry_payload = dict(payload)
+            retry_payload["tools"] = sanitized_tools
+            if sanitized_tools != tools:
+                retry = send(retry_payload)
+                if getattr(retry, "status_code", 0) < 400:
+                    response, payload = retry, retry_payload
+                    tool_mode = "sanitized_tools"
+                else:
+                    response = retry
+            if getattr(response, "status_code", 0) >= 400 and _cloudflare_tool_schema_rejected(response, key):
+                # Keep prior tool output as context but do not claim that new tools ran.
+                retry_payload = {
+                    name: value for name, value in payload.items() if name != "tools"
+                }
+                retry_payload["messages"] = _cloudflare_native_run_messages(
+                    _cloudflare_plain_chat_messages(messages)
+                )
+                retry = send(retry_payload)
+                if getattr(retry, "status_code", 0) < 400:
+                    response, payload = retry, retry_payload
+                    tool_mode = "plain_chat_fallback"
+                else:
+                    response = retry
+
+    if getattr(response, "status_code", 0) >= 400:
+        _cloudflare_chat_http_error(response, model, key)
+    response.raise_for_status()
+    try:
+        envelope = response.json()
+    except (ValueError, TypeError) as exc:
+        raise OpenAICompatibleResponseError(
+            f"Cloudflare Workers AI model '{model}' mengembalikan JSON yang tidak valid."
+        ) from exc
+    if not isinstance(envelope, dict):
+        raise OpenAICompatibleResponseError(
+            f"Cloudflare Workers AI model '{model}' mengembalikan envelope yang bukan objek JSON."
+        )
+    if envelope.get("success") is False:
+        detail = _cloudflare_response_detail(envelope, key)
+        raise OpenAICompatibleResponseError(
+            f"Cloudflare Workers AI model '{model}' gagal pada REST Run API."
+            + (f" Detail Cloudflare: {detail}" if detail else "")
+        )
+    result = envelope.get("result")
+    if isinstance(result, str):
+        content, raw_tool_calls = result, []
+    elif isinstance(result, dict):
+        content = result.get("response") or ""
+        raw_tool_calls = result.get("tool_calls") or []
+    else:
+        raise OpenAICompatibleResponseError(
+            f"Cloudflare Workers AI model '{model}' tidak mengembalikan result.response yang valid."
+        )
+    if not isinstance(content, str):
+        raise OpenAICompatibleResponseError(
+            f"Cloudflare Workers AI model '{model}' mengembalikan result.response dengan tipe yang tidak didukung."
+        )
+    if not isinstance(raw_tool_calls, list):
+        raise OpenAICompatibleResponseError(
+            f"Cloudflare Workers AI model '{model}' mengembalikan result.tool_calls yang tidak valid."
+        )
+    tool_calls = []
+    for index, item in enumerate(raw_tool_calls):
+        if not isinstance(item, dict):
+            raise OpenAICompatibleResponseError(
+                f"Cloudflare Workers AI model '{model}' mengembalikan tool call yang tidak valid."
+            )
+        name = item.get("name")
+        if not isinstance(name, str) or not name.strip():
+            raise OpenAICompatibleResponseError(
+                f"Cloudflare Workers AI model '{model}' mengembalikan tool call tanpa nama fungsi."
+            )
+        arguments = item.get("arguments")
+        if arguments is None or arguments == "":
+            arguments = {}
+        elif isinstance(arguments, str):
+            try:
+                arguments = json.loads(arguments)
+            except json.JSONDecodeError as exc:
+                raise OpenAICompatibleResponseError(
+                    f"Cloudflare Workers AI model '{model}' mengembalikan argumen tool yang bukan JSON valid."
+                ) from exc
+        if not isinstance(arguments, dict):
+            raise OpenAICompatibleResponseError(
+                f"Cloudflare Workers AI model '{model}' mengembalikan argumen tool yang bukan objek JSON."
+            )
+        tool_calls.append({
+            "id": f"cloudflare_call_{index}",
+            "name": name.strip(),
+            "arguments": arguments,
+        })
+    if not content.strip() and not tool_calls:
+        raise EmptyAssistantResponseError(
+            f"Cloudflare Workers AI model '{model}' menyelesaikan request tanpa teks atau tool call."
+        )
+    normalized = {"content": content, "tool_calls": tool_calls}
+    if _include_cloudflare_tool_mode:
+        normalized["_cloudflare_tool_mode"] = tool_mode
+    return normalized
+
+
 def _chat_openai_endpoint(
     base_url, key, model, messages, tools, max_tokens=None,
     _include_cloudflare_tool_mode=False,
@@ -4286,6 +4467,10 @@ def _chat_custom_profile(profile_id, model, messages, tools, max_tokens=None):
         return _chat_anthropic(
             model, messages, tools, api_key=profile.get("api_key", ""),
             base_url=profile.get("base_url", ""), **token_args
+        )
+    if profile_provider == "cloudflare_workers_ai":
+        return _cloudflare_native_run(
+            profile["base_url"], profile["api_key"], model, messages, tools, **token_args
         )
     return _chat_openai_endpoint(
         profile["base_url"], profile["api_key"], model, messages, tools, **token_args
