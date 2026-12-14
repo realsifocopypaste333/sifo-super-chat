@@ -2540,14 +2540,20 @@ def uji_akses_model_custom_profile(profile_id, model):
                 "Tidak dapat memuat skema tools chat SIFO untuk pengujian Cloudflare ("
                 + exc.__class__.__name__ + ")."
             ) from exc
-        chat_result = _chat_openai_endpoint(
-            base_url,
-            api_key,
-            model,
-            [{"role": "user", "content": "Reply with exactly OK. Do not call any tools."}],
-            SIFO_CHAT_TOOLS,
-            max_tokens=1,
-        )
+        try:
+            chat_result = _chat_openai_endpoint(
+                base_url,
+                api_key,
+                model,
+                [{"role": "user", "content": "Reply with exactly OK. Do not call any tools."}],
+                SIFO_CHAT_TOOLS,
+                max_tokens=1,
+            )
+        except requests.RequestException as exc:
+            raise RuntimeError(
+                f"Tidak dapat menjalankan probe chat Cloudflare untuk model {model} "
+                f"({exc.__class__.__name__}). Periksa koneksi HTTPS, proxy, dan timeout."
+            ) from exc
         tool_mode = chat_result.get("_cloudflare_tool_mode", "native")
         tool_support = {
             "native": "full_tools",
