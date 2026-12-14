@@ -2504,9 +2504,9 @@ def _youtube_search_candidates(query: str, max_results: int):
 
         limit = max(1, min(int(max_results), 100))
         attempts = (
-            ("ytsearch", "android,ios,web_safari,tv"),
-            ("ytsearch", "android"),
-            ("ytsearchdate", "android,ios,web_safari,tv"),
+            ("ytsearch", "tv,web_safari,ios,android"),
+            ("ytsearch", "tv"),
+            ("ytsearchdate", "tv,web_safari,ios,android"),
             ("ytsearchdate", "web_safari"),
         )
         candidates = []
@@ -2550,9 +2550,9 @@ def _youtube_search_candidates(query: str, max_results: int):
                     "extractor_retries": 2,
                     "js_runtimes": {"deno": {}, "node": {}},
                     "extractor_args": {
-                        "youtube": [
-                            f"player_client={player_clients},override",
-                        ],
+                        "youtube": {
+                            "player_client": player_clients.split(","),
+                        },
                     },
                 }
                 with yt_dlp.YoutubeDL(options) as extractor:
