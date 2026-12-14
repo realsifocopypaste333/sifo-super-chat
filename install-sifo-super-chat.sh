@@ -165,74 +165,72 @@ PYENV
 as_root chown "$RUN_USER:$RUN_GROUP" "$DIR/.env"
 as_root chmod 0600 "$DIR/.env"
 
-# Preserve the user's AI provider and all provider settings.
-# Older standalone installers replaced Ollama/LiteLLM with OpenAI. If that
-# exact migration happened, restore the latest pre-standalone backup first.
+# Preserve the user's current AI provider and every provider-specific setting.
+# Older standalone releases forced Ollama/LiteLLM to OpenAI. Restore the exact
+# prior local-provider file only when that specific legacy migration is detected.
 as_user python3 - "$DIR/brain_config.json" <<'PYCONFIG'
-import json, os, pathlib, sys, tempfile
+import json
+import os
+import pathlib
+import stat
+import sys
+import tempfile
+
 path = pathlib.Path(sys.argv[1])
-data = {}
-if path.exists():
+if path.is_symlink():
+    print("Provider config is a symlink; leaving it untouched.")
+elif not path.is_file():
+    print("Provider config does not exist yet; leaving application defaults untouched.")
+else:
     try:
         current = json.loads(path.read_text(encoding="utf-8"))
-        if isinstance(current, dict):
-            data = current
     except (OSError, json.JSONDecodeError):
-        pass
-provider = str(data.get("provider") or "").strip().lower()
-model = str(data.get("model") or "").strip().lower()
-if provider in {"openai", "custom_openai"} and model == "gpt-4o-mini":
-    backups = sorted(path.parent.glob(path.name + ".before-standalone-*"), key=lambda p: p.stat().st_mtime, reverse=True)
-    for backup in backups:
-        try:
-            previous = json.loads(backup.read_text(encoding="utf-8"))
-        except (OSError, json.JSONDecodeError):
-            continue
-        if isinstance(previous, dict) and str(previous.get("provider") or "").strip().lower() in {"ollama", "litellm"}:
-            data = previous
-            fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+        current = None
+
+    provider = str(current.get("provider") or "").strip().lower() if isinstance(current, dict) else ""
+    model = str(current.get("model") or "").strip().lower() if isinstance(current, dict) else ""
+    restored = False
+
+    if provider in {"openai", "custom_openai"} and model == "gpt-4o-mini":
+        backups = sorted(
+            path.parent.glob(path.name + ".before-standalone-*"),
+            key=lambda item: item.stat().st_mtime,
+            reverse=True,
+        )
+        for backup in backups:
             try:
-                with os.fdopen(fd, "w", encoding="utf-8") as f:
-                    json.dump(data, f, ensure_ascii=False, indent=2)
-                    f.write("\n"); f.flush(); os.fsync(f.fileno())
-                os.chmod(tmp, 0o600)
-                pathlib.Path(tmp).replace(path)
+                previous = json.loads(backup.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if not isinstance(previous, dict):
+                continue
+            previous_provider = str(previous.get("provider") or "").strip().lower()
+            if previous_provider not in {"ollama", "litellm"}:
+                continue
+
+            metadata = path.stat()
+            fd, temporary = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+            try:
+                with os.fdopen(fd, "w", encoding="utf-8") as handle:
+                    json.dump(previous, handle, ensure_ascii=False, indent=2)
+                    handle.write("\n")
+                    handle.flush()
+                    os.fsync(handle.fileno())
+                os.chmod(temporary, stat.S_IMODE(metadata.st_mode))
+                os.chown(temporary, metadata.st_uid, metadata.st_gid)
+                os.replace(temporary, path)
             except Exception:
-                try: pathlib.Path(tmp).unlink()
-                except FileNotFoundError: pass
+                try:
+                    os.unlink(temporary)
+                except FileNotFoundError:
+                    pass
                 raise
-            print("Restored the previous Ollama/LiteLLM provider configuration from backup.")
+            print(f"Restored existing {previous_provider} provider configuration from {backup.name}.")
+            restored = True
             break
-    else:
-        print("Existing provider configuration preserved; no backup migration found.")
-else:
-    print("Existing provider configuration preserved; no provider changes made.")
-PYCONFIG'
-import os, json, pathlib, sys, tempfile
-from datetime import datetime, timezone
-path = pathlib.Path(sys.argv[1])
-try: data = json.loads(path.read_text(encoding="utf-8"))
-except (OSError, json.JSONDecodeError): data = {}
-if not isinstance(data, dict): data = {}
-provider = str(data.get("provider") or "").strip().lower()
-if provider in {"", "ollama", "litellm"}:
-    if path.exists():
-        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-        path.with_name(path.name + ".before-standalone-" + stamp).write_bytes(path.read_bytes())
-    data["provider"], data["model"] = "openai", "gpt-4o-mini"
-    fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            json.dump(data, f, ensure_ascii=False, indent=2)
-            f.write("\n"); f.flush(); os.fsync(f.fileno())
-        pathlib.Path(tmp).replace(path)
-    except Exception:
-        try: pathlib.Path(tmp).unlink()
-        except FileNotFoundError: pass
-        raise
-    print("Default provider is now a direct API; configure its API key in SIFO Settings.")
-else:
-    print("Existing remote/custom API provider preserved.")
+
+    if not restored:
+        print("Existing provider configuration preserved; no provider changes made.")
 PYCONFIG
 as_root chown "$RUN_USER:$RUN_GROUP" "$DIR/brain_config.json"
 
