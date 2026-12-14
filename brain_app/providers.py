@@ -3859,10 +3859,11 @@ def _cloudflare_tool_schema_rejected(response, api_key=""):
         return True
     if status not in {400, 422}:
         return False
-    detail = _cloudflare_response_detail(
-        response.json() if callable(getattr(response, "json", None)) else {},
-        api_key,
-    ).casefold()
+    try:
+        response_payload = response.json() if callable(getattr(response, "json", None)) else {}
+    except (ValueError, TypeError, AttributeError):
+        response_payload = {}
+    detail = _cloudflare_response_detail(response_payload, api_key).casefold()
     markers = (
         "tool", "function", "json schema", "schema", "function_call",
         "tool_choice", "parameters",
