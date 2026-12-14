@@ -650,11 +650,14 @@ class InstallerDocumentationTests(unittest.TestCase):
 class StandaloneInstallerPythonBlockTests(unittest.TestCase):
     def test_brain_config_atomic_write_imports_os(self):
         source = (ROOT / "install-sifo-super-chat.sh").read_text(encoding="utf-8")
-        start = source.index('as_user python3 - "$DIR/brain_config.json" <<\'PYCONFIG\'')
-        start = source.index("\\n", start) + 1
-        end = source.index("\\nPYCONFIG", start)
-        block = source[start:end]
-        self.assertRegex(block, r"(?m)^import\\s+.*\\bos\\b")
+        lines = source.splitlines()
+        start = next(
+            i for i, line in enumerate(lines)
+            if line.strip() == 'as_user python3 - "$DIR/brain_config.json" <<\'PYCONFIG\''
+        )
+        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == "PYCONFIG")
+        block = "\n".join(lines[start + 1:end])
+        self.assertRegex(block, r"(?m)^import\s+.*\bos\b")
         self.assertLess(block.index("import os"), block.index("os.fdopen"))
         self.assertIn("os.fsync(fd)", block)
 
