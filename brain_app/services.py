@@ -3073,11 +3073,11 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
     # Search YouTube through yt-dlp, Invidious and Piped independently.
     # Other providers remain fallback results and are ordered after YouTube.
     provider_queries = (
-        ("YouTube", f"site:youtube.com {query}", min(100, candidate_limit * 2)),
-        ("Odysee", f"site:odysee.com {query}", min(24, candidate_limit)),
-        ("Bilibili", f"site:bilibili.com/video {query}", min(24, candidate_limit)),
-        ("Vimeo", f"site:vimeo.com {query}", min(12, candidate_limit)),
-        ("Dailymotion", f"site:dailymotion.com/video {query}", min(12, candidate_limit)),
+        ("YouTube", "text", f"site:youtube.com {query}", min(100, candidate_limit * 2)),
+        ("Odysee", "text", f"site:odysee.com {query}", min(24, candidate_limit)),
+        ("Bilibili", "text", f"site:bilibili.com/video {query}", min(24, candidate_limit)),
+        ("Vimeo", "text", f"site:vimeo.com {query}", min(12, candidate_limit)),
+        ("Dailymotion", "text", f"site:dailymotion.com/video {query}", min(12, candidate_limit)),
     )
 
     def run_provider_search(platform, method_name, search_query, limit):
