@@ -49,8 +49,8 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             "https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg",
         )
         self.assertEqual(
-            captured["options"]["extractor_args"]["youtube"],
-            ["player_client=android,ios,web_safari,tv,override"],
+            captured["options"]["extractor_args"]["youtube"]["player_client"],
+            ["tv", "web_safari", "ios", "android"],
         )
         self.assertIn("node", captured["options"]["js_runtimes"])
         self.assertIn("deno", captured["options"]["js_runtimes"])
@@ -94,13 +94,13 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
         self.assertEqual(len(calls), 3)
         self.assertEqual(calls[0]["query"], "ytsearch4:Ayumi Hamasaki")
         self.assertEqual(
-            calls[1]["options"]["extractor_args"]["youtube"],
-            ["player_client=android,override"],
+            calls[1]["options"]["extractor_args"]["youtube"]["player_client"],
+            ["tv"],
         )
         self.assertEqual(calls[2]["query"], "ytsearchdate4:Ayumi Hamasaki")
         self.assertEqual(
-            calls[2]["options"]["extractor_args"]["youtube"],
-            ["player_client=android,ios,web_safari,tv,override"],
+            calls[2]["options"]["extractor_args"]["youtube"]["player_client"],
+            ["tv", "web_safari", "ios", "android"],
         )
 
     def test_invidious_api_search_normalizes_video_ids_to_youtube_watch_urls(self):
