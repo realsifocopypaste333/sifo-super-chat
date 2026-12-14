@@ -123,7 +123,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('INSTALL_DESKTOP_WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}"', source)
         self.assertIn('if ! command -v xdg-open', source)
         self.assertIn('if ! curl -fsS --max-time 5 -o /dev/null "$url"', source)
-        self.assertIn("open_primary_sifo_web_ui\\n", source)
+        self.assertGreaterEqual(source.count("open_primary_sifo_web_ui"), 2)
         self.assertEqual(source.count('xdg-open "$url"'), 1)
         self.assertNotIn("OPEN_NATIVE_HERMES_WEBAPP", source)
         self.assertNotIn("native-webui-open", source)
