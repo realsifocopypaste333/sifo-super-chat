@@ -3,7 +3,7 @@
 <html lang="id" data-theme="dark" data-accent="violet" data-density="comfortable">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="color-scheme" content="dark light"><meta name="theme-color" content="#11101c">
+<meta name="color-scheme" content="dark light"><meta name="theme-color" content="#11101c"><meta name="referrer" content="strict-origin-when-cross-origin">
 <title>SIFO Super Chat Ultimate</title>
 <style>/* SIFO UI REBUILD · unified responsive design system */
 :root{
@@ -206,10 +206,37 @@ body.history-hidden #chat-history{display:none!important}
 #page-chat .article-body .sifo-image-gallery .article-image{display:block;width:100%;height:100%;max-width:none!important;max-height:none!important;margin:0!important;object-fit:cover;object-position:center;transition:transform .25s ease}
 #page-chat .article-body .sifo-image-gallery .sifo-media-card:hover .article-image{transform:scale(1.035)}
 #page-chat .article-body .sifo-video-gallery .sifo-media-card{aspect-ratio:16/9}
-#page-chat .article-body .sifo-video-embed{display:block;width:100%;height:100%;min-height:180px;aspect-ratio:16/9;border:0;background:#000}
+#page-chat .article-body .sifo-video-gallery .sifo-media-card.sifo-media-card-playing,#page-chat .article-body .sifo-audio-gallery .sifo-media-card.sifo-media-card-playing{aspect-ratio:auto;overflow:visible}
+#page-chat .article-body .sifo-media-play-trigger{position:relative;isolation:isolate;overflow:hidden;min-height:200px;background:linear-gradient(135deg,var(--surface-2),var(--surface-3))}
+#page-chat .article-body .sifo-media-play-trigger:before{content:'';position:absolute;inset:0;z-index:-1;background:linear-gradient(180deg,#07101a22 0%,#07101acc 100%)}
+#page-chat .article-body .sifo-media-poster{position:absolute;inset:0;z-index:-2;width:100%;height:100%;object-fit:cover;object-position:center;opacity:.88}
+#page-chat .article-body .sifo-media-play-icon,#page-chat .article-body .sifo-media-play-label,#page-chat .article-body .sifo-media-play-title,#page-chat .article-body .sifo-media-platform{position:relative;z-index:1}
+#page-chat .article-body .sifo-media-platform{color:#fff9;font-size:.72em;font-weight:700;letter-spacing:.08em;text-transform:uppercase}
+#page-chat .article-body .sifo-media-source-link{display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 9px;border:1px solid var(--line);border-radius:999px;color:var(--muted);font-size:.78em;text-decoration:none}
+#page-chat .article-body .sifo-media-source-link:hover{border-color:var(--accent);color:var(--accent)}
+#page-chat .article-body .sifo-inline-media-player{min-height:200px}
+#page-chat .article-body .sifo-video-embed,#page-chat .article-body .sifo-audio-embed{min-height:200px}
+#page-chat .article-body .sifo-media-play-trigger{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:9px;width:100%;height:100%;min-height:180px;padding:20px;border:1px solid var(--line);border-radius:14px;background:linear-gradient(135deg,var(--surface-2),var(--surface-3));color:var(--text);text-align:center;cursor:pointer;transition:transform .18s ease,border-color .18s ease,filter .18s ease}
+#page-chat .article-body .sifo-media-play-trigger:hover{transform:translateY(-2px);border-color:var(--accent);filter:brightness(1.06)}
+#page-chat .article-body .sifo-media-play-trigger:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+#page-chat .article-body .sifo-media-poster{z-index:0}
+#page-chat .article-body .sifo-media-play-trigger:before{z-index:1;pointer-events:none}
+#page-chat .article-body .sifo-media-play-icon,#page-chat .article-body .sifo-media-play-label,#page-chat .article-body .sifo-media-play-title,#page-chat .article-body .sifo-media-platform{z-index:2}
+#page-chat .article-body .sifo-media-play-icon{display:grid;place-items:center;width:52px;height:52px;border-radius:50%;background:var(--accent);color:#fff;font-size:21px;box-shadow:0 8px 24px #0003}
+#page-chat .article-body .sifo-media-play-label{font-weight:750}
+#page-chat .article-body .sifo-media-play-title{display:-webkit-box;max-width:100%;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2;color:var(--muted);font-size:.86em;line-height:1.4;overflow-wrap:anywhere}
+#page-chat .article-body .sifo-inline-media-player{position:relative;display:flex;flex-direction:column;gap:8px;width:100%;height:auto;min-height:0;aspect-ratio:auto;overflow:visible;border-radius:14px;background:transparent}
+#page-chat .article-body .sifo-media-close{position:absolute;top:8px;right:8px;z-index:5;margin:0;padding:6px 10px;border:1px solid #ffffff55;border-radius:999px;background:#101827e8;color:#fff;font-size:12px;backdrop-filter:blur(8px)}
+#page-chat .article-body .sifo-video-embed{display:block;flex:none;width:100%;height:auto;min-height:0;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+#page-chat .article-body .sifo-audio-embed{display:block;flex:none;width:100%;height:auto;min-height:0;aspect-ratio:16/9;border:0;border-radius:12px;background:#000}
+#page-chat .article-body .sifo-player-status{min-width:0;color:var(--muted);font-size:12px;line-height:1.5} 
+#page-chat .article-body .sifo-audio-embed{height:56px;aspect-ratio:auto;background:transparent}
+#page-chat .article-body .sifo-youtube-audio-embed{height:auto;aspect-ratio:16/9;background:#000}
 #page-chat .article-body .sifo-audio-gallery{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));grid-auto-rows:auto}
 #page-chat .article-body .sifo-audio-gallery .sifo-media-card{aspect-ratio:16/9}
-#page-chat .article-body .sifo-audio-embed{display:block;width:100%;height:100%;min-height:180px;aspect-ratio:16/9;border:0;background:#000}
+@media(max-width:680px){
+ #page-chat .article-body .sifo-media-play-trigger{min-height:160px;padding:14px}
+}
 @media(max-width:680px){
  #page-chat .article-body .sifo-media-gallery{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
  #page-chat .article-body .sifo-image-gallery .sifo-media-card:nth-child(8n+1){grid-column:span 2;grid-row:span 1}
@@ -1719,20 +1746,50 @@ function safeVideoEmbedUrl(raw){
  try{
   const u=new URL(h),host=(u.hostname||'').toLowerCase(),path=u.pathname||'';
   if(u.protocol!=='https:'||u.username||u.password)return null;
-  if(host==='www.youtube-nocookie.com'&&/^\/embed\/[A-Za-z0-9_-]{6,20}$/.test(path))return h;
-  if(host==='player.bilibili.com'&&path==='/player.html'){
-   const bvid=u.searchParams.get('bvid')||'',aid=u.searchParams.get('aid')||'';
-   if(/^BV[0-9A-Za-z]{10}$/i.test(bvid)||/^\d{1,14}$/.test(aid))return h;
+  const youtubeHosts=new Set(['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','gaming.youtube.com','tv.youtube.com','youtu.be','www.youtu.be','youtube-nocookie.com','www.youtube-nocookie.com']);
+  if(youtubeHosts.has(host)){
+   let id='';
+   if(host==='youtu.be'||host==='www.youtu.be')id=path.replace(/^\/|\/$/g,'').split('/')[0]||'';
+   else if(path==='/watch')id=u.searchParams.get('v')||'';
+   else{const m=path.match(/^\/(?:embed|shorts|live|v)\/([A-Za-z0-9_-]{6,20})(?:\/|$)/);id=m?m[1]:''}
+   if(/^[A-Za-z0-9_-]{6,20}$/.test(id))return 'https://www.youtube.com/embed/'+id;
   }
-  if(host==='player.vimeo.com'&&/^\/video\/\d{6,12}$/.test(path))return h;
-  if(host==='www.dailymotion.com'&&/^\/embed\/video\/[A-Za-z0-9]+$/.test(path))return h;
-  if((host==='odysee.com'||host==='www.odysee.com')
-    &&/^\/\$\/embed\/[A-Za-z0-9_:@.-]{1,180}\/[A-Za-z0-9_:@.-]{1,180}(?:\/[A-Za-z0-9_:@.-]{1,180})?$/.test(path))return h;
+  if(host==='b23.tv'){
+   const m=path.match(/^\/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:\/|$)/i);
+   if(m)return /^bv/i.test(m[1])
+    ?'https://player.bilibili.com/player.html?bvid='+encodeURIComponent(m[1])
+    :'https://player.bilibili.com/player.html?aid='+m[1].slice(2);
+  }
+  if(host==='bilibili.com'||host.endsWith('.bilibili.com')){
+   if(host==='player.bilibili.com'&&path==='/player.html'){
+    const bvid=u.searchParams.get('bvid')||'',aid=u.searchParams.get('aid')||'',episodeId=u.searchParams.get('episodeId')||'';
+    if(/^BV[0-9A-Za-z]{10}$/i.test(bvid)||/^\d{1,14}$/.test(aid)||/^\d{1,14}$/.test(episodeId))return h;
+   }
+   const m=path.match(/^\/video\/(BV[0-9A-Za-z]{10}|av[0-9]+)(?:\/|$)/i);
+   if(m)return /^bv/i.test(m[1])
+    ?'https://player.bilibili.com/player.html?bvid='+encodeURIComponent(m[1])
+    :'https://player.bilibili.com/player.html?aid='+m[1].slice(2);
+   const ep=path.match(/^\/bangumi\/play\/ep([0-9]+)(?:\/|$)/i);
+   if(ep)return 'https://player.bilibili.com/player.html?episodeId='+ep[1];
+  }
+  if(host==='odysee.com'||host==='www.odysee.com'){
+   const parts=path.split('/').filter(Boolean),segments=parts.length>=3&&parts[0]==='$'&&parts[1]==='embed'?parts.slice(2):parts;
+   if((segments.length===1||segments.length===2||segments.length===3)&&segments.every(part=>/^[A-Za-z0-9_:@.-]{1,180}$/.test(part))&&(segments.length!==1||/^[A-Za-z0-9_@.-]{1,150}:[0-9a-f]{16,64}$/i.test(segments[0])))return 'https://odysee.com/$/embed/'+segments.join('/');
+  }
+  // PeerTube watch pages use /videos/watch/<uuid>; players use /videos/embed/<uuid>.
   const peerTubeId='(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}|[A-Za-z0-9_-]{22})';
-  if(/^\/videos\/embed\//.test(path)&&new RegExp('^/videos/embed/'+peerTubeId+'/?$','i').test(path))return h;
+  if(new RegExp('^/(?:videos/(?:watch|embed)/|w/)'+peerTubeId+'/?$','i').test(path))return h;
+  if(host==='player.vimeo.com'&&/^\/video\/\d{6,12}$/.test(path))return h;
+  if((host==='vimeo.com'||host==='www.vimeo.com')&&/^\/\d{6,12}(?:\/|$)/.test(path))return 'https://player.vimeo.com/video/'+path.split('/').filter(Boolean)[0];
+  if(host==='www.dailymotion.com'&&/^\/embed\/video\/[A-Za-z0-9]+$/.test(path))return h;
+  if(host==='dailymotion.com'||host==='dai.ly'){
+   const m=path.match(/^\/(?:video\/)?([A-Za-z0-9]+)(?:_|\/|$)/);
+   if(m)return 'https://www.dailymotion.com/embed/video/'+m[1];
+  }
  }catch(_){}
  return null;
 }
+
 function appendInlineMarkdown(parent,source){
  const tick=String.fromCharCode(96),pat=new RegExp("!\\[[^\\]]*\\]\\([^)]+\\)|\\[[^\\]]+\\]\\([^)]+\\)|https?:\\/\\/[^\\s<]+|"+tick+"[^"+tick+"]+"+tick+"|\\*\\*[^*]+\\*\\*|__[^_]+__|~~[^~]+~~|\\*[^*\\n]+\\*|_[^_\\n]+_","g");
  const value=String(source??'');let last=0,m;
@@ -1741,7 +1798,41 @@ function appendInlineMarkdown(parent,source){
   const alt=String(image[1]||'').trim(),video=alt.match(/^video:\s*(.*)$/i),audio=alt.match(/^audio:\s*(.*)$/i),mediaLabel=video||audio;
   if(mediaLabel){
    const h=safeVideoEmbedUrl(image[2]);
-   if(h){n=document.createElement('iframe');n.src=h;n.title=mediaLabel[1]||(audio?'Audio':'Video');n.loading='lazy';n.referrerPolicy='strict-origin-when-cross-origin';n.allow='accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share';n.allowFullscreen=true;n.className=audio?'sifo-audio-embed':'sifo-video-embed'}
+   if(h){
+    const meta=String(mediaLabel[1]||'').split(' || '),providerTitle=meta.shift()||'';
+    const titleParts=providerTitle.split(' | '),platform=titleParts.shift()||'Media';
+    const mediaTitle=titleParts.join(' | ')||(audio?'Audio':'Video');
+    const posterField=meta.find(part=>part.startsWith('poster=')),sourceField=meta.find(part=>part.startsWith('source='));
+    const sourceUrl=sourceField?safeWebUrl(sourceField.slice(7)):null;
+    const english=uiLanguage()==='en';
+    if(video&&platform.toLowerCase()!=='youtube'){
+     // Historical non-YouTube video cards are never embedded as substitute players.
+     // Keep the original source reachable as an ordinary link in chat history.
+     const originalUrl=sourceUrl||safeWebUrl(image[2]);
+     if(originalUrl){
+      n=document.createElement('a');n.href=originalUrl;n.target='_blank';n.rel='noopener noreferrer';
+      n.className='article-link sifo-media-external-link';
+      n.textContent=(english?'Open original source: ':'Buka sumber asli: ')+mediaTitle;
+     }
+    }else{
+     n=document.createElement('button');n.type='button';n.className='sifo-media-play-trigger';
+     n.dataset.mediaKind=audio?'audio':'video';n.dataset.mediaUrl=h;
+     n.dataset.mediaPlatform=platform;n.dataset.mediaTitle=mediaTitle;
+     if(sourceUrl&&new URL(sourceUrl).protocol==='https:')n.dataset.mediaSource=sourceUrl;
+     n.setAttribute('aria-label',(audio?(english?'Play audio: ':'Putar audio: '):(english?'Play video: ':'Putar video: '))+mediaTitle);
+     const posterUrl=posterField?safeWebUrl(posterField.slice(7)):null;
+     if(posterUrl&&new URL(posterUrl).protocol==='https:'){
+      const poster=document.createElement('img');poster.className='sifo-media-poster';poster.src=posterUrl;
+      poster.alt='';poster.loading='lazy';poster.decoding='async';poster.setAttribute('aria-hidden','true');
+      poster.addEventListener('error',()=>{poster.remove()},{once:true});n.append(poster);
+     }
+     const play=document.createElement('span');play.className='sifo-media-play-icon';play.setAttribute('aria-hidden','true');play.textContent='▶';
+     const label=document.createElement('span');label.className='sifo-media-play-label';label.textContent=audio?(english?'Play audio':'Putar audio'):(english?'Play video':'Putar video');
+     const title=document.createElement('span');title.className='sifo-media-play-title';title.textContent=mediaTitle;
+     const platformLabel=document.createElement('span');platformLabel.className='sifo-media-platform';platformLabel.textContent=platform;
+     n.append(play,label,title,platformLabel);
+    }
+   }
   }else{
    const h=safeWebUrl(image[2]);
    if(h){n=document.createElement('img');n.src=h;n.alt=alt;n.loading='lazy';n.decoding='async';n.className='article-image';n.style.maxWidth='100%';n.style.height='auto'}
@@ -1786,21 +1877,143 @@ function groupStandaloneMedia(container){
      }
     }catch(_error){}
    }
+   if(runType!=='image'&&media.dataset.mediaSource){
+    const sourceLink=document.createElement('a');sourceLink.href=media.dataset.mediaSource;
+    sourceLink.target='_blank';sourceLink.rel='noopener noreferrer';
+    sourceLink.className='sifo-media-source-link';
+    const isYouTubeSource=(media.dataset.mediaPlatform||'').toLowerCase()==='youtube';
+    sourceLink.textContent=isYouTubeSource
+     ?(uiLanguage()==='en'?'Watch on YouTube':'Tonton di YouTube')
+     :(uiLanguage()==='en'?'Open on ':'Buka di ')+(media.dataset.mediaPlatform||'platform');
+    card.append(sourceLink);
+   }
    gallery.append(card);paragraph.remove();
   });
   run=[];runType='';
  };
  children.forEach(node=>{
   const isStandalone=node.tagName==='P'&&node.children.length===1&&!node.textContent.trim()
-   &&node.firstElementChild.matches('img.article-image,iframe.sifo-video-embed,iframe.sifo-audio-embed');
+   &&node.firstElementChild.matches('img.article-image,button.sifo-media-play-trigger');
   const type=isStandalone
-   ?(node.firstElementChild.matches('iframe.sifo-audio-embed')?'audio':node.firstElementChild.matches('iframe.sifo-video-embed')?'video':'image')
+   ?(node.firstElementChild.matches('button.sifo-media-play-trigger[data-media-kind="audio"]')?'audio':node.firstElementChild.matches('button.sifo-media-play-trigger[data-media-kind="video"]')?'video':'image')
    :'';
   if(type&&(!runType||type===runType)){runType=type;run.push(node)}
   else{flush();if(type){runType=type;run.push(node)}}
  });
  flush();
 }
+
+function stopAllInlineMediaPlayers(){
+ document.querySelectorAll('.sifo-inline-media-player').forEach(wrapper=>{
+  const trigger=wrapper.__sifoTrigger;
+  const card=wrapper.closest('.sifo-media-card');
+  wrapper.__sifoStopPlayer?.();
+  if(trigger&&wrapper.parentNode)wrapper.replaceWith(trigger);
+  else wrapper.remove();
+  if(card)card.classList.remove('sifo-media-card-playing');
+ });
+}
+
+document.addEventListener('click',event=>{
+ const target=event.target instanceof Element?event.target:null;
+ if(!target)return;
+ const close=target.closest('.sifo-media-close');
+ if(close){
+  const wrapper=close.closest('.sifo-inline-media-player');
+  const trigger=wrapper&&wrapper.__sifoTrigger;
+  const card=wrapper&&wrapper.closest('.sifo-media-card');
+  wrapper?.__sifoStopPlayer?.();
+  if(wrapper&&trigger&&wrapper.parentNode)wrapper.replaceWith(trigger);
+  else if(wrapper)wrapper.remove();
+  if(card)card.classList.remove('sifo-media-card-playing');
+  return;
+ }
+
+ const trigger=target.closest('.sifo-media-play-trigger');
+ if(!trigger)return;
+ const mediaUrl=safeVideoEmbedUrl(trigger.dataset.mediaUrl);
+ if(!mediaUrl)return;
+ const isYouTubePlayer=(trigger.dataset.mediaPlatform||'').toLowerCase()==='youtube';
+ const mediaKind=trigger.dataset.mediaKind==='audio'?'audio':'video';
+ // Video playback is YouTube-only; preserve non-YouTube providers for audio.
+ if(mediaKind==='video'&&!isYouTubePlayer)return;
+
+ stopAllInlineMediaPlayers();
+ const wrapper=document.createElement('div');
+ wrapper.className='sifo-inline-media-player';
+ wrapper.__sifoTrigger=trigger;
+ const card=trigger.closest('.sifo-media-card');
+ if(card)card.classList.add('sifo-media-card-playing');
+
+ const closeButton=document.createElement('button');
+ closeButton.type='button';
+ closeButton.className='sifo-media-close';
+ closeButton.textContent=uiLanguage()==='en'?'Close player':'Tutup pemutar';
+ closeButton.setAttribute('aria-label',closeButton.textContent);
+ wrapper.append(closeButton);
+
+
+ if(isYouTubePlayer){
+  const videoId=new URL(mediaUrl).pathname.split('/').filter(Boolean).pop()||'';
+  if(!/^[A-Za-z0-9_-]{6,20}$/.test(videoId))return;
+
+  const officialEmbed='https://www.youtube.com/embed/'+encodeURIComponent(videoId)+'?rel=0';
+  const n=document.createElement('iframe');
+  n.src=officialEmbed;
+  n.title=trigger.dataset.mediaTitle||'YouTube player';
+  n.loading='eager';
+  n.referrerPolicy='strict-origin-when-cross-origin';
+  n.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
+  n.allowFullscreen=true;
+  n.className=mediaKind==='audio'?'sifo-audio-embed sifo-youtube-audio-embed':'sifo-video-embed';
+  wrapper.append(n);
+
+  const note=document.createElement('div');
+  note.className='sifo-player-status';
+  note.textContent=uiLanguage()==='en'
+   ?'If YouTube blocks embedding, open the official YouTube page below.'
+   :'Jika YouTube membatasi embed, buka halaman YouTube resmi melalui tautan di bawah.';
+  wrapper.append(note);
+
+  const watchLink=document.createElement('a');
+  const sourceCandidate=trigger.dataset.mediaSource&&safeWebUrl(trigger.dataset.mediaSource);
+  const sourceHost=sourceCandidate?new URL(sourceCandidate).hostname.toLowerCase():'';
+  watchLink.href=['youtube.com','www.youtube.com','m.youtube.com','youtu.be','www.youtu.be'].includes(sourceHost)
+   ?sourceCandidate
+   :'https://www.youtube.com/watch?v='+encodeURIComponent(videoId);
+  watchLink.target='_blank';
+  watchLink.rel='noopener noreferrer';
+  watchLink.className='sifo-media-source-link';
+  watchLink.textContent=uiLanguage()==='en'?'Open official YouTube':'Buka YouTube resmi';
+  wrapper.append(watchLink);
+
+  wrapper.__sifoStopPlayer=()=>{n.src='about:blank'};
+  trigger.replaceWith(wrapper);
+  return;
+ }
+
+ const n=document.createElement('iframe');
+ n.src=mediaUrl;
+ n.title=trigger.dataset.mediaTitle||'Media player';
+ n.loading='eager';
+ n.referrerPolicy='strict-origin-when-cross-origin';
+ n.allow='autoplay; encrypted-media; picture-in-picture; fullscreen; web-share';
+ n.allowFullscreen=true;
+ n.className=mediaKind==='audio'?'sifo-audio-embed':'sifo-video-embed';
+ wrapper.append(n);
+ const sourceUrl=trigger.dataset.mediaSource&&safeWebUrl(trigger.dataset.mediaSource);
+ if(sourceUrl&&new URL(sourceUrl).protocol==='https:'){
+  const sourceLink=document.createElement('a');
+  sourceLink.href=sourceUrl;
+  sourceLink.target='_blank';
+  sourceLink.rel='noopener noreferrer';
+  sourceLink.className='sifo-media-source-link';
+  sourceLink.textContent=(uiLanguage()==='en'?'Open original on ':'Buka sumber asli di ')+(trigger.dataset.mediaPlatform||'platform');
+  wrapper.append(sourceLink);
+ }
+ wrapper.__sifoStopPlayer=()=>{n.src='about:blank'};
+ trigger.replaceWith(wrapper);
+});
 
 
 function splitReadableParagraph(value){
@@ -2491,7 +2704,7 @@ async function send(options={}){
  const directMediaKind=directMediaSearch?getDirectMediaSearchKind(message):'image';
  const directMediaTarget=directMediaKind==='image'?201:0;
  if(!options.retry){addMessage(message,'user',f?.name);history.push({role:'user',content:message})}
- const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);data.append('conversation_id',requestConversationId);if(f)data.append('file',f);if(options.retry){data.append('retry','1');if(options.retry_of_request_id)data.append('retry_of_request_id',options.retry_of_request_id);}
+ const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);data.append('conversation_id',requestConversationId);if(Number.isInteger(options.mediaPage)&&options.mediaPage>1)data.append('media_page',String(options.mediaPage));if(f)data.append('file',f);if(options.retry){data.append('retry','1');if(options.retry_of_request_id)data.append('retry_of_request_id',options.retry_of_request_id);}
  const isEnglishUi=uiLanguage()==='en';
  if(!options.retry){$('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value=''}$('subtitle-text').value='';
  renderKaraokeLine($('karaoke-display'),isEnglishUi?'Waiting for karaoke…':'Menunggu karaoke…');
@@ -2526,7 +2739,52 @@ async function send(options={}){
   );
   else renderCompressionStatus(d.compression,d);
   const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
-  if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
+  if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);
+  if(d.media_only&&d.media_kind==='video'){
+   const page=Math.max(1,Number(d.media_page)||1);
+   const navigation=document.createElement('div');
+   navigation.className='sifo-video-pagination';
+   navigation.style.cssText='display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:8px;margin:14px 0 4px';
+   const makeNavigationButton=(className,label)=>{
+    const button=document.createElement('button');
+    button.type='button';button.className=className;button.textContent=label;
+    button.style.cssText='display:inline-flex;align-items:center;gap:8px;padding:9px 14px;border:1px solid var(--line,#888);border-radius:10px;background:var(--surface-2,transparent);color:inherit;cursor:pointer;font-weight:600';
+    return button;
+   };
+   if(page>1){
+    const previous=makeNavigationButton(
+     'sifo-video-previous-page',
+     uiLanguage()==='en'?'← Previous 50 videos':'← 50 Video Sebelumnya'
+    );
+    previous.setAttribute('aria-label',uiLanguage()==='en'?'Load previous 50 videos':'Muat 50 video sebelumnya');
+    previous.addEventListener('click',()=>{
+     previous.disabled=true;
+     previous.textContent=uiLanguage()==='en'?'Loading previous 50 videos…':'Memuat 50 video sebelumnya…';
+     send({message,mediaPage:page-1});
+    },{once:true});
+    navigation.append(previous);
+   }
+   const pageIndicator=document.createElement('span');
+   pageIndicator.className='sifo-video-page-indicator';
+   pageIndicator.textContent=uiLanguage()==='en'?'Page '+page:'Halaman '+page;
+   pageIndicator.style.cssText='padding:8px 10px;color:var(--muted);font-size:12px;font-weight:700';
+   navigation.append(pageIndicator);
+   if(d.media_has_next_page===true){
+    const next=makeNavigationButton(
+     'sifo-video-next-page',
+     uiLanguage()==='en'?'Next 50 videos →':'50 Video Berikutnya →'
+    );
+    next.setAttribute('aria-label',uiLanguage()==='en'?'Load next 50 videos':'Muat 50 video berikutnya');
+    next.addEventListener('click',()=>{
+     next.disabled=true;
+     next.textContent=uiLanguage()==='en'?'Loading next 50 videos…':'Memuat 50 video berikutnya…';
+     send({message,mediaPage:page+1});
+    },{once:true});
+    navigation.append(next);
+   }
+   pending.content.append(navigation);
+  }
+  history.push({role:'assistant',content:String(answer)});
   if(!d.media_only){tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));}
   const speechText=d.media_only?'':extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;
   renderKaraokeLine($('karaoke-display'),isEnglishUi?'Use the Play button in the Karaoke TTS panel.':'Gunakan tombol Putar di panel Karaoke TTS.');
@@ -3940,6 +4198,10 @@ $('voice-save').onclick=async()=>{if(!IS_STAFF)return;const b=$('voice-save');b.
 $('tts-play').onclick=async()=>{const b=$('tts-play'),audio=$('tts-audio');b.disabled=true;$('voice-status').textContent='Membuat audio Piper…';try{if(!$('tts-voice').value)await loadVoiceStatus();const voiceId=$('tts-voice').value;if(!voiceId)throw Error('Tidak ada model Piper yang siap untuk bahasa ini. Periksa katalog suara dan file model.');const r=await api('/api/suara/tts/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({teks:$('tts-text').value,bahasa:$('tts-language').value,voice_id:voiceId})});if(ttsStudioObjectUrl)URL.revokeObjectURL(ttsStudioObjectUrl);const blob=await r.blob();ttsStudioObjectUrl=URL.createObjectURL(blob);audio.pause();audio.src=ttsStudioObjectUrl;audio.load();try{await audio.play();$('voice-status').textContent='Audio berhasil dibuat dan sedang diputar.'}catch(playError){$('voice-status').textContent='Audio berhasil dibuat. Tekan tombol Play pada pemutar audio.'}}catch(e){$('voice-status').textContent='TTS gagal: '+e.message}finally{b.disabled=false}};
 function fmtTime(n){n=Math.max(0,Math.floor(Number(n)||0));return String(Math.floor(n/60)).padStart(2,'0')+':'+String(n%60).padStart(2,'0')}
 const COMPRESSION_REASON_INFO={
+ compression_not_run:{state:'idle',badge:'NOT RUN',title:'Compressor tidak dijalankan',text:'Jalur permintaan ini tidak memanggil compressor konteks. Ini normal untuk pencarian media, pembaca sumber, atau proses khusus; bukan tanda kegagalan. Riwayat tetap tersimpan.'},
+ compression_diagnostics_not_recorded:{state:'idle',badge:'LEGACY DATA',title:'Diagnostik kompresi tidak tercatat',text:'Riwayat ini tidak membawa kode diagnostik compressor yang lengkap. Ini bukan bukti kompresi gagal; transkrip asli tetap disimpan.'},
+ unknown_mode_safe_default_applied:{state:'idle',badge:'SAFE DEFAULT',title:'Mode kompresi tidak dikenal',text:'Mode konfigurasi tidak dikenali. SIFO memakai perilaku aman dan mempertahankan riwayat asli.'},
+ 'unknown_mode; safe default applied':{state:'idle',badge:'SAFE DEFAULT',title:'Mode kompresi tidak dikenal',text:'Mode kompresi sebelumnya tidak dikenali. SIFO memakai perilaku aman dan mempertahankan riwayat asli.'},
  compacted:{state:'success',badge:'COMPACTED',title:'Kompresi berhasil',text:'Riwayat lama sudah dipadatkan menjadi ringkasan terstruktur dan checkpoint disimpan.'},
  below_compression_threshold:{state:'idle',badge:'STANDBY',title:'Belum perlu dikompres',text:'Estimasi konteks masih di bawah ambang pemicu. Riwayat lengkap dipakai tanpa pemadatan.'},
  insufficient_middle_window:{state:'idle',badge:'STANDBY',title:'Riwayat belum cukup panjang',text:'Jumlah pesan lama belum memenuhi syarat untuk membentuk bagian tengah yang aman diringkas.'},
@@ -3975,6 +4237,9 @@ function setCompressionState(state,badge,title,description){
 }
 function resetCompressionStatus(message='Menunggu percakapan. Kompresi akan dievaluasi ketika pesan terkumpul dan ambang tercapai.'){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
+ // A reset/new/history-loaded chat has no live compressor event to display.
+ // Historical diagnostics are rendered explicitly after the conversation is loaded.
+ setCompressionMonitorVisible(false,false);
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  setCompressionState('idle','STANDBY','Compressor siap memantau',message);
  compressionText('compression-engine-value','Hermes ContextCompressor');
@@ -4047,11 +4312,10 @@ function setCompressionMonitorVisible(visible,save=true){
  }
 }
 function loadCompressionMonitorPreference(){
- // The AI status is part of the normal chat surface and is visible by default.
- // Respect an explicit hide choice only if a future UI control stores "0".
- let shown=true;
- try{shown=localStorage.getItem('sifo-show-compression-monitor')!=='0'}catch(e){}
- setCompressionMonitorVisible(shown,false);
+ // Never replay a previous request's transient panel on page load. A real
+ // compressor event will reveal it for the active request or restored history.
+ // Ignore the legacy localStorage flag written by older builds on every request.
+ setCompressionMonitorVisible(false,false);
 }
 loadCompressionMonitorPreference();
 const compressionMonitorScroll=$('compression-monitor-scroll');
@@ -4059,7 +4323,7 @@ $('compression-scroll-up')?.addEventListener('click',()=>compressionMonitorScrol
 $('compression-scroll-down')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
 function setCompressionRunning(){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
- setCompressionMonitorVisible(true,true);
+ setCompressionMonitorVisible(true,false);
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
  setCompressionState('running','CHECKING','Memeriksa konteks dan GPU Vulkan','Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.');
  compressionText('compression-reason-value','Permintaan sedang dievaluasi oleh compressor.');
@@ -4072,16 +4336,28 @@ function setCompressionFailure(message){
 }
 function renderCompressionStatus(stats,response={}){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
- setCompressionMonitorVisible(true,true);
+ if(!stats||typeof stats!=='object'||Array.isArray(stats)){
+  stats={mode:'not_run',reason:'compression_not_run',estimated_tokens_saved:0,messages_compressed:0,summary_updated:false};
+ }
+ const reason=String(stats.reason||'compression_diagnostics_not_recorded');
+ // `not_run` is valid for media/source-reader/special routes, but it is not a
+ // compressor event. Do not resurrect that stale diagnostic when history opens.
+ if(reason==='compression_not_run'||String(stats.mode||'').toLowerCase()==='not_run'){
+  setCompressionMonitorVisible(false,false);
+  return;
+ }
+ setCompressionMonitorVisible(true,false);
  compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
- if(!stats){setCompressionFailure('Respons API tidak menyertakan objek compression.');return}
- const reason=String(stats.reason||'unknown');
+ const statsConfiguredMode=String(stats.configured_mode||'tidak diketahui');
  const info=COMPRESSION_REASON_INFO[reason]||{
-  state:stats.summary_updated?'success':'warning',
-  badge:stats.summary_updated?'COMPACTED':'CHECK',
-  title:stats.summary_updated?'Kompresi berhasil':'Status compressor perlu diperiksa',
-  text:'SIFO mengembalikan status kompresi tanpa keterangan khusus untuk kode ini.'
+  state:'idle',
+  badge:'UNKNOWN',
+  title:'Kode status compressor belum dikenali',
+  text:'Kode status SIFO "'+reason+'" belum memiliki keterangan di panel ini. Data percakapan tetap dipertahankan; kode ini sendiri bukan bukti kompresi gagal.'
  };
+ const infoText=reason==='unknown_mode_safe_default_applied'
+  ?info.text+' Nilai konfigurasi yang diterima: '+statsConfiguredMode+'.'
+  :info.text;
  const state=stats.enabled===false?'off':(stats.summary_updated===true?'success':info.state);
  const saved=Number(stats.estimated_tokens_saved)||0;
  const before=Number(stats.estimated_tokens_before)||0;
@@ -4092,8 +4368,8 @@ function renderCompressionStatus(stats,response={}){
  const chatGpu=response.gpu||stats.chat_gpu||null;
  const compressorGpu=stats.gpu_percent;
  const summaryTokens=Number(stats.summary_tokens)||0;
- const method=String(stats.engine||'Hermes ContextCompressor port');
- const mode=String(stats.mode||'hermes_vulkan');
+ const method=String(stats.engine||(reason==='compression_not_run'?'Tidak dijalankan':'Hermes ContextCompressor port'));
+ const mode=String(stats.mode||(reason==='compression_not_run'?'not_run':'hermes_vulkan'));
  const model=String(stats.compressor_model||'Belum dipanggil pada permintaan ini');
  const chatModel=String(response.otak||stats.chat_model||'Tidak dilaporkan');
  const contextPressure=limit>0&&before>0?' · '+Math.min(999,Math.round(before/limit*100))+'% dari window':'';
@@ -4103,11 +4379,11 @@ function renderCompressionStatus(stats,response={}){
   stats.summary_updated?'Kompresi berhasil':(stats.enabled===false?'Compressor nonaktif':info.title),
   stats.summary_updated
    ?'Ringkasan checkpoint diperbarui. Pesan asli tetap tersimpan di arsip SQLite.'
-   :info.text
+   :infoText
  );
  compressionText('compression-engine-value',method);
  compressionText('compression-method-value',mode==='hermes_vulkan'?'Hermes structured summary + protected window':mode);
- compressionText('compression-backend-value',stats.backend||'Ollama Vulkan · CPU fallback dilarang');
+ compressionText('compression-backend-value',stats.backend||(reason==='compression_not_run'?'Tidak digunakan pada jalur ini':'Ollama Vulkan · CPU fallback dilarang'));
  compressionText('compression-model-value',model);
  compressionText('compression-chat-model-value',chatModel);
  compressionText('compression-threshold-value',Number.isFinite(threshold)?Math.round(threshold*100)+'% · '+compressionNumber(limit)+' token':'—');
@@ -4120,7 +4396,7 @@ function renderCompressionStatus(stats,response={}){
  compressionText('compression-gpu-value',compressorGpu==null?'Tidak dipakai / belum dipastikan':compressionNumber(compressorGpu)+'% · '+(Number(compressorGpu)>=100?'VRAM penuh':'tidak penuh'));
  compressionText('compression-chat-gpu-value',compressionGpuText(chatGpu));
  compressionText('compression-archive-value',stats.archive==='original_messages_retained_in_sqlite'||stats.summary_updated?'Transkrip asli tetap di SQLite':'Riwayat asli tidak dipotong');
- compressionText('compression-reason-value',info.text+(stats.error?' · '+stats.error:''));
+ compressionText('compression-reason-value',infoText+(stats.error?' · '+stats.error:''));
  compressionText('compression-reason-code',reason);
  compressionText('compression-mode-value',mode);
  compressionText('compression-safety-value','Pesan awal dan terbaru dilindungi; transkrip asli SQLite tidak ditimpa; tanpa CPU fallback');

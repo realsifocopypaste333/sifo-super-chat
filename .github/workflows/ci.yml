@@ -38,6 +38,53 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
+      - name: Live YouTube yt-dlp search smoke test
+        continue-on-error: true
+        run: |
+          python - <<'PY'
+          import yt_dlp
+
+          profiles = (
+              ["tv", "web_safari", "ios", "android"],
+              ["tv"],
+              ["web_safari"],
+              ["android"],
+          )
+          found = []
+          for clients in profiles:
+              options = {
+                  "quiet": True,
+                  "no_warnings": True,
+                  "skip_download": True,
+                  "extract_flat": "in_playlist",
+                  "playlistend": 3,
+                  "socket_timeout": 12,
+                  "retries": 1,
+                  "extractor_retries": 1,
+                  "js_runtimes": {"deno": {}, "node": {}},
+                  "extractor_args": {
+                      "youtube": {"player_client": clients},
+                  },
+              }
+              try:
+                  with yt_dlp.YoutubeDL(options) as ydl:
+                      result = ydl.extract_info("ytsearch3:popular music video", download=False)
+                  entries = result.get("entries", []) if isinstance(result, dict) else []
+                  found = [
+                      entry for entry in entries
+                      if isinstance(entry, dict)
+                      and isinstance(entry.get("id"), str)
+                      and len(entry["id"]) == 11
+                  ]
+                  if found:
+                      print("YOUTUBE_SMOKE_OK", clients, len(found))
+                      break
+              except Exception as exc:
+                  print("YOUTUBE_SMOKE_RETRY", clients, type(exc).__name__)
+          if not found:
+              raise SystemExit("YOUTUBE_SMOKE_FAILED: no results from any yt-dlp client profile")
+          PY
+
       - name: Compile SQLite-Git, provider and Ollama implementation
         run: |
           python -m py_compile \

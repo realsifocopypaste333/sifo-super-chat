@@ -1047,3 +1047,116 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
             provider_engine.auto_configure_custom_provider("AIza-test", "google")
 
         mock_persist.assert_not_called()
+
+
+class YoutubeYtDlpSearchTests(SimpleTestCase):
+    def test_yt_dlp_uses_explicit_supported_clients_and_keeps_search_results(self):
+        import sys
+        from brain_app import services as services_engine
+
+        extractor = Mock()
+        extractor.__enter__.return_value = extractor
+        extractor.extract_info.return_value = {
+            "entries": [
+                {
+                    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                    "title": "Ayumi Hamasaki live",
+                    "availability": "needs_auth",
+                    "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
+                },
+                {"id": "dQw4w9WgXcQ", "title": "Duplicate"},
+                {"id": "not-a-video-id", "title": "Invalid"},
+            ]
+        }
+        yt_dlp_module = Mock()
+        yt_dlp_module.YoutubeDL.return_value = extractor
+
+        with patch.dict(sys.modules, {"yt_dlp": yt_dlp_module}):
+            results = services_engine._youtube_search_candidates("Ayumi Hamasaki", 20)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["href"],
+            "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+        )
+        self.assertEqual(results[0]["title"], "Ayumi Hamasaki live")
+        self.assertTrue(results[0]["_sifo_trusted_youtube_search"])
+
+        options = yt_dlp_module.YoutubeDL.call_args.args[0]
+        self.assertEqual(
+            options["extractor_args"]["youtube"]["player_client"],
+            ["tv", "web_safari", "ios", "android"],
+        )
+        self.assertEqual(
+            extractor.extract_info.call_args.args[0],
+            "ytsearch20:Ayumi Hamasaki",
+        )
+
+    def test_yt_dlp_retries_android_and_date_sorted_search_after_empty_primary(self):
+        import sys
+        from brain_app import services as services_engine
+
+        extractor = Mock()
+        extractor.__enter__.return_value = extractor
+        extractor.extract_info.side_effect = [
+            {"entries": []},
+            {"entries": [{"id": "dQw4w9WgXcQ", "title": "Fallback result"}]},
+        ]
+        yt_dlp_module = Mock()
+        yt_dlp_module.YoutubeDL.return_value = extractor
+
+        with patch.dict(sys.modules, {"yt_dlp": yt_dlp_module}):
+            results = services_engine._youtube_search_candidates("live concert", 8)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["title"], "Fallback result")
+        self.assertEqual(extractor.extract_info.call_count, 2)
+        self.assertEqual(
+            yt_dlp_module.YoutubeDL.call_args_list[0].args[0]["extractor_args"]["youtube"]["player_client"],
+            ["tv", "web_safari", "ios", "android"],
+        )
+        self.assertEqual(
+            yt_dlp_module.YoutubeDL.call_args_list[1].args[0]["extractor_args"]["youtube"]["player_client"],
+            ["tv"],
+        )
+
+    def test_yt_dlp_results_are_rendered_as_youtube_cards_before_other_platforms(self):
+        from brain_app import services as services_engine
+
+        youtube_result = {
+            "title": "Localized music upload",
+            "href": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+            "description": "Official performance",
+            "_sifo_trusted_youtube_search": True,
+        }
+        with patch.object(
+            services_engine, "_youtube_search_candidates",
+            return_value=[youtube_result],
+        ), patch.object(
+            services_engine, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services_engine, "_piped_search_candidates", return_value=[]
+        ), patch.object(
+            services_engine, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services_engine, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
+            services_engine, "_peertube_search_candidates", return_value=[]
+        ), patch.object(services_engine, "DDGS") as mock_ddgs:
+            search_client = Mock()
+            search_client.videos.return_value = []
+            search_client.text.return_value = []
+            mock_ddgs.return_value = search_client
+
+            result = services_engine._tool_platform_media_search(
+                "Ayumi Hamasaki", 50, "video"
+            )
+
+        self.assertIn(
+            "![video: YouTube | Localized music upload",
+            result,
+        )
+        self.assertIn(
+            "https://www.youtube.com/embed/dQw4w9WgXcQ",
+            result,
+        )

@@ -35,6 +35,7 @@ from .services import (
     get_cached_web_research_source, resolve_media_search_archive,
     resolve_media_search_image, detect_direct_media_search_request,
     tool_image_search, tool_video_search, tool_audio_search,
+    VIDEO_SEARCH_BATCH_SIZE, VIDEO_SEARCH_MAX_RESULTS, VIDEO_SEARCH_MAX_PAGES,
 )
 from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
@@ -460,6 +461,32 @@ def api_chat_history(request):
     ]})
 
 
+def _normalize_compression_diagnostics(stats):
+    """Give legacy or intentionally skipped compression paths an explicit, truthful status."""
+    normalized = dict(stats) if isinstance(stats, dict) else {}
+    if isinstance(normalized.get("reason"), str) and normalized["reason"].strip():
+        return normalized
+
+    # These fields identify metadata written by chat recovery, not compressor diagnostics.
+    recovery_fields = {
+        "chat_model", "chat_gpu", "sifo_request_id",
+        "sifo_generation_status", "sifo_progress",
+    }
+    payload_fields = set(normalized) - recovery_fields
+    if payload_fields:
+        # Older rows may contain token-usage metrics or partial compressor fields, but
+        # no reason code. Do not misreport those records as a compressor failure.
+        normalized["reason"] = "compression_diagnostics_not_recorded"
+    else:
+        # Empty compressor payloads are normal for direct media/source-reader paths.
+        normalized.setdefault("mode", "not_run")
+        normalized["reason"] = "compression_not_run"
+        normalized.setdefault("estimated_tokens_saved", 0)
+        normalized.setdefault("messages_compressed", 0)
+        normalized.setdefault("summary_updated", False)
+    return normalized
+
+
 @require_GET
 @_authenticated_api_required
 def api_chat_conversation_detail(request, conversation_id):
@@ -489,6 +516,8 @@ def api_chat_conversation_detail(request, conversation_id):
         compression_stats = json.loads(state[0] or "{}") if state else None
         if not isinstance(compression_stats, dict):
             compression_stats = None
+        elif compression_stats is not None:
+            compression_stats = _normalize_compression_diagnostics(compression_stats)
     except (TypeError, ValueError, json.JSONDecodeError):
         compression_stats = None
 
@@ -699,10 +728,60 @@ def _require_vulkan_gpu_acceleration(result):
 _require_full_vulkan_gpu = _require_vulkan_gpu_acceleration
 
 
-def _build_direct_media_result(media_request, image_target=201, language="id"):
+_CHAT_VIDEO_CARD_RE = re.compile(r"!\[video:[^\]]+\]\([^)]+\)", re.IGNORECASE)
+
+
+def _limit_video_cards_for_chat(answer, remaining, language="id"):
+    """Enforce the bounded 2,000-card conversation budget on video results."""
+    text = str(answer or "")
+    try:
+        limit = max(0, min(int(remaining), VIDEO_SEARCH_MAX_RESULTS))
+    except (TypeError, ValueError):
+        limit = 0
+    kept = 0
+    removed = 0
+
+    def keep_or_drop(match):
+        nonlocal kept, removed
+        if kept < limit:
+            kept += 1
+            return match.group(0)
+        removed += 1
+        return ""
+
+    limited = _CHAT_VIDEO_CARD_RE.sub(keep_or_drop, text)
+    if removed:
+        notice = (
+            f"\n\nBatas {VIDEO_SEARCH_MAX_RESULTS:,} video per percakapan tercapai. {removed} kartu video tambahan tidak ditampilkan."
+            if not str(language or "id").lower().startswith("en")
+            else f"\n\nThe {VIDEO_SEARCH_MAX_RESULTS:,}-video limit for this chat has been reached. {removed} additional video cards were omitted."
+        )
+        limited = limited.rstrip() + notice
+    return limited
+
+def _build_direct_media_result(
+    media_request,
+    image_target=201,
+    language="id",
+    video_page=1,
+    video_limit=VIDEO_SEARCH_MAX_RESULTS,
+    video_used_count=0,
+):
     """Execute a classified media lookup without entering the AI/model pipeline."""
     kind = media_request["kind"]
     query = media_request["query"]
+    try:
+        video_page = max(1, min(int(video_page), VIDEO_SEARCH_MAX_PAGES))
+    except (TypeError, ValueError):
+        video_page = 1
+    try:
+        video_limit = max(0, min(int(video_limit), VIDEO_SEARCH_MAX_RESULTS))
+        video_used_count = max(0, min(int(video_used_count), VIDEO_SEARCH_MAX_RESULTS))
+    except (TypeError, ValueError):
+        video_limit, video_used_count = 0, 0
+
+    media_has_next_page = False
+    media_remaining = 0
     if kind == "image":
         media_answer = tool_image_search(query, max_results=image_target)
         media_count = media_answer.count("/images/photo-")
@@ -716,11 +795,28 @@ def _build_direct_media_result(media_request, image_target=201, language="id"):
         fallback_id = "Tidak ada hasil audio yang bisa diputar dari sumber yang didukung."
         fallback_en = "No playable audio results were found on supported sources."
     else:
-        media_answer = tool_video_search(query, max_results=12)
+        media_target_count = VIDEO_SEARCH_MAX_RESULTS
+        if video_limit <= 0:
+            media_answer = (
+                f"Batas {VIDEO_SEARCH_MAX_RESULTS:,} video untuk percakapan ini sudah tercapai. Mulai percakapan baru untuk mencari video lagi."
+                if not str(language or "id").lower().startswith("en")
+                else f"This chat has reached its {VIDEO_SEARCH_MAX_RESULTS:,}-video limit. Start a new chat to search for more videos."
+            )
+        else:
+            media_answer = tool_video_search(
+                query,
+                max_results=min(video_limit, VIDEO_SEARCH_BATCH_SIZE),
+                page=video_page,
+            )
         media_count = media_answer.count("![video:")
-        media_target_count = 0
-        fallback_id = "Tidak ada video yang bisa diputar dari sumber yang didukung."
-        fallback_en = "No playable video results were found on supported sources."
+        media_remaining = max(0, VIDEO_SEARCH_MAX_RESULTS - video_used_count - media_count)
+        media_has_next_page = (
+            video_page < VIDEO_SEARCH_MAX_PAGES
+            and media_count >= VIDEO_SEARCH_BATCH_SIZE
+            and media_remaining > 0
+        )
+        fallback_id = "Tidak ada hasil video YouTube untuk pencarian ini."
+        fallback_en = "No YouTube video results were found for this search."
     if not media_answer:
         media_answer = fallback_en if str(language or "id").lower().startswith("en") else fallback_id
     return {
@@ -733,6 +829,12 @@ def _build_direct_media_result(media_request, image_target=201, language="id"):
         "media_count": media_count,
         "media_target": media_target_count,
         "media_archive": "/archive/" in media_answer,
+        "media_query": query if kind == "video" else "",
+        "media_page": int(video_page) if kind == "video" else 1,
+        "media_video_total_limit": VIDEO_SEARCH_MAX_RESULTS if kind == "video" else 0,
+        "media_video_chat_count": min(VIDEO_SEARCH_MAX_RESULTS, video_used_count + media_count) if kind == "video" else 0,
+        "media_video_remaining": media_remaining,
+        "media_has_next_page": media_has_next_page,
     }
 
 
@@ -757,7 +859,10 @@ def api_chat(request):
     try:
         media_request = detect_direct_media_search_request(pesan)
         if media_request:
-            hasil = _build_direct_media_result(media_request, image_target=201, language=data.get("language", "id"))
+            hasil = _build_direct_media_result(
+                media_request, image_target=201, language=data.get("language", "id"),
+                video_page=data.get("media_page", 1),
+            )
         else:
             try:
                 memory_owner_id = _chat_owner_id(request)
@@ -1592,6 +1697,7 @@ def api_media_search_image(request, asset_id, filename):
     return response
 
 
+
 @require_GET
 @_authenticated_api_required
 def api_media_search_archive(request, asset_id):
@@ -2021,6 +2127,12 @@ def api_chat_upload(request):
                 flags=re.IGNORECASE,
             ) if not berkas and not is_retry else None
             media_request = detect_direct_media_search_request(original_message) if not berkas else None
+            video_used_count = sum(
+                str(item.get("content") or "").count("![video:")
+                for item in riwayat
+                if item.get("role") == "assistant"
+            )
+            video_remaining = max(0, VIDEO_SEARCH_MAX_RESULTS - video_used_count)
             if direct_page:
                 page_url = direct_page.group(1).rstrip(".,;)")
                 hasil = {
@@ -2048,7 +2160,14 @@ def api_chat_upload(request):
                         else "Mencari dan mengunduh foto langsung dari web tanpa pemanggilan AI."
                     )
                 )
-                hasil = _build_direct_media_result(media_request, image_target=201, language=language)
+                hasil = _build_direct_media_result(
+                    media_request,
+                    image_target=201,
+                    language=language,
+                    video_page=request.POST.get("media_page", "1"),
+                    video_limit=video_remaining,
+                    video_used_count=video_used_count,
+                )
                 report_progress(
                     "media_playback" if kind in {"video", "audio"} else "media_download",
                     (
@@ -2105,6 +2224,11 @@ def api_chat_upload(request):
         answer = hasil.get("jawaban") or hasil.get("response") or ""
         if not isinstance(answer, str):
             answer = str(answer)
+        answer = _limit_video_cards_for_chat(
+            answer,
+            max(0, VIDEO_SEARCH_MAX_RESULTS - video_used_count),
+            language=language,
+        )
 
         db = get_db()
         try:
@@ -2115,7 +2239,7 @@ def api_chat_upload(request):
             )
             if updated.rowcount != 1:
                 raise RuntimeError("Pesan jawaban sementara tidak ditemukan; transkrip tidak dapat diselesaikan.")
-            compression_stats = dict(hasil.get("compression") or {})
+            compression_stats = _normalize_compression_diagnostics(hasil.get("compression"))
             compression_stats["chat_model"] = hasil.get("otak")
             compression_stats["chat_gpu"] = hasil.get("gpu")
             compression_stats["sifo_request_id"] = request_id
@@ -2171,6 +2295,7 @@ def api_chat_upload(request):
         finally:
             db.close()
 
+        hasil["compression"] = compression_stats
         hasil["conversation_id"] = conversation_id
         hasil["memori_bersama"] = {
             "diindeks": bool(shared_knowledge_indexed),

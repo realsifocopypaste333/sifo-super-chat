@@ -42,6 +42,7 @@ backend.on("exit", (code, signal) => {
 let shuttingDown = false;
 const app = express();
 app.disable("x-powered-by");
+
 app.use("/static/brain_app/frontend", express.static(built, { index: false, fallthrough: true, maxAge: 0, setHeaders: (res) => res.setHeader("Cache-Control", "no-cache") }));
 // Django legacy pages reference /static/... from the site root. Serve app static
 // assets here because Gunicorn runs with DEBUG=False and does not serve static files.

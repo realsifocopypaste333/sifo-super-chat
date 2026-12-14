@@ -2,6 +2,7 @@ import inspect
 import io
 import json
 import os
+import re
 import wave
 import stat
 import tempfile
@@ -16,6 +17,63 @@ from brain_app import providers, debat, media, services, views
 
 
 
+
+
+class HermesCompressionHistoryRestoreTests(SimpleTestCase):
+    def test_not_run_diagnostics_do_not_reopen_the_compressor_panel(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        renderer_start = source.index("function renderCompressionStatus(stats,response={}){")
+        renderer_end = source.index("\nfunction estimateTokens", renderer_start)
+        renderer = source[renderer_start:renderer_end]
+        self.assertIn("reason==='compression_not_run'", renderer)
+        self.assertIn("String(stats.mode||'').toLowerCase()==='not_run'", renderer)
+        self.assertIn("setCompressionMonitorVisible(false,false);", renderer)
+        self.assertIn("return;", renderer)
+        self.assertLess(
+            renderer.index("setCompressionMonitorVisible(false,false);"),
+            renderer.index("setCompressionMonitorVisible(true,false);"),
+        )
+
+    def test_history_restore_resets_panel_before_replaying_saved_diagnostics(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        restore_start = source.index("async function openChatConversation(id){")
+        restore_end = source.index("\nasync function deleteChatConversation", restore_start)
+        restore = source[restore_start:restore_end]
+        self.assertIn("resetCompressionStatus('Riwayat dibuka.", restore)
+        self.assertIn("if(d.compression)renderCompressionStatus(d.compression", restore)
+        reset_start = source.index("function resetCompressionStatus(")
+        reset_end = source.index("\nfunction showMediaSearchStatus", reset_start)
+        reset = source[reset_start:reset_end]
+        self.assertIn("setCompressionMonitorVisible(false,false);", reset)
+
+    def test_compressor_panel_is_hidden_on_fresh_page_load_and_not_persisted_as_activity(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        load_start = source.index("function loadCompressionMonitorPreference(){")
+        load_end = source.index("\nloadCompressionMonitorPreference();", load_start)
+        loader = source[load_start:load_end]
+        self.assertIn("setCompressionMonitorVisible(false,false);", loader)
+        self.assertNotIn("localStorage.getItem('sifo-show-compression-monitor')", loader)
+        running_start = source.index("function setCompressionRunning(){")
+        running_end = source.index("\nfunction setCompressionFailure", running_start)
+        self.assertIn("setCompressionMonitorVisible(true,false);", source[running_start:running_end])
+
+
+class HermesCompressionStatusUiContractTests(SimpleTestCase):
+    def test_history_status_never_treats_empty_or_legacy_stats_as_unknown_failure(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("compression_not_run:", source)
+        self.assertIn("compression_diagnostics_not_recorded:", source)
+        self.assertIn("unknown_mode_safe_default_applied:", source)
+        self.assertIn("Kode status compressor belum dikenali", source)
+        self.assertNotIn(
+            "SIFO mengembalikan status kompresi tanpa keterangan khusus untuk kode ini.",
+            source,
+        )
+        self.assertIn("stats={mode:'not_run',reason:'compression_not_run'", source)
 
 
 class DirectMediaIntentRoutingTests(SimpleTestCase):
@@ -111,7 +169,7 @@ class DirectMediaStatusUiContractTests(SimpleTestCase):
 
 class DirectMediaResultRoutingTests(SimpleTestCase):
     def test_audio_search_result_is_returned_without_entering_ai(self):
-        audio_markdown = "![audio: YouTube | Ayumi track](https://www.youtube-nocookie.com/embed/AbCdEf12345)"
+        audio_markdown = "![audio: YouTube | Ayumi track](https://www.youtube.com/embed/AbCdEf12345)"
         with patch.object(views, "tool_audio_search", return_value=audio_markdown) as search, \
              patch.object(views, "proses_chat_ai") as ai:
             result = views._build_direct_media_result(
@@ -124,6 +182,413 @@ class DirectMediaResultRoutingTests(SimpleTestCase):
         self.assertEqual(result["media_kind"], "audio")
         self.assertEqual(result["media_count"], 1)
         self.assertIn("![audio:", result["jawaban"])
+
+    def test_video_search_pages_50_results_and_supports_more_than_1000(self):
+        video_batch = "\n\n".join(
+            f"![video: YouTube | Ayumi video {number}](https://www.youtube.com/embed/AbCdEf12345)"
+            for number in range(50)
+        )
+        with patch.object(views, "tool_video_search", return_value=video_batch) as search:
+            result = views._build_direct_media_result(
+                {"kind": "video", "query": "Ayumi Hamasaki"},
+                language="id",
+                video_page=21,
+                video_limit=1000,
+                video_used_count=1000,
+            )
+
+        search.assert_called_once_with(
+            "Ayumi Hamasaki", max_results=50, page=21
+        )
+        self.assertEqual(result["media_count"], 50)
+        self.assertEqual(result["media_target"], 2000)
+        self.assertEqual(result["media_video_total_limit"], 2000)
+        self.assertEqual(result["media_video_chat_count"], 1050)
+        self.assertEqual(result["media_video_remaining"], 950)
+        self.assertTrue(result["media_has_next_page"])
+        self.assertEqual(result["media_page"], 21)
+
+    def test_video_search_stops_after_the_2000_result_budget(self):
+        video_batch = "\n\n".join(
+            f"![video: YouTube | Ayumi video {number}](https://www.youtube.com/embed/AbCdEf12345)"
+            for number in range(50)
+        )
+        with patch.object(views, "tool_video_search", return_value=video_batch) as search:
+            result = views._build_direct_media_result(
+                {"kind": "video", "query": "Ayumi Hamasaki"},
+                language="id",
+                video_page=40,
+                video_limit=50,
+                video_used_count=1950,
+            )
+
+        search.assert_called_once_with(
+            "Ayumi Hamasaki", max_results=50, page=40
+        )
+        self.assertEqual(result["media_video_chat_count"], 2000)
+        self.assertEqual(result["media_video_remaining"], 0)
+        self.assertFalse(result["media_has_next_page"])
+
+    def test_chat_video_card_budget_no_longer_truncates_at_50(self):
+        answer = "\n\n".join(
+            f"![video: YouTube | Video {number}](https://www.youtube.com/embed/AbCdEf12345)"
+            for number in range(75)
+        )
+        limited = views._limit_video_cards_for_chat(answer, 2000, "id")
+        self.assertEqual(limited.count("![video:"), 75)
+        self.assertNotIn("Batas 2,000 video", limited)
+
+
+class DirectMediaSearchRankingTests(SimpleTestCase):
+    def test_video_search_ranks_matching_titles_and_drops_unrelated_results(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = [
+            {
+                "title": "A random unrelated gaming clip",
+                "href": "https://www.youtube.com/watch?v=UnrelA12345",
+                "description": "Gameplay highlights",
+            },
+            {
+                "title": "Ayumi Hamasaki - Voyage (Official Music Video)",
+                "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+                "description": "Official Ayumi Hamasaki music video",
+            },
+        ]
+        ddgs.text.return_value = []
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ):
+            result = services.tool_video_search("Ayumi Hamasaki", max_results=5)
+
+        self.assertTrue(result.startswith("![video: YouTube | Ayumi Hamasaki - Voyage"))
+        self.assertNotIn("unrelated gaming clip", result)
+
+    def test_audio_search_uses_the_same_relevance_ranking(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = [
+            {
+                "title": "Unrelated podcast episode",
+                "href": "https://www.youtube.com/watch?v=UnrelA12345",
+                "description": "A different topic",
+            },
+            {
+                "title": "Ayumi Hamasaki - M (Live)",
+                "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+                "description": "Ayumi Hamasaki live audio",
+            },
+        ]
+        ddgs.text.return_value = []
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ):
+            result = services.tool_audio_search("Ayumi Hamasaki", max_results=5)
+
+        self.assertTrue(result.startswith("![audio: YouTube | Ayumi Hamasaki - M"))
+        self.assertNotIn("Unrelated podcast", result)
+
+
+class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
+    def test_video_and_audio_load_only_after_click_and_share_one_player(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+
+        renderer_start = source.index("function appendInlineMarkdown(parent,source){")
+        renderer_end = source.index("\nlet articleRenderSequence=0;", renderer_start)
+        renderer = source[renderer_start:renderer_end]
+        self.assertIn("n=document.createElement('button')", renderer)
+        self.assertIn("n.dataset.mediaUrl=h", renderer)
+        self.assertIn("posterField=meta.find(part=>part.startsWith('poster='))", renderer)
+        self.assertIn("n.dataset.mediaSource=sourceUrl", renderer)
+        self.assertIn("if(video&&platform.toLowerCase()!=='youtube')", renderer)
+
+        player_start = source.index("function stopAllInlineMediaPlayers(){")
+        player_end = source.index("\n\nfunction splitReadableParagraph", player_start)
+        player_handler = source[player_start:player_end]
+        self.assertIn("document.querySelectorAll('.sifo-inline-media-player')", player_handler)
+        self.assertIn("stopAllInlineMediaPlayers()", player_handler)
+        self.assertIn("if(mediaKind==='video'&&!isYouTubePlayer)return", player_handler)
+        self.assertIn("https://www.youtube.com/embed/", player_handler)
+        self.assertIn("Open official YouTube", player_handler)
+        self.assertIn("Buka YouTube resmi", player_handler)
+        self.assertIn("n=document.createElement('iframe')", player_handler)
+        self.assertIn("n.src=mediaUrl", player_handler)
+        self.assertIn("n.referrerPolicy='strict-origin-when-cross-origin'", player_handler)
+        self.assertIn("sifo-youtube-audio-embed", player_handler)
+        self.assertIn(".sifo-youtube-audio-embed{height:auto;aspect-ratio:16/9", source)
+        self.assertNotIn("youtubeFallbackPlayers", player_handler)
+        self.assertNotIn("Invidious", source)
+        self.assertNotIn("api/media/youtube/", source)
+
+
+class MediaProviderEmbedResolutionTests(SimpleTestCase):
+    def test_youtube_watch_shortlink_shorts_and_live_urls(self):
+        cases = (
+            ("https://www.youtube.com/watch?v=AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+            ("https://youtu.be/AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+            ("https://www.youtube.com/shorts/AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+            ("https://music.youtube.com/watch?v=AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+            ("https://www.youtube.com/live/AbCdEf12345", ("YouTube", "https://www.youtube.com/embed/AbCdEf12345")),
+        )
+        for url, expected in cases:
+            with self.subTest(url=url):
+                self.assertEqual(services._safe_video_embed(url), expected)
+
+    def test_odysee_page_and_embed_urls(self):
+        expected = ("Odysee", "https://odysee.com/$/embed/@creator:abc/official-video")
+        self.assertEqual(services._safe_video_embed("https://odysee.com/@creator:abc/official-video"), expected)
+        self.assertEqual(services._safe_video_embed("https://odysee.com/$/embed/@creator:abc/official-video"), expected)
+
+    def test_peertube_uuid_and_short_uuid_keep_their_instance_player(self):
+        uuid = "9c9de5e8-0a1e-484a-b099-e80766180a6d"
+        short_uuid = "2y84q2MQUMWPbiEcxNXMgC"
+        with patch.object(services, "_media_host_is_public", return_value=True):
+            self.assertEqual(
+                services._safe_video_embed(f"https://tube.example/videos/watch/{uuid}"),
+                ("PeerTube", f"https://tube.example/videos/embed/{uuid}"),
+            )
+            self.assertEqual(
+                services._safe_video_embed(f"https://tube.example/w/{short_uuid}"),
+                ("PeerTube", f"https://tube.example/videos/embed/{short_uuid}"),
+            )
+            self.assertEqual(
+                services._safe_video_embed(f"https://tube.example:8443/videos/watch/{uuid}"),
+                ("PeerTube", f"https://tube.example:8443/videos/embed/{uuid}"),
+            )
+
+    def test_peertube_private_or_unresolvable_instance_is_rejected(self):
+        uuid = "9c9de5e8-0a1e-484a-b099-e80766180a6d"
+        with patch.object(services, "_media_host_is_public", return_value=False):
+            self.assertIsNone(services._safe_video_embed(f"https://tube.example/videos/watch/{uuid}"))
+
+    def test_bilibili_video_shortlink_and_bangumi_episode(self):
+        bvid = "BV1B7411m7LV"
+        self.assertEqual(
+            services._safe_video_embed(f"https://www.bilibili.com/video/{bvid}"),
+            ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + bvid),
+        )
+        self.assertEqual(
+            services._safe_video_embed(f"https://b23.tv/{bvid}"),
+            ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + bvid),
+        )
+        self.assertEqual(
+            services._safe_video_embed(
+                "https://player.bilibili.com/player.html?bvid=" + bvid
+            ),
+            ("Bilibili", "https://player.bilibili.com/player.html?bvid=" + bvid),
+        )
+        self.assertEqual(
+            services._safe_video_embed("https://www.bilibili.com/bangumi/play/ep12345"),
+            ("Bilibili", "https://player.bilibili.com/player.html?episodeId=12345"),
+        )
+
+    def test_peertube_search_normalizes_host_and_uuid_only_results(self):
+        response = Mock()
+        response.json.return_value = {
+            "data": [{
+                "name": "Ayumi Hamasaki Voyage",
+                "host": "tube.example",
+                "uuid": "9c9de5e8-0a1e-484a-b099-e80766180a6d",
+                "thumbnailPath": "/lazy-load-thumbnails/video.jpg",
+            }]
+        }
+        with patch.object(services.requests, "get", return_value=response):
+            results = services._peertube_search_candidates("Ayumi Hamasaki", 8)
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["url"],
+            "https://tube.example/videos/watch/9c9de5e8-0a1e-484a-b099-e80766180a6d",
+        )
+        self.assertEqual(results[0]["thumbnailPath"], "/lazy-load-thumbnails/video.jpg")
+
+
+class ProviderWideVideoDiscoveryTests(SimpleTestCase):
+    def test_video_search_returns_only_youtube_cards_and_thumbnails(self):
+        youtube = {
+            "title": "Ayumi Hamasaki Voyage Official Video",
+            "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+        }
+        ddgs = Mock()
+        ddgs.videos.return_value = [youtube]
+        ddgs.text.return_value = []
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates"
+        ) as odysee_search, patch.object(
+            services, "_bilibili_search_candidates"
+        ) as bilibili_search, patch.object(
+            services, "_peertube_search_candidates"
+        ) as peertube_search:
+            result = services.tool_video_search("Ayumi Hamasaki Voyage", max_results=8)
+
+        self.assertEqual(result.count("![video:"), 1)
+        self.assertIn("video: YouTube | Ayumi Hamasaki Voyage Official Video", result)
+        self.assertIn("poster=https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg", result)
+        self.assertIn("source=https://www.youtube.com/watch?v=AbCdEf12345", result)
+        self.assertNotIn("Odysee", result)
+        self.assertNotIn("Bilibili", result)
+        self.assertNotIn("PeerTube", result)
+        odysee_search.assert_not_called()
+        bilibili_search.assert_not_called()
+        peertube_search.assert_not_called()
+
+        text_queries = [call.args[0] for call in ddgs.text.call_args_list]
+        self.assertTrue(text_queries)
+        self.assertTrue(all("site:youtube.com" in query for query in text_queries))
+
+    def test_yt_dlp_youtube_results_survive_when_metasearch_is_empty(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = []
+        ddgs.text.return_value = []
+        youtube = [{
+            "title": "Ayumi Hamasaki YouTube official video",
+            "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+            "_sifo_trusted_youtube_search": True,
+        }]
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=youtube
+        ), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates"
+        ) as odysee_search, patch.object(
+            services, "_bilibili_search_candidates"
+        ) as bilibili_search, patch.object(
+            services, "_peertube_search_candidates"
+        ) as peertube_search:
+            result = services.tool_video_search("Ayumi Hamasaki", max_results=8)
+
+        self.assertEqual(result.count("![video:"), 1)
+        self.assertIn("video: YouTube | Ayumi Hamasaki YouTube official video", result)
+        self.assertNotIn("Odysee", result)
+        self.assertNotIn("Bilibili", result)
+        self.assertNotIn("PeerTube", result)
+        odysee_search.assert_not_called()
+        bilibili_search.assert_not_called()
+        peertube_search.assert_not_called()
+
+    def test_youtube_video_search_does_not_call_oembed_preflight(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = [{
+            "title": "Ayumi Hamasaki official video",
+            "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+        }]
+        ddgs.text.return_value = []
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(services.requests, "get") as request:
+            result = services.tool_video_search("Ayumi Hamasaki", max_results=8)
+
+        self.assertIn("video: YouTube | Ayumi Hamasaki official video", result)
+        request.assert_not_called()
+
+    def test_video_fallback_indexes_can_only_add_youtube_results(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = []
+        ddgs.text.return_value = []
+        youtube = [{
+            "title": "Ayumi Hamasaki official video",
+            "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+            "_sifo_trusted_youtube_search": True,
+        }]
+        invidious = [{
+            "title": "Ayumi Hamasaki live",
+            "href": "https://www.youtube.com/watch?v=ZyXwVu98765",
+            "_sifo_trusted_youtube_search": True,
+        }]
+
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=youtube
+        ), patch.object(
+            services, "_invidious_search_candidates", return_value=invidious
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates"
+        ) as odysee_search, patch.object(
+            services, "_bilibili_search_candidates"
+        ) as bilibili_search, patch.object(
+            services, "_peertube_search_candidates"
+        ) as peertube_search:
+            result = services.tool_video_search("Ayumi Hamasaki", max_results=8)
+
+        self.assertEqual(result.count("![video:"), 2)
+        self.assertTrue(all(
+            card.startswith("![video: YouTube |")
+            for card in result.split("\n\n")
+        ))
+        self.assertNotIn("Invidious", result)
+        self.assertNotIn("Odysee", result)
+        self.assertNotIn("Bilibili", result)
+        self.assertNotIn("PeerTube", result)
+        odysee_search.assert_not_called()
+        bilibili_search.assert_not_called()
+        peertube_search.assert_not_called()
+
+    def test_video_cards_use_official_youtube_embed_and_watch_page_fallback(self):
+        template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
+        source = template.read_text(encoding="utf-8")
+        self.assertIn("https://www.youtube.com/embed/", source)
+        self.assertIn("Open official YouTube", source)
+        self.assertIn("Buka YouTube resmi", source)
+        self.assertIn("watch?v='+encodeURIComponent(videoId)", source)
+        self.assertIn("sifo-media-source-link", source)
+        self.assertNotIn("youtubeFallbackPlayers", source)
+        self.assertNotIn("Invidious ·", source)
+        self.assertNotIn("sifo-youtube-frontend-select", source)
+        self.assertNotIn("api/media/youtube/", source)
+        self.assertIn("if(video&&platform.toLowerCase()!=='youtube')", source)
+        self.assertIn("if(mediaKind==='video'&&!isYouTubePlayer)return", source)
+        self.assertIn("sifo-video-next-page", source)
+        self.assertIn("Muat 50 video berikutnya", source)
+        self.assertIn("Load next 50 videos", source)
+        self.assertIn("mediaPage:page+1", source)
+        self.assertIn("media_page", source)
+        self.assertIn(".sifo-video-embed{display:block", source)
+        self.assertIn(".sifo-audio-embed{display:block", source)
+
+
+class YouTubeOfficialPlaybackContractTests(SimpleTestCase):
+    def test_native_yt_dlp_stream_endpoint_and_cache_are_removed(self):
+        routes = Path(__file__).parents[1] / "core_project" / "urls.py"
+        route_source = routes.read_text(encoding="utf-8")
+        self.assertNotIn("api/media/youtube/", route_source)
+        self.assertFalse(hasattr(views, "api_youtube_media_stream"))
+        self.assertFalse(hasattr(views, "_YOUTUBE_STREAM_CACHE"))
+        self.assertFalse(hasattr(views, "_get_youtube_stream_format"))
+
+    def test_yt_dlp_dependency_remains_for_search_not_native_playback(self):
+        requirements = Path(__file__).parents[1] / "requirements.txt"
+        content = requirements.read_text(encoding="utf-8")
+        self.assertIn('yt-dlp[default,deno]>=2026.12.12; python_version >= "3.11"', content)
+
 
 class DirectMediaDownloadEndpointTests(SimpleTestCase):
     def test_photo_endpoint_sends_attachment_for_individual_download(self):
@@ -353,7 +818,7 @@ class AssistantResponseRenderingContractTests(SimpleTestCase):
         self.assertNotIn("sifo-sources-stack", source)
         self.assertNotIn("frame.src='/api/web-reader/", source)
         self.assertIn("function safeVideoEmbedUrl(raw)", source)
-        self.assertIn("if(host==='www.youtube-nocookie.com'", source)
+        self.assertIn("youtubeHosts.has(host)", source)
         self.assertIn("if(host==='player.bilibili.com'&&path==='/player.html')", source)
         self.assertIn("n.referrerPolicy='strict-origin-when-cross-origin'", source)
         self.assertNotIn("frame.contentDocument", source)
