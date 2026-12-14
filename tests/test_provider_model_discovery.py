@@ -348,7 +348,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         }
         with self.assertRaises(providers.ModelAccessUncertain) as quota_error:
             providers._cloudflare_chat_http_error(quota, "@cf/google/gemma-4-26b-a4b-it")
-        self.assertIn("kuota", str(quota_error.exception).lower())
+        self.assertIn("alokasi", str(quota_error.exception).lower())
         self.assertIn("3036", str(quota_error.exception))
 
         capacity = Mock(status_code=429)
@@ -360,6 +360,92 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             providers._cloudflare_chat_http_error(capacity, "@cf/google/gemma-4-26b-a4b-it")
         self.assertIn("kapasitas", str(capacity_error.exception).lower())
         self.assertIn("bukan bukti kuota", str(capacity_error.exception).lower())
+
+    def test_cloudflare_profile_chat_llm_uses_the_real_custom_profile_route(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        model = "@cf/google/gemma-4-26b-a4b-it"
+        profile = {
+            "id": "cloudflare-chat-profile",
+            "label": "Cloudflare Workers AI",
+            "base_url": f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+            "api_key": "cfut_test-token",
+            "model": model,
+            "models": [model],
+            "verification_status": "valid",
+            "allowed_model_catalog": [{"id": model, "tier_class": "free"}],
+            "account_tier": "auto",
+            "resolved_tier": "free_unconfirmed",
+        }
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "choices": [{"message": {"content": "Real profile chat works"}}],
+        }
+        tool = {
+            "type": "function",
+            "function": {
+                "name": "lookup",
+                "description": "Lookup a value.",
+                "parameters": {"type": "object", "properties": {"q": {"type": "string"}}},
+            },
+        }
+        with patch.object(
+            providers, "_read_custom_profiles",
+            return_value={"active_id": "cloudflare-chat-profile", "profiles": [profile]},
+        ), patch.object(
+            providers, "_profile_verification_is_recent", return_value=True,
+        ), patch.object(
+            providers.requests, "post", return_value=response,
+        ) as post:
+            result = providers.chat_llm(
+                [{"role": "user", "content": "hello"}],
+                tools=[tool],
+                otak=("custom_profile_cloudflare-chat-profile", model),
+            )
+        self.assertEqual(result["content"], "Real profile chat works")
+        self.assertEqual(post.call_args.args[0], profile["base_url"] + "/chat/completions")
+        self.assertEqual(post.call_args.kwargs["json"]["tools"], [tool])
+
+    def test_cloudflare_saved_profile_probe_uses_full_sifo_tool_schema(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        model = "@cf/google/gemma-4-26b-a4b-it"
+        profile = {
+            "id": "cloudflare-probe-profile",
+            "label": "Cloudflare Workers AI",
+            "base_url": f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+            "api_key": "cfut_test-token",
+            "model": model,
+            "models": [model],
+        }
+        tool = {
+            "type": "function",
+            "function": {
+                "name": "sifo_search",
+                "description": "Search SIFO data.",
+                "parameters": {"type": "object", "properties": {"query": {"type": "string"}}},
+            },
+        }
+        chat_result = {
+            "content": "OK",
+            "tool_calls": [],
+            "_cloudflare_tool_mode": "plain_chat_fallback",
+        }
+        with patch.object(
+            providers, "verifikasi_custom_profile",
+            return_value={"verification_status": "valid"},
+        ), patch.object(
+            providers, "_read_custom_profiles",
+            return_value={"profiles": [profile]},
+        ), patch("brain_app.services.TOOLS", [tool]), patch.object(
+            providers, "_chat_openai_endpoint", return_value=chat_result,
+        ) as chat:
+            result = providers.uji_akses_model_custom_profile(
+                "cloudflare-probe-profile", model
+            )
+        self.assertTrue(result["ok"])
+        self.assertEqual(result["tool_support"], "plain_chat_fallback")
+        self.assertEqual(chat.call_args.args[4], [tool])
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 1)
+        self.assertIn("menolak skema tools", result["message"])
 
     @patch.object(providers.requests, "get")
     def test_cloudflare_catalog_verifies_bearer_token_and_lists_text_models(self, get):
