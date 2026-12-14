@@ -484,15 +484,18 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         ), patch.object(services, "_media_host_is_public", return_value=True):
             rendered = services.tool_video_search("Ayumi Hamasaki", max_results=6)
 
-        self.assertEqual(rendered.count("![video:"), 4)
+        self.assertEqual(rendered.count("![video:"), 5)
         first_youtube = rendered.index("video: YouTube")
         second_youtube = rendered.index("video: YouTube", first_youtube + 1)
+        third_youtube = rendered.index("video: YouTube", second_youtube + 1)
         first_odysee = rendered.index("video: Odysee")
         first_peer = rendered.index("video: PeerTube")
         self.assertLess(first_youtube, second_youtube)
-        self.assertLess(second_youtube, first_odysee)
+        self.assertLess(second_youtube, third_youtube)
+        self.assertLess(third_youtube, first_odysee)
         self.assertLess(first_odysee, first_peer)
-        self.assertNotIn("Blocked12345", rendered)
+        # A blocked/rate-limited oEmbed check must not erase a real YouTube result.
+        self.assertIn("Blocked12345", rendered)
         self.assertIn("source=https://www.youtube.com/watch?v=AbCdEf12345", rendered)
         self.assertIn("source=https://www.youtube.com/watch?v=ZyXwVu98765", rendered)
 
