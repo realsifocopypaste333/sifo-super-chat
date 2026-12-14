@@ -1962,6 +1962,7 @@ document.addEventListener('click',event=>{
   youtubePlayerUrl.searchParams.set('controls','1');
   youtubePlayerUrl.searchParams.set('enablejsapi','1');
   youtubePlayerUrl.searchParams.set('origin',location.origin);
+  youtubePlayerUrl.searchParams.set('playlist',videoId);
   youtubePlayerUrl.searchParams.set('loop','0');
   n.src=youtubePlayerUrl.href;
  }else n.src=mediaUrl;
