@@ -65,7 +65,10 @@ elif provider in {"openai", "custom_openai"} and model == "gpt-4o-mini":
             candidate = json.loads(backup.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError):
             continue
-        if isinstance(candidate, dict):
+        if (
+            isinstance(candidate, dict)
+            and str(candidate.get("provider") or "").strip().lower() in {"ollama", "litellm"}
+        ):
             restored = (backup, candidate)
             break
     if restored is None:
