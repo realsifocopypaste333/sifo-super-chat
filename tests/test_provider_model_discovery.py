@@ -90,6 +90,112 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         )
         self.assertEqual(providers._custom_provider_identity(base_url), ("cloudflare_workers_ai", "Cloudflare Workers AI"))
 
+    def test_cloudflare_account_token_uses_account_scoped_verify_endpoint(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        verify = Mock(status_code=200)
+        verify.json.return_value = {"success": True, "result": {"status": "active"}}
+        catalogue = Mock(status_code=200)
+        catalogue.json.return_value = {"success": True, "result": [{
+            "id": "@cf/google/gemma-4-26b-a4b-it",
+            "name": "Gemma 4 26B A4B IT",
+            "task": "Text Generation",
+        }]}
+        with patch.object(providers.requests, "get", side_effect=[verify, catalogue]) as get:
+            models = providers.discover_cloudflare_model_catalog(
+                "cfat_" + "d" * 48, account_id
+            )
+        self.assertEqual(models[0]["id"], "@cf/google/gemma-4-26b-a4b-it")
+        self.assertEqual(
+            get.call_args_list[0].args[0],
+            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/tokens/verify",
+        )
+        self.assertEqual(
+            get.call_args_list[1].args[0],
+            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/models/search",
+        )
+
+    def test_cloudflare_legacy_token_tries_account_then_user_verify(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        account_verify = Mock(status_code=404)
+        account_verify.json.return_value = {
+            "success": False, "errors": [{"code": 7003, "message": "No route for the URI"}],
+        }
+        user_verify = Mock(status_code=200)
+        user_verify.json.return_value = {"success": True, "result": {"status": "active"}}
+        catalogue = Mock(status_code=200)
+        catalogue.json.return_value = {"success": True, "result": [{
+            "id": "@cf/google/gemma-4-26b-a4b-it",
+            "name": "Gemma 4 26B A4B IT",
+            "task": "Text Generation",
+        }]}
+        with patch.object(
+            providers.requests, "get",
+            side_effect=[account_verify, user_verify, catalogue],
+        ) as get:
+            models = providers.discover_cloudflare_model_catalog("A" * 40, account_id)
+        self.assertEqual(len(models), 1)
+        self.assertTrue(get.call_args_list[0].args[0].endswith(f"/accounts/{account_id}/tokens/verify"))
+        self.assertEqual(
+            get.call_args_list[1].args[0],
+            "https://api.cloudflare.com/client/v4/user/tokens/verify",
+        )
+
+    def test_cloudflare_manual_selection_accepts_legacy_token_and_global_key_is_explained(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        provider, label, base_url = providers.detect_custom_provider(
+            "A" * 40, provider_hint="cloudflare", account_id=account_id
+        )
+        self.assertEqual(provider, "cloudflare_workers_ai")
+        self.assertEqual(label, "Cloudflare Workers AI")
+        self.assertIn(account_id, base_url)
+        with self.assertRaisesRegex(ValueError, "Global API Key"):
+            providers.detect_custom_provider("cfk_" + "e" * 48, account_id=account_id)
+
+    def test_cloudflare_api_token_environment_assignment_is_normalized(self):
+        token = "cfut_" + "f" * 48
+        self.assertEqual(
+            providers.normalize_provider_api_key("CLOUDFLARE_API_TOKEN=" + token),
+            token,
+        )
+
+    def test_cloudflare_chat_completions_uses_documented_account_endpoint(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "choices": [{"message": {"content": "Cloudflare works"}}],
+        }
+        with patch.object(providers.requests, "post", return_value=response) as post:
+            result = providers._chat_openai_endpoint(
+                base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
+                [{"role": "user", "content": "hello"}], [], max_tokens=16,
+            )
+        self.assertEqual(result["content"], "Cloudflare works")
+        self.assertEqual(
+            post.call_args.args[0],
+            base_url + "/chat/completions",
+        )
+        self.assertEqual(post.call_args.kwargs["headers"]["Authorization"], "Bearer cfut_test-token")
+        self.assertEqual(post.call_args.kwargs["json"]["model"], "@cf/google/gemma-4-26b-a4b-it")
+
+    def test_cloudflare_chat_403_preserves_official_error_code_and_reason(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        response = Mock(status_code=403)
+        response.headers = {}
+        response.json.return_value = {
+            "success": False,
+            "errors": [{"code": 5035, "message": "This model requires the Workers Paid plan"}],
+        }
+        with patch.object(providers.requests, "post", return_value=response):
+            with self.assertRaises(providers.AccountTierMismatch) as raised:
+                providers._chat_openai_endpoint(
+                    base_url, "cfut_test-token", "@cf/moonshotai/kimi-k2.6",
+                    [{"role": "user", "content": "hello"}], [],
+                )
+        self.assertIn("5035", str(raised.exception))
+        self.assertIn("Workers Paid", str(raised.exception))
+
     @patch.object(providers.requests, "get")
     def test_cloudflare_catalog_verifies_bearer_token_and_lists_text_models(self, get):
         verify = Mock()
