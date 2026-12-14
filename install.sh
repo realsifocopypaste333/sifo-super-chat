@@ -724,7 +724,11 @@ $SUDO apt update && $SUDO apt install -y sudo iproute2 procps ca-certificates no
 # yt-dlp's current YouTube extractor needs an external JavaScript runtime.
 # Deno is the recommended runtime and is installed system-wide so the
 # systemd SIFO service can find it (not only an interactive user's shell).
-if ! command -v deno >/dev/null 2>&1 || ! deno --version 2>/dev/null | grep -Eq '^deno 2\\.[3-9]|^deno ([3-9][0-9])\\.'; then
+DENO_VERSION=""
+if [ -x /usr/local/bin/deno ]; then
+  DENO_VERSION="$(/usr/local/bin/deno --version 2>/dev/null | awk '$1 == "deno" { print $2; exit }')"
+fi
+if [ ! -x /usr/local/bin/deno ] || ! dpkg --compare-versions "${DENO_VERSION:-0}" ge 2.3.0; then
   DENO_INSTALLER="$(mktemp)"
   if ! curl -fsSL https://deno.land/install.sh -o "$DENO_INSTALLER"; then
     rm -f "$DENO_INSTALLER"
@@ -738,7 +742,7 @@ if ! command -v deno >/dev/null 2>&1 || ! deno --version 2>/dev/null | grep -Eq 
   fi
   rm -f "$DENO_INSTALLER"
 fi
-if ! command -v deno >/dev/null 2>&1; then
+if [ ! -x /usr/local/bin/deno ]; then
   error "Deno tidak ditemukan di PATH systemd setelah instalasi." "Deno was not found in systemd's PATH after installation."
   exit 1
 fi
