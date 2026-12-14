@@ -75,15 +75,21 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         catalogue.status_code = 200
         catalogue.json.return_value = {"success": True, "result": [
             {
-                "id": "@cf/meta/llama-3.1-8b-instruct",
-                "name": "Llama 3.1 8B Instruct",
-                "description": "Standard text generation model",
+                "id": "@cf/google/gemma-4-26b-a4b-it",
+                "name": "Gemma 4 26B A4B IT",
+                "description": "Current text generation model eligible for Workers Free",
                 "task": "Text Generation",
             },
             {
-                "id": "@cf/meta/other-chat-model",
-                "name": "Other chat model",
-                "description": "Another text generation model",
+                "id": "@cf/qwen/qwen3.8-27b",
+                "name": "Qwen 3.8 27B",
+                "description": "Current text generation model eligible for Workers Free",
+                "task": "Text Generation",
+            },
+            {
+                "id": "@cf/moonshotai/kimi-k2.6",
+                "name": "Kimi K2.6",
+                "description": "Requires paid billing",
                 "task": "Text Generation",
             },
             {
@@ -101,10 +107,15 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
 
         self.assertEqual(
             [item["id"] for item in models],
-            ["@cf/meta/llama-3.1-8b-instruct", "@cf/meta/other-chat-model"],
+            [
+                "@cf/google/gemma-4-26b-a4b-it",
+                "@cf/qwen/qwen3.8-27b",
+                "@cf/moonshotai/kimi-k2.6",
+            ],
         )
         self.assertEqual(models[0]["tier_class"], "free")
-        self.assertEqual(models[1]["tier_class"], "unknown")
+        self.assertEqual(models[1]["tier_class"], "free")
+        self.assertEqual(models[2]["tier_class"], "paid")
         self.assertEqual(
             get.call_args_list[0].args[0],
             "https://api.cloudflare.com/client/v4/user/tokens/verify",
@@ -122,20 +133,60 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             "Text Generation",
         )
 
-    def test_cloudflare_auto_tier_only_exposes_the_maintained_default_model(self):
+    def test_cloudflare_auto_tier_allows_current_free_models_and_blocks_paid_only_models(self):
         tier, message = providers._resolve_profile_account_tier(
             "cloudflare_workers_ai", "auto", "cfut-test-token"
         )
         self.assertEqual(tier, "free_unconfirmed")
-        self.assertIn("does not reveal account billing", message)
+        self.assertIn("10,000 Neurons/day", message)
         catalog = [
-            {"id": "@cf/meta/llama-3.1-8b-instruct", "tier_class": "free"},
-            {"id": "@cf/meta/other-chat-model", "tier_class": "unknown"},
+            {"id": "@cf/google/gemma-4-26b-a4b-it", "tier_class": "free"},
+            {"id": "@cf/qwen/qwen3.8-27b", "tier_class": "free"},
+            {"id": "@cf/moonshotai/kimi-k2.6", "tier_class": "paid"},
         ]
         allowed = providers._models_allowed_for_tier(
             "cloudflare_workers_ai", catalog, tier
         )
-        self.assertEqual([item["id"] for item in allowed], ["@cf/meta/llama-3.1-8b-instruct"])
+        self.assertEqual(
+            [item["id"] for item in allowed],
+            ["@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3.8-27b"],
+        )
+
+    def test_cloudflare_auto_configure_selects_a_current_free_model(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        catalog = [
+            {"id": "@cf/google/gemma-4-26b-a4b-it", "tier_class": "free", "name": "Gemma 4"},
+            {"id": "@cf/qwen/qwen3.8-27b", "tier_class": "free", "name": "Qwen 3.8"},
+            {"id": "@cf/moonshotai/kimi-k2.6", "tier_class": "paid", "name": "Kimi K2.6"},
+        ]
+        with (
+            patch.object(
+                providers,
+                "detect_custom_provider",
+                return_value=(
+                    "cloudflare_workers_ai",
+                    "Cloudflare Workers AI",
+                    f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+                ),
+            ),
+            patch.object(
+                providers, "_resolve_profile_account_tier",
+                return_value=("free_unconfirmed", "Workers Free candidate filter"),
+            ),
+            patch.object(providers, "discover_profile_model_catalog", return_value=catalog),
+            patch.object(providers, "_persist_verified_custom_profile", return_value={"id": "cloudflare-test"}),
+            patch.object(providers, "aktifkan_custom_profile"),
+            patch.object(providers, "simpan_konfig"),
+        ):
+            result = providers.auto_configure_custom_provider(
+                "cfut_" + "c" * 48, account_tier="auto", account_id=account_id
+            )
+
+        self.assertEqual(result["model"], "@cf/google/gemma-4-26b-a4b-it")
+        self.assertEqual(
+            result["models"],
+            ["@cf/google/gemma-4-26b-a4b-it", "@cf/qwen/qwen3.8-27b"],
+        )
 
 
 class FastModelMenuTests(SimpleTestCase):
