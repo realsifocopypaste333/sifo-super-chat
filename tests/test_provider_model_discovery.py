@@ -125,7 +125,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             "cloudflare_workers_ai", "auto", "cfut-test-token"
         )
         self.assertEqual(tier, "free_unconfirmed")
-        self.assertIn("does not expose", message)
+        self.assertIn("does not reveal account billing", message)
         catalog = [
             {"id": "@cf/meta/llama-3.1-8b-instruct", "tier_class": "free"},
             {"id": "@cf/meta/other-chat-model", "tier_class": "unknown"},
