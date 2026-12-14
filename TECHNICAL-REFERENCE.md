@@ -934,7 +934,7 @@ Buka Preferences (ikon roda gigi), lalu ADVANCED UI / Customizer, untuk mengatur
 
 Gunakan Apply Changes untuk menerapkan pengaturan. Reset Defaults mengembalikan nilai tampilan awal. Pilihan font workspace, heading, dan monospace diterapkan secara terpisah. Berkas font lokal disajikan melalui jalur static frontend `/static/brain_app/frontend/fonts/tts/`; keluarga font yang tidak tersedia saat build offline akan memakai fallback font sistem. Preferensi UI disimpan pada profil browser saat ini dan tidak disinkronkan antar-browser atau akun.
 
-Setelah instalasi, hanya SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/` yang dibuka otomatis. Pada profil INSTALL ALL dan SKIP, Hermes Gateway, Hermes Webapp bawaan (`8000`), Hermes WebUI modifan (`8787`), LAN Bridge, dan OpenCode Web dibiarkan berhenti serta dinonaktifkan dari startup otomatis; konfigurasi dan datanya tetap dipertahankan. Untuk memakai Hermes bawaan secara manual, jalankan `sifo-ecosystem native-webui-open` dari desktop. Perintah ini menyiapkan akses loopback dan menggunakan handoff browser satu kali resmi `hermes webapp`. Profil MANUAL tetap menawarkan pilihan pemasangan/pembaruan satu per satu, tetapi layanan pendamping tetap berhenti sampai pengguna menjalankannya secara manual melalui `sifo-ecosystem`.
+Setelah instalasi, hanya SIFO Super Chat Web UI utama di `http://127.0.0.1:7779/` yang dibuka otomatis. Installer utama SIFO Core tidak memasang atau mengelola Hermes Gateway, Hermes WebUI, LAN Bridge, maupun OpenCode. Aplikasi pendamping yang dipasang terpisah tetap dikelola secara independen.
 
 | Kontrol header | Fungsi |
 |---|---|
