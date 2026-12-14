@@ -380,19 +380,19 @@ class MediaSearchTests(SimpleTestCase):
             self.assertEqual(services.tool_image_search("x" * 401), "")
         index.images.assert_not_called()
 
-    def test_video_search_returns_30_then_20_youtube_first(self):
+    def test_video_search_returns_50_per_batch_past_1000_youtube_first(self):
         index = Mock()
         index.videos.return_value = []
         index.text.return_value = []
         youtube = [
             {
-                "title": f"Ayumi Hamasaki concert {number:02d}",
-                "href": f"https://www.youtube.com/watch?v=Video{number:07d}",
+                "title": f"Ayumi Hamasaki concert {number:04d}",
+                "href": f"https://www.youtube.com/watch?v=V{number:010d}",
             }
-            for number in range(50)
+            for number in range(1050)
         ]
         with patch.object(services, "DDGS", return_value=index), \
-             patch.object(services, "_youtube_search_candidates", return_value=youtube), \
+             patch.object(services, "_youtube_search_candidates", return_value=youtube) as yt_search, \
              patch.object(services, "_invidious_search_candidates", return_value=[]), \
              patch.object(services, "_piped_search_candidates", return_value=[]), \
              patch.object(services, "_odysee_search_candidates", return_value=[]), \
@@ -402,19 +402,83 @@ class MediaSearchTests(SimpleTestCase):
                 "Ayumi Hamasaki", max_results=50, page=1
             )
             second_page = services.tool_video_search(
-                "Ayumi Hamasaki", max_results=20, page=2
+                "Ayumi Hamasaki", max_results=50, page=2
+            )
+            page_twenty = services.tool_video_search(
+                "Ayumi Hamasaki", max_results=50, page=20
+            )
+            page_twenty_one = services.tool_video_search(
+                "Ayumi Hamasaki", max_results=50, page=21
             )
 
-        first_cards = first_page.split("\n\n")
-        second_cards = second_page.split("\n\n")
-        self.assertEqual(len(first_cards), 30)
-        self.assertEqual(len(second_cards), 20)
-        self.assertTrue(all(card.startswith("![video: YouTube |") for card in first_cards))
-        self.assertTrue(all(card.startswith("![video: YouTube |") for card in second_cards))
-        self.assertTrue(set(first_cards).isdisjoint(second_cards))
-        # A full YouTube page must return without waiting for any fallback index.
+        pages = [
+            first_page.split("\n\n"),
+            second_page.split("\n\n"),
+            page_twenty.split("\n\n"),
+            page_twenty_one.split("\n\n"),
+        ]
+        self.assertTrue(all(len(cards) == 50 for cards in pages))
+        self.assertTrue(all(
+            card.startswith("![video: YouTube |")
+            for cards in pages for card in cards
+        ))
+        self.assertEqual(
+            [yt_search.call_args_list[i].args[1] for i in range(4)],
+            [50, 100, 1000, 1050],
+        )
+        self.assertEqual(len(set(card for cards in pages for card in cards)), 200)
+        # A full YouTube result window must return without waiting for fallback indexes.
         index.videos.assert_not_called()
         index.text.assert_not_called()
+
+    def test_yt_dlp_merges_date_sorted_results_after_the_first_1000(self):
+        import sys
+        from types import SimpleNamespace
+
+        calls = []
+        relevance_entries = [
+            {"id": f"R{number:010d}", "title": f"Relevance {number}"}
+            for number in range(1000)
+        ]
+        date_entries = [
+            {"id": f"D{number:010d}", "title": f"Date {number}"}
+            for number in range(1000)
+        ]
+
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                self.options = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return False
+
+            def extract_info(self, query, download=False):
+                calls.append((query, download, self.options["playlistend"]))
+                entries = date_entries if query.startswith("ytsearchdate") else relevance_entries
+                return {"entries": entries}
+
+        with patch.dict(sys.modules, {
+            "yt_dlp": SimpleNamespace(YoutubeDL=FakeYoutubeDL)
+        }):
+            results = services._youtube_search_candidates("Ayumi Hamasaki", 1050)
+
+        self.assertEqual(len(results), 1050)
+        self.assertEqual(calls, [
+            ("ytsearch1050:Ayumi Hamasaki", False, 1050),
+            ("ytsearch1050:Ayumi Hamasaki", False, 1050),
+            ("ytsearchdate1050:Ayumi Hamasaki", False, 1050),
+        ])
+        self.assertEqual(
+            results[0]["href"],
+            "https://www.youtube.com/watch?v=R0000000000",
+        )
+        self.assertEqual(
+            results[-1]["href"],
+            "https://www.youtube.com/watch?v=D0000000049",
+        )
 
     def test_video_search_keeps_only_official_youtube_results(self):
         index = Mock()
