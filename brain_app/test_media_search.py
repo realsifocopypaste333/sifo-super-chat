@@ -834,3 +834,33 @@ class LargePhotoCollageTests(SimpleTestCase):
                  patch.object(services, "DDGS", return_value=index):
                 with self.assertRaises(RuntimeError):
                     services.tool_image_search("Ayumi Hamasaki")
+
+
+    def test_youtube_site_search_keeps_valid_results_with_localized_titles(self):
+        index = Mock()
+        index.videos.return_value = []
+
+        def text_search(query, max_results=10):
+            if "site:youtube.com" in query:
+                return [{
+                    "title": "Video berbahasa lokal",
+                    "href": "https://www.youtube.com/watch?v=AbCdEf12345",
+                    "body": "Judul tidak mengulang kata pencarian",
+                }]
+            return []
+
+        index.text.side_effect = text_search
+        with patch.object(services, "DDGS", return_value=index), \\
+             patch.object(services, "_youtube_search_candidates", return_value=[]), \\
+             patch.object(services, "_invidious_search_candidates", return_value=[]), \\
+             patch.object(services, "_piped_search_candidates", return_value=[]), \\
+             patch.object(services, "_odysee_search_candidates", return_value=[]), \\
+             patch.object(services, "_bilibili_search_candidates", return_value=[]), \\
+             patch.object(services, "_peertube_search_candidates", return_value=[]):
+            result = services.tool_video_search("Ayumi Hamasaki", max_results=8)
+
+        self.assertIn("![video: YouTube | Video berbahasa lokal", result)
+        self.assertIn(
+            "https://www.youtube.com/embed/AbCdEf12345",
+            result,
+        )
