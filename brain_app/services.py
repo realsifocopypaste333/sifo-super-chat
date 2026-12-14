@@ -3252,7 +3252,7 @@ TOOLS = [
         "type": "function",
         "function": {
             "name": "cari_video",
-            "description": "Cari video publik dari YouTube, Odysee, PeerTube, Bilibili, Vimeo, Dailymotion, dan indeks video web; tampilkan pemutar langsung di chat.",
+            "description": "Cari maksimal 50 video per chat. Prioritaskan hingga 30 hasil YouTube terlebih dahulu melalui yt-dlp, Invidious, dan Piped; gunakan Odysee, PeerTube, Bilibili, Vimeo, serta Dailymotion sebagai hasil lanjutan jika diperlukan. Tampilkan pemutar langsung di chat.",
             "parameters": {"type": "object", "properties": {"query": {"type": "string"}}, "required": ["query"]},
         },
     },
