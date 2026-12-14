@@ -586,6 +586,50 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
                 )
         post.assert_called_once()
 
+    def test_cloudflare_active_custom_openai_chat_uses_native_run_endpoint(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        model = "@cf/google/gemma-4-26b-a4b-it"
+        profile = {
+            "id": "cloudflare-active-profile",
+            "label": "Cloudflare Workers AI",
+            "base_url": f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1",
+            "api_key": "cfut_test-token",
+            "model": model,
+            "models": [model],
+        }
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "success": True,
+            "result": {
+                "response": "Active Cloudflare profile replied.",
+                "tool_calls": [],
+            },
+        }
+        tool = {
+            "type": "function",
+            "function": {
+                "name": "lookup",
+                "description": "Lookup a value.",
+                "parameters": {"type": "object", "properties": {"q": {"type": "string"}}},
+            },
+        }
+        with patch.object(
+            providers, "_active_custom_profile_for_model", return_value=profile,
+        ), patch.object(
+            providers.requests, "post", return_value=response,
+        ) as post:
+            result = providers.chat_llm(
+                [{"role": "user", "content": "hello"}],
+                tools=[tool],
+                otak=("custom_openai", model),
+            )
+        self.assertEqual(result["content"], "Active Cloudflare profile replied.")
+        self.assertEqual(
+            post.call_args.args[0],
+            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model}",
+        )
+        self.assertEqual(post.call_args.kwargs["json"]["tools"], [tool])
+
     def test_cloudflare_catalog_verifies_bearer_token_and_lists_text_models(self, get):
         verify = Mock()
         verify.status_code = 200
