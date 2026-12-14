@@ -100,7 +100,7 @@ for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
     say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
     say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
-    say "Untuk SIFO saja: pilih bahasa, menu utama 3, lalu submenu 1 (Hanya SIFO Super Chat). Default menu utama 4; default submenu 2 (Kembali)." "For SIFO only: choose a language, select main-menu 3, then submenu 1 (SIFO Super Chat Only). Main-menu default is 4; submenu default is 2 (Back)."
+    say "Untuk memasang SIFO saja: pilih bahasa, lalu tekan Enter pada menu utama (default 5). Layanan eksternal yang sudah ada dibiarkan; yang tidak ada dilewati." "To install SIFO only: choose a language, then press Enter at the main menu (default 5). Existing external services are left untouched; missing ones are skipped."
     say "Alternatif langsung: sudo bash install-sifo-super-chat.sh. Mode mandiri tidak mengelola layanan Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge yang sudah ada." "Direct alternative: sudo bash install-sifo-super-chat.sh. Standalone mode does not manage existing Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge services."
     exit 0
   fi
@@ -142,7 +142,7 @@ for arg in "$@"; do
     --help|-h)
       printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
       printf '%s\n' "Choose Bahasa Indonesia or English. All installer messages follow your selection."
-      printf '%s\n' "SIFO only: main-menu option 3, then submenu option 1. Main default: 4; submenu default: 2 (Back)."
+      printf '%s\n' "SIFO only: press Enter at the main menu (default option 5), or choose option 3 then submenu option 1."
       printf '%s\n' "Direct alternative: sudo bash install-sifo-super-chat.sh"
       exit 0 ;;
     *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
@@ -157,6 +157,23 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   [ -n "$LNUM" ] || LNUM=1
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
+# The default path installs SIFO only and delegates immediately, before any
+# external service inspection, stop/disable, optional installation, or cleanup.
+launch_sifo_only_installer() {
+  if [[ ! -f "$DIR/install-sifo-super-chat.sh" ]]; then
+    error "Installer mandiri tidak ditemukan: %s. Tidak ada perubahan yang dilakukan." "Standalone installer not found: %s. No changes were made." "$DIR/install-sifo-super-chat.sh"
+    exit 1
+  fi
+  success "Memasang SIFO Super Chat saja. Ollama/LiteLLM/Hermes/OpenCode/Bridge yang ada dibiarkan; yang tidak ada dilewati." "Installing SIFO Super Chat only. Existing Ollama/LiteLLM/Hermes/OpenCode/Bridge are left untouched; missing ones are skipped."
+  local -a standalone_args=("--lang=$LC")
+  if [[ "$SKIP_VOICE_DOWNLOAD" -eq 1 ]]; then standalone_args+=("--skip-voice"); fi
+  if [[ "$(id -u)" -eq 0 ]]; then
+    exec bash "$DIR/install-sifo-super-chat.sh" "\${standalone_args[@]}"
+  else
+    exec sudo bash "$DIR/install-sifo-super-chat.sh" "\${standalone_args[@]}"
+  fi
+}
+
 # Select the installation profile before stopping services or changing the host.
 # Option 3 opens a dedicated submenu; the standalone path exits this installer
 # immediately and delegates before any host changes.
@@ -166,7 +183,7 @@ while true; do
   say "  2. SIFO CORE (OLLAMA + LITELLM) — mempertahankan runtime dan konfigurasi existing; hanya memasang komponen yang belum ada." "  2. SIFO CORE (OLLAMA + LITELLM) — preserve existing runtimes and configuration; install only missing components."
   say "  3. PILIH INSTALASI KHUSUS SIFO SUPER CHAT — buka menu baru untuk memilih installer SIFO mandiri tanpa Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge." "  3. SIFO SUPER CHAT STANDALONE — open a new menu to choose the standalone SIFO installer without Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge."
   say "  4. INSTALL MANUAL SATU PER SATU — gunakan alur manual saat ini; setiap komponen opsional ditawarkan terpisah dan hanya diproses jika disetujui." "  4. MANUAL ONE BY ONE — use the existing manual flow; each optional component is offered separately and processed only when approved."
-  say "  5. HANYA YANG BELUM ADA — Ollama, LiteLLM, Hermes, OpenCode, Bridge, konfigurasi, model, dan service existing dipertahankan; hanya komponen yang belum ada dipasang." "  5. INSTALL MISSING ONLY — preserve existing Ollama, LiteLLM, Hermes, OpenCode, Bridge, configurations, models, and services; install only missing components."
+  say "  5. HANYA SIFO SUPER CHAT (DEFAULT) — layanan eksternal yang sudah ada dibiarkan, yang tidak ada dilewati; hanya SIFO yang dipasang." "  5. SIFO SUPER CHAT ONLY (DEFAULT) — existing external services are left untouched, missing ones are skipped; only SIFO is installed."
   say "  6. BATAL — keluar sekarang tanpa menghentikan service atau mengubah sistem." "  6. CANCEL — exit now without stopping services or changing the system."
   prompt "Pilihan [1/2/3/4/5/6] (default 5): " "Choice [1/2/3/4/5/6] (default 5): "
   read -r PROFILE_ANSWER || PROFILE_ANSWER="5"
@@ -189,18 +206,7 @@ while true; do
       read -r STANDALONE_ANSWER || STANDALONE_ANSWER="2"
       case "$STANDALONE_ANSWER" in
         1)
-          if [[ ! -f "$DIR/install-sifo-super-chat.sh" ]]; then
-            error "Installer mandiri tidak ditemukan: %s. Tidak ada perubahan yang dilakukan." "Standalone installer not found: %s. No changes were made." "$DIR/install-sifo-super-chat.sh"
-            exit 1
-          fi
-          success "Installer mandiri SIFO Super Chat dipilih. Melanjutkan ke installer khusus..." "Standalone SIFO Super Chat installer selected. Handing off to the dedicated installer..."
-          standalone_args=("--lang=$LC")
-          if [[ "$SKIP_VOICE_DOWNLOAD" -eq 1 ]]; then standalone_args+=("--skip-voice"); fi
-          if [[ "$(id -u)" -eq 0 ]]; then
-            exec bash "$DIR/install-sifo-super-chat.sh" "${standalone_args[@]}"
-          else
-            exec sudo bash "$DIR/install-sifo-super-chat.sh" "${standalone_args[@]}"
-          fi
+          launch_sifo_only_installer
           ;;
         2|"")
           info "Kembali ke menu profil instalasi." "Returning to the installation profile menu."
@@ -218,9 +224,7 @@ while true; do
       break
       ;;
     5)
-      INSTALL_SELECTION_MODE="skip"
-      success "Profil CEK DAN SKIP KOMPONEN EXISTING dipilih." "CHECK AND SKIP EXISTING COMPONENTS profile selected."
-      break
+      launch_sifo_only_installer
       ;;
     6)
       say "Instalasi dibatalkan. Tidak ada service yang dihentikan dan tidak ada perubahan sistem." "Installation cancelled. No services were stopped and no system changes were made."
