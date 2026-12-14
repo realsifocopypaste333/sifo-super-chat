@@ -100,6 +100,8 @@ for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
     say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
     say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
+    say "Untuk SIFO saja: pilih bahasa, menu utama 3, lalu submenu 1 (Hanya SIFO Super Chat). Default menu utama 4; default submenu 2 (Kembali)." "For SIFO only: choose a language, select main-menu 3, then submenu 1 (SIFO Super Chat Only). Main-menu default is 4; submenu default is 2 (Back)."
+    say "Alternatif langsung: sudo bash install-sifo-super-chat.sh. Mode mandiri tidak mengelola layanan Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge yang sudah ada." "Direct alternative: sudo bash install-sifo-super-chat.sh. Standalone mode does not manage existing Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge services."
     exit 0
   fi
 done
@@ -140,6 +142,8 @@ for arg in "$@"; do
     --help|-h)
       printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
       printf '%s\n' "Choose Bahasa Indonesia or English. All installer messages follow your selection."
+      printf '%s\n' "SIFO only: main-menu option 3, then submenu option 1. Main default: 4; submenu default: 2 (Back)."
+      printf '%s\n' "Direct alternative: sudo bash install-sifo-super-chat.sh"
       exit 0 ;;
     *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
   esac
