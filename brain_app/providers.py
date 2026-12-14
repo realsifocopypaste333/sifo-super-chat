@@ -3904,7 +3904,7 @@ def _cloudflare_chat_http_error(response, model, api_key=""):
                 "Model ini mungkin memerlukan Workers Paid atau kredit AI Gateway." + suffix
             )
         raise AccountTierMismatch(
-            f"Cloudflare menolak akses ke model '{model}' (HTTP 403). Periksa Workers AI Read/Edit, "
+            f"Cloudflare menolak akses ke model '{model}' (HTTP 403). Periksa permission Workers AI Read atau Workers AI Write, "
             "scope Account ID, batasan model, serta plan akun." + suffix
         )
     if status == 404:
