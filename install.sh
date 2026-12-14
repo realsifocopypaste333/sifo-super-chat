@@ -1587,36 +1587,10 @@ else
   warning "sifo-desktop.sh tidak ditemukan; shortcut menu dilewati." "sifo-desktop.sh was not found; desktop launchers were skipped."
 fi
 
-# Ensure automatic profiles leave any recognized companion runtimes stopped and disabled.
-# No Hermes configuration, credentials, session token, checkout or user data is removed.
-if [ "$INSTALL_SELECTION_MODE" != "core" ]; then
-  APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
-  APP_HOME="${APP_HOME:-$HOME}"
-  if [ -x /usr/local/bin/sifo-ecosystem ]; then
-    $SUDO env SUDO_USER="$RUN_USER" HOME="$APP_HOME" HERMES_HOME="${HERMES_HOME:-$APP_HOME/.hermes}" /usr/local/bin/sifo-ecosystem companion-ui-stop \
-      || warning "Sebagian layanan pendamping tidak berhasil dihentikan otomatis; periksa sifo-ecosystem status." "Some companion services could not be stopped automatically; inspect sifo-ecosystem status."
-  fi
-fi
-
 # Open only the primary SIFO React workspace automatically.
-# The built-in Hermes Webapp stays stopped after installation and is manual-start
-# only. Keep its official one-time sign-in flow available; do not open :8000
-# directly, disable authentication, or alter the user's Hermes credentials.
 open_primary_sifo_web_ui
 
-# SIFO Core services have already been enabled and started above.
-# No optional companion start menu is offered by this installer.
-info "Instalasi dibatasi ke SIFO, Ollama, LiteLLM, dan Git/SQLite Orchestrator." "Installation is limited to SIFO, Ollama, LiteLLM, and the Git/SQLite Orchestrator."
-
-if [ "$INSTALL_SELECTION_MODE" != "core" ]; then
-  if [ -x /usr/local/bin/sifo-ecosystem ]; then
-    info "Hermes Web UI bawaan tidak dibuka otomatis. Untuk menjalankan dan login secara manual: sifo-ecosystem native-webui-open" "The built-in Hermes Web UI is not opened automatically. To start it and sign in manually: sifo-ecosystem native-webui-open"
-  else
-    info "Hermes Web UI bawaan tidak dibuka otomatis. Setelah manager terpasang, jalankan: sifo-ecosystem native-webui-open" "The built-in Hermes Web UI is not opened automatically. After the manager is installed, run: sifo-ecosystem native-webui-open"
-  fi
-else
-  info "Profil SIFO-only dipilih; Hermes tidak dipasang atau dibuka." "The SIFO-only profile was selected; Hermes is not installed or opened."
-fi
+info "SIFO Core siap: SIFO Super Chat, Ollama Vulkan, dan LiteLLM." "SIFO Core is ready: SIFO Super Chat, Ollama Vulkan, and LiteLLM."
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
 success "$M_DONE" "$M_DONE"
