@@ -442,7 +442,8 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         self.assertTrue(result["ok"])
         self.assertEqual(result["tool_support"], "plain_chat_fallback")
         self.assertEqual(chat.call_args.args[4], [tool])
-        self.assertEqual(chat.call_args.kwargs["max_tokens"], 1)
+        self.assertEqual(chat.call_args.kwargs["max_tokens"], 64)
+        self.assertEqual(result["max_output_tokens"], 64)
         self.assertIn("menolak skema tools", result["message"])
 
     @patch.object(providers.requests, "get")
