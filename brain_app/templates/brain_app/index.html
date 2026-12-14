@@ -1928,6 +1928,7 @@ document.addEventListener('click',event=>{
   const wrapper=close.closest('.sifo-inline-media-player');
   const trigger=wrapper&&wrapper.__sifoTrigger;
   const card=wrapper&&wrapper.closest('.sifo-media-card');
+  wrapper?.__sifoStopPlayer?.();
   if(wrapper&&trigger&&wrapper.parentNode)wrapper.replaceWith(trigger);
   else if(wrapper)wrapper.remove();
   if(card)card.classList.remove('sifo-media-card-playing');
