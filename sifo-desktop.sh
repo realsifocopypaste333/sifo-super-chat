@@ -9,8 +9,10 @@ LANG_CODE="${SIFO_LANG:-id}"
 DATA_HOME="${XDG_DATA_HOME:-$HOME/.local/share}"
 APP_DIR="$DATA_HOME/applications"
 ICON_DIR="$DATA_HOME/icons/hicolor/scalable/apps"
-MAIN_ID="super-sifo-chat"
-STOP_ID="super-sifo-chat-stop"
+MAIN_ID="start-sifo-super-chat"
+STOP_ID="stop-sifo-super-chat"
+LEGACY_MAIN_ID="super-sifo-chat"
+LEGACY_STOP_ID="super-sifo-chat-stop"
 
 say() {
   if [ "$LANG_CODE" = "en" ]; then printf '%s\n' "$2"; else printf '%s\n' "$1"; fi
@@ -95,9 +97,9 @@ install_launchers() {
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Start SIFO Profile
-Name[id]=Mulai Profil SIFO
-Name[en]=Start SIFO Profile
+Name=start-sifo-super-chat
+Name[id]=start-sifo-super-chat
+Name[en]=start-sifo-super-chat
 GenericName=Local AI Applications and Servers
 GenericName[id]=Semua Aplikasi dan Server AI Lokal
 Comment=$main_comment_en
@@ -116,9 +118,9 @@ DESKTOPMAIN
 [Desktop Entry]
 Type=Application
 Version=1.0
-Name=Stop All SIFO
-Name[id]=Matikan Semua SIFO
-Name[en]=Stop All SIFO
+Name=stop-sifo-super-chat
+Name[id]=stop-sifo-super-chat
+Name[en]=stop-sifo-super-chat
 GenericName=Stop All AI Applications and Servers
 GenericName[id]=Matikan Semua Aplikasi dan Server AI
 Comment=$stop_comment_en
@@ -131,15 +133,19 @@ Categories=System;Utility;
 Keywords=SIFO;AI;Stop;Shutdown;Services;
 DESKTOPSTOP
   chmod 0644 "$APP_DIR/$MAIN_ID.desktop" "$APP_DIR/$STOP_ID.desktop"
-  rm -f "$APP_DIR/sifo-super-chat.desktop"
+  # Remove launchers/icons from the previous naming scheme after creating the new entries.
+  rm -f "$APP_DIR/$LEGACY_MAIN_ID.desktop" "$APP_DIR/$LEGACY_STOP_ID.desktop" "$APP_DIR/sifo-super-chat.desktop"
+  rm -f "$ICON_DIR/$LEGACY_MAIN_ID.svg" "$ICON_DIR/$LEGACY_STOP_ID.svg" "$ICON_DIR/sifo-super-chat.svg"
   refresh_cache
   ok "$(say "Menu terpasang: $MAIN_ID dan $STOP_ID" "Menu entries installed: $MAIN_ID and $STOP_ID")"
   ok "$(say "Ikon SVG resolusi-vektor tersedia untuk semua skala layar." "Scalable SVG icons are installed for all display sizes.")"
 }
 
 remove_launchers() {
-  rm -f "$APP_DIR/$MAIN_ID.desktop" "$APP_DIR/$STOP_ID.desktop" "$APP_DIR/sifo-super-chat.desktop"
-  rm -f "$ICON_DIR/$MAIN_ID.svg" "$ICON_DIR/$STOP_ID.svg" "$ICON_DIR/sifo-super-chat.svg"
+  rm -f "$APP_DIR/$MAIN_ID.desktop" "$APP_DIR/$STOP_ID.desktop"
+  rm -f "$APP_DIR/$LEGACY_MAIN_ID.desktop" "$APP_DIR/$LEGACY_STOP_ID.desktop" "$APP_DIR/sifo-super-chat.desktop"
+  rm -f "$ICON_DIR/$MAIN_ID.svg" "$ICON_DIR/$STOP_ID.svg"
+  rm -f "$ICON_DIR/$LEGACY_MAIN_ID.svg" "$ICON_DIR/$LEGACY_STOP_ID.svg" "$ICON_DIR/sifo-super-chat.svg"
   for size in 16 32 48 64 128 256; do
     rm -f "$DATA_HOME/icons/hicolor/${size}x${size}/apps/sifo-super-chat.png"
   done
