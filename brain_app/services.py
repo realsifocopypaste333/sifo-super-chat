@@ -2872,7 +2872,11 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
         query = _media_query(query)
         # Video pages must be able to return a useful 20-result batch; keep a
         # hard upper bound to avoid unbounded provider requests.
-        max_results = max(20, min(int(max_results), 100))
+        requested_results = min(int(max_results), 100)
+        max_results = (
+            max(20, requested_results) if media_kind == "video"
+            else max(1, requested_results)
+        )
         page = max(1, min(int(page), 10))
     except (TypeError, ValueError):
         return ""
