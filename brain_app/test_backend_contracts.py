@@ -56,9 +56,25 @@ class HermesCompressionHistoryRestoreTests(SimpleTestCase):
         loader = source[load_start:load_end]
         self.assertIn("setCompressionMonitorVisible(false,false);", loader)
         self.assertNotIn("localStorage.getItem('sifo-show-compression-monitor')", loader)
-        running_start = source.index("function setCompressionRunning(){")
-        running_end = source.index("\nfunction setCompressionFailure", running_start)
-        self.assertIn("setCompressionMonitorVisible(true,false);", source[running_start:running_end])
+        # Ordinary chat sends must never show a synthetic CHECKING state.
+        self.assertNotIn("function setCompressionRunning(", source)
+        self.assertNotIn("setCompressionRunning()", source)
+        send_start = source.index("async function send(options={})")
+        send_end = source.index("\nasync function stopChat()", send_start)
+        send = source[send_start:send_end]
+        self.assertIn("else setCompressionMonitorVisible(false,false);", send)
+        self.assertNotIn("evaluating_context_and_vulkan", source)
+
+        render_start = source.index("function renderCompressionStatus(stats,response={})")
+        render_end = source.index("\nfunction estimateTokens", render_start)
+        renderer = source[render_start:render_end]
+        for routine_reason in (
+            "'below_compression_threshold'",
+            "'insufficient_middle_window'",
+            "'no_compressible_middle'",
+        ):
+            self.assertIn(routine_reason, renderer)
+        self.assertIn("if(routineSkipReasons.has(reason)", renderer)
 
 
 class HermesCompressionStatusUiContractTests(SimpleTestCase):
