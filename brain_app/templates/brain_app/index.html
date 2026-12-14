@@ -2739,7 +2739,7 @@ async function send(options={}){
   else renderCompressionStatus(d.compression,d);
   const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
   if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);
-  if(d.media_only&&d.media_kind==='video'&&Number(d.media_count)>0){
+  if(d.media_only&&d.media_kind==='video'&&Number(d.media_count)>0&&Number(d.media_page||1)<10){
    const page=Math.max(1,Number(d.media_page)||1);
    const next=document.createElement('button');
    next.type='button';next.className='sifo-video-next-page';
