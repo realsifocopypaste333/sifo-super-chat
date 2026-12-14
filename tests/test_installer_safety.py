@@ -600,9 +600,6 @@ class InstallerDocumentationTests(unittest.TestCase):
         self.assertIn("sifo-ctl.sh --help", testing)
 
 
-class StandaloneInstallerPythonBlockTests
-
-
 class StandaloneInstallerPythonBlockTests(unittest.TestCase):
     def test_brain_config_atomic_write_imports_os(self):
         source = (ROOT / "install-sifo-super-chat.sh").read_text(encoding="utf-8")
