@@ -243,7 +243,14 @@ PROFILE_FILE="$PROFILE_DIR/install-profile"
 START_COMPONENTS="$PROFILE_DIR/start-components"
 as_user mkdir -p "$PROFILE_DIR"
 [[ ! -L "$PROFILE_DIR" && ! -L "$PROFILE_FILE" && ! -L "$START_COMPONENTS" ]] || die "SIFO profile path is a symlink; refusing to change an unverified target."
-if [[ -f "$PROFILE_FILE" ]] && grep -Eq '^(standalone|core)
+if [[ -f "$PROFILE_FILE" ]] && grep -Eq '^(standalone|core)$' "$PROFILE_FILE"; then
+  PROFILE_BACKUP="$PROFILE_FILE.before-normal-profile-$(date +%Y%m%d-%H%M%S)"
+  as_user cp -a "$PROFILE_FILE" "$PROFILE_BACKUP"
+  as_user rm -f "$PROFILE_FILE"
+  say "Penanda pembatas lama dicadangkan dan dilepas; layanan pendamping kembali terlihat." "The old restrictive profile marker was backed up and removed; companion services are visible again."
+fi
+# Never overwrite a previously saved manual/all selection.
+
 if [[ -e "$DIR/venv" && ! -x "$DIR/venv/bin/python3" ]]; then
   die "Existing venv is invalid; it was not removed. Inspect $DIR/venv."
 fi
