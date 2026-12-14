@@ -160,7 +160,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn("hermes gateway install", installer)
         self.assertNotIn("opencode.ai/install", installer)
         self.assertNotIn("/usr/local/bin/sifo-ecosystem auto", installer)
-        self.assertIn('if [ "$INSTALL_SELECTION_MODE" != "core" ]; then', installer)
+        self.assertNotIn('if [ "$INSTALL_SELECTION_MODE" != "core" ]; then', installer)
+        self.assertNotIn("/usr/local/bin/sifo-ecosystem auto", installer)
 
     def test_start_all_starts_every_installed_companion_in_dependency_order(self):
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
@@ -271,7 +272,8 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('companion_selected gateway || companion_selected webui', controller)
         self.assertIn('start_component_selected bridge', ecosystem)
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn('INSTALL_SELECTION_MODE" = "manual"', installer)
+        self.assertIn('INSTALL_SELECTION_MODE="core"', installer)
+        self.assertIn('run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"', installer)
         self.assertIn('start_component_selected()', ecosystem)
         self.assertIn('record_start_component "$component"', ecosystem)
         self.assertIn('start-components', installer)
