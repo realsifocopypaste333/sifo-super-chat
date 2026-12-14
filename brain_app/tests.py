@@ -14,6 +14,7 @@ from django.urls import reverse
 from brain_app.skills import perintah_izinkan
 from brain_app.orchestrator import ensure_repo, atomic_write, commit_repo, create_sqlite_snapshot, run_git
 from brain_app import media as media_engine
+from brain_app import services as services_engine
 from brain_app import providers as provider_engine
 
 
@@ -1047,3 +1048,81 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
             provider_engine.auto_configure_custom_provider("AIza-test", "google")
 
         mock_persist.assert_not_called()
+
+
+class YoutubeDirectSearchRegressionTests(SimpleTestCase):
+    @patch("brain_app.services.requests.get")
+    def test_youtube_html_fallback_extracts_unique_video_renderers(self, mock_get):
+        video_id = "dQw4w9WgXcQ"
+        payload = {
+            "contents": {
+                "items": [
+                    {"videoRenderer": {
+                        "videoId": video_id,
+                        "title": {"runs": [{"text": "Ayumi Hamasaki - Music Video"}]},
+                        "descriptionSnippet": {"runs": [{"text": "Official video"}]},
+                        "thumbnail": {"thumbnails": [
+                            {"url": f"https://i.ytimg.com/vi/{video_id}/hqdefault.jpg"}
+                        ]},
+                    }},
+                    {"videoRenderer": {
+                        "videoId": video_id,
+                        "title": {"simpleText": "Duplicate result"},
+                    }},
+                    {"videoRenderer": {
+                        "videoId": "not-a-video-id",
+                        "title": {"simpleText": "Invalid result"},
+                    }},
+                ]
+            }
+        }
+        response = Mock(status_code=200)
+        response.text = (
+            '<html><script id="ytInitialData" type="application/json">'
+            + json.dumps(payload)
+            + "</script></html>"
+        )
+        response.raise_for_status.return_value = None
+        mock_get.return_value = response
+
+        results = services_engine._youtube_html_search_candidates("Ayumi Hamasaki", 10)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["href"],
+            f"https://www.youtube.com/watch?v={video_id}",
+        )
+        self.assertEqual(results[0]["title"], "Ayumi Hamasaki - Music Video")
+        self.assertTrue(results[0]["_sifo_trusted_youtube_search"])
+        self.assertIn(video_id, results[0]["thumbnail"])
+        self.assertEqual(mock_get.call_args.kwargs["params"]["search_query"], "Ayumi Hamasaki")
+
+    @patch("brain_app.services._peertube_search_candidates", return_value=[])
+    @patch("brain_app.services._bilibili_search_candidates", return_value=[])
+    @patch("brain_app.services._odysee_search_candidates", return_value=[])
+    @patch("brain_app.services._piped_search_candidates", return_value=[])
+    @patch("brain_app.services._invidious_search_candidates", return_value=[])
+    @patch("brain_app.services._youtube_html_search_candidates", return_value=[])
+    @patch("brain_app.services._youtube_search_candidates", return_value=[])
+    @patch("brain_app.services.DDGS")
+    def test_valid_youtube_site_search_result_is_not_dropped_by_title_filter(
+        self, mock_ddgs, *_provider_mocks
+    ):
+        client = Mock()
+        client.videos.return_value = []
+        client.text.side_effect = lambda query, max_results: (
+            [{
+                "title": "Localized music upload",
+                "href": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
+                "body": "Official performance",
+            }]
+            if "site:youtube.com" in query else []
+        )
+        mock_ddgs.return_value = client
+
+        result = services_engine._tool_platform_media_search(
+            "Ayumi Hamasaki", 50, "video"
+        )
+
+        self.assertIn("![video: YouTube | Localized music upload", result)
+        self.assertIn("https://www.youtube.com/embed/dQw4w9WgXcQ", result)
