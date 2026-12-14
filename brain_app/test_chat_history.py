@@ -459,9 +459,9 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
                 (conversation_id, previous_cards),
             )
 
-        with patch("brain_app.views.get_db", side_effect=self.connect), \\
-             patch("brain_app.views.tool_video_search") as video_search, \\
-             patch("brain_app.views.proses_chat_ai") as generate, \\
+        with patch("brain_app.views.get_db", side_effect=self.connect), \
+             patch("brain_app.views.tool_video_search") as video_search, \
+             patch("brain_app.views.proses_chat_ai") as generate, \
              patch("brain_app.views._require_full_vulkan_gpu") as gpu_guard:
             response = views.api_chat_upload(
                 self.request(
