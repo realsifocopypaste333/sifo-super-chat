@@ -1102,7 +1102,10 @@ def _cloudflare_model_display_name(model_id, item=None):
 
     # Separate family names from embedded version numbers, then normalize
     # common model acronyms while retaining sizes and quantization suffixes.
-    slug = re.sub(r"([a-z])([0-9])", r"\1 \2", slug, flags=re.IGNORECASE)
+    slug = re.sub(
+        r"^(qwen|gemma|llama|glm|gpt|deepseek|mistral|nemotron|kimi|phi)(?=[0-9])",
+        r"\1 ", slug, flags=re.IGNORECASE,
+    )
     token_names = {
         "glm": "GLM", "gpt": "GPT", "oss": "OSS", "fp8": "FP8",
         "it": "IT", "a4b": "A4B", "a2b": "A2B", "a12b": "A12B",
