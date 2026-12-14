@@ -64,6 +64,29 @@ user_has_command() {
 user_command_path() {
   run_as_user env PATH="$(user_bin_path)" bash -c 'command -v "$1"' _ "$1"
 }
+systemd_unit_is_active() {
+  local scope="$1" unit="$2"
+  if [[ "$scope" == user ]]; then
+    user_systemctl is-active --quiet "$unit"
+  else
+    systemctl_root is-active --quiet "$unit"
+  fi
+}
+show_unit_diagnostics() {
+  local scope="$1" unit="$2"
+  say "=== DIAGNOSTIK SYSTEMD: $unit ($scope) ==="
+  if [[ "$scope" == user ]]; then
+    user_systemctl --no-pager --full status "$unit" 2>&1 || true
+    run_as_user journalctl --user -u "$unit" -n 45 --no-pager 2>&1 || true
+  else
+    systemctl_root --no-pager --full status "$unit" 2>&1 || true
+    if (( EUID == 0 )); then
+      journalctl -u "$unit" -n 45 --no-pager 2>&1 || true
+    else
+      sudo journalctl -u "$unit" -n 45 --no-pager 2>&1 || true
+    fi
+  fi
+}
 systemctl_root() { if (( EUID == 0 )); then systemctl "$@"; else sudo systemctl "$@"; fi; }
 has_sys_unit() { systemctl_root cat "$1" >/dev/null 2>&1; }
 has_user_unit() { user_systemctl cat "$1" >/dev/null 2>&1; }
@@ -1155,30 +1178,29 @@ cmd_repair_existing() {
     gateway_scope=system; gateway_unit="$gateway_system_unit"
   fi
   if [[ -n "$gateway_unit" ]]; then
-    if [[ "$gateway_scope" == user ]]; then
-      unit_state="$(user_systemctl is-active "$gateway_unit" 2>/dev/null || true)"
-      if [[ "$unit_state" == active ]]; then
-        say "KEEP: $gateway_unit sudah active."
-      elif [[ "$unit_state" == activating ]]; then
-        say "REPAIR: $gateway_unit macet activating; restart unit existing."
-        user_systemctl restart "$gateway_unit" || failures=1
-      else
-        say "REPAIR: $gateway_unit status $unit_state; reset-failed lalu start unit existing."
+    unit_state="$([[ "$gateway_scope" == user ]] && user_systemctl is-active "$gateway_unit" 2>/dev/null || systemctl_root is-active "$gateway_unit" 2>/dev/null || true)"
+    if [[ "$unit_state" == active ]]; then
+      say "KEEP: $gateway_unit sudah active."
+    elif [[ "$unit_state" == activating ]]; then
+      say "REPAIR: $gateway_unit macet activating; restart unit existing."
+      if [[ "$gateway_scope" == user ]]; then user_systemctl restart "$gateway_unit" || failures=1
+      else systemctl_root restart "$gateway_unit" || failures=1; fi
+    else
+      say "REPAIR: $gateway_unit status $unit_state; reset-failed lalu start unit existing."
+      if [[ "$gateway_scope" == user ]]; then
         user_systemctl reset-failed "$gateway_unit" 2>/dev/null || true
         user_systemctl start "$gateway_unit" || failures=1
-      fi
-    else
-      unit_state="$(systemctl_root is-active "$gateway_unit" 2>/dev/null || true)"
-      if [[ "$unit_state" == active ]]; then
-        say "KEEP: $gateway_unit sudah active."
-      elif [[ "$unit_state" == activating ]]; then
-        say "REPAIR: $gateway_unit macet activating; restart unit existing."
-        systemctl_root restart "$gateway_unit" || failures=1
       else
-        say "REPAIR: $gateway_unit status $unit_state; reset-failed lalu start unit existing."
         systemctl_root reset-failed "$gateway_unit" 2>/dev/null || true
         systemctl_root start "$gateway_unit" || failures=1
       fi
+    fi
+    if systemd_unit_is_active "$gateway_scope" "$gateway_unit"; then
+      say "OK: $gateway_unit terverifikasi active."
+    else
+      say "ERROR: $gateway_unit belum active setelah perbaikan."
+      show_unit_diagnostics "$gateway_scope" "$gateway_unit"
+      failures=1
     fi
   else
     say "INFO: Tidak ada Hermes Gateway unit yang terdaftar pada user/system scope; tidak membuat unit baru."
@@ -1210,6 +1232,23 @@ cmd_repair_existing() {
   else
     say "INFO: Hermes WebUI unit systemd tidak ditemukan; tidak membuat unit baru."
   fi
+  if has_user_unit hermes-webui.service; then
+    if ! user_systemctl is-active --quiet hermes-webui.service 2>/dev/null || ! webui_healthy; then
+      say "ERROR: Hermes WebUI user unit belum sehat setelah perbaikan."
+      show_unit_diagnostics user hermes-webui.service
+      failures=1
+    else
+      say "OK: Hermes WebUI user unit active dan /health merespons."
+    fi
+  elif has_sys_unit hermes-webui.service; then
+    if ! systemctl_root is-active --quiet hermes-webui.service 2>/dev/null || ! webui_healthy; then
+      say "ERROR: Hermes WebUI system unit belum sehat setelah perbaikan."
+      show_unit_diagnostics system hermes-webui.service
+      failures=1
+    else
+      say "OK: Hermes WebUI system unit active dan /health merespons."
+    fi
+  fi
 
   # OpenCode Web: operate its existing user unit directly. No CLI install,
   # no new unit file, and no changes when the service is already healthy.
@@ -1227,6 +1266,15 @@ cmd_repair_existing() {
     fi
   else
     say "INFO: opencode-web.service tidak terpasang; dilewati."
+  fi
+  if has_user_unit opencode-web.service; then
+    if ! user_systemctl is-active --quiet opencode-web.service 2>/dev/null || ! port_open "$OPENCODE_PORT"; then
+      say "ERROR: OpenCode Web belum active/listen setelah perbaikan."
+      show_unit_diagnostics user opencode-web.service
+      failures=1
+    else
+      say "OK: OpenCode Web active dan port $OPENCODE_PORT listen."
+    fi
   fi
 
   # Explicitly leave Ollama, LiteLLM, SIFO, LAN Bridge and every already-active
