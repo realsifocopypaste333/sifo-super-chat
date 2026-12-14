@@ -132,14 +132,76 @@ def _get_youtube_stream_format(video_id, media_kind="video"):
         "noplaylist": True,
         "format": format_selector,
         "socket_timeout": 12,
-        "retries": 1,
-        "extractor_retries": 1,
+        "retries": 2,
+        "extractor_retries": 2,
+        # yt-dlp's Python API expects CLI-style extractor arguments as a list.
+        # Explicit clients avoid server-dependent automatic client selection.
+        "extractor_args": {
+            "youtube": [
+                "player_client=android,ios,web_safari,tv,override",
+            ],
+        },
+        "js_runtimes": {"node": {}},
     }
     watch_url = "https://www.youtube.com/watch?v=" + video_id
-    with yt_dlp.YoutubeDL(options) as extractor:
-        info = extractor.extract_info(watch_url, download=False)
+    info = None
+    last_error = None
+    client_profiles = (
+        "android,ios,web_safari,tv",
+        "android",
+        "ios",
+        "web_safari",
+    )
+    for player_clients in client_profiles:
+        options["extractor_args"]["youtube"] = [
+            f"player_client={player_clients},override",
+        ]
+        try:
+            with yt_dlp.YoutubeDL(options) as extractor:
+                candidate_info = extractor.extract_info(watch_url, download=False)
+        except Exception as exc:
+            last_error = exc
+            logger.info(
+                "yt-dlp stream resolution with %s failed: %s",
+                player_clients, exc.__class__.__name__,
+            )
+            continue
 
-    selected = info if isinstance(info, dict) else {}
+        if not isinstance(candidate_info, dict):
+            continue
+        info = candidate_info
+        direct_url = candidate_info.get("url")
+        if _youtube_googlevideo_url(direct_url):
+            break
+
+        formats = candidate_info.get("formats")
+        if isinstance(formats, list):
+            has_supported_format = any(
+                isinstance(item, dict)
+                and _youtube_googlevideo_url(item.get("url"))
+                and (
+                    item.get("acodec") not in (None, "", "none")
+                    if media_kind == "audio"
+                    else item.get("acodec") not in (None, "", "none")
+                    and item.get("vcodec") not in (None, "", "none")
+                )
+                and (
+                    media_kind == "audio"
+                    or item.get("ext") in {"mp4", "webm"}
+                )
+                for item in formats
+            )
+            if has_supported_format:
+                break
+
+    if not isinstance(info, dict):
+        if last_error:
+            raise RuntimeError(
+                "yt-dlp gagal mengambil metadata video YouTube dengan klien alternatif."
+            ) from last_error
+        raise RuntimeError("yt-dlp tidak mengembalikan metadata video YouTube.")
+
+    selected = info
     stream_url = selected.get("url")
     if not isinstance(stream_url, str) or not _youtube_googlevideo_url(stream_url):
         formats = selected.get("formats") if isinstance(selected.get("formats"), list) else []
