@@ -3799,7 +3799,10 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
         f"{base_url.rstrip('/')}/chat/completions", json=payload,
         headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
     )
-    if res.status_code >= 400 and _cloudflare_account_id_from_base_url(base_url):
+    if (
+        _cloudflare_account_id_from_base_url(base_url)
+        and getattr(res, "status_code", 0) >= 400
+    ):
         _cloudflare_chat_http_error(res, model, key)
     res.raise_for_status()
     try:
