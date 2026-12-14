@@ -727,7 +727,7 @@ def _require_vulkan_gpu_acceleration(result):
 _require_full_vulkan_gpu = _require_vulkan_gpu_acceleration
 
 
-_CHAT_VIDEO_CARD_RE = re.compile(r"!\\[video:\\s*[^\\]\\r\\n]+\\]\\([^)]+\\)", re.IGNORECASE)
+_CHAT_VIDEO_CARD_RE = re.compile(r"!\[video:[^\]]+\]\([^)]+\)", re.IGNORECASE)
 
 
 def _limit_video_cards_for_chat(answer, remaining, language="id"):
@@ -751,13 +751,12 @@ def _limit_video_cards_for_chat(answer, remaining, language="id"):
     limited = _CHAT_VIDEO_CARD_RE.sub(keep_or_drop, text)
     if removed:
         notice = (
-            f"\\n\\nBatas 50 video per percakapan tercapai. {removed} kartu video tambahan tidak ditampilkan."
+            f"\n\nBatas 50 video per percakapan tercapai. {removed} kartu video tambahan tidak ditampilkan."
             if not str(language or "id").lower().startswith("en")
-            else f"\\n\\nThe 50-video limit for this chat has been reached. {removed} additional video cards were omitted."
+            else f"\n\nThe 50-video limit for this chat has been reached. {removed} additional video cards were omitted."
         )
         limited = limited.rstrip() + notice
     return limited
-
 
 def _build_direct_media_result(
     media_request,
