@@ -812,8 +812,8 @@ def _build_direct_media_result(
         media_has_next_page = (
             video_page == 1 and media_count >= 30 and media_remaining > 0
         )
-        fallback_id = "Tidak ada video YouTube yang tersedia saat ini, dan tidak ada hasil cadangan yang bisa diputar."
-        fallback_en = "No YouTube videos are available right now, and no playable fallback results were found."
+        fallback_id = "Tidak ada hasil video YouTube untuk pencarian ini."
+        fallback_en = "No YouTube video results were found for this search."
     if not media_answer:
         media_answer = fallback_en if str(language or "id").lower().startswith("en") else fallback_id
     return {
