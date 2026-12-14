@@ -1091,6 +1091,7 @@ def api_provider_auto_configure(request):
         result = auto_configure_custom_provider(
             data.get("api_key", ""), data.get("provider", ""),
             account_tier=data.get("account_tier", "auto"),
+            account_id=data.get("account_id", ""),
         )
     except ValueError as exc:
         return _bad(str(exc))
