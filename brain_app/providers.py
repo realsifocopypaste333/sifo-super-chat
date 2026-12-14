@@ -1126,7 +1126,10 @@ def discover_cloudflare_model_catalog(api_key, account_id):
         for item in entries:
             if not isinstance(item, dict):
                 continue
-            model_id = item.get("name") or item.get("id") or item.get("model")
+            # Cloudflare's account model catalogue exposes the executable
+            # model identifier as `id`; `name` is only a display label when
+            # both fields are present.
+            model_id = item.get("id") or item.get("model") or item.get("name")
             if not isinstance(model_id, str):
                 continue
             model_id = model_id.strip()
@@ -1144,7 +1147,7 @@ def discover_cloudflare_model_catalog(api_key, account_id):
             records.append(_catalog_record(
                 model_id,
                 "free" if is_auto_free else "unknown",
-                item.get("description") or model_id,
+                item.get("display_name") or item.get("name") or item.get("description") or model_id,
                 (
                     "Cloudflare Workers AI standard Auto candidate; the API token does not expose account billing."
                     if is_auto_free else
