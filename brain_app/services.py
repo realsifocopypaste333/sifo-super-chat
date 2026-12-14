@@ -2563,12 +2563,9 @@ def _youtube_search_candidates(query: str, max_results: int):
                 )
                 continue
 
-            # Preserve the fast relevance-first path for ordinary batches.
-            # Beyond YouTube's roughly 1,000-result search window, merge the
-            # date-sorted search so later batches can include additional unique IDs.
-            if candidates and limit <= YOUTUBE_SEARCH_SORT_LIMIT:
-                break
-
+            # Continue through the alternate search profile only while the
+            # requested cumulative window is not full. This fills short batches
+            # and allows the date-sorted result set to extend beyond 1,000 IDs.
         if not candidates:
             logger.warning("yt-dlp exhausted all YouTube search client profiles without valid video IDs.")
         return candidates[:limit]
