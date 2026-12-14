@@ -3145,11 +3145,11 @@ $('custom-provider-model-activate')?.addEventListener('click',async()=>{
  const modelName=providerModelDisplayName(providerId,model);
  const modelLabel=providerId==='cloudflare_workers_ai'?modelName+' ('+model+')':modelName;
  const probePrompt=providerId==='cloudflare_workers_ai'
-  ?'Uji chat SIFO lengkap untuk '+modelLabel+'? Probe mengirim skema tools pencarian/workspace/LSP/skills yang dipakai percakapan normal, dengan maksimal 1 output token. Biaya prompt tetap mungkin berlaku.'
+  ?'Uji chat SIFO lengkap untuk '+modelLabel+'? Probe mengirim skema tools pencarian/workspace/LSP/skills yang dipakai percakapan normal, dengan batas 64 output tokens agar model reasoning sempat menyelesaikan jawaban. Biaya prompt tetap mungkin berlaku.'
   :'Uji akses nyata untuk '+modelLabel+'? SIFO mengirim permintaan chat dengan maksimal 1 output token. Provider masih dapat mengenakan biaya prompt/minimum.';
  if(!window.confirm(probePrompt))return;
  button.disabled=true;
- $('custom-provider-model-status').textContent='Mengirim probe maksimal 1 token untuk '+modelLabel+'…';
+ $('custom-provider-model-status').textContent='Mengirim probe chat penuh untuk '+modelLabel+'…';
  try{
   const probe=await json('/api/provider/profiles/',{action:'probe_model',profile_id:profileId,model});
   const result=await json('/api/provider/profiles/',{action:'activate',profile_id:profileId,model});
@@ -3164,7 +3164,7 @@ $('custom-provider-model-activate')?.addEventListener('click',async()=>{
     :probe.tool_support==='plain_chat_fallback'?' · chat teks berhasil, tetapi model menolak tools SIFO dan akan memakai fallback teks'
     :' · kompatibilitas tools belum terkonfirmasi')
    :'';
-  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+modelLabel+' berhasil menjalankan probe (HTTP '+probe.http_status+', maks. 1 output token)'+toolStatus+' dan sudah diaktifkan. Model tersedia di pemilih AI utama.';
+  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+modelLabel+' berhasil menjalankan probe (HTTP '+probe.http_status+', maks. '+probe.max_output_tokens+' output tokens)'+toolStatus+' dan sudah diaktifkan. Model tersedia di pemilih AI utama.';
   select.dataset.autoModel=model;
  }catch(error){$('custom-provider-model-status').textContent='Model belum lolos uji akses atau aktivasi: '+error.message}
  finally{button.disabled=false}
