@@ -599,3 +599,33 @@ class SystemToolSecurityTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class InstallerDocumentationTests(unittest.TestCase):
+    def test_installation_guides_match_the_current_six_choice_menu_and_standalone_submenu(self):
+        root = ROOT
+        installer = (root / "install.sh").read_text(encoding="utf-8")
+        standalone = (root / "install-sifo-super-chat.sh").read_text(encoding="utf-8")
+        help_doc = (root / "HELP.md").read_text(encoding="utf-8")
+        technical = (root / "TECHNICAL-REFERENCE.md").read_text(encoding="utf-8")
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        install_guide = (root / "docs/INSTALL-SIFO-ONLY.md").read_text(encoding="utf-8")
+        checklist = (root / "docs/RELEASE-CHECKLIST.md").read_text(encoding="utf-8")
+
+        self.assertIn("Pilihan [1/2/3/4/5/6] (default 4)", installer)
+        self.assertIn("Pilihan [1/2] (default 2)", installer)
+        self.assertIn("main-menu option 3, then submenu option 1", installer)
+        self.assertIn("submenu option 1", standalone)
+        self.assertIn("Custom AI Models page", standalone)
+        for document in (help_doc, technical, readme, install_guide):
+            self.assertIn("Legacy SIFO Core", document)
+            self.assertIn("Standalone", document)
+            self.assertIn("submenu", document.lower())
+        self.assertIn("six main-menu choices", technical)
+        self.assertIn("enam pilihan menu utama", technical)
+        self.assertIn("six choices", help_doc)
+        self.assertIn("enam pilihan", help_doc)
+        self.assertIn("all six main installer menu choices", checklist)
+        self.assertNotIn("offers five profiles", technical)
+        self.assertNotIn("menampilkan lima profil", help_doc)
+        self.assertNotIn("choose one of five profiles", help_doc)
