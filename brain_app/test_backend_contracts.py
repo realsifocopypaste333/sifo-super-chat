@@ -271,6 +271,8 @@ class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
         self.assertIn("n=document.createElement('iframe')", player_handler)
         self.assertIn("n.src=mediaUrl", player_handler)
         self.assertIn("n.referrerPolicy='strict-origin-when-cross-origin'", player_handler)
+        self.assertIn("sifo-youtube-audio-embed", player_handler)
+        self.assertIn(".sifo-youtube-audio-embed{height:auto;aspect-ratio:16/9", source)
         self.assertNotIn("youtubeFallbackPlayers", player_handler)
         self.assertNotIn("Invidious", source)
         self.assertNotIn("api/media/youtube/", source)
