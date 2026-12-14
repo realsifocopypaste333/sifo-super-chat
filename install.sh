@@ -1286,9 +1286,9 @@ SEOF
 $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
-After=network.target ollama.service $LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
-Requires=ollama.service $LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
-PropagatesStopTo=sifo-litellm.service ollama.service sifo-git-orchestrator.service
+After=network.target $LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
+Requires=$LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
+PropagatesStopTo=sifo-git-orchestrator.service
 
 [Service]
 Type=simple
