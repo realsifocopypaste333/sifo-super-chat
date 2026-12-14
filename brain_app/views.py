@@ -134,7 +134,7 @@ def _get_youtube_stream_format(video_id, media_kind="video"):
         "socket_timeout": 12,
         "retries": 2,
         "extractor_retries": 2,
-        "js_runtimes": {"node": {}},
+        "js_runtimes": {"deno": {}, "node": {}},
         # yt-dlp's Python API expects CLI-style extractor arguments as a list.
         # Explicit clients avoid server-dependent automatic client selection.
         "extractor_args": {
