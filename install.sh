@@ -922,6 +922,7 @@ if [ -z "$OLLAMA_BIN" ] || [ ! -x "$OLLAMA_BIN" ]; then
   exit 1
 fi
 
+if [ "$OLLAMA_ACTION" = "install-vulkan" ]; then
 echo ""
 step "04" "Deteksi akselerasi perangkat keras" "Hardware acceleration detection"
 BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
@@ -1011,6 +1012,7 @@ if [ "$OLLAMA_ACTION" = "install-vulkan" ] && command -v systemctl >/dev/null 2>
 else
   error "Layanan systemd Ollama tidak ditemukan. Mode Vulkan ketat tidak dapat diterapkan." "The Ollama systemd service was not detected. Strict Vulkan mode cannot be applied."
   exit 1
+fi
 fi
 
 # Keep private runtime configuration outside Git. Never overwrite an existing .env.
@@ -1241,12 +1243,15 @@ SUDOERS_TMP=""
 # Preserve any existing system/user LiteLLM service and its configuration.
 LEGACY_SYSTEM_LITELLM_EXECSTART="$($SUDO systemctl show litellm.service -p ExecStart --value 2>/dev/null || true)"
 EXISTING_LITELLM=0
+LITELLM_SYSTEM_DEPENDENCY="sifo-litellm.service"
 if $SUDO systemctl cat litellm.service >/dev/null 2>&1 && [[ "$LEGACY_SYSTEM_LITELLM_EXECSTART" == *litellm* ]]; then
   EXISTING_LITELLM=1
+  LITELLM_SYSTEM_DEPENDENCY="litellm.service"
 fi
 LEGACY_USER_LITELLM_FILE="$APP_HOME/.config/systemd/user/litellm.service"
 if [ -e "$LEGACY_USER_LITELLM_FILE" ] || [ -L "$LEGACY_USER_LITELLM_FILE" ]; then
   EXISTING_LITELLM=1
+  LITELLM_SYSTEM_DEPENDENCY=""
 fi
 if [ "$EXISTING_LITELLM" -eq 1 ]; then
   info "LiteLLM existing dipertahankan; tidak dihentikan, dinonaktifkan, atau ditimpa." "Existing LiteLLM is preserved; it is not stopped, disabled, or overwritten."
@@ -1281,8 +1286,8 @@ SEOF
 $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
-After=network.target ollama.service sifo-litellm.service sifo-git-orchestrator.service
-Requires=ollama.service sifo-litellm.service sifo-git-orchestrator.service
+After=network.target ollama.service $LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
+Requires=ollama.service $LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
 PropagatesStopTo=sifo-litellm.service ollama.service sifo-git-orchestrator.service
 
 [Service]
@@ -1334,11 +1339,12 @@ WantedBy=multi-user.target
 SEOF
 
 $SUDO systemctl daemon-reload
-$SUDO systemctl enable ollama sifo-git-orchestrator sifo-super-chat
-# Always use the single SIFO-owned system unit and the SIFO venv.
-$SUDO systemctl enable --now sifo-litellm.service
-if ! $SUDO systemctl is-active --quiet ollama.service; then
-  $SUDO systemctl start ollama.service
+$SUDO systemctl enable sifo-git-orchestrator sifo-super-chat
+# Existing Ollama is never enabled, started, stopped, or restarted by an app update.
+if [ "$EXISTING_LITELLM" -eq 0 ]; then
+  $SUDO systemctl enable --now sifo-litellm.service
+else
+  $SUDO systemctl disable --now sifo-litellm.service >/dev/null 2>&1 || true
 fi
 sleep 3
 # Required runtime models for deploy/litellm_config.yaml and SIFO embeddings.
