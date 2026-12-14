@@ -94,7 +94,7 @@ The custom adapter calls `POST {base_url}/chat/completions` using the OpenAI Cha
 
 ### Connection test
 
-The test sends one short prompt with an 8-token maximum and a 25-second request timeout. It verifies an HTTP success response and a non-empty `choices` array. It is a smoke test, not a load test and not a guarantee that every later request will succeed.
+For most generic OpenAI-compatible profiles, the test sends one short prompt with an 8-token maximum and a 25-second request timeout and checks for a non-empty `choices` array. Cloudflare Workers AI is tested separately through its native Run model endpoint with the full SIFO tool schema and a 64-token output cap; it checks the native `result.response` / `result.tool_calls` result. Both are billable inference probes, not load tests or guarantees that every later request will succeed.
 
 ### Current limitations
 
