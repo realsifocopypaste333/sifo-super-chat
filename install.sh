@@ -1564,7 +1564,7 @@ esac
 
 # Existing personal Hermes credentials, configuration, session token and ~/.hermes data are preserved.
 # Native Hermes configuration is not changed during automatic installation.
-# Manual access is handled by sifo-ecosystem native-webui-open.
+# SIFO Core installer does not manage companion applications or services.
 
 # Every non-core installer profile leaves companion WebUIs/Gateway stopped.
 # Components can be installed/updated manually, then started later with sifo-ecosystem.
