@@ -524,6 +524,35 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertEqual(rendered.count("![video:"), 20)
         self.assertEqual(len(set(re.findall(r"youtube.com/embed/([A-Za-z0-9_-]+)", rendered))), 20)
 
+    def test_video_search_next_page_returns_a_different_ranked_slice(self):
+        ddgs = Mock()
+        records = [
+            {
+                "title": f"Ayumi Hamasaki concert video {index}",
+                "href": f"https://www.youtube.com/watch?v=Video{index:07d}",
+                "description": "Ayumi Hamasaki concert",
+            }
+            for index in range(40)
+        ]
+        ddgs.videos.return_value = records
+        ddgs.text.return_value = []
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ):
+            first = services.tool_video_search("Ayumi Hamasaki", max_results=20, page=1)
+            second = services.tool_video_search("Ayumi Hamasaki", max_results=20, page=2)
+        first_ids = set(re.findall(r"youtube.com/embed/([A-Za-z0-9_-]+)", first))
+        second_ids = set(re.findall(r"youtube.com/embed/([A-Za-z0-9_-]+)", second))
+        self.assertEqual(len(first_ids), 20)
+        self.assertEqual(len(second_ids), 20)
+        self.assertTrue(first_ids.isdisjoint(second_ids))
+
     def test_video_cards_show_thumbnails_and_platform_fallback_links(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
@@ -538,6 +567,9 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("setLoop", source)
         self.assertIn("setVolume", source)
         self.assertIn("enablejsapi", source)
+        self.assertIn("sifo-video-next-page", source)
+        self.assertIn("mediaPage:page+1", source)
+        self.assertIn("media_page", source)
         self.assertIn("Buka di ", source)
         self.assertIn("Open original on ", source)
         self.assertIn("segments.length!==1||/^[A-Za-z0-9_@.-]{1,150}:[0-9a-f]{16,64}$/i.test(segments[0])", source)
