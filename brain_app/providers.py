@@ -1036,9 +1036,139 @@ def _anthropic_model_catalog(base_url, api_key):
     return records
 
 
+def _cloudflare_account_id_from_base_url(base_url):
+    try:
+        parsed = urlsplit(_valid_custom_base_url(base_url))
+    except ValueError:
+        return ""
+    match = re.fullmatch(
+        r"/client/v4/accounts/([0-9a-fA-F]{32})/ai/v1",
+        (parsed.path or "").rstrip("/"),
+    )
+    return match.group(1) if match else ""
+
+
+def discover_cloudflare_model_catalog(api_key, account_id):
+    """Verify a scoped Cloudflare token, then fetch its account's Workers AI text models.
+
+    This is metadata-only: it does not send a chat completion or consume inference
+    neurons. The separate Workers AI OpenAI-compatible endpoint is used at runtime.
+    """
+    api_key = normalize_provider_api_key(api_key)
+    if not api_key.startswith(("cfut_", "cfat_")):
+        raise ValueError(
+            "Cloudflare Workers AI memerlukan User API Token (cfut_) atau Account API Token (cfat_). "
+            "Global API Key (cfk_) memakai skema autentikasi berbeda dan belum didukung detektor ini."
+        )
+    account_id = str(account_id or "").strip()
+    if not re.fullmatch(r"[0-9a-fA-F]{32}", account_id):
+        raise ValueError(
+            "Cloudflare Account ID wajib diisi dengan 32 karakter heksadesimal. "
+            "Ambil dari halaman Overview akun Cloudflare."
+        )
+
+    headers = {"Authorization": f"Bearer {api_key}", "Accept": "application/json"}
+    verify_url = "https://api.cloudflare.com/client/v4/user/tokens/verify"
+    try:
+        verify = requests.get(verify_url, headers=headers, timeout=(5, 20))
+    except requests.RequestException as exc:
+        raise ModelAccessUncertain(
+            "Tidak dapat menghubungi Cloudflare Token Verify API ("
+            + exc.__class__.__name__ + "). Periksa jaringan keluar HTTPS."
+        ) from exc
+    if verify.status_code >= 400:
+        _provider_models_http_error(verify, "Cloudflare Token Verify", api_key)
+    try:
+        verify_payload = verify.json()
+    except (ValueError, TypeError) as exc:
+        raise RuntimeError("Cloudflare Token Verify mengembalikan JSON yang tidak valid.") from exc
+    token_result = verify_payload.get("result") if isinstance(verify_payload, dict) else None
+    if not isinstance(verify_payload, dict) or verify_payload.get("success") is not True:
+        _provider_models_http_error(verify, "Cloudflare Token Verify", api_key)
+    if not isinstance(token_result, dict) or str(token_result.get("status", "")).lower() != "active":
+        raise ProviderAuthenticationError(
+            "Cloudflare menolak token atau status token bukan active. Buat token baru dengan scope Workers AI."
+        )
+
+    endpoint = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/models/search"
+    records, seen = [], set()
+    for page in range(1, 6):
+        try:
+            response = requests.get(
+                endpoint,
+                headers=headers,
+                params={
+                    "task": "Text Generation",
+                    "per_page": 100,
+                    "page": page,
+                    "hide_experimental": "true",
+                },
+                timeout=(5, 25),
+            )
+        except requests.RequestException as exc:
+            raise ModelAccessUncertain(
+                "Tidak dapat membaca katalog model Cloudflare ("
+                + exc.__class__.__name__ + ")."
+            ) from exc
+        if response.status_code >= 400:
+            _provider_models_http_error(response, "Cloudflare Workers AI Models", api_key)
+        try:
+            payload = response.json()
+        except (ValueError, TypeError) as exc:
+            raise RuntimeError("Cloudflare Model Search mengembalikan JSON yang tidak valid.") from exc
+        entries = payload.get("result") if isinstance(payload, dict) and payload.get("success") is True else None
+        if not isinstance(entries, list):
+            raise RuntimeError(
+                "Cloudflare Model Search tidak mengembalikan katalog result[]. "
+                "Pastikan token memiliki izin Workers AI Metadata Read atau Workers AI Read."
+            )
+        for item in entries:
+            if not isinstance(item, dict):
+                continue
+            model_id = item.get("name") or item.get("id") or item.get("model")
+            if not isinstance(model_id, str):
+                continue
+            model_id = model_id.strip()
+            if not model_id or len(model_id) > 200 or model_id in seen:
+                continue
+            task = item.get("task")
+            if isinstance(task, dict):
+                task = task.get("name") or task.get("type") or ""
+            if task and str(task).strip().lower().replace("-", " ") not in {
+                "text generation", "text-generation"
+            }:
+                continue
+            seen.add(model_id)
+            is_auto_free = model_id == "@cf/meta/llama-3.1-8b-instruct"
+            records.append(_catalog_record(
+                model_id,
+                "free" if is_auto_free else "unknown",
+                item.get("description") or model_id,
+                (
+                    "Cloudflare Workers AI standard Auto candidate; the API token does not expose account billing."
+                    if is_auto_free else
+                    "Cloudflare Workers AI account catalogue; per-model billing eligibility is not exposed by this endpoint."
+                ),
+            ))
+        if len(entries) < 100:
+            break
+
+    if not records:
+        raise RuntimeError(
+            "Token Cloudflare aktif, tetapi katalog tidak memuat model Text Generation untuk Account ID ini. "
+            "Periksa scope token, Account ID, dan akses Workers AI pada akun."
+        )
+    return records
+
+
 def discover_profile_model_catalog(provider_id, base_url, api_key):
     """Classify models only from current provider catalogues or explicit price evidence."""
     provider_id = str(provider_id or "custom").strip().lower()
+    if provider_id == "cloudflare_workers_ai":
+        account_id = _cloudflare_account_id_from_base_url(base_url)
+        if not account_id:
+            raise ValueError("Base URL Cloudflare tidak memuat Account ID yang valid.")
+        return discover_cloudflare_model_catalog(api_key, account_id)
     if provider_id == "openrouter":
         return [
             _catalog_record(
@@ -1246,6 +1376,18 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
     requested = str(requested_tier or "auto").strip().lower()
     if requested not in {"auto", "free", "paid"}:
         raise ValueError("Account tier harus Auto, Free, atau Paid.")
+    if provider_id == "cloudflare_workers_ai":
+        # Cloudflare's token verification does not disclose the account's billing
+        # plan. Auto is therefore conservative: only expose the maintained,
+        # standard Workers AI model used by the official compatibility example.
+        if requested == "paid":
+            return "paid", "user_confirmed: Cloudflare Paid usage selected explicitly; check account billing and neuron consumption."
+        if requested == "free":
+            return "free", "user_selected: only the maintained Cloudflare Workers AI Auto candidate is enabled."
+        return "free_unconfirmed", (
+            "free_model_filter: Auto enables the maintained standard Workers AI candidate only. "
+            "The token does not reveal account billing; Cloudflare free neuron allowance and any paid overage depend on the account plan."
+        )
     if provider_id == "requesty":
         # Requesty billing is model-based, not a single Free/Paid key tier.
         # /v1/models is authenticated and already scopes the catalogue to the
@@ -1299,8 +1441,8 @@ def _resolve_profile_account_tier(provider_id, requested_tier, api_key):
 
 
 def _models_allowed_for_tier(provider_id, catalog, resolved_tier):
-    if provider_id in {"google", "groq"} and resolved_tier == "free_unconfirmed":
-        # Auto never enables models outside the provider's official Free-eligible catalogue.
+    if provider_id in {"google", "groq", "cloudflare_workers_ai"} and resolved_tier == "free_unconfirmed":
+        # Auto never enables models outside the provider's maintained Free-eligible catalogue.
         return [item for item in catalog if item.get("tier_class") == "free"]
     if provider_id == "requesty":
         if resolved_tier == "free":
@@ -1363,7 +1505,7 @@ def _annotate_catalog_for_account(provider_id, catalog, resolved_tier):
     return output
 
 
-def detect_custom_provider(api_key, provider_hint=""):
+def detect_custom_provider(api_key, provider_hint="", account_id=""):
     """Resolve known API-key formats to registered provider endpoints and transports."""
     # Providers use OpenAI-compatible endpoints unless a dedicated native adapter
     # is registered (currently Google Gemini and Anthropic). Native-only APIs such
@@ -1377,8 +1519,12 @@ def detect_custom_provider(api_key, provider_hint=""):
     }
     key = normalize_provider_api_key(api_key)
     provider = str(provider_hint or "").strip().lower()
+    if provider == "cloudflare":
+        provider = "cloudflare_workers_ai"
     if not provider:
-        if key.startswith("sk-or-v1-"):
+        if key.startswith(("cfut_", "cfat_")):
+            provider = "cloudflare_workers_ai"
+        elif key.startswith("sk-or-v1-"):
             provider = "openrouter"
         elif key.startswith(("rqsty-", "rqy_")):
             # Requesty keys may use these legacy prefixes; current official
@@ -1495,14 +1641,27 @@ def detect_custom_provider(api_key, provider_hint=""):
             raise ValueError("Provider tidak dapat dikenali dari format key. Pilih provider pada opsi deteksi.")
     if provider not in presets:
         raise ValueError("Provider belum didukung untuk deteksi otomatis.")
+    if provider == "cloudflare_workers_ai":
+        if not key.startswith(("cfut_", "cfat_")):
+            raise ValueError(
+                "Cloudflare Workers AI memerlukan User API Token (cfut_) atau Account API Token (cfat_)."
+            )
+        account_id = str(account_id or "").strip()
+        if not re.fullmatch(r"[0-9a-fA-F]{32}", account_id):
+            raise ValueError(
+                "Cloudflare Account ID wajib diisi dengan 32 karakter heksadesimal."
+            )
+        label = _CUSTOM_PROVIDER_ENDPOINTS[provider][0]
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        return provider, label, _valid_custom_base_url(base_url)
     label, base_url = presets[provider]
     return provider, label, base_url
 
 
-def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto"):
+def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto", account_id=""):
     """Detect provider and activate only a model verified for its selected account tier."""
     api_key = normalize_provider_api_key(api_key)
-    provider, label, base_url = detect_custom_provider(api_key, provider_hint)
+    provider, label, base_url = detect_custom_provider(api_key, provider_hint, account_id=account_id)
     # Authenticate and resolve OpenRouter key capabilities before fetching the
     # public model catalogue. /models can return public data even for an invalid key.
     resolved_tier, detection = _resolve_profile_account_tier(provider, account_tier, api_key)
@@ -1521,6 +1680,7 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
             "Auto hanya memilih model Free yang terverifikasi. Pilih Paid hanya jika billing provider aktif."
         )
     preferred = {
+        "cloudflare_workers_ai": ("@cf/meta/llama-3.1-8b-instruct",),
         "requesty": (
             "nvidia/nemotron-3.5-lightning-30b-a3b",
             "google/gemma-4-31b-it",
@@ -1535,6 +1695,14 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
         "deepseek": ("deepseek-flash", "deepseek-v4-pro", "deepseek-chat"),
     }.get(provider, ())
     model = next((candidate for candidate in preferred if candidate in models), None)
+    if provider == "cloudflare_workers_ai" and resolved_tier in {"free", "free_unconfirmed"}:
+        free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
+        model = next((candidate for candidate in preferred if candidate in free_ids), None)
+        if not model:
+            raise RuntimeError(
+                "Token Cloudflare valid, tetapi model Auto standar tidak tersedia pada katalog akun ini. "
+                "Pilih Paid secara eksplisit hanya setelah memeriksa batas dan tagihan Workers AI."
+            )
     if provider == "google":
         if resolved_tier in {"free", "free_unconfirmed"}:
             free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
@@ -1821,6 +1989,8 @@ _CUSTOM_PROVIDER_ENDPOINTS = {
     "volcengine": ("Volcengine Ark", "ark.cn-beijing.volces.com", "/api/v3"),
     "huggingface": ("Hugging Face Inference Providers", "router.huggingface.co", "/v1"),
     "anthropic": ("Anthropic Claude", "api.anthropic.com", "/v1"),
+    # Cloudflare Workers AI uses a dynamic account-scoped OpenAI-compatible URL.
+    "cloudflare_workers_ai": ("Cloudflare Workers AI", "api.cloudflare.com", "/client/v4/accounts"),
 }
 
 
@@ -1834,6 +2004,10 @@ def _custom_provider_identity(base_url):
     path = (parsed.path or "").rstrip("/")
     if host in {"router.requesty.ai", "router.eu.requesty.ai"} and path == "/v1":
         return "requesty", "Requesty"
+    if host == "api.cloudflare.com" and re.fullmatch(
+        r"/client/v4/accounts/[0-9a-fA-F]{32}/ai/v1", path
+    ):
+        return "cloudflare_workers_ai", "Cloudflare Workers AI"
     # Existing saved profiles may still carry the older /v1 suffix. Keep them
     # recognized, while newly detected keys use DeepSeek's current documented
     # root base URL.
