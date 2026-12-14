@@ -18,7 +18,7 @@ Usage: sudo bash install-sifo-super-chat.sh [--lang=id|--lang=en] [--skip-voice]
 SIFO-only installer: installs SIFO and its internal Git/SQLite Orchestrator.
 It does not install, start, stop, remove, disable or configure Ollama, LiteLLM,
 Hermes, OpenCode or LAN Bridge. Existing applications and services are left untouched.
-Before using AI chat, add and activate a direct API key on the Custom AI Models page.
+Use any provider already configured in SIFO, including existing Ollama and LiteLLM integrations; direct API keys are optional.
 
 Main-installer route: run "sudo bash install.sh", choose a language, select 3,
 then select 1 in the SIFO standalone submenu. Main-menu default is 4; submenu
@@ -413,7 +413,7 @@ fi
 printf '\n'
 ok "SIFO Super Chat installed and responding at http://127.0.0.1:7779"
 say "Git/SQLite internal aktif; tidak ada layanan AI/agent eksternal yang dipasang atau disentuh." "Internal Git/SQLite is active; no external AI/agent service was installed or modified."
-say "Untuk chat AI, pilih provider API langsung dan masukkan API key di Settings SIFO." "For AI chat, add and activate an API key from the Custom AI Models page."
+say "Untuk chat AI, gunakan provider yang sudah dikonfigurasi, termasuk Ollama/LiteLLM; API key hanya diperlukan untuk provider API langsung." "For AI chat, use an already configured provider, including Ollama/LiteLLM; an API key is needed only for direct API providers."
 say "Perintah layanan: bash sifo-ctl.sh start | stop | restart | status" "Service commands: bash sifo-ctl.sh start | stop | restart | status"
 say "Alamat LAN (bila firewall mengizinkan): http://IP-SERVER:7779" "LAN address (when allowed by your firewall): http://SERVER-IP:7779"
 printf '\n'
