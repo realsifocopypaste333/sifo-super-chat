@@ -2551,6 +2551,7 @@ def uji_akses_model_custom_profile(profile_id, model):
                 # be consumed before any final answer is emitted. Keep the probe
                 # small but large enough to observe a real chat completion.
                 max_tokens=64,
+                _include_cloudflare_tool_mode=True,
             )
         except requests.RequestException as exc:
             raise RuntimeError(
@@ -3948,7 +3949,10 @@ def _cloudflare_post_chat(url, headers, payload):
     return requests.post(url, json=payload, headers=headers, timeout=180)
 
 
-def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None):
+def _chat_openai_endpoint(
+    base_url, key, model, messages, tools, max_tokens=None,
+    _include_cloudflare_tool_mode=False,
+):
     cloudflare = bool(_cloudflare_account_id_from_base_url(base_url))
     url = f"{base_url.rstrip('/')}/chat/completions"
     headers = {"Authorization": f"Bearer {key}"} if key else {}
@@ -4077,7 +4081,7 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
             f"Provider {model} mengembalikan jawaban chat kosong."
         )
     normalized = {"content": content, "tool_calls": tool_calls}
-    if cloudflare:
+    if cloudflare and _include_cloudflare_tool_mode:
         normalized["_cloudflare_tool_mode"] = cloudflare_tool_mode
     return normalized
 
