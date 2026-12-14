@@ -430,6 +430,8 @@ class MediaSearchTests(SimpleTestCase):
             [50, 100, 1000, 1050],
         )
         self.assertEqual(len(set(card for cards in pages for card in cards)), 200)
+        self.assertIn("concert 0999", pages[2][-1])
+        self.assertIn("concert 1000", pages[3][0])
         # A full YouTube result window must return without waiting for fallback indexes.
         index.videos.assert_not_called()
         index.text.assert_not_called()
