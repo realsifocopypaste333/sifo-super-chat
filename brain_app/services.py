@@ -2451,6 +2451,7 @@ def _media_candidate_poster(item, platform, embed_url):
 VIDEO_SEARCH_BATCH_SIZE = 50
 VIDEO_SEARCH_MAX_RESULTS = 2000
 VIDEO_SEARCH_MAX_PAGES = VIDEO_SEARCH_MAX_RESULTS // VIDEO_SEARCH_BATCH_SIZE
+YOUTUBE_SEARCH_SORT_LIMIT = 1000
 
 
 def _youtube_search_candidates(query: str, max_results: int):
@@ -2562,9 +2563,11 @@ def _youtube_search_candidates(query: str, max_results: int):
                 )
                 continue
 
-            # Continue through the alternate search profile only while the
-            # requested cumulative window is not full. This fills short batches
-            # and allows the date-sorted result set to extend beyond 1,000 IDs.
+            # Keep the original fast path for result windows up to 1,000.
+            # For later pages, merge a separate date-sorted result window to
+            # extend the unique YouTube ID set beyond YouTube's search-page cap.
+            if candidates and limit <= YOUTUBE_SEARCH_SORT_LIMIT:
+                break
         if not candidates:
             logger.warning("yt-dlp exhausted all YouTube search client profiles without valid video IDs.")
         return candidates[:limit]
