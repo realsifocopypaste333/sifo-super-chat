@@ -260,7 +260,7 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
         self.assertEqual(result["keyword"], "Ayumi")
 
 
-    def test_odysee_search_builds_player_url_from_lighthouse_name_and_claim_id(self):
+    def test_odysee_search_parses_claims_but_is_not_a_video_fallback(self):
         response = Mock()
         response.json.return_value = [{
             "name": "artist-live",
@@ -292,18 +292,11 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             services, "_invidious_search_candidates", return_value=[]
         ), patch.object(
             services, "_piped_search_candidates", return_value=[]
-        ), patch.object(
-            services, "_bilibili_search_candidates", return_value=[]
-        ), patch.object(
-            services, "_peertube_search_candidates", return_value=[]
-        ), patch.object(services.requests, "get", return_value=response):
+        ), patch.object(services, "_odysee_search_candidates") as odysee_search:
             rendered = services.tool_video_search("Ayumi Hamasaki", max_results=4)
 
-        self.assertIn(
-            "video: Odysee | artist live",
-            rendered,
-            "Minimal Lighthouse name+claimId search results must remain visible.",
-        )
+        self.assertEqual(rendered, "")
+        odysee_search.assert_not_called()
 
     def test_odysee_direct_search_normalizes_canonical_lbry_url(self):
         response = Mock()
@@ -474,8 +467,6 @@ class MediaSearchTests(SimpleTestCase):
             services, "_odysee_search_candidates", return_value=[]
         ), patch.object(
             services, "_bilibili_search_candidates", return_value=[]
-        ), patch.object(
-            services, "_youtube_embed_is_available", return_value=True
         ), patch.object(
             services.requests, "get", return_value=peer_tube_response
         ):
