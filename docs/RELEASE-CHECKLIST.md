@@ -72,8 +72,11 @@ Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Py
 
 - [ ] Fresh install and upgrade path.
 - [ ] Installer --help without TTY; --skip-voice and --skip-ollama-install behavior.
-- [ ] Exercise all five installer profiles: reinstall all, SIFO-only cleanup, manual optional selection, skip existing/install missing, and cancel before any service/system changes.
-- [ ] Verify manual mode leaves unselected companion services untouched and SIFO-only mode preserves `~/.hermes`, OpenCode data, and unverified/global installations.
+- [ ] Exercise all six main installer menu choices: reinstall all, legacy SIFO Core (Ollama + LiteLLM), standalone submenu, manual one-by-one, skip existing, and cancel.
+- [ ] From main-menu option 3, verify submenu option 1 launches the dedicated standalone installer and option 2 returns safely; verify submenu default is Back and main-menu default is Manual.
+- [ ] Verify standalone mode does not install, start, stop, disable, remove or configure existing Ollama, LiteLLM, Hermes, OpenCode or LAN Bridge services; verify it replaces only SIFO-owned units.
+- [ ] Verify the legacy SIFO Core path remains distinct from standalone mode and retains its documented Ollama/LiteLLM and companion-cleanup behavior.
+- [ ] Verify manual mode leaves unselected companion services untouched; verify cancel exits before host changes.
 - [ ] Verify Stop All and desktop shortcut across system/user systemd scopes; absent units are reported as missing and an unavailable known user bus is reported as incomplete rather than success.
 - [ ] Existing .env backup and virtualenv preservation; existing service-unit backup.
 - [ ] Port 7779 occupied by an unrelated process: installer must not kill it.
