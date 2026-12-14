@@ -24,6 +24,13 @@ logger = logging.getLogger(__name__)
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://127.0.0.1:11434")
 CONFIG_PATH = os.path.join(settings.BASE_DIR, "brain_config.json")
 
+
+def standalone_sifo_enabled():
+    """True when this installation intentionally excludes external local runtimes."""
+    return os.environ.get("SIFO_STANDALONE", "0").strip().lower() in {
+        "1", "true", "yes", "on", "standalone",
+    }
+
 _ACTIVE_OLLAMA_REQUEST = contextvars.ContextVar("sifo_active_ollama_request", default=None)
 _OLLAMA_REQUESTS = {}
 _OLLAMA_REQUESTS_LOCK = threading.RLock()
@@ -56,6 +63,8 @@ _LITELLM_OLLAMA_ALIASES = {
 
 def provider_uses_local_ollama(provider):
     """Whether a provider routes inference through this host's Ollama daemon."""
+    if standalone_sifo_enabled():
+        return False
     if provider == "ollama":
         return True
     if provider != "litellm":
@@ -2656,7 +2665,10 @@ def hapus_custom_profile(profile_id):
             try:
                 active_provider, _active_model = konfig_aktif()
                 if was_active or active_provider == "custom_openai":
-                    simpan_konfig("litellm", "lfm3-nothink")
+                    if standalone_sifo_enabled():
+                        simpan_konfig("openai", "gpt-4o-mini")
+                    else:
+                        simpan_konfig("litellm", "lfm3-nothink")
             except Exception:
                 logger.exception("API profile deleted but active model reset failed")
                 reset_warning = (
@@ -2695,6 +2707,8 @@ def simpan_konfig(provider, model):
     """Persist a model only after it is confirmed to belong to its selected endpoint."""
     if not isinstance(provider, str) or provider not in PROVIDERS:
         raise ValueError("Provider tidak dikenal.")
+    if standalone_sifo_enabled() and provider in {"ollama", "litellm"}:
+        raise ValueError("Profil SIFO mandiri tidak mengaktifkan Ollama atau LiteLLM. Pilih provider API langsung.")
     if not isinstance(model, str) or not model.strip():
         raise ValueError("Nama model wajib diisi.")
     model = model.strip()
@@ -2778,11 +2792,15 @@ def simpan_konfig(provider, model):
 def konfig_aktif():
     data = _baca_konfig()
     provider = data.get("provider", "litellm")
-    if provider not in PROVIDERS:
-        provider = "ollama"
-    model = data.get("model") or ("lfm3-nothink" if provider == "litellm" else (PROVIDERS[provider]["models"][0] if PROVIDERS[provider]["models"] else "qwen2.5:3b"))
-    # Vulkan is enforced by the Ollama service itself. Keep every configured
-    # provider available; remote providers remain remote and do not use local GPU.
+    blocked_local = standalone_sifo_enabled() and provider in {"ollama", "litellm"}
+    if provider not in PROVIDERS or blocked_local:
+        provider = "openai" if standalone_sifo_enabled() else "ollama"
+        model = PROVIDERS[provider]["models"][0] if PROVIDERS[provider]["models"] else "gpt-4o-mini"
+    else:
+        model = data.get("model") or (
+            "lfm3-nothink" if provider == "litellm"
+            else (PROVIDERS[provider]["models"][0] if PROVIDERS[provider]["models"] else "qwen2.5:3b")
+        )
     return provider, model
 
 
@@ -2848,19 +2866,21 @@ def discover_provider_models(provider):
 
 def daftar_provider():
     """Return every saved API profile; expose verified models as selectable and all others as disabled catalogue entries."""
-    providers = [
-        {
-            "id": "ollama", "label": PROVIDERS["ollama"]["label"],
-            "type": "ollama", "key_ada": True, "models": ollama_models(),
-            "group": "Local AI",
-        },
-        {
-            "id": "litellm", "label": PROVIDERS["litellm"]["label"],
-            "type": "openai-compatible", "key_ada": True,
-            "models": list(PROVIDERS["litellm"].get("models", [])),
-            "group": "Local AI",
-        },
-    ]
+    providers = []
+    if not standalone_sifo_enabled():
+        providers.extend([
+            {
+                "id": "ollama", "label": PROVIDERS["ollama"]["label"],
+                "type": "ollama", "key_ada": True, "models": ollama_models(),
+                "group": "Local AI",
+            },
+            {
+                "id": "litellm", "label": PROVIDERS["litellm"]["label"],
+                "type": "openai-compatible", "key_ada": True,
+                "models": list(PROVIDERS["litellm"].get("models", [])),
+                "group": "Local AI",
+            },
+        ])
     profiles = daftar_custom_profiles()
     selectable_statuses = {"valid", "tier_mismatch", "model_missing"}
     for profile in profiles:

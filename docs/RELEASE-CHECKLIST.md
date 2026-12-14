@@ -30,7 +30,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 - [ ] Provider tests cover valid/invalid URLs, secret persistence, key non-disclosure, missing keys, error status and OpenAI-compatible request format.
 - [ ] Django tests cover login, anonymous access, staff-only routes, CSRF, malformed JSON and size limits.
 - [ ] UI JavaScript syntax check passes after Django template substitution (`python tests/check_ui_js.py`).
-- [ ] Shell syntax checks cover `install.sh`, `uninstaller.sh`, `uninstall.sh`, `sifo-ctl.sh`, `sifo-desktop.sh`, `sifo-control-center.sh`, `sifo-ecosystem.sh`, and `sifo-system-stop.sh`.
+- [ ] Shell syntax checks cover `install.sh`, `install-sifo-super-chat.sh`, `uninstaller.sh`, `uninstall.sh`, `sifo-ctl.sh`, `sifo-desktop.sh`, `sifo-control-center.sh`, `sifo-ecosystem.sh`, and `sifo-system-stop.sh`.
 - [ ] UI API route references resolve to registered views.
 
 ## 3. Browser UI/UX
@@ -71,9 +71,12 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Python, Ollama, browser and model versions.
 
 - [ ] Fresh install and upgrade path.
-- [ ] Installer --help without TTY; --skip-voice and --skip-ollama-install behavior.
-- [ ] Exercise all five installer profiles: reinstall all, SIFO-only cleanup, manual optional selection, skip existing/install missing, and cancel before any service/system changes.
-- [ ] Verify manual mode leaves unselected companion services untouched and SIFO-only mode preserves `~/.hermes`, OpenCode data, and unverified/global installations.
+- [ ] Main-installer and standalone-installer --help run without a TTY; verify --skip-voice, --skip-ollama-install and --no-desktop flags, plus `sifo-ctl.sh --help`.
+- [ ] Exercise all six main installer menu choices: reinstall all, legacy SIFO Core (Ollama + LiteLLM), standalone submenu, manual one-by-one, skip existing, and cancel.
+- [ ] From main-menu option 3, verify submenu option 1 launches the dedicated standalone installer and option 2 returns safely; verify submenu default is Back and main-menu default is Manual.
+- [ ] Verify standalone mode does not install, start, stop, disable, remove or configure existing Ollama, LiteLLM, Hermes, OpenCode or LAN Bridge services; verify it replaces only SIFO-owned units.
+- [ ] Verify the legacy SIFO Core path remains distinct from standalone mode and retains its documented Ollama/LiteLLM and companion-cleanup behavior.
+- [ ] Verify manual mode leaves unselected companion services untouched; verify cancel exits before host changes.
 - [ ] Verify Stop All and desktop shortcut across system/user systemd scopes; absent units are reported as missing and an unavailable known user bus is reported as incomplete rather than success.
 - [ ] Existing .env backup and virtualenv preservation; existing service-unit backup.
 - [ ] Port 7779 occupied by an unrelated process: installer must not kill it.

@@ -100,6 +100,8 @@ for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
     say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
     say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
+    say "Untuk SIFO saja: pilih bahasa, menu utama 3, lalu submenu 1 (Hanya SIFO Super Chat). Default menu utama 4; default submenu 2 (Kembali)." "For SIFO only: choose a language, select main-menu 3, then submenu 1 (SIFO Super Chat Only). Main-menu default is 4; submenu default is 2 (Back)."
+    say "Alternatif langsung: sudo bash install-sifo-super-chat.sh. Mode mandiri tidak mengelola layanan Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge yang sudah ada." "Direct alternative: sudo bash install-sifo-super-chat.sh. Standalone mode does not manage existing Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge services."
     exit 0
   fi
 done
@@ -140,6 +142,8 @@ for arg in "$@"; do
     --help|-h)
       printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
       printf '%s\n' "Choose Bahasa Indonesia or English. All installer messages follow your selection."
+      printf '%s\n' "SIFO only: main-menu option 3, then submenu option 1. Main default: 4; submenu default: 2 (Back)."
+      printf '%s\n' "Direct alternative: sudo bash install-sifo-super-chat.sh"
       exit 0 ;;
     *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
   esac
@@ -154,22 +158,80 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
 # Select the installation profile before stopping services or changing the host.
-printf '\n%bINSTALLATION PROFILE / PROFIL INSTALASI%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
-say "  1. INSTALL ULANG SEMUA — jalankan seluruh komponen dalam installer ini: SIFO, Hermes Agent/Gateway, Hermes WebUI bawaan, Hermes WebUI modifan, OpenCode, dan LAN Bridge. Komponen existing diproses sesuai alur installer; data pengguna dipertahankan." "  1. REINSTALL ALL — run every component in this installer: SIFO, Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode, and LAN Bridge. Existing components follow the installer's flow; user data is preserved."
-say "  2. HANYA SIFO SUPER CHAT — hanya SIFO dan dependensi inti (termasuk Ollama dan LiteLLM). Hermes Agent dihapus dengan uninstaller resmi tanpa menghapus ~/.hermes; Gateway, kedua WebUI, dan LAN Bridge dilepas bila dikenali. OpenCode Web dihentikan dan CLI user-local dihapus bila dikenali; data OpenCode dipertahankan." "  2. SIFO SUPER CHAT ONLY — SIFO and core dependencies only (including Ollama and LiteLLM). Hermes Agent is removed with its official uninstaller while preserving ~/.hermes; recognized Gateway, both WebUIs, and LAN Bridge integrations are removed. OpenCode Web is stopped and its user-local CLI is removed when identified; OpenCode data is preserved."
-say "  3. INSTALL MANUAL SATU PER SATU — gunakan alur manual saat ini; setiap komponen opsional ditawarkan terpisah dan hanya diproses jika disetujui." "  3. MANUAL ONE BY ONE — use the existing manual flow; each optional component is offered separately and processed only when approved."
-say "  4. SUDAH ADA SEMUA (SKIP) — periksa komponen pendamping; yang sudah ada dilewati tanpa reinstall, yang belum ada ditawarkan/dipasang otomatis. SIFO inti tetap diperbarui." "  4. ALREADY INSTALLED (SKIP) — detect companion components; keep existing ones without reinstalling and automatically install missing ones. SIFO core is still updated."
-say "  5. BATAL — keluar sekarang tanpa menghentikan service atau mengubah sistem." "  5. CANCEL — exit now without stopping services or changing the system."
-prompt "Pilihan [1/2/3/4/5] (default 3): " "Choice [1/2/3/4/5] (default 3): "
-read -r PROFILE_ANSWER || PROFILE_ANSWER="5"
-case "$PROFILE_ANSWER" in
-  1) INSTALL_SELECTION_MODE="all"; success "Profil INSTALL ULANG SEMUA dipilih." "REINSTALL ALL profile selected." ;;
-  2) INSTALL_SELECTION_MODE="core"; success "Profil HANYA SIFO SUPER CHAT dipilih." "SIFO SUPER CHAT ONLY profile selected." ;;
-  3|"") INSTALL_SELECTION_MODE="manual"; success "Profil INSTALL MANUAL dipilih." "MANUAL INSTALL profile selected." ;;
-  4) INSTALL_SELECTION_MODE="skip"; success "Profil CEK DAN SKIP KOMPONEN EXISTING dipilih." "CHECK AND SKIP EXISTING COMPONENTS profile selected." ;;
-  5) say "Instalasi dibatalkan. Tidak ada service yang dihentikan dan tidak ada perubahan sistem." "Installation cancelled. No services were stopped and no system changes were made."; exit 0 ;;
-  *) error "Pilihan tidak valid. Instalasi dibatalkan tanpa perubahan." "Invalid choice. Installation cancelled without changes."; exit 2 ;;
-esac
+# Option 3 opens a dedicated submenu; the standalone path exits this installer
+# immediately and delegates before any host changes.
+while true; do
+  printf '\n%bINSTALLATION PROFILE / PROFIL INSTALASI%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
+  say "  1. INSTALL ULANG SEMUA — jalankan seluruh komponen dalam installer ini: SIFO, Hermes Agent/Gateway, Hermes WebUI bawaan, Hermes WebUI modifan, OpenCode, dan LAN Bridge. Komponen existing diproses sesuai alur installer; data pengguna dipertahankan." "  1. REINSTALL ALL — run every component in this installer: SIFO, Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode, and LAN Bridge. Existing components follow the installer's flow; user data is preserved."
+  say "  2. SIFO CORE TRADISIONAL (OLLAMA + LITELLM) — tetap memasang/mengelola dependensi lokal Ollama dan LiteLLM serta memakai alur cleanup pendamping lama." "  2. LEGACY SIFO CORE (OLLAMA + LITELLM) — still installs/manages local Ollama and LiteLLM dependencies and uses the legacy companion-cleanup flow."
+  say "  3. PILIH INSTALASI KHUSUS SIFO SUPER CHAT — buka menu baru untuk memilih installer SIFO mandiri tanpa Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge." "  3. SIFO SUPER CHAT STANDALONE — open a new menu to choose the standalone SIFO installer without Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge."
+  say "  4. INSTALL MANUAL SATU PER SATU — gunakan alur manual saat ini; setiap komponen opsional ditawarkan terpisah dan hanya diproses jika disetujui." "  4. MANUAL ONE BY ONE — use the existing manual flow; each optional component is offered separately and processed only when approved."
+  say "  5. SUDAH ADA SEMUA (SKIP) — periksa komponen pendamping; yang sudah ada dilewati tanpa reinstall, yang belum ada ditawarkan/dipasang otomatis. SIFO inti tetap diperbarui." "  5. ALREADY INSTALLED (SKIP) — detect companion components; keep existing ones without reinstalling and automatically install missing ones. SIFO core is still updated."
+  say "  6. BATAL — keluar sekarang tanpa menghentikan service atau mengubah sistem." "  6. CANCEL — exit now without stopping services or changing the system."
+  prompt "Pilihan [1/2/3/4/5/6] (default 4): " "Choice [1/2/3/4/5/6] (default 4): "
+  read -r PROFILE_ANSWER || PROFILE_ANSWER="6"
+  case "$PROFILE_ANSWER" in
+    1)
+      INSTALL_SELECTION_MODE="all"
+      success "Profil INSTALL ULANG SEMUA dipilih." "REINSTALL ALL profile selected."
+      break
+      ;;
+    2)
+      INSTALL_SELECTION_MODE="core"
+      success "Profil CORE LAMA dipilih (Ollama dan LiteLLM tetap digunakan)." "LEGACY CORE profile selected (Ollama and LiteLLM remain in use)."
+      break
+      ;;
+    3)
+      printf '\n%bSIFO SUPER CHAT — PILIH MODE INSTALASI%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
+      say "  1. HANYA SIFO SUPER CHAT (MANDIRI) — installer khusus; tidak memasang atau mengelola Ollama, LiteLLM, Hermes, OpenCode, maupun LAN Bridge." "  1. SIFO SUPER CHAT ONLY (STANDALONE) — dedicated installer; does not install or manage Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge."
+      say "  2. KEMBALI — kembali ke menu instalasi sebelumnya." "  2. BACK — return to the previous installation menu."
+      prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
+      read -r STANDALONE_ANSWER || STANDALONE_ANSWER="2"
+      case "$STANDALONE_ANSWER" in
+        1)
+          if [[ ! -f "$DIR/install-sifo-super-chat.sh" ]]; then
+            error "Installer mandiri tidak ditemukan: %s. Tidak ada perubahan yang dilakukan." "Standalone installer not found: %s. No changes were made." "$DIR/install-sifo-super-chat.sh"
+            exit 1
+          fi
+          success "Installer mandiri SIFO Super Chat dipilih. Melanjutkan ke installer khusus..." "Standalone SIFO Super Chat installer selected. Handing off to the dedicated installer..."
+          standalone_args=("--lang=$LC")
+          if [[ "$SKIP_VOICE_DOWNLOAD" -eq 1 ]]; then standalone_args+=("--skip-voice"); fi
+          if [[ "$(id -u)" -eq 0 ]]; then
+            exec bash "$DIR/install-sifo-super-chat.sh" "${standalone_args[@]}"
+          else
+            exec sudo bash "$DIR/install-sifo-super-chat.sh" "${standalone_args[@]}"
+          fi
+          ;;
+        2|"")
+          info "Kembali ke menu profil instalasi." "Returning to the installation profile menu."
+          continue
+          ;;
+        *)
+          warning "Pilihan submenu tidak valid; kembali ke menu profil tanpa mengubah sistem." "Invalid submenu choice; returning to the profile menu without changing the system."
+          continue
+          ;;
+      esac
+      ;;
+    4|"")
+      INSTALL_SELECTION_MODE="manual"
+      success "Profil INSTALL MANUAL dipilih." "MANUAL INSTALL profile selected."
+      break
+      ;;
+    5)
+      INSTALL_SELECTION_MODE="skip"
+      success "Profil CEK DAN SKIP KOMPONEN EXISTING dipilih." "CHECK AND SKIP EXISTING COMPONENTS profile selected."
+      break
+      ;;
+    6)
+      say "Instalasi dibatalkan. Tidak ada service yang dihentikan dan tidak ada perubahan sistem." "Installation cancelled. No services were stopped and no system changes were made."
+      exit 0
+      ;;
+    *)
+      error "Pilihan tidak valid. Instalasi dibatalkan tanpa perubahan." "Invalid choice. Installation cancelled without changes."
+      exit 2
+      ;;
+  esac
+done
 
 # All installer profiles keep companion services stopped by default.
 # Explicit starts remain available through sifo-ecosystem after installation.

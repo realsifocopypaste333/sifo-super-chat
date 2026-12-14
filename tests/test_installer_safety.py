@@ -61,18 +61,35 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_installer_does_not_kill_unknown_listener_or_stop_ollama(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertNotIn("fuser -k 7779", source)
-        self.assertNotIn("systemctl stop sifo-super-chat sifo-litellm ollama", source)
-        self.assertIn("stop sifo-super-chat.service sifo-litellm.service", source)
+        self.assertIn(
+            "systemctl stop sifo-super-chat.service sifo-git-orchestrator.service sifo-litellm.service",
+            source,
+        )
+        self.assertNotIn(
+            "systemctl stop sifo-super-chat.service sifo-litellm.service ollama",
+            source,
+        )
 
-    def test_installer_exposes_five_profiles_and_cancel_precedes_host_changes(self):
+    def test_installer_exposes_standalone_submenu_and_cancel_precedes_host_changes(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("INSTALLATION PROFILE / PROFIL INSTALASI", source)
         for option in ("INSTALL ULANG SEMUA", "HANYA SIFO SUPER CHAT",
-                       "INSTALL MANUAL SATU PER SATU", "SUDAH ADA SEMUA (SKIP)", "BATAL"):
+                       "PILIH INSTALASI KHUSUS SIFO SUPER CHAT", "SIFO CORE TRADISIONAL",
+                       "INSTALL MANUAL SATU PER SATU", "SUDAH ADA SEMUA (SKIP)", "BATAL",
+                       "HANYA SIFO SUPER CHAT (MANDIRI)"):
             self.assertIn(option, source)
-        self.assertLess(source.index('5) say "Instalasi dibatalkan'),
-                        source.index('SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"'))
+        host_changes = source.index('SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"')
+        self.assertLess(source.index('    6)'), host_changes)
+        standalone_menu = source.index('    3)')
+        standalone_dispatch = source.index('exec bash "$DIR/install-sifo-super-chat.sh"', standalone_menu)
+        self.assertLess(standalone_dispatch, host_changes)
+        self.assertIn('exec sudo bash "$DIR/install-sifo-super-chat.sh"', source)
+        self.assertIn('standalone_args=("--lang=$LC")', source)
+        self.assertIn('standalone_args+=("--skip-voice")', source)
+        self.assertIn('Pilihan [1/2/3/4/5/6] (default 4)', source)
+        self.assertIn('Pilihan [1/2] (default 2)', source)
         self.assertIn('INSTALL_SELECTION_MODE="core"', source)
+        self.assertIn('INSTALL_SELECTION_MODE="manual"', source)
         self.assertIn('INSTALL_SELECTION_MODE="skip"', source)
         self.assertIn('cleanup_companion_integrations_for_core', source)
         self.assertIn('INSTALL_SELECTION_MODE" != "core"', source)
@@ -85,7 +102,11 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('opencode-web.pid', source)
         self.assertIn('hermes uninstall --yes', source)
         self.assertIn('status --porcelain --untracked-files=normal', source)
-        self.assertIn('OpenCode Web is stopped and its user-local CLI is removed when identified', source)
+        self.assertIn("# Stop only the OpenCode Web process recorded by SIFO's own manager.", source)
+        self.assertIn(
+            "User-local OpenCode CLI removed; OpenCode configuration and data are preserved.",
+            source,
+        )
         self.assertIn('OpenCode data is preserved', source)
         self.assertIn('$APP_HOME/.opencode/bin/opencode', source)
         self.assertIn('$APP_HOME/.local/bin/opencode', source)
@@ -179,8 +200,9 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_automatic_profiles_leave_hermes_and_companion_webuis_stopped(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
-        self.assertIn('for optional_user_unit in litellm.service; do', installer)
-        self.assertNotIn('for optional_user_unit in litellm.service hermes-gateway.service; do', installer)
+        self.assertIn('LEGACY_USER_LITELLM_FILE=', installer)
+        self.assertIn('run_user_systemctl disable --now litellm.service', installer)
+        self.assertNotIn('run_user_systemctl start litellm.service', installer)
         self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1', installer)
         self.assertIn('export SIFO_INSTALLER_NO_COMPANION_AUTOSTART', installer)
         self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual', installer)
@@ -230,7 +252,7 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn(".env.backup.", source)
         self.assertNotIn("rm -rf venv", source)
-        self.assertIn("python3 -m venv --upgrade venv", source)
+        self.assertIn('run_as_app_user python3 -m venv --upgrade "$DIR/venv"', source)
 
     def test_voice_download_is_single_optional_step(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
@@ -299,11 +321,14 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('SIFO_SYSTEMD_ALREADY_STOPPED', ecosystem)
         self.assertIn('cmd_stop()', ecosystem)
         self.assertIn('opencode-web.pid', ecosystem)
-        self.assertIn('sifo-control-center.sh" stop-all', desktop)
+        self.assertIn('Exec="/bin/bash" "$DIR/sifo-ctl.sh" stop-all', desktop)
         self.assertIn('main_comment_id="Mulai hanya layanan yang dipilih sesuai profil instalasi"', desktop)
         self.assertIn('Name=Start SIFO Profile', desktop)
         self.assertIn('Name=Stop All SIFO', desktop)
-        self.assertIn('Stop All is independent of install profile', helper)
+        self.assertIn("SYSTEM_UNITS=(", helper)
+        self.assertIn("USER_UNITS=(", helper)
+        self.assertIn('for unit in "${SYSTEM_UNITS[@]}"', helper)
+        self.assertIn('for unit in "${USER_UNITS[@]}"', helper)
         self.assertIn('companion_selected gateway || companion_selected webui', controller)
         self.assertIn('start_component_selected bridge', ecosystem)
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
@@ -316,7 +341,7 @@ class InstallerSafetyTests(unittest.TestCase):
     def test_systemd_web_stop_propagates_to_all_ai_services(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn(
-            "PropagatesStopTo=sifo-litellm.service litellm.service ollama.service",
+            "PropagatesStopTo=sifo-litellm.service ollama.service sifo-git-orchestrator.service",
             installer,
         )
         self.assertNotIn("ExecStopPost=", installer)
@@ -584,6 +609,62 @@ class SystemToolSecurityTests(unittest.TestCase):
             self.assertEqual(missing.get("OLLAMA_HOST"), "0.0.0.0:11434")
         finally:
             Path(path).unlink(missing_ok=True)
+
+
+class InstallerDocumentationTests(unittest.TestCase):
+    def test_installation_guides_match_the_current_six_choice_menu_and_standalone_submenu(self):
+        root = ROOT
+        installer = (root / "install.sh").read_text(encoding="utf-8")
+        standalone = (root / "install-sifo-super-chat.sh").read_text(encoding="utf-8")
+        help_doc = (root / "HELP.md").read_text(encoding="utf-8")
+        technical = (root / "TECHNICAL-REFERENCE.md").read_text(encoding="utf-8")
+        readme = (root / "README.md").read_text(encoding="utf-8")
+        install_guide = (root / "docs/INSTALL-SIFO-ONLY.md").read_text(encoding="utf-8")
+        checklist = (root / "docs/RELEASE-CHECKLIST.md").read_text(encoding="utf-8")
+        testing = (root / "TESTING.md").read_text(encoding="utf-8")
+        controller = (root / "sifo-ctl.sh").read_text(encoding="utf-8")
+
+        self.assertIn("Pilihan [1/2/3/4/5/6] (default 4)", installer)
+        self.assertIn("Pilihan [1/2] (default 2)", installer)
+        self.assertIn("main-menu option 3, then submenu option 1", installer)
+        self.assertIn("select 1 in the SIFO standalone submenu", standalone)
+        self.assertIn("Custom AI Models page", standalone)
+        self.assertIn("-h|--help|help)", controller)
+        self.assertIn("stop-deps", controller)
+        for document in (help_doc, technical, readme, install_guide):
+            self.assertIn("sifo core", document.lower())
+            self.assertIn("Standalone", document)
+            self.assertIn("submenu", document.lower())
+        self.assertIn("six main-menu choices", technical)
+        self.assertIn("enam pilihan menu utama", technical)
+        self.assertIn("six choices", help_doc)
+        self.assertIn("enam pilihan", help_doc)
+        self.assertIn("all six main installer menu choices", checklist)
+        self.assertIn("Documentation/help regression tests", testing)
+        self.assertIn("install-sifo-super-chat.sh --help", testing)
+        self.assertIn("sifo-ctl.sh --help", testing)
+        self.assertNotIn("offers five profiles", technical)
+        self.assertNotIn("menampilkan lima profil", help_doc)
+        self.assertNotIn("choose one of five profiles", help_doc)
+
+
+
+
+class StandaloneInstallerPythonBlockTests(unittest.TestCase):
+    def test_brain_config_atomic_write_imports_os(self):
+        source = (ROOT / "install-sifo-super-chat.sh").read_text(encoding="utf-8")
+        lines = source.splitlines()
+        start = next(
+            i for i, line in enumerate(lines)
+            if line.strip() == 'as_user python3 - "$DIR/brain_config.json" <<\'PYCONFIG\''
+        )
+        end = next(i for i in range(start + 1, len(lines)) if lines[i].strip() == "PYCONFIG")
+        block = "\n".join(lines[start + 1:end])
+        self.assertRegex(block, r"(?m)^import\s+.*\bos\b")
+        self.assertLess(block.index("import os"), block.index("os.fdopen"))
+        self.assertIn("f.flush()", block)
+        self.assertIn("os.fsync(f.fileno())", block)
+        self.assertIn("pathlib.Path(tmp).replace(path)", block)
 
 
 if __name__ == "__main__":
