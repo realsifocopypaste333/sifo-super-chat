@@ -37,7 +37,7 @@ from .services import (
     tool_image_search, tool_video_search, tool_audio_search,
     VIDEO_SEARCH_BATCH_SIZE, VIDEO_SEARCH_MAX_RESULTS, VIDEO_SEARCH_MAX_PAGES,
 )
-from .providers import (daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
+from .providers import (standalone_sifo_enabled, daftar_provider, konfig_aktif, simpan_konfig, simpan_custom_provider, discover_custom_provider_models, discover_openrouter_models, _detect_openrouter_funding_tier, auto_configure_custom_provider, status_custom_provider, uji_custom_provider, uji_custom_provider_config, daftar_custom_profiles, tambah_custom_profile, aktifkan_custom_profile, hapus_custom_profile, verifikasi_custom_profile, verifikasi_semua_custom_profiles, uji_akses_model_custom_profile, set_custom_profile_tier, edit_custom_profile, force_ollama_vulkan, provider_uses_local_ollama, ollama_request_scope, cancel_ollama_request, OllamaRequestCancelled)
 from .services import safe_filename
 from . import skills as skill_engine
 from . import opencode_skills as opencode_skill_engine
@@ -1417,12 +1417,20 @@ def api_model_search(request):
 @_authenticated_api_required
 @require_GET
 def api_ollama_manager(request):
+    if standalone_sifo_enabled():
+        return JsonResponse({
+            "ollama": {"online": False, "disabled": True, "reason": "standalone_profile"},
+            "models": [], "running": [],
+            "pull": {"running": False, "status": "disabled"},
+        })
     return JsonResponse(ollama_manager.model_summary())
 
 @_staff_api_required
 @_authenticated_api_required
 @require_POST
 def api_ollama_pull(request):
+    if standalone_sifo_enabled():
+        return _bad("Ollama is disabled in the SIFO-only installation.", status=409)
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
@@ -1439,12 +1447,16 @@ def api_ollama_pull(request):
 @_authenticated_api_required
 @require_GET
 def api_ollama_pull_status(request):
+    if standalone_sifo_enabled():
+        return JsonResponse({"running": False, "status": "disabled"})
     return JsonResponse(ollama_manager.pull_status())
 
 @_staff_api_required
 @_authenticated_api_required
 @require_POST
 def api_ollama_delete(request):
+    if standalone_sifo_enabled():
+        return _bad("Ollama is disabled in the SIFO-only installation.", status=409)
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
@@ -1459,6 +1471,8 @@ def api_ollama_delete(request):
 @_authenticated_api_required
 @require_POST
 def api_ollama_show(request):
+    if standalone_sifo_enabled():
+        return _bad("Ollama is disabled in the SIFO-only installation.", status=409)
     data = _json_body(request)
     if data is None:
         return _bad("Body JSON tidak valid.")
