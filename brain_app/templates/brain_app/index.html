@@ -2703,7 +2703,7 @@ async function send(options={}){
  const directMediaKind=directMediaSearch?getDirectMediaSearchKind(message):'image';
  const directMediaTarget=directMediaKind==='image'?201:0;
  if(!options.retry){addMessage(message,'user',f?.name);history.push({role:'user',content:message})}
- const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);data.append('conversation_id',requestConversationId);if(f)data.append('file',f);if(options.retry){data.append('retry','1');if(options.retry_of_request_id)data.append('retry_of_request_id',options.retry_of_request_id);}
+ const data=new FormData();data.append('message',message);data.append('language',uiLanguage());data.append('request_id',requestId);data.append('conversation_id',requestConversationId);if(Number.isInteger(options.mediaPage)&&options.mediaPage>1)data.append('media_page',String(options.mediaPage));if(f)data.append('file',f);if(options.retry){data.append('retry','1');if(options.retry_of_request_id)data.append('retry_of_request_id',options.retry_of_request_id);}
  const isEnglishUi=uiLanguage()==='en';
  if(!options.retry){$('msg-input').value='';$('msg-input').style.height='auto';selectedFile=null;$('file-input').value=''}$('subtitle-text').value='';
  renderKaraokeLine($('karaoke-display'),isEnglishUi?'Waiting for karaoke…':'Menunggu karaoke…');
@@ -2738,7 +2738,17 @@ async function send(options={}){
   );
   else renderCompressionStatus(d.compression,d);
   const answer=d.jawaban??d.response??d.error??(isEnglishUi?'No response.':'Tidak ada jawaban.');
-  if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);history.push({role:'assistant',content:String(answer)});
+  if(d.conversation_id)conversationId=d.conversation_id;renderMarkdownArticle(pending.content,answer);
+  if(d.media_only&&d.media_kind==='video'&&Number(d.media_count)>0){
+   const page=Math.max(1,Number(d.media_page)||1);
+   const next=document.createElement('button');
+   next.type='button';next.className='sifo-video-next-page';
+   next.textContent=uiLanguage()==='en'?'Next 20 videos →':'Video berikutnya (20) →';
+   next.style.cssText='display:inline-flex;align-items:center;gap:8px;margin:12px 0;padding:9px 14px;border:1px solid var(--border-color,#888);border-radius:10px;background:var(--surface-2,transparent);color:inherit;cursor:pointer;font-weight:600';
+   next.addEventListener('click',()=>{next.disabled=true;next.textContent=uiLanguage()==='en'?'Loading next videos…':'Memuat video berikutnya…';send({message,mediaPage:page+1})},{once:true});
+   pending.content.append(next);
+  }
+  history.push({role:'assistant',content:String(answer)});
   if(!d.media_only){tokenUsage.prompt+=estimateTokens(message);tokenUsage.output+=estimateTokens(String(answer));updateTokenMeter(message,String(answer));}
   const speechText=d.media_only?'':extractSpeechText(pending.content);$('subtitle-text').value=speechText;activeSubtitle=speechText;
   renderKaraokeLine($('karaoke-display'),isEnglishUi?'Use the Play button in the Karaoke TTS panel.':'Gunakan tombol Putar di panel Karaoke TTS.');
