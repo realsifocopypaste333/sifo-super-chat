@@ -1174,7 +1174,7 @@ cmd_webui_restart() {
 
 cmd_repair_existing() {
   local failures=0 unit_state="" gateway_user_unit="" gateway_system_unit=""
-  local gateway_scope="" gateway_unit=""
+  local gateway_scope="" gateway_unit="" agent_user_unit="" agent_system_unit=""
   say "=== SYSTEMD REPAIR: EXISTING UNITS ONLY ==="
 
   # Hermes Agent itself is a CLI, not a separate systemd daemon. Detect its
@@ -1337,12 +1337,15 @@ cmd_repair_existing() {
     say "INFO: opencode-web.service tidak terpasang; dilewati."
   fi
   if has_user_unit opencode-web.service; then
-    if ! user_systemctl is-active --quiet opencode-web.service 2>/dev/null || ! port_open "$OPENCODE_PORT"; then
+    unit_state="$(user_systemctl is-active opencode-web.service 2>/dev/null || true)"
+    if [[ "$unit_state" == inactive ]]; then
+      say "KEEP: OpenCode Web tetap inactive sesuai pilihan/status sebelumnya."
+    elif [[ "$unit_state" == active ]] && port_open "$OPENCODE_PORT"; then
+      say "OK: OpenCode Web active dan port $OPENCODE_PORT listen."
+    else
       say "ERROR: OpenCode Web belum active/listen setelah perbaikan."
       show_unit_diagnostics user opencode-web.service
       failures=1
-    else
-      say "OK: OpenCode Web active dan port $OPENCODE_PORT listen."
     fi
   fi
 
