@@ -457,7 +457,6 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         self.assertEqual(result["max_output_tokens"], 64)
         self.assertIn("menolak skema tools", result["message"])
 
-    @patch.object(providers.requests, "get")
     def test_cloudflare_native_run_parses_native_text_and_tool_calls(self):
         account_id = "0123456789abcdef0123456789abcdef"
         base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
@@ -651,6 +650,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         self.assertEqual(run.call_args.kwargs["tools"], [])
         self.assertEqual(run.call_args.kwargs["response_format"], {"type": "json_object"})
 
+    @patch.object(providers.requests, "get")
     def test_cloudflare_catalog_verifies_bearer_token_and_lists_text_models(self, get):
         verify = Mock()
         verify.status_code = 200
