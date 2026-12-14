@@ -68,7 +68,7 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("INSTALLATION PROFILE / PROFIL INSTALASI", source)
         for option in ("INSTALL ULANG SEMUA", "HANYA SIFO SUPER CHAT",
-                       "PILIH INSTALASI KHUSUS SIFO SUPER CHAT",
+                       "PILIH INSTALASI KHUSUS SIFO SUPER CHAT", "SIFO CORE TRADISIONAL",
                        "INSTALL MANUAL SATU PER SATU", "SUDAH ADA SEMUA (SKIP)", "BATAL",
                        "HANYA SIFO SUPER CHAT (MANDIRI)"):
             self.assertIn(option, source)
