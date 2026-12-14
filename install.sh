@@ -205,72 +205,6 @@ if [ -S "$USER_RUNTIME/bus" ]; then
 fi
 
 
-# Normalize only the known Hermes LAN Bridge unit before stopping services.
-# socat exits with 143 when systemd sends SIGTERM; classify that as a clean stop.
-fix_existing_hermes_bridge_unit() {
-  local unit="hermes-lan-bridge.service" unit_file execstart backup
-  if ! $SUDO systemctl cat "$unit" >/dev/null 2>&1; then
-    return 0
-  fi
-  unit_file="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
-  execstart="$($SUDO systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
-  if [[ -z "$unit_file" || ! "$unit_file" = /etc/systemd/system/* || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8787"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
-    info "LAN Bridge bukan unit socat SIFO 8888->8787/legacy 8987 yang dikenali; tidak diubah." "LAN Bridge is not the recognized SIFO socat 8888->8787/legacy 8987 unit; leaving it unchanged."
-    return 0
-  fi
-
-  backup="${unit_file}.sifo-backup"
-  if ! $SUDO test -e "$backup"; then
-    $SUDO cp -a -- "$unit_file" "$backup"
-  fi
-  if ! $SUDO python3 - "$unit_file" <<'PY'
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1])
-lines = path.read_text().splitlines()
-out = []
-in_service = False
-service_found = False
-success_found = False
-
-for line in lines:
-    stripped = line.strip()
-    if stripped.startswith("[") and stripped.endswith("]"):
-        in_service = stripped == "[Service]"
-        service_found = service_found or in_service
-    if in_service and stripped.startswith("ExecStart="):
-        line = line.replace("TCP:127.0.0.1:8987", "TCP:127.0.0.1:8787")
-        stripped = line.strip()
-    if in_service and stripped.startswith("SuccessExitStatus="):
-        values = stripped.split("=", 1)[1].split()
-        if "143" not in values:
-            values.append("143")
-        line = "SuccessExitStatus=" + " ".join(values)
-        success_found = True
-    out.append(line)
-
-if not service_found:
-    raise SystemExit("Unit tidak memiliki section [Service]; file tidak diubah.")
-
-if not success_found:
-    service_index = next(i for i, line in enumerate(out) if line.strip() == "[Service]")
-    insert_at = service_index + 1
-    while insert_at < len(out) and not (out[insert_at].strip().startswith("[") and out[insert_at].strip().endswith("]")):
-        insert_at += 1
-    out.insert(insert_at, "SuccessExitStatus=143")
-
-path.write_text("\n".join(out) + "\n")
-PY
-  then
-    warning "Hermes LAN Bridge gagal diperbarui; unit asli tetap dicadangkan." "Hermes LAN Bridge could not be updated; the original unit remains backed up."
-    return 0
-  fi
-  $SUDO systemctl daemon-reload
-  $SUDO systemctl reset-failed "$unit" >/dev/null 2>&1 || true
-  info "Hermes LAN Bridge: SIGTERM exit 143 dikenali sebagai penghentian normal." "Hermes LAN Bridge: SIGTERM exit 143 is recognized as a normal stop."
-}
-
 # Record and stop only SIFO plus its declared companion runtimes.
 # Do NOT stop unrelated operating-system services (networking, DBus, SSH, etc.).
 # Print real systemd LoadState/ActiveState/SubState before and after each action.
@@ -456,7 +390,6 @@ if command -v systemctl >/dev/null 2>&1; then
   # Stop every discovered unit in both scopes; unknown OS services are untouched.
   # Reinstall-all/core may stop companion services. Manual and skip profiles
   # must not interrupt components the user may choose to leave untouched.
-  if [ "$INSTALL_SELECTION_MODE" = "all" ]; then fix_existing_hermes_bridge_unit; fi
   for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do
     case "$INSTALL_SELECTION_MODE:$unit" in
       manual:hermes-gateway.service|manual:hermes-webui.service|manual:hermes-lan-bridge.service|skip:hermes-gateway.service|skip:hermes-webui.service|skip:hermes-lan-bridge.service) continue ;;
@@ -482,163 +415,11 @@ if command -v systemctl >/dev/null 2>&1; then
   fi
   success "Pemeriksaan status systemd selesai. Status di atas berasal langsung dari systemctl show." "Systemd status checks completed. The states above are read directly from systemctl show."
 fi
-# SIFO-only cleanup: disable/remove only positively identified companion units.
-# Keep ~/.hermes, Hermes credentials, model data, and unrelated global binaries intact.
-cleanup_companion_integrations_for_core() {
-  local unit fragment execstart opid opcmd opid_file
-  [ "$INSTALL_SELECTION_MODE" = "core" ] || return 0
-  info "Membersihkan integrasi service pendamping yang dikenali; data pribadi dan binary global tidak dihapus." "Removing recognized companion service integrations; personal data and global binaries are preserved."
-  # Use Hermes' own supported uninstaller: it removes the agent installation
-  # while preserving ~/.hermes data/config (never pass --full or --data).
-  if run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-    if run_as_app_user env HOME="$APP_HOME" bash -lc 'hermes uninstall --yes'; then
-      success "Hermes Agent dihapus dengan uninstaller resmi; data ~/.hermes dipertahankan." "Hermes Agent removed with its official uninstaller; ~/.hermes data is preserved."
-    else
-      warning "Uninstaller Hermes gagal atau instalasi dikelola package manager; binary tidak dihapus paksa." "Hermes uninstaller failed or the install is package-managed; the binary is not force-removed."
-    fi
-  fi
-
-  # Remove only a clean checkout of the exact upstream modified-WebUI project.
-  # Preserve local edits, forks, and directories whose remote cannot be verified.
-  local candidate remote dirty
-  for candidate in "$APP_HOME/hermes-webui" "$APP_HOME/src/hermes-webui" "$APP_HOME/project/hermes-webui" "$APP_HOME/.hermes/hermes-webui" "$DIR/hermes-webui"; do
-    [ -d "$candidate/.git" ] || continue
-    remote="$(git -C "$candidate" remote get-url origin 2>/dev/null || true)"
-    case "$remote" in
-      https://github.com/nesquena/hermes-webui.git|git@github.com:nesquena/hermes-webui.git) ;;
-      *) continue ;;
-    esac
-    dirty="$(git -C "$candidate" status --porcelain --untracked-files=normal 2>/dev/null || true)"
-    if [ -z "$dirty" ]; then
-      run_as_app_user rm -rf -- "$candidate"
-      success "Checkout Hermes WebUI upstream yang bersih dihapus: %s" "Removed clean upstream Hermes WebUI checkout: %s" "$candidate"
-    else
-      warning "Checkout Hermes WebUI memiliki perubahan lokal; dipertahankan: %s" "Hermes WebUI checkout has local changes; preserving: %s" "$candidate"
-    fi
-  done
-  for unit in hermes-lan-bridge.service hermes-webui.service hermes-gateway.service; do
-    if $SUDO systemctl cat "$unit" >/dev/null 2>&1; then
-      fragment="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
-      execstart="$($SUDO systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
-      case "$unit" in
-        hermes-lan-bridge.service) [[ "$execstart" == *"/usr/bin/socat"* && "$execstart" == *"TCP-LISTEN:8888"* && "$execstart" == *"TCP:127.0.0.1:8787"* ]] || continue ;;
-        hermes-webui.service) [[ "$execstart" == *"hermes-webui"* || "$execstart" == *"/ctl.sh"* ]] || continue ;;
-        hermes-gateway.service) [[ "$execstart" == *"hermes"* && "$execstart" == *"gateway"* ]] || continue ;;
-      esac
-      $SUDO systemctl disable --now "$unit" >/dev/null 2>&1 || true
-      if [[ "$fragment" == /etc/systemd/system/* ]]; then
-        $SUDO rm -f -- "$fragment"
-        success "Integrasi system service dilepas: %s" "Removed system service integration: %s" "$unit"
-      else
-        warning "Unit %s berada di luar /etc/systemd/system; hanya dinonaktifkan." "Unit %s is outside /etc/systemd/system; it was only disabled." "$unit"
-      fi
-    fi
-  done
-  if [ -S "$USER_RUNTIME/bus" ]; then
-    for unit in hermes-webui.service hermes-gateway.service; do
-      if run_user_systemctl cat "$unit" >/dev/null 2>&1; then
-        fragment="$(run_user_systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
-        execstart="$(run_user_systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
-        case "$unit" in
-          hermes-webui.service) [[ "$execstart" == *"hermes-webui"* || "$execstart" == *"/ctl.sh"* ]] || continue ;;
-          hermes-gateway.service) [[ "$execstart" == *"hermes"* && "$execstart" == *"gateway"* ]] || continue ;;
-        esac
-        run_user_systemctl disable --now "$unit" >/dev/null 2>&1 || true
-        if [[ "$fragment" == "$APP_HOME/.config/systemd/user/"* ]]; then
-          rm -f -- "$fragment"
-          success "Integrasi user service dilepas: %s" "Removed user service integration: %s" "$unit"
-        else
-          warning "User unit %s berada di luar direktori unit pengguna; hanya dinonaktifkan." "User unit %s is outside the user's unit directory; it was only disabled." "$unit"
-        fi
-      fi
-    done
-    run_user_systemctl daemon-reload >/dev/null 2>&1 || true
-  else
-    # No user bus is available (for example, a headless install). Still remove
-    # only positively identified SIFO-created unit files in this user's own
-    # systemd directory, so they cannot reappear at the next login.
-    local offline_unit offline_fragment offline_exec offline_wants
-    for offline_unit in hermes-webui.service hermes-gateway.service; do
-      offline_fragment="$APP_HOME/.config/systemd/user/$offline_unit"
-      [ -f "$offline_fragment" ] && [ ! -L "$offline_fragment" ] || continue
-      offline_exec="$(grep -E '^ExecStart=' "$offline_fragment" 2>/dev/null | head -n 1 || true)"
-      case "$offline_unit" in
-        hermes-webui.service) [[ "$offline_exec" == *"hermes-webui"* || "$offline_exec" == *"/ctl.sh"* ]] || continue ;;
-        hermes-gateway.service) [[ "$offline_exec" == *"hermes"* && "$offline_exec" == *"gateway"* ]] || continue ;;
-      esac
-      offline_wants="$APP_HOME/.config/systemd/user/default.target.wants/$offline_unit"
-      run_as_app_user rm -f -- "$offline_wants" "$offline_fragment"
-      success "File unit user SIFO yang terverifikasi dihapus saat user bus tidak tersedia: %s" "Verified SIFO user unit file removed while the user bus was unavailable: %s" "$offline_unit"
-    done
-    info "User systemd bus tidak tersedia; file unit SIFO yang dikenali dibersihkan, tetapi status runtime user tidak dapat diperiksa." "User systemd bus is unavailable; recognized SIFO unit files were cleaned, but the user's runtime state could not be checked."
-  fi
-  # Remove a user-local OpenCode CLI installed in the standard SIFO-supported
-  # locations. Preserve package-managed/global binaries and all OpenCode data.
-  local opencode_bin opencode_real
-  opencode_bin="$(run_as_app_user bash -lc 'command -v opencode 2>/dev/null || true' 2>/dev/null || true)"
-  if [[ "$opencode_bin" == "$APP_HOME/.opencode/bin/opencode" || "$opencode_bin" == "$APP_HOME/.local/bin/opencode" ]]; then
-    opencode_real="$(readlink -f -- "$opencode_bin" 2>/dev/null || true)"
-    case "$opencode_real" in
-      "$APP_HOME/.opencode/bin/opencode")
-        run_as_app_user rm -f -- "$opencode_real" "$opencode_bin"
-        success "OpenCode CLI user-local dihapus; konfigurasi dan data OpenCode dipertahankan." "User-local OpenCode CLI removed; OpenCode configuration and data are preserved." ;;
-      *)
-        # A user-local launcher is removed without touching its package-owned target.
-        if [[ "$opencode_bin" == "$APP_HOME/.local/bin/opencode" && -L "$opencode_bin" ]]; then
-          run_as_app_user rm -f -- "$opencode_bin"
-          success "Shortcut OpenCode user-local dilepas; binary package/global dipertahankan." "User-local OpenCode launcher removed; package/global binary preserved."
-        elif [[ "$opencode_bin" == "$APP_HOME/.local/bin/opencode" && -f "$opencode_bin" ]]; then
-          run_as_app_user rm -f -- "$opencode_bin"
-          success "Binary OpenCode user-local dihapus; data OpenCode dipertahankan." "User-local OpenCode binary removed; OpenCode data is preserved."
-        else
-          warning "OpenCode CLI tidak dapat diverifikasi sebagai instalasi user-local; binary dipertahankan." "OpenCode CLI could not be verified as a user-local install; preserving the binary."
-        fi ;;
-    esac
-  fi
-
-  # Stop only the OpenCode Web process recorded by SIFO's own manager.
-  opid_file="$APP_HOME/.local/state/sifo/opencode-web.pid"
-  if [ -r "$opid_file" ]; then
-    opid="$(cat "$opid_file" 2>/dev/null || true)"
-    if [[ "$opid" =~ ^[0-9]+$ ]] && kill -0 "$opid" 2>/dev/null; then
-      opcmd="$(ps -p "$opid" -o args= 2>/dev/null || true)"
-      if [[ "$opcmd" == *opencode* && ( "$opcmd" == *serve* || "$opcmd" == *web* ) ]]; then kill "$opid" 2>/dev/null || true; fi
-    fi
-    rm -f -- "$opid_file"
-  fi
-  $SUDO systemctl daemon-reload >/dev/null 2>&1 || true
-  success "Profil SIFO-only aktif: Hermes/OpenCode/Bridge tidak dijalankan; data pengguna dipertahankan." "SIFO-only profile active: Hermes/OpenCode/Bridge are not run; user data is preserved."
-}
 cleanup_companion_integrations_for_core
 
 # The intro animation runs only after services have been stopped.
-# Choose the companion-install strategy before processing optional applications.
+# The fixed Core profile never installs companion applications.
 animate_intro
-# Profile was selected immediately after the language prompt.
-# Reinstalling all existing companion applications is relevant only in INSTALL ALL.
-# In MANUAL mode, the per-component prompts provide the explicit approval instead.
-if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-  # Option 1 means exactly that: refresh every installed companion component.
-  # --keep-existing remains an explicit command-line override.
-  if [ "$REINSTALL_ALL_SET" -eq 0 ]; then REINSTALL_ALL=1; fi
-  success "Semua komponen existing akan dipasang ulang/diperbarui." "All existing components will be reinstalled/updated."
-elif [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
-  REINSTALL_ALL=0
-  success "Komponen pendamping yang sudah ada akan dilewati; hanya yang belum ada dipasang." "Existing companion components will be skipped; only missing ones will be installed."
-else
-  REINSTALL_ALL=0
-fi
-if [ "$INSTALL_SELECTION_MODE" = "core" ]; then REINSTALL_ALL=0; fi
-INSTALL_LAN_BRIDGE=0
-if [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
-  printf '\\n%bKOMPONEN OPSIONAL: LAN BRIDGE%b\\n' "$C_CYAN$C_BOLD" "$C_RESET"
-  say "LAN Bridge meneruskan port 8888 ke WebUI modifan pada 8787 untuk akses LAN. Pilih YA hanya jika WebUI modifan dipasang dan kamu memang memerlukan akses LAN." "LAN Bridge forwards port 8888 to the modified WebUI on 8787 for LAN access. Choose YES only if the modified WebUI is installed and LAN access is required."
-  prompt "Pasang/aktifkan LAN Bridge? [y/N]: " "Install/enable LAN Bridge? [y/N]: "
-  read -r BRIDGE_ANSWER || BRIDGE_ANSWER="n"
-  [[ "$BRIDGE_ANSWER" =~ ^[Yy]$ ]] && INSTALL_LAN_BRIDGE=1
-fi
-
-# All related system and user units were stopped after the profile selection above.
 
 # Reuse any existing Ollama binary/service. Never replace an existing runtime or model directory.
 # Install the official Vulkan-capable archive only when Ollama is genuinely absent.
@@ -1467,21 +1248,7 @@ success "Lifecycle systemd SIFO, Git Orchestrator, dan LiteLLM terhubung dan akt
 # sifo-litellm.service. Do not auto-start the retired user-level litellm.service.
 # Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
 # In manual mode, only optional components explicitly selected by the user may start.
-if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-  if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-    info "socat LAN Bridge ditemukan; startup ditunda sampai SIFO WebUI port 8787 siap." "socat LAN Bridge found; startup is deferred until SIFO WebUI port 8787 is ready."
-  else
-    info "socat LAN Bridge tidak ditemukan; tidak membuat unit baru." "socat LAN Bridge not found; no new unit will be created."
-  fi
-  if [ -S "$USER_RUNTIME/bus" ]; then
-    info "LiteLLM tidak dijalankan sebagai user service; satu-satunya proxy inti adalah sifo-litellm.service." "LiteLLM is not run as a user service; sifo-litellm.service is the only core proxy."
-    # Hermes WebUI is manual-start only. Never enable/start it as part of INSTALL ALL.
-  else
-    info "User systemd bus belum tersedia; layanan user opsional dilewati." "User systemd bus is unavailable; optional user services are skipped."
-  fi
-else
-  info "Mode manual: layanan baru yang tidak dipilih tidak dinyalakan otomatis." "Manual mode: new optional services you did not select will not be started."
-fi
+sleep 3
 sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
 if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
@@ -1505,62 +1272,8 @@ if [ -f "$DIR/sifo-ecosystem.sh" ]; then
 else
   warning "sifo-ecosystem.sh tidak ditemukan; manager ekosistem dilewati." "sifo-ecosystem.sh not found; ecosystem manager skipped."
 fi
-if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem ]; then
-  echo ""
-  if [ "$INSTALL_SELECTION_MODE" = "all" ] || [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
-    info "Tahap otomatis: memproses semua komponen pendamping sesuai profil (reinstall atau skip existing)." "Automatic phase: process all companion components according to the selected profile (reinstall or skip existing)."
-    if $SUDO env SIFO_ROOT="$DIR" SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_REINSTALL_EXISTING="$REINSTALL_ALL" SIFO_AUTO_SKIP_EXISTING="$([[ "$INSTALL_SELECTION_MODE" = "skip" ]] && printf 1 || printf 0)" SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
-      success "Tahap INSTALL ALL selesai." "INSTALL ALL phase completed."
-    else
-      warning "Sebagian aplikasi pendamping gagal diproses. SIFO utama tetap terpasang." "Some companion apps could not be processed. SIFO core remains installed."
-    fi
-  else
-    info "Tahap MANUAL: setiap aplikasi pendamping akan ditanyakan satu per satu." "MANUAL phase: each companion app will be offered one at a time."
-    if $SUDO env SIFO_ROOT="$DIR" SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual /usr/local/bin/sifo-ecosystem auto; then
-      success "Pilihan manual selesai." "Manual choices completed."
-    else
-      warning "Sebagian pilihan manual gagal diproses. Pilihan komponen berikutnya tetap dapat dijalankan." "Some manual choices could not be processed. Other component choices remain available."
-    fi
-  fi
-fi
-
-# Persist the startup scope after companion installation has completed.
-# INSTALL ALL and SKIP both mean every installed companion is included in Start All.
-# Manual mode keeps the explicit component selections written by the ecosystem manager.
-write_start_all_profile() {
-  local profile_dir="$APP_HOME/.config/sifo"
-  local profile_file="$profile_dir/start-components"
-  local profile_tmp
-
-  # A previous sudo run may leave this profile or its directory root-owned.
-  # Install the file with the intended desktop user's ownership; do not
-  # recursively chown or otherwise rewrite the existing SIFO configuration.
-  if [[ -L "$profile_dir" || -L "$profile_file" ]]; then
-    error "Path profil Start All adalah symlink; menolak mengubah target yang tidak diverifikasi." "Start All profile path is a symlink; refusing to modify an unverified target."
-    return 1
-  fi
-
-  profile_tmp="$(mktemp)"
-  printf '%s\n' all > "$profile_tmp"
-  if ! run_as_app_user mkdir -p "$profile_dir" 2>/dev/null; then
-    $SUDO install -d "$profile_dir"
-  fi
-  $SUDO install -o "$RUN_USER" -g "$RUN_GROUP" -m 0644 "$profile_tmp" "$profile_file"
-  rm -f -- "$profile_tmp"
-}
-
-case "$INSTALL_SELECTION_MODE" in
-  all|skip)
-    write_start_all_profile
-    success "Profil Start All disimpan: semua komponen SIFO dan pendamping yang terpasang." "Start All profile saved: every installed SIFO and companion component."
-    ;;
-  core)
-    run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"
-    ;;
-  manual)
-    info "Profil Start dipertahankan sesuai komponen yang dipilih pada instalasi manual." "Start profile remains limited to components selected during manual installation."
-    ;;
-esac
+# Fixed Core profile has no optional component startup selections.
+run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"
 
 # Existing personal Hermes credentials, configuration, session token and ~/.hermes data are preserved.
 # Native Hermes configuration is not changed during automatic installation.
