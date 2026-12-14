@@ -2547,7 +2547,7 @@ def uji_akses_model_custom_profile(profile_id, model):
         payload = {
             "model": model,
             "messages": [{"role": "user", "content": "Reply with OK."}],
-            "max_tokens": 1,
+            ("max_completion_tokens" if provider_id == "cloudflare_workers_ai" else "max_tokens"): 1,
             "stream": False,
         }
     try:
@@ -3750,6 +3750,33 @@ def _cloudflare_chat_http_error(response, model, api_key=""):
         payload = {}
     detail = _cloudflare_response_detail(payload, api_key)
     suffix = f" Detail Cloudflare: {detail}" if detail else ""
+    error_codes = []
+    if isinstance(payload, dict) and isinstance(payload.get("errors"), list):
+        error_codes = [
+            str(item.get("code"))
+            for item in payload["errors"][:6]
+            if isinstance(item, dict) and item.get("code") is not None
+        ]
+    code_set = set(error_codes)
+    if status == 400 and ("5007" in code_set or "5028" in code_set):
+        raise ModelUnavailable(
+            f"Cloudflare tidak dapat menggunakan model '{model}' (HTTP 400). "
+            "Model ID tidak dikenal, sudah deprecated, atau task tidak cocok." + suffix
+        )
+    if status == 410 or "5028" in code_set:
+        raise ModelUnavailable(
+            f"Model Cloudflare '{model}' sudah deprecated dan tidak dapat dipakai. "
+            "Muat ulang katalog lalu pilih model pengganti." + suffix
+        )
+    if status == 408 or "3007" in code_set:
+        raise ModelAccessUncertain(
+            f"Cloudflare timeout saat menjalankan model '{model}'. Coba ulang dengan prompt lebih pendek." + suffix
+        )
+    if status == 413 or "3006" in code_set:
+        raise RuntimeError(
+            f"Permintaan ke Cloudflare terlalu besar untuk model '{model}'. "
+            "Kurangi riwayat chat atau jumlah tool yang dikirim." + suffix
+        )
     if status == 401:
         raise ProviderAuthenticationError(
             "Cloudflare Workers AI menolak token (HTTP 401). Periksa token aktif, jenis cfut_/cfat_, "
@@ -3775,6 +3802,16 @@ def _cloudflare_chat_http_error(response, model, api_key=""):
         headers = getattr(response, "headers", {})
         retry = headers.get("Retry-After") if hasattr(headers, "get") else None
         retry_note = f" Retry-After: {retry}." if isinstance(retry, (str, int, float)) else ""
+        if "3036" in code_set:
+            raise ModelAccessUncertain(
+                "Alokasi Workers AI Free 10.000 Neurons harian akun ini sudah habis "
+                "(Cloudflare 3036). Tunggu reset kuota atau aktifkan Workers Paid." + suffix
+            )
+        if "3040" in code_set:
+            raise ModelAccessUncertain(
+                f"Kapasitas model Cloudflare '{model}' sedang penuh (3040). "
+                "Coba lagi; ini bukan bukti kuota harian Free habis." + retry_note + suffix
+            )
         raise ModelAccessUncertain(
             f"Cloudflare membatasi permintaan untuk model '{model}' (HTTP 429). "
             "Periksa rate limit dan sisa alokasi Neurons harian." + retry_note + suffix
@@ -3789,20 +3826,113 @@ def _cloudflare_chat_http_error(response, model, api_key=""):
     )
 
 
+def _cloudflare_tool_schemas_for_retry(tools):
+    """Remove nonessential JSON-Schema annotations rejected by some Workers AI models."""
+    omitted = {
+        "$schema", "$id", "$defs", "definitions", "examples", "example",
+        "default", "title", "deprecated", "readOnly", "writeOnly",
+    }
+
+    def clean(value):
+        if isinstance(value, list):
+            return [clean(item) for item in value]
+        if isinstance(value, dict):
+            return {
+                key: clean(item)
+                for key, item in value.items()
+                if key not in omitted
+            }
+        return value
+
+    normalized = clean(tools)
+    for item in normalized:
+        function = item.get("function") if isinstance(item, dict) else None
+        if isinstance(function, dict):
+            function.pop("strict", None)
+    return normalized
+
+
+def _cloudflare_tool_schema_rejected(response, api_key=""):
+    """Only retry without tools for errors that actually implicate tool schemas."""
+    status = getattr(response, "status_code", 0)
+    if status == 413:
+        return True
+    if status not in {400, 422}:
+        return False
+    detail = _cloudflare_response_detail(
+        response.json() if callable(getattr(response, "json", None)) else {},
+        api_key,
+    ).casefold()
+    markers = (
+        "tool", "function", "json schema", "schema", "function_call",
+        "tool_choice", "parameters",
+    )
+    return any(marker in detail for marker in markers)
+
+
+def _cloudflare_plain_chat_messages(messages):
+    """Keep earlier tool results as context when a model rejects tool calling."""
+    fallback_messages = _ollama_messages_without_tools(messages)
+    notice = (
+        "Tool calling is unavailable for this request because the selected Workers AI "
+        "model rejected the supplied tool schemas. Answer directly from the conversation "
+        "and any tool results already present. Do not claim to perform new searches, "
+        "open URLs, or execute actions."
+    )
+    system_message = next(
+        (item for item in fallback_messages if item.get("role") == "system"), None
+    )
+    if system_message is not None:
+        system_message["content"] = (system_message.get("content") or "") + "\n\n" + notice
+    else:
+        fallback_messages.insert(0, {"role": "system", "content": notice})
+    return fallback_messages
+
+
+def _cloudflare_post_chat(url, headers, payload):
+    return requests.post(url, json=payload, headers=headers, timeout=180)
+
+
 def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None):
+    cloudflare = bool(_cloudflare_account_id_from_base_url(base_url))
+    url = f"{base_url.rstrip('/')}/chat/completions"
+    headers = {"Authorization": f"Bearer {key}"} if key else {}
     payload = {"model": model, "messages": _to_openai_messages(messages)}
     if tools:
         payload["tools"] = tools
     if max_tokens is not None:
-        payload["max_tokens"] = max(1, int(max_tokens))
-    res = requests.post(
-        f"{base_url.rstrip('/')}/chat/completions", json=payload,
-        headers=({"Authorization": f"Bearer {key}"} if key else {}), timeout=180,
+        token_field = "max_completion_tokens" if cloudflare else "max_tokens"
+        payload[token_field] = max(1, int(max_tokens))
+    res = _cloudflare_post_chat(url, headers, payload) if cloudflare else requests.post(
+        url, json=payload, headers=headers, timeout=180,
     )
-    if (
-        _cloudflare_account_id_from_base_url(base_url)
-        and getattr(res, "status_code", 0) >= 400
-    ):
+    if cloudflare and getattr(res, "status_code", 0) >= 400 and tools:
+        if _cloudflare_tool_schema_rejected(res, key):
+            sanitized_tools = _cloudflare_tool_schemas_for_retry(tools)
+            retry_payload = dict(payload)
+            retry_payload["tools"] = sanitized_tools
+            if sanitized_tools != tools:
+                retry = _cloudflare_post_chat(url, headers, retry_payload)
+                if getattr(retry, "status_code", 0) < 400:
+                    res, payload = retry, retry_payload
+                else:
+                    res = retry
+            if getattr(res, "status_code", 0) >= 400 and _cloudflare_tool_schema_rejected(res, key):
+                # Plain chat fallback is deliberately limited to schema/request-size
+                # failures. Authentication, billing, quota, model-ID and capacity
+                # errors are never hidden by silently switching request modes.
+                retry_payload = {
+                    key: value for key, value in payload.items() if key != "tools"
+                }
+                retry_payload["messages"] = _to_openai_messages(
+                    _cloudflare_plain_chat_messages(messages)
+                )
+                retry = _cloudflare_post_chat(url, headers, retry_payload)
+                if getattr(retry, "status_code", 0) < 400:
+                    res, payload = retry, retry_payload
+                else:
+                    res = retry
+    if cloudflare and getattr(res, "status_code", 0) >= 400:
         _cloudflare_chat_http_error(res, model, key)
     res.raise_for_status()
     try:
@@ -3828,6 +3958,19 @@ def _chat_openai_endpoint(base_url, key, model, messages, tools, max_tokens=None
     content = msg.get("content")
     if content is None:
         content = ""
+    elif isinstance(content, list):
+        text_parts = []
+        for part in content:
+            if isinstance(part, str):
+                text_parts.append(part)
+            elif isinstance(part, dict):
+                if isinstance(part.get("text"), str):
+                    text_parts.append(part["text"])
+                elif isinstance(part.get("content"), str) and part.get("type") in {
+                    "text", "output_text",
+                }:
+                    text_parts.append(part["content"])
+        content = "".join(text_parts)
     if not isinstance(content, str):
         raise OpenAICompatibleResponseError(
             f"Provider {model} mengembalikan format message.content yang tidak didukung."
