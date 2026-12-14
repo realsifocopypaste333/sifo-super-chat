@@ -2547,125 +2547,65 @@ def _youtube_search_candidates(query: str, max_results: int):
         return []
 
 
-def _youtube_html_search_candidates(query: str, max_results: int):
-    """Read YouTube's own search page as an independent fallback to API frontends."""
+
+def _youtube_innertube_search_candidates(query: str, max_results: int):
+    """Use the local Node YouTube.js InnerTube bridge as the primary YouTube search."""
+    token = str(os.environ.get("SIFO_YOUTUBE_BRIDGE_TOKEN") or "").strip()
     try:
         limit = max(1, min(int(max_results), 100))
-        response = requests.get(
-            "https://www.youtube.com/results",
-            params={"search_query": query, "hl": "en", "gl": "US"},
-            headers={
-                "Accept": "text/html,application/xhtml+xml",
-                "Accept-Language": "en-US,en;q=0.9",
-                "User-Agent": (
-                    "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                ),
-            },
-            timeout=(5, 12),
+        port = int(os.environ.get("WEB_PORT", "7779"))
+        if not token or not 1 <= port <= 65535:
+            return []
+        response = requests.post(
+            f"http://127.0.0.1:{port}/_sifo-internal/youtube/search",
+            json={"query": str(query or "")[:400], "limit": limit},
+            headers={"X-SIFO-YOUTUBE-BRIDGE": token, "Accept": "application/json"},
+            timeout=(2, 25),
         )
         response.raise_for_status()
-        html_text = response.text or ""
-
-        payload = None
-        document = BeautifulSoup(html_text, "html.parser")
-        initial_data = document.find("script", id="ytInitialData")
-        if initial_data:
-            raw_data = initial_data.string or initial_data.get_text()
-            try:
-                payload = json.loads(raw_data)
-            except (TypeError, ValueError, json.JSONDecodeError):
-                payload = None
-        if not isinstance(payload, dict):
-            match = re.search(
-                r"ytInitialData\s*=\s*(\{.*?\})\s*;\s*</script>",
-                html_text,
-                flags=re.DOTALL,
-            )
-            if match:
-                try:
-                    payload = json.loads(match.group(1))
-                except (TypeError, ValueError, json.JSONDecodeError):
-                    payload = None
-        if not isinstance(payload, dict):
+        payload = response.json()
+        records = payload.get("items", []) if isinstance(payload, dict) else []
+        if not isinstance(records, list):
             return []
 
-        def renderer_text(value):
-            if isinstance(value, dict):
-                if isinstance(value.get("simpleText"), str):
-                    return value["simpleText"]
-                runs = value.get("runs")
-                if isinstance(runs, list):
-                    return "".join(
-                        str(run.get("text") or "")
-                        for run in runs if isinstance(run, dict)
-                    )
-            return ""
-
-        results = []
+        candidates = []
         seen_ids = set()
-        stack = [payload]
-        visited = 0
-        while stack and len(results) < limit and visited < 50000:
-            node = stack.pop()
-            visited += 1
-            if isinstance(node, list):
-                stack.extend(reversed(node))
+        for item in records:
+            if not isinstance(item, dict):
                 continue
-            if not isinstance(node, dict):
+            video_id = str(item.get("video_id") or item.get("id") or "").strip()
+            if not re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) or video_id in seen_ids:
                 continue
-
-            renderer = None
-            for renderer_key in (
-                "videoRenderer", "gridVideoRenderer", "compactVideoRenderer",
-                "reelItemRenderer",
-            ):
-                value = node.get(renderer_key)
-                if isinstance(value, dict):
-                    renderer = value
-                    break
-
-            if renderer is not None:
-                video_id = str(renderer.get("videoId") or "").strip()
-                if re.fullmatch(r"[A-Za-z0-9_-]{11}", video_id) and video_id not in seen_ids:
-                    seen_ids.add(video_id)
-                    watch_url = "https://www.youtube.com/watch?v=" + video_id
-                    if _safe_video_embed(watch_url):
-                        title = renderer_text(renderer.get("title")) or "YouTube video"
-                        description = renderer_text(
-                            renderer.get("descriptionSnippet")
-                            or renderer.get("detailedMetadataSnippets")
-                        )
-                        thumbnail = ""
-                        thumbnail_data = renderer.get("thumbnail") or {}
-                        thumbnails = (
-                            thumbnail_data.get("thumbnails", [])
-                            if isinstance(thumbnail_data, dict) else []
-                        )
-                        if isinstance(thumbnails, list):
-                            for item in reversed(thumbnails):
-                                if isinstance(item, dict) and isinstance(item.get("url"), str):
-                                    thumbnail = item["url"]
-                                    break
-                        candidate = {
-                            "title": title[:300],
-                            "href": watch_url,
-                            "description": description[:1200],
-                            "_sifo_trusted_youtube_search": True,
-                        }
-                        if thumbnail.startswith("https://"):
-                            candidate["thumbnail"] = thumbnail
-                        results.append(candidate)
-                        if len(results) >= limit:
-                            break
-
-            stack.extend(reversed(list(node.values())))
-
-        return results[:limit]
-    except Exception as exc:
-        logger.info("YouTube HTML search unavailable: %s", exc.__class__.__name__)
+            seen_ids.add(video_id)
+            watch_url = "https://www.youtube.com/watch?v=" + video_id
+            if not _safe_video_embed(watch_url):
+                continue
+            title = str(item.get("title") or "YouTube video").strip()[:300]
+            candidate = {
+                "title": title or "YouTube video",
+                "href": watch_url,
+                "description": str(item.get("description") or "")[:1200],
+                "_sifo_trusted_youtube_search": True,
+            }
+            thumbnail = _safe_public_media_url(item.get("thumbnail"))
+            if thumbnail:
+                candidate["thumbnail"] = thumbnail
+            if item.get("author"):
+                candidate["channel"] = str(item["author"])[:180]
+            if item.get("duration"):
+                candidate["duration"] = str(item["duration"])[:40]
+            if item.get("view_count"):
+                candidate["view_count"] = str(item["view_count"])[:80]
+            candidates.append(candidate)
+            if len(candidates) >= limit:
+                break
+        return candidates
+    except (requests.RequestException, TypeError, ValueError, json.JSONDecodeError) as exc:
+        logger.warning("YouTube InnerTube bridge unavailable: %s", exc.__class__.__name__)
         return []
-
+    except Exception as exc:
+        logger.warning("YouTube InnerTube search failed: %s", exc.__class__.__name__)
+        return []
 
 # Read-only public search adapters. YouTube IDs are normalized back to the
 # canonical youtube.com URL so the chat renderer always uses its trusted
@@ -3204,30 +3144,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
         try:
             search_client = DDGS()
             method = getattr(search_client, method_name)
-            results = method(search_query, max_results=limit) or []
-            if platform != "YouTube":
-                return results
-            # DDGS text results for a site:youtube.com query are already scoped
-            # to YouTube. Retain valid watch URLs even when their snippet omits
-            # the searched words (common for localized titles/descriptions).
-            trusted = []
-            for item in results:
-                if not isinstance(item, dict):
-                    continue
-                candidate = dict(item)
-                candidate_url = next(
-                    (
-                        candidate.get(key) for key in
-                        ("href", "url", "watch_url", "watchUrl", "content_url", "contentUrl")
-                        if isinstance(candidate.get(key), str) and candidate.get(key).strip()
-                    ),
-                    "",
-                )
-                resolved = _safe_video_embed(candidate_url)
-                if resolved and resolved[0] == "YouTube":
-                    candidate["_sifo_trusted_youtube_search"] = True
-                trusted.append(candidate)
-            return trusted
+            return method(search_query, max_results=limit) or []
         except Exception as exc:
             logger.info("%s video discovery unavailable: %s", platform, exc.__class__.__name__)
             return []
@@ -3247,8 +3164,8 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str, p
         ]
         if media_kind == "video":
             youtube_futures = [
+                executor.submit(_youtube_innertube_search_candidates, query, candidate_limit),
                 executor.submit(_youtube_search_candidates, query, candidate_limit),
-                executor.submit(_youtube_html_search_candidates, query, candidate_limit),
                 executor.submit(_invidious_search_candidates, query, candidate_limit),
                 executor.submit(_piped_search_candidates, query, candidate_limit),
             ]
