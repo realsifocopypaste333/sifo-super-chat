@@ -628,13 +628,12 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("n.dataset.mediaSource=sourceUrl", source)
         self.assertIn("sifo-media-poster", source)
         self.assertIn("sifo-media-source-link", source)
-        self.assertIn("data-sifo-youtube-command", source)
-        self.assertIn("playVideo", source)
-        self.assertIn("pauseVideo", source)
-        self.assertIn("stopVideo", source)
-        self.assertIn("setLoop", source)
-        self.assertIn("setVolume", source)
-        self.assertIn("enablejsapi", source)
+        self.assertIn("function youtubeFrontendPlayers(videoId)", source)
+        self.assertIn("https://piped.video/embed/", source)
+        self.assertIn("https://inv.nadeko.net/embed/", source)
+        self.assertIn("sourceSelect.addEventListener('change'", source)
+        self.assertNotIn("data-sifo-youtube-command", source)
+        self.assertNotIn("enablejsapi", source)
         self.assertIn("sifo-video-next-page", source)
         self.assertIn("mediaPage:page+1", source)
         self.assertIn("media_page", source)
@@ -643,7 +642,7 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("segments.length!==1||/^[A-Za-z0-9_@.-]{1,150}:[0-9a-f]{16,64}$/i.test(segments[0])", source)
         self.assertIn(".sifo-video-embed{display:block", source)
         self.assertIn(".sifo-audio-embed{display:block", source)
-        self.assertIn("min-height:200px;aspect-ratio:16/9;border:0;background:#000", source)
+        self.assertIn("min-height:0;aspect-ratio:16/9;border:0;border-radius:12px;background:#000", source)
 
 
 class DirectMediaDownloadEndpointTests(SimpleTestCase):
