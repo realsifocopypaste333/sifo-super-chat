@@ -4068,8 +4068,10 @@ def _cloudflare_native_run(
     if tools:
         payload["tools"] = tools
     # Workers AI's native REST schema documents max_tokens (not
-    # max_completion_tokens) for chat-style Messages requests.
-    payload["max_tokens"] = max(1, int(max_tokens)) if max_tokens is not None else 1024
+    # max_completion_tokens) for chat-style Messages requests. Let Cloudflare
+    # apply its documented model default unless SIFO explicitly supplies a cap.
+    if max_tokens is not None:
+        payload["max_tokens"] = max(1, int(max_tokens))
 
     tool_mode = "native" if tools else "none"
 
