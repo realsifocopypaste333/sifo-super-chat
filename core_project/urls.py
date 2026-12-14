@@ -31,6 +31,7 @@ urlpatterns = [
     path("api/code/tasks/", views.api_code_tasks, name="api_code_tasks"),
     path("api/code/tasks/run/", views.api_code_task_run, name="api_code_task_run"),
     path("api/web-reader/", views.api_web_reader, name="api_web_reader"),
+    path("api/media/youtube/<str:video_id>/stream/", views.api_youtube_media_stream, name="api_youtube_media_stream"),
     path("api/media-search/<str:asset_id>/images/<str:filename>/", views.api_media_search_image, name="api_media_search_image"),
     path("api/media-search/<str:asset_id>/archive/", views.api_media_search_archive, name="api_media_search_archive"),
     path("api/chat/", views.api_chat, name="api_chat"),
