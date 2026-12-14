@@ -1458,6 +1458,50 @@ else
 fi
 
 # Pull the currently selected local model if configured; failure does not block web startup.
+# Recover local AI settings changed by older standalone installers.
+python3 - <<'PYRECOVER'
+import json, pathlib, tempfile, os
+path = pathlib.Path("brain_config.json")
+if path.exists():
+    try:
+        current = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        current = {}
+    if isinstance(current, dict) and str(current.get("provider") or "").lower() in {"openai", "custom_openai"} and str(current.get("model") or "").lower() == "gpt-4o-mini":
+        backups = sorted(path.parent.glob(path.name + ".before-standalone-*"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for backup in backups:
+            try:
+                previous = json.loads(backup.read_text(encoding="utf-8"))
+            except (OSError, json.JSONDecodeError):
+                continue
+            if isinstance(previous, dict) and str(previous.get("provider") or "").lower() in {"ollama", "litellm"}:
+                fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
+                try:
+                    with os.fdopen(fd, "w", encoding="utf-8") as stream:
+                        json.dump(previous, stream, ensure_ascii=False, indent=2)
+                        stream.write("\\n")
+                        stream.flush()
+                        os.fsync(stream.fileno())
+                    os.chmod(tmp, 0o600)
+                    pathlib.Path(tmp).replace(path)
+                except Exception:
+                    try: pathlib.Path(tmp).unlink()
+                    except FileNotFoundError: pass
+                    raise
+                print("Restored the previous Ollama/LiteLLM provider settings.")
+                break
+# Remove only standalone-installer flags that disable the normal local integrations.
+env_path = pathlib.Path(".env")
+if env_path.exists():
+    lines = env_path.read_text(encoding="utf-8").splitlines()
+    filtered = [line for line in lines if not (
+        "=" in line and not line.lstrip().startswith("#")
+        and line.split("=", 1)[0].strip() in {"SIFO_STANDALONE", "SIFO_EMBEDDINGS", "SIFO_PROMPT_COMPRESSION"}
+    )]
+    if filtered != lines:
+        env_path.write_text("\\n".join(filtered) + "\\n", encoding="utf-8")
+PYRECOVER
+
 ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
 SELECTED_MODEL="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("model", ""))' 2>/dev/null || true)"
 if [ "$ACTIVE_PROVIDER" = "ollama" ] && [ -n "$SELECTED_MODEL" ]; then
