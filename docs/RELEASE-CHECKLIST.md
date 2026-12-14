@@ -30,7 +30,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 - [ ] Provider tests cover valid/invalid URLs, secret persistence, key non-disclosure, missing keys, error status and OpenAI-compatible request format.
 - [ ] Django tests cover login, anonymous access, staff-only routes, CSRF, malformed JSON and size limits.
 - [ ] UI JavaScript syntax check passes after Django template substitution (`python tests/check_ui_js.py`).
-- [ ] Shell syntax checks cover `install.sh`, `uninstaller.sh`, `uninstall.sh`, `sifo-ctl.sh`, `sifo-desktop.sh`, `sifo-control-center.sh`, `sifo-ecosystem.sh`, and `sifo-system-stop.sh`.
+- [ ] Shell syntax checks cover `install.sh`, `install-sifo-super-chat.sh`, `uninstaller.sh`, `uninstall.sh`, `sifo-ctl.sh`, `sifo-desktop.sh`, `sifo-control-center.sh`, `sifo-ecosystem.sh`, and `sifo-system-stop.sh`.
 - [ ] UI API route references resolve to registered views.
 
 ## 3. Browser UI/UX
@@ -71,7 +71,7 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Python, Ollama, browser and model versions.
 
 - [ ] Fresh install and upgrade path.
-- [ ] Installer --help without TTY; --skip-voice and --skip-ollama-install behavior.
+- [ ] Main-installer and standalone-installer --help run without a TTY; verify --skip-voice, --skip-ollama-install and --no-desktop flags, plus `sifo-ctl.sh --help`.
 - [ ] Exercise all six main installer menu choices: reinstall all, legacy SIFO Core (Ollama + LiteLLM), standalone submenu, manual one-by-one, skip existing, and cancel.
 - [ ] From main-menu option 3, verify submenu option 1 launches the dedicated standalone installer and option 2 returns safely; verify submenu default is Back and main-menu default is Manual.
 - [ ] Verify standalone mode does not install, start, stop, disable, remove or configure existing Ollama, LiteLLM, Hermes, OpenCode or LAN Bridge services; verify it replaces only SIFO-owned units.
