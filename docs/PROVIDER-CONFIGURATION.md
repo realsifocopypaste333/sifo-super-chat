@@ -48,11 +48,11 @@ Provider tier information is not the same as API-key validity. A key may authent
 
 Cloudflare credentials are not generic OpenAI API keys. SIFO supports scoped Cloudflare **User API Tokens** (`cfut_...`) and **Account API Tokens** (`cfat_...`) for Workers AI. Older, unprefixed 40-character alphanumeric API tokens are also accepted when **Cloudflare Workers AI** is selected manually. The Global API Key format (`cfk_...`) is not accepted in the token-only field because it requires the account email and the legacy `X-Auth-Key` header; create a scoped API token instead.
 
-1. Prefer Cloudflare's **Workers AI API Token** template. When creating a token manually, grant **Workers AI Read** and **Workers AI Edit** so the token can discover and run models. The model-search endpoint also accepts **Workers AI Metadata Read** for read-only catalogue discovery, but metadata access alone does not prove inference permission.
+1. Prefer Cloudflare's **Workers AI API Token** template. For least privilege, the native inference endpoint accepts **Workers AI Read** or **Workers AI Write**. To read the model catalogue, use **Workers AI Metadata Read** or **Workers AI Read**. A Metadata Read-only token can discover models but cannot run inference. Use only the permissions required by the operations you enable.
 2. Copy the 32-character hexadecimal **Account ID** from the Cloudflare account Overview page.
 3. In **Detektor AI Universal** or **Tambah AI dari API key**, paste the token and fill in the Cloudflare Account ID. Select **Cloudflare Workers AI** when using an older unprefixed token.
 4. SIFO verifies token type using the correct read-only endpoint: `GET /user/tokens/verify` for a User API Token (`cfut_...`) and `GET /accounts/{account_id}/tokens/verify` for an Account API Token (`cfat_...`). Older unprefixed tokens are checked against both routes. It then reads the account model catalogue from `GET /accounts/{account_id}/ai/models/search?task=Text%20Generation`. Catalogue detection does not spend inference neurons.
-5. Inference uses the official OpenAI-compatible Workers AI base URL `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1`; SIFO calls its `/chat/completions` path with the selected `@cf/...` model ID.
+5. Chat inference now uses Cloudflare's native **Run model** API, `POST https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/{model_name}`, with the selected `@cf/...` model ID in the URL. SIFO sends the documented Messages payload (role/content history, optional tools and optional `max_tokens`) and reads the native `result.response` / `result.tool_calls` response. This keeps Cloudflare-specific protocol handling out of the other OpenAI-compatible providers.
 
 The token string does not disclose the account's Workers plan or neuron balance. Auto therefore uses Cloudflare's published pricing rules: models documented as requiring a paid billing method are excluded, while other active Text Generation models are candidates for the shared Workers Free allocation. The default preference is `@cf/google/gemma-4-26b-a4b-it`, then `@cf/qwen/qwen3.8-27b`, then `@cf/zai-org/glm-4.7-flash`; if none appears in the live catalogue, SIFO selects the first active Free-eligible Text Generation model. Workers Free includes 10,000 Neurons per day across the account; it is not an unlimited per-model quota.
 
@@ -61,7 +61,8 @@ A 401 means the token was rejected, revoked, expired, or sent through the wrong 
 Official references:
 - [Cloudflare token formats and token verification](https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/)
 - [Workers AI model search and accepted token permissions](https://developers.cloudflare.com/api/ai/models/methods/list/)
-- [Workers AI OpenAI-compatible API endpoint](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/)
+- [Workers AI native Run model API and request schema](https://developers.cloudflare.com/api/ai/methods/run-model/)
+- [Workers AI OpenAI-compatible Chat Completions](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/)
 
 ## Multiple custom OpenAI-compatible profiles
 
