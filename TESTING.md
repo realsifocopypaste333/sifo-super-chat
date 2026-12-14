@@ -11,10 +11,14 @@ python3 manage.py check
 python3 manage.py test brain_app --verbosity 2
 python3 -m unittest discover -s tests -p 'test_*.py' -v
 bash -n install.sh
+bash -n install-sifo-super-chat.sh
+bash install.sh --help
+bash install-sifo-super-chat.sh --help
 bash -n uninstaller.sh
 bash -n uninstall.sh
 bash uninstall.sh --help
 bash -n sifo-ctl.sh
+bash sifo-ctl.sh --help
 bash -n sifo-desktop.sh
 bash -n sifo-control-center.sh
 bash -n sifo-ecosystem.sh
@@ -33,10 +37,11 @@ DJANGO_SECRET_KEY=ci-only-not-for-production DJANGO_DEBUG=1 python3 manage.py ch
 - Django application system checks.
 - Tests discovered by Django under `brain_app`, including the Ollama model-manager helper, authenticated API guard, staff-only
   action guard, and LAN login flow.
-- Unit tests for installer/uninstaller safety: profile/cleanup boundaries, no arbitrary port killing, preserve existing .env/virtualenv, optional single voice download, data-preserving uninstall defaults, backup-before-purge and compatibility entry point.
+- Unit tests for installer/uninstaller safety: the six-choice main profile menu, the option-3 standalone submenu and safe handoff, default selections, language/voice-flag propagation, profile/cleanup boundaries, no arbitrary port killing, preservation of existing .env/virtualenv, optional voice download, data-preserving uninstall defaults and backup-before-purge.
+- Documentation/help regression tests: README, HELP.md, the technical reference, standalone installation guide, release checklist and CLI help must describe the same six-choice menu, standalone submenu, legacy Ollama/LiteLLM profile and service-isolation contract.
 - Unit tests for the Stop All helper: system/user allowlists, missing/inactive units, graceful stop, bounded SIGKILL escalation, and explicit incomplete status when the known desktop-user systemd bus is unavailable.
 - Frontend contract checks for the 100-family font catalog, independent workspace/heading/monospace typography controls, font-face static URLs, selector precedence, and Indonesian/English shell/legacy labels, placeholders, tooltips and accessibility attributes.
-- Installer contract checks that only the main SIFO Web UI is opened automatically and every installer profile leaves Hermes Gateway, native/modified Hermes WebUIs, LAN Bridge and OpenCode Web stopped/disabled; native Hermes one-use handoff remains manual.
+- Installer contract checks that only the main SIFO Web UI is opened automatically. Main-installer profiles follow their documented companion-service stop policy; the dedicated standalone installer instead leaves existing Hermes Gateway/WebUIs, LAN Bridge, OpenCode, Ollama and LiteLLM services untouched. Native Hermes one-use handoff remains manual.
 - Unit tests for the Mesa Vulkan driver preflight, including RADV, ANV, NVK,
   missing `vulkaninfo`, failed Vulkan queries, and fallback when a non-Mesa
   or mixed driver set is reported.
@@ -52,7 +57,7 @@ Automated CI does not prove that the application works with the host's
 hardware, systemd, audio stack, GPU driver, Ollama installation, or local
 model files. On the target Debian machine, additionally verify:
 
-1. Install and start the application using the documented installer.
+1. Install and start the application using the documented route: main installer menu option 3 then submenu option 1, or run `install-sifo-super-chat.sh` directly. Verify that existing companion services retain their prior state.
 2. Run `systemctl --no-pager --full status ollama sifo-litellm sifo-super-chat`.
 3. Run `curl -I http://127.0.0.1:7779/` (expect a login redirect) and exercise
    login, logout, and the UI in a browser.
