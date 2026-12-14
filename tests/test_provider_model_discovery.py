@@ -401,7 +401,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             )
         self.assertEqual(result["content"], "Real profile chat works")
         self.assertNotIn("_cloudflare_tool_mode", result)
-        self.assertEqual(post.call_args.args[0], profile["base_url"] + "/chat/completions")
+        self.assertEqual(\n            post.call_args.args[0],\n            f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/run/@cf/google/gemma-4-26b-a4b-it",\n        )\n        self.assertEqual(post.call_args.kwargs["json"]["messages"], [{"role": "user", "content": "hello"}])\n        self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 1024)
         self.assertEqual(post.call_args.kwargs["json"]["tools"], [tool])
 
     def test_cloudflare_saved_profile_probe_uses_full_sifo_tool_schema(self):
@@ -435,7 +435,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
             providers, "_read_custom_profiles",
             return_value={"profiles": [profile]},
         ), patch("brain_app.services.TOOLS", [tool]), patch.object(
-            providers, "_chat_openai_endpoint", return_value=chat_result,
+            providers, "_cloudflare_native_run", return_value=chat_result,
         ) as chat:
             result = providers.uji_akses_model_custom_profile(
                 "cloudflare-probe-profile", model
@@ -449,6 +449,134 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         self.assertIn("menolak skema tools", result["message"])
 
     @patch.object(providers.requests, "get")
+    def test_cloudflare_native_run_parses_native_text_and_tool_calls(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "success": True,
+            "result": {
+                "response": "I will search that now.",
+                "tool_calls": [{
+                    "name": "cari_di_internet",
+                    "arguments": {"query": "Cloudflare Workers AI"},
+                }],
+            },
+        }
+        tool = {
+            "type": "function",
+            "function": {
+                "name": "cari_di_internet",
+                "description": "Search the web.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"query": {"type": "string"}},
+                    "required": ["query"],
+                },
+            },
+        }
+        with patch.object(providers.requests, "post", return_value=response) as post:
+            result = providers._cloudflare_native_run(
+                base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
+                [{"role": "user", "content": "Search the web."}], [tool],
+                max_tokens=96,
+            )
+        self.assertEqual(result["content"], "I will search that now.")
+        self.assertEqual(result["tool_calls"], [{
+            "id": "cloudflare_call_0",
+            "name": "cari_di_internet",
+            "arguments": {"query": "Cloudflare Workers AI"},
+        }])
+        self.assertEqual(
+            post.call_args.args[0],
+            "https://api.cloudflare.com/client/v4/accounts/"
+            + account_id + "/ai/run/@cf/google/gemma-4-26b-a4b-it",
+        )
+        self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 96)
+        self.assertNotIn("model", post.call_args.kwargs["json"])
+
+    def test_cloudflare_native_run_maps_tool_history_to_documented_messages(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        response = Mock(status_code=200)
+        response.json.return_value = {
+            "success": True, "result": {"response": "Here is the result.", "tool_calls": []},
+        }
+        messages = [
+            {"role": "system", "content": "You are SIFO."},
+            {"role": "user", "content": "Find this."},
+            {
+                "role": "assistant", "content": "",
+                "tool_calls": [{"id": "call_1", "name": "cari_di_internet", "arguments": {"query": "test"}}],
+            },
+            {"role": "tool", "tool_call_id": "call_1", "name": "cari_di_internet", "content": "Found page."},
+            {"role": "user", "content": "Summarize it."},
+        ]
+        with patch.object(providers.requests, "post", return_value=response) as post:
+            providers._cloudflare_native_run(
+                base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
+                messages, tools=[],
+            )
+        wire = post.call_args.kwargs["json"]["messages"]
+        self.assertEqual([item["role"] for item in wire], ["system", "user", "assistant", "tool", "user"])
+        self.assertTrue(any("cari_di_internet" in item["content"] for item in wire if item["role"] == "assistant"))
+        self.assertTrue(any("Found page." in item["content"] for item in wire if item["role"] == "tool"))
+        self.assertTrue(all(set(item) == {"role", "content"} for item in wire))
+        self.assertNotIn("tool_call_id", str(wire))
+        self.assertNotIn('"tool_calls"', str(wire))
+
+    def test_cloudflare_native_run_falls_back_to_plain_chat_only_for_tool_schema_error(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        rejected = Mock(status_code=400)
+        rejected.json.return_value = {
+            "errors": [{"code": 7003, "message": "Invalid tool JSON schema"}],
+        }
+        accepted = Mock(status_code=200)
+        accepted.json.return_value = {
+            "success": True, "result": {"response": "Plain answer", "tool_calls": []},
+        }
+        tool = {
+            "type": "function",
+            "function": {
+                "name": "lookup",
+                "description": "Lookup.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {"query": {"type": "string", "default": "x"}},
+                },
+            },
+        }
+        with patch.object(
+            providers.requests, "post", side_effect=[rejected, rejected, accepted]
+        ) as post:
+            result = providers._cloudflare_native_run(
+                base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
+                [{"role": "user", "content": "hello"}], [tool],
+                _include_cloudflare_tool_mode=True,
+            )
+        self.assertEqual(result["content"], "Plain answer")
+        self.assertEqual(result["_cloudflare_tool_mode"], "plain_chat_fallback")
+        self.assertEqual(len(post.call_args_list), 3)
+        self.assertIn("Do not claim to perform new searches", post.call_args.kwargs["json"]["messages"][0]["content"])
+
+    def test_cloudflare_native_run_preserves_cloudflare_http_errors(self):
+        account_id = "0123456789abcdef0123456789abcdef"
+        base_url = f"https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1"
+        rejected = Mock(status_code=401)
+        rejected.headers = {}
+        rejected.json.return_value = {
+            "success": False,
+            "errors": [{"code": 10000, "message": "Invalid API token"}],
+        }
+        with patch.object(providers.requests, "post", return_value=rejected) as post:
+            with self.assertRaises(providers.ProviderAuthenticationError):
+                providers._cloudflare_native_run(
+                    base_url, "cfut_test-token", "@cf/google/gemma-4-26b-a4b-it",
+                    [{"role": "user", "content": "hello"}], tools=[],
+                )
+        post.assert_called_once()
+
     def test_cloudflare_catalog_verifies_bearer_token_and_lists_text_models(self, get):
         verify = Mock()
         verify.status_code = 200
