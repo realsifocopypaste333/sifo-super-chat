@@ -59,6 +59,27 @@ missing_cloudflare_ui = [item for item in cloudflare_ui_contract if item not in 
 if missing_cloudflare_ui:
     raise SystemExit("Cloudflare Workers AI detector contract missing: " + ", ".join(missing_cloudflare_ui))
 
+cloudflare_model_display_contract = [
+    "function providerModelDisplayName(providerId,modelId,metadata={})",
+    "function providerModelCatalogueEntry(profile,modelId)",
+    "title.textContent=providerModelDisplayName(providerId,model.id,model)",
+    "const modelName=providerModelDisplayName(p.provider_id,model,providerModelCatalogueEntry(p,model))",
+    "const technicalId=p.provider_id==='cloudflare_workers_ai'?'  ·  ID: '+model:''",
+    "autoOption.textContent='Auto · '+displayName",
+    "detail.textContent=technicalId+tier",
+]
+missing_cloudflare_display = [
+    item for item in cloudflare_model_display_contract
+    if item not in html and item not in js
+]
+if missing_cloudflare_display:
+    raise SystemExit(
+        "Cloudflare model display-name UI contract missing: "
+        + ", ".join(missing_cloudflare_display)
+    )
+if "title.textContent=model.id" in js:
+    raise SystemExit("Cloudflare detection results must not render technical model IDs as their titles.")
+
 if "setTimeout(()=>controller.abort(),300000)" in html:
     raise SystemExit("Karaoke TTS must not enforce a fixed five-minute synthesis timeout.")
 if '<textarea id="subtitle-text"' in html:
