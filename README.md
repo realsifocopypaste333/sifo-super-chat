@@ -90,7 +90,7 @@ Installer mendukung Debian/Ubuntu berbasis APT. Untuk pemasangan khusus SIFO saj
 sudo bash install-sifo-super-chat.sh
 ```
 
-Installer ini memasang SIFO dan Git/SQLite Orchestrator internal tanpa memasang atau mengelola Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge. Komponen tersebut yang sudah terpasang akan dibiarkan apa adanya. Sebelum memakai chat AI, pilih provider API langsung dan masukkan API key melalui Settings SIFO. Gunakan `install.sh` utama hanya bila memang ingin memasang stack pendamping yang lebih lengkap.
+Installer ini memasang SIFO dan Git/SQLite Orchestrator internal tanpa memasang atau mengelola Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge. Komponen tersebut yang sudah terpasang akan dibiarkan apa adanya. Sebelum memakai chat AI, tambahkan lalu aktifkan API key langsung dari halaman Custom AI Models. Gunakan `install.sh` utama hanya bila memang ingin memasang stack pendamping yang lebih lengkap.
 
 Mulailah dari panduan pengguna untuk melihat persyaratan dan langkah pemasangan:
 
@@ -106,6 +106,7 @@ Sebelum digunakan untuk lingkungan produksi, periksa [Checklist Rilis dan Verifi
 | Guide | What it covers / Isi |
 |---|---|
 | [User Guide — HELP.md](HELP.md) | First login, navigation, and everyday use / Login pertama, navigasi, dan penggunaan sehari-hari |
+| [SIFO-only Installer](docs/INSTALL-SIFO-ONLY.md) | Standalone installation without companion AI runtimes / Instalasi mandiri tanpa runtime AI pendamping |
 | [Technical Reference](TECHNICAL-REFERENCE.md) | The full detailed guide retained from the previous README / Panduan rinci dari README versi sebelumnya |
 | [Provider Configuration](docs/PROVIDER-CONFIGURATION.md) | Local and online AI providers / Penyedia AI lokal dan online |
 | [Code Studio](docs/CODE-STUDIO.md) | Coding workspace and its safety limits / Ruang kerja pemrograman dan batas keamanannya |
