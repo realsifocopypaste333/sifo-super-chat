@@ -3141,11 +3141,8 @@ $('custom-provider-model-activate')?.addEventListener('click',async()=>{
   $('custom-provider-model-status').textContent='Auto sudah aktif menggunakan '+modelName+(providerId==='cloudflare_workers_ai'?' ('+model+')':'')+'. Pilih model tertentu untuk menguji akses satu per satu.';
   return;
  }
- const profiles=(await (await api('/api/provider/profiles/')).json()).profiles||[];
- const savedProfile=profiles.find(item=>item.id===profileId)||{};
- const providerId=savedProfile.provider_id||select.dataset.providerId||'';
- const chosenItem=providerModelCatalogueEntry(savedProfile,model);
- const modelName=providerModelDisplayName(providerId,model,chosenItem);
+ const providerId=select.dataset.providerId||'';
+ const modelName=providerModelDisplayName(providerId,model);
  const modelLabel=providerId==='cloudflare_workers_ai'?modelName+' ('+model+')':modelName;
  if(!window.confirm('Uji akses nyata untuk '+modelLabel+'? SIFO mengirim permintaan chat dengan maksimal 1 output token. Provider masih dapat mengenakan biaya prompt/minimum.'))return;
  button.disabled=true;
