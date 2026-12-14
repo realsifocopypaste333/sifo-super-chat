@@ -251,7 +251,7 @@ class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
         source = template.read_text(encoding="utf-8")
 
         renderer_start = source.index("function appendInlineMarkdown(parent,source){")
-        renderer_end = source.index("\\nlet articleRenderSequence=0;", renderer_start)
+        renderer_end = source.index("\nlet articleRenderSequence=0;", renderer_start)
         renderer = source[renderer_start:renderer_end]
         self.assertIn("n=document.createElement('button')", renderer)
         self.assertIn("n.dataset.mediaUrl=h", renderer)
@@ -260,7 +260,7 @@ class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
         self.assertIn("if(video&&platform.toLowerCase()!=='youtube')", renderer)
 
         player_start = source.index("function stopAllInlineMediaPlayers(){")
-        player_end = source.index("\\n\\nfunction splitReadableParagraph", player_start)
+        player_end = source.index("\n\nfunction splitReadableParagraph", player_start)
         player_handler = source[player_start:player_end]
         self.assertIn("document.querySelectorAll('.sifo-inline-media-player')", player_handler)
         self.assertIn("stopAllInlineMediaPlayers()", player_handler)
@@ -484,7 +484,7 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertEqual(result.count("![video:"), 2)
         self.assertTrue(all(
             card.startswith("![video: YouTube |")
-            for card in result.split("\\n\\n")
+            for card in result.split("\n\n")
         ))
         self.assertNotIn("Invidious", result)
         self.assertNotIn("Odysee", result)
