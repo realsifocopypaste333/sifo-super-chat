@@ -2548,6 +2548,7 @@ def _youtube_search_candidates(query: str, max_results: int):
                     "socket_timeout": 10,
                     "retries": 2,
                     "extractor_retries": 2,
+                    "js_runtimes": {"node": {}},
                     "extractor_args": {
                         "youtube": [
                             f"player_client={player_clients},override",
@@ -2606,6 +2607,8 @@ def _youtube_search_candidates(query: str, max_results: int):
             if candidates:
                 break
 
+        if not candidates:
+            logger.warning("yt-dlp exhausted all YouTube search client profiles without valid video IDs.")
         return candidates[:limit]
     except Exception as exc:
         logger.warning("yt-dlp YouTube search unavailable: %s", exc.__class__.__name__)
