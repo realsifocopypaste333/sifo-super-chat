@@ -344,12 +344,12 @@ class MediaSearchTests(SimpleTestCase):
             }
             for number in range(50)
         ]
-        with patch.object(services, "DDGS", return_value=index), \\
-             patch.object(services, "_youtube_search_candidates", return_value=youtube), \\
-             patch.object(services, "_invidious_search_candidates", return_value=[]), \\
-             patch.object(services, "_piped_search_candidates", return_value=[]), \\
-             patch.object(services, "_odysee_search_candidates", return_value=[]), \\
-             patch.object(services, "_bilibili_search_candidates", return_value=[]), \\
+        with patch.object(services, "DDGS", return_value=index), \
+             patch.object(services, "_youtube_search_candidates", return_value=youtube), \
+             patch.object(services, "_invidious_search_candidates", return_value=[]), \
+             patch.object(services, "_piped_search_candidates", return_value=[]), \
+             patch.object(services, "_odysee_search_candidates", return_value=[]), \
+             patch.object(services, "_bilibili_search_candidates", return_value=[]), \
              patch.object(services, "_peertube_search_candidates", return_value=[]):
             first_page = services.tool_video_search(
                 "Ayumi Hamasaki", max_results=50, page=1
@@ -358,8 +358,8 @@ class MediaSearchTests(SimpleTestCase):
                 "Ayumi Hamasaki", max_results=20, page=2
             )
 
-        first_cards = first_page.split("\\n\\n")
-        second_cards = second_page.split("\\n\\n")
+        first_cards = first_page.split("\n\n")
+        second_cards = second_page.split("\n\n")
         self.assertEqual(len(first_cards), 30)
         self.assertEqual(len(second_cards), 20)
         self.assertTrue(all(card.startswith("![video: YouTube |") for card in first_cards))
