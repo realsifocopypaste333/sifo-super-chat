@@ -116,6 +116,8 @@ managed = {
     "DJANGO_SECRET_KEY": values.get("DJANGO_SECRET_KEY") or secrets.token_urlsafe(64),
     "SIFO_DJANGO_BIND_HOST": "127.0.0.1",
     "SIFO_PROMPT_COMPRESSION": "off",
+    "SIFO_STANDALONE": "1",
+    "SIFO_EMBEDDINGS": "off",
 }
 kept = [line for line in lines if not (
     "=" in line and not line.lstrip().startswith("#")
@@ -296,6 +298,8 @@ Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
 Environment=NODE_ENV=production
+Environment=SIFO_STANDALONE=1
+Environment=SIFO_EMBEDDINGS=off
 Environment=WEB_BIND_HOST=0.0.0.0
 Environment=WEB_PORT=7779
 Environment=SIFO_DJANGO_PORT=7780
