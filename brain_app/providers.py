@@ -1106,6 +1106,43 @@ def _cloudflare_account_id_from_base_url(base_url):
     return match.group(1) if match else ""
 
 
+def _cloudflare_model_function_calling(item):
+    """Read Cloudflare's explicit function_calling model property when present."""
+    if not isinstance(item, dict):
+        return None
+    direct = item.get("function_calling")
+    if isinstance(direct, bool):
+        return direct
+    properties = item.get("properties")
+    if isinstance(properties, dict):
+        direct = properties.get("function_calling")
+        if isinstance(direct, bool):
+            return direct
+        if isinstance(direct, str):
+            normalized = direct.strip().lower()
+            if normalized in {"true", "yes", "1", "enabled"}:
+                return True
+            if normalized in {"false", "no", "0", "disabled"}:
+                return False
+    if isinstance(properties, list):
+        for prop in properties:
+            if not isinstance(prop, dict):
+                continue
+            key = str(prop.get("property_id") or prop.get("id") or prop.get("name") or "").strip().lower()
+            if key not in {"function_calling", "function-calling", "tools"}:
+                continue
+            value = prop.get("value")
+            if isinstance(value, bool):
+                return value
+            if isinstance(value, str):
+                normalized = value.strip().lower()
+                if normalized in {"true", "yes", "1", "enabled"}:
+                    return True
+                if normalized in {"false", "no", "0", "disabled"}:
+                    return False
+    return None
+
+
 def _cloudflare_model_display_name(model_id, item=None):
     """Build a readable model title from Cloudflare catalogue metadata and model ID."""
     item = item if isinstance(item, dict) else {}
@@ -1335,6 +1372,9 @@ def discover_cloudflare_model_catalog(api_key, account_id):
             description = item.get("description")
             if isinstance(description, str) and description.strip():
                 record["description"] = description.strip()[:1200]
+            function_calling = _cloudflare_model_function_calling(item)
+            if function_calling is not None:
+                record["function_calling"] = function_calling
             task_value = item.get("task")
             if isinstance(task_value, dict):
                 task_value = task_value.get("name") or task_value.get("type")
@@ -1888,14 +1928,25 @@ def auto_configure_custom_provider(api_key, provider_hint="", account_tier="auto
         "deepseek": ("deepseek-flash", "deepseek-v4-pro", "deepseek-chat"),
     }.get(provider, ())
     model = next((candidate for candidate in preferred if candidate in models), None)
-    if provider == "cloudflare_workers_ai" and resolved_tier in {"free", "free_unconfirmed"}:
-        free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
-        model = next((candidate for candidate in preferred if candidate in free_ids), None)
+    if provider == "cloudflare_workers_ai":
+        # Prefer the three current, documented Workers AI tool-capable models.
+        # If the catalogue adds a new model before SIFO's preference list is
+        # updated, only use it when Cloudflare explicitly marks function_calling.
+        # Text Generation alone does not prove that a model can handle SIFO tools.
         if not model:
-            # The live account catalogue can change independently of SIFO releases.
-            # Fall back to the first active Text Generation model documented as
-            # Workers-Free eligible rather than relying on one legacy model ID.
-            model = free_ids[0] if free_ids else None
+            model = next((
+                item["id"] for item in allowed_catalog
+                if isinstance(item, dict)
+                and item.get("tier_class") in {"free", "paid"}
+                and item.get("function_calling") is True
+            ), None)
+        if not model:
+            raise RuntimeError(
+                "Cloudflare menemukan model Text Generation, tetapi tidak ada model yang "
+                "terbukti mendukung function calling untuk chat SIFO. Auto tidak akan "
+                "mengaktifkan model teks biasa yang mungkin gagal menerima tools. "
+                "Pilih model yang pada katalog Cloudflare memiliki fitur Function calling."
+            )
     if provider == "google":
         if resolved_tier in {"free", "free_unconfirmed"}:
             free_ids = [item["id"] for item in allowed_catalog if item.get("tier_class") == "free"]
