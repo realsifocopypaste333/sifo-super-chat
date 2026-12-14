@@ -35,21 +35,22 @@ user_bin_path() {
   printf '%s' "$USER_HOME/.local/bin:$USER_HOME/.hermes/bin:$USER_HOME/.opencode/bin:$USER_HOME/.local/share/uv/tools/hermes-agent/bin:$USER_HOME/.local/pipx/venvs/hermes-agent/bin:$USER_HOME/.cargo/bin:$USER_HOME/.npm-global/bin:$login_path:/usr/local/bin:/usr/bin:/bin"
 }
 gateway_unit_for_scope() {
-  local scope="$1" listing="" found=""
+  local scope="$1" files="" loaded="" listing="" found=""
   if [[ "$scope" == user ]]; then
-    listing="$(user_systemctl list-unit-files --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
-    if [[ -z "$listing" ]]; then
-      listing="$(user_systemctl list-units --all --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
-    fi
+    files="$(user_systemctl list-unit-files --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
+    loaded="$(user_systemctl list-units --all --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
   else
-    listing="$(systemctl_root list-unit-files --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
-    if [[ -z "$listing" ]]; then
-      listing="$(systemctl_root list-units --all --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
-    fi
+    files="$(systemctl_root list-unit-files --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
+    loaded="$(systemctl_root list-units --all --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
   fi
+  listing="\${files}"$'\n'"\${loaded}"
   found="$(printf '%s\n' "$listing" | awk '$1 ~ /^hermes-gateway.*\.service$/ {print $1}' | sort -u | awk 'NR==1 {first=$0} $0=="hermes-gateway.service" {exact=$0} END {if (exact != "") print exact; else if (first != "") print first}')"
   if [[ -n "$found" ]]; then
     printf '%s' "$found"
+  elif [[ "$scope" == user ]] && user_systemctl cat hermes-gateway.service >/dev/null 2>&1; then
+    printf '%s' "hermes-gateway.service"
+  elif [[ "$scope" == system ]] && systemctl_root cat hermes-gateway.service >/dev/null 2>&1; then
+    printf '%s' "hermes-gateway.service"
   elif [[ "$scope" == user ]] && user_systemctl cat hermes.service >/dev/null 2>&1; then
     # Older Hermes Agent releases used hermes.service. Recognize it without
     # renaming, migrating, deleting, or regenerating the user's unit.
