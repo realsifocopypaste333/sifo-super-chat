@@ -168,9 +168,9 @@ launch_sifo_only_installer() {
   local -a standalone_args=("--lang=$LC")
   if [[ "$SKIP_VOICE_DOWNLOAD" -eq 1 ]]; then standalone_args+=("--skip-voice"); fi
   if [[ "$(id -u)" -eq 0 ]]; then
-    exec bash "$DIR/install-sifo-super-chat.sh" "\${standalone_args[@]}"
+    exec bash "$DIR/install-sifo-super-chat.sh" "${standalone_args[@]}"
   else
-    exec sudo bash "$DIR/install-sifo-super-chat.sh" "\${standalone_args[@]}"
+    exec sudo bash "$DIR/install-sifo-super-chat.sh" "${standalone_args[@]}"
   fi
 }
 
