@@ -75,12 +75,14 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         catalogue.status_code = 200
         catalogue.json.return_value = {"success": True, "result": [
             {
-                "name": "@cf/meta/llama-3.1-8b-instruct",
+                "id": "@cf/meta/llama-3.1-8b-instruct",
+                "name": "Llama 3.1 8B Instruct",
                 "description": "Standard text generation model",
                 "task": "Text Generation",
             },
             {
-                "name": "@cf/meta/other-chat-model",
+                "id": "@cf/meta/other-chat-model",
+                "name": "Other chat model",
                 "description": "Another text generation model",
                 "task": "Text Generation",
             },
