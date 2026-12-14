@@ -31,7 +31,7 @@ When those components already exist on the machine, they are left running and th
 
 ### AI provider setup
 
-Standalone mode hides and rejects the local Ollama and LiteLLM providers. If the existing SIFO model setting points to Ollama or LiteLLM, the installer backs up `brain_config.json` and selects OpenAI as a direct-API starting point. Existing remote/custom provider settings and API keys are preserved. Configure the direct provider and API key in SIFO Settings before sending AI chat requests.
+Standalone mode hides and rejects the local Ollama and LiteLLM providers. If the existing SIFO model setting points to Ollama or LiteLLM, the installer backs up `brain_config.json` and selects OpenAI as a direct-API starting point. Existing remote/custom provider settings and API keys are preserved. Add and activate a direct API key from the **Custom AI Models** page before sending AI chat requests.
 
 The optional Hermes-style prompt compressor and Ollama-based vector embeddings are disabled. SIFO keeps its SQLite/Git records and full-text search (FTS); vector/semantic indexing is skipped rather than blocking vault synchronization or self-learning. Existing vector data is not deleted.
 
