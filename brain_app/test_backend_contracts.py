@@ -393,6 +393,10 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         ddgs.text.side_effect = text_search
 
         with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
             services, "_youtube_search_candidates", return_value=[]
         ), patch.object(
             services, "_odysee_search_candidates", return_value=[]
@@ -440,6 +444,10 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         }
 
         with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
             services, "_youtube_search_candidates",
             return_value=native_results["_youtube_search_candidates"]
         ), patch.object(
@@ -515,6 +523,10 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
             return "Blocked12345" not in watch_url
 
         with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
             services, "_youtube_search_candidates", return_value=youtube
         ), patch.object(
             services, "_youtube_embed_is_available", side_effect=embed_status
@@ -555,6 +567,10 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         ]
         ddgs.text.return_value = []
         with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
             services, "_youtube_search_candidates", return_value=[]
         ), patch.object(
             services, "_odysee_search_candidates", return_value=[]
