@@ -3002,28 +3002,10 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
             (relevance, source_index, title, embed_url, metadata)
         )
 
-    # Verify YouTube embeddability before displaying its inline player.
-    # An unknown preflight result is kept, but explicit unavailable/private/
-    # embed-disabled results are removed and can still be searched on YouTube.
-    youtube_results = grouped.get("YouTube") or []
-    if youtube_results:
-        youtube_results = youtube_results[:min(len(youtube_results), max(100, max_results * 3))]
-
-        def check_youtube_embed(result):
-            watch_url = _media_source_page_url("YouTube", "", result[3])
-            return _youtube_embed_is_available(watch_url) is not False
-
-        with ThreadPoolExecutor(
-            max_workers=min(6, len(youtube_results)),
-            thread_name_prefix="sifo-youtube-embed-check",
-        ) as executor:
-            checked = list(executor.map(check_youtube_embed, youtube_results))
-        grouped["YouTube"] = [
-            result for result, available in zip(youtube_results, checked)
-            if available
-        ]
-        if not grouped["YouTube"]:
-            grouped.pop("YouTube", None)
+    # Never suppress a valid YouTube search result because the oEmbed
+    # endpoint is rate-limited, region-gated, or says embedding is disabled.
+    # The card remains visible and the renderer always provides its canonical
+    # Watch on YouTube link when inline playback is unavailable.
 
     # YouTube has first priority: exhaust its relevant, embeddable results
     # before using Odysee, Bilibili, Vimeo, Dailymotion, or PeerTube as fallback.
