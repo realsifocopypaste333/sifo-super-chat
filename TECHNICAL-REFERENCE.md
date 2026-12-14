@@ -907,7 +907,7 @@ Open Preferences (gear icon), then ADVANCED UI / Customizer, to configure:
 
 Use Apply Changes to apply settings. Reset Defaults restores default appearance values. Workspace, heading and monospace choices are applied independently. Locally cached WOFF2 files are served from `/static/brain_app/frontend/fonts/tts/`; families unavailable during an offline build use system-font fallbacks. UI preferences are stored in the current browser profile and are not synchronized between browsers or accounts.
 
-After installation, only the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/` is opened automatically. In the INSTALL ALL and SKIP profiles, Hermes Gateway, native Hermes Webapp (`8000`), modified Hermes WebUI (`8787`), LAN Bridge and OpenCode Web are left stopped and disabled for automatic startup; their configuration and data are preserved. To use native Hermes manually, run `sifo-ecosystem native-webui-open` from the desktop. It prepares loopback access and invokes the official one-use `hermes webapp` browser handoff. The MANUAL profile still offers per-component install/update choices, but companion services remain stopped until the user starts them explicitly with `sifo-ecosystem`.
+After installation, only the primary SIFO Super Chat Web UI at `http://127.0.0.1:7779/` is opened automatically. The fixed SIFO Core installer does not install or manage Hermes Gateway, Hermes WebUI, LAN Bridge or OpenCode. Any separately installed companion application is operated independently.
 
 | Header control | Purpose |
 |---|---|
