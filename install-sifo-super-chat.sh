@@ -194,7 +194,7 @@ if provider in {"openai", "custom_openai"} and model == "gpt-4o-mini":
             try:
                 with os.fdopen(fd, "w", encoding="utf-8") as f:
                     json.dump(data, f, ensure_ascii=False, indent=2)
-                    f.write("\\n"); f.flush(); os.fsync(f.fileno())
+                    f.write("\n"); f.flush(); os.fsync(f.fileno())
                 os.chmod(tmp, 0o600)
                 pathlib.Path(tmp).replace(path)
             except Exception:
@@ -367,8 +367,6 @@ Group=$RUN_GROUP
 WorkingDirectory=$DIR
 EnvironmentFile=-$DIR/.env
 Environment=NODE_ENV=production
-Environment=SIFO_STANDALONE=1
-Environment=SIFO_EMBEDDINGS=off
 Environment=WEB_BIND_HOST=0.0.0.0
 Environment=WEB_PORT=7779
 Environment=SIFO_DJANGO_PORT=7780
