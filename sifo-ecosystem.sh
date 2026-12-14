@@ -65,6 +65,14 @@ user_has_command() {
 user_command_path() {
   run_as_user env PATH="$(user_bin_path)" bash -c 'command -v "$1"' _ "$1"
 }
+agent_unit_for_scope() {
+  local scope="$1"
+  if [[ "$scope" == user ]] && user_systemctl cat hermes-agent.service >/dev/null 2>&1; then
+    printf '%s' "hermes-agent.service"
+  elif [[ "$scope" == system ]] && systemctl_root cat hermes-agent.service >/dev/null 2>&1; then
+    printf '%s' "hermes-agent.service"
+  fi
+}
 systemd_unit_is_active() {
   local scope="$1" unit="$2"
   if [[ "$scope" == user ]]; then
@@ -355,6 +363,7 @@ cmd_status() {
     status_one "LiteLLM SIFO unit" system sifo-litellm.service 4000
   fi
   local gateway_user_unit gateway_system_unit gateway_scope gateway_unit
+  local agent_user_unit agent_system_unit
   gateway_user_unit="$(gateway_unit_for_scope user || true)"
   gateway_system_unit="$(gateway_unit_for_scope system || true)"
   gateway_scope="" gateway_unit=""
@@ -386,6 +395,15 @@ cmd_status() {
     say "  Hermes Agent CLI        TERPASANG ($(user_command_path hermes))"
   else
     say "  Hermes Agent CLI        TIDAK TERDETEKSI DI PATH (tidak otomatis dipasang)"
+  fi
+  agent_user_unit="$(agent_unit_for_scope user || true)"
+  agent_system_unit="$(agent_unit_for_scope system || true)"
+  if [[ -n "$agent_user_unit" ]]; then
+    status_one "Hermes Agent systemd" user "$agent_user_unit" 0
+  elif [[ -n "$agent_system_unit" ]]; then
+    status_one "Hermes Agent systemd" system "$agent_system_unit" 0
+  else
+    say "  Hermes Agent systemd    Tidak ada unit hermes-agent.service terdaftar."
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
   status_one "OpenCode Web" user opencode-web.service "$OPENCODE_PORT"
@@ -1167,6 +1185,50 @@ cmd_repair_existing() {
     say "INFO: Perintah Hermes tidak terlihat pada PATH login pengguna; tidak ada instalasi/unduhan yang dijalankan."
   fi
 
+  # Some native Hermes Agent installs expose the dashboard as
+  # hermes-agent.service. This is distinct from the Gateway unit above.
+  agent_user_unit="$(agent_unit_for_scope user || true)"
+  agent_system_unit="$(agent_unit_for_scope system || true)"
+  if [[ -n "$agent_user_unit" ]]; then
+    unit_state="$(user_systemctl is-active "$agent_user_unit" 2>/dev/null || true)"
+    if [[ "$unit_state" == active ]]; then
+      say "KEEP: $agent_user_unit sudah active."
+    elif [[ "$unit_state" == inactive ]]; then
+      say "KEEP: $agent_user_unit inactive; kemungkinan memang dihentikan manual, tidak dinyalakan otomatis."
+    elif [[ "$unit_state" == activating ]]; then
+      say "REPAIR: $agent_user_unit macet activating; restart unit existing."
+      user_systemctl restart "$agent_user_unit" || failures=1
+    else
+      say "REPAIR: $agent_user_unit status $unit_state; reset-failed lalu start unit existing."
+      user_systemctl reset-failed "$agent_user_unit" 2>/dev/null || true
+      user_systemctl start "$agent_user_unit" || failures=1
+    fi
+    if [[ "$unit_state" != inactive ]] && ! user_systemctl is-active --quiet "$agent_user_unit" 2>/dev/null; then
+      say "ERROR: $agent_user_unit belum active setelah perbaikan."
+      show_unit_diagnostics user "$agent_user_unit"
+      failures=1
+    fi
+  elif [[ -n "$agent_system_unit" ]]; then
+    unit_state="$(systemctl_root is-active "$agent_system_unit" 2>/dev/null || true)"
+    if [[ "$unit_state" == active ]]; then
+      say "KEEP: $agent_system_unit sudah active."
+    elif [[ "$unit_state" == inactive ]]; then
+      say "KEEP: $agent_system_unit inactive; kemungkinan memang dihentikan manual, tidak dinyalakan otomatis."
+    elif [[ "$unit_state" == activating ]]; then
+      say "REPAIR: $agent_system_unit macet activating; restart unit existing."
+      systemctl_root restart "$agent_system_unit" || failures=1
+    else
+      say "REPAIR: $agent_system_unit status $unit_state; reset-failed lalu start unit existing."
+      systemctl_root reset-failed "$agent_system_unit" 2>/dev/null || true
+      systemctl_root start "$agent_system_unit" || failures=1
+    fi
+    if [[ "$unit_state" != inactive ]] && ! systemctl_root is-active --quiet "$agent_system_unit" 2>/dev/null; then
+      say "ERROR: $agent_system_unit belum active setelah perbaikan."
+      show_unit_diagnostics system "$agent_system_unit"
+      failures=1
+    fi
+  fi
+
   gateway_user_unit="$(gateway_unit_for_scope user || true)"
   gateway_system_unit="$(gateway_unit_for_scope system || true)"
   if [[ -n "$gateway_user_unit" ]] && user_systemctl is-active --quiet "$gateway_user_unit" 2>/dev/null; then
@@ -1261,6 +1323,8 @@ cmd_repair_existing() {
     unit_state="$(user_systemctl is-active opencode-web.service 2>/dev/null || true)"
     if [[ "$unit_state" == active ]] && port_open "$OPENCODE_PORT"; then
       say "KEEP: opencode-web.service aktif dan port $OPENCODE_PORT listen."
+    elif [[ "$unit_state" == inactive ]]; then
+      say "KEEP: OpenCode Web inactive; tidak dinyalakan karena status ini bisa disengaja."
     elif [[ "$unit_state" == activating || "$unit_state" == active ]]; then
       say "REPAIR: opencode-web.service belum sehat ($unit_state); restart unit existing."
       user_systemctl restart opencode-web.service || failures=1
