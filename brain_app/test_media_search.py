@@ -49,6 +49,76 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             "https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg",
         )
 
+    def test_invidious_api_search_normalizes_video_ids_to_youtube_watch_urls(self):
+        response = Mock()
+        response.json.return_value = [{
+            "type": "video",
+            "videoId": "AbCdEf12345",
+            "title": "Ayumi Hamasaki live",
+            "description": "Official concert video",
+            "videoThumbnails": [{"quality": "maxres", "url": "https://img.example/ayumi.jpg"}],
+        }]
+        with patch.object(services.requests, "get", return_value=response) as request:
+            results = services._invidious_instance_search(
+                "https://invidious.example", "Ayumi Hamasaki", 1
+            )
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(
+            results[0]["href"],
+            "https://www.youtube.com/watch?v=AbCdEf12345",
+        )
+        self.assertTrue(results[0]["_sifo_trusted_youtube_search"])
+        self.assertEqual(results[0]["thumbnail"], "https://img.example/ayumi.jpg")
+        self.assertEqual(
+            request.call_args.args[0],
+            "https://invidious.example/api/v1/search",
+        )
+        self.assertEqual(request.call_args.kwargs["params"]["type"], "video")
+
+    def test_piped_api_search_follows_next_page_and_normalizes_youtube_urls(self):
+        first_page = Mock()
+        first_page.json.return_value = {
+            "items": [{
+                "type": "stream",
+                "url": "/watch?v=AbCdEf12345",
+                "title": "Ayumi Hamasaki first video",
+            }],
+            "nextpage": "opaque-next-page-token",
+        }
+        second_page = Mock()
+        second_page.json.return_value = {
+            "items": [{
+                "type": "stream",
+                "url": "/watch?v=ZyXwVu98765",
+                "title": "Ayumi Hamasaki second video",
+            }],
+        }
+        with patch.object(
+            services.requests, "get", side_effect=[first_page, second_page]
+        ) as request:
+            results = services._piped_instance_search(
+                "https://pipedapi.example", "Ayumi Hamasaki", 2
+            )
+
+        self.assertEqual(
+            [item["href"] for item in results],
+            [
+                "https://www.youtube.com/watch?v=AbCdEf12345",
+                "https://www.youtube.com/watch?v=ZyXwVu98765",
+            ],
+        )
+        self.assertTrue(all(item["_sifo_trusted_youtube_search"] for item in results))
+        self.assertEqual(request.call_count, 2)
+        self.assertEqual(
+            request.call_args_list[1].args[0],
+            "https://pipedapi.example/nextpage/search",
+        )
+        self.assertEqual(
+            request.call_args_list[1].kwargs["params"]["nextpage"],
+            "opaque-next-page-token",
+        )
+
     def test_bilibili_direct_search_uses_signed_wbi_endpoint_and_thumbnail(self):
         homepage_response = Mock()
         finger_response = Mock()
@@ -165,6 +235,10 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
         with patch.object(services, "DDGS", return_value=ddgs), patch.object(
             services, "_youtube_search_candidates", return_value=[]
         ), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
             services, "_bilibili_search_candidates", return_value=[]
         ), patch.object(
             services, "_peertube_search_candidates", return_value=[]
@@ -258,6 +332,39 @@ class MediaSearchTests(SimpleTestCase):
             self.assertEqual(services.tool_image_search("  "), "")
             self.assertEqual(services.tool_image_search("x" * 401), "")
         index.images.assert_not_called()
+
+    def test_video_search_returns_30_then_20_youtube_first(self):
+        index = Mock()
+        index.videos.return_value = []
+        index.text.return_value = []
+        youtube = [
+            {
+                "title": f"Ayumi Hamasaki concert {number:02d}",
+                "href": f"https://www.youtube.com/watch?v=Video{number:07d}",
+            }
+            for number in range(50)
+        ]
+        with patch.object(services, "DDGS", return_value=index), \\
+             patch.object(services, "_youtube_search_candidates", return_value=youtube), \\
+             patch.object(services, "_invidious_search_candidates", return_value=[]), \\
+             patch.object(services, "_piped_search_candidates", return_value=[]), \\
+             patch.object(services, "_odysee_search_candidates", return_value=[]), \\
+             patch.object(services, "_bilibili_search_candidates", return_value=[]), \\
+             patch.object(services, "_peertube_search_candidates", return_value=[]):
+            first_page = services.tool_video_search(
+                "Ayumi Hamasaki", max_results=50, page=1
+            )
+            second_page = services.tool_video_search(
+                "Ayumi Hamasaki", max_results=20, page=2
+            )
+
+        first_cards = first_page.split("\\n\\n")
+        second_cards = second_page.split("\\n\\n")
+        self.assertEqual(len(first_cards), 30)
+        self.assertEqual(len(second_cards), 20)
+        self.assertTrue(all(card.startswith("![video: YouTube |") for card in first_cards))
+        self.assertTrue(all(card.startswith("![video: YouTube |") for card in second_cards))
+        self.assertTrue(set(first_cards).isdisjoint(second_cards))
 
     def test_video_search_returns_youtube_odysee_peertube_and_bilibili_embeds(self):
         index = Mock()
