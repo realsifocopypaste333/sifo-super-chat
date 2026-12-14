@@ -6,7 +6,7 @@
 
 ---
 
-> **Panduan pengguna:** lihat [HELP.md](HELP.md), [UI/UX guide](docs/UI-UX-GUIDE.md), [Provider configuration](docs/PROVIDER-CONFIGURATION.md) dan [Release checklist](docs/RELEASE-CHECKLIST.md). **LAN multi-user:** Installer kini mendukung Gunicorn, login per akun, pengelolaan akun melalui Django Admin, dan pembatasan operasi administrator. Baca [LAN-MULTIUSER.md](LAN-MULTIUSER.md) dan [SECURITY.md](SECURITY.md) sebelum membuka akses jaringan. Data pengetahuan dan berkas saat ini masih berupa ruang kerja bersama, belum terisolasi per pengguna.
+> **Panduan pengguna:** lihat [HELP.md](HELP.md), [Web Research & Media Search](docs/WEB-RESEARCH-AND-MEDIA.md), [UI/UX guide](docs/UI-UX-GUIDE.md), [Provider configuration](docs/PROVIDER-CONFIGURATION.md) dan [Release checklist](docs/RELEASE-CHECKLIST.md). **LAN multi-user:** Installer kini mendukung Gunicorn, login per akun, pengelolaan akun melalui Django Admin, dan pembatasan operasi administrator. Baca [LAN-MULTIUSER.md](LAN-MULTIUSER.md) dan [SECURITY.md](SECURITY.md) sebelum membuka akses jaringan. Data pengetahuan dan berkas saat ini masih berupa ruang kerja bersama, belum terisolasi per pengguna.
 
 ## SIFO Neural Frontend (Node.js + React + Three.js)
 
