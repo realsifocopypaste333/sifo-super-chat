@@ -261,7 +261,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl cat sifo-super-chat.service
   systemctl daemon-reload
 fi
 if [[ -x "$DIR/sifo-ctl.sh" ]]; then
-  if SUDO_USER="\${RUN_USER}" HOME="\${APP_HOME}" SIFO_LANG="\${SIFO_LANG:-id}" bash "$DIR/sifo-ctl.sh" start-all; then
+  if SUDO_USER="${RUN_USER}" HOME="${APP_HOME}" SIFO_LANG="${SIFO_LANG:-id}" bash "$DIR/sifo-ctl.sh" start-all; then
     printf '[OK] SIFO dan komponen ekosistem yang tersedia sudah diminta berjalan.\n'
   else
     printf '[WARN] Sebagian komponen tidak berhasil berjalan; tidak ada instalasi/penghapusan/disable yang dilakukan. Periksa status SIFO.\n' >&2
