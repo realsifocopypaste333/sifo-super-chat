@@ -142,7 +142,6 @@ def _get_youtube_stream_format(video_id, media_kind="video"):
                 "player_client=android,ios,web_safari,tv,override",
             ],
         },
-        "js_runtimes": {"node": {}},
     }
     watch_url = "https://www.youtube.com/watch?v=" + video_id
     info = None
