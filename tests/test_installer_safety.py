@@ -70,74 +70,25 @@ class InstallerSafetyTests(unittest.TestCase):
             source,
         )
 
-    def test_installer_exposes_standalone_submenu_and_cancel_precedes_host_changes(self):
+    def test_installer_is_fixed_to_sifo_core_and_does_not_manage_companions(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn("INSTALLATION PROFILE / PROFIL INSTALASI", source)
-        for option in ("INSTALL ULANG SEMUA", "HANYA SIFO SUPER CHAT",
-                       "PILIH INSTALASI KHUSUS SIFO SUPER CHAT", "SIFO CORE TRADISIONAL",
-                       "INSTALL MANUAL SATU PER SATU", "SUDAH ADA SEMUA (SKIP)", "BATAL",
-                       "HANYA SIFO SUPER CHAT (MANDIRI)"):
-            self.assertIn(option, source)
-        host_changes = source.index('SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"')
-        self.assertLess(source.index('    6)'), host_changes)
-        standalone_menu = source.index('    3)')
-        standalone_dispatch = source.index('exec bash "$DIR/install-sifo-super-chat.sh"', standalone_menu)
-        self.assertLess(standalone_dispatch, host_changes)
-        self.assertIn('exec sudo bash "$DIR/install-sifo-super-chat.sh"', source)
-        self.assertIn('standalone_args=("--lang=$LC")', source)
-        self.assertIn('standalone_args+=("--skip-voice")', source)
-        self.assertIn('Pilihan [1/2/3/4/5/6] (default 4)', source)
-        self.assertIn('Pilihan [1/2] (default 2)', source)
         self.assertIn('INSTALL_SELECTION_MODE="core"', source)
-        self.assertIn('INSTALL_SELECTION_MODE="manual"', source)
-        self.assertIn('INSTALL_SELECTION_MODE="skip"', source)
-        self.assertIn('cleanup_companion_integrations_for_core', source)
-        self.assertIn('INSTALL_SELECTION_MODE" != "core"', source)
-        self.assertIn('manual:hermes-webui.service|manual:hermes-lan-bridge.service', source)
-        self.assertIn('skip:hermes-webui.service|skip:hermes-lan-bridge.service', source)
-        self.assertIn('hermes-gateway.service', source)
-        self.assertIn('manual:hermes-gateway.service', source)
-        self.assertIn('skip:hermes-gateway.service', source)
-        self.assertIn('hermes-lan-bridge.service', source)
-        self.assertIn('opencode-web.pid', source)
-        self.assertIn('hermes uninstall --yes', source)
-        self.assertIn('status --porcelain --untracked-files=normal', source)
-        self.assertIn("# Stop only the OpenCode Web process recorded by SIFO's own manager.", source)
-        self.assertIn(
-            "User-local OpenCode CLI removed; OpenCode configuration and data are preserved.",
-            source,
-        )
-        self.assertIn('OpenCode data is preserved', source)
-        self.assertIn('$APP_HOME/.opencode/bin/opencode', source)
-        self.assertIn('$APP_HOME/.local/bin/opencode', source)
-        self.assertIn('REINSTALL_ALL=0', source)
-        ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
+        self.assertIn("SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1", source)
+        self.assertNotIn("INSTALLATION PROFILE / PROFIL INSTALASI", source)
+        self.assertNotIn("install-sifo-super-chat.sh", source)
+        self.assertNotIn("SIFOBRIDGE", source)
+        start = source.index("SYSTEMD_SYSTEM_UNITS=(")
+        end = source.index("system_unit_state()", start)
+        unit_lists = source[start:end]
+        for companion in ("hermes-gateway.service", "hermes-webui.service",
+                          "hermes-lan-bridge.service", "opencode-web.service",
+                          "ollama.service"):
+            self.assertNotIn(companion, unit_lists)
+        self.assertIn('run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"', source)
         self.assertIn('SIFO_PROFILE_FILE="$APP_HOME/.config/sifo/install-profile"', source)
-        self.assertIn('core_profile_active()', ecosystem)
-        self.assertIn('SIFO-only profile aktif', ecosystem)
-        self.assertIn('cmd_webui_restart()', ecosystem)
-        self.assertIn('bridge_fix()', ecosystem)
-        self.assertIn('SIFO_AUTO_SKIP_EXISTING', ecosystem)
-        self.assertIn('The skip profile does not reinstall existing components', ecosystem)
-        self.assertIn('every installed companion runtime available', ecosystem)
-        self.assertIn('cmd_start', ecosystem)
-        self.assertIn('cmd_webui_restart', ecosystem)
-        self.assertIn('SIFO_MANUAL_WEBUI_SELECTED=1', ecosystem)
-        self.assertIn('has_sys_unit hermes-webui.service', ecosystem)
-        self.assertIn('webui_user_active=1', ecosystem)
-        self.assertIn('webui_system_active=1', ecosystem)
-        self.assertIn('WebUI non-systemd dibiarkan berjalan', ecosystem)
-        self.assertIn('INSTALL_LAN_BRIDGE=0', source)
-        self.assertIn('Pasang/aktifkan LAN Bridge?', source)
-        self.assertIn('INSTALL_LAN_BRIDGE=1', source)
-        self.assertIn('personal Hermes', source)
-        control_center = (ROOT / "sifo-control-center.sh").read_text(encoding="utf-8")
-        self.assertIn('CORE_PROFILE_FILE="$RUN_HOME/.config/sifo/install-profile"', control_center)
-        self.assertIn('Hermes, kedua WebUI, OpenCode, dan LAN Bridge bukan layanan dalam profil ini', control_center)
-        self.assertIn('stop_all_services()', control_center)
-        self.assertIn('exec bash "$SIFO_PROJECT_DIR/sifo-ctl.sh" start', control_center)
-        self.assertIn('SIFO_PROJECT_DIR/sifo-ctl.sh" stop-all', control_center)
-        self.assertIn('stop-all|--stop-all)', control_center)
+        self.assertNotIn("socat", source.split("apt install -y", 1)[1].splitlines()[0])
+        self.assertNotIn("--reinstall-ollama", source)
+        self.assertNotIn("--reinstall-all", source)
 
     def test_native_hermes_webapp_forces_loopback_clears_public_url_and_restarts_gateway(self):
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
@@ -163,7 +114,7 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn("session-token", ecosystem)
         self.assertIn("# Keep the existing session-token intact; repair only ownership and mode.", ecosystem)
 
-    def test_installer_opens_sifo_and_keeps_builtin_hermes_webapp_manual(self):
+    def test_installer_opens_sifo_only_and_never_opens_hermes(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn("open_primary_sifo_web_ui()", source)
         self.assertIn('local url="http://127.0.0.1:7779/"', source)
@@ -172,19 +123,13 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertIn('INSTALL_DESKTOP_WAYLAND_DISPLAY="${WAYLAND_DISPLAY:-}"', source)
         self.assertIn('if ! command -v xdg-open', source)
         self.assertIn('if ! curl -fsS --max-time 5 -o /dev/null "$url"', source)
-        self.assertIn("open_primary_sifo_web_ui\n", source)
+        self.assertIn("open_primary_sifo_web_ui\\n", source)
         self.assertEqual(source.count('xdg-open "$url"'), 1)
-        self.assertIn("sifo-ecosystem native-webui-open", source)
-        self.assertIn("Hermes Agent dihapus dengan uninstaller resmi", source)
-        self.assertIn('INSTALL_SELECTION_MODE" != "core"', source)
-        self.assertIn("companion-ui-stop", source)
-        self.assertIn("SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1", source)
-        self.assertIn("native-webui-open", source)
-        self.assertNotIn('xdg-open "http://127.0.0.1:8000', source)
-        self.assertNotIn('open_native_hermes_webapp', source)
-        self.assertIn("OPEN_NATIVE_HERMES_WEBAPP", source)
-        self.assertIn("Alamat mentah http://127.0.0.1:8000/ bukan link login", source)
-        self.assertIn('/usr/local/bin/sifo-ecosystem native-webui-open', source)
+        self.assertNotIn("OPEN_NATIVE_HERMES_WEBAPP", source)
+        self.assertNotIn("native-webui-open", source)
+        self.assertNotIn("companion-ui-stop", source)
+        self.assertNotIn("hermes gateway install", source)
+        self.assertIn('INSTALL_SELECTION_MODE="core"', source)
 
     def test_sifo_desktop_open_opens_primary_ui_only(self):
         controller = (ROOT / "sifo-ctl.sh").read_text(encoding="utf-8")
@@ -197,31 +142,25 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn('xdg-open "http://127.0.0.1:8000', body)
         self.assertIn("native-webui-open", controller)
 
-    def test_automatic_profiles_leave_hermes_and_companion_webuis_stopped(self):
+    def test_fixed_core_profile_never_starts_or_stops_companions(self):
         installer = (ROOT / "install.sh").read_text(encoding="utf-8")
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
-        self.assertIn('LEGACY_USER_LITELLM_FILE=', installer)
-        self.assertIn('run_user_systemctl disable --now litellm.service', installer)
-        self.assertNotIn('run_user_systemctl start litellm.service', installer)
-        self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1', installer)
-        self.assertIn('export SIFO_INSTALLER_NO_COMPANION_AUTOSTART', installer)
-        self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual', installer)
+        self.assertIn('INSTALL_SELECTION_MODE="core"', installer)
+        self.assertIn("SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1", installer)
+        self.assertIn("core_profile_active()", ecosystem)
+        self.assertIn('if core_profile_active; then', ecosystem)
+        start = installer.index("SYSTEMD_SYSTEM_UNITS=(")
+        end = installer.index("system_unit_state()", start)
+        unit_lists = installer[start:end]
+        for companion in ("hermes-gateway.service", "hermes-webui.service",
+                          "hermes-lan-bridge.service", "opencode-web.service"):
+            self.assertNotIn(companion, unit_lists)
+        self.assertNotIn("SIFOBRIDGE", installer)
+        self.assertNotIn("socat", installer.split("apt install -y", 1)[1].splitlines()[0])
+        self.assertNotIn("hermes gateway install", installer)
+        self.assertNotIn("opencode.ai/install", installer)
+        self.assertNotIn("/usr/local/bin/sifo-ecosystem auto", installer)
         self.assertIn('if [ "$INSTALL_SELECTION_MODE" != "core" ]; then', installer)
-        self.assertIn('/usr/local/bin/sifo-ecosystem companion-ui-stop', installer)
-        self.assertIn('INSTALL_LAN_BRIDGE=0', installer)
-        self.assertNotIn('open_native_hermes_webapp', installer)
-        self.assertIn('cmd_companion_ui_stop()', ecosystem)
-        self.assertNotIn("ensure_hermes_native_webapp_local", installer)
-        self.assertNotIn("ensure_hermes_dashboard_session_secret", installer)
-        self.assertIn('disable --now hermes-gateway.service', ecosystem)
-        self.assertIn('disable --now hermes-webui.service', ecosystem)
-        self.assertIn('disable --now hermes-lan-bridge.service', ecosystem)
-        self.assertIn('SIFO_INSTALLER_NO_COMPANION_AUTOSTART', ecosystem)
-        self.assertIn('Checkout diperbarui; Hermes WebUI tetap berhenti sesuai kebijakan installer.', ecosystem)
-        self.assertIn('if [ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" != "1" ]; then', installer)
-        self.assertIn("hermes gateway stop", ecosystem)
-        self.assertIn("ctl.sh stop", ecosystem)
-        self.assertIn("native-webui-open) cmd_native_webui_open", ecosystem)
 
     def test_start_all_starts_every_installed_companion_in_dependency_order(self):
         ecosystem = (ROOT / "sifo-ecosystem.sh").read_text(encoding="utf-8")
@@ -442,32 +381,42 @@ class InstallerSafetyTests(unittest.TestCase):
         source = (ROOT / "uninstall.sh").read_text(encoding="utf-8")
         self.assertIn('exec bash "$DIR/uninstaller.sh" "$@"', source)
 
-    def test_installer_profiles_preserve_user_data_and_keep_ollama_reinstall_explicit(self):
+    def test_installer_profile_preserves_user_data_and_reuses_core_runtime(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn('INSTALL_SELECTION_MODE="all"', source)
         self.assertIn('INSTALL_SELECTION_MODE="core"', source)
-        self.assertIn('INSTALL_SELECTION_MODE="manual"', source)
-        self.assertIn('INSTALL_SELECTION_MODE="skip"', source)
-        self.assertIn('if [ "$REINSTALL_ALL_SET" -eq 0 ]; then REINSTALL_ALL=1; fi', source)
-        self.assertIn("--reinstall-all", source)
-        self.assertIn("--keep-existing", source)
+        self.assertNotIn('INSTALL_SELECTION_MODE="all"', source)
+        self.assertNotIn('INSTALL_SELECTION_MODE="manual"', source)
+        self.assertNotIn('INSTALL_SELECTION_MODE="skip"', source)
         self.assertIn('OLLAMA_ACTION="keep"', source)
         self.assertIn('OLLAMA_ACTION="install-vulkan"', source)
-        self.assertIn("Existing Ollama is reused automatically", source)
-        self.assertNotIn("ollama.com/install.sh", source)
-        self.assertIn("OLLAMA_CACHE_DIR=\"/var/cache/sifo/ollama\"", source)
+        self.assertIn('Existing Ollama detected; binary and models are preserved', source)
+        self.assertIn('OLLAMA_DROPIN_CHANGED=0', source)
+        self.assertIn('cmp -s "$OLLAMA_BACKEND_TMP" "$OLLAMA_BACKEND_DROPIN"', source)
+        self.assertIn('LITELLM_UNIT_CHANGED=0', source)
+        self.assertIn('Existing sifo-litellm.service already matches', source)
+        self.assertIn('Existing LiteLLM is already active; restart skipped.', source)
+        self.assertIn('if ollama_model_exists "$required_model"; then', source)
+        self.assertIn('if ollama_model_exists "$alias_model"; then', source)
+        self.assertNotIn('ollama rm ', source)
+        self.assertNotIn('--reinstall-ollama', source)
+        self.assertNotIn('--reinstall-all', source)
+        self.assertNotIn('ollama.com/install.sh', source)
+        self.assertIn('OLLAMA_CACHE_DIR="/var/cache/sifo/ollama"', source)
         self.assertIn("wget --continue", source)
 
-    def test_existing_ollama_reinstall_requires_explicit_consent(self):
+    def test_existing_ollama_is_reused_without_reinstall_flag(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
         self.assertIn('if command -v ollama >/dev/null 2>&1 || $SUDO systemctl cat ollama.service', source)
-        self.assertIn("--reinstall-ollama", source)
         self.assertIn('OLLAMA_ACTION="keep"', source)
         self.assertIn('OLLAMA_ACTION="install-vulkan"', source)
+        self.assertNotIn("--reinstall-ollama", source)
+        self.assertNotIn("--skip-ollama-install", source)
+        self.assertNotIn("--reinstall-all", source)
         self.assertIn("wget --continue", source)
         self.assertNotIn("ollama.com/install.sh", source)
-        self.assertNotIn('sistem_tool.py terapkan --profil', source)
         self.assertIn('OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zzzzzzzz-sifo-vulkan.conf"', source)
+        self.assertIn('OLLAMA_DROPIN_CHANGED=0', source)
+        self.assertIn('cmp -s "$OLLAMA_BACKEND_TMP" "$OLLAMA_BACKEND_DROPIN"', source)
         self.assertIn('Environment="OLLAMA_HOST=0.0.0.0:11434"', source)
         self.assertIn('Environment="OLLAMA_ORIGINS=*"', source)
         self.assertNotIn('usermod -aG "$GPU_GROUP"', source)
@@ -564,12 +513,16 @@ class InstallerSafetyTests(unittest.TestCase):
         self.assertNotIn('trap \'rm -f "$SUDOERS_TMP"\' EXIT', source)
         self.assertIn('SUDOERS_TMP=""', source)
 
-    def test_installer_uses_app_user_helper_for_cleanup_and_real_inventory_newlines(self):
+    def test_installer_uses_app_user_helper_and_preserves_existing_model_inventory(self):
         source = (ROOT / "install.sh").read_text(encoding="utf-8")
-        self.assertIn('run_as_app_user rm -f', source)
+        self.assertIn("run_as_app_user() {", source)
+        self.assertIn('run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"', source)
         self.assertNotIn('runuser -u "$RUN_USER" -- rm -f', source)
-        self.assertIn('printf \'%s\\n\' "$inventory" |', source)
-        self.assertNotIn('printf \'%s\\\\n\' "$inventory" |', source)
+        self.assertIn('ollama_model_exists() {', source)
+        self.assertIn('if ollama_model_exists "$required_model"; then', source)
+        self.assertIn('if ollama_model_exists "$alias_model"; then', source)
+        self.assertNotIn("ollama rm ", source)
+        self.assertIn("Existing model tag is preserved; not recreated", source)
 
     def test_uninstaller_purge_is_independent_of_cache_cleanup_choice(self):
         source = (ROOT / "uninstaller.sh").read_text(encoding="utf-8")
@@ -612,7 +565,7 @@ class SystemToolSecurityTests(unittest.TestCase):
 
 
 class InstallerDocumentationTests(unittest.TestCase):
-    def test_installation_guides_match_the_current_six_choice_menu_and_standalone_submenu(self):
+    def test_installation_guides_match_the_fixed_core_installer(self):
         root = ROOT
         installer = (root / "install.sh").read_text(encoding="utf-8")
         standalone = (root / "install-sifo-super-chat.sh").read_text(encoding="utf-8")
@@ -624,30 +577,30 @@ class InstallerDocumentationTests(unittest.TestCase):
         testing = (root / "TESTING.md").read_text(encoding="utf-8")
         controller = (root / "sifo-ctl.sh").read_text(encoding="utf-8")
 
-        self.assertIn("Pilihan [1/2/3/4/5/6] (default 4)", installer)
-        self.assertIn("Pilihan [1/2] (default 2)", installer)
-        self.assertIn("main-menu option 3, then submenu option 1", installer)
+        self.assertIn('INSTALL_SELECTION_MODE="core"', installer)
+        self.assertIn("SIFO Super Chat + Ollama Vulkan + LiteLLM", installer)
+        self.assertIn("Existing components are reused", installer)
+        self.assertIn("Hermes, OpenCode, and LAN Bridge are not installed", installer)
+        self.assertNotIn("INSTALLATION PROFILE / PROFIL INSTALASI", installer)
+        self.assertNotIn("main-menu option 3, then submenu option 1", installer)
         self.assertIn("select 1 in the SIFO standalone submenu", standalone)
         self.assertIn("Custom AI Models page", standalone)
         self.assertIn("-h|--help|help)", controller)
         self.assertIn("stop-deps", controller)
-        for document in (help_doc, technical, readme, install_guide):
-            self.assertIn("sifo core", document.lower())
-            self.assertIn("Standalone", document)
-            self.assertIn("submenu", document.lower())
-        self.assertIn("six main-menu choices", technical)
-        self.assertIn("enam pilihan menu utama", technical)
-        self.assertIn("six choices", help_doc)
-        self.assertIn("enam pilihan", help_doc)
-        self.assertIn("all six main installer menu choices", checklist)
+        for document in (help_doc, technical, readme):
+            self.assertIn("SIFO Core", document)
+            self.assertIn("Ollama", document)
+            self.assertIn("LiteLLM", document)
+        self.assertIn("Standalone", install_guide)
+        self.assertIn("Ollama", install_guide)
+        self.assertIn("Ollama", checklist)
+        self.assertIn("install.sh", testing)
         self.assertIn("Documentation/help regression tests", testing)
         self.assertIn("install-sifo-super-chat.sh --help", testing)
         self.assertIn("sifo-ctl.sh --help", testing)
-        self.assertNotIn("offers five profiles", technical)
-        self.assertNotIn("menampilkan lima profil", help_doc)
-        self.assertNotIn("choose one of five profiles", help_doc)
 
 
+class StandaloneInstallerPythonBlockTests
 
 
 class StandaloneInstallerPythonBlockTests(unittest.TestCase):
