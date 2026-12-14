@@ -727,7 +727,7 @@ def _require_vulkan_gpu_acceleration(result):
 _require_full_vulkan_gpu = _require_vulkan_gpu_acceleration
 
 
-def _build_direct_media_result(media_request, image_target=201, language="id"):
+def _build_direct_media_result(media_request, image_target=201, language="id", video_page=1):
     """Execute a classified media lookup without entering the AI/model pipeline."""
     kind = media_request["kind"]
     query = media_request["query"]
@@ -744,7 +744,7 @@ def _build_direct_media_result(media_request, image_target=201, language="id"):
         fallback_id = "Tidak ada hasil audio yang bisa diputar dari sumber yang didukung."
         fallback_en = "No playable audio results were found on supported sources."
     else:
-        media_answer = tool_video_search(query, max_results=20)
+        media_answer = tool_video_search(query, max_results=20, page=video_page)
         media_count = media_answer.count("![video:")
         media_target_count = 0
         fallback_id = "Tidak ada video yang bisa diputar dari sumber yang didukung."
@@ -761,6 +761,8 @@ def _build_direct_media_result(media_request, image_target=201, language="id"):
         "media_count": media_count,
         "media_target": media_target_count,
         "media_archive": "/archive/" in media_answer,
+        "media_query": query if kind == "video" else "",
+        "media_page": int(video_page) if kind == "video" else 1,
     }
 
 
@@ -785,7 +787,10 @@ def api_chat(request):
     try:
         media_request = detect_direct_media_search_request(pesan)
         if media_request:
-            hasil = _build_direct_media_result(media_request, image_target=201, language=data.get("language", "id"))
+            hasil = _build_direct_media_result(
+                media_request, image_target=201, language=data.get("language", "id"),
+                video_page=data.get("media_page", 1),
+            )
         else:
             try:
                 memory_owner_id = _chat_owner_id(request)
@@ -2076,7 +2081,10 @@ def api_chat_upload(request):
                         else "Mencari dan mengunduh foto langsung dari web tanpa pemanggilan AI."
                     )
                 )
-                hasil = _build_direct_media_result(media_request, image_target=201, language=language)
+                hasil = _build_direct_media_result(
+                    media_request, image_target=201, language=language,
+                    video_page=request.POST.get("media_page", "1"),
+                )
                 report_progress(
                     "media_playback" if kind in {"video", "audio"} else "media_download",
                     (
