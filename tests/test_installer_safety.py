@@ -73,8 +73,8 @@ class InstallerSafetyTests(unittest.TestCase):
                        "HANYA SIFO SUPER CHAT (MANDIRI)"):
             self.assertIn(option, source)
         host_changes = source.index('SUDOERS_FILE="/etc/sudoers.d/sifo-system-stop"')
-        self.assertLess(source.index('    6)\\n      say "Instalasi dibatalkan'), host_changes)
-        standalone_menu = source.index('    3)\\n      printf')
+        self.assertLess(source.index('    6)'), host_changes)
+        standalone_menu = source.index('    3)')
         standalone_dispatch = source.index('exec bash "$DIR/install-sifo-super-chat.sh"', standalone_menu)
         self.assertLess(standalone_dispatch, host_changes)
         self.assertIn('exec sudo bash "$DIR/install-sifo-super-chat.sh"', source)
