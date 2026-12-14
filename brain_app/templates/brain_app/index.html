@@ -1802,24 +1802,35 @@ function appendInlineMarkdown(parent,source){
     const titleParts=providerTitle.split(' | '),platform=titleParts.shift()||'Media';
     const mediaTitle=titleParts.join(' | ')||(audio?'Audio':'Video');
     const posterField=meta.find(part=>part.startsWith('poster=')),sourceField=meta.find(part=>part.startsWith('source='));
-    n=document.createElement('button');n.type='button';n.className='sifo-media-play-trigger';
-    n.dataset.mediaKind=audio?'audio':'video';n.dataset.mediaUrl=h;
-    n.dataset.mediaPlatform=platform;n.dataset.mediaTitle=mediaTitle;
     const sourceUrl=sourceField?safeWebUrl(sourceField.slice(7)):null;
-    if(sourceUrl&&new URL(sourceUrl).protocol==='https:')n.dataset.mediaSource=sourceUrl;
     const english=uiLanguage()==='en';
-    n.setAttribute('aria-label',(audio?(english?'Play audio: ':'Putar audio: '):(english?'Play video: ':'Putar video: '))+mediaTitle);
-    const posterUrl=posterField?safeWebUrl(posterField.slice(7)):null;
-    if(posterUrl&&new URL(posterUrl).protocol==='https:'){
-     const poster=document.createElement('img');poster.className='sifo-media-poster';poster.src=posterUrl;
-     poster.alt='';poster.loading='lazy';poster.decoding='async';poster.setAttribute('aria-hidden','true');
-     poster.addEventListener('error',()=>{poster.remove()},{once:true});n.append(poster);
+    if(video&&platform.toLowerCase()!=='youtube'){
+     // Historical non-YouTube video cards are never embedded as substitute players.
+     // Keep the original source reachable as an ordinary link in chat history.
+     const originalUrl=sourceUrl||safeWebUrl(image[2]);
+     if(originalUrl){
+      n=document.createElement('a');n.href=originalUrl;n.target='_blank';n.rel='noopener noreferrer';
+      n.className='article-link sifo-media-external-link';
+      n.textContent=(english?'Open original source: ':'Buka sumber asli: ')+mediaTitle;
+     }
+    }else{
+     n=document.createElement('button');n.type='button';n.className='sifo-media-play-trigger';
+     n.dataset.mediaKind=audio?'audio':'video';n.dataset.mediaUrl=h;
+     n.dataset.mediaPlatform=platform;n.dataset.mediaTitle=mediaTitle;
+     if(sourceUrl&&new URL(sourceUrl).protocol==='https:')n.dataset.mediaSource=sourceUrl;
+     n.setAttribute('aria-label',(audio?(english?'Play audio: ':'Putar audio: '):(english?'Play video: ':'Putar video: '))+mediaTitle);
+     const posterUrl=posterField?safeWebUrl(posterField.slice(7)):null;
+     if(posterUrl&&new URL(posterUrl).protocol==='https:'){
+      const poster=document.createElement('img');poster.className='sifo-media-poster';poster.src=posterUrl;
+      poster.alt='';poster.loading='lazy';poster.decoding='async';poster.setAttribute('aria-hidden','true');
+      poster.addEventListener('error',()=>{poster.remove()},{once:true});n.append(poster);
+     }
+     const play=document.createElement('span');play.className='sifo-media-play-icon';play.setAttribute('aria-hidden','true');play.textContent='▶';
+     const label=document.createElement('span');label.className='sifo-media-play-label';label.textContent=audio?(english?'Play audio':'Putar audio'):(english?'Play video':'Putar video');
+     const title=document.createElement('span');title.className='sifo-media-play-title';title.textContent=mediaTitle;
+     const platformLabel=document.createElement('span');platformLabel.className='sifo-media-platform';platformLabel.textContent=platform;
+     n.append(play,label,title,platformLabel);
     }
-    const play=document.createElement('span');play.className='sifo-media-play-icon';play.setAttribute('aria-hidden','true');play.textContent='▶';
-    const label=document.createElement('span');label.className='sifo-media-play-label';label.textContent=audio?(english?'Play audio':'Putar audio'):(english?'Play video':'Putar video');
-    const title=document.createElement('span');title.className='sifo-media-play-title';title.textContent=mediaTitle;
-    const platformLabel=document.createElement('span');platformLabel.className='sifo-media-platform';platformLabel.textContent=platform;
-    n.append(play,label,title,platformLabel);
    }
   }else{
    const h=safeWebUrl(image[2]);
@@ -1921,6 +1932,10 @@ document.addEventListener('click',event=>{
  if(!trigger)return;
  const mediaUrl=safeVideoEmbedUrl(trigger.dataset.mediaUrl);
  if(!mediaUrl)return;
+ const isYouTubePlayer=(trigger.dataset.mediaPlatform||'').toLowerCase()==='youtube';
+ const mediaKind=trigger.dataset.mediaKind==='audio'?'audio':'video';
+ // Video playback is YouTube-only; preserve non-YouTube providers for audio.
+ if(mediaKind==='video'&&!isYouTubePlayer)return;
 
  stopAllInlineMediaPlayers();
  const wrapper=document.createElement('div');
@@ -1936,8 +1951,6 @@ document.addEventListener('click',event=>{
  closeButton.setAttribute('aria-label',closeButton.textContent);
  wrapper.append(closeButton);
 
- const isYouTubePlayer=(trigger.dataset.mediaPlatform||'').toLowerCase()==='youtube';
- const mediaKind=trigger.dataset.mediaKind==='audio'?'audio':'video';
 
  if(isYouTubePlayer){
   const videoId=new URL(mediaUrl).pathname.split('/').filter(Boolean).pop()||'';
