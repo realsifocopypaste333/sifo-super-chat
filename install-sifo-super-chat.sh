@@ -346,7 +346,7 @@ fi
 printf '\n'
 ok "SIFO Super Chat installed and responding at http://127.0.0.1:7779"
 say "Git/SQLite internal aktif; tidak ada layanan AI/agent eksternal yang dipasang atau disentuh." "Internal Git/SQLite is active; no external AI/agent service was installed or modified."
-say "Untuk chat AI, pilih provider API langsung dan masukkan API key di Settings SIFO." "For AI chat, choose a direct API provider and enter its API key in SIFO Settings."
+say "Untuk chat AI, pilih provider API langsung dan masukkan API key di Settings SIFO." "For AI chat, add and activate an API key from the Custom AI Models page."
 say "Perintah layanan: bash sifo-ctl.sh start | stop | restart | status" "Service commands: bash sifo-ctl.sh start | stop | restart | status"
 say "Alamat LAN (bila firewall mengizinkan): http://IP-SERVER:7779" "LAN address (when allowed by your firewall): http://SERVER-IP:7779"
 printf '\n'
