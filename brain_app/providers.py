@@ -1291,8 +1291,8 @@ def _cloudflare_verify_token(api_key, account_id):
 def discover_cloudflare_model_catalog(api_key, account_id):
     """Verify a scoped Cloudflare token, then fetch its account's Workers AI text models.
 
-    This is metadata-only: it does not send a chat completion or consume inference
-    neurons. The separate Workers AI OpenAI-compatible endpoint is used at runtime.
+    This is metadata-only: it does not invoke a model or consume inference neurons.
+    Chat inference uses the account-scoped native Workers AI Run model endpoint.
     """
     api_key = normalize_provider_api_key(api_key)
     account_id = str(account_id or "").strip()
@@ -2555,7 +2555,7 @@ def verifikasi_custom_profile(profile_id, model=None, raise_on_error=False):
 
 
 def uji_akses_model_custom_profile(profile_id, model):
-    """Send an explicit one-output-token request to verify real model use for a saved key.
+    """Run an explicit, bounded inference probe against a saved provider profile.
 
     This is intentionally separate from read-only detection because inference probes
     may incur provider charges. The caller must explicitly request this action.
