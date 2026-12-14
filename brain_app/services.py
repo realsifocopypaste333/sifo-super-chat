@@ -5532,7 +5532,9 @@ def _retrieve_saved_chat_history(query, owner_id, conversation_id=None):
     )
 
 def _try_offline_local_chat(messages, preferred_provider, preferred_model, max_candidates=8, max_tokens=2048):
-    """Try a genuinely installed local Ollama model without any web tools."""
+    """Try a local Ollama model only in installs that explicitly include that runtime."""
+    if os.environ.get("SIFO_STANDALONE", "0").strip().lower() in {"1", "true", "yes", "on", "standalone"}:
+        return None
     try:
         response = requests.get(f"{OLLAMA_URL.rstrip('/')}/api/tags", timeout=(3, 6))
         response.raise_for_status()
@@ -5712,6 +5714,8 @@ def _build_biography_evidence_batches(pages, max_chars=20000):
 
 def _biography_model_candidates(provider, model):
     candidates = [(str(provider), str(model))]
+    if os.environ.get("SIFO_STANDALONE", "0").strip().lower() in {"1", "true", "yes", "on", "standalone"}:
+        return candidates
     try:
         response = requests.get(f"{OLLAMA_URL.rstrip('/')}/api/tags", timeout=(3, 8))
         response.raise_for_status()
