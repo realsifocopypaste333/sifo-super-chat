@@ -16,8 +16,7 @@
     "http-proxy-middleware": "3.0.5",
     "playcanvas": "2.24.3",
     "react": "19.1.0",
-    "react-dom": "19.1.0",
-    "youtubei.js": "18.3.0"
+    "react-dom": "19.1.0"
   },
   "devDependencies": {
     "vite": "6.3.5"
