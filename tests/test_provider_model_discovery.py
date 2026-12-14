@@ -630,6 +630,27 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         )
         self.assertEqual(post.call_args.kwargs["json"]["tools"], [tool])
 
+    def test_cloudflare_custom_openai_json_generation_uses_native_run_api(self):
+        model = "@cf/google/gemma-4-26b-a4b-it"
+        profile = {
+            "id": "cloudflare-json-profile",
+            "base_url": "https://api.cloudflare.com/client/v4/accounts/0123456789abcdef0123456789abcdef/ai/v1",
+            "api_key": "cfut_test-token",
+        }
+        with patch.object(
+            providers, "konfig_aktif", return_value=("custom_openai", model),
+        ), patch.object(
+            providers, "_active_custom_profile_for_model", return_value=profile,
+        ), patch.object(
+            providers, "_cloudflare_native_run",
+            return_value={"content": '{"simpan": false}', "tool_calls": []},
+        ) as run:
+            result = providers.generate_llm("extract facts", json_mode=True)
+        self.assertEqual(result, '{"simpan": false}')
+        self.assertEqual(run.call_args.args[3], [{"role": "user", "content": "extract facts"}])
+        self.assertEqual(run.call_args.kwargs["tools"], [])
+        self.assertEqual(run.call_args.kwargs["response_format"], {"type": "json_object"})
+
     def test_cloudflare_catalog_verifies_bearer_token_and_lists_text_models(self, get):
         verify = Mock()
         verify.status_code = 200
