@@ -6,7 +6,7 @@ set -Eeuo pipefail
 # Ollama/LiteLLM, their models, their configs, or their service state.
 
 DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
-if [[ ! -f "$DIR/manage.py" || ! -f "$DIR/brain_config.json" ]]; then
+if [[ ! -f "$DIR/manage.py" ]]; then
   printf '[ERROR] Jalankan skrip ini dari clone SIFO yang berisi manage.py dan brain_config.json.\n' >&2
   exit 1
 fi
@@ -39,7 +39,9 @@ config = pathlib.Path(sys.argv[1])
 run_user = sys.argv[2]
 stamp = sys.argv[3]
 current = {}
-if config.is_file():
+if config.is_symlink():
+    print("[WARN] brain_config.json berupa symlink; konfigurasi provider dibiarkan aman.")
+elif config.is_file():
     try:
         value = json.loads(config.read_text(encoding="utf-8"))
         if isinstance(value, dict):
