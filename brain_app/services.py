@@ -63,6 +63,13 @@ _CHAT_LEARNING_EXECUTOR = ThreadPoolExecutor(max_workers=1, thread_name_prefix="
 _CHAT_LEARNING_SLOTS = threading.BoundedSemaphore(2)
 
 
+def embeddings_enabled():
+    """Whether this SIFO profile may call the optional Ollama embedding endpoint."""
+    return os.environ.get("SIFO_EMBEDDINGS", "ollama").strip().lower() not in {
+        "0", "off", "false", "disabled", "none", "no",
+    }
+
+
 def embedding_dimensions():
     try:
         dimensions = int(os.environ.get("EMBEDDING_DIM", "768"))
@@ -274,7 +281,11 @@ def get_db():
 
 
 def get_embedding(teks, retries=2, timeout=60):
-    """Request embeddings from current Ollama API, with legacy endpoint fallback."""
+    """Request embeddings only when the selected SIFO profile enables them."""
+    if not embeddings_enabled():
+        raise RuntimeError(
+            "Semantic embeddings are disabled in this SIFO profile; full-text search remains available."
+        )
     last_err = None
     for _ in range(max(1, retries)):
         try:
@@ -434,16 +445,19 @@ def sinkronkan_semua_repo_git():
                 if existing and existing[1] == digest:
                     dilewati += 1
                     continue
-                try:
-                    emb = get_embedding(f"{judul}: {isi}")
-                    expected_dim = embedding_dimensions()
-                    if len(emb) != expected_dim:
-                        raise RuntimeError(f"Dimensi embedding {len(emb)} tidak sama dengan {expected_dim}")
-                except Exception:
-                    gagal += 1
-                    continue
+                vector_blob = None
+                if embeddings_enabled():
+                    try:
+                        emb = get_embedding(f"{judul}: {isi}")
+                        expected_dim = embedding_dimensions()
+                        if len(emb) != expected_dim:
+                            raise RuntimeError(f"Dimensi embedding {len(emb)} tidak sama dengan {expected_dim}")
+                        vector_blob = serialize_f32(emb)
+                    except Exception:
+                        gagal += 1
+                        continue
                 prepared.append((repo_name, rel_path, judul, isi, digest,
-                                 existing[0] if existing else None, serialize_f32(emb)))
+                                 existing[0] if existing else None, vector_blob))
             repo_paths[repo_name] = found_paths
             # Commit the source vault before indexing it. A DB failure can be
             # recovered by re-running sync from this durable Git state.
@@ -461,7 +475,8 @@ def sinkronkan_semua_repo_git():
                 cur = db.execute("""INSERT INTO catatan(repo,path,judul,teks,hash)
                     VALUES(?,?,?,?,?)""", (repo_name, rel_path, judul, isi, digest))
                 row_id = cur.lastrowid
-            db.execute("INSERT INTO memori(rowid,embedding) VALUES(?,?)", (row_id, vector_blob))
+            if vector_blob is not None:
+                db.execute("INSERT INTO memori(rowid,embedding) VALUES(?,?)", (row_id, vector_blob))
             db.execute("INSERT INTO fts_catatan(rowid,judul,teks) VALUES(?,?,?)", (row_id, judul, isi))
             for target in set(re.findall(r"\[\[(.*?)\]\]", isi) + re.findall(r"#(\w+)", isi)):
                 target = target.strip()[:120]
@@ -568,9 +583,11 @@ def belajar_dari_interaksi(pertanyaan, jawaban_ai, konteks_baru=""):
         db.close()
 
     try:
-        embedding = get_embedding(f"{judul}: {teks_final}")
-        if len(embedding) != embedding_dimensions():
-            raise RuntimeError("Dimensi embedding tidak sesuai EMBEDDING_DIM")
+        embedding = None
+        if embeddings_enabled():
+            embedding = get_embedding(f"{judul}: {teks_final}")
+            if len(embedding) != embedding_dimensions():
+                raise RuntimeError("Dimensi embedding tidak sesuai EMBEDDING_DIM")
         # Git is the durable source: persist the Markdown first. If SQLite then
         # fails, the next repository sync can reconstruct its index.
         repo_path = ensure_repo(os.path.join(VAULTS_DIR, repo))
@@ -601,8 +618,9 @@ def belajar_dari_interaksi(pertanyaan, jawaban_ai, konteks_baru=""):
                 cur = db.execute("""INSERT INTO catatan(repo,path,judul,teks,hash)
                     VALUES(?,?,?,?,?)""", (repo, rel_path, judul, teks_final, content_hash(teks_final)))
                 row_id = cur.lastrowid
-            db.execute("INSERT INTO memori(rowid,embedding) VALUES(?,?)",
-                       (row_id, serialize_f32(embedding)))
+            if embedding is not None:
+                db.execute("INSERT INTO memori(rowid,embedding) VALUES(?,?)",
+                           (row_id, serialize_f32(embedding)))
             db.execute("INSERT INTO fts_catatan(rowid,judul,teks) VALUES(?,?,?)",
                        (row_id, judul, teks_final))
             for node in data.get("mind_map", []):
@@ -861,7 +879,9 @@ def _sha256_file_for_restore(path):
 
 
 def rebuild_search_indexes(rebuild_vectors=True):
-    """Rebuild FTS and vector indexes from canonical catatan rows."""
+    """Rebuild FTS and optionally rebuild vectors when embeddings are enabled."""
+    if rebuild_vectors and not embeddings_enabled():
+        rebuild_vectors = False
     db = get_db()
     rebuilt_vectors = 0
     failed_vectors = 0
@@ -904,6 +924,8 @@ def rebuild_vector_dimension():
     existing index. If embedding generation fails, the old vector table remains.
     Stop web workers before running this maintenance operation.
     """
+    if not embeddings_enabled():
+        raise RuntimeError("Vector dimension rebuild requires SIFO_EMBEDDINGS=ollama and an available embedding provider.")
     dimensions = embedding_dimensions()
     db = sqlite3.connect(DB_PATH, timeout=30)
     db.execute("PRAGMA busy_timeout=30000")
