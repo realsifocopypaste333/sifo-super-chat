@@ -486,7 +486,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
 
 
     def test_ai_generated_video_cards_are_limited_to_remaining_chat_budget(self):
-        cards = "\\n\\n".join(
+        cards = "\n\n".join(
             f"![video: YouTube | Video {number}](https://www.youtube.com/embed/AbCdEf{number:05d})"
             for number in range(12)
         )
