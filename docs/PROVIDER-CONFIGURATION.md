@@ -44,6 +44,25 @@ Gemini API keys are project credentials and do not encode whether the project is
 
 Provider tier information is not the same as API-key validity. A key may authenticate successfully while a selected model is unavailable to that project, restricted by quota, or billable. SIFO's connection check should report these states separately rather than relabeling the key itself as a "free key" or "premium key".
 
+## Cloudflare Workers AI (User API Token / Account API Token)
+
+Cloudflare credentials are not generic OpenAI API keys. SIFO supports scoped Cloudflare **User API Tokens** (`cfut_...`) and **Account API Tokens** (`cfat_...`) for Workers AI. The global API key format (`cfk_...`) is not handled by this adapter.
+
+1. Create a scoped Cloudflare API token with **Workers AI Metadata Read** (for model discovery) and **Workers AI Read** or **Workers AI Write** (for inference access).
+2. Copy the 32-character hexadecimal **Account ID** from the Cloudflare account Overview page.
+3. In **Detektor AI Universal** or **Tambah AI dari API key**, paste the token and fill in the Cloudflare Account ID. Select **Cloudflare Workers AI** only when auto-detection is not being used.
+4. SIFO first calls the read-only `GET /user/tokens/verify` endpoint, then reads the account model catalogue from `GET /accounts/{account_id}/ai/models/search?task=Text%20Generation`. It does not send a chat completion during detection.
+5. Inference uses the OpenAI-compatible Workers AI base URL `https://api.cloudflare.com/client/v4/accounts/{account_id}/ai/v1`; SIFO calls its `/chat/completions` path with the selected `@cf/...` model ID.
+
+The token string does not disclose the account's billing state or neuron balance. Auto therefore only enables SIFO's maintained standard candidate `@cf/meta/llama-3.1-8b-instruct`; it does not claim that the account itself is Free. Selecting Paid explicitly exposes the remaining models returned by the account catalogue; check Cloudflare's current Workers AI pricing and account limits before activating them.
+
+A 401 from Token Verify means the credential is invalid, revoked, or expired. A 403 on model search usually indicates the token lacks an accepted Workers AI permission or the account is not accessible to the token. A 404/empty catalogue can indicate an incorrect Account ID or unavailable Workers AI access. Do not send a Cloudflare token using the legacy `X-Auth-Key` global-key header; scoped tokens use `Authorization: Bearer <token>`.
+
+Official references:
+- [Cloudflare token formats and token verification](https://developers.cloudflare.com/fundamentals/api/get-started/token-formats/)
+- [Workers AI model search and accepted token permissions](https://developers.cloudflare.com/api/ai/models/methods/list/)
+- [Workers AI OpenAI-compatible API endpoint](https://developers.cloudflare.com/workers-ai/configuration/open-ai-compatibility/)
+
 ## Multiple custom OpenAI-compatible profiles
 
 An administrator can save up to 100 named endpoint profiles in **Pengaturan → Custom AI Models / Hubungkan AI API lain**. Each profile stores its own Base URL, API key, model ID and optional discovered model list. One profile is active at a time. Ollama and the local LiteLLM proxy remain available independently.
