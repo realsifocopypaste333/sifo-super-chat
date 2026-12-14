@@ -4,11 +4,23 @@
 
 The standalone installer deploys **SIFO Super Chat only** plus the components that belong to SIFO itself (Django/Node application, its Python and frontend dependencies, SQLite, and the internal Git/SQLite Orchestrator).
 
-From the repository directory, run:
+There are two equivalent ways to start the standalone installation.
+
+**Recommended: choose it from the main installer.** From the repository directory, run:
+
+```bash
+sudo bash install.sh
+```
+
+Choose a language, select **3. SIFO Super Chat Standalone**, then select **1. SIFO Super Chat Only (Standalone)** in the submenu. The submenu defaults to **2. Back** as a safety measure; choose 1 to continue. Main-menu option 2 is the separate legacy SIFO Core (Ollama + LiteLLM), not the standalone installer.
+
+**Direct route:** run the dedicated installer without opening the main menu:
 
 ```bash
 sudo bash install-sifo-super-chat.sh
 ```
+
+Both routes hand off to the same SIFO-only installer before the main installer's host-changing steps.
 
 Optional switches:
 
@@ -74,7 +86,7 @@ Jika komponen tersebut sudah terpasang, installer membiarkannya tetap berjalan d
 
 ### Pengaturan provider AI
 
-Mode mandiri menyembunyikan dan menolak provider lokal Ollama dan LiteLLM. Jika pengaturan model SIFO sebelumnya menunjuk ke Ollama atau LiteLLM, installer membuat cadangan `brain_config.json` lalu memilih OpenAI sebagai titik awal API langsung. Pengaturan provider remote/custom dan API key yang sudah ada tetap dipertahankan. Sebelum mengirim chat AI, pilih provider API langsung dan masukkan API key melalui Settings SIFO.
+Mode mandiri menyembunyikan dan menolak provider lokal Ollama dan LiteLLM. Jika pengaturan model SIFO sebelumnya menunjuk ke Ollama atau LiteLLM, installer membuat cadangan `brain_config.json` lalu memilih OpenAI sebagai titik awal API langsung. Pengaturan provider remote/custom dan API key yang sudah ada tetap dipertahankan. Sebelum mengirim chat AI, pilih provider API langsung, lalu tambahkan dan aktifkan API key melalui halaman **Custom AI Models**.
 
 Prompt compressor bergaya Hermes dan embedding vektor berbasis Ollama dinonaktifkan. SIFO tetap menyimpan data melalui SQLite/Git dan menyediakan pencarian teks penuh (FTS); pembuatan indeks vektor/semantik dilewati agar sinkronisasi vault dan self-learning tetap berjalan. Data vektor lama tidak dihapus.
 
