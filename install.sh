@@ -98,10 +98,10 @@ for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; e
 
 for arg in "$@"; do
   if [ "$arg" = "--help" ] || [ "$arg" = "-h" ]; then
-    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
-    say "Pemasangan interaktif untuk Debian/Ubuntu. .env, virtualenv, dan data pengguna yang sudah ada akan dipertahankan." "Interactive setup for Debian/Ubuntu. Existing .env, virtualenv, and user data are preserved."
-    say "Untuk memasang SIFO saja: pilih bahasa, lalu tekan Enter pada menu utama (default 5). Layanan eksternal yang sudah ada dibiarkan; yang tidak ada dilewati." "To install SIFO only: choose a language, then press Enter at the main menu (default 5). Existing external services are left untouched; missing ones are skipped."
-    say "Alternatif langsung: sudo bash install-sifo-super-chat.sh. Mode mandiri tidak mengelola layanan Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge yang sudah ada." "Direct alternative: sudo bash install-sifo-super-chat.sh. Standalone mode does not manage existing Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge services."
+    say "Penggunaan: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice]" "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice]"
+    say "Installer ini memasang SIFO Super Chat, Ollama Vulkan, dan LiteLLM." "This installer installs SIFO Super Chat, Ollama Vulkan, and LiteLLM."
+    say "Komponen yang sudah tersedia dipakai kembali; model Ollama yang sudah ada tidak diunduh ulang." "Existing components are reused; Ollama models already present are not downloaded again."
+    say "Hermes, OpenCode, dan LAN Bridge tidak dipasang, dihentikan, atau diubah." "Hermes, OpenCode, and LAN Bridge are not installed, stopped, or modified."
     exit 0
   fi
 done
@@ -125,25 +125,17 @@ LC="$SIFO_LANG"
 # Apply an explicit language flag before any further installer diagnostics.
 for arg in "$@"; do case "$arg" in --lang=id) LC="id" ;; --lang=en) LC="en" ;; esac; done
 SKIP_VOICE_DOWNLOAD=0
-SKIP_OLLAMA_INSTALL=0
-REINSTALL_OLLAMA=0
-REINSTALL_OLLAMA_SET=0
 REINSTALL_ALL=0
-REINSTALL_ALL_SET=0
+REINSTALL_ALL_SET=1
 for arg in "$@"; do
   case "$arg" in
     --lang=id) LC="id" ;;
     --lang=en) LC="en" ;;
     --skip-voice) SKIP_VOICE_DOWNLOAD=1 ;;
-    --skip-ollama-install) SKIP_OLLAMA_INSTALL=1 ;;
-    --reinstall-ollama) REINSTALL_OLLAMA=1; REINSTALL_OLLAMA_SET=1 ;;
-    --reinstall-all) REINSTALL_ALL=1; REINSTALL_ALL_SET=1 ;;
-    --keep-existing) REINSTALL_ALL=0; REINSTALL_ALL_SET=1 ;;
     --help|-h)
-      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice] [--skip-ollama-install] [--reinstall-ollama] [--reinstall-all] [--keep-existing]"
-      printf '%s\n' "Choose Bahasa Indonesia or English. All installer messages follow your selection."
-      printf '%s\n' "SIFO only: press Enter at the main menu (default option 5), or choose option 3 then submenu option 1."
-      printf '%s\n' "Direct alternative: sudo bash install-sifo-super-chat.sh"
+      printf '%s\n' "Usage: sudo bash install.sh [--lang=id|--lang=en] [--skip-voice]"
+      printf '%s\n' "Installs SIFO Super Chat + Ollama Vulkan + LiteLLM."
+      printf '%s\n' "Existing Ollama, Ollama models, LiteLLM, and SIFO data are reused when available."
       exit 0 ;;
     *) error "Opsi tidak dikenal: %s" "Unknown option: %s" "$arg"; exit 2 ;;
   esac
@@ -157,88 +149,13 @@ if [ "$LC" != "id" ] && [ "$LC" != "en" ]; then
   [ -n "$LNUM" ] || LNUM=1
   if [ "$LNUM" = "2" ]; then LC="en"; else LC="id"; fi
 fi
-# The default path installs SIFO only and delegates immediately, before any
-# external service inspection, stop/disable, optional installation, or cleanup.
-launch_sifo_only_installer() {
-  if [[ ! -f "$DIR/install-sifo-super-chat.sh" ]]; then
-    error "Installer mandiri tidak ditemukan: %s. Tidak ada perubahan yang dilakukan." "Standalone installer not found: %s. No changes were made." "$DIR/install-sifo-super-chat.sh"
-    exit 1
-  fi
-  success "Memasang SIFO Super Chat saja. Ollama/LiteLLM/Hermes/OpenCode/Bridge yang ada dibiarkan; yang tidak ada dilewati." "Installing SIFO Super Chat only. Existing Ollama/LiteLLM/Hermes/OpenCode/Bridge are left untouched; missing ones are skipped."
-  local -a standalone_args=("--lang=$LC")
-  if [[ "$SKIP_VOICE_DOWNLOAD" -eq 1 ]]; then standalone_args+=("--skip-voice"); fi
-  if [[ "$(id -u)" -eq 0 ]]; then
-    exec bash "$DIR/install-sifo-super-chat.sh" "${standalone_args[@]}"
-  else
-    exec sudo bash "$DIR/install-sifo-super-chat.sh" "${standalone_args[@]}"
-  fi
-}
-
-# Select the installation profile before stopping services or changing the host.
-# Option 3 opens a dedicated submenu; the standalone path exits this installer
-# immediately and delegates before any host changes.
-while true; do
-  printf '\n%bINSTALLATION PROFILE / PROFIL INSTALASI%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
-  say "  1. INSTALL ULANG SEMUA — jalankan seluruh komponen dalam installer ini: SIFO, Hermes Agent/Gateway, Hermes WebUI bawaan, Hermes WebUI modifan, OpenCode, dan LAN Bridge. Komponen existing diproses sesuai alur installer; data pengguna dipertahankan." "  1. REINSTALL ALL — run every component in this installer: SIFO, Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode, and LAN Bridge. Existing components follow the installer's flow; user data is preserved."
-  say "  2. SIFO CORE (OLLAMA + LITELLM) — mempertahankan runtime dan konfigurasi existing; hanya memasang komponen yang belum ada." "  2. SIFO CORE (OLLAMA + LITELLM) — preserve existing runtimes and configuration; install only missing components."
-  say "  3. PILIH INSTALASI KHUSUS SIFO SUPER CHAT — buka menu baru untuk memilih installer SIFO mandiri tanpa Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge." "  3. SIFO SUPER CHAT STANDALONE — open a new menu to choose the standalone SIFO installer without Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge."
-  say "  4. INSTALL MANUAL SATU PER SATU — gunakan alur manual saat ini; setiap komponen opsional ditawarkan terpisah dan hanya diproses jika disetujui." "  4. MANUAL ONE BY ONE — use the existing manual flow; each optional component is offered separately and processed only when approved."
-  say "  5. HANYA SIFO SUPER CHAT (DEFAULT) — layanan eksternal yang sudah ada dibiarkan, yang tidak ada dilewati; hanya SIFO yang dipasang." "  5. SIFO SUPER CHAT ONLY (DEFAULT) — existing external services are left untouched, missing ones are skipped; only SIFO is installed."
-  say "  6. BATAL — keluar sekarang tanpa menghentikan service atau mengubah sistem." "  6. CANCEL — exit now without stopping services or changing the system."
-  prompt "Pilihan [1/2/3/4/5/6] (default 5): " "Choice [1/2/3/4/5/6] (default 5): "
-  read -r PROFILE_ANSWER || PROFILE_ANSWER="5"
-  case "$PROFILE_ANSWER" in
-    1)
-      INSTALL_SELECTION_MODE="all"
-      success "Profil INSTALL ULANG SEMUA dipilih." "REINSTALL ALL profile selected."
-      break
-      ;;
-    2)
-      INSTALL_SELECTION_MODE="core"
-      success "Profil CORE LAMA dipilih (Ollama dan LiteLLM tetap digunakan)." "LEGACY CORE profile selected (Ollama and LiteLLM remain in use)."
-      break
-      ;;
-    3)
-      printf '\n%bSIFO SUPER CHAT — PILIH MODE INSTALASI%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
-      say "  1. HANYA SIFO SUPER CHAT (MANDIRI) — installer khusus; tidak memasang atau mengelola Ollama, LiteLLM, Hermes, OpenCode, maupun LAN Bridge." "  1. SIFO SUPER CHAT ONLY (STANDALONE) — dedicated installer; does not install or manage Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge."
-      say "  2. KEMBALI — kembali ke menu instalasi sebelumnya." "  2. BACK — return to the previous installation menu."
-      prompt "Pilihan [1/2] (default 2): " "Choice [1/2] (default 2): "
-      read -r STANDALONE_ANSWER || STANDALONE_ANSWER="2"
-      case "$STANDALONE_ANSWER" in
-        1)
-          launch_sifo_only_installer
-          ;;
-        2|"")
-          info "Kembali ke menu profil instalasi." "Returning to the installation profile menu."
-          continue
-          ;;
-        *)
-          warning "Pilihan submenu tidak valid; kembali ke menu profil tanpa mengubah sistem." "Invalid submenu choice; returning to the profile menu without changing the system."
-          continue
-          ;;
-      esac
-      ;;
-    4|"")
-      INSTALL_SELECTION_MODE="manual"
-      success "Profil INSTALL MANUAL dipilih." "MANUAL INSTALL profile selected."
-      break
-      ;;
-    5)
-      launch_sifo_only_installer
-      ;;
-    6)
-      say "Instalasi dibatalkan. Tidak ada service yang dihentikan dan tidak ada perubahan sistem." "Installation cancelled. No services were stopped and no system changes were made."
-      exit 0
-      ;;
-    *)
-      error "Pilihan tidak valid. Instalasi dibatalkan tanpa perubahan." "Invalid choice. Installation cancelled without changes."
-      exit 2
-      ;;
-  esac
-done
-
-# Existing companion services remain untouched during SIFO installation/update.
-SIFO_INSTALLER_NO_COMPANION_AUTOSTART=0
+# Fixed installation profile: SIFO Super Chat + Ollama + LiteLLM only.
+# No companion installer menu is exposed from install.sh.
+INSTALL_SELECTION_MODE="core"
+success "Profil SIFO CORE dipilih: SIFO + Ollama + LiteLLM. Komponen existing akan dipertahankan." "SIFO CORE profile selected: SIFO + Ollama + LiteLLM. Existing components will be preserved."
+# This installer manages only SIFO core services: SIFO, Ollama, and LiteLLM.
+# Hermes, OpenCode, LAN Bridge, and other companion services are never managed here.
+SIFO_INSTALLER_NO_COMPANION_AUTOSTART=1
 export SIFO_INSTALLER_NO_COMPANION_AUTOSTART
 
 # Only after a non-cancelled profile is selected may the installer repair
@@ -254,8 +171,7 @@ if $SUDO test -f "$SUDOERS_FILE"; then
   fi
 fi
 
-# Stop every known SIFO/companion systemd unit after profile selection.
-# Ollama is stopped here too, then restarted by the normal runtime setup below.
+# Stop only SIFO-owned application and proxy units. Ollama is not stopped just to update SIFO.
 RUN_UID="$(id -u "$RUN_USER")"
 USER_RUNTIME="/run/user/$RUN_UID"
 run_user_systemctl() {
@@ -269,10 +185,6 @@ run_user_systemctl() {
 # Keep any existing archives untouched; only remove SIFO-owned timer units.
 APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
 APP_HOME="${APP_HOME:-$HOME}"
-HERMES_CLI_PRESENT_BEFORE=0
-if run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-  HERMES_CLI_PRESENT_BEFORE=1
-fi
 SIFO_PROFILE_FILE="$APP_HOME/.config/sifo/install-profile"
 run_as_app_user mkdir -p "$(dirname "$SIFO_PROFILE_FILE")"
 if [ "$INSTALL_SELECTION_MODE" = "core" ]; then
@@ -293,72 +205,6 @@ if [ -S "$USER_RUNTIME/bus" ]; then
 fi
 
 
-# Normalize only the known Hermes LAN Bridge unit before stopping services.
-# socat exits with 143 when systemd sends SIGTERM; classify that as a clean stop.
-fix_existing_hermes_bridge_unit() {
-  local unit="hermes-lan-bridge.service" unit_file execstart backup
-  if ! $SUDO systemctl cat "$unit" >/dev/null 2>&1; then
-    return 0
-  fi
-  unit_file="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
-  execstart="$($SUDO systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
-  if [[ -z "$unit_file" || ! "$unit_file" = /etc/systemd/system/* || "$execstart" != *"/usr/bin/socat"* || "$execstart" != *"TCP-LISTEN:8888"* || ( "$execstart" != *"TCP:127.0.0.1:8787"* && "$execstart" != *"TCP:127.0.0.1:8987"* ) ]]; then
-    info "LAN Bridge bukan unit socat SIFO 8888->8787/legacy 8987 yang dikenali; tidak diubah." "LAN Bridge is not the recognized SIFO socat 8888->8787/legacy 8987 unit; leaving it unchanged."
-    return 0
-  fi
-
-  backup="${unit_file}.sifo-backup"
-  if ! $SUDO test -e "$backup"; then
-    $SUDO cp -a -- "$unit_file" "$backup"
-  fi
-  if ! $SUDO python3 - "$unit_file" <<'PY'
-import pathlib
-import sys
-
-path = pathlib.Path(sys.argv[1])
-lines = path.read_text().splitlines()
-out = []
-in_service = False
-service_found = False
-success_found = False
-
-for line in lines:
-    stripped = line.strip()
-    if stripped.startswith("[") and stripped.endswith("]"):
-        in_service = stripped == "[Service]"
-        service_found = service_found or in_service
-    if in_service and stripped.startswith("ExecStart="):
-        line = line.replace("TCP:127.0.0.1:8987", "TCP:127.0.0.1:8787")
-        stripped = line.strip()
-    if in_service and stripped.startswith("SuccessExitStatus="):
-        values = stripped.split("=", 1)[1].split()
-        if "143" not in values:
-            values.append("143")
-        line = "SuccessExitStatus=" + " ".join(values)
-        success_found = True
-    out.append(line)
-
-if not service_found:
-    raise SystemExit("Unit tidak memiliki section [Service]; file tidak diubah.")
-
-if not success_found:
-    service_index = next(i for i, line in enumerate(out) if line.strip() == "[Service]")
-    insert_at = service_index + 1
-    while insert_at < len(out) and not (out[insert_at].strip().startswith("[") and out[insert_at].strip().endswith("]")):
-        insert_at += 1
-    out.insert(insert_at, "SuccessExitStatus=143")
-
-path.write_text("\n".join(out) + "\n")
-PY
-  then
-    warning "Hermes LAN Bridge gagal diperbarui; unit asli tetap dicadangkan." "Hermes LAN Bridge could not be updated; the original unit remains backed up."
-    return 0
-  fi
-  $SUDO systemctl daemon-reload
-  $SUDO systemctl reset-failed "$unit" >/dev/null 2>&1 || true
-  info "Hermes LAN Bridge: SIGTERM exit 143 dikenali sebagai penghentian normal." "Hermes LAN Bridge: SIGTERM exit 143 is recognized as a normal stop."
-}
-
 # Record and stop only SIFO plus its declared companion runtimes.
 # Do NOT stop unrelated operating-system services (networking, DBus, SSH, etc.).
 # Print real systemd LoadState/ActiveState/SubState before and after each action.
@@ -368,14 +214,15 @@ PREVIOUSLY_ACTIVE_MODIFIED_WEBUI=0
 PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_SYSTEM=0
 PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_USER=0
 PREVIOUSLY_ACTIVE_MODIFIED_WEBUI_PORT_ONLY=0
-# Only SIFO-owned application units may be stopped for an update.
-# External runtimes (Ollama, LiteLLM, Hermes, OpenCode and Bridge) are never stopped.
 SYSTEMD_SYSTEM_UNITS=(
   sifo-super-chat.service
   sifo-git-orchestrator.service
   sifo-litellm.service
+  litellm.service
 )
-SYSTEMD_USER_UNITS=()
+SYSTEMD_USER_UNITS=(
+  litellm.service
+)
 system_unit_state() {
   local unit="$1" state
   state="$($SUDO systemctl show "$unit" --no-pager \
@@ -543,7 +390,6 @@ if command -v systemctl >/dev/null 2>&1; then
   # Stop every discovered unit in both scopes; unknown OS services are untouched.
   # Reinstall-all/core may stop companion services. Manual and skip profiles
   # must not interrupt components the user may choose to leave untouched.
-  if [ "$INSTALL_SELECTION_MODE" = "all" ]; then fix_existing_hermes_bridge_unit; fi
   for unit in "${SYSTEMD_SYSTEM_UNITS[@]}"; do
     case "$INSTALL_SELECTION_MODE:$unit" in
       manual:hermes-gateway.service|manual:hermes-webui.service|manual:hermes-lan-bridge.service|skip:hermes-gateway.service|skip:hermes-webui.service|skip:hermes-lan-bridge.service) continue ;;
@@ -569,188 +415,19 @@ if command -v systemctl >/dev/null 2>&1; then
   fi
   success "Pemeriksaan status systemd selesai. Status di atas berasal langsung dari systemctl show." "Systemd status checks completed. The states above are read directly from systemctl show."
 fi
-# SIFO-only cleanup: disable/remove only positively identified companion units.
-# Keep ~/.hermes, Hermes credentials, model data, and unrelated global binaries intact.
-cleanup_companion_integrations_for_core() {
-  [ "$INSTALL_SELECTION_MODE" = "core" ] || return 0
-  info "Komponen pendamping existing dipertahankan; tidak ada Hermes/OpenCode/Bridge yang dihapus atau dinonaktifkan." "Existing companion components are preserved; Hermes/OpenCode/Bridge are not removed or disabled."
-  return 0
-  local unit fragment execstart opid opcmd opid_file
-  info "Membersihkan integrasi service pendamping yang dikenali; data pribadi dan binary global tidak dihapus." "Removing recognized companion service integrations; personal data and global binaries are preserved."
-  # Use Hermes' own supported uninstaller: it removes the agent installation
-  # while preserving ~/.hermes data/config (never pass --full or --data).
-  if run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-    if run_as_app_user env HOME="$APP_HOME" bash -lc 'hermes uninstall --yes'; then
-      success "Hermes Agent dihapus dengan uninstaller resmi; data ~/.hermes dipertahankan." "Hermes Agent removed with its official uninstaller; ~/.hermes data is preserved."
-    else
-      warning "Uninstaller Hermes gagal atau instalasi dikelola package manager; binary tidak dihapus paksa." "Hermes uninstaller failed or the install is package-managed; the binary is not force-removed."
-    fi
-  fi
-
-  # Remove only a clean checkout of the exact upstream modified-WebUI project.
-  # Preserve local edits, forks, and directories whose remote cannot be verified.
-  local candidate remote dirty
-  for candidate in "$APP_HOME/hermes-webui" "$APP_HOME/src/hermes-webui" "$APP_HOME/project/hermes-webui" "$APP_HOME/.hermes/hermes-webui" "$DIR/hermes-webui"; do
-    [ -d "$candidate/.git" ] || continue
-    remote="$(git -C "$candidate" remote get-url origin 2>/dev/null || true)"
-    case "$remote" in
-      https://github.com/nesquena/hermes-webui.git|git@github.com:nesquena/hermes-webui.git) ;;
-      *) continue ;;
-    esac
-    dirty="$(git -C "$candidate" status --porcelain --untracked-files=normal 2>/dev/null || true)"
-    if [ -z "$dirty" ]; then
-      run_as_app_user rm -rf -- "$candidate"
-      success "Checkout Hermes WebUI upstream yang bersih dihapus: %s" "Removed clean upstream Hermes WebUI checkout: %s" "$candidate"
-    else
-      warning "Checkout Hermes WebUI memiliki perubahan lokal; dipertahankan: %s" "Hermes WebUI checkout has local changes; preserving: %s" "$candidate"
-    fi
-  done
-  for unit in hermes-lan-bridge.service hermes-webui.service hermes-gateway.service; do
-    if $SUDO systemctl cat "$unit" >/dev/null 2>&1; then
-      fragment="$($SUDO systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
-      execstart="$($SUDO systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
-      case "$unit" in
-        hermes-lan-bridge.service) [[ "$execstart" == *"/usr/bin/socat"* && "$execstart" == *"TCP-LISTEN:8888"* && "$execstart" == *"TCP:127.0.0.1:8787"* ]] || continue ;;
-        hermes-webui.service) [[ "$execstart" == *"hermes-webui"* || "$execstart" == *"/ctl.sh"* ]] || continue ;;
-        hermes-gateway.service) [[ "$execstart" == *"hermes"* && "$execstart" == *"gateway"* ]] || continue ;;
-      esac
-      $SUDO systemctl disable --now "$unit" >/dev/null 2>&1 || true
-      if [[ "$fragment" == /etc/systemd/system/* ]]; then
-        $SUDO rm -f -- "$fragment"
-        success "Integrasi system service dilepas: %s" "Removed system service integration: %s" "$unit"
-      else
-        warning "Unit %s berada di luar /etc/systemd/system; hanya dinonaktifkan." "Unit %s is outside /etc/systemd/system; it was only disabled." "$unit"
-      fi
-    fi
-  done
-  if [ -S "$USER_RUNTIME/bus" ]; then
-    for unit in hermes-webui.service hermes-gateway.service; do
-      if run_user_systemctl cat "$unit" >/dev/null 2>&1; then
-        fragment="$(run_user_systemctl show "$unit" -p FragmentPath --value 2>/dev/null || true)"
-        execstart="$(run_user_systemctl show "$unit" -p ExecStart --value 2>/dev/null || true)"
-        case "$unit" in
-          hermes-webui.service) [[ "$execstart" == *"hermes-webui"* || "$execstart" == *"/ctl.sh"* ]] || continue ;;
-          hermes-gateway.service) [[ "$execstart" == *"hermes"* && "$execstart" == *"gateway"* ]] || continue ;;
-        esac
-        run_user_systemctl disable --now "$unit" >/dev/null 2>&1 || true
-        if [[ "$fragment" == "$APP_HOME/.config/systemd/user/"* ]]; then
-          rm -f -- "$fragment"
-          success "Integrasi user service dilepas: %s" "Removed user service integration: %s" "$unit"
-        else
-          warning "User unit %s berada di luar direktori unit pengguna; hanya dinonaktifkan." "User unit %s is outside the user's unit directory; it was only disabled." "$unit"
-        fi
-      fi
-    done
-    run_user_systemctl daemon-reload >/dev/null 2>&1 || true
-  else
-    # No user bus is available (for example, a headless install). Still remove
-    # only positively identified SIFO-created unit files in this user's own
-    # systemd directory, so they cannot reappear at the next login.
-    local offline_unit offline_fragment offline_exec offline_wants
-    for offline_unit in hermes-webui.service hermes-gateway.service; do
-      offline_fragment="$APP_HOME/.config/systemd/user/$offline_unit"
-      [ -f "$offline_fragment" ] && [ ! -L "$offline_fragment" ] || continue
-      offline_exec="$(grep -E '^ExecStart=' "$offline_fragment" 2>/dev/null | head -n 1 || true)"
-      case "$offline_unit" in
-        hermes-webui.service) [[ "$offline_exec" == *"hermes-webui"* || "$offline_exec" == *"/ctl.sh"* ]] || continue ;;
-        hermes-gateway.service) [[ "$offline_exec" == *"hermes"* && "$offline_exec" == *"gateway"* ]] || continue ;;
-      esac
-      offline_wants="$APP_HOME/.config/systemd/user/default.target.wants/$offline_unit"
-      run_as_app_user rm -f -- "$offline_wants" "$offline_fragment"
-      success "File unit user SIFO yang terverifikasi dihapus saat user bus tidak tersedia: %s" "Verified SIFO user unit file removed while the user bus was unavailable: %s" "$offline_unit"
-    done
-    info "User systemd bus tidak tersedia; file unit SIFO yang dikenali dibersihkan, tetapi status runtime user tidak dapat diperiksa." "User systemd bus is unavailable; recognized SIFO unit files were cleaned, but the user's runtime state could not be checked."
-  fi
-  # Remove a user-local OpenCode CLI installed in the standard SIFO-supported
-  # locations. Preserve package-managed/global binaries and all OpenCode data.
-  local opencode_bin opencode_real
-  opencode_bin="$(run_as_app_user bash -lc 'command -v opencode 2>/dev/null || true' 2>/dev/null || true)"
-  if [[ "$opencode_bin" == "$APP_HOME/.opencode/bin/opencode" || "$opencode_bin" == "$APP_HOME/.local/bin/opencode" ]]; then
-    opencode_real="$(readlink -f -- "$opencode_bin" 2>/dev/null || true)"
-    case "$opencode_real" in
-      "$APP_HOME/.opencode/bin/opencode")
-        run_as_app_user rm -f -- "$opencode_real" "$opencode_bin"
-        success "OpenCode CLI user-local dihapus; konfigurasi dan data OpenCode dipertahankan." "User-local OpenCode CLI removed; OpenCode configuration and data are preserved." ;;
-      *)
-        # A user-local launcher is removed without touching its package-owned target.
-        if [[ "$opencode_bin" == "$APP_HOME/.local/bin/opencode" && -L "$opencode_bin" ]]; then
-          run_as_app_user rm -f -- "$opencode_bin"
-          success "Shortcut OpenCode user-local dilepas; binary package/global dipertahankan." "User-local OpenCode launcher removed; package/global binary preserved."
-        elif [[ "$opencode_bin" == "$APP_HOME/.local/bin/opencode" && -f "$opencode_bin" ]]; then
-          run_as_app_user rm -f -- "$opencode_bin"
-          success "Binary OpenCode user-local dihapus; data OpenCode dipertahankan." "User-local OpenCode binary removed; OpenCode data is preserved."
-        else
-          warning "OpenCode CLI tidak dapat diverifikasi sebagai instalasi user-local; binary dipertahankan." "OpenCode CLI could not be verified as a user-local install; preserving the binary."
-        fi ;;
-    esac
-  fi
-
-  # Stop only the OpenCode Web process recorded by SIFO's own manager.
-  opid_file="$APP_HOME/.local/state/sifo/opencode-web.pid"
-  if [ -r "$opid_file" ]; then
-    opid="$(cat "$opid_file" 2>/dev/null || true)"
-    if [[ "$opid" =~ ^[0-9]+$ ]] && kill -0 "$opid" 2>/dev/null; then
-      opcmd="$(ps -p "$opid" -o args= 2>/dev/null || true)"
-      if [[ "$opcmd" == *opencode* && ( "$opcmd" == *serve* || "$opcmd" == *web* ) ]]; then kill "$opid" 2>/dev/null || true; fi
-    fi
-    rm -f -- "$opid_file"
-  fi
-  $SUDO systemctl daemon-reload >/dev/null 2>&1 || true
-  success "Profil SIFO-only aktif: Hermes/OpenCode/Bridge tidak dijalankan; data pengguna dipertahankan." "SIFO-only profile active: Hermes/OpenCode/Bridge are not run; user data is preserved."
-}
-cleanup_companion_integrations_for_core
 
 # The intro animation runs only after services have been stopped.
-# Choose the companion-install strategy before processing optional applications.
+# The fixed Core profile never installs companion applications.
 animate_intro
-# Profile was selected immediately after the language prompt.
-# Reinstalling all existing companion applications is relevant only in INSTALL ALL.
-# In MANUAL mode, the per-component prompts provide the explicit approval instead.
-if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-  # Option 1 means exactly that: refresh every installed companion component.
-  # --keep-existing remains an explicit command-line override.
-  if [ "$REINSTALL_ALL_SET" -eq 0 ]; then REINSTALL_ALL=1; fi
-  success "Semua komponen existing akan dipasang ulang/diperbarui." "All existing components will be reinstalled/updated."
-elif [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
-  REINSTALL_ALL=0
-  success "Komponen pendamping yang sudah ada akan dilewati; hanya yang belum ada dipasang." "Existing companion components will be skipped; only missing ones will be installed."
-else
-  REINSTALL_ALL=0
-fi
-if [ "$INSTALL_SELECTION_MODE" = "core" ]; then REINSTALL_ALL=0; fi
-INSTALL_LAN_BRIDGE=0
-if [ "$INSTALL_SELECTION_MODE" = "manual" ]; then
-  printf '\\n%bKOMPONEN OPSIONAL: LAN BRIDGE%b\\n' "$C_CYAN$C_BOLD" "$C_RESET"
-  say "LAN Bridge meneruskan port 8888 ke WebUI modifan pada 8787 untuk akses LAN. Pilih YA hanya jika WebUI modifan dipasang dan kamu memang memerlukan akses LAN." "LAN Bridge forwards port 8888 to the modified WebUI on 8787 for LAN access. Choose YES only if the modified WebUI is installed and LAN access is required."
-  prompt "Pasang/aktifkan LAN Bridge? [y/N]: " "Install/enable LAN Bridge? [y/N]: "
-  read -r BRIDGE_ANSWER || BRIDGE_ANSWER="n"
-  [[ "$BRIDGE_ANSWER" =~ ^[Yy]$ ]] && INSTALL_LAN_BRIDGE=1
-fi
 
-# All related system and user units were stopped after the profile selection above.
-
-# Existing Ollama is reused automatically; only an explicit --reinstall-ollama replaces its runtime.
-# "Install latest Vulkan-only" downloads the generic Linux archive directly.
-# Use the dedicated Vulkan-only archive path; never install ROCm/CUDA runtimes.
+# Reuse any existing Ollama binary/service. Never replace an existing runtime or model directory.
+# Install the official Vulkan-capable archive only when Ollama is genuinely absent.
 OLLAMA_ACTION="install-vulkan"
 if command -v ollama >/dev/null 2>&1 || $SUDO systemctl cat ollama.service >/dev/null 2>&1; then
-  if [ "$REINSTALL_OLLAMA" -eq 1 ] && [ "$SKIP_OLLAMA_INSTALL" -eq 0 ]; then
-    OLLAMA_ACTION="install-vulkan"
-    warning "Pembaruan Ollama Vulkan-only dipilih secara eksplisit. Paket ROCm/CUDA tidak akan diunduh." "Latest Vulkan-only Ollama update explicitly selected. ROCm/CUDA packages will not be downloaded."
-  else
-    OLLAMA_ACTION="keep"
-    success "Binary dan model Ollama existing dipertahankan; hanya drop-in SIFO untuk Vulkan yang dipastikan aktif, tanpa unduhan ulang." "The existing Ollama runtime is preserved without changes or downloads."
-  fi
-elif [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then
-  error "Ollama belum terpasang dan --skip-ollama-install aktif." "Ollama is not installed while --skip-ollama-install is enabled."
-  exit 2
+  OLLAMA_ACTION="keep"
+  success "Ollama existing terdeteksi; binary dan model dipertahankan tanpa unduhan ulang." "Existing Ollama detected; binary and models are preserved without downloading again."
 else
-  if [ "$SKIP_OLLAMA_INSTALL" -eq 1 ]; then
-    OLLAMA_ACTION="skip"
-  else
-    OLLAMA_ACTION="install-vulkan"
-    info "Ollama belum ditemukan; pemasangan otomatis memakai arsip Vulkan-only SIFO (tanpa ROCm/CUDA)." "Ollama is missing; automatic installation will use SIFO's Vulkan-only archive (no ROCm/CUDA)."
-  fi
+  info "Ollama belum ditemukan; memasang runtime Linux Vulkan-only." "Ollama was not found; installing the Vulkan-only Linux runtime."
 fi
 
 if [ "$LC" = "id" ]; then
@@ -767,7 +444,7 @@ export SIFO_LANG="$LC"
 # Smart Detection
 echo ""
 step "01" "Pemindaian sistem dan deteksi komponen" "System scan and component detection"
-# --reinstall-all applies only to SIFO. Ollama is reused unless --reinstall-ollama is explicit.
+# This fixed Core profile never reinstalls existing companion runtimes.
 case "$OLLAMA_ACTION" in
   keep) success "Runtime Ollama existing dipakai; profil Vulkan SIFO akan diverifikasi dan diterapkan." "Existing Ollama runtime will be reused; the SIFO Vulkan profile will be verified and enforced." ;;
   install-vulkan) info "Hanya arsip Ollama Linux generik terbaru (Vulkan-capable) yang akan dipasang; ROCm/CUDA tidak diunduh." "Only the latest generic Vulkan-capable Ollama Linux archive will be installed; ROCm/CUDA will not be downloaded." ;;
@@ -778,7 +455,7 @@ esac
 # Execution
 echo ""
 step "02" "$M_DEPS" "$M_DEPS"
-$SUDO apt update && $SUDO apt install -y sudo iproute2 procps ca-certificates nodejs npm python3-venv python3-pip git curl wget espeak-ng mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd 7zip socat
+$SUDO apt update && $SUDO apt install -y sudo iproute2 procps ca-certificates nodejs npm python3-venv python3-pip git curl wget espeak-ng mesa-vulkan-drivers vulkan-tools libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev libavfilter-dev libavdevice-dev pkg-config build-essential python3-dev libcap2-bin zstd 7zip
 
 # yt-dlp's current YouTube extractor needs an external JavaScript runtime.
 # Deno is the recommended runtime and is installed system-wide so the
@@ -920,13 +597,20 @@ else
   [ -x /usr/local/bin/ollama ] && OLLAMA_BIN="/usr/local/bin/ollama"
   [ -n "$OLLAMA_BIN" ] || OLLAMA_BIN="$(command -v ollama 2>/dev/null || true)"
 fi
-# Do not create/replace symlinks for an existing Ollama installation.
+# Every installed service uses this single canonical executable path. If an
+# existing install only provides /usr/bin/ollama, add a safe local symlink.
+if [ ! -x /usr/local/bin/ollama ] && [ -x /usr/bin/ollama ]; then
+  if $SUDO test -e /usr/local/bin/ollama || $SUDO test -L /usr/local/bin/ollama; then
+    $SUDO mv /usr/local/bin/ollama "/usr/local/bin/ollama.backup.$(date +%Y%m%d-%H%M%S)"
+  fi
+  $SUDO ln -s /usr/bin/ollama /usr/local/bin/ollama
+fi
+if [ -x /usr/local/bin/ollama ]; then OLLAMA_BIN="/usr/local/bin/ollama"; fi
 if [ -z "$OLLAMA_BIN" ] || [ ! -x "$OLLAMA_BIN" ]; then
   error "Binary Ollama tidak ditemukan setelah pemilihan runtime." "Ollama binary was not found after runtime selection."
   exit 1
 fi
 
-if [ "$OLLAMA_ACTION" = "install-vulkan" ]; then
 echo ""
 step "04" "Deteksi akselerasi perangkat keras" "Hardware acceleration detection"
 BACKEND_INFO="$(python3 "$DIR/sifo-vulkan-detect.py" --format shell)"
@@ -955,51 +639,74 @@ fi
 if command -v setcap >/dev/null 2>&1; then
   $SUDO setcap cap_perfmon+ep "$OLLAMA_BIN" || warning "Capability pembacaan VRAM tidak dapat diterapkan; status GPU mungkin memakai estimasi." "Could not set VRAM accounting capability; GPU scheduling may use estimates."
 fi
-# Apply only SIFO's backend selection in a dedicated drop-in. Preserve other
-# Ollama overrides and back them up before replacing this SIFO-owned file.
-if [ "$OLLAMA_ACTION" = "install-vulkan" ] && command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
+# Apply the SIFO Vulkan profile without rewriting an identical drop-in or restarting
+# a healthy Ollama service unnecessarily. Preserve non-SIFO files before replacing.
+if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
   OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
   OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zzzzzzzz-sifo-vulkan.conf"
   OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
   OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
   $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
-  # Final-order Vulkan guard wins over older override.conf/vendor settings.
+
+  OLLAMA_BACKEND_TMP="$(mktemp)"
+  cat > "$OLLAMA_BACKEND_TMP" <<'SIFOOLLAMA'
+# Managed by SIFO: Vulkan runtime profile
+[Service]
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+Environment="OLLAMA_ORIGINS=*"
+Environment="OLLAMA_VULKAN=1"
+Environment="OLLAMA_IGPU_ENABLE=1"
+Environment="OLLAMA_FLASH_ATTENTION=1"
+Environment="OLLAMA_KV_CACHE_TYPE=q4_0"
+Environment="OLLAMA_CONTEXT_LENGTH=262144"
+Environment="OLLAMA_MAX_LOADED_MODELS=1"
+Environment="OLLAMA_NUM_PARALLEL=1"
+Environment="OLLAMA_GPU_OVERHEAD=0"
+Environment="OLLAMA_KEEP_ALIVE=-1"
+Environment="OLLAMA_LOAD_TIMEOUT=5m"
+
+# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)
+MemoryHigh=3300M
+MemoryMax=6500M
+MemorySwapMax=6144M
+OOMScoreAdjust=500
+SIFOOLLAMA
+
+  OLLAMA_DROPIN_CHANGED=0
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN" && ! $SUDO grep -q '^# Managed by SIFO:' "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
-  # Migrate the previous SIFO-owned drop-in: preserve it as a backup, but
-  # remove its stale non-Vulkan settings so they cannot affect the service.
+  if ! $SUDO test -f "$OLLAMA_BACKEND_DROPIN" || ! $SUDO cmp -s "$OLLAMA_BACKEND_TMP" "$OLLAMA_BACKEND_DROPIN"; then
+    $SUDO install -o root -g root -m 0644 "$OLLAMA_BACKEND_TMP" "$OLLAMA_BACKEND_DROPIN"
+    OLLAMA_DROPIN_CHANGED=1
+  fi
+  rm -f "$OLLAMA_BACKEND_TMP"
+
+  # Retire only older SIFO-owned drop-ins; never delete a file not marked as SIFO-managed.
   for OLD_OLLAMA_DROPIN in "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_PREVIOUS_DROPIN" "$OLLAMA_DROPIN_DIR/zzzzz-sifo-vulkan.conf" "$OLLAMA_DROPIN_DIR/zzzzzz-sifo-vulkan.conf" "$OLLAMA_DROPIN_DIR/zzzzzzz-sifo-vulkan.conf"; do
-    if $SUDO test -f "$OLD_OLLAMA_DROPIN" && $SUDO grep -q '^# Managed by SIFO:' "$OLD_OLLAMA_DROPIN"; then
+    if [[ "$OLD_OLLAMA_DROPIN" != "$OLLAMA_BACKEND_DROPIN" ]] &&
+       $SUDO test -f "$OLD_OLLAMA_DROPIN" &&
+       $SUDO grep -q '^# Managed by SIFO:' "$OLD_OLLAMA_DROPIN"; then
       $SUDO cp -a "$OLD_OLLAMA_DROPIN" "$OLD_OLLAMA_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
       $SUDO rm -f "$OLD_OLLAMA_DROPIN"
+      OLLAMA_DROPIN_CHANGED=1
     fi
   done
-  # Apply the exact Ollama Vulkan systemd profile supplied by the user.
-  printf '%s\n' \
-    '[Service]' \
-    'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
-    'Environment="OLLAMA_ORIGINS=*"' \
-    'Environment="OLLAMA_VULKAN=1"' \
-    'Environment="OLLAMA_IGPU_ENABLE=1"' \
-    'Environment="OLLAMA_FLASH_ATTENTION=1"' \
-    'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"' \
-    'Environment="OLLAMA_CONTEXT_LENGTH=262144"' \
-    'Environment="OLLAMA_MAX_LOADED_MODELS=1"' \
-    'Environment="OLLAMA_NUM_PARALLEL=1"' \
-    'Environment="OLLAMA_GPU_OVERHEAD=0"' \
-    'Environment="OLLAMA_KEEP_ALIVE=-1"' \
-    'Environment="OLLAMA_LOAD_TIMEOUT=5m"' \
-    '' \
-    '# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)' \
-    'MemoryHigh=3300M' \
-    'MemoryMax=6500M' \
-    'MemorySwapMax=6144M' \
-    'OOMScoreAdjust=500' \
-    | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
-  $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
-  $SUDO systemctl daemon-reload
-  $SUDO systemctl restart ollama
+
+  if [ "$OLLAMA_DROPIN_CHANGED" -eq 1 ]; then
+    $SUDO systemctl daemon-reload
+    if $SUDO systemctl is-active --quiet ollama.service 2>/dev/null; then
+      $SUDO systemctl restart ollama.service
+      info "Profil Vulkan Ollama berubah; service direstart satu kali untuk menerapkan perubahan." "The Ollama Vulkan profile changed; the service was restarted once to apply it."
+    else
+      $SUDO systemctl start ollama.service
+    fi
+  elif ! $SUDO systemctl is-active --quiet ollama.service 2>/dev/null; then
+    $SUDO systemctl start ollama.service
+  else
+    info "Runtime Ollama dan profil Vulkan sudah cocok; binary, model, drop-in, dan proses tidak disentuh." "Ollama runtime and Vulkan profile already match; binary, models, drop-in, and process are left untouched."
+  fi
+
   for required in "OLLAMA_HOST=0.0.0.0:11434" "OLLAMA_ORIGINS=*" "OLLAMA_VULKAN=1" "OLLAMA_IGPU_ENABLE=1" "OLLAMA_FLASH_ATTENTION=1" "OLLAMA_KV_CACHE_TYPE=q4_0" "OLLAMA_CONTEXT_LENGTH=262144" "OLLAMA_MAX_LOADED_MODELS=1" "OLLAMA_NUM_PARALLEL=1" "OLLAMA_GPU_OVERHEAD=0" "OLLAMA_KEEP_ALIVE=-1" "OLLAMA_LOAD_TIMEOUT=5m"; do
     if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq -- "$required"; then
       error "Konfigurasi Ollama tidak sesuai profil Vulkan SIFO: %s" "Ollama configuration does not match the SIFO Vulkan profile: %s" "$required"
@@ -1012,11 +719,10 @@ if [ "$OLLAMA_ACTION" = "install-vulkan" ] && command -v systemctl >/dev/null 2>
       exit 1
     fi
   done
-  success "Ollama memakai /usr/local/bin/ollama, llama-server, dan Vulkan dipaksa." "Ollama uses /usr/local/bin/ollama, llama-server, and forced Vulkan."
+  success "Ollama memakai /usr/local/bin/ollama, llama-server, dan Vulkan." "Ollama uses /usr/local/bin/ollama, llama-server, and Vulkan."
 else
   error "Layanan systemd Ollama tidak ditemukan. Mode Vulkan ketat tidak dapat diterapkan." "The Ollama systemd service was not detected. Strict Vulkan mode cannot be applied."
   exit 1
-fi
 fi
 
 # Keep private runtime configuration outside Git. Never overwrite an existing .env.
@@ -1080,13 +786,13 @@ import ipaddress, os
 ipaddress.ip_network(os.environ["SIFO_LAN_CIDR"], strict=False)
 PYCIDR
   if command -v ufw >/dev/null 2>&1 && $SUDO ufw status | grep -q "Status: active"; then
-    LAN_TCP_PORTS=(7779 7780 11434 4000 8787 8888 49374)
+    LAN_TCP_PORTS=(7779 7780 11434 4000)
     for lan_port in "${LAN_TCP_PORTS[@]}"; do
       $SUDO ufw allow from "$LAN_CIDR" to any port "$lan_port" proto tcp
     done
     success "Firewall UFW: semua port layanan SIFO diizinkan hanya dari %s." "UFW firewall: all SIFO service ports are allowed only from %s." "$LAN_CIDR"
   else
-    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, 4000, 8787, 8888, dan 49374." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, 4000, 8787, 8888, and 49374."
+    warning "UFW tidak aktif. Binding tetap 0.0.0.0; periksa firewall untuk TCP 7779, 7780, 11434, dan 4000." "UFW is not active. Services still bind to 0.0.0.0; check firewall for TCP ports 7779, 7780, 11434, and 4000."
   fi
 fi
 
@@ -1244,21 +950,30 @@ $SUDO install -o root -g root -m 0440 "$SUDOERS_TMP" "$SUDOERS_FILE"
 rm -f "$SUDOERS_TMP"
 SUDOERS_TMP=""
 
-# Preserve any existing system/user LiteLLM service and its configuration.
+# SIFO uses one managed LiteLLM runtime: $DIR/venv/bin/litellm.
+# Disable legacy system/user units without deleting their unit files or data.
 LEGACY_SYSTEM_LITELLM_EXECSTART="$($SUDO systemctl show litellm.service -p ExecStart --value 2>/dev/null || true)"
-EXISTING_LITELLM=0
-LITELLM_SYSTEM_DEPENDENCY="sifo-litellm.service"
 if $SUDO systemctl cat litellm.service >/dev/null 2>&1 && [[ "$LEGACY_SYSTEM_LITELLM_EXECSTART" == *litellm* ]]; then
-  EXISTING_LITELLM=1
-  LITELLM_SYSTEM_DEPENDENCY="litellm.service"
+  if ! $SUDO systemctl disable --now litellm.service; then
+    error "Unit system litellm.service gagal dihentikan/dinonaktifkan. Instalasi dihentikan agar tidak ada dua proxy pada port 4000." "The system litellm.service could not be stopped/disabled. Installation is stopping to prevent two proxies on port 4000."
+    exit 1
+  fi
+  info "Unit system litellm.service lama dinonaktifkan; file konfigurasi dipertahankan." "The legacy system litellm.service is disabled; its unit file is preserved."
 fi
+
 LEGACY_USER_LITELLM_FILE="$APP_HOME/.config/systemd/user/litellm.service"
 if [ -e "$LEGACY_USER_LITELLM_FILE" ] || [ -L "$LEGACY_USER_LITELLM_FILE" ]; then
-  EXISTING_LITELLM=1
-  LITELLM_SYSTEM_DEPENDENCY=""
-fi
-if [ "$EXISTING_LITELLM" -eq 1 ]; then
-  info "LiteLLM existing dipertahankan; tidak dihentikan, dinonaktifkan, atau ditimpa." "Existing LiteLLM is preserved; it is not stopped, disabled, or overwritten."
+  if [ ! -S "$USER_RUNTIME/bus" ]; then
+    error "Unit user litellm.service ada tetapi user systemd bus tidak tersedia. Login ke sesi desktop lalu jalankan installer lagi; proxy lama tidak akan dibiarkan aktif bersamaan." "A user litellm.service exists but the user systemd bus is unavailable. Log into the desktop session and rerun the installer; the old proxy will not be left alongside the new one."
+    exit 1
+  fi
+  if run_user_systemctl cat litellm.service >/dev/null 2>&1; then
+    if ! run_user_systemctl disable --now litellm.service; then
+      error "Unit user litellm.service gagal dihentikan/dinonaktifkan. Instalasi dihentikan agar tidak ada dua proxy pada port 4000." "The user litellm.service could not be stopped/disabled. Installation is stopping to prevent two proxies on port 4000."
+      exit 1
+    fi
+    info "Unit user litellm.service lama dinonaktifkan; file konfigurasi dipertahankan. LiteLLM memakai venv SIFO." "The legacy user litellm.service is disabled; its unit file is preserved. LiteLLM uses the SIFO venv."
+  fi
 fi
 
 # Create Clean Services
@@ -1267,7 +982,18 @@ if [ ! -s "$LITELLM_CONFIG_PATH" ]; then
   error "Konfigurasi LiteLLM tidak ditemukan: %s" "LiteLLM config was not found: %s" "$LITELLM_CONFIG_PATH"
   exit 1
 fi
-$SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
+LITELLM_UNIT_FILE="/etc/systemd/system/sifo-litellm.service"
+LITELLM_CURRENT_EXECSTART="$($SUDO systemctl show sifo-litellm.service -p ExecStart --value 2>/dev/null || true)"
+LITELLM_UNIT_CHANGED=0
+if $SUDO test -f "$LITELLM_UNIT_FILE" &&
+   [[ "$LITELLM_CURRENT_EXECSTART" == *"$DIR/venv/bin/litellm"* ]] &&
+   [[ "$LITELLM_CURRENT_EXECSTART" == *"$LITELLM_CONFIG_PATH"* ]]; then
+  info "Unit sifo-litellm.service sudah sesuai; file existing dipertahankan." "Existing sifo-litellm.service already matches; preserving its unit file."
+else
+  if $SUDO test -f "$LITELLM_UNIT_FILE"; then
+    $SUDO cp -a "$LITELLM_UNIT_FILE" "$LITELLM_UNIT_FILE.backup.$(date +%Y%m%d-%H%M%S)"
+  fi
+  $SUDO tee "$LITELLM_UNIT_FILE" > /dev/null <<SEOF
 [Unit]
 Description=SIFO LiteLLM Proxy
 After=network.target ollama.service
@@ -1286,13 +1012,15 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 SEOF
+  LITELLM_UNIT_CHANGED=1
+fi
 
 $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
-After=network.target $LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
-Requires=sifo-git-orchestrator.service
-PropagatesStopTo=sifo-git-orchestrator.service
+After=network.target ollama.service sifo-litellm.service sifo-git-orchestrator.service
+Requires=ollama.service sifo-litellm.service sifo-git-orchestrator.service
+PropagatesStopTo=sifo-litellm.service ollama.service sifo-git-orchestrator.service
 
 [Service]
 Type=simple
@@ -1343,12 +1071,11 @@ WantedBy=multi-user.target
 SEOF
 
 $SUDO systemctl daemon-reload
-$SUDO systemctl enable sifo-git-orchestrator sifo-super-chat
-# Existing Ollama is never enabled, started, stopped, or restarted by an app update.
-if [ "$EXISTING_LITELLM" -eq 0 ]; then
-  $SUDO systemctl enable --now sifo-litellm.service
-else
-  $SUDO systemctl disable --now sifo-litellm.service >/dev/null 2>&1 || true
+$SUDO systemctl enable ollama sifo-git-orchestrator sifo-super-chat
+# Always use the single SIFO-owned system unit and the SIFO venv.
+$SUDO systemctl enable --now sifo-litellm.service
+if ! $SUDO systemctl is-active --quiet ollama.service; then
+  $SUDO systemctl start ollama.service
 fi
 sleep 3
 # Required runtime models for deploy/litellm_config.yaml and SIFO embeddings.
@@ -1393,61 +1120,22 @@ for required_model in "${OLLAMA_REQUIRED_PULL_MODELS[@]}"; do
   fi
 done
 
-# Ensure both LFM3 variant names are true aliases of the single lfm3:latest payload.
-# Compare Ollama model IDs (manifest digests): identical IDs mean the tag already
-# points to the same model and must be skipped. Replace only mismatched alias tags.
-ollama_model_id() {
-  local requested_model="$1"
-  local inventory
-  inventory="$(run_as_app_user ollama list 2>/dev/null)" || return 0
-  printf '%s\n' "$inventory" |
-    awk -v requested_model="$requested_model" 'NR > 1 && $1 == requested_model { print $2; exit }'
-}
+# Add optional LFM3 aliases only when the model tag is absent.
+# Never delete, replace, or retag any existing Ollama model.
+for alias_model in "${OLLAMA_REQUIRED_ALIASES[@]}"; do
+  if ollama_model_exists "$alias_model"; then
+    success "Tag model existing dipertahankan; tidak dibuat ulang: %s" "Existing model tag is preserved; not recreated: %s" "$alias_model"
+    continue
+  fi
 
-OLLAMA_BASE_MODEL_ID="$(ollama_model_id "lfm3:latest")"
-if [ -z "$OLLAMA_BASE_MODEL_ID" ]; then
-  OLLAMA_MODEL_FAILURES+=("lfm3:latest (could not verify local model ID)")
-else
-  for alias_model in "${OLLAMA_REQUIRED_ALIASES[@]}"; do
-    ALIAS_MODEL_ID="$(ollama_model_id "$alias_model")"
-
-    if [ "$ALIAS_MODEL_ID" = "$OLLAMA_BASE_MODEL_ID" ]; then
-      success "Alias sudah mengarah ke bobot lfm3:latest; dilewati: %s" "Alias already points to lfm3:latest weights; skipping: %s" "$alias_model"
-      continue
-    fi
-
-    # Do not overwrite an existing tag if Ollama's inventory could not verify it.
-    if [ -z "$ALIAS_MODEL_ID" ] && ollama_model_exists "$alias_model"; then
-      warning "ID alias %s tidak dapat diverifikasi; tag existing dipertahankan." "Could not verify alias ID for %s; preserving the existing tag." "$alias_model"
-      OLLAMA_MODEL_FAILURES+=("$alias_model (could not verify existing alias)")
-      continue
-    fi
-
-    if [ -n "$ALIAS_MODEL_ID" ]; then
-      info "Mengganti model terpisah %s menjadi alias dari lfm3:latest." "Replacing separate model %s with an alias of lfm3:latest." "$alias_model"
-      if ! run_as_app_user ollama rm "$alias_model"; then
-        warning "Tag lama %s gagal dihapus; alias tidak ditimpa." "Could not remove old tag %s; alias was not overwritten." "$alias_model"
-        OLLAMA_MODEL_FAILURES+=("$alias_model (could not replace old tag)")
-        continue
-      fi
-    else
-      info "Membuat alias lokal %s dari lfm3:latest." "Creating local alias %s from lfm3:latest." "$alias_model"
-    fi
-
-    if run_as_app_user ollama cp "lfm3:latest" "$alias_model"; then
-      VERIFIED_ALIAS_ID="$(ollama_model_id "$alias_model")"
-      if [ "$VERIFIED_ALIAS_ID" = "$OLLAMA_BASE_MODEL_ID" ]; then
-        success "Alias LFM3 siap dan memakai bobot yang sama: %s" "LFM3 alias is ready and uses the same weights: %s" "$alias_model"
-      else
-        warning "Alias %s dibuat tetapi ID modelnya tidak sama dengan lfm3:latest." "Alias %s was created but its model ID does not match lfm3:latest." "$alias_model"
-        OLLAMA_MODEL_FAILURES+=("$alias_model (alias ID verification failed)")
-      fi
-    else
-      warning "Alias LFM3 gagal dibuat: %s" "Could not create LFM3 alias: %s" "$alias_model"
-      OLLAMA_MODEL_FAILURES+=("$alias_model (ollama cp)")
-    fi
-  done
-fi
+  info "Membuat alias lokal dari lfm3:latest: %s" "Creating local alias from lfm3:latest: %s" "$alias_model"
+  if run_as_app_user ollama cp "lfm3:latest" "$alias_model" && ollama_model_exists "$alias_model"; then
+    success "Alias model siap: %s" "Model alias is ready: %s" "$alias_model"
+  else
+    warning "Alias LFM3 gagal dibuat: %s" "Could not create LFM3 alias: %s" "$alias_model"
+    OLLAMA_MODEL_FAILURES+=("$alias_model (ollama cp)")
+  fi
+done
 
 if [ "${#OLLAMA_MODEL_FAILURES[@]}" -gt 0 ]; then
   error "Model wajib LiteLLM/Ollama belum lengkap. Installer dihentikan; payload sumber yang berhasil diunduh tetap tersedia." "Required LiteLLM/Ollama models are incomplete. Installer is stopping; successfully downloaded source payloads remain available."
@@ -1462,50 +1150,6 @@ else
 fi
 
 # Pull the currently selected local model if configured; failure does not block web startup.
-# Recover local AI settings changed by older standalone installers.
-python3 - <<'PYRECOVER'
-import json, pathlib, tempfile, os
-path = pathlib.Path("brain_config.json")
-if path.exists():
-    try:
-        current = json.loads(path.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
-        current = {}
-    if isinstance(current, dict) and str(current.get("provider") or "").lower() in {"openai", "custom_openai"} and str(current.get("model") or "").lower() == "gpt-4o-mini":
-        backups = sorted(path.parent.glob(path.name + ".before-standalone-*"), key=lambda p: p.stat().st_mtime, reverse=True)
-        for backup in backups:
-            try:
-                previous = json.loads(backup.read_text(encoding="utf-8"))
-            except (OSError, json.JSONDecodeError):
-                continue
-            if isinstance(previous, dict) and str(previous.get("provider") or "").lower() in {"ollama", "litellm"}:
-                fd, tmp = tempfile.mkstemp(prefix=path.name + ".", suffix=".tmp", dir=str(path.parent))
-                try:
-                    with os.fdopen(fd, "w", encoding="utf-8") as stream:
-                        json.dump(previous, stream, ensure_ascii=False, indent=2)
-                        stream.write("\n")
-                        stream.flush()
-                        os.fsync(stream.fileno())
-                    os.chmod(tmp, 0o600)
-                    pathlib.Path(tmp).replace(path)
-                except Exception:
-                    try: pathlib.Path(tmp).unlink()
-                    except FileNotFoundError: pass
-                    raise
-                print("Restored the previous Ollama/LiteLLM provider settings.")
-                break
-# Remove only standalone-installer flags that disable the normal local integrations.
-env_path = pathlib.Path(".env")
-if env_path.exists():
-    lines = env_path.read_text(encoding="utf-8").splitlines()
-    filtered = [line for line in lines if not (
-        "=" in line and not line.lstrip().startswith("#")
-        and line.split("=", 1)[0].strip() in {"SIFO_STANDALONE", "SIFO_EMBEDDINGS", "SIFO_PROMPT_COMPRESSION"}
-    )]
-    if filtered != lines:
-        env_path.write_text("\n".join(filtered) + "\n", encoding="utf-8")
-PYRECOVER
-
 ACTIVE_PROVIDER="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("provider", "ollama"))' 2>/dev/null || echo ollama)"
 SELECTED_MODEL="$(python3 -c 'import json; print(json.load(open("brain_config.json")).get("model", ""))' 2>/dev/null || true)"
 if [ "$ACTIVE_PROVIDER" = "ollama" ] && [ -n "$SELECTED_MODEL" ]; then
@@ -1546,7 +1190,14 @@ if ! run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" check; then
   exit 1
 fi
 
-$SUDO systemctl restart sifo-litellm.service
+if [ "$LITELLM_UNIT_CHANGED" -eq 1 ]; then
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl restart sifo-litellm.service
+elif ! $SUDO systemctl is-active --quiet sifo-litellm.service 2>/dev/null; then
+  $SUDO systemctl start sifo-litellm.service
+else
+  info "LiteLLM existing sudah aktif; tidak direstart." "Existing LiteLLM is already active; restart skipped."
+fi
 $SUDO systemctl restart sifo-super-chat.service
 
 # Verify the unified lifecycle rather than merely trusting successful unit writes.
@@ -1596,21 +1247,7 @@ success "Lifecycle systemd SIFO, Git Orchestrator, dan LiteLLM terhubung dan akt
 # sifo-litellm.service. Do not auto-start the retired user-level litellm.service.
 # Only genuinely optional companion services are auto-enabled in INSTALL ALL mode.
 # In manual mode, only optional components explicitly selected by the user may start.
-if [ "$INSTALL_SELECTION_MODE" = "all" ]; then
-  if $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-    info "socat LAN Bridge ditemukan; startup ditunda sampai SIFO WebUI port 8787 siap." "socat LAN Bridge found; startup is deferred until SIFO WebUI port 8787 is ready."
-  else
-    info "socat LAN Bridge tidak ditemukan; tidak membuat unit baru." "socat LAN Bridge not found; no new unit will be created."
-  fi
-  if [ -S "$USER_RUNTIME/bus" ]; then
-    info "LiteLLM tidak dijalankan sebagai user service; satu-satunya proxy inti adalah sifo-litellm.service." "LiteLLM is not run as a user service; sifo-litellm.service is the only core proxy."
-    # Hermes WebUI is manual-start only. Never enable/start it as part of INSTALL ALL.
-  else
-    info "User systemd bus belum tersedia; layanan user opsional dilewati." "User systemd bus is unavailable; optional user services are skipped."
-  fi
-else
-  info "Mode manual: layanan baru yang tidak dipilih tidak dinyalakan otomatis." "Manual mode: new optional services you did not select will not be started."
-fi
+sleep 3
 sleep 3
 HTTP_STATUS="$(curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:7779/ || true)"
 if [ "$HTTP_STATUS" != "200" ] && [ "$HTTP_STATUS" != "302" ]; then
@@ -1634,128 +1271,15 @@ if [ -f "$DIR/sifo-ecosystem.sh" ]; then
 else
   warning "sifo-ecosystem.sh tidak ditemukan; manager ekosistem dilewati." "sifo-ecosystem.sh not found; ecosystem manager skipped."
 fi
-if [ "$INSTALL_SELECTION_MODE" != "core" ] && [ -x /usr/local/bin/sifo-ecosystem ]; then
-  echo ""
-  if [ "$INSTALL_SELECTION_MODE" = "all" ] || [ "$INSTALL_SELECTION_MODE" = "skip" ]; then
-    info "Tahap otomatis: memproses semua komponen pendamping sesuai profil (reinstall atau skip existing)." "Automatic phase: process all companion components according to the selected profile (reinstall or skip existing)."
-    if $SUDO env SIFO_ROOT="$DIR" SIFO_INSTALLER_NO_COMPANION_AUTOSTART=0 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=1 SIFO_AUTO_REINSTALL_EXISTING="$REINSTALL_ALL" SIFO_AUTO_SKIP_EXISTING="$([[ "$INSTALL_SELECTION_MODE" = "skip" ]] && printf 1 || printf 0)" SIFO_AUTO_INSTALL_MODE=all /usr/local/bin/sifo-ecosystem auto; then
-      success "Tahap INSTALL ALL selesai." "INSTALL ALL phase completed."
-    else
-      warning "Sebagian aplikasi pendamping gagal diproses. SIFO utama tetap terpasang." "Some companion apps could not be processed. SIFO core remains installed."
-    fi
-  else
-    info "Tahap MANUAL: setiap aplikasi pendamping akan ditanyakan satu per satu." "MANUAL phase: each companion app will be offered one at a time."
-    if $SUDO env SIFO_ROOT="$DIR" SIFO_INSTALLER_NO_COMPANION_AUTOSTART=0 SIFO_AUTO_INSTALL=1 SIFO_AUTO_INSTALL_ALL=0 SIFO_AUTO_INSTALL_MODE=manual /usr/local/bin/sifo-ecosystem auto; then
-      success "Pilihan manual selesai." "Manual choices completed."
-    else
-      warning "Sebagian pilihan manual gagal diproses. Pilihan komponen berikutnya tetap dapat dijalankan." "Some manual choices could not be processed. Other component choices remain available."
-    fi
-  fi
-fi
-
-# Persist the startup scope after companion installation has completed.
-# INSTALL ALL and SKIP both mean every installed companion is included in Start All.
-# Manual mode keeps the explicit component selections written by the ecosystem manager.
-write_start_all_profile() {
-  local profile_dir="$APP_HOME/.config/sifo"
-  local profile_file="$profile_dir/start-components"
-  local profile_tmp
-
-  # A previous sudo run may leave this profile or its directory root-owned.
-  # Install the file with the intended desktop user's ownership; do not
-  # recursively chown or otherwise rewrite the existing SIFO configuration.
-  if [[ -L "$profile_dir" || -L "$profile_file" ]]; then
-    error "Path profil Start All adalah symlink; menolak mengubah target yang tidak diverifikasi." "Start All profile path is a symlink; refusing to modify an unverified target."
-    return 1
-  fi
-
-  profile_tmp="$(mktemp)"
-  printf '%s\n' all > "$profile_tmp"
-  if ! run_as_app_user mkdir -p "$profile_dir" 2>/dev/null; then
-    $SUDO install -d "$profile_dir"
-  fi
-  $SUDO install -o "$RUN_USER" -g "$RUN_GROUP" -m 0644 "$profile_tmp" "$profile_file"
-  rm -f -- "$profile_tmp"
-}
-
-case "$INSTALL_SELECTION_MODE" in
-  all|skip)
-    write_start_all_profile
-    success "Profil Start All disimpan: semua komponen SIFO dan pendamping yang terpasang." "Start All profile saved: every installed SIFO and companion component."
-    ;;
-  core)
-    run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"
-    ;;
-  manual)
-    info "Profil Start dipertahankan sesuai komponen yang dipilih pada instalasi manual." "Start profile remains limited to components selected during manual installation."
-    ;;
-esac
+# Fixed Core profile has no optional component startup selections.
+run_as_app_user rm -f "$APP_HOME/.config/sifo/start-components"
 
 # Existing personal Hermes credentials, configuration, session token and ~/.hermes data are preserved.
 # Native Hermes configuration is not changed during automatic installation.
-# Manual access is handled by sifo-ecosystem native-webui-open.
+# SIFO Core installer does not manage companion applications or services.
 
 # Every non-core installer profile leaves companion WebUIs/Gateway stopped.
 # Components can be installed/updated manually, then started later with sifo-ecosystem.
-
-# Install the dedicated socat unit from install.sh as well. Preserve any
-# existing non-SIFO unit; only create this known unit when it is absent.
-BRIDGE_CREATED=0
-if [ "$INSTALL_LAN_BRIDGE" -eq 1 ] && ! $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-  if command -v socat >/dev/null 2>&1; then
-    $SUDO tee /etc/systemd/system/hermes-lan-bridge.service >/dev/null <<'SIFOBRIDGE'
-[Unit]
-Description=SIFO Modified WebUI LAN Bridge (TCP 8888 to 8787)
-After=network.target
-
-[Service]
-Type=simple
-ExecStart=/usr/bin/socat TCP-LISTEN:8888,bind=0.0.0.0,reuseaddr,fork TCP:127.0.0.1:8787
-Restart=on-failure
-RestartSec=2
-SuccessExitStatus=143
-
-[Install]
-WantedBy=multi-user.target
-SIFOBRIDGE
-    $SUDO systemctl daemon-reload
-    if [ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" != "1" ]; then
-      $SUDO systemctl enable hermes-lan-bridge.service
-    fi
-    BRIDGE_CREATED=1
-    info "Unit socat LAN Bridge dibuat dan diaktifkan untuk port 8888 -> 8787." "socat LAN Bridge unit created and enabled for port 8888 -> 8787."
-  else
-    warning "socat belum terpasang; LAN Bridge tidak dapat dibuat." "socat is not installed; the LAN Bridge cannot be created."
-  fi
-fi
-
-# Persist the manual Bridge choice for the later desktop Start shortcut.
-# Install All and Skip use the "all" profile marker and need no per-unit entry.
-if [ "$INSTALL_SELECTION_MODE" = "manual" ] && [ "$INSTALL_LAN_BRIDGE" -eq 1 ] \
-  && $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-  printf '%s\n' bridge | run_as_app_user tee -a "$APP_HOME/.config/sifo/start-components" >/dev/null
-fi
-
-# socat is exclusively the LAN forwarder for the modified SIFO WebUI:
-# LAN TCP/8888 -> 127.0.0.1:8787. Start it whenever that target is ready,
-# in MANUAL and INSTALL ALL alike. It is never coupled to Gateway/native Webapp.
-if [ "$INSTALL_LAN_BRIDGE" -eq 1 ] && [ "${SIFO_INSTALLER_NO_COMPANION_AUTOSTART:-0}" != "1" ] && $SUDO systemctl cat hermes-lan-bridge.service >/dev/null 2>&1; then
-  if [ "$INSTALL_SELECTION_MODE" != "skip" ] || [ "$BRIDGE_CREATED" -eq 1 ]; then
-  BRIDGE_EXECSTART="$($SUDO systemctl show hermes-lan-bridge.service -p ExecStart --value 2>/dev/null || true)"
-  if [[ "$BRIDGE_EXECSTART" != *"/usr/bin/socat"* || "$BRIDGE_EXECSTART" != *"TCP-LISTEN:8888"* || "$BRIDGE_EXECSTART" != *"TCP:127.0.0.1:8787"* ]]; then
-    warning "Unit hermes-lan-bridge.service bukan konfigurasi SIFO 8888->8787; tidak dijalankan atau ditimpa." "hermes-lan-bridge.service is not the SIFO 8888->8787 configuration; it will not be started or overwritten."
-  elif sifo_modified_webui_healthy; then
-    if ! $SUDO systemctl is-active --quiet hermes-lan-bridge.service 2>/dev/null; then
-      $SUDO systemctl start hermes-lan-bridge.service \
-        || warning "socat LAN Bridge gagal dijalankan untuk SIFO WebUI modifan." "The socat LAN Bridge could not start for the modified SIFO WebUI."
-    else
-      info "socat LAN Bridge sudah aktif untuk SIFO WebUI modifan (8888 -> 8787)." "The socat LAN Bridge is already active for the modified SIFO WebUI (8888 -> 8787)."
-    fi
-  elif [[ " ${PREVIOUSLY_ACTIVE_SYSTEM_UNITS[*]} ${PREVIOUSLY_ACTIVE_USER_UNITS[*]} " == *" hermes-lan-bridge.service "* ]]; then
-    warning "SIFO WebUI modifan belum listening di 127.0.0.1:8787; socat Bridge tetap menunggu target." "Modified SIFO WebUI is not listening on 127.0.0.1:8787; the socat Bridge remains stopped until its target is ready."
-  fi
-  fi
-fi
 
 # Preserve Hermes native Webapp configuration and authentication on port 8000.
 # The installer must not toggle webapp.enabled or reset the user's existing login/session setup.
@@ -1775,105 +1299,17 @@ else
   warning "sifo-desktop.sh tidak ditemukan; shortcut menu dilewati." "sifo-desktop.sh was not found; desktop launchers were skipped."
 fi
 
-# Existing companion runtimes are not stopped at the end of installation/update.
-
 # Open only the primary SIFO React workspace automatically.
-# The built-in Hermes Webapp stays stopped after installation and is manual-start
-# only. Keep its official one-time sign-in flow available; do not open :8000
-# directly, disable authentication, or alter the user's Hermes credentials.
 open_primary_sifo_web_ui
 
-# Offer the same unified service controller used after installation.
-# Default to NO to preserve the installer's existing behavior: companion
-# services remain stopped unless the user explicitly requests START ALL.
-if [ -x "$DIR/sifo-ctl.sh" ]; then
-  printf '\n%bSERVICE CONTROL / KONTROL LAYANAN%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
-  prompt "Jalankan START ALL sekarang (SIFO + semua komponen pendamping terpasang)? [y/N]: " "Run START ALL now (SIFO + every installed companion component)? [y/N]: "
-  read -r START_ALL_AFTER_INSTALL || START_ALL_AFTER_INSTALL="n"
-  case "$START_ALL_AFTER_INSTALL" in
-    y|Y|yes|YES|ya|YA)
-      APP_HOME="$(getent passwd "$RUN_USER" | cut -d: -f6)"
-      APP_HOME="${APP_HOME:-$HOME}"
-      local_start_all_env=("HOME=$APP_HOME" "SUDO_USER=$RUN_USER" "SIFO_LANG=$LC")
-      if [ -n "$INSTALL_DESKTOP_DISPLAY" ]; then local_start_all_env+=("DISPLAY=$INSTALL_DESKTOP_DISPLAY"); fi
-      if [ -n "$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]; then local_start_all_env+=("WAYLAND_DISPLAY=$INSTALL_DESKTOP_WAYLAND_DISPLAY"); fi
-      if [ -n "$INSTALL_DESKTOP_XAUTHORITY" ]; then local_start_all_env+=("XAUTHORITY=$INSTALL_DESKTOP_XAUTHORITY"); fi
-      info "Menjalankan satu pengelola terpadu: START ALL." "Running the unified service controller: START ALL."
-      if run_as_app_user env "${local_start_all_env[@]}" bash "$DIR/sifo-ctl.sh" start-all; then
-        success "START ALL berhasil diproses." "START ALL completed successfully."
-      else
-        warning "START ALL selesai dengan sebagian layanan gagal. Periksa: bash \"$DIR/sifo-ctl.sh\" status" "START ALL finished with some service errors. Inspect: bash \"$DIR/sifo-ctl.sh\" status"
-      fi
-      ;;
-    *)
-      info "START ALL dilewati. Layanan pendamping tetap mengikuti status aman setelah instalasi." "START ALL skipped. Companion services remain in the safe post-install state."
-      ;;
-  esac
-else
-  warning "sifo-ctl.sh tidak ditemukan; kontrol START ALL/STOP ALL terpadu tidak tersedia." "sifo-ctl.sh was not found; unified START ALL/STOP ALL controls are unavailable."
-fi
-
-if [ "$INSTALL_SELECTION_MODE" != "core" ]; then
-  if [ -x /usr/local/bin/sifo-ecosystem ]; then
-    info "Hermes Web UI bawaan tidak dibuka otomatis. Untuk menjalankan dan login secara manual: sifo-ecosystem native-webui-open" "The built-in Hermes Web UI is not opened automatically. To start it and sign in manually: sifo-ecosystem native-webui-open"
-  else
-    info "Hermes Web UI bawaan tidak dibuka otomatis. Setelah manager terpasang, jalankan: sifo-ecosystem native-webui-open" "The built-in Hermes Web UI is not opened automatically. After the manager is installed, run: sifo-ecosystem native-webui-open"
-  fi
-else
-  info "Profil SIFO-only dipilih; Hermes tidak dipasang atau dibuka." "The SIFO-only profile was selected; Hermes is not installed or opened."
-fi
+info "SIFO Core siap: SIFO Super Chat, Ollama Vulkan, dan LiteLLM." "SIFO Core is ready: SIFO Super Chat, Ollama Vulkan, and LiteLLM."
 
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
-# Optional final menu: repair/reinstall each systemd component separately.
-if [ -x /usr/local/bin/sifo-ecosystem ]; then
-  printf '\n%bSYSTEMD REPAIR / PERBAIKAN SYSTEMD%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
-  prompt "Tampilkan menu khusus repair/reinstall unit systemd satu per satu? [y/N]: " "Open the dedicated systemd repair/reinstall menu, one component at a time? [y/N]: "
-  read -r OPEN_SYSTEMD_REPAIR_MENU || OPEN_SYSTEMD_REPAIR_MENU="n"
-  case "$OPEN_SYSTEMD_REPAIR_MENU" in
-    y|Y|yes|YES|ya|YA)
-      $SUDO env SUDO_USER="$RUN_USER" SIFO_ROOT="$DIR" /usr/local/bin/sifo-ecosystem repair-systemd-menu
-      ;;
-    *)
-      info "Menu repair systemd dilewati; tidak ada unit tambahan yang diubah." "Systemd repair menu skipped; no additional units were changed."
-      ;;
-  esac
-else
-  warning "sifo-ecosystem belum terpasang; menu repair systemd dilewati." "sifo-ecosystem is not installed; systemd repair menu skipped."
-fi
-
-# A bare loopback address is not a login URL. Offer Hermes' official one-time
-# browser handoff, which also prepares/starts the Gateway and verifies the port.
-if [ "$INSTALL_SELECTION_MODE" != "core" ] &&
-  run_as_app_user env HOME="$APP_HOME" bash -lc 'command -v hermes >/dev/null 2>&1'; then
-  printf '\n%bHERMES WEBAPP ASLI / BUILT-IN HERMES WEBAPP%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
-  info "Alamat mentah http://127.0.0.1:8000/ bukan link login. Hermes membuat link login satu-kali melalui perintah resmi hermes webapp." "The raw http://127.0.0.1:8000/ address is not a login link. Hermes creates a one-time login link through its official hermes webapp command."
-  prompt "Siapkan Gateway, verifikasi Webapp, dan buka link login Hermes sekarang? [y/N]: " "Prepare Gateway, verify the Webapp, and open the Hermes sign-in link now? [y/N]: "
-  read -r OPEN_NATIVE_HERMES_WEBAPP || OPEN_NATIVE_HERMES_WEBAPP="n"
-  case "$OPEN_NATIVE_HERMES_WEBAPP" in
-    y|Y|yes|YES|ya|YA)
-      native_hermes_env=("SUDO_USER=$RUN_USER" "HOME=$APP_HOME" "HERMES_HOME=${HERMES_HOME:-$APP_HOME/.hermes}")
-      if [ -n "$INSTALL_DESKTOP_DISPLAY" ]; then native_hermes_env+=("DISPLAY=$INSTALL_DESKTOP_DISPLAY"); fi
-      if [ -n "$INSTALL_DESKTOP_WAYLAND_DISPLAY" ]; then native_hermes_env+=("WAYLAND_DISPLAY=$INSTALL_DESKTOP_WAYLAND_DISPLAY"); fi
-      if [ -n "$INSTALL_DESKTOP_XAUTHORITY" ]; then native_hermes_env+=("XAUTHORITY=$INSTALL_DESKTOP_XAUTHORITY"); fi
-      if $SUDO env "${native_hermes_env[@]}" /usr/local/bin/sifo-ecosystem native-webui-open; then
-        success "Hermes Webapp disiapkan; gunakan tab yang dibuka dari link login satu-kali." "Hermes Webapp is ready; use the browser tab opened from its one-time sign-in link."
-      else
-        warning "Hermes Webapp belum siap. Jalankan sifo-ecosystem native-webui-diagnose untuk melihat alasan dan log." "Hermes Webapp is not ready. Run sifo-ecosystem native-webui-diagnose to inspect the reason and logs."
-      fi
-      ;;
-    *)
-      info "Hermes Webapp tidak dijalankan. Nanti gunakan: sifo-ecosystem native-webui-open (jangan membuka alamat mentah :8000 untuk login)." "Hermes Webapp was not started. Later run: sifo-ecosystem native-webui-open (do not use the bare :8000 address to sign in)."
-      ;;
-  esac
-elif [ "$INSTALL_SELECTION_MODE" != "core" ]; then
-  info "Hermes Agent belum terpasang; Webapp asli dilewati." "Hermes Agent is not installed; the built-in Webapp is skipped."
-fi
-
 success "$M_DONE" "$M_DONE"
 info "Akses lokal: http://127.0.0.1:7779" "Local access: http://127.0.0.1:7779"
 info "Akses LAN: http://<IP-SERVER-LAN>:7779" "LAN access: http://<SERVER-LAN-IP>:7779"
 info "Kelola pengguna: http://<IP-SERVER-LAN>:7779/admin/" "Manage users: http://<SERVER-LAN-IP>:7779/admin/"
-info "START ALL (semua komponen terpasang): %s" "START ALL (all installed components): %s" "bash \"$DIR/sifo-ctl.sh\" start-all"
-info "STOP ALL (semua layanan SIFO dan pendamping): %s" "STOP ALL (all SIFO and companion services): %s" "bash \"$DIR/sifo-ctl.sh\" stop-all"
-info "Untuk restart seluruh layanan SIFO terkelola dalam satu perintah: %s" "To restart all managed SIFO services with one command: %s" "bash \"$DIR/sifo-ctl.sh\" restart-all"
+info "START SIFO CORE: %s" "START SIFO CORE: %s" "bash \"$DIR/sifo-ctl.sh\" start"
+info "STOP SIFO CORE: %s" "STOP SIFO CORE: %s" "bash \"$DIR/sifo-ctl.sh\" stop"
+info "RESTART SIFO CORE: %s" "RESTART SIFO CORE: %s" "bash \"$DIR/sifo-ctl.sh\" restart"
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"

@@ -71,12 +71,14 @@ python3 -m unittest discover -s tests -p 'test_*.py' -v
 Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Python, Ollama, browser and model versions.
 
 - [ ] Fresh install and upgrade path.
-- [ ] Main-installer and standalone-installer --help run without a TTY; verify --skip-voice, --skip-ollama-install and --no-desktop flags, plus `sifo-ctl.sh --help`.
-- [ ] Exercise all six main installer menu choices: reinstall all, legacy SIFO Core (Ollama + LiteLLM), standalone submenu, manual one-by-one, skip existing, and cancel.
-- [ ] From main-menu option 3, verify submenu option 1 launches the dedicated standalone installer and option 2 returns safely; verify submenu default is Back and main-menu default is Manual.
-- [ ] Verify standalone mode does not install, start, stop, disable, remove or configure existing Ollama, LiteLLM, Hermes, OpenCode or LAN Bridge services; verify it replaces only SIFO-owned units.
-- [ ] Verify the legacy SIFO Core path remains distinct from standalone mode and retains its documented Ollama/LiteLLM and companion-cleanup behavior.
-- [ ] Verify manual mode leaves unselected companion services untouched; verify cancel exits before host changes.
+- [ ] `sudo bash install.sh --help` and `sudo bash install-sifo-super-chat.sh --help` run without a TTY; verify `--lang=id|en`, `--skip-voice` and `sifo-ctl.sh --help`.
+- [ ] Verify the main installer always uses the fixed SIFO Core profile and exposes no companion-installation menu.
+- [ ] Verify `sudo bash install.sh` installs SIFO Super Chat + Ollama Vulkan + LiteLLM and reuses an existing Ollama binary and model store.
+- [ ] Verify existing Ollama model tags are never removed or replaced, and existing tags are skipped rather than downloaded again.
+- [ ] Verify an identical SIFO-owned Vulkan drop-in is not rewritten and an active Ollama service is not restarted; a changed SIFO-owned drop-in is backed up before one required restart.
+- [ ] Verify a matching existing `sifo-litellm.service` unit is preserved and an already-active LiteLLM service is not restarted unnecessarily.
+- [ ] Verify Hermes, OpenCode and LAN Bridge are not installed, stopped, disabled or modified by the main installer; verify `socat` is not an installation dependency.
+- [ ] Verify the separate `install-sifo-super-chat.sh` route remains SIFO-only without adding Ollama or LiteLLM.
 - [ ] Verify Stop All and desktop shortcut across system/user systemd scopes; absent units are reported as missing and an unavailable known user bus is reported as incomplete rather than success.
 - [ ] Existing .env backup and virtualenv preservation; existing service-unit backup.
 - [ ] Port 7779 occupied by an unrelated process: installer must not kill it.

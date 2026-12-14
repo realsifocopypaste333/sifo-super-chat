@@ -2728,7 +2728,8 @@ async function send(options={}){
  },900);
  $('send-btn').disabled=true;$('stop-btn').hidden=directMediaSearch;$('stop-btn').disabled=directMediaSearch;
  if(directMediaSearch)showMediaSearchStatus('running',0,directMediaTarget,directMediaKind,false,pending.progress);
- else setCompressionRunning();
+ else setCompressionMonitorVisible(false,false);
+ // Hermes diagnostics are rendered only after an actionable backend result arrives.
  status(directMediaSearch
   ?(isEnglishUi?'Searching web media…':'Mencari media di web…')
   :(isEnglishUi?'Processing request…':'Memproses permintaan…'));
@@ -4321,18 +4322,9 @@ loadCompressionMonitorPreference();
 const compressionMonitorScroll=$('compression-monitor-scroll');
 $('compression-scroll-up')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:-Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
 $('compression-scroll-down')?.addEventListener('click',()=>compressionMonitorScroll?.scrollBy({top:Math.max(140,compressionMonitorScroll.clientHeight*.8),behavior:'smooth'}));
-function setCompressionRunning(){
- const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
- setCompressionMonitorVisible(true,false);
- compressionText('compression-state-eyebrow','AI CONTEXT ENGINE · HERMES');
- setCompressionState('running','CHECKING','Memeriksa konteks dan GPU Vulkan','Menghitung estimasi konteks, batas kompresi, jendela riwayat, dan kesiapan model lokal.');
- compressionText('compression-reason-value','Permintaan sedang dievaluasi oleh compressor.');
- compressionText('compression-reason-code','evaluating_context_and_vulkan');
-}
-function setCompressionFailure(message){
- setCompressionState('warning','REQUEST ERROR','Permintaan compressor belum selesai','Permintaan chat gagal sebelum statistik compressor diterima.');
- compressionText('compression-reason-value',message||'Kesalahan permintaan tidak diketahui.');
- compressionText('compression-reason-code','request_failed');
+function setCompressionFailure(){
+ // A failed chat transport is not evidence that the Hermes compressor failed.
+ setCompressionMonitorVisible(false,false);
 }
 function renderCompressionStatus(stats,response={}){
  const panel=$('compression-monitor');if(panel)delete panel.dataset.mediaMode;
@@ -4340,9 +4332,15 @@ function renderCompressionStatus(stats,response={}){
   stats={mode:'not_run',reason:'compression_not_run',estimated_tokens_saved:0,messages_compressed:0,summary_updated:false};
  }
  const reason=String(stats.reason||'compression_diagnostics_not_recorded');
- // `not_run` is valid for media/source-reader/special routes, but it is not a
- // compressor event. Do not resurrect that stale diagnostic when history opens.
- if(reason==='compression_not_run'||String(stats.mode||'').toLowerCase()==='not_run'){
+ // Routine no-op evaluations are expected on ordinary short chats. Keep the
+ // monitor closed until an actual compaction or actionable diagnostic exists.
+ const routineSkipReasons=new Set([
+  'compression_not_run',
+  'below_compression_threshold',
+  'insufficient_middle_window',
+  'no_compressible_middle',
+ ]);
+ if(routineSkipReasons.has(reason)||String(stats.mode||'').toLowerCase()==='not_run'){
   setCompressionMonitorVisible(false,false);
   return;
  }
