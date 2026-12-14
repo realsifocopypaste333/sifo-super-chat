@@ -2548,7 +2548,7 @@ def _youtube_search_candidates(query: str, max_results: int):
                     "socket_timeout": 10,
                     "retries": 2,
                     "extractor_retries": 2,
-                    "js_runtimes": {"node": {}},
+                    "js_runtimes": {"deno": {}, "node": {}},
                     "extractor_args": {
                         "youtube": [
                             f"player_client={player_clients},override",
