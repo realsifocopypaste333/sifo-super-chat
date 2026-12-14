@@ -2,6 +2,7 @@ import inspect
 import io
 import json
 import os
+import re
 import wave
 import stat
 import tempfile
