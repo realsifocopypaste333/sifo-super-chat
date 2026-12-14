@@ -485,6 +485,17 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
         gpu_guard.assert_not_called()
 
 
+    def test_ai_generated_video_cards_are_limited_to_remaining_chat_budget(self):
+        cards = "\\n\\n".join(
+            f"![video: YouTube | Video {number}](https://www.youtube.com/embed/AbCdEf{number:05d})"
+            for number in range(12)
+        )
+        limited = views._limit_video_cards_for_chat(cards, 7, language="en")
+        self.assertEqual(limited.count("![video:"), 7)
+        self.assertIn("50-video limit for this chat", limited)
+        self.assertIn("5 additional video cards were omitted", limited)
+
+
 class ChatHistoryDeletionTests(SimpleTestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
