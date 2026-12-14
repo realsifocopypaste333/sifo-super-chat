@@ -744,7 +744,7 @@ def _build_direct_media_result(media_request, image_target=201, language="id"):
         fallback_id = "Tidak ada hasil audio yang bisa diputar dari sumber yang didukung."
         fallback_en = "No playable audio results were found on supported sources."
     else:
-        media_answer = tool_video_search(query, max_results=12)
+        media_answer = tool_video_search(query, max_results=20)
         media_count = media_answer.count("![video:")
         media_target_count = 0
         fallback_id = "Tidak ada video yang bisa diputar dari sumber yang didukung."
