@@ -2480,8 +2480,12 @@ def _youtube_embed_is_available(watch_url: str):
             except (TypeError, ValueError):
                 return None
             return isinstance(payload, dict) and bool(payload.get("html"))
-        if response.status_code in {400, 401, 403, 404, 410}:
+        if response.status_code in {400, 404, 410}:
             return False
+        # 401/403 can be anti-bot, regional, or unauthenticated oEmbed
+        # responses. They do not prove that the video itself forbids embeds.
+        if response.status_code in {401, 403}:
+            return None
         return None
     except requests.RequestException as exc:
         logger.info("YouTube embed preflight unavailable: %s", exc.__class__.__name__)
@@ -2866,26 +2870,28 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
     """Search each supported video provider, rank relevant matches, and emit playable cards."""
     try:
         query = _media_query(query)
-        max_results = max(1, min(int(max_results), 24))
+        # Video pages must be able to return a useful 20-result batch; keep a
+        # hard upper bound to avoid unbounded provider requests.
+        max_results = max(20, min(int(max_results), 100))
     except (TypeError, ValueError):
         return ""
 
     search_jobs = [
-        ("Video index", "videos", query, min(24, max_results * 2)),
+        ("Video index", "videos", query, min(100, max_results * 2)),
     ]
     if len(_media_search_tokens(query)) > 1:
         search_jobs.append(
-            ("Exact phrase", "videos", f'"{query}"', min(8, max_results))
+            ("Exact phrase", "videos", f'"{query}"', min(24, max_results))
         )
 
     # Query each major provider independently. Keeping the calls concurrent
     # prevents a slow source from delaying every other provider's results.
     provider_queries = (
-        ("YouTube", f"site:youtube.com {query}", min(24, max_results * 2)),
-        ("Odysee", f"site:odysee.com {query}", min(8, max_results)),
-        ("Bilibili", f"site:bilibili.com/video {query}", min(8, max_results)),
-        ("Vimeo", f"site:vimeo.com {query}", min(4, max_results)),
-        ("Dailymotion", f"site:dailymotion.com/video {query}", min(4, max_results)),
+        ("YouTube", f"site:youtube.com {query}", min(100, max_results * 3)),
+        ("Odysee", f"site:odysee.com {query}", min(24, max_results)),
+        ("Bilibili", f"site:bilibili.com/video {query}", min(24, max_results)),
+        ("Vimeo", f"site:vimeo.com {query}", min(12, max_results)),
+        ("Dailymotion", f"site:dailymotion.com/video {query}", min(12, max_results)),
     )
     search_jobs.extend(
         (platform, "text", search_query, limit)
@@ -2920,13 +2926,13 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
         # a metasearch engine omits or downranks their domains.
         direct_futures = [
             executor.submit(
-                _youtube_search_candidates, query, min(24, max(12, max_results * 2))
+                _youtube_search_candidates, query, min(100, max(24, max_results * 3))
             ),
-            executor.submit(_odysee_search_candidates, query, min(8, max_results), media_kind),
-            executor.submit(_bilibili_search_candidates, query, min(8, max_results)),
+            executor.submit(_odysee_search_candidates, query, min(24, max_results), media_kind),
+            executor.submit(_bilibili_search_candidates, query, min(24, max_results)),
         ]
         peertube_future = executor.submit(
-            _peertube_search_candidates, query, min(12, max_results * 2)
+            _peertube_search_candidates, query, min(48, max_results * 2)
         )
         for future in futures + direct_futures:
             try:
@@ -3001,7 +3007,7 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
     # embed-disabled results are removed and can still be searched on YouTube.
     youtube_results = grouped.get("YouTube") or []
     if youtube_results:
-        youtube_results = youtube_results[:min(len(youtube_results), max(24, max_results * 2))]
+        youtube_results = youtube_results[:min(len(youtube_results), max(100, max_results * 3))]
 
         def check_youtube_embed(result):
             watch_url = _media_source_page_url("YouTube", "", result[3])
