@@ -2451,7 +2451,6 @@ def _media_candidate_poster(item, platform, embed_url):
 VIDEO_SEARCH_BATCH_SIZE = 50
 VIDEO_SEARCH_MAX_RESULTS = 2000
 VIDEO_SEARCH_MAX_PAGES = VIDEO_SEARCH_MAX_RESULTS // VIDEO_SEARCH_BATCH_SIZE
-YOUTUBE_SEARCH_SORT_LIMIT = 1000
 
 
 def _youtube_search_candidates(query: str, max_results: int):
