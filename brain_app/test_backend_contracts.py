@@ -500,6 +500,30 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("source=https://www.youtube.com/watch?v=ZyXwVu98765", rendered)
 
 
+    def test_video_search_returns_at_least_twenty_unique_results_when_available(self):
+        ddgs = Mock()
+        ddgs.videos.return_value = [
+            {
+                "title": f"Ayumi Hamasaki concert video {index}",
+                "href": f"https://www.youtube.com/watch?v=Video{index:07d}",
+                "description": "Ayumi Hamasaki concert",
+            }
+            for index in range(20)
+        ]
+        ddgs.text.return_value = []
+        with patch.object(services, "DDGS", return_value=ddgs), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ):
+            rendered = services.tool_video_search("Ayumi Hamasaki", max_results=12)
+        self.assertEqual(rendered.count("![video:"), 20)
+        self.assertEqual(len(set(re.findall(r"youtube.com/embed/([A-Za-z0-9_-]+)", rendered))), 20)
+
     def test_video_cards_show_thumbnails_and_platform_fallback_links(self):
         template = Path(__file__).parent / "templates" / "brain_app" / "index.html"
         source = template.read_text(encoding="utf-8")
@@ -507,6 +531,13 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("n.dataset.mediaSource=sourceUrl", source)
         self.assertIn("sifo-media-poster", source)
         self.assertIn("sifo-media-source-link", source)
+        self.assertIn("data-sifo-youtube-command", source)
+        self.assertIn("playVideo", source)
+        self.assertIn("pauseVideo", source)
+        self.assertIn("stopVideo", source)
+        self.assertIn("setLoop", source)
+        self.assertIn("setVolume", source)
+        self.assertIn("enablejsapi", source)
         self.assertIn("Buka di ", source)
         self.assertIn("Open original on ", source)
         self.assertIn("segments.length!==1||/^[A-Za-z0-9_@.-]{1,150}:[0-9a-f]{16,64}$/i.test(segments[0])", source)
