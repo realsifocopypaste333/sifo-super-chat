@@ -103,6 +103,7 @@ jobs:
             brain_app/test_chat_local_access.py \
             brain_app/test_biography_research.py \
             brain_app/test_backend_contracts.py \
+            brain_app/test_standalone_profile.py \
             brain_app/test_ollama_tool_fallback.py \
             brain_app/test_ollama_manager.py \
             core_project/urls.py
@@ -133,6 +134,7 @@ jobs:
             brain_app.test_media_search \
             brain_app.test_biography_research \
             brain_app.test_backend_contracts \
+            brain_app.test_standalone_profile \
             brain_app.test_ollama_tool_fallback \
             brain_app.test_ollama_manager \
             --verbosity 2
