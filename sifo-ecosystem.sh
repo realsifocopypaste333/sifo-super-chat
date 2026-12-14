@@ -47,7 +47,7 @@ gateway_unit_for_scope() {
       listing="$(systemctl_root list-units --all --no-legend --no-pager 'hermes-gateway*.service' 2>/dev/null || true)"
     fi
   fi
-  found="$(printf '%s\\n' "$listing" | awk '$1 ~ /^hermes-gateway.*\\.service$/ {print $1}' | sort -u | awk 'NR==1 {first=$0} $0=="hermes-gateway.service" {exact=$0} END {if (exact != "") print exact; else if (first != "") print first}')"
+  found="$(printf '%s\n' "$listing" | awk '$1 ~ /^hermes-gateway.*\.service$/ {print $1}' | sort -u | awk 'NR==1 {first=$0} $0=="hermes-gateway.service" {exact=$0} END {if (exact != "") print exact; else if (first != "") print first}')"
   if [[ -n "$found" ]]; then
     printf '%s' "$found"
   elif [[ "$scope" == user ]] && user_systemctl cat hermes.service >/dev/null 2>&1; then
@@ -361,7 +361,7 @@ cmd_status() {
   if user_has_command hermes; then
     say "  Hermes Agent CLI        TERPASANG ($(user_command_path hermes))"
   else
-    say "  Hermes Agent CLI        TIDAK ADA"
+    say "  Hermes Agent CLI        TIDAK TERDETEKSI DI PATH (tidak otomatis dipasang)"
   fi
   status_one "Hermes LAN Bridge" system hermes-lan-bridge.service 8888
   status_one "OpenCode Web" user opencode-web.service "$OPENCODE_PORT"
