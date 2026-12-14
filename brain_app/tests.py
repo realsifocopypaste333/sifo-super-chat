@@ -1049,36 +1049,30 @@ class OpenRouterPricingClassificationTests(SimpleTestCase):
         mock_persist.assert_not_called()
 
 
-class YoutubeInnerTubeSearchTests(SimpleTestCase):
-    @patch("brain_app.services.requests.post")
-    def test_innertube_bridge_normalizes_results_and_rejects_invalid_ids(self, mock_post):
+class YoutubeYtDlpSearchTests(SimpleTestCase):
+    def test_yt_dlp_uses_explicit_supported_clients_and_keeps_search_results(self):
+        import sys
         from brain_app import services as services_engine
 
-        response = Mock(status_code=200)
-        response.json.return_value = {
-            "items": [
+        extractor = Mock()
+        extractor.__enter__.return_value = extractor
+        extractor.extract_info.return_value = {
+            "entries": [
                 {
-                    "video_id": "dQw4w9WgXcQ",
+                    "url": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
                     "title": "Ayumi Hamasaki live",
-                    "author": "Official Channel",
+                    "availability": "needs_auth",
                     "thumbnail": "https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg",
-                    "duration": "4:12",
-                    "view_count": "1.2M views",
                 },
-                {"video_id": "invalid", "title": "Invalid ID"},
-                {"video_id": "dQw4w9WgXcQ", "title": "Duplicate"},
+                {"id": "dQw4w9WgXcQ", "title": "Duplicate"},
+                {"id": "not-a-video-id", "title": "Invalid"},
             ]
         }
-        response.raise_for_status.return_value = None
-        mock_post.return_value = response
+        yt_dlp_module = Mock()
+        yt_dlp_module.YoutubeDL.return_value = extractor
 
-        with patch.dict("os.environ", {
-            "SIFO_YOUTUBE_BRIDGE_TOKEN": "test-bridge-token",
-            "WEB_PORT": "7779",
-        }):
-            results = services_engine._youtube_innertube_search_candidates(
-                "Ayumi Hamasaki", 10
-            )
+        with patch.dict(sys.modules, {"yt_dlp": yt_dlp_module}):
+            results = services_engine._youtube_search_candidates("Ayumi Hamasaki", 20)
 
         self.assertEqual(len(results), 1)
         self.assertEqual(
@@ -1086,27 +1080,58 @@ class YoutubeInnerTubeSearchTests(SimpleTestCase):
             "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
         )
         self.assertEqual(results[0]["title"], "Ayumi Hamasaki live")
-        self.assertEqual(results[0]["channel"], "Official Channel")
         self.assertTrue(results[0]["_sifo_trusted_youtube_search"])
+
+        options = yt_dlp_module.YoutubeDL.call_args.args[0]
         self.assertEqual(
-            mock_post.call_args.kwargs["headers"]["X-SIFO-YOUTUBE-BRIDGE"],
-            "test-bridge-token",
+            options["extractor_args"]["youtube"],
+            ["player_client=android,ios,web_safari,tv,override"],
+        )
+        self.assertEqual(
+            extractor.extract_info.call_args.args[0],
+            "ytsearch20:Ayumi Hamasaki",
         )
 
-    def test_innertube_results_reach_video_cards_without_metadata_keyword_match(self):
+    def test_yt_dlp_retries_android_and_date_sorted_search_after_empty_primary(self):
+        import sys
         from brain_app import services as services_engine
 
-        trusted_result = {
+        extractor = Mock()
+        extractor.__enter__.return_value = extractor
+        extractor.extract_info.side_effect = [
+            {"entries": []},
+            {"entries": [{"id": "dQw4w9WgXcQ", "title": "Fallback result"}]},
+        ]
+        yt_dlp_module = Mock()
+        yt_dlp_module.YoutubeDL.return_value = extractor
+
+        with patch.dict(sys.modules, {"yt_dlp": yt_dlp_module}):
+            results = services_engine._youtube_search_candidates("live concert", 8)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["title"], "Fallback result")
+        self.assertEqual(extractor.extract_info.call_count, 2)
+        self.assertEqual(
+            yt_dlp_module.YoutubeDL.call_args_list[0].args[0]["extractor_args"]["youtube"],
+            ["player_client=android,ios,web_safari,tv,override"],
+        )
+        self.assertEqual(
+            yt_dlp_module.YoutubeDL.call_args_list[1].args[0]["extractor_args"]["youtube"],
+            ["player_client=android,override"],
+        )
+
+    def test_yt_dlp_results_are_rendered_as_youtube_cards_before_other_platforms(self):
+        from brain_app import services as services_engine
+
+        youtube_result = {
             "title": "Localized music upload",
             "href": "https://www.youtube.com/watch?v=dQw4w9WgXcQ",
             "description": "Official performance",
             "_sifo_trusted_youtube_search": True,
         }
         with patch.object(
-            services_engine, "_youtube_innertube_search_candidates",
-            return_value=[trusted_result],
-        ), patch.object(
-            services_engine, "_youtube_search_candidates", return_value=[]
+            services_engine, "_youtube_search_candidates",
+            return_value=[youtube_result],
         ), patch.object(
             services_engine, "_invidious_search_candidates", return_value=[]
         ), patch.object(
