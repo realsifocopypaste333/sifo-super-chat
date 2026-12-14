@@ -3060,7 +3060,7 @@ function providerModelDisplayName(providerId,modelId,metadata={}){
    nemotron:'Nemotron',flux:'FLUX',whisper:'Whisper',nova:'Nova',
    aura:'Aura',instruct:'Instruct',chat:'Chat',fast:'Fast',embed:'Embed',coder:'Coder'
   };
-  const tokens=slug.replace(/([a-z])([0-9])/gi,'$1 $2').split(/[-_\s]+/).filter(Boolean);
+  const tokens=slug.replace(/^(qwen|gemma|llama|glm|gpt|deepseek|mistral|nemotron|kimi|phi)(?=\d)/i,'$1 ').split(/[-_\s]+/).filter(Boolean);
   const title=tokens.map(token=>{
    const size=token.match(/^(\d+(?:\.\d+)?)(b|m|k)$/i);
    if(size)return size[1]+size[2].toUpperCase();
@@ -3091,6 +3091,7 @@ function populateCustomAiDetectedModels(profileId,autoModel){
   const response=await(await api('/api/provider/profiles/')).json();
   const profile=(response.profiles||[]).find(item=>item.id===profileId);
   if(!profile)throw new Error('Profil API key tidak ditemukan di Manager.');
+  select.dataset.providerId=profile.provider_id||'';
   const catalog=Array.isArray(profile.model_catalog)?profile.model_catalog:[];
   const models=catalog.length?catalog:(profile.models||[]).map(id=>({id}));
   const seen=new Set();
@@ -3135,14 +3136,20 @@ $('custom-provider-model-activate')?.addEventListener('click',async()=>{
  const model=chosen==='__auto__'?select?.dataset.autoModel:chosen;
  if(!profileId||!model){$('custom-provider-model-status').textContent='Pilih profil dan model terlebih dahulu.';return}
  if(chosen==='__auto__'){
-  $('custom-provider-model-status').textContent='Auto sudah aktif menggunakan '+providerModelDisplayName('cloudflare_workers_ai',model)+' ('+model+'). Pilih model tertentu untuk menguji akses satu per satu.';
+  const providerId=select.dataset.providerId||'';
+  const modelName=providerModelDisplayName(providerId,model);
+  $('custom-provider-model-status').textContent='Auto sudah aktif menggunakan '+modelName+(providerId==='cloudflare_workers_ai'?' ('+model+')':'')+'. Pilih model tertentu untuk menguji akses satu per satu.';
   return;
  }
- const chosenItem=providerModelCatalogueEntry({model_catalog:(await (await api('/api/provider/profiles/')).json()).profiles?.find(item=>item.id===profileId)?.model_catalog||[]},model);
- const modelName=providerModelDisplayName('cloudflare_workers_ai',model,chosenItem);
- if(!window.confirm('Uji akses nyata untuk '+modelName+' ('+model+')? SIFO mengirim permintaan chat dengan maksimal 1 output token. Provider masih dapat mengenakan biaya prompt/minimum.'))return;
+ const profiles=(await (await api('/api/provider/profiles/')).json()).profiles||[];
+ const savedProfile=profiles.find(item=>item.id===profileId)||{};
+ const providerId=savedProfile.provider_id||select.dataset.providerId||'';
+ const chosenItem=providerModelCatalogueEntry(savedProfile,model);
+ const modelName=providerModelDisplayName(providerId,model,chosenItem);
+ const modelLabel=providerId==='cloudflare_workers_ai'?modelName+' ('+model+')':modelName;
+ if(!window.confirm('Uji akses nyata untuk '+modelLabel+'? SIFO mengirim permintaan chat dengan maksimal 1 output token. Provider masih dapat mengenakan biaya prompt/minimum.'))return;
  button.disabled=true;
- $('custom-provider-model-status').textContent='Mengirim probe maksimal 1 token untuk '+modelName+' ('+model+')…';
+ $('custom-provider-model-status').textContent='Mengirim probe maksimal 1 token untuk '+modelLabel+'…';
  try{
   const probe=await json('/api/provider/profiles/',{action:'probe_model',profile_id:profileId,model});
   const result=await json('/api/provider/profiles/',{action:'activate',profile_id:profileId,model});
@@ -3151,7 +3158,7 @@ $('custom-provider-model-activate')?.addEventListener('click',async()=>{
   const toolbar=$('model-select');
   if(toolbar&&[...toolbar.options].some(option=>option.value===choice))toolbar.value=choice;
   const settings=$('custom-ai-model-select');if(settings)settings.value=choice;
-  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+modelName+' ('+model+') berhasil menjalankan probe (HTTP '+probe.http_status+', maks. 1 output token) dan sudah diaktifkan. Model tersedia di pemilih AI utama.';
+  $('custom-provider-model-status').textContent='✓ '+result.label+' · '+modelLabel+' berhasil menjalankan probe (HTTP '+probe.http_status+', maks. 1 output token) dan sudah diaktifkan. Model tersedia di pemilih AI utama.';
   select.dataset.autoModel=model;
  }catch(error){$('custom-provider-model-status').textContent='Model belum lolos uji akses atau aktivasi: '+error.message}
  finally{button.disabled=false}
