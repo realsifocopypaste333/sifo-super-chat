@@ -805,7 +805,7 @@ def _build_direct_media_result(
         else:
             media_answer = tool_video_search(
                 query,
-                max_results=video_limit,
+                max_results=min(video_limit, VIDEO_SEARCH_BATCH_SIZE),
                 page=video_page,
             )
         media_count = media_answer.count("![video:")
