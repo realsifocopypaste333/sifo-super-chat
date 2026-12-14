@@ -400,6 +400,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
                 otak=("custom_profile_cloudflare-chat-profile", model),
             )
         self.assertEqual(result["content"], "Real profile chat works")
+        self.assertNotIn("_cloudflare_tool_mode", result)
         self.assertEqual(post.call_args.args[0], profile["base_url"] + "/chat/completions")
         self.assertEqual(post.call_args.kwargs["json"]["tools"], [tool])
 
@@ -443,6 +444,7 @@ class DynamicProviderModelDiscoveryTests(SimpleTestCase):
         self.assertEqual(result["tool_support"], "plain_chat_fallback")
         self.assertEqual(chat.call_args.args[4], [tool])
         self.assertEqual(chat.call_args.kwargs["max_tokens"], 64)
+        self.assertTrue(chat.call_args.kwargs["_include_cloudflare_tool_mode"])
         self.assertEqual(result["max_output_tokens"], 64)
         self.assertIn("menolak skema tools", result["message"])
 
