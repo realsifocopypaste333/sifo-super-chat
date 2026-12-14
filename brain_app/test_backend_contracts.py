@@ -270,13 +270,17 @@ class SingleActiveInlineMediaPlayerTests(SimpleTestCase):
         self.assertIn("stopAllInlineMediaPlayers()", player_handler)
         self.assertIn("n=document.createElement('iframe')", player_handler)
         self.assertIn("n.referrerPolicy='strict-origin-when-cross-origin'", player_handler)
-        self.assertIn("function youtubeFrontendPlayers(videoId)", player_handler)
-        self.assertIn("https://piped.video/embed/", source)
+        self.assertIn("function youtubeFallbackPlayers(videoId)", player_handler)
+        self.assertIn("media.src='/api/media/youtube/'", player_handler)
+        self.assertIn("media.controls=true", player_handler)
+        self.assertIn("media.addEventListener('loadedmetadata'", player_handler)
+        self.assertIn("media.addEventListener('error'", player_handler)
         self.assertIn("https://inv.nadeko.net/embed/", source)
         self.assertIn("https://invidious.nerdvpn.de/embed/", source)
+        self.assertIn("local=1&quality=dash&controls=1&region=ID", source)
         self.assertIn("sourceSelect.addEventListener('change'", player_handler)
-        self.assertIn("n.src=frontendOptions[0].embed", player_handler)
         self.assertIn("sifo-youtube-frontend-select", source)
+        self.assertNotIn("https://piped.video/embed/", source)
         self.assertIn("sifo-media-card-playing", source)
         self.assertNotIn("sendYouTubePlayerCommand", player_handler)
         self.assertNotIn("youtubePlayerUrl.searchParams.set('autoplay','1')", player_handler)
@@ -628,10 +632,13 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn("n.dataset.mediaSource=sourceUrl", source)
         self.assertIn("sifo-media-poster", source)
         self.assertIn("sifo-media-source-link", source)
-        self.assertIn("function youtubeFrontendPlayers(videoId)", source)
-        self.assertIn("https://piped.video/embed/", source)
+        self.assertIn("function youtubeFallbackPlayers(videoId)", source)
+        self.assertIn("media.src='/api/media/youtube/'", source)
+        self.assertIn("media.controls=true", source)
         self.assertIn("https://inv.nadeko.net/embed/", source)
+        self.assertIn("https://invidious.nerdvpn.de/embed/", source)
         self.assertIn("sourceSelect.addEventListener('change'", source)
+        self.assertNotIn("https://piped.video/embed/", source)
         self.assertNotIn("data-sifo-youtube-command", source)
         self.assertNotIn("enablejsapi", source)
         self.assertIn("sifo-video-next-page", source)
@@ -643,6 +650,147 @@ class ProviderWideVideoDiscoveryTests(SimpleTestCase):
         self.assertIn(".sifo-video-embed{display:block", source)
         self.assertIn(".sifo-audio-embed{display:block", source)
         self.assertIn("min-height:0;aspect-ratio:16/9;border:0;border-radius:12px;background:#000", source)
+
+
+class YouTubeNativeStreamEndpointTests(SimpleTestCase):
+    def setUp(self):
+        views._YOUTUBE_STREAM_CACHE.clear()
+
+    def tearDown(self):
+        views._YOUTUBE_STREAM_CACHE.clear()
+
+    def _request(self, path, **headers):
+        request = RequestFactory().get(path, **headers)
+        request.user = SimpleNamespace(is_authenticated=True)
+        return request
+
+    def test_youtube_format_extraction_selects_progressive_stream_without_downloading(self):
+        import sys
+
+        captured = {}
+
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                captured["options"] = options
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return False
+
+            def extract_info(self, url, download=False):
+                captured["url"] = url
+                captured["download"] = download
+                return {
+                    "url": "https://rr1---sn-test.googlevideo.com/videoplayback?expire=4102444800",
+                    "ext": "mp4",
+                    "vcodec": "avc1.64001f",
+                    "acodec": "mp4a.40.2",
+                    "http_headers": {"User-Agent": "SIFO yt-dlp test"},
+                }
+
+        with patch.dict(sys.modules, {"yt_dlp": SimpleNamespace(YoutubeDL=FakeYoutubeDL)}):
+            stream = views._get_youtube_stream_format("AbCdEf12345", "video")
+
+        self.assertEqual(
+            captured["url"],
+            "https://www.youtube.com/watch?v=AbCdEf12345",
+        )
+        self.assertFalse(captured["download"])
+        self.assertTrue(captured["options"]["skip_download"])
+        self.assertIn("best[ext=mp4]", captured["options"]["format"])
+        self.assertEqual(stream["mime_type"], "video/mp4")
+        self.assertEqual(stream["headers"]["User-Agent"], "SIFO yt-dlp test")
+        self.assertEqual(stream["headers"]["Accept-Encoding"], "identity")
+
+    def test_native_stream_proxy_forwards_byte_range_and_returns_partial_content(self):
+        stream = {
+            "url": "https://rr1---sn-test.googlevideo.com/videoplayback",
+            "headers": {"User-Agent": "SIFO test"},
+            "mime_type": "video/mp4",
+        }
+        upstream = Mock()
+        upstream.status_code = 206
+        upstream.headers = {
+            "Content-Type": "video/mp4",
+            "Content-Length": "4",
+            "Content-Range": "bytes 0-3/100",
+            "Accept-Ranges": "bytes",
+        }
+        upstream.iter_content.return_value = [b"test"]
+
+        request = self._request(
+            "/api/media/youtube/AbCdEf12345/stream/",
+            HTTP_RANGE="bytes=0-3",
+        )
+        with patch.object(views, "_get_youtube_stream_format", return_value=stream), patch.object(
+            views.requests, "get", return_value=upstream
+        ) as upstream_get:
+            response = views.api_youtube_media_stream(request, "AbCdEf12345")
+            body = b"".join(response.streaming_content)
+
+        self.assertEqual(response.status_code, 206)
+        self.assertEqual(response["Content-Range"], "bytes 0-3/100")
+        self.assertEqual(response["Accept-Ranges"], "bytes")
+        self.assertEqual(body, b"test")
+        self.assertEqual(upstream_get.call_args.kwargs["headers"]["Range"], "bytes=0-3")
+        self.assertTrue(upstream_get.call_args.kwargs["stream"])
+        upstream.close.assert_called_once()
+
+    def test_expired_googlevideo_url_is_refreshed_once_after_http_403(self):
+        old_stream = {
+            "url": "https://rr1---sn-test.googlevideo.com/expired",
+            "headers": {},
+            "mime_type": "video/mp4",
+        }
+        fresh_stream = {
+            "url": "https://rr2---sn-test.googlevideo.com/refreshed",
+            "headers": {},
+            "mime_type": "video/mp4",
+        }
+        forbidden = Mock(status_code=403, headers={})
+        forbidden.close = Mock()
+        playable = Mock(status_code=200)
+        playable.headers = {"Content-Type": "video/mp4"}
+        playable.iter_content.return_value = [b"stream"]
+        with patch.object(
+            views, "_get_youtube_stream_format", side_effect=[old_stream, fresh_stream]
+        ) as extract, patch.object(
+            views.requests, "get", side_effect=[forbidden, playable]
+        ) as upstream_get:
+            response = views.api_youtube_media_stream(
+                self._request("/api/media/youtube/AbCdEf12345/stream/"),
+                "AbCdEf12345",
+            )
+            body = b"".join(response.streaming_content)
+
+        self.assertEqual(body, b"stream")
+        self.assertEqual(extract.call_count, 2)
+        self.assertEqual(upstream_get.call_count, 2)
+        self.assertIn("refreshed", upstream_get.call_args.args[0])
+
+    def test_invalid_video_id_is_rejected_before_extraction(self):
+        with patch.object(views, "_get_youtube_stream_format") as extract:
+            response = views.api_youtube_media_stream(
+                self._request("/api/media/youtube/not-an-id/stream/"),
+                "not-an-id",
+            )
+        self.assertEqual(response.status_code, 400)
+        extract.assert_not_called()
+
+    def test_only_googlevideo_https_hosts_are_accepted_for_streams(self):
+        self.assertTrue(
+            views._youtube_googlevideo_url(
+                "https://rr1---sn-test.googlevideo.com/videoplayback"
+            )
+        )
+        self.assertFalse(
+            views._youtube_googlevideo_url("https://evil.example/videoplayback")
+        )
+        self.assertFalse(
+            views._youtube_googlevideo_url("http://rr1---sn-test.googlevideo.com/videoplayback")
+        )
 
 
 class DirectMediaDownloadEndpointTests(SimpleTestCase):
