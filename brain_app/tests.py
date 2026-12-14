@@ -1084,8 +1084,8 @@ class YoutubeYtDlpSearchTests(SimpleTestCase):
 
         options = yt_dlp_module.YoutubeDL.call_args.args[0]
         self.assertEqual(
-            options["extractor_args"]["youtube"],
-            ["player_client=android,ios,web_safari,tv,override"],
+            options["extractor_args"]["youtube"]["player_client"],
+            ["tv", "web_safari", "ios", "android"],
         )
         self.assertEqual(
             extractor.extract_info.call_args.args[0],
@@ -1112,12 +1112,12 @@ class YoutubeYtDlpSearchTests(SimpleTestCase):
         self.assertEqual(results[0]["title"], "Fallback result")
         self.assertEqual(extractor.extract_info.call_count, 2)
         self.assertEqual(
-            yt_dlp_module.YoutubeDL.call_args_list[0].args[0]["extractor_args"]["youtube"],
-            ["player_client=android,ios,web_safari,tv,override"],
+            yt_dlp_module.YoutubeDL.call_args_list[0].args[0]["extractor_args"]["youtube"]["player_client"],
+            ["tv", "web_safari", "ios", "android"],
         )
         self.assertEqual(
-            yt_dlp_module.YoutubeDL.call_args_list[1].args[0]["extractor_args"]["youtube"],
-            ["player_client=android,override"],
+            yt_dlp_module.YoutubeDL.call_args_list[1].args[0]["extractor_args"]["youtube"]["player_client"],
+            ["tv"],
         )
 
     def test_yt_dlp_results_are_rendered_as_youtube_cards_before_other_platforms(self):
