@@ -2866,13 +2866,14 @@ def _peertube_search_candidates(query: str, max_results: int):
 
 
 
-def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -> str:
+def _tool_platform_media_search(query: str, max_results: int, media_kind: str, page: int = 1) -> str:
     """Search each supported video provider, rank relevant matches, and emit playable cards."""
     try:
         query = _media_query(query)
         # Video pages must be able to return a useful 20-result batch; keep a
         # hard upper bound to avoid unbounded provider requests.
         max_results = max(20, min(int(max_results), 100))
+        page = max(1, min(int(page), 10))
     except (TypeError, ValueError):
         return ""
 
@@ -3031,14 +3032,18 @@ def _tool_platform_media_search(query: str, max_results: int, media_kind: str) -
                 break
         if len(entries) >= max_results:
             break
-    return "\n\n".join(entries)
+    # Stable page windows are applied after provider ranking/deduplication.
+    # Providers are queried with a broad bounded candidate pool so Next can
+    # request a different slice without changing the user's topic.
+    start = (page - 1) * max_results
+    return "\n\n".join(entries[start:start + max_results])
 
 
 
 
-def tool_video_search(query: str, max_results: int = 12) -> str:
-    """Search YouTube, Odysee, PeerTube, Bilibili and other supported video sources."""
-    return _tool_platform_media_search(query, max_results, "video")
+def tool_video_search(query: str, max_results: int = 20, page: int = 1) -> str:
+    """Search supported video sources and return one 20-result page."""
+    return _tool_platform_media_search(query, max_results, "video", page=page)
 
 
 def tool_audio_search(query: str, max_results: int = 12) -> str:
