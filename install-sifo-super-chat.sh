@@ -234,18 +234,23 @@ else:
 PYCONFIG
 as_root chown "$RUN_USER:$RUN_GROUP" "$DIR/brain_config.json"
 
-# Mark standalone profile and back up a different prior profile marker.
+# Do not write an isolated "standalone" profile marker.
+# Previous releases used it to hide Hermes/OpenCode and other existing services
+# from SIFO Control. Keep the user's saved profile and component selection
+# unchanged; SIFO-only installation must not disable or hide external services.
 PROFILE_DIR="$APP_HOME/.config/sifo"
 PROFILE_FILE="$PROFILE_DIR/install-profile"
+START_COMPONENTS="$PROFILE_DIR/start-components"
 as_user mkdir -p "$PROFILE_DIR"
-[[ ! -L "$PROFILE_DIR" && ! -L "$PROFILE_FILE" ]] || die "SIFO profile marker is a symlink; refusing to modify it."
-if [[ -f "$PROFILE_FILE" ]] && ! grep -qx standalone "$PROFILE_FILE"; then
-  as_user cp -a "$PROFILE_FILE" "$PROFILE_FILE.backup.$(date +%Y%m%d-%H%M%S)"
+[[ ! -L "$PROFILE_DIR" && ! -L "$PROFILE_FILE" && ! -L "$START_COMPONENTS" ]] || die "SIFO profile path is a symlink; refusing to change an unverified target."
+if [[ -f "$PROFILE_FILE" ]] && grep -qx standalone "$PROFILE_FILE"; then
+  PROFILE_BACKUP="$PROFILE_FILE.before-normal-profile-$(date +%Y%m%d-%H%M%S)"
+  as_user cp -a "$PROFILE_FILE" "$PROFILE_BACKUP"
+  as_user rm -f "$PROFILE_FILE"
+  say "Penanda standalone lama dicadangkan dan dilepas; layanan pendamping kembali terlihat." "The old standalone marker was backed up and removed; companion services are visible again."
 fi
-PROFILE_TMP="$(mktemp)"
-printf 'standalone\n' > "$PROFILE_TMP"
-as_root install -o "$RUN_USER" -g "$RUN_GROUP" -m 0644 "$PROFILE_TMP" "$PROFILE_FILE"
-rm -f "$PROFILE_TMP"
+# Never overwrite a previously saved manual/all selection.
+
 
 # Reuse a valid SIFO virtualenv; never delete an existing one.
 if [[ -e "$DIR/venv" && ! -x "$DIR/venv/bin/python3" ]]; then
