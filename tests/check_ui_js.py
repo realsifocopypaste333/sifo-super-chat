@@ -644,6 +644,7 @@ compression_monitor_contract = [
     "'no_compressible_middle'",
     "if(routineSkipReasons.has(reason)||String(stats.mode||'').toLowerCase()==='not_run'){",
     "setCompressionMonitorVisible(false,false);",
+    "else setCompressionMonitorVisible(false,false);",
 ]
 missing_compression_monitor = [
     item for item in compression_monitor_contract
