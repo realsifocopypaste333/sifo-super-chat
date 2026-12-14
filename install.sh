@@ -859,51 +859,74 @@ fi
 if command -v setcap >/dev/null 2>&1; then
   $SUDO setcap cap_perfmon+ep "$OLLAMA_BIN" || warning "Capability pembacaan VRAM tidak dapat diterapkan; status GPU mungkin memakai estimasi." "Could not set VRAM accounting capability; GPU scheduling may use estimates."
 fi
-# Apply only SIFO's backend selection in a dedicated drop-in. Preserve other
-# Ollama overrides and back them up before replacing this SIFO-owned file.
+# Apply the SIFO Vulkan profile without rewriting an identical drop-in or restarting
+# a healthy Ollama service unnecessarily. Preserve non-SIFO files before replacing.
 if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.service >/dev/null 2>&1; then
   OLLAMA_DROPIN_DIR="/etc/systemd/system/ollama.service.d"
   OLLAMA_BACKEND_DROPIN="$OLLAMA_DROPIN_DIR/zzzzzzzz-sifo-vulkan.conf"
   OLLAMA_LEGACY_DROPIN="$OLLAMA_DROPIN_DIR/90-sifo-backend.conf"
   OLLAMA_PREVIOUS_DROPIN="$OLLAMA_DROPIN_DIR/zz-sifo-vulkan.conf"
   $SUDO install -d -m 0755 "$OLLAMA_DROPIN_DIR"
-  # Final-order Vulkan guard wins over older override.conf/vendor settings.
+
+  OLLAMA_BACKEND_TMP="$(mktemp)"
+  cat > "$OLLAMA_BACKEND_TMP" <<'SIFOOLLAMA'
+# Managed by SIFO: Vulkan runtime profile
+[Service]
+Environment="OLLAMA_HOST=0.0.0.0:11434"
+Environment="OLLAMA_ORIGINS=*"
+Environment="OLLAMA_VULKAN=1"
+Environment="OLLAMA_IGPU_ENABLE=1"
+Environment="OLLAMA_FLASH_ATTENTION=1"
+Environment="OLLAMA_KV_CACHE_TYPE=q4_0"
+Environment="OLLAMA_CONTEXT_LENGTH=262144"
+Environment="OLLAMA_MAX_LOADED_MODELS=1"
+Environment="OLLAMA_NUM_PARALLEL=1"
+Environment="OLLAMA_GPU_OVERHEAD=0"
+Environment="OLLAMA_KEEP_ALIVE=-1"
+Environment="OLLAMA_LOAD_TIMEOUT=5m"
+
+# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)
+MemoryHigh=3300M
+MemoryMax=6500M
+MemorySwapMax=6144M
+OOMScoreAdjust=500
+SIFOOLLAMA
+
+  OLLAMA_DROPIN_CHANGED=0
   if $SUDO test -f "$OLLAMA_BACKEND_DROPIN" && ! $SUDO grep -q '^# Managed by SIFO:' "$OLLAMA_BACKEND_DROPIN"; then
     $SUDO cp -a "$OLLAMA_BACKEND_DROPIN" "$OLLAMA_BACKEND_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
   fi
-  # Migrate the previous SIFO-owned drop-in: preserve it as a backup, but
-  # remove its stale non-Vulkan settings so they cannot affect the service.
+  if ! $SUDO test -f "$OLLAMA_BACKEND_DROPIN" || ! $SUDO cmp -s "$OLLAMA_BACKEND_TMP" "$OLLAMA_BACKEND_DROPIN"; then
+    $SUDO install -o root -g root -m 0644 "$OLLAMA_BACKEND_TMP" "$OLLAMA_BACKEND_DROPIN"
+    OLLAMA_DROPIN_CHANGED=1
+  fi
+  rm -f "$OLLAMA_BACKEND_TMP"
+
+  # Retire only older SIFO-owned drop-ins; never delete a file not marked as SIFO-managed.
   for OLD_OLLAMA_DROPIN in "$OLLAMA_LEGACY_DROPIN" "$OLLAMA_PREVIOUS_DROPIN" "$OLLAMA_DROPIN_DIR/zzzzz-sifo-vulkan.conf" "$OLLAMA_DROPIN_DIR/zzzzzz-sifo-vulkan.conf" "$OLLAMA_DROPIN_DIR/zzzzzzz-sifo-vulkan.conf"; do
-    if $SUDO test -f "$OLD_OLLAMA_DROPIN" && $SUDO grep -q '^# Managed by SIFO:' "$OLD_OLLAMA_DROPIN"; then
+    if [[ "$OLD_OLLAMA_DROPIN" != "$OLLAMA_BACKEND_DROPIN" ]] &&
+       $SUDO test -f "$OLD_OLLAMA_DROPIN" &&
+       $SUDO grep -q '^# Managed by SIFO:' "$OLD_OLLAMA_DROPIN"; then
       $SUDO cp -a "$OLD_OLLAMA_DROPIN" "$OLD_OLLAMA_DROPIN.backup.$(date +%Y%m%d-%H%M%S)"
       $SUDO rm -f "$OLD_OLLAMA_DROPIN"
+      OLLAMA_DROPIN_CHANGED=1
     fi
   done
-  # Apply the exact Ollama Vulkan systemd profile supplied by the user.
-  printf '%s\n' \
-    '[Service]' \
-    'Environment="OLLAMA_HOST=0.0.0.0:11434"' \
-    'Environment="OLLAMA_ORIGINS=*"' \
-    'Environment="OLLAMA_VULKAN=1"' \
-    'Environment="OLLAMA_IGPU_ENABLE=1"' \
-    'Environment="OLLAMA_FLASH_ATTENTION=1"' \
-    'Environment="OLLAMA_KV_CACHE_TYPE=q4_0"' \
-    'Environment="OLLAMA_CONTEXT_LENGTH=262144"' \
-    'Environment="OLLAMA_MAX_LOADED_MODELS=1"' \
-    'Environment="OLLAMA_NUM_PARALLEL=1"' \
-    'Environment="OLLAMA_GPU_OVERHEAD=0"' \
-    'Environment="OLLAMA_KEEP_ALIVE=-1"' \
-    'Environment="OLLAMA_LOAD_TIMEOUT=5m"' \
-    '' \
-    '# Optimasi batas memori kernel (mencegah hard-freeze & memaksa paging mmap/zram halus)' \
-    'MemoryHigh=3300M' \
-    'MemoryMax=6500M' \
-    'MemorySwapMax=6144M' \
-    'OOMScoreAdjust=500' \
-    | $SUDO tee "$OLLAMA_BACKEND_DROPIN" >/dev/null
-  $SUDO chmod 0644 "$OLLAMA_BACKEND_DROPIN"
-  $SUDO systemctl daemon-reload
-  $SUDO systemctl restart ollama
+
+  if [ "$OLLAMA_DROPIN_CHANGED" -eq 1 ]; then
+    $SUDO systemctl daemon-reload
+    if $SUDO systemctl is-active --quiet ollama.service 2>/dev/null; then
+      $SUDO systemctl restart ollama.service
+      info "Profil Vulkan Ollama berubah; service direstart satu kali untuk menerapkan perubahan." "The Ollama Vulkan profile changed; the service was restarted once to apply it."
+    else
+      $SUDO systemctl start ollama.service
+    fi
+  elif ! $SUDO systemctl is-active --quiet ollama.service 2>/dev/null; then
+    $SUDO systemctl start ollama.service
+  else
+    info "Runtime Ollama dan profil Vulkan sudah cocok; binary, model, drop-in, dan proses tidak disentuh." "Ollama runtime and Vulkan profile already match; binary, models, drop-in, and process are left untouched."
+  fi
+
   for required in "OLLAMA_HOST=0.0.0.0:11434" "OLLAMA_ORIGINS=*" "OLLAMA_VULKAN=1" "OLLAMA_IGPU_ENABLE=1" "OLLAMA_FLASH_ATTENTION=1" "OLLAMA_KV_CACHE_TYPE=q4_0" "OLLAMA_CONTEXT_LENGTH=262144" "OLLAMA_MAX_LOADED_MODELS=1" "OLLAMA_NUM_PARALLEL=1" "OLLAMA_GPU_OVERHEAD=0" "OLLAMA_KEEP_ALIVE=-1" "OLLAMA_LOAD_TIMEOUT=5m"; do
     if ! $SUDO systemctl show ollama.service -p Environment --value | grep -Fq -- "$required"; then
       error "Konfigurasi Ollama tidak sesuai profil Vulkan SIFO: %s" "Ollama configuration does not match the SIFO Vulkan profile: %s" "$required"
@@ -916,7 +939,7 @@ if command -v systemctl >/dev/null 2>&1 && systemctl list-unit-files ollama.serv
       exit 1
     fi
   done
-  success "Ollama memakai /usr/local/bin/ollama, llama-server, dan Vulkan dipaksa." "Ollama uses /usr/local/bin/ollama, llama-server, and forced Vulkan."
+  success "Ollama memakai /usr/local/bin/ollama, llama-server, dan Vulkan." "Ollama uses /usr/local/bin/ollama, llama-server, and Vulkan."
 else
   error "Layanan systemd Ollama tidak ditemukan. Mode Vulkan ketat tidak dapat diterapkan." "The Ollama systemd service was not detected. Strict Vulkan mode cannot be applied."
   exit 1
@@ -1179,7 +1202,18 @@ if [ ! -s "$LITELLM_CONFIG_PATH" ]; then
   error "Konfigurasi LiteLLM tidak ditemukan: %s" "LiteLLM config was not found: %s" "$LITELLM_CONFIG_PATH"
   exit 1
 fi
-$SUDO tee /etc/systemd/system/sifo-litellm.service > /dev/null <<SEOF
+LITELLM_UNIT_FILE="/etc/systemd/system/sifo-litellm.service"
+LITELLM_CURRENT_EXECSTART="$($SUDO systemctl show sifo-litellm.service -p ExecStart --value 2>/dev/null || true)"
+LITELLM_UNIT_CHANGED=0
+if $SUDO test -f "$LITELLM_UNIT_FILE" &&
+   [[ "$LITELLM_CURRENT_EXECSTART" == *"$DIR/venv/bin/litellm"* ]] &&
+   [[ "$LITELLM_CURRENT_EXECSTART" == *"$LITELLM_CONFIG_PATH"* ]]; then
+  info "Unit sifo-litellm.service sudah sesuai; file existing dipertahankan." "Existing sifo-litellm.service already matches; preserving its unit file."
+else
+  if $SUDO test -f "$LITELLM_UNIT_FILE"; then
+    $SUDO cp -a "$LITELLM_UNIT_FILE" "$LITELLM_UNIT_FILE.backup.$(date +%Y%m%d-%H%M%S)"
+  fi
+  $SUDO tee "$LITELLM_UNIT_FILE" > /dev/null <<SEOF
 [Unit]
 Description=SIFO LiteLLM Proxy
 After=network.target ollama.service
@@ -1198,6 +1232,8 @@ RestartSec=5
 [Install]
 WantedBy=multi-user.target
 SEOF
+  LITELLM_UNIT_CHANGED=1
+fi
 
 $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
@@ -1304,61 +1340,22 @@ for required_model in "${OLLAMA_REQUIRED_PULL_MODELS[@]}"; do
   fi
 done
 
-# Ensure both LFM3 variant names are true aliases of the single lfm3:latest payload.
-# Compare Ollama model IDs (manifest digests): identical IDs mean the tag already
-# points to the same model and must be skipped. Replace only mismatched alias tags.
-ollama_model_id() {
-  local requested_model="$1"
-  local inventory
-  inventory="$(run_as_app_user ollama list 2>/dev/null)" || return 0
-  printf '%s\n' "$inventory" |
-    awk -v requested_model="$requested_model" 'NR > 1 && $1 == requested_model { print $2; exit }'
-}
+# Add optional LFM3 aliases only when the model tag is absent.
+# Never delete, replace, or retag any existing Ollama model.
+for alias_model in "${OLLAMA_REQUIRED_ALIASES[@]}"; do
+  if ollama_model_exists "$alias_model"; then
+    success "Tag model existing dipertahankan; tidak dibuat ulang: %s" "Existing model tag is preserved; not recreated: %s" "$alias_model"
+    continue
+  fi
 
-OLLAMA_BASE_MODEL_ID="$(ollama_model_id "lfm3:latest")"
-if [ -z "$OLLAMA_BASE_MODEL_ID" ]; then
-  OLLAMA_MODEL_FAILURES+=("lfm3:latest (could not verify local model ID)")
-else
-  for alias_model in "${OLLAMA_REQUIRED_ALIASES[@]}"; do
-    ALIAS_MODEL_ID="$(ollama_model_id "$alias_model")"
-
-    if [ "$ALIAS_MODEL_ID" = "$OLLAMA_BASE_MODEL_ID" ]; then
-      success "Alias sudah mengarah ke bobot lfm3:latest; dilewati: %s" "Alias already points to lfm3:latest weights; skipping: %s" "$alias_model"
-      continue
-    fi
-
-    # Do not overwrite an existing tag if Ollama's inventory could not verify it.
-    if [ -z "$ALIAS_MODEL_ID" ] && ollama_model_exists "$alias_model"; then
-      warning "ID alias %s tidak dapat diverifikasi; tag existing dipertahankan." "Could not verify alias ID for %s; preserving the existing tag." "$alias_model"
-      OLLAMA_MODEL_FAILURES+=("$alias_model (could not verify existing alias)")
-      continue
-    fi
-
-    if [ -n "$ALIAS_MODEL_ID" ]; then
-      info "Mengganti model terpisah %s menjadi alias dari lfm3:latest." "Replacing separate model %s with an alias of lfm3:latest." "$alias_model"
-      if ! run_as_app_user ollama rm "$alias_model"; then
-        warning "Tag lama %s gagal dihapus; alias tidak ditimpa." "Could not remove old tag %s; alias was not overwritten." "$alias_model"
-        OLLAMA_MODEL_FAILURES+=("$alias_model (could not replace old tag)")
-        continue
-      fi
-    else
-      info "Membuat alias lokal %s dari lfm3:latest." "Creating local alias %s from lfm3:latest." "$alias_model"
-    fi
-
-    if run_as_app_user ollama cp "lfm3:latest" "$alias_model"; then
-      VERIFIED_ALIAS_ID="$(ollama_model_id "$alias_model")"
-      if [ "$VERIFIED_ALIAS_ID" = "$OLLAMA_BASE_MODEL_ID" ]; then
-        success "Alias LFM3 siap dan memakai bobot yang sama: %s" "LFM3 alias is ready and uses the same weights: %s" "$alias_model"
-      else
-        warning "Alias %s dibuat tetapi ID modelnya tidak sama dengan lfm3:latest." "Alias %s was created but its model ID does not match lfm3:latest." "$alias_model"
-        OLLAMA_MODEL_FAILURES+=("$alias_model (alias ID verification failed)")
-      fi
-    else
-      warning "Alias LFM3 gagal dibuat: %s" "Could not create LFM3 alias: %s" "$alias_model"
-      OLLAMA_MODEL_FAILURES+=("$alias_model (ollama cp)")
-    fi
-  done
-fi
+  info "Membuat alias lokal dari lfm3:latest: %s" "Creating local alias from lfm3:latest: %s" "$alias_model"
+  if run_as_app_user ollama cp "lfm3:latest" "$alias_model" && ollama_model_exists "$alias_model"; then
+    success "Alias model siap: %s" "Model alias is ready: %s" "$alias_model"
+  else
+    warning "Alias LFM3 gagal dibuat: %s" "Could not create LFM3 alias: %s" "$alias_model"
+    OLLAMA_MODEL_FAILURES+=("$alias_model (ollama cp)")
+  fi
+done
 
 if [ "${#OLLAMA_MODEL_FAILURES[@]}" -gt 0 ]; then
   error "Model wajib LiteLLM/Ollama belum lengkap. Installer dihentikan; payload sumber yang berhasil diunduh tetap tersedia." "Required LiteLLM/Ollama models are incomplete. Installer is stopping; successfully downloaded source payloads remain available."
@@ -1413,7 +1410,14 @@ if ! run_as_app_user "$DIR/venv/bin/python3" "$DIR/manage.py" check; then
   exit 1
 fi
 
-$SUDO systemctl restart sifo-litellm.service
+if [ "$LITELLM_UNIT_CHANGED" -eq 1 ]; then
+  $SUDO systemctl daemon-reload
+  $SUDO systemctl restart sifo-litellm.service
+elif ! $SUDO systemctl is-active --quiet sifo-litellm.service 2>/dev/null; then
+  $SUDO systemctl start sifo-litellm.service
+else
+  info "LiteLLM existing sudah aktif; tidak direstart." "Existing LiteLLM is already active; restart skipped."
+fi
 $SUDO systemctl restart sifo-super-chat.service
 
 # Verify the unified lifecycle rather than merely trusting successful unit writes.
@@ -1619,7 +1623,7 @@ success "$M_DONE" "$M_DONE"
 info "Akses lokal: http://127.0.0.1:7779" "Local access: http://127.0.0.1:7779"
 info "Akses LAN: http://<IP-SERVER-LAN>:7779" "LAN access: http://<SERVER-LAN-IP>:7779"
 info "Kelola pengguna: http://<IP-SERVER-LAN>:7779/admin/" "Manage users: http://<SERVER-LAN-IP>:7779/admin/"
-info "START ALL (semua komponen terpasang): %s" "START ALL (all installed components): %s" "bash \"$DIR/sifo-ctl.sh\" start-all"
-info "STOP ALL (semua layanan SIFO dan pendamping): %s" "STOP ALL (all SIFO and companion services): %s" "bash \"$DIR/sifo-ctl.sh\" stop-all"
-info "Untuk restart seluruh layanan SIFO terkelola dalam satu perintah: %s" "To restart all managed SIFO services with one command: %s" "bash \"$DIR/sifo-ctl.sh\" restart-all"
+info "START SIFO CORE: %s" "START SIFO CORE: %s" "bash \"$DIR/sifo-ctl.sh\" start"
+info "STOP SIFO CORE: %s" "STOP SIFO CORE: %s" "bash \"$DIR/sifo-ctl.sh\" stop"
+info "RESTART SIFO CORE: %s" "RESTART SIFO CORE: %s" "bash \"$DIR/sifo-ctl.sh\" restart"
 printf '%b\n' "$C_CYAN━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━$C_RESET"
