@@ -404,6 +404,10 @@ class MediaSearchTests(SimpleTestCase):
         with patch.object(services, "DDGS", return_value=index), patch.object(
             services, "_youtube_search_candidates", return_value=[]
         ), patch.object(
+            services, "_invidious_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_piped_search_candidates", return_value=[]
+        ), patch.object(
             services, "_odysee_search_candidates", return_value=[]
         ), patch.object(
             services, "_bilibili_search_candidates", return_value=[]
