@@ -346,7 +346,7 @@ cmd_start() {
   fi
   ok "$(m id "START ALL selesai diproses." && m en "START ALL has finished processing.")"
   info "$(m id "Untuk mematikan semuanya: bash sifo-ctl.sh stop-all" && m en "To stop everything: bash sifo-ctl.sh stop-all")"
-  info "$(m id "Shortcut STOP ALL: super-sifo-chat-stop" && m en "STOP ALL shortcut: super-sifo-chat-stop")"
+  info "$(m id "Shortcut STOP ALL: stop-sifo-super-chat" && m en "STOP ALL shortcut: super-sifo-chat-stop")"
   return "$result"
 }
 # ------------------------------------------------------------
