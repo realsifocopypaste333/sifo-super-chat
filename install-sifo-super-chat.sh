@@ -159,7 +159,7 @@ as_root chmod 0600 "$DIR/.env"
 
 # Move only local-runtime defaults to a direct API profile; preserve existing API profiles.
 as_user python3 - "$DIR/brain_config.json" <<'PYCONFIG'
-import json, pathlib, sys, tempfile
+import os, json, pathlib, sys, tempfile
 from datetime import datetime, timezone
 path = pathlib.Path(sys.argv[1])
 try: data = json.loads(path.read_text(encoding="utf-8"))
