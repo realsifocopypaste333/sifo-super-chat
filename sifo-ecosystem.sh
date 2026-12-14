@@ -473,7 +473,11 @@ cmd_start() {
     local gateway_user_unit gateway_system_unit
     gateway_user_unit="$(gateway_unit_for_scope user || true)"
     gateway_system_unit="$(gateway_unit_for_scope system || true)"
-    if [[ -n "$gateway_user_unit" ]]; then
+    if [[ -n "$gateway_user_unit" ]] && user_systemctl is-active --quiet "$gateway_user_unit" 2>/dev/null; then
+      say "KEEP: Hermes Gateway user $gateway_user_unit sudah active; tidak menyalakan unit system kedua."
+    elif [[ -n "$gateway_system_unit" ]] && systemctl_root is-active --quiet "$gateway_system_unit" 2>/dev/null; then
+      say "KEEP: Hermes Gateway system $gateway_system_unit sudah active; tidak menyalakan unit user kedua."
+    elif [[ -n "$gateway_user_unit" ]]; then
       user_systemctl start "$gateway_user_unit" || { say "ERROR: Hermes Gateway user service $gateway_user_unit gagal start."; failures=1; }
     elif [[ -n "$gateway_system_unit" ]]; then
       systemctl_root start "$gateway_system_unit" || { say "ERROR: Hermes Gateway system service $gateway_system_unit gagal start."; failures=1; }
@@ -1104,7 +1108,11 @@ cmd_webui_restart() {
   local gateway_user_unit gateway_system_unit
   gateway_user_unit="$(gateway_unit_for_scope user || true)"
   gateway_system_unit="$(gateway_unit_for_scope system || true)"
-  if [[ -n "$gateway_user_unit" ]]; then
+  if [[ -n "$gateway_user_unit" ]] && user_systemctl is-active --quiet "$gateway_user_unit" 2>/dev/null; then
+    say "KEEP: Gateway user $gateway_user_unit sudah active."
+  elif [[ -n "$gateway_system_unit" ]] && systemctl_root is-active --quiet "$gateway_system_unit" 2>/dev/null; then
+    say "KEEP: Gateway system $gateway_system_unit sudah active."
+  elif [[ -n "$gateway_user_unit" ]]; then
     user_systemctl start "$gateway_user_unit" || say "WARN: Hermes Gateway user service $gateway_user_unit gagal start."
   elif [[ -n "$gateway_system_unit" ]]; then
     systemctl_root start "$gateway_system_unit" || say "WARN: Hermes Gateway system service $gateway_system_unit gagal start."
@@ -1932,6 +1940,7 @@ usage() {
   cat <<'EOF'
 SIFO Ecosystem Manager
   ./sifo-ecosystem.sh status
+  ./sifo-ecosystem.sh repair-existing
   ./sifo-ecosystem.sh start
   ./sifo-ecosystem.sh stop
   ./sifo-ecosystem.sh webui-restart
