@@ -731,6 +731,10 @@ def _build_direct_media_result(media_request, image_target=201, language="id", v
     """Execute a classified media lookup without entering the AI/model pipeline."""
     kind = media_request["kind"]
     query = media_request["query"]
+    try:
+        video_page = max(1, min(int(video_page), 10))
+    except (TypeError, ValueError):
+        video_page = 1
     if kind == "image":
         media_answer = tool_image_search(query, max_results=image_target)
         media_count = media_answer.count("/images/photo-")
