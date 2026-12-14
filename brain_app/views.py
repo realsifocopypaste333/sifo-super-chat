@@ -727,6 +727,38 @@ def _require_vulkan_gpu_acceleration(result):
 _require_full_vulkan_gpu = _require_vulkan_gpu_acceleration
 
 
+_CHAT_VIDEO_CARD_RE = re.compile(r"!\\[video:\\s*[^\\]\\r\\n]+\\]\\([^)]+\\)", re.IGNORECASE)
+
+
+def _limit_video_cards_for_chat(answer, remaining, language="id"):
+    """Enforce the 50-card conversation budget on direct and AI-generated answers."""
+    text = str(answer or "")
+    try:
+        limit = max(0, min(int(remaining), 50))
+    except (TypeError, ValueError):
+        limit = 0
+    kept = 0
+    removed = 0
+
+    def keep_or_drop(match):
+        nonlocal kept, removed
+        if kept < limit:
+            kept += 1
+            return match.group(0)
+        removed += 1
+        return ""
+
+    limited = _CHAT_VIDEO_CARD_RE.sub(keep_or_drop, text)
+    if removed:
+        notice = (
+            f"\\n\\nBatas 50 video per percakapan tercapai. {removed} kartu video tambahan tidak ditampilkan."
+            if not str(language or "id").lower().startswith("en")
+            else f"\\n\\nThe 50-video limit for this chat has been reached. {removed} additional video cards were omitted."
+        )
+        limited = limited.rstrip() + notice
+    return limited
+
+
 def _build_direct_media_result(
     media_request,
     image_target=201,
@@ -2189,6 +2221,11 @@ def api_chat_upload(request):
         answer = hasil.get("jawaban") or hasil.get("response") or ""
         if not isinstance(answer, str):
             answer = str(answer)
+        answer = _limit_video_cards_for_chat(
+            answer,
+            max(0, 50 - video_used_count),
+            language=language,
+        )
 
         db = get_db()
         try:
