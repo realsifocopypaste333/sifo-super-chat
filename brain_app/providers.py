@@ -2547,7 +2547,10 @@ def uji_akses_model_custom_profile(profile_id, model):
                 model,
                 [{"role": "user", "content": "Reply with exactly OK. Do not call any tools."}],
                 SIFO_CHAT_TOOLS,
-                max_tokens=1,
+                # Selected Workers AI defaults support reasoning; one token can
+                # be consumed before any final answer is emitted. Keep the probe
+                # small but large enough to observe a real chat completion.
+                max_tokens=64,
             )
         except requests.RequestException as exc:
             raise RuntimeError(
@@ -2567,7 +2570,7 @@ def uji_akses_model_custom_profile(profile_id, model):
             "provider_label": provider_label,
             "model": model,
             "http_status": 200,
-            "max_output_tokens": 1,
+            "max_output_tokens": 64,
             "may_be_billable": True,
             "tool_support": tool_support,
             "message": (
