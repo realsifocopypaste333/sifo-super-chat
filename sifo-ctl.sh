@@ -306,10 +306,13 @@ cmd_start() {
   else
     info "$(m id "Git/SQLite orchestrator belum dipasang; jalankan tools/enable-git-orchestrator.sh sekali." && m en "Git/SQLite orchestrator is not installed; run tools/enable-git-orchestrator.sh once.")"
   fi
-  # One entry point owns dependency ordering and all companion start actions.
+  # Always start already-installed core AI runtimes (Ollama + LiteLLM).
+  # The ecosystem manager itself respects the core profile and skips only
+  # optional Hermes/OpenCode/Bridge companions when those are not selected.
   if [[ "$SIFO_STANDALONE" -eq 1 ]]; then
-    info "$(m id "Profil mandiri: layanan AI/agent eksternal dilewati." && m en "Standalone profile: external AI/agent services are skipped.")"
-  elif ! run_ecosystem start; then
+    info "$(m id "Profil SIFO mandiri: Ollama dan LiteLLM tetap dinyalakan; hanya Hermes/OpenCode/Bridge opsional yang dilewati." && m en "SIFO core profile: Ollama and LiteLLM are still started; only optional Hermes/OpenCode/Bridge companions are skipped.")"
+  fi
+  if ! run_ecosystem start; then
     gal "$(m id "Sebagian service gagal start; periksa status dan journal masing-masing." && m en "Some services failed to start; inspect their status and journals.")"
     result=1
   fi
