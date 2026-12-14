@@ -163,7 +163,7 @@ fi
 while true; do
   printf '\n%bINSTALLATION PROFILE / PROFIL INSTALASI%b\n' "$C_CYAN$C_BOLD" "$C_RESET"
   say "  1. INSTALL ULANG SEMUA — jalankan seluruh komponen dalam installer ini: SIFO, Hermes Agent/Gateway, Hermes WebUI bawaan, Hermes WebUI modifan, OpenCode, dan LAN Bridge. Komponen existing diproses sesuai alur installer; data pengguna dipertahankan." "  1. REINSTALL ALL — run every component in this installer: SIFO, Hermes Agent/Gateway, native Hermes WebUI, modified Hermes WebUI, OpenCode, and LAN Bridge. Existing components follow the installer's flow; user data is preserved."
-  say "  2. SIFO CORE TRADISIONAL (OLLAMA + LITELLM) — tetap memasang/mengelola dependensi lokal Ollama dan LiteLLM serta memakai alur cleanup pendamping lama." "  2. LEGACY SIFO CORE (OLLAMA + LITELLM) — still installs/manages local Ollama and LiteLLM dependencies and uses the legacy companion-cleanup flow."
+  say "  2. SIFO CORE (OLLAMA + LITELLM) — mempertahankan runtime dan konfigurasi existing; hanya memasang komponen yang belum ada." "  2. SIFO CORE (OLLAMA + LITELLM) — preserve existing runtimes and configuration; install only missing components."
   say "  3. PILIH INSTALASI KHUSUS SIFO SUPER CHAT — buka menu baru untuk memilih installer SIFO mandiri tanpa Ollama, LiteLLM, Hermes, OpenCode, atau LAN Bridge." "  3. SIFO SUPER CHAT STANDALONE — open a new menu to choose the standalone SIFO installer without Ollama, LiteLLM, Hermes, OpenCode, or LAN Bridge."
   say "  4. INSTALL MANUAL SATU PER SATU — gunakan alur manual saat ini; setiap komponen opsional ditawarkan terpisah dan hanya diproses jika disetujui." "  4. MANUAL ONE BY ONE — use the existing manual flow; each optional component is offered separately and processed only when approved."
   say "  5. HANYA YANG BELUM ADA — Ollama, LiteLLM, Hermes, OpenCode, Bridge, konfigurasi, model, dan service existing dipertahankan; hanya komponen yang belum ada dipasang." "  5. INSTALL MISSING ONLY — preserve existing Ollama, LiteLLM, Hermes, OpenCode, Bridge, configurations, models, and services; install only missing components."
@@ -1287,7 +1287,7 @@ $SUDO tee /etc/systemd/system/sifo-super-chat.service > /dev/null <<SEOF
 [Unit]
 Description=SIFO Super Chat AI
 After=network.target $LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
-Requires=$LITELLM_SYSTEM_DEPENDENCY sifo-git-orchestrator.service
+Requires=sifo-git-orchestrator.service
 PropagatesStopTo=sifo-git-orchestrator.service
 
 [Service]
