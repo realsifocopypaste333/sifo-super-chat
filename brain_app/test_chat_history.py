@@ -441,7 +441,7 @@ class ChatUploadNetworkRecoveryTests(SimpleTestCase):
 
     def test_video_search_stops_at_50_cards_for_the_same_conversation(self):
         conversation_id = "9" * 32
-        previous_cards = "\\n\\n".join(
+        previous_cards = "\n\n".join(
             f"![video: YouTube | Video {number}](https://www.youtube.com/embed/AbCdEf{number:05d})"
             for number in range(50)
         )
