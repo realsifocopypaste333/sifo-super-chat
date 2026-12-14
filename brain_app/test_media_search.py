@@ -48,6 +48,60 @@ class DirectProviderDiscoveryTests(SimpleTestCase):
             results[0]["thumbnail"],
             "https://i.ytimg.com/vi/AbCdEf12345/hqdefault.jpg",
         )
+        self.assertEqual(
+            captured["options"]["extractor_args"]["youtube"],
+            ["player_client=android,ios,web_safari,tv,override"],
+        )
+        self.assertIn("node", captured["options"]["js_runtimes"])
+        self.assertIn("deno", captured["options"]["js_runtimes"])
+
+    def test_youtube_search_retries_android_and_date_sorted_profiles(self):
+        import sys
+        from types import SimpleNamespace
+
+        calls = []
+        payloads = [
+            {"entries": []},
+            {"entries": []},
+            {"entries": [{
+                "id": "AbCdEf12345",
+                "title": "Ayumi Hamasaki alternate search result",
+            }]},
+        ]
+
+        class FakeYoutubeDL:
+            def __init__(self, options):
+                calls.append({"options": options})
+
+            def __enter__(self):
+                return self
+
+            def __exit__(self, exc_type, exc_value, traceback):
+                return False
+
+            def extract_info(self, query, download=False):
+                calls[-1]["query"] = query
+                calls[-1]["download"] = download
+                return payloads.pop(0)
+
+        with patch.dict(sys.modules, {
+            "yt_dlp": SimpleNamespace(YoutubeDL=FakeYoutubeDL)
+        }):
+            results = services._youtube_search_candidates("Ayumi Hamasaki", 4)
+
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0]["title"], "Ayumi Hamasaki alternate search result")
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(calls[0]["query"], "ytsearch4:Ayumi Hamasaki")
+        self.assertEqual(
+            calls[1]["options"]["extractor_args"]["youtube"],
+            ["player_client=android,override"],
+        )
+        self.assertEqual(calls[2]["query"], "ytsearchdate4:Ayumi Hamasaki")
+        self.assertEqual(
+            calls[2]["options"]["extractor_args"]["youtube"],
+            ["player_client=android,ios,web_safari,tv,override"],
+        )
 
     def test_invidious_api_search_normalizes_video_ids_to_youtube_watch_urls(self):
         response = Mock()
