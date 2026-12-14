@@ -2497,7 +2497,7 @@ def _youtube_search_candidates(query: str, max_results: int):
     try:
         import yt_dlp
 
-        limit = max(1, min(int(max_results), 24))
+        limit = max(1, min(int(max_results), 100))
         options = {
             "quiet": True,
             "no_warnings": True,
@@ -2673,7 +2673,7 @@ def _bilibili_search_candidates(query: str, max_results: int):
                 if thumbnail.startswith("https://"):
                     candidate["thumbnail"] = thumbnail
             candidates.append(candidate)
-        return candidates[:max(1, min(int(max_results), 12))]
+        return candidates[:max(1, min(int(max_results), 100))]
     except Exception as exc:
         logger.info("Bilibili direct search unavailable: %s", exc.__class__.__name__)
         return []
@@ -2686,7 +2686,7 @@ def _odysee_search_candidates(query: str, max_results: int, media_kind: str = "v
             "https://lighthouse.odysee.tv/search",
             params={
                 "s": query,
-                "size": max(1, min(int(max_results), 12)),
+                "size": max(1, min(int(max_results), 100)),
                 "from": 0,
                 "claimType": "file",
                 "mediaType": "audio" if media_kind == "audio" else "video",
@@ -2790,7 +2790,7 @@ def _odysee_search_candidates(query: str, max_results: int, media_kind: str = "v
             if isinstance(thumbnail, str) and thumbnail.startswith("https://"):
                 candidate["thumbnail"] = thumbnail
             candidates.append(candidate)
-        return candidates[:max(1, min(int(max_results), 12))]
+        return candidates[:max(1, min(int(max_results), 100))]
     except Exception as exc:
         logger.info("Odysee direct search unavailable: %s", exc.__class__.__name__)
         return []
@@ -2803,7 +2803,7 @@ def _peertube_search_candidates(query: str, max_results: int):
             "https://sepiasearch.org/api/v1/search/videos",
             params={
                 "search": query,
-                "count": max(1, min(int(max_results), 24)),
+                "count": max(1, min(int(max_results), 100)),
                 "sort": "-match",
                 "nsfw": "false",
             },
