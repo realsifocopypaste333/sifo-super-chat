@@ -484,6 +484,33 @@ class MediaSearchTests(SimpleTestCase):
             result,
         )
 
+    def test_audio_search_keeps_odysee_audio_player(self):
+        index = Mock()
+        index.videos.return_value = []
+        index.text.return_value = []
+        odysee_result = [{
+            "title": "Ayumi Hamasaki official live song",
+            "href": "https://odysee.com/@ayumi:abcd/live-song:0123456789abcdef0123456789abcdef",
+        }]
+
+        with patch.object(services, "DDGS", return_value=index), patch.object(
+            services, "_youtube_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_odysee_search_candidates", return_value=odysee_result
+        ) as odysee_search, patch.object(
+            services, "_bilibili_search_candidates", return_value=[]
+        ), patch.object(
+            services, "_peertube_search_candidates", return_value=[]
+        ):
+            result = services.tool_audio_search("Ayumi Hamasaki", max_results=4)
+
+        self.assertIn("![audio: Odysee | Ayumi Hamasaki official live song", result)
+        self.assertIn(
+            "https://odysee.com/$/embed/@ayumi:abcd/live-song:0123456789abcdef0123456789abcdef",
+            result,
+        )
+        odysee_search.assert_called_once_with("Ayumi Hamasaki", 4, "audio")
+
     def test_video_embed_rejects_spoofed_hosts_and_non_https_urls(self):
         self.assertIsNone(
             services._safe_video_embed("https://youtube.com.evil.example/watch?v=AbCdEf12345")
