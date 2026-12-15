@@ -24,11 +24,11 @@ jobs:
           COPILOT_AGENT_TOKEN: ${{ secrets.COPILOT_AGENT_TOKEN }}
         run: |
           if [[ -z "${COPILOT_AGENT_TOKEN}" ]]; then
-            echo "::error::Add COPILOT_AGENT_TOKEN in repository Actions secrets."
+            echo "::error::Repository Actions secret COPILOT_AGENT_TOKEN is missing or empty. Add/replace it in Settings > Secrets and variables > Actions, then rerun this workflow."
             exit 1
           fi
 
-      - name: Verify isolated task and assign Copilot
+      - name: Verify isolated task and assign Copilot through the documented Issues API
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.COPILOT_AGENT_TOKEN }}
@@ -37,35 +37,120 @@ jobs:
           set -euo pipefail
           issue_number=50
           base_branch="coding0studio-fix"
-          bot="copilot-swe-agent"
+          bot="copilot-swe-agent[bot]"
           api="https://api.github.com/repos/${GH_REPO}"
-          headers=(
-            -H "Accept: application/vnd.github+json"
-            -H "Authorization: Bearer ${GH_TOKEN}"
-            -H "X-GitHub-Api-Version: 2022-11-28"
-          )
+          response_file="$(mktemp)"
+          trap 'rm -f "${response_file}"' EXIT
+          API_BODY=""
 
-          issue_json="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${api}/issues/${issue_number}")"
+          api_request() {
+            local method="$1"
+            local endpoint="$2"
+            local payload="${3:-}"
+            local attempt=1
+            local http_code=""
+            local curl_rc=0
+            local message=""
+
+            while (( attempt <= 4 )); do
+              if [[ "${method}" == "GET" ]]; then
+                http_code="$(curl --silent --show-error --connect-timeout 15 --max-time 60 \
+                  --output "${response_file}" --write-out '%{http_code}' \
+                  -H "Accept: application/vnd.github+json" \
+                  -H "Authorization: Bearer ${GH_TOKEN}" \
+                  -H "X-GitHub-Api-Version: 2022-11-28" \
+                  "${api}/${endpoint}")" || curl_rc=$?
+              else
+                http_code="$(curl --silent --show-error --connect-timeout 15 --max-time 60 \
+                  --output "${response_file}" --write-out '%{http_code}' \
+                  --request "${method}" \
+                  -H "Accept: application/vnd.github+json" \
+                  -H "Authorization: Bearer ${GH_TOKEN}" \
+                  -H "X-GitHub-Api-Version: 2022-11-28" \
+                  -H "Content-Type: application/json" \
+                  --data "${payload}" "${api}/${endpoint}")" || curl_rc=$?
+              fi
+
+              API_BODY="$(cat "${response_file}" 2>/dev/null || true)"
+              if (( curl_rc == 0 )) && [[ "${http_code}" =~ ^2[0-9][0-9]$ ]]; then
+                return 0
+              fi
+
+              message="$(jq -r '.message // empty' <<< "${API_BODY}" 2>/dev/null || true)"
+              case "${http_code}" in
+                429|500|502|503|504)
+                  ;;
+                403)
+                  if grep -Eqi 'rate limit|secondary rate limit|abuse detection' <<< "${message}"; then
+                    ;;
+                  else
+                    echo "::error::GitHub returned 403. Check fine-grained token permissions (Metadata read; Actions, Contents, Issues and Pull requests read/write), token validity, Copilot subscription, and whether Copilot cloud agent is enabled for this repository."
+                    echo "GitHub message: ${message:-unavailable}"
+                    return 1
+                  fi
+                  ;;
+                401)
+                  echo "::error::GitHub returned 401: COPILOT_AGENT_TOKEN is invalid, expired, revoked, or not a supported user-to-server token. Replace the repository Actions secret; never paste the token into an issue or chat."
+                  return 1
+                  ;;
+                404)
+                  echo "::error::GitHub returned 404: repository/issue/branch is unavailable to this token, or Copilot assignment is not available for this repository."
+                  echo "GitHub message: ${message:-unavailable}"
+                  return 1
+                  ;;
+                422)
+                  echo "::error::GitHub rejected Copilot assignment (422). Check account entitlement, repository Copilot availability, requested base branch, and assignment payload."
+                  echo "GitHub message: ${message:-unavailable}"
+                  return 1
+                  ;;
+                *)
+                  if (( curl_rc != 0 )); then
+                    echo "Transient network/curl failure (exit ${curl_rc})."
+                  else
+                    echo "::error::GitHub API request failed with HTTP ${http_code:-unknown}: ${message:-unavailable}"
+                    return 1
+                  fi
+                  ;;
+              esac
+
+              if (( attempt == 4 )); then
+                echo "::error::GitHub API remained unavailable/rate-limited after 4 attempts. The next hourly scheduled run will retry."
+                echo "Last HTTP status: ${http_code:-curl-error}; GitHub message: ${message:-unavailable}"
+                return 1
+              fi
+              sleep_seconds=$((attempt * 20))
+              echo "Temporary GitHub API/network limit; retrying in ${sleep_seconds}s (attempt ${attempt}/4)."
+              sleep "${sleep_seconds}"
+              attempt=$((attempt + 1))
+              curl_rc=0
+            done
+          }
+
+          api_request GET "issues/${issue_number}"
+          issue_json="${API_BODY}"
           state="$(jq -r '.state // "unknown"' <<< "${issue_json}")"
           if [[ "${state}" != "open" ]]; then
-            echo "Issue #${issue_number} is ${state}; skipping."
+            echo "Issue #${issue_number} is ${state}; no assignment attempted."
             exit 0
           fi
-          if jq -e --arg bot "${bot}" 'any(.assignees[]?; .login == $bot or .login == "copilot-swe-agent[bot]")' <<< "${issue_json}" >/dev/null; then
-            echo "Copilot already assigned; skipping duplicate."
+
+          if jq -e --arg bot "${bot}" 'any(.assignees[]?; .login == $bot or .login == "copilot-swe-agent")' <<< "${issue_json}" >/dev/null; then
+            echo "Copilot is already assigned to Issue #${issue_number}; duplicate assignment suppressed."
+            echo "Assignment alone is not proof of a live session. The separate Code Studio monitor checks session/PR activity and continues safe work if Copilot is stalled."
             exit 0
           fi
+
           if ! jq -e --arg branch "${base_branch}" '(.body // "") | contains($branch)' <<< "${issue_json}" >/dev/null; then
-            echo "::error::Issue does not specify expected base branch."
+            echo "::error::Issue #${issue_number} does not specify expected base branch ${base_branch}."
             exit 1
           fi
 
-          branch_json="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${api}/branches/${base_branch}")"
-          branch_sha="$(jq -r '.commit.sha // empty' <<< "${branch_json}")"
-          [[ -n "${branch_sha}" ]] || { echo "::error::Cannot verify base branch."; exit 1; }
-          echo "Verified ${base_branch} at ${branch_sha}"
+          api_request GET "branches/${base_branch}"
+          branch_sha="$(jq -r '.commit.sha // empty' <<< "${API_BODY}")"
+          [[ -n "${branch_sha}" ]] || { echo "::error::Cannot verify base branch ${base_branch}."; exit 1; }
+          echo "Verified target branch ${base_branch} at ${branch_sha}."
 
-          instructions="Build SIFO Code Studio toward full VSCodium-grade parity plus native SIFO AI chat. Use the SIFO Code Studio Architect custom agent if the GitHub Copilot assignment API supports it. Follow Issue #50: audit architecture; compare VSCodium/Code-OSS/OpenVSCode Server/code-server/Theia; produce parity matrix and ADR; prototype genuine workbench and extension host without removing Monaco until tests pass. Include LSP, DAP, terminal/tasks, Git, Open VSX, licensing, Debian/Podman/offline/resource limits, and integrated SIFO AI Ask/Plan/Edit/Agent/Review/Debug/Test with reviewed multi-file patches and rollback. Use all available tools and strongest available model/reasoning. Keep PR base coding0studio-fix, never master. Preserve provider/Ollama/LiteLLM configuration. Never inspect user secrets, databases, vaults, models, uploads or chat/runtime data; never change host services. Autonomous patching disabled by default. Never merge or self-approve. Run tests and report exact results."
+          instructions="Build SIFO Code Studio toward genuine full VSCodium-grade parity plus native SIFO AI chat. First perform the read-only architecture audit, parity matrix and ADR. Compare VSCodium/Code-OSS/OpenVSCode Server/code-server/Theia. Prototype a real workbench and extension host without removing Monaco until compatibility tests pass. Include LSP, DAP, terminal/tasks, Git, Open VSX, licensing, Debian/Podman/offline/resource constraints, and integrated SIFO AI Ask/Plan/Edit/Agent/Review/Debug/Test with reviewed multi-file patches and rollback. Use all tools actually available to the session and the strongest available model/reasoning. Use coding0studio-fix as the base branch only; never target master. Preserve existing provider/Ollama/LiteLLM configuration. Never inspect user secrets, databases, vaults, models, uploads or chat/runtime data; use synthetic fixtures. Never alter host services. Autonomous patching remains disabled by default. Never merge or self-approve. Run tests and report exact results. If Copilot cannot proceed due entitlement, premium-usage limit, token, or service errors, leave the issue open and report the blocker; do not claim completion."
 
           payload="$(jq -n --arg repo "${GH_REPO}" --arg branch "${base_branch}" --arg instructions "${instructions}" '{
             assignees: ["copilot-swe-agent[bot]"],
@@ -78,16 +163,14 @@ jobs:
             }
           }')"
 
-          result="$(curl --fail-with-body --silent --show-error \
-            --request POST "${headers[@]}" \
-            --header "Content-Type: application/json" \
-            --data "${payload}" "https://api.github.com/copilot/assignments")"
-
-          assigned="$(jq -r --arg bot "${bot}" '[.assignees[]?.login] | index($bot) != null' <<< "${result}")"
-          if [[ "${assigned}" != "true" ]]; then
-            echo "::error::GitHub did not confirm Copilot assignment."
+          # This is the documented REST endpoint for adding Copilot as an issue assignee.
+          api_request POST "issues/${issue_number}/assignees" "${payload}"
+          result="${API_BODY}"
+          if ! jq -e --arg bot "${bot}" 'any(.assignees[]?; .login == $bot or .login == "copilot-swe-agent")' <<< "${result}" >/dev/null; then
+            echo "::error::GitHub accepted the request but did not return Copilot in Issue #${issue_number} assignees."
             jq '{message, assignees}' <<< "${result}"
             exit 1
           fi
-          echo "::notice::Copilot assignment confirmed for Issue #${issue_number} with base branch ${base_branch}."
-          echo "The accepted assignment is not proof of a running session or completed code; verify subsequent Copilot session/PR activity."
+
+          echo "::notice::GitHub confirmed Copilot assignment on Issue #${issue_number}, base branch ${base_branch}."
+          echo "Next verification: confirm an actual Copilot session/activity and a task PR targeting coding0studio-fix. This workflow never equates assignment with completed work."
