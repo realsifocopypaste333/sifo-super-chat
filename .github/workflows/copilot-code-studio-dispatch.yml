@@ -37,7 +37,7 @@ jobs:
           set -euo pipefail
           issue_number=50
           base_branch="coding0studio-fix"
-          bot="copilot-swe-agent[bot]"
+          bot="copilot-swe-agent"
           api="https://api.github.com/repos/${GH_REPO}"
           headers=(
             -H "Accept: application/vnd.github+json"
@@ -51,7 +51,7 @@ jobs:
             echo "Issue #${issue_number} is ${state}; skipping."
             exit 0
           fi
-          if jq -e --arg bot "${bot}" '.assignees[]?.login == $bot' <<< "${issue_json}" >/dev/null; then
+          if jq -e --arg bot "${bot}" 'any(.assignees[]?; .login == $bot or .login == "copilot-swe-agent[bot]")' <<< "${issue_json}" >/dev/null; then
             echo "Copilot already assigned; skipping duplicate."
             exit 0
           fi
