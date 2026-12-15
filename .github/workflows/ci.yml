@@ -17,7 +17,7 @@ jobs:
   sqlite-git-tests:
     name: SQLite-Git integration tests
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -150,3 +150,18 @@ jobs:
             brain_app.test_ollama_tool_fallback \
             brain_app.test_ollama_manager \
             --verbosity 2
+
+      - name: Run Django system checks and complete brain_app regression suite
+        env:
+          DJANGO_SECRET_KEY: ci-only-not-for-production
+          DJANGO_DEBUG: "1"
+        run: |
+          python -m compileall -q brain_app core_project manage.py
+          python manage.py check
+          python manage.py test brain_app --verbosity 2
+
+      - name: Run complete top-level unittest regression suite
+        env:
+          DJANGO_SECRET_KEY: ci-only-not-for-production
+          DJANGO_DEBUG: "1"
+        run: python -m unittest discover -s tests -p 'test_*.py' -v
