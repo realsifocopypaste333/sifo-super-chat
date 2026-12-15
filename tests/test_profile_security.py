@@ -22,6 +22,8 @@ class ProfileNetworkSecurityTests(unittest.TestCase):
             with self.subTest(fragment=fragment):
                 self.assertIn(fragment, security)
         self.assertIn("current installer binds ports 7779, 7780, 11434 and 4000 to all interfaces", checklist)
+        self.assertIn("reachable only from the intended trusted LAN CIDR", checklist)
+        self.assertNotIn("Verify Ollama/LiteLLM are not exposed to LAN clients.", checklist)
         self.assertIn('Environment="OLLAMA_HOST=0.0.0.0:11434"', install)
         self.assertIn("--host 0.0.0.0 --port 4000", install)
 
