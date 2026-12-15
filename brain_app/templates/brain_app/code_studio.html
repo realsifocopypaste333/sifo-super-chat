@@ -103,7 +103,7 @@
             <div class="chat-composer">
               <textarea id="chat-input" rows="2" placeholder="Tanyakan, jelaskan fitur, minta debug, refactor, atau rencanakan perubahan… (Enter untuk kirim, Shift+Enter untuk baris baru)"></textarea>
               <div class="chat-composer-footer">
-                <span class="chat-safety-note">Mode otonom menerapkan patch teks satu-file yang lolos validasi, lalu menjalankan pemeriksaan yang diizinkan. Matikan opsi otonom jika ingin meninjau setiap patch secara manual.</span>
+                <span class="chat-safety-note">Opsi otonom nonaktif secara default. Aktifkan hanya saat Anda menyetujui penerapan otomatis patch teks satu-file yang lolos validasi; selain itu, tinjau dan terapkan setiap patch secara manual.</span>
                 <button id="chat-send" class="tool-button primary">✧ Send to AI team</button>
               </div>
             </div>
@@ -121,7 +121,7 @@
         <label class="field-label" for="coding-goal">CODING MISSION</label>
         <textarea id="coding-goal" class="mission-input" placeholder="Contoh: audit file ini, cari akar masalah, usulkan patch, verifikasi dengan LSP dan tes. Jangan mengubah file tanpa persetujuan saya."></textarea>
         <div class="mission-options"><label class="auto-code-option no-token-option"><input id="no-token-mode" type="checkbox"> <span><strong>No API token mode</strong><small>Automatically use installed local Ollama models only; cloud providers are not called</small></span></label><label>Rounds<select id="coding-rounds"><option value="1" selected>1 round</option><option value="2">2 rounds</option><option value="3">3 rounds</option><option value="consensus">Auto consensus</option><option value="unlimited">Unlimited</option></select></label></div>
-        <label class="auto-code-option"><input id="auto-code-enabled" type="checkbox" checked> <span><strong>Autonomous coding loop</strong><small>Apply validated patches, run checks, and repair failures (up to 2 cycles). Token-saving prompts keep context and output concise.</small></span></label>
+        <label class="auto-code-option"><input id="auto-code-enabled" type="checkbox"> <span><strong>Autonomous coding loop</strong><small>Off by default. When enabled, apply validated single-file patches, run checks, and repair failures (up to 2 cycles).</small></span></label>
         <div class="ai-actions"><button id="run-team" class="tool-button primary wide">✧ Run AI team</button><button id="pause-team" class="tool-button" disabled>Ⅱ Pause</button><button id="resume-team" class="tool-button" disabled>▶ Resume</button><button id="stop-team" class="tool-button danger" disabled>■ Stop</button></div>
         <div class="feed-heading"><span>LIVE AGENT FEED</span><span id="agent-status">READY</span></div>
         <div id="agent-feed" class="agent-feed"><div class="feed-empty">AI agent responses, LSP findings and review notes will appear here.</div></div>

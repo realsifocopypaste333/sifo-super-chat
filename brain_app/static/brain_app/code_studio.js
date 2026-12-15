@@ -959,6 +959,9 @@
     }
   };
   const init = async () => {
+    // Require explicit opt-in on every page load, even if the browser restores form state.
+    const autoCodeToggle = $("auto-code-enabled");
+    if (autoCodeToggle) autoCodeToggle.checked = false;
     try {
       const monacoReady = await Promise.race([
         Promise.resolve(window.sifoMonacoReady).catch(error => { throw error; }),

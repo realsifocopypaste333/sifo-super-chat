@@ -20,7 +20,7 @@ Code Studio is a dedicated, VSCodium-inspired local coding workspace available f
 - Only UTF-8 source/text files are editable in the browser editor. New files can be created only inside existing safe repository directories; file deletion and directory creation are not exposed.
 - Files are limited to 512,000 bytes. Secret files, databases, vaults, dependencies, build output and symlink paths remain excluded by the existing workspace policy.
 - Save uses the SHA-256 observed when the file was opened. If the on-disk file changes meanwhile, save is rejected rather than overwriting concurrent work.
-- Saving and patch application are user actions. AI agents do not silently write files. An approved unified diff is applied by a fixed `git apply` invocation after validation; arbitrary shell commands are never accepted.
+- Manual patch application always requires explicit review and confirmation. The **Autonomous coding loop is disabled by default**; enabling it is an explicit opt-in to apply only validated single-file text patches and run the fixed allow-listed checks (with up to two repair cycles). Patch application uses a fixed `git apply` invocation after validation; arbitrary shell commands are never accepted.
 - Changes are recorded in the Working SQLite store before and after the explicit save. The existing finish-session capture scans the repository Git working tree, so pre-existing dirty Git files may also be included in the session capture.
 
 ## Scope
