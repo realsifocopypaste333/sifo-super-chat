@@ -173,7 +173,7 @@ mulai_ollama() {
   fi
   if command -v ollama >/dev/null 2>&1; then
     mulai_spin "$(m id "memulai ollama (proses SIFO)..." && m en "starting ollama (SIFO-owned process)...")"
-    env OLLAMA_HOST="127.0.0.1:${PORT_OLLAMA}" OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_CONTEXT_LENGTH=262144 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_GPU_OVERHEAD=0 OLLAMA_KEEP_ALIVE=-1 OLLAMA_LOAD_TIMEOUT=5m nohup ollama serve >"$RUN/ollama.log" 2>&1 &
+    env OLLAMA_HOST="0.0.0.0:11434" OLLAMA_ORIGINS="*" OLLAMA_VULKAN=1 OLLAMA_IGPU_ENABLE=1 OLLAMA_FLASH_ATTENTION=1 OLLAMA_KV_CACHE_TYPE=q4_0 OLLAMA_CONTEXT_LENGTH=262144 OLLAMA_MAX_LOADED_MODELS=1 OLLAMA_NUM_PARALLEL=1 OLLAMA_GPU_OVERHEAD=0 OLLAMA_KEEP_ALIVE=-1 OLLAMA_LOAD_TIMEOUT=5m nohup ollama serve >"$RUN/ollama.log" 2>&1 &
     echo $! > "$RUN/ollama.pid"
     touch "$RUN/ollama.kita"
     if tunggu_port "$PORT_OLLAMA"; then
@@ -199,7 +199,7 @@ mulai_litellm() {
   if [ -x "$DIR/venv/bin/litellm" ] && [ -f "$DIR/deploy/litellm_config.yaml" ]; then
     mulai_spin "$(m id "memulai litellm proxy..." && m en "starting litellm proxy...")"
     nohup "$DIR/venv/bin/litellm" --config "$DIR/deploy/litellm_config.yaml" \
-      --host 127.0.0.1 --port "$PORT_LITELLM" >"$RUN/litellm.log" 2>&1 &
+      --host 0.0.0.0 --port "$PORT_LITELLM" >"$RUN/litellm.log" 2>&1 &
     echo $! > "$RUN/litellm.pid"
     touch "$RUN/litellm.kita"
     if tunggu_port "$PORT_LITELLM"; then
