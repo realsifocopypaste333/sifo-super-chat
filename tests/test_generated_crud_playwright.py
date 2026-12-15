@@ -34,9 +34,16 @@ ENGINE_IMPORTS = {
     "patchright": ("patchright.sync_api", "sync_playwright"),
     "invisible": ("invisible_playwright", "InvisiblePlaywright"),
 }
-BROWSER_ENGINE_AVAILABLE = importlib.util.find_spec(
-    ENGINE_IMPORTS[BROWSER_ENGINE][0]
-) is not None
+def _browser_engine_available():
+    """Treat the selected browser engine as an optional test extra."""
+    module_name = ENGINE_IMPORTS[BROWSER_ENGINE][0].split(".", 1)[0]
+    try:
+        return importlib.util.find_spec(module_name) is not None
+    except (ImportError, ModuleNotFoundError, ValueError):
+        return False
+
+
+BROWSER_ENGINE_AVAILABLE = _browser_engine_available()
 
 
 @unittest.skipUnless(
