@@ -40,6 +40,13 @@ class StopAllContractTests(unittest.TestCase):
         self.assertIn('hentikan_unit ollama.service "Ollama" "ollama"', core)
         self.assertNotIn('rm -f "$RUN"/*.kita "$RUN"/*.pid', self.ctl)
 
+    def test_foreground_ai_runtimes_bind_to_loopback_only(self):
+        self.assertIn('OLLAMA_HOST="127.0.0.1:${PORT_OLLAMA}"', self.ctl)
+        self.assertNotIn('OLLAMA_ORIGINS="*"', self.ctl)
+        self.assertNotIn('OLLAMA_HOST="0.0.0.0:11434"', self.ctl)
+        self.assertIn('--host 127.0.0.1 --port "$PORT_LITELLM"', self.ctl)
+        self.assertNotIn('--host 0.0.0.0 --port "$PORT_LITELLM"', self.ctl)
+
     def test_manual_process_kill_is_bound_to_tracked_pid_and_command_identity(self):
         start = self.ctl.index("stop_tracked_process() {")
         end = self.ctl.index("\n}\n", start) + 3
