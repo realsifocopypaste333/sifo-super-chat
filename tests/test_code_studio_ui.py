@@ -1,5 +1,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
+import shutil
+import subprocess
 import unittest
 
 
@@ -106,6 +108,57 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         self.assertIn("default-src 'none'", browser_source)
         self.assertNotIn("require(", browser_source)
         self.assertNotIn("child_process", browser_source)
+
+
+
+    def test_extension_package_targets_existing_node_browser_and_icon_files(self):
+        import json
+
+        extension_root = ROOT / "ide-prototype" / "sifo-vscode-extension"
+        manifest = json.loads((extension_root / "package.json").read_text(encoding="utf-8"))
+        referenced_files = [
+            manifest["main"],
+            manifest["browser"],
+            manifest["contributes"]["viewsContainers"]["activitybar"][0]["icon"],
+        ]
+        for relative_path in referenced_files:
+            with self.subTest(path=relative_path):
+                self.assertTrue(
+                    (extension_root / relative_path).is_file(),
+                    f"Manifest references a missing extension asset: {relative_path}",
+                )
+
+    def test_node_and_browser_extension_entrypoints_pass_node_syntax_checks(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node.js is required to validate extension-host entrypoints.")
+        extension_root = ROOT / "ide-prototype" / "sifo-vscode-extension"
+        node_entry = extension_root / "src" / "extension.js"
+        browser_entry = extension_root / "src" / "web-extension.js"
+
+        node_result = subprocess.run(
+            [node, "--check", str(node_entry)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            node_result.returncode,
+            0,
+            f"Node extension entrypoint syntax error: {node_result.stderr}",
+        )
+
+        browser_result = subprocess.run(
+            [node, "--input-type=module", "--check"],
+            input=browser_entry.read_text(encoding="utf-8"),
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            browser_result.returncode,
+            0,
+            f"Browser extension entrypoint syntax error: {browser_result.stderr}",
+        )
 
 
 
