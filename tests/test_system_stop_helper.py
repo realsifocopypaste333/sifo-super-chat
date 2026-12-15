@@ -92,7 +92,7 @@ esac
     def test_stops_all_allowlisted_systemd_units(self):
         result, remaining, log = self._run_helper()
         self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
-        self.assertIn("[USER SCOPE NOT REQUESTED]", result.stdout)
+        self.assertIn("[USER SCOPE UNVERIFIED]", result.stdout)
         self.assertEqual(remaining.strip(), "")
         for unit in ("sifo-super-chat.service", "sifo-litellm.service",
                      "litellm.service", "ollama.service"):
@@ -101,14 +101,14 @@ esac
     def test_escalates_and_verifies_stuck_litellm_service(self):
         result, remaining, log = self._run_helper(stuck_litellm=True)
         self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
-        self.assertIn("[USER SCOPE NOT REQUESTED]", result.stdout)
+        self.assertIn("[USER SCOPE UNVERIFIED]", result.stdout)
         self.assertEqual(remaining.strip(), "")
         self.assertIn("--signal=SIGKILL litellm.service", log)
 
     def test_reports_incomplete_when_known_user_systemd_bus_is_unavailable(self):
         result, remaining, log = self._run_helper(user_scope=True)
         self.assertEqual(result.returncode, 1, result.stderr + result.stdout)
-        self.assertIn("[USER MANAGER UNAVAILABLE]", result.stdout)
+        self.assertIn("[USER SCOPE UNVERIFIED]", result.stdout)
         # System-scope units must still be inspected even when the invoking
         # desktop user's bus is absent. The fake getent entry models a real
         # SUDO_USER account; no user bus socket is created for that account.
