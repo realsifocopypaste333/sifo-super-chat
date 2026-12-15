@@ -73,13 +73,13 @@ async function smokeHost(hostKind, entrypoint) {
   assert.deepEqual(view.webview.options.localResourceRoots, []);
   assert.match(view.webview.html, /default-src 'none'/);
   assert.match(view.webview.html, /<style nonce="[a-f0-9]+">/);
-  assert.doesNotMatch(view.webview.html, /<script\\b/i);
+  assert.doesNotMatch(view.webview.html, /<script\b/i);
 
   await registrations.commands[0].handler();
   assert.deepEqual(registrations.executedCommands, [
     "workbench.view.extension.sifo-code-studio",
   ]);
-  process.stdout.write(`PASS ${hostKind} extension activation and Chat contributions\\n`);
+  process.stdout.write(`PASS ${hostKind} extension activation and Chat contributions\n`);
 }
 
 async function main() {
@@ -90,6 +90,6 @@ async function main() {
 }
 
 main().catch((error) => {
-  process.stderr.write(`${error.stack || error}\\n`);
+  process.stderr.write(`${error.stack || error}\n`);
   process.exitCode = 1;
 });
