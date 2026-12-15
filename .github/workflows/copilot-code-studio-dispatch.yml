@@ -24,18 +24,17 @@ jobs:
           COPILOT_AGENT_TOKEN: ${{ secrets.COPILOT_AGENT_TOKEN }}
         run: |
           if [[ -z "${COPILOT_AGENT_TOKEN}" ]]; then
-            echo "::error::Add COPILOT_AGENT_TOKEN in repository Actions secrets. Use a user-to-server token with Copilot agent assignment permissions; never use a PAT that lacks this feature."
+            echo "::error::Add COPILOT_AGENT_TOKEN in repository Actions secrets."
             exit 1
           fi
 
-      - name: Verify isolated Code Studio issue and dispatch Copilot
+      - name: Verify isolated task and assign Copilot
         shell: bash
         env:
           GH_TOKEN: ${{ secrets.COPILOT_AGENT_TOKEN }}
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-
           issue_number=50
           base_branch="coding0studio-fix"
           bot="copilot-swe-agent[bot]"
@@ -46,61 +45,47 @@ jobs:
             -H "X-GitHub-Api-Version: 2022-11-28"
           )
 
-          echo "::group::Verify Issue #${issue_number} -> ${base_branch}"
           issue_json="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${api}/issues/${issue_number}")"
           state="$(jq -r '.state // "unknown"' <<< "${issue_json}")"
           if [[ "${state}" != "open" ]]; then
-            echo "Issue #${issue_number} is ${state}; nothing to dispatch."
+            echo "Issue #${issue_number} is ${state}; skipping."
             exit 0
           fi
-
           if jq -e --arg bot "${bot}" '.assignees[]?.login == $bot' <<< "${issue_json}" >/dev/null; then
-            echo "Copilot is already assigned. Avoiding duplicate assignment."
+            echo "Copilot already assigned; skipping duplicate."
             exit 0
           fi
-
           if ! jq -e --arg branch "${base_branch}" '(.body // "") | contains($branch)' <<< "${issue_json}" >/dev/null; then
-            echo "::error::Issue #${issue_number} does not name expected branch ${base_branch}; refusing."
+            echo "::error::Issue does not specify expected base branch."
             exit 1
           fi
 
           branch_json="$(curl --fail-with-body --silent --show-error "${headers[@]}" "${api}/branches/${base_branch}")"
           branch_sha="$(jq -r '.commit.sha // empty' <<< "${branch_json}")"
-          if [[ -z "${branch_sha}" ]]; then
-            echo "::error::Could not verify branch ${base_branch}; refusing."
-            exit 1
-          fi
-          echo "Verified base branch ${base_branch} at ${branch_sha}"
+          [[ -n "${branch_sha}" ]] || { echo "::error::Cannot verify base branch."; exit 1; }
+          echo "Verified ${base_branch} at ${branch_sha}"
 
-          instructions="Work on SIFO Code Studio toward FULL VSCodium-grade parity plus first-class SIFO AI Coding Chat. Use the SIFO Code Studio Architect custom agent. Follow Issue #50 and docs/CODE-STUDIO.md. First produce read-only architecture audit, VSCodium/Code-OSS/OpenVSCode Server/code-server/Theia comparison, real extension-host/Open VSX/licensing analysis, feature parity matrix, and ADR. Then prototype the strongest option without removing Monaco until acceptance tests pass. Include workbench, editor, LSP, DAP debugger, terminal/tasks, Git, extensions, Debian/Podman/offline/resource constraints, and SIFO AI Chat Ask/Plan/Edit/Agent/Review/Debug/Test with reviewed multi-file patches and rollback. Use all tools actually available and strongest model/reasoning available. Keep all work on a task branch whose PR base is coding0studio-fix; never target master. Preserve provider/Ollama/LiteLLM settings and all user data; do not inspect secrets, databases, vaults, models, uploads, or host services. Keep autonomous patching opt-in and disabled by default. Do not merge or self-approve. Run tests and report exact evidence. Open/update a PR targeting coding0studio-fix."
+          instructions="Build SIFO Code Studio toward full VSCodium-grade parity plus native SIFO AI chat. Use the SIFO Code Studio Architect custom agent if the GitHub Copilot assignment API supports it. Follow Issue #50: audit architecture; compare VSCodium/Code-OSS/OpenVSCode Server/code-server/Theia; produce parity matrix and ADR; prototype genuine workbench and extension host without removing Monaco until tests pass. Include LSP, DAP, terminal/tasks, Git, Open VSX, licensing, Debian/Podman/offline/resource limits, and integrated SIFO AI Ask/Plan/Edit/Agent/Review/Debug/Test with reviewed multi-file patches and rollback. Use all available tools and strongest available model/reasoning. Keep PR base coding0studio-fix, never master. Preserve provider/Ollama/LiteLLM configuration. Never inspect user secrets, databases, vaults, models, uploads or chat/runtime data; never change host services. Autonomous patching disabled by default. Never merge or self-approve. Run tests and report exact results."
 
-          payload="$(jq -n \
-            --arg repo "${GH_REPO}" \
-            --arg branch "${base_branch}" \
-            --arg instructions "${instructions}" \
-            '{
-              assignees: ["copilot-swe-agent[bot]"],
-              agent_assignment: {
-                target_repo: $repo,
-                base_branch: $branch,
-                custom_instructions: $instructions,
-                custom_agent: "SIFO Code Studio Architect",
-                model: ""
-              }
-            }')"
+          payload="$(jq -n --arg repo "${GH_REPO}" --arg branch "${base_branch}" --arg instructions "${instructions}" '{
+            assignees: ["copilot-swe-agent[bot]"],
+            agent_assignment: {
+              target_repo: $repo,
+              base_branch: $branch,
+              custom_instructions: $instructions,
+              custom_agent: "",
+              model: ""
+            }
+          }')"
 
           result="$(curl --fail-with-body --silent --show-error \
-            --request POST \
-            "${headers[@]}" \
+            --request POST "${headers[@]}" \
             --header "Content-Type: application/json" \
-            --data "${payload}" \
-            "${api}/issues/${issue_number}/assignees")"
+            --data "${payload}" "${api}/issues/${issue_number}/assignees")"
 
           if ! jq -e --arg bot "${bot}" '.assignees[]?.login == $bot' <<< "${result}" >/dev/null; then
             echo "::error::GitHub did not confirm Copilot assignment."
             jq '{message, assignees}' <<< "${result}"
             exit 1
           fi
-
           echo "::notice::Copilot assigned to Issue #${issue_number} with base branch ${base_branch}."
-          echo "::endgroup::"
