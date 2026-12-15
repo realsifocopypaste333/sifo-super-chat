@@ -1,5 +1,6 @@
 from html.parser import HTMLParser
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import unittest
@@ -100,13 +101,20 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         browser_entry = manifest.get("browser")
         self.assertEqual(browser_entry, "./src/web-extension.js")
         browser_source = (extension_root / "src" / "web-extension.js").read_text(encoding="utf-8")
-        self.assertIn('import * as vscode from "vscode";', browser_source)
+        self.assertIn('const vscode = require("vscode");', browser_source)
         self.assertIn("globalThis.crypto.getRandomValues", browser_source)
         self.assertIn("registerWebviewViewProvider", browser_source)
         self.assertIn("enableScripts: false", browser_source)
         self.assertIn("localResourceRoots: []", browser_source)
         self.assertIn("default-src 'none'", browser_source)
-        self.assertNotIn("require(", browser_source)
+        self.assertIn("exports.activate = activate;", browser_source)
+        self.assertIn("exports.deactivate = deactivate;", browser_source)
+        required_modules = re.findall(
+            r"""\\brequire\\(\\s*["']([^"']+)["']\\s*\\)""",
+            browser_source,
+        )
+        self.assertEqual(required_modules, ["vscode"])
+        self.assertNotRegex(browser_source, r"\\bexport\\s+(?:function|const|class)\\b")
         self.assertNotIn("child_process", browser_source)
 
 
@@ -148,8 +156,7 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         )
 
         browser_result = subprocess.run(
-            [node, "--input-type=module", "--check"],
-            input=browser_entry.read_text(encoding="utf-8"),
+            [node, "--check", str(browser_entry)],
             capture_output=True,
             text=True,
             check=False,
