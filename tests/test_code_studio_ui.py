@@ -90,6 +90,25 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         self.assertNotIn("child_process", source)
 
 
+    def test_extension_manifest_declares_separate_browser_host_entrypoint(self):
+        import json
+
+        extension_root = ROOT / "ide-prototype" / "sifo-vscode-extension"
+        manifest = json.loads((extension_root / "package.json").read_text(encoding="utf-8"))
+        browser_entry = manifest.get("browser")
+        self.assertEqual(browser_entry, "./src/web-extension.js")
+        browser_source = (extension_root / "src" / "web-extension.js").read_text(encoding="utf-8")
+        self.assertIn('import * as vscode from "vscode";', browser_source)
+        self.assertIn("globalThis.crypto.getRandomValues", browser_source)
+        self.assertIn("registerWebviewViewProvider", browser_source)
+        self.assertIn("enableScripts: false", browser_source)
+        self.assertIn("localResourceRoots: []", browser_source)
+        self.assertIn("default-src 'none'", browser_source)
+        self.assertNotIn("require(", browser_source)
+        self.assertNotIn("child_process", browser_source)
+
+
+
 
 if __name__ == "__main__":
     unittest.main()
