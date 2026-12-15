@@ -68,7 +68,7 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
         self.assertEqual(manifest["main"], "./src/extension.js")
         self.assertEqual(manifest["engines"]["vscode"], "^1.90.0")
-        self.assertIn("sifo-code-studio.chat", manifest["activationEvents"])
+        self.assertIn("onView:sifo-code-studio.chat", manifest["activationEvents"])
         self.assertEqual(
             manifest["contributes"]["viewsContainers"]["activitybar"][0]["id"],
             "sifo-code-studio",
