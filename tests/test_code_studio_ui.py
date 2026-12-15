@@ -61,5 +61,35 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         self.assertIn("terapkan setiap patch secara manual", html)
 
 
+    def test_isolated_vscode_extension_manifest_declares_real_workbench_contributions(self):
+        import json
+
+        manifest_path = ROOT / "ide-prototype" / "sifo-vscode-extension" / "package.json"
+        manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+        self.assertEqual(manifest["main"], "./src/extension.js")
+        self.assertEqual(manifest["engines"]["vscode"], "^1.90.0")
+        self.assertIn("sifo-code-studio.chat", manifest["activationEvents"])
+        self.assertEqual(
+            manifest["contributes"]["viewsContainers"]["activitybar"][0]["id"],
+            "sifo-code-studio",
+        )
+        self.assertEqual(
+            manifest["contributes"]["views"]["sifo-code-studio"][0]["id"],
+            "sifo-code-studio.chat",
+        )
+
+    def test_extension_host_prototype_webview_has_no_script_or_resource_access(self):
+        source = (
+            ROOT / "ide-prototype" / "sifo-vscode-extension" / "src" / "extension.js"
+        ).read_text(encoding="utf-8")
+        self.assertIn("enableScripts: false", source)
+        self.assertIn("localResourceRoots: []", source)
+        self.assertIn("default-src 'none'", source)
+        self.assertIn("registerWebviewViewProvider", source)
+        self.assertNotIn("fetch(", source)
+        self.assertNotIn("child_process", source)
+
+
+
 if __name__ == "__main__":
     unittest.main()
