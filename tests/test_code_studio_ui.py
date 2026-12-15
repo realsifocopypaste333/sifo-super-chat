@@ -46,6 +46,14 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         self.assertIn("Project software-license release blocker", content)
         self.assertIn("no declared software license", content)
 
+    def test_architecture_adr_separates_openvscode_mit_source_from_microsoft_product_terms(self):
+        adr = ROOT / "docs" / "CODE-STUDIO-ARCHITECTURE-ADR.md"
+        content = adr.read_text(encoding="utf-8")
+        self.assertIn("OpenVSCode Server licensing and gallery boundary", content)
+        self.assertIn("MIT-licensed VS Code source", content)
+        self.assertIn("Microsoft's Visual Studio Marketplace", content)
+        self.assertIn("Open VSX", content)
+
     def test_ui_explains_autonomous_mode_is_opt_in(self):
         html = TEMPLATE.read_text(encoding="utf-8")
         self.assertIn("Off by default.", html)
