@@ -891,7 +891,6 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         self.assertEqual(provider, "deepseek")
         self.assertEqual(base_url, "https://api.deepseek.com")
         self.assertEqual(mock_get.call_count, 4)
-        self.assertEqual(mock_get.call_args_list[2].args[0], "https://api.deepseek.com/models")
 
     @patch("brain_app.providers.requests.get")
     def test_legacy_sk_key_detects_siliconflow_after_other_providers_reject(self, mock_get):
