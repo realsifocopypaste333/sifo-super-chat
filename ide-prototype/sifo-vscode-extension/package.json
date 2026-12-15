@@ -1,0 +1,44 @@
+{
+  "name": "sifo-code-studio",
+  "displayName": "SIFO Code Studio",
+  "description": "Isolated prototype for a first-party SIFO coding assistant view in a VS Code-compatible workbench.",
+  "version": "0.1.0",
+  "publisher": "sifo",
+  "license": "UNLICENSED",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Other"
+  ],
+  "activationEvents": [
+    "onView:sifo-code-studio.chat",
+    "onCommand:sifo-code-studio.openChat"
+  ],
+  "main": "./src/extension.js",
+  "contributes": {
+    "commands": [
+      {
+        "command": "sifo-code-studio.openChat",
+        "title": "SIFO: Open Coding Chat"
+      }
+    ],
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "sifo-code-studio",
+          "title": "SIFO",
+          "icon": "media/sifo.svg"
+        }
+      ]
+    },
+    "views": {
+      "sifo-code-studio": [
+        {
+          "id": "sifo-code-studio.chat",
+          "name": "Coding Chat"
+        }
+      ]
+    }
+  }
+}
