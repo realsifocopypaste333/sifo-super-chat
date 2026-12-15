@@ -1,6 +1,11 @@
 name: Dispatch SIFO Code Studio Copilot task
 
 on:
+  push:
+    branches:
+      - master
+    paths:
+      - .github/workflows/copilot-code-studio-dispatch.yml
   schedule:
     - cron: "13 * * * *"
 
