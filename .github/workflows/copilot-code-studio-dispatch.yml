@@ -81,7 +81,7 @@ jobs:
           result="$(curl --fail-with-body --silent --show-error \
             --request POST "${headers[@]}" \
             --header "Content-Type: application/json" \
-            --data "${payload}" "${api}/issues/${issue_number}/assignees")"
+            --data "${payload}" "https://api.github.com/copilot/assignments")"
 
           assigned="$(jq -r --arg bot "${bot}" '[.assignees[]?.login] | index($bot) != null' <<< "${result}")"
           if [[ "${assigned}" != "true" ]]; then
