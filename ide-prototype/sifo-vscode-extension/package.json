@@ -40,5 +40,6 @@
         }
       ]
     }
-  }
+  },
+  "browser": "./src/web-extension.js"
 }
