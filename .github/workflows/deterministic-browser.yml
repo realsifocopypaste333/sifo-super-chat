@@ -2,7 +2,7 @@ name: SIFO Generated App Browser E2E
 
 on:
   push:
-    branches: ["ai-detection", "master", "sifo-super-chat-auto-fix"]
+    branches: ["ai-detection", "master", "sifo-super-chat-auto-fix", "coding0studio-fix"]
   pull_request:
     branches: ["ai-detection", "master"]
   workflow_dispatch:
