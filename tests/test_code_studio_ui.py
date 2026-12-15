@@ -5,6 +5,7 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 TEMPLATE = ROOT / "brain_app" / "templates" / "brain_app" / "code_studio.html"
+SCRIPT = ROOT / "brain_app" / "static" / "brain_app" / "code_studio.js"
 
 
 class CodeStudioAutonomyUiTests(unittest.TestCase):
@@ -29,6 +30,12 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
             parser.target,
             "Autonomous coding must require an explicit opt-in on every fresh page load.",
         )
+
+    def test_page_initialization_resets_restored_autonomous_checkbox_state(self):
+        script = SCRIPT.read_text(encoding="utf-8")
+        self.assertIn('const autoCodeToggle = $("auto-code-enabled");', script)
+        self.assertIn("if (autoCodeToggle) autoCodeToggle.checked = false;", script)
+
 
     def test_ui_explains_autonomous_mode_is_opt_in(self):
         html = TEMPLATE.read_text(encoding="utf-8")
