@@ -147,7 +147,7 @@ class NativeIntelligenceIntegrationTests(SimpleTestCase):
             result = services.tool_web_search("Python docs")
         self.assertIn("https://docs.python.org/3/", result)
         self.assertIn("2026-12-01", result)
-        ddgs.return_value.text.assert_called_once_with("Python docs", max_results=8)
+        ddgs.return_value.text.assert_called_once_with("Python docs", max_results=8, backend="auto")
 
     def test_web_fetch_rejects_private_targets_and_redirects(self):
         with patch("brain_app.services.socket.getaddrinfo", return_value=[
@@ -196,7 +196,9 @@ class NativeIntelligenceIntegrationTests(SimpleTestCase):
         self.assertIn("Versioned API reference", result)
         self.assertIn("https://example.test/docs", result)
         self.assertIn("Detailed API documentation.", result)
-        self.assertLessEqual(len(result), 10_000)
+        self.assertGreater(len(result), 10_000)
+        self.assertTrue(result.endswith("Detailed API documentation."))
+        self.assertEqual(result.count("Detailed API documentation."), 500)
 
 
 class ChatResponseLatencyRegressionTests(SimpleTestCase):
