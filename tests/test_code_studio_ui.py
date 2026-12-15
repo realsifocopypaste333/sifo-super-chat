@@ -1,6 +1,5 @@
 from html.parser import HTMLParser
 from pathlib import Path
-import re
 import shutil
 import subprocess
 import unittest
@@ -109,12 +108,13 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         self.assertIn("default-src 'none'", browser_source)
         self.assertIn("exports.activate = activate;", browser_source)
         self.assertIn("exports.deactivate = deactivate;", browser_source)
-        required_modules = re.findall(
-            r"""\\brequire\\(\\s*["']([^"']+)["']\\s*\\)""",
-            browser_source,
-        )
-        self.assertEqual(required_modules, ["vscode"])
-        self.assertNotRegex(browser_source, r"\\bexport\\s+(?:function|const|class)\\b")
+        required_module_lines = [
+            line.strip() for line in browser_source.splitlines() if "require(" in line
+        ]
+        self.assertEqual(required_module_lines, ['const vscode = require("vscode");'])
+        self.assertNotIn("export function", browser_source)
+        self.assertNotIn("export const", browser_source)
+        self.assertNotIn("export class", browser_source)
         self.assertNotIn("child_process", browser_source)
 
 
