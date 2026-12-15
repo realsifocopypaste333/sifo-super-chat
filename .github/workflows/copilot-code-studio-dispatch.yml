@@ -39,6 +39,18 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
+
+          # GitHub Actions secrets can be pasted with a trailing newline. Normalize
+          # whitespace before GitHub CLI builds its Authorization header; never log
+          # the token value or its length.
+          GH_TOKEN="$(printf '%s' "${GH_TOKEN:-}" | tr -d '[:space:]')"
+          export GH_TOKEN
+          if [[ -z "${GH_TOKEN}" ]]; then
+            echo "::error::COPILOT_AGENT_TOKEN is empty after whitespace normalization."
+            exit 1
+          fi
+          export GH_PROMPT_DISABLED=1
+
           issue_number=50
           base_branch="coding0studio-fix"
           bot="copilot-swe-agent[bot]"
