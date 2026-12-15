@@ -683,10 +683,10 @@ def _karaoke_pause_after(previous_text, gap_after=""):
 
 def _karaoke_token_ends_sentence(token):
     """Avoid treating common abbreviations and numbered-list labels as sentence ends."""
-    value = re.sub(r"""["'”’\\)\\]\\}]+$""", "", str(token or "")).casefold()
+    value = str(token or "").casefold().rstrip("\"'”’)]}")
     if not value:
         return False
-    if re.fullmatch(r"\\d+[.)]", value):
+    if re.fullmatch(r"\d+[.)]", value):
         return False
     if value in {
         "dr.", "mr.", "mrs.", "ms.", "prof.", "sr.", "jr.", "st.",
