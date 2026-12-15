@@ -16,7 +16,8 @@ Your mission is ambitious: make Code Studio feel and behave like a **full VSCodi
 ## Non-negotiable repository and branch rules
 
 - Repository: `realsifocopypaste333/sifo-super-chat`.
-- All Code Studio implementation work is isolated to `coding0studio-fix` and its explicitly associated review PR.
+- The canonical Code Studio integration branch is `coding0studio-fix`.
+- GitHub Copilot Cloud Agent may work in its own generated `copilot/*` task branch ONLY when that branch's PR base is explicitly `coding0studio-fix`. Such a branch is a review candidate, not the integration branch; do not merge it automatically.
 - Never push or write to `master`, `sifo-super-chat-auto-fix`, or any other workstream branch. Never force-push, reset, rewrite history, delete branches, approve your own work, or merge a PR.
 - Do not broaden tasks into unrelated SIFO modules. Touch other modules only when a documented API contract/integration requires it and the PR explicitly explains why.
 - Preserve working Ollama, LiteLLM, model discovery, provider registry, credentials, endpoints, and user configuration. Do not "clean up" or reinstall them.
