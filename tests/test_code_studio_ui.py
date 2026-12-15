@@ -1,0 +1,41 @@
+from html.parser import HTMLParser
+from pathlib import Path
+import unittest
+
+
+ROOT = Path(__file__).resolve().parents[1]
+TEMPLATE = ROOT / "brain_app" / "templates" / "brain_app" / "code_studio.html"
+
+
+class CodeStudioAutonomyUiTests(unittest.TestCase):
+    def test_autonomous_coding_is_disabled_by_default(self):
+        class InputParser(HTMLParser):
+            def __init__(self):
+                super().__init__()
+                self.target = None
+
+            def handle_starttag(self, tag, attrs):
+                attributes = dict(attrs)
+                if tag == "input" and attributes.get("id") == "auto-code-enabled":
+                    self.target = attributes
+
+        parser = InputParser()
+        parser.feed(TEMPLATE.read_text(encoding="utf-8"))
+
+        self.assertIsNotNone(parser.target, "Autonomous coding control must remain available.")
+        self.assertEqual(parser.target.get("type"), "checkbox")
+        self.assertNotIn(
+            "checked",
+            parser.target,
+            "Autonomous coding must require an explicit opt-in on every fresh page load.",
+        )
+
+    def test_ui_explains_autonomous_mode_is_opt_in(self):
+        html = TEMPLATE.read_text(encoding="utf-8")
+        self.assertIn("Off by default.", html)
+        self.assertIn("Opsi otonom nonaktif secara default.", html)
+        self.assertIn("terapkan setiap patch secara manual", html)
+
+
+if __name__ == "__main__":
+    unittest.main()
