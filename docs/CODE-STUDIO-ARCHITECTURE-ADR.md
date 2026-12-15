@@ -38,6 +38,21 @@ Evidence: `docs/CODE-STUDIO.md`, `brain_app/static/brain_app/code_studio.js`, `b
 | Eclipse Theia | Extensible IDE framework with VS Code extension compatibility, but not a VS Code fork; coverage has limits/stubs | Strong custom-product architecture and browser/desktop options; more assembly and application development | Open VSX by default; Eclipse ecosystem governance | API coverage gaps and larger custom workbench build relative to reusing upstream VS Code | Not selected unless a measured requirement favors it |
 | Current Monaco-only app | Editor component only; no compatible full VS Code extension host or complete workbench services | Lowest deployment cost; already integrated with SIFO | No full extension gallery | Cannot reach stated product goal by incremental UI imitation alone | Transitional fallback only |
 
+## 3.1 Extension-host runtime compatibility (upstream contract)
+
+VS Code's extension model is not one universal runtime. The target must explicitly support and test these separate execution locations:
+
+| Runtime | Execution environment | Manifest entry | Capabilities and constraints | SIFO acceptance test |
+|---|---|---|---|---|
+| Local Node host | Node.js process on the desktop client | `main` | Node APIs and native modules may be available subject to the host's supported API/version | Activate a minimal Node extension; verify process isolation and workspace trust |
+| Remote Node host | Node.js process on the workspace server/container | `main` plus workspace-compatible `extensionKind` | Runs beside remote workspace files; exact API/server version compatibility is required | Activate a workspace extension in the isolated user runtime; prove it cannot escape its mounted workspace |
+| Web host | Browser WebWorker | `browser` | Browser sandbox; no Node.js APIs or normal Node module loading; web-compatible extensions must bundle their dependencies | Activate a browser-only extension and test its web API surface separately |
+| Declarative-only extension | Workbench contribution without executable entry point | Contributions only | Themes, grammars, snippets and declarative contributions can work without Node or browser code | Install a pinned Open VSX theme/grammar and verify enable/disable/update |
+
+A Node-only extension is not automatically a web extension. Extensions with both `main` and `browser` entry points need separate runtime tests. LSP browser implementations can use WebWorker message transports; native language servers generally require an appropriate Node/remote process. DAP adapters and terminal/task contributions also require explicit platform support and must not be inferred from a successful web-extension activation.
+
+**Release gate:** record the exact upstream product version, VS Code API compatibility version, server/extension-host runtime versions, supported contribution points, and a representative extension test report. A running workbench alone is not evidence of extension compatibility.
+
 ## 4. Feature parity matrix
 
 Legend: **Present** = evidence in current code/docs; **Partial** = constrained or project-specific implementation; **Missing** = no evidence of a complete implementation; **Prototype** = must be proven in the isolated server candidate.
@@ -95,6 +110,19 @@ The SIFO extension should be a thin, versioned client of existing SIFO services,
 6. **Licensing/marketplace:** VS Code source licensing does not grant unrestricted use of Microsoft's Visual Studio Marketplace. Use Open VSX or a properly licensed gallery; audit each extension's own license. Preserve upstream notices and comply with VSCodium/Code-OSS branding, telemetry, redistribution and trademark requirements. Do not promise Microsoft-proprietary extension compatibility.
 7. **Operations:** no production deployment, systemd/Podman changes, firewall changes or package installation in this workstream until a separately reviewed rollout plan and user approval exist.
 
+### 6.1 Project software-license release blocker
+
+The repository's `LICENSE.md` currently states that executable application source code has **no declared software license**; its CC BY-SA 4.0 grant is limited to documentation, original written material, comments and UI strings. This is a separate issue from the licenses of any upstream IDE distribution.
+
+Consequences before publishing or redistributing a SIFO Code Studio product:
+
+- Do not describe the whole SIFO application or a bundled SIFO extension as permissively licensed based on the documentation license.
+- Obtain a maintainer decision and add an explicit, OSI-compatible software license for the executable SIFO code before treating the product as a redistributable software bundle.
+- Audit the SIFO extension, build scripts, generated assets and bundled dependencies individually; preserve notices and attribution.
+- Keep the upstream workbench distribution, its trademarks, telemetry defaults and extension gallery policy separate from SIFO's own licensing decision.
+- Use Open VSX or another gallery whose terms permit the intended distribution. Do not assume Microsoft's Visual Studio Marketplace or proprietary Microsoft extensions are licensed for a third-party product.
+- Until this is resolved, prototype evaluation may proceed in an isolated development environment, but a public binary/distribution release gate remains blocked.
+
 ## 7. Resource and deployment hypotheses (not yet measured)
 
 A real extension host and language/debug services will consume materially more memory, CPU and disk than the current single-page editor. Do not assume a full IDE server is suitable for a low-memory host. Measure a single-user baseline first, then two concurrent isolated users, cold/warm startup, idle RSS, extension activation, LSP indexing, terminal process count and large repository search. Define hard quotas and a documented minimum server profile from measurements rather than guessing. Support Debian and Podman only after a clean reproducible test environment proves it.
@@ -128,6 +156,10 @@ Failure of any gate means keep Monaco as the default and document the gap.
 - code-server workspace access and feature notes: https://coder.com/docs/workspaces/workspace-access/code-server
 - Eclipse Theia project architecture: https://projects.eclipse.org/projects/ecd.theia
 - Theia VS Code extension support and limitations: https://theia-ide.org/docs/extensions/ and https://theia-ide.org/docs/user_install_vscode_extensions/
+- VS Code extension-host architecture and Node/local/remote/web runtime matrix: https://code.visualstudio.com/api/advanced-topics/extension-host
+- VS Code web-extension runtime constraints and browser worker entry point: https://code.visualstudio.com/api/extension-guides/web-extensions
+- VS Code extension runtime security and extension trust: https://code.visualstudio.com/docs/configure/extensions/extension-runtime-security
 - VS Code Server architecture reference (Microsoft product; not a license substitute for third-party forks): https://code.visualstudio.com/docs/remote/vscode-server
+- Microsoft Remote Development FAQ and restrictions on repackaging VS Code Server as a public product: https://code.visualstudio.com/docs/remote/faq
 
 Re-check all upstream links and pinned release details when the prototype branch is created; upstream APIs, extension coverage and licensing terms change over time.
