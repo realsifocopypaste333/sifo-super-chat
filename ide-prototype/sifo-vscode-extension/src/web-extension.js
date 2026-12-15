@@ -1,4 +1,8 @@
-import * as vscode from "vscode";
+"use strict";
+
+// VS Code's browser extension host provides a restricted require shim for
+// exactly the "vscode" module. Keep this file self-contained and browser-safe.
+const vscode = require("vscode");
 
 class SifoChatViewProvider {
   resolveWebviewView(webviewView) {
@@ -34,7 +38,7 @@ class SifoChatViewProvider {
   }
 }
 
-export function activate(context) {
+function activate(context) {
   const provider = new SifoChatViewProvider();
   context.subscriptions.push(
     vscode.window.registerWebviewViewProvider("sifo-code-studio.chat", provider, {
@@ -48,4 +52,7 @@ export function activate(context) {
   );
 }
 
-export function deactivate() {}
+function deactivate() {}
+
+exports.activate = activate;
+exports.deactivate = deactivate;
