@@ -2,23 +2,35 @@
 
 ## LAN deployment model
 
-SIFO can be exposed on a trusted private LAN through the Gunicorn service
-installed by `install.sh`. The service binds to `0.0.0.0:7779`, while
-Ollama and LiteLLM must remain on loopback (`127.0.0.1`). Shipped profiles
-explicitly bind Ollama to loopback and remove any inherited wildcard
-`OLLAMA_ORIGINS`; LiteLLM binds to loopback. Verify the actual listeners with
-`ss -ltnp` after installation or profile changes; do not expose either service
-to LAN clients. Access to the web UI and every
-`api_*` endpoint requires an authenticated Django account.
+The main installer is designed for trusted-LAN access and binds the web UI to
+`0.0.0.0:7779`. **The current default runtime is not loopback-only.** The
+installer and the shipped `sifo-default` / `sifo-laptop-4gb` profiles also
+configure Ollama with `OLLAMA_HOST=0.0.0.0:11434` and
+`OLLAMA_ORIGINS=*`. The generated LiteLLM service binds to
+`0.0.0.0:4000`; the internal Django service is configured on
+`0.0.0.0:7780`. These listeners can be reached through any network interface
+unless a host/network firewall blocks the source. The `OLLAMA_URL` and
+`LITELLM_URL` values pointing at `127.0.0.1` are client destinations; they do
+not restrict the servers' listening interfaces.
 
-The installer uses DHCP-safe host validation: Django's wildcard host setting is
-bounded by `LanHostValidationMiddleware`, which accepts loopback/private IP
-addresses and local hostnames while rejecting public DNS hosts and malformed
-authorities. The installer does not need a fixed LAN IP or hostname. It can add
-a UFW rule restricted to an optional LAN CIDR when UFW is active.
-`DJANGO_ALLOWED_HOSTS` is honored as a second, exact Django host allowlist;
-when the installer uses `*` for DHCP-safe LAN access, the middleware remains
-the effective private-network boundary.
+The installer's LAN firewall prompt is optional. It adds UFW allow rules for
+ports 7779, 7780, 11434 and 4000 only when a non-empty LAN CIDR is supplied and
+UFW is already active. Leaving the CIDR blank skips those rules; inactive UFW
+produces a warning but does not enable or configure a firewall. Added allow
+rules also do not remove pre-existing broad allow rules. **Do not expose ports
+7780, 11434 or 4000 to the public internet, guest Wi-Fi, or untrusted networks.**
+Before deployment, verify the actual listeners and effective firewall policy
+with `ss -ltnp` and the host/network firewall. Restrict backend ports to the
+specific trusted LAN CIDR, or change the service binding to loopback only after
+testing the required LAN workflows. `OLLAMA_ORIGINS=*` relaxes browser-origin
+checks; it is not authentication and does not replace network filtering.
+
+Django's wildcard host setting is bounded by `LanHostValidationMiddleware`,
+which accepts loopback/private IP addresses and local hostnames while rejecting
+public DNS hosts and malformed authorities. That middleware protects Django
+host validation; it does **not** protect the separate Ollama or LiteLLM
+listeners. `DJANGO_ALLOWED_HOSTS` is honored as a second, exact Django host
+allowlist.
 
 ## Accounts and roles
 
@@ -70,8 +82,10 @@ The optional companion ecosystem can add other listeners. The native Hermes Weba
 1. Keep `.env` private with mode 0600 and use a persistent high-entropy
    `DJANGO_SECRET_KEY`.
 2. Keep `DJANGO_DEBUG=0`; rely on the LAN host-validation middleware and use the optional firewall CIDR restriction where appropriate.
-3. Keep Ollama and LiteLLM on loopback/private interfaces; never publish their
-   ports directly to the LAN.
+3. The current installer binds Ollama and LiteLLM to all interfaces. Restrict
+   ports 11434 and 4000 with an effective firewall rule for the intended LAN
+   CIDR; do not expose them to public or untrusted networks. Treat loopback-only
+   binding as a separate profile change that requires runtime verification.
 4. Use a firewall allow rule for the LAN CIDR only.
 5. Keep `CLI_MODE=restricted`; never enable unrestricted CLI for network use.
 6. Back up SQLite databases, vaults, uploaded files, and model configuration.
