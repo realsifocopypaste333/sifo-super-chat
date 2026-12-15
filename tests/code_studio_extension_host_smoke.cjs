@@ -75,6 +75,17 @@ async function smokeHost(hostKind, entrypoint) {
   assert.match(view.webview.html, /<style nonce="[a-f0-9]+">/);
   assert.doesNotMatch(view.webview.html, /<script\b/i);
 
+  // Each webview document must get a fresh CSP nonce.
+  const firstNonce = view.webview.html.match(/<style nonce="([a-f0-9]+)">/)?.[1];
+  const secondView = { webview: { options: null, html: "" } };
+  registrations.views[0].provider.resolveWebviewView(secondView);
+  const secondNonce = secondView.webview.html.match(/<style nonce="([a-f0-9]+)">/)?.[1];
+  assert.ok(secondNonce, `${hostKind}: second webview CSP nonce missing`);
+  assert.notEqual(secondNonce, firstNonce, `${hostKind}: CSP nonce reused across webviews`);
+  assert.equal(secondView.webview.options.enableScripts, false);
+  assert.equal(secondView.webview.options.localResourceRoots.length, 0);
+  assert.doesNotMatch(secondView.webview.html, /<script\b/i);
+
   await registrations.commands[0].handler();
   assert.deepEqual(registrations.executedCommands, [
     "workbench.view.extension.sifo-code-studio",
