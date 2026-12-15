@@ -169,6 +169,28 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
 
 
 
+    def test_node_and_browser_extension_activation_with_mocked_vscode_api(self):
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "Node.js is required to run extension activation smoke tests.")
+        extension_root = ROOT / "ide-prototype" / "sifo-vscode-extension"
+        smoke_script = ROOT / "tests" / "code_studio_extension_host_smoke.cjs"
+
+        result = subprocess.run(
+            [node, str(smoke_script), str(extension_root)],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        self.assertEqual(
+            result.returncode,
+            0,
+            f"Extension host activation smoke test failed: {result.stderr}",
+        )
+        self.assertIn("PASS node extension activation", result.stdout)
+        self.assertIn("PASS browser extension activation", result.stdout)
+
+
+
 
 if __name__ == "__main__":
     unittest.main()
