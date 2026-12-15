@@ -1,7 +1,6 @@
 name: Dispatch SIFO Code Studio Copilot task
 
 on:
-  workflow_dispatch:
   schedule:
     - cron: "13 * * * *"
 
@@ -82,7 +81,7 @@ jobs:
                   ;;
                 403)
                   if grep -Eqi 'rate limit|secondary rate limit|abuse detection' <<< "${message}"; then
-                    ;;
+                    :
                   else
                     echo "::error::GitHub returned 403. Check fine-grained token permissions (Metadata read; Actions, Contents, Issues and Pull requests read/write), token validity, Copilot subscription, and whether Copilot cloud agent is enabled for this repository."
                     echo "GitHub message: ${message:-unavailable}"
