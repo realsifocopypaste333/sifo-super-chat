@@ -86,7 +86,9 @@ Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Py
 - [ ] Uninstaller restores/removes only SIFO-owned Ollama backend drop-in and leaves Ollama/model store installed.
 - [ ] Existing configuration backup and restore.
 - [ ] systemd service start/stop/restart and journal logs.
-- [ ] Ollama and LiteLLM listen only on loopback.
+- [ ] Verify actual Ollama, LiteLLM, Django and web listeners with `ss -ltnp`; the current installer binds ports 7779, 7780, 11434 and 4000 to all interfaces.
+- [ ] Verify an effective host/network firewall restricts ports 7780, 11434 and 4000 to the intended trusted LAN CIDR; confirm no pre-existing broad allow rule overrides it. The installer only adds UFW CIDR allow rules when a CIDR is supplied and UFW is already active.
+- [ ] If the deployment is intended to be local-only, change the Ollama/LiteLLM service bindings to loopback in the managed profile and verify the actual listeners after restart; do not assume `OLLAMA_URL=127.0.0.1` changes the Ollama server bind.
 - [ ] SIFO web listener is reachable only on intended LAN interfaces/subnet.
 - [ ] HTTPS reverse proxy and firewall; direct port 7779 blocked when proxy is used.
 - [ ] SQLite integrity, orchestrator check/sync, Git vault snapshot and restore.
@@ -99,7 +101,7 @@ Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Py
 - [ ] Keep `DJANGO_DEBUG=0`, exact allowed hosts, persistent high-entropy secret and `.env` mode 0600.
 - [ ] Keep `CLI_MODE=restricted`.
 - [ ] Verify every API route has authentication and correct staff authorization.
-- [ ] Verify Ollama/LiteLLM are not exposed to LAN clients.
+- [ ] Verify Ollama/LiteLLM are reachable only from the intended trusted LAN CIDR and are blocked from public, guest and untrusted networks; the current installer binds backend listeners to all interfaces, so this requires a verified host/network firewall.
 - [ ] Verify reverse proxy TLS and secure cookie settings for HTTPS deployments.
 - [ ] Review shared workspace warning: knowledge, files and provider/model config are not isolated by account.
 - [ ] Do not expose this version to mutually untrusted tenants or public internet.

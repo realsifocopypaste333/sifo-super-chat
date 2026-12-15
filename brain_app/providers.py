@@ -1492,7 +1492,7 @@ def _raise_openrouter_http_error(response, endpoint, api_key=""):
     if status == 401:
         raise ValueError(
             f"OpenRouter {endpoint} menolak autentikasi (HTTP 401). "
-            "Key tidak valid, sudah dicabut/kedaluwarsa, atau bukan inference key."
+            "API key tidak valid, sudah dicabut/kedaluwarsa, atau bukan inference key."
             + detail
         )
     if status == 402:
@@ -1504,7 +1504,7 @@ def _raise_openrouter_http_error(response, endpoint, api_key=""):
     if status == 403:
         raise RuntimeError(
             f"OpenRouter {endpoint} menolak akses (HTTP 403). Ini dapat berarti budget/guardrail key atau workspace habis, "
-            "key dibatasi, atau izin endpoint tidak mencukupi; bukan otomatis berarti token salah."
+            "key dibatasi, atau izin endpoint tidak mencukupi; status 403 ini tidak otomatis menunjukkan autentikasi gagal."
             + detail
         )
     if status == 429:
@@ -1867,9 +1867,9 @@ def detect_custom_provider(api_key, provider_hint="", account_id=""):
                 provider = "requesty"
             else:
                 raise ValueError(
-                    "Key berformat sk- belum terverifikasi. Status pemeriksaan read-only: "
+                    "Key sk- belum terverifikasi. Status pemeriksaan read-only: "
                     + ", ".join(f"{name}={status}" for name, status in statuses.items())
-                    + ". Pilih provider asal secara manual bila key berasal dari Requesty, "
+                    + ". Pilih provider asal key secara manual bila key berasal dari Requesty, "
                     "OpenAI, DeepSeek, atau SiliconFlow."
                 )
         else:
@@ -3721,7 +3721,7 @@ def _ollama_tool_template_error(exc):
     return any(marker in detail for marker in (
         "template", "tool", "function", "num_gpu", "num_ctx",
         "unsupported option", "unknown option", "invalid option",
-        "does not support", "not supported",
+        "does not support", "not supported", "value looks like object", "can’t find closing",
     ))
 
 

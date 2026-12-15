@@ -681,6 +681,21 @@ def _karaoke_pause_after(previous_text, gap_after=""):
     return KARAOKE_WORD_PAUSE_SECONDS
 
 
+def _karaoke_token_ends_sentence(token):
+    """Avoid treating common abbreviations and numbered-list labels as sentence ends."""
+    value = str(token or "").casefold().rstrip("\"'”’)]}")
+    if not value:
+        return False
+    if re.fullmatch(r"\d+[.)]", value):
+        return False
+    if value in {
+        "dr.", "mr.", "mrs.", "ms.", "prof.", "sr.", "jr.", "st.",
+        "vs.", "etc.", "e.g.", "i.e.",
+    }:
+        return False
+    return value.endswith((".", "!", "?", "。", "！", "？", "…"))
+
+
 def _pecah_segment_dengan_offset(teks, maks_kata=32):
     """Group karaoke into short speech phrases while preserving exact source offsets.
 
@@ -701,7 +716,7 @@ def _pecah_segment_dengan_offset(teks, maks_kata=32):
         next_token = tokens[index + 1] if index + 1 < len(tokens) else None
         word_count = index - first_token_index + 1
         gap = teks[token.end():next_token.start()] if next_token else ""
-        sentence_end = token.group()[-1:] in {".", "!", "?", "。", "！", "？", "…"}
+        sentence_end = _karaoke_token_ends_sentence(token.group())
         paragraph_end = "\n\n" in gap or "\r\n\r\n" in gap
         if word_count >= max_words or sentence_end or paragraph_end or next_token is None:
             first_token = tokens[first_token_index]

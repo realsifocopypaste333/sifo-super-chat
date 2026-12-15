@@ -650,7 +650,10 @@ def _schedule_chat_learning(pertanyaan, jawaban_ai, konteks_baru=""):
     """Queue evidence-backed learning without delaying the already generated reply."""
     if not str(konteks_baru or "").strip():
         return False
-    if not _CHAT_LEARNING_SLOTS.acquire(blocking=False):
+    # Capture the semaphore used for this reservation so the completion callback
+    # releases the same slot even if the global is swapped during a test/reconfiguration.
+    learning_slots = _CHAT_LEARNING_SLOTS
+    if not learning_slots.acquire(blocking=False):
         logger.info("Skipping deferred self-learning: bounded queue is full")
         return False
     try:
@@ -658,12 +661,12 @@ def _schedule_chat_learning(pertanyaan, jawaban_ai, konteks_baru=""):
             belajar_dari_interaksi, pertanyaan, jawaban_ai, konteks_baru
         )
     except Exception:
-        _CHAT_LEARNING_SLOTS.release()
+        learning_slots.release()
         logger.exception("Could not queue deferred chat learning")
         return False
 
     def finish_learning(task):
-        _CHAT_LEARNING_SLOTS.release()
+        learning_slots.release()
         try:
             result = task.result()
             if isinstance(result, dict) and result.get("ok"):
@@ -1537,7 +1540,7 @@ def _fetch_public_web_page(url: str, max_bytes: int = 32 * 1024 * 1024) -> dict:
             location = response.headers.get("Location")
             response.close()
             if not location or redirect_number >= 5:
-                raise ValueError("Redirect halaman tidak valid atau terlalu banyak.")
+                raise ValueError("Redirect tidak diikuti karena URL tujuan tidak valid atau batas lima redirect tercapai.")
             current_url = urljoin(current_url, location)
             continue
         response.raise_for_status()

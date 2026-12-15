@@ -21,7 +21,8 @@ class PersistentSecretKeyTests(unittest.TestCase):
             self.assertEqual(first, second)
             self.assertGreaterEqual(len(first), 32)
             self.assertEqual(stat.S_IMODE(os.stat(key_file).st_mode), 0o600)
-            self.assertEqual(open(key_file, encoding="utf-8").read().strip(), first)
+            with open(key_file, encoding="utf-8") as stored_key_file:
+                self.assertEqual(stored_key_file.read().strip(), first)
 
     def test_explicit_environment_key_takes_precedence(self):
         with tempfile.TemporaryDirectory() as directory:

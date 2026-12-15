@@ -39,6 +39,7 @@ class StopAllContractTests(unittest.TestCase):
         core = self.ctl[core_start:core_end]
         self.assertIn('hentikan_unit ollama.service "Ollama" "ollama"', core)
         self.assertNotIn('rm -f "$RUN"/*.kita "$RUN"/*.pid', self.ctl)
+        self.assertIn('rm -f "$RUN/ollama.kita" "$RUN/ollama.pid" "$RUN/litellm.kita" "$RUN/litellm.pid"', self.ctl)
 
     def test_manual_process_kill_is_bound_to_tracked_pid_and_command_identity(self):
         start = self.ctl.index("stop_tracked_process() {")

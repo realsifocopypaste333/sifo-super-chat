@@ -16,7 +16,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for script in sifo-ecosystem.sh sifo-control-center.sh sifo-ctl.sh sifo-env.sh install.sh install-sifo-super-chat.sh; do
+          for script in sifo-ecosystem.sh sifo-control-center.sh sifo-ctl.sh sifo-env.sh sifo-system-stop.sh sifo-desktop.sh install.sh install-sifo-super-chat.sh uninstall.sh uninstaller.sh; do
             bash -n "$script"
           done
       - name: Test safe .env loading

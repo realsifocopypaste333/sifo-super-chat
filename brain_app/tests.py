@@ -1,4 +1,4 @@
-from unittest.mock import Mock, patch
+from unittest.mock import MagicMock, Mock, patch
 import io
 import wave
 import requests
@@ -63,36 +63,32 @@ class TtsKaraokeEngineTests(SimpleTestCase):
             )
 
         self.assertTrue(wav.startswith(b"RIFF"))
-        self.assertEqual([item["teks"] for item in timeline], ["Halo", "dunia."])
+        self.assertEqual([item["teks"] for item in timeline], ["Halo dunia."])
         self.assertEqual(timeline[0]["indeks_mulai"], 0)
-        self.assertEqual(timeline[1]["indeks_mulai"], 5)
-        self.assertEqual(timeline[1]["indeks_selesai"], len("Halo dunia."))
-        self.assertEqual(timeline[1]["jeda_sebelum"], 0.5)
+        self.assertEqual(timeline[0]["indeks_selesai"], len("Halo dunia."))
+        self.assertEqual(timeline[0]["jeda_sebelum"], 0.0)
         resolve.assert_called_once_with("id", None)
-        self.assertEqual(synth.call_count, 2)
-        self.assertEqual(
-            [call.args[2] for call in synth.call_args_list],
-            ["Halo", "dunia."],
-        )
-
-    def test_karaoke_splitter_uses_one_word_per_segment_and_preserves_offsets(self):
+        synth.assert_called_once_with("/usr/bin/espeak-ng", "id", "Halo dunia.")
+    def test_karaoke_splitter_groups_natural_phrases_and_preserves_offsets(self):
         text = "Dr. Smith datang. Ini contoh kedua!"
         chunks = media_engine._pecah_segment_dengan_offset(text)
         self.assertEqual([item[0] for item in chunks], [
-            "Dr.", "Smith", "datang.", "Ini", "contoh", "kedua!"
+            "Dr. Smith datang.", "Ini contoh kedua!"
         ])
         for segment, start, end in chunks:
             self.assertEqual(text[start:end], segment)
         long_sentence = " ".join(f"kata{index}" for index in range(30))
-        self.assertEqual(len(media_engine._pecah_segment_dengan_offset(long_sentence)), 30)
-        paragraphs = media_engine._pecah_segment_dengan_offset("Baris pertama\nBaris kedua")
-        self.assertEqual([item[0] for item in paragraphs], ["Baris", "pertama", "Baris", "kedua"])
+        self.assertEqual(len(media_engine._pecah_segment_dengan_offset(long_sentence)), 1)
+        self.assertEqual(len(media_engine._pecah_segment_dengan_offset(long_sentence, maks_kata=3)), 10)
+        paragraphs = media_engine._pecah_segment_dengan_offset("Baris pertama\n\nBaris kedua")
+        self.assertEqual([item[0] for item in paragraphs], [
+            "Baris pertama", "Baris kedua"
+        ])
         numbered = media_engine._pecah_segment_dengan_offset("1. Langkah pertama. 2. Langkah kedua.")
         self.assertEqual([item[0] for item in numbered], [
-            "1.", "Langkah", "pertama.", "2.", "Langkah", "kedua."
+            "1. Langkah pertama.", "2. Langkah kedua."
         ])
-
-    def test_karaoke_inserts_exact_half_second_silence_between_each_word(self):
+    def test_karaoke_inserts_natural_sentence_pause_between_phrases(self):
         audio = self._wav_bytes()
         with patch("brain_app.media._muat_voice", return_value=object()), \
              patch("brain_app.media._sintesis_piper", return_value=audio) as synth:
@@ -100,20 +96,29 @@ class TtsKaraokeEngineTests(SimpleTestCase):
                 "Halo dunia. Apa kabar?", bahasa="id"
             )
 
-        self.assertEqual([item["teks"] for item in timeline], ["Halo", "dunia.", "Apa", "kabar?"])
+        self.assertEqual([item["teks"] for item in timeline], [
+            "Halo dunia.", "Apa kabar?"
+        ])
         self.assertEqual(timeline[0]["jeda_sebelum"], 0.0)
-        self.assertTrue(all(item["jeda_sebelum"] == 0.5 for item in timeline[1:]))
-        for previous, current in zip(timeline, timeline[1:]):
-            self.assertAlmostEqual(current["mulai"] - previous["selesai"], 0.5, places=3)
-        self.assertEqual(synth.call_count, 4)
+        self.assertEqual(timeline[1]["jeda_sebelum"], media_engine.KARAOKE_SENTENCE_PAUSE_SECONDS)
+        self.assertAlmostEqual(
+            timeline[1]["mulai"] - timeline[0]["selesai"],
+            media_engine.KARAOKE_SENTENCE_PAUSE_SECONDS,
+            places=3,
+        )
+        self.assertEqual(synth.call_count, 2)
+        self.assertEqual(
+            [call.args[1] for call in synth.call_args_list],
+            ["Halo dunia.", "Apa kabar?"],
+        )
+        silence_frames = int(round(22050 * media_engine.KARAOKE_SENTENCE_PAUSE_SECONDS))
         with wave.open(io.BytesIO(wav), "rb") as result:
             self.assertEqual(result.getframerate(), 22050)
-            self.assertEqual(result.getnframes(), 4 * 220 + 3 * 11025)
+            self.assertEqual(result.getnframes(), 2 * 220 + silence_frames)
             frames = result.readframes(result.getnframes())
         silence_start = 220 * 2
-        silence_end = silence_start + 11025 * 2
-        self.assertEqual(frames[silence_start:silence_end], b"\x00" * (11025 * 2))
-
+        silence_end = silence_start + silence_frames * 2
+        self.assertEqual(frames[silence_start:silence_end], b"\x00" * (silence_frames * 2))
     def test_karaoke_keeps_piper_as_default_engine(self):
         audio = self._wav_bytes()
         voice = object()
@@ -122,11 +127,9 @@ class TtsKaraokeEngineTests(SimpleTestCase):
             wav, timeline = media_engine.karaoke_wav("Halo dunia.", bahasa="id")
 
         self.assertTrue(wav.startswith(b"RIFF"))
-        self.assertEqual([item["teks"] for item in timeline], ["Halo", "dunia."])
+        self.assertEqual([item["teks"] for item in timeline], ["Halo dunia."])
         load_voice.assert_called_once_with(None, "id")
-        self.assertEqual([call.args[1] for call in synth.call_args_list], ["Halo", "dunia."])
-        self.assertEqual(synth.call_count, 2)
-
+        synth.assert_called_once_with(voice, "Halo dunia.")
     def test_karaoke_rejects_unknown_engine(self):
         with self.assertRaisesRegex(ValueError, "Engine TTS tidak dikenal"):
             media_engine.karaoke_wav("Halo dunia.", bahasa="id", engine="unknown")
@@ -886,7 +889,7 @@ class RequestyProviderIsolationTests(SimpleTestCase):
         provider, label, base_url = provider_engine.detect_custom_provider("sk-deepseek-test")
 
         self.assertEqual(provider, "deepseek")
-        self.assertEqual(base_url, "https://api.deepseek.com/v1")
+        self.assertEqual(base_url, "https://api.deepseek.com")
         self.assertEqual(mock_get.call_count, 4)
 
     @patch("brain_app.providers.requests.get")
@@ -1054,7 +1057,7 @@ class YoutubeYtDlpSearchTests(SimpleTestCase):
         import sys
         from brain_app import services as services_engine
 
-        extractor = Mock()
+        extractor = MagicMock()
         extractor.__enter__.return_value = extractor
         extractor.extract_info.return_value = {
             "entries": [
@@ -1068,7 +1071,7 @@ class YoutubeYtDlpSearchTests(SimpleTestCase):
                 {"id": "not-a-video-id", "title": "Invalid"},
             ]
         }
-        yt_dlp_module = Mock()
+        yt_dlp_module = MagicMock()
         yt_dlp_module.YoutubeDL.return_value = extractor
 
         with patch.dict(sys.modules, {"yt_dlp": yt_dlp_module}):
@@ -1096,13 +1099,13 @@ class YoutubeYtDlpSearchTests(SimpleTestCase):
         import sys
         from brain_app import services as services_engine
 
-        extractor = Mock()
+        extractor = MagicMock()
         extractor.__enter__.return_value = extractor
         extractor.extract_info.side_effect = [
             {"entries": []},
             {"entries": [{"id": "dQw4w9WgXcQ", "title": "Fallback result"}]},
         ]
-        yt_dlp_module = Mock()
+        yt_dlp_module = MagicMock()
         yt_dlp_module.YoutubeDL.return_value = extractor
 
         with patch.dict(sys.modules, {"yt_dlp": yt_dlp_module}):
