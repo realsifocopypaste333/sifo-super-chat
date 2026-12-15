@@ -185,14 +185,95 @@ jobs:
             }
           }')"
 
-          # This is the documented REST endpoint for adding Copilot as an issue assignee.
-          api_request POST "issues/${issue_number}/assignees" "${payload}"
-          result="${API_BODY}"
-          if ! jq -e --arg bot "${bot}" 'any(.assignees[]?; .login == $bot or .login == "copilot-swe-agent")' <<< "${result}" >/dev/null; then
-            echo "::error::GitHub accepted the request but did not return Copilot in Issue #${issue_number} assignees."
-            jq '{message, assignees}' <<< "${result}"
+          # First prove that Copilot cloud agent is eligible for this repository,
+          # then assign the issue using GitHub's documented GraphQL issues API.
+          owner="${GH_REPO%%/*}"
+          repo_name="${GH_REPO#*/}"
+          gql_query="$(jq -n --arg owner "${owner}" --arg repo "${repo_name}" '{
+            query: ("query { repository(owner: \"" + $owner + "\", name: \"" + $repo + "\") { id issue(number: 50) { id state assignees(first: 10) { nodes { login } } } suggestedActors(capabilities: [CAN_BE_ASSIGNED], first: 100) { nodes { login __typename ... on Bot { id } } } } }")
+          }')"
+
+          gql_http="$(curl --silent --show-error --connect-timeout 15 --max-time 60 \
+            --output "${response_file}" --write-out '%{http_code}' \
+            --request POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -H "Content-Type: application/json" \
+            -H "GraphQL-Features: coding_agent_model_selection" \
+            --data-binary "${gql_query}" https://api.github.com/graphql)" || {
+              echo "::error::Could not reach GitHub GraphQL API (curl transport failure)."
+              exit 1
+            } 
+          gql_body="$(cat "${response_file}")"
+          if [[ ! "${gql_http}" =~ ^2[0-9][0-9]$ ]]; then
+            echo "::error::GitHub GraphQL preflight failed with HTTP ${gql_http}:"
+            jq -r '.message // (.errors[]?.message) // "No diagnostic returned"' <<< "${gql_body}" 2>/dev/null || true
+            exit 1
+          fi
+          gql_errors="$(jq -r '[.errors[]?.message] | join("; ")' <<< "${gql_body}")"
+          if [[ -n "${gql_errors}" ]]; then
+            echo "::error::GitHub GraphQL preflight rejected the token or query: ${gql_errors}"
             exit 1
           fi
 
-          echo "::notice::GitHub confirmed Copilot assignment on Issue #${issue_number}, base branch ${base_branch}."
-          echo "Next verification: confirm an actual Copilot session/activity and a task PR targeting coding0studio-fix. This workflow never equates assignment with completed work."
+          repo_id="$(jq -r '.data.repository.id // empty' <<< "${gql_body}")"
+          issue_id="$(jq -r '.data.repository.issue.id // empty' <<< "${gql_body}")"
+          issue_state="$(jq -r '.data.repository.issue.state // "unknown"' <<< "${gql_body}")"
+          copilot_id="$(jq -r '.data.repository.suggestedActors.nodes[]? | select(.login == "copilot-swe-agent") | .id // empty' <<< "${gql_body}" | head -n 1)"
+          [[ -n "${repo_id}" && -n "${issue_id}" ]] || {
+            echo "::error::GitHub did not return repository/Issue #${issue_number} GraphQL IDs."
+            exit 1
+          }
+
+          if [[ "${issue_state}" != "OPEN" ]]; then
+            echo "Issue #${issue_number} is ${issue_state}; no assignment attempted."
+            exit 0
+          fi
+
+          if jq -e '.data.repository.issue.assignees.nodes[]? | select(.login == "copilot-swe-agent" or .login == "copilot-swe-agent[bot]")' <<< "${gql_body}" >/dev/null; then
+            echo "Copilot is already assigned to Issue #${issue_number}; duplicate assignment suppressed."
+            exit 0
+          fi
+
+          if [[ -z "${copilot_id}" ]]; then
+            echo "::error::Copilot is not listed in repository suggestedActors(CAN_BE_ASSIGNED). Enable Copilot cloud agent for this repository/account and verify the paid Copilot plan before retrying."
+            exit 1
+          fi
+
+          mutation="$(jq -nr --arg issue_id "${issue_id}" --arg bot_id "${copilot_id}" --arg repo_id "${repo_id}" --arg branch "${base_branch}" --arg instructions "${instructions}" '
+            "mutation { addAssigneesToAssignable(input: { assignableId: \"" + $issue_id + "\", assigneeIds: [\"" + $bot_id + "\"], agentAssignment: { targetRepositoryId: \"" + $repo_id + "\", baseRef: \"" + $branch + "\", customInstructions: " + ($instructions | tojson) + ", customAgent: \"\", model: \"\" } }) { assignable { ... on Issue { id assignees(first: 10) { nodes { login } } } } } }"
+          ')"
+          mutation_payload="$(jq -n --arg query "${mutation}" '{query: $query}')"
+
+          mutation_http="$(curl --silent --show-error --connect-timeout 15 --max-time 60 \
+            --output "${response_file}" --write-out '%{http_code}' \
+            --request POST \
+            -H "Accept: application/vnd.github+json" \
+            -H "Authorization: Bearer ${GH_TOKEN}" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            -H "Content-Type: application/json" \
+            -H "GraphQL-Features: coding_agent_model_selection" \
+            --data-binary "${mutation_payload}" https://api.github.com/graphql)" || {
+              echo "::error::Copilot GraphQL assignment transport failure."
+              exit 1
+            }
+          mutation_body="$(cat "${response_file}")"
+          if [[ ! "${mutation_http}" =~ ^2[0-9][0-9]$ ]]; then
+            echo "::error::GitHub rejected Copilot assignment with HTTP ${mutation_http}:"
+            jq -r '.message // ([.errors[]?.message] | join("; ")) // "No diagnostic returned"' <<< "${mutation_body}" 2>/dev/null || true
+            exit 1
+          fi
+          mutation_errors="$(jq -r '[.errors[]?.message] | join("; ")' <<< "${mutation_body}")"
+          if [[ -n "${mutation_errors}" ]]; then
+            echo "::error::GitHub GraphQL assignment failed: ${mutation_errors}"
+            exit 1
+          fi
+
+          if ! jq -e '.data.addAssigneesToAssignable.assignable.assignees.nodes[]? | select(.login == "copilot-swe-agent" or .login == "copilot-swe-agent[bot]")' <<< "${mutation_body}" >/dev/null; then
+            echo "::error::GitHub did not confirm Copilot in Issue #${issue_number} assignees."
+            exit 1
+          fi
+
+          echo "::notice::GitHub confirmed Copilot assignment on Issue #${issue_number}, target branch ${base_branch}."
+          echo "Next verify a live Copilot session/task and task PR targeting coding0studio-fix. Assignment alone is not proof of completed work."
