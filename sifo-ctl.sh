@@ -708,7 +708,7 @@ cmd_foreground() {
   mulai_litellm
   echo
   info "$(m id "Menjalankan web di depan... Ctrl+C = matikan semuanya." && m en "Running web in foreground... Ctrl+C stops everything.")"
-  trap 'hentikan_unit sifo-litellm.service "litellm" "litellm"; [ -f "$RUN/ollama.kita" ] && hentikan_unit ollama.service ollama ollama; rm -f "$RUN"/*.kita "$RUN"/*.pid 2>/dev/null; ok "$(m id "Semua layanan dimatikan. / All services stopped.")"' EXIT INT TERM
+  trap 'hentikan_unit sifo-litellm.service "litellm" "litellm"; [ -f "$RUN/ollama.kita" ] && hentikan_unit ollama.service ollama ollama; rm -f "$RUN/ollama.kita" "$RUN/ollama.pid" "$RUN/litellm.kita" "$RUN/litellm.pid" 2>/dev/null; ok "$(m id "Semua layanan dimatikan. / All services stopped.")"' EXIT INT TERM
   SIFO_ALLOW_SHUTDOWN=1 "$DIR/venv/bin/python" "$DIR/manage.py" runserver "127.0.0.1:$PORT_WEB" --noreload
 }
 
