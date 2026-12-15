@@ -58,12 +58,22 @@ class CustomProviderRegistryTests(SimpleTestCase):
         registry = providers._CUSTOM_PROVIDER_ENDPOINTS
         for provider_id, (label, host, path) in registry.items():
             with self.subTest(provider=provider_id):
-                endpoint = "https://" + host + path
+                account_id = "0123456789abcdef0123456789abcdef"
+                is_cloudflare = provider_id == "cloudflare_workers_ai"
+                endpoint = (
+                    f"https://{host}{path}/{account_id}/ai/v1"
+                    if is_cloudflare else "https://" + host + path
+                )
                 detected_id, detected_label = providers._custom_provider_identity(endpoint)
                 self.assertEqual(detected_id, provider_id)
                 self.assertEqual(detected_label, label)
+                credential = "cfut_ci-test-token" if is_cloudflare else "manual-test-key"
                 resolved_id, resolved_label, resolved_endpoint = (
-                    providers.detect_custom_provider("manual-test-key", provider_hint=provider_id)
+                    providers.detect_custom_provider(
+                        credential,
+                        provider_hint=provider_id,
+                        account_id=account_id if is_cloudflare else "",
+                    )
                 )
                 self.assertEqual(resolved_id, provider_id)
                 self.assertEqual(resolved_label, label)
@@ -230,9 +240,17 @@ class CustomProviderRegistryTests(SimpleTestCase):
     def test_auto_detection_and_profile_identity_share_the_same_registry(self):
         for provider_id, (label, host, path) in providers._CUSTOM_PROVIDER_ENDPOINTS.items():
             with self.subTest(provider=provider_id):
-                expected = "https://" + host + path
+                account_id = "0123456789abcdef0123456789abcdef"
+                is_cloudflare = provider_id == "cloudflare_workers_ai"
+                expected = (
+                    f"https://{host}{path}/{account_id}/ai/v1"
+                    if is_cloudflare else "https://" + host + path
+                )
+                credential = "cfut_ci-test-token" if is_cloudflare else "manual-test-key"
                 detected = providers.detect_custom_provider(
-                    "manual-test-key", provider_hint=provider_id
+                    credential,
+                    provider_hint=provider_id,
+                    account_id=account_id if is_cloudflare else "",
                 )
                 self.assertEqual(detected, (provider_id, label, expected))
 
@@ -254,12 +272,17 @@ class CustomProviderRegistryTests(SimpleTestCase):
                 self.assertIn('id="manager-profile-provider"', template)
                 self.assertIn('id="custom-provider-preset"', detector)
                 self.assertIn("Object.entries(OLLAMA_PRESETS)", template)
-                preset = (
-                    f"'{provider_id}':{{label:"
-                    if provider_id == "01ai"
-                    else f"{provider_id}:{{label:"
-                )
-                self.assertIn(preset, template)
+                if provider_id == "cloudflare_workers_ai":
+                    # Cloudflare uses a dynamic account-scoped native Run URL,
+                    # not a static OpenAI-compatible preset in OLLAMA_PRESETS.
+                    self.assertIn("Cloudflare Workers AI", template)
+                else:
+                    preset = (
+                        f"'{provider_id}':{{label:"
+                        if provider_id == "01ai"
+                        else f"{provider_id}:{{label:"
+                    )
+                    self.assertIn(preset, template)
 
     def test_custom_ai_detector_exposes_full_visible_auto_and_manual_controls(self):
         template = (
@@ -280,7 +303,9 @@ class CustomProviderRegistryTests(SimpleTestCase):
         ):
             with self.subTest(control=control_id):
                 self.assertIn(f'id="{control_id}"', detector)
-        self.assertNotIn('aria-hidden="true"', detector)
+        visible_detector = detector.split('id="custom-ai-model-select"', 1)[0]
+        self.assertNotIn('aria-hidden="true"', visible_detector)
+        self.assertIn('id="custom-ai-model-select" hidden aria-hidden="true" tabindex="-1"', detector)
         self.assertNotIn("<div hidden", detector)
         self.assertIn("Object.entries(OLLAMA_PRESETS)", template)
 
@@ -290,7 +315,8 @@ class CustomProviderRegistryTests(SimpleTestCase):
             / "templates" / "brain_app" / "index.html"
         ).read_text(encoding="utf-8")
         self.assertIn("custom-provider-auto-connect", template)
-        self.assertIn("Deteksi otomatis, verifikasi & simpan ke manager", template)
+        self.assertIn("Masukkan API key lalu klik Deteksi.", template)
+        self.assertIn("API key tidak dikirim sebelum tombol Deteksi AI ditekan.", template)
         self.assertIn("Pasting or typing a credential never triggers a network request", template)
         self.assertIn("customAiLastKeyForHint", template)
         self.assertIn("A provider hint selected for a previous credential", template)
@@ -315,7 +341,8 @@ class CustomProviderRegistryTests(SimpleTestCase):
         self.assertIn("action:'activate',profile_id:profileId,model", template)
         self.assertIn('id="custom-ai-profiles-card"', template)
         self.assertNotIn('id="custom-provider-paste"', template)
-        self.assertNotIn("navigator.clipboard.readText()", template)
+        self.assertEqual(template.count("navigator.clipboard.readText()"), 1)
+        self.assertIn("$('paste-btn')?.addEventListener('click',async()=>", template)
 
     def test_new_universal_ai_detector_is_separate_and_links_verified_models_to_manager(self):
         template = (
