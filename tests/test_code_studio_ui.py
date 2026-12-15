@@ -37,6 +37,15 @@ class CodeStudioAutonomyUiTests(unittest.TestCase):
         self.assertIn("if (autoCodeToggle) autoCodeToggle.checked = false;", script)
 
 
+    def test_architecture_adr_records_distinct_extension_hosts_and_license_gate(self):
+        adr = ROOT / "docs" / "CODE-STUDIO-ARCHITECTURE-ADR.md"
+        content = adr.read_text(encoding="utf-8")
+        self.assertIn("Remote Node host", content)
+        self.assertIn("Web host", content)
+        self.assertIn("Browser WebWorker", content)
+        self.assertIn("Project software-license release blocker", content)
+        self.assertIn("no declared software license", content)
+
     def test_ui_explains_autonomous_mode_is_opt_in(self):
         html = TEMPLATE.read_text(encoding="utf-8")
         self.assertIn("Off by default.", html)
