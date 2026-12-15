@@ -70,7 +70,7 @@ async function smokeHost(hostKind, entrypoint) {
   const view = { webview: { options: null, html: "" } };
   registrations.views[0].provider.resolveWebviewView(view);
   assert.equal(view.webview.options.enableScripts, false);
-  assert.deepEqual(view.webview.options.localResourceRoots, []);
+  assert.equal(view.webview.options.localResourceRoots.length, 0);
   assert.match(view.webview.html, /default-src 'none'/);
   assert.match(view.webview.html, /<style nonce="[a-f0-9]+">/);
   assert.doesNotMatch(view.webview.html, /<script\b/i);
