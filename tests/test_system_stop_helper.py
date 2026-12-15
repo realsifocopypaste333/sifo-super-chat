@@ -45,11 +45,38 @@ action="$1"; shift
 case "$action" in
   show)
     unit="$1"
-    if grep -qx "$unit" "$FAKE_STATE"; then
-      echo "loaded"
-    else
-      echo "not-found"
-    fi
+    property="$2"
+    case "$unit" in
+      sifo-super-chat.service)
+        description="SIFO Super Chat AI"
+        execstart="/opt/sifo/frontend/server.mjs"
+        ;;
+      sifo-litellm.service)
+        description="SIFO LiteLLM Proxy"
+        execstart="/opt/sifo/venv/bin/litellm --config /opt/sifo/deploy/litellm_config.yaml"
+        ;;
+      litellm.service)
+        description="LiteLLM Proxy (SIFO existing config)"
+        execstart="/opt/sifo/venv/bin/litellm --config /opt/sifo/deploy/litellm_config.yaml"
+        ;;
+      ollama.service)
+        description="Ollama Service"
+        execstart="/usr/bin/ollama serve"
+        ;;
+      *)
+        echo "not-found"
+        exit 0
+        ;;
+    esac
+    case "$property" in
+      -pLoadState) echo "loaded" ;;
+      -pActiveState)
+        if grep -qx "$unit" "$FAKE_STATE"; then echo "active"; else echo "inactive"; fi
+        ;;
+      -pDescription) echo "$description" ;;
+      -pExecStart) echo "$execstart" ;;
+      *) echo "" ;;
+    esac
     ;;
   is-active)
     [ "$1" = "--quiet" ] && shift
