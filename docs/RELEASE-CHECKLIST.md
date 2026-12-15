@@ -101,7 +101,7 @@ Record actual host facts: Debian release, kernel, CPU, RAM, GPU, Mesa driver, Py
 - [ ] Keep `DJANGO_DEBUG=0`, exact allowed hosts, persistent high-entropy secret and `.env` mode 0600.
 - [ ] Keep `CLI_MODE=restricted`.
 - [ ] Verify every API route has authentication and correct staff authorization.
-- [ ] Verify Ollama/LiteLLM are not exposed to LAN clients.
+- [ ] Verify Ollama/LiteLLM are reachable only from the intended trusted LAN CIDR and are blocked from public, guest and untrusted networks; the current installer binds backend listeners to all interfaces, so this requires a verified host/network firewall.
 - [ ] Verify reverse proxy TLS and secure cookie settings for HTTPS deployments.
 - [ ] Review shared workspace warning: knowledge, files and provider/model config are not isolated by account.
 - [ ] Do not expose this version to mutually untrusted tenants or public internet.
