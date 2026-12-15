@@ -110,7 +110,19 @@ The SIFO extension should be a thin, versioned client of existing SIFO services,
 6. **Licensing/marketplace:** VS Code source licensing does not grant unrestricted use of Microsoft's Visual Studio Marketplace. Use Open VSX or a properly licensed gallery; audit each extension's own license. Preserve upstream notices and comply with VSCodium/Code-OSS branding, telemetry, redistribution and trademark requirements. Do not promise Microsoft-proprietary extension compatibility.
 7. **Operations:** no production deployment, systemd/Podman changes, firewall changes or package installation in this workstream until a separately reviewed rollout plan and user approval exist.
 
-### 6.1 Project software-license release blocker
+### 6.2 OpenVSCode Server licensing and gallery boundary (verified 2026-12-15)
+
+OpenVSCode Server is a separate Gitpod-maintained fork of the MIT-licensed VS Code source, not the Microsoft-branded Visual Studio Code product and not Microsoft's separately licensed VS Code Server offering. Its upstream `product.json` identifies `licenseName: MIT`, points to the repository MIT license, and routes marketplace issue reporting to Eclipse Open VSX. Preserve the upstream MIT copyright/license notices and audit the complete dependency/bundled-extension notices for every pinned release.
+
+This distinction matters:
+- The MIT license on the OpenVSCode Server source does not grant Microsoft's Visual Studio Marketplace catalog or proprietary Microsoft extensions.
+- The Microsoft VS Code product license and Remote Development/VS Code Server terms are separate from the MIT source license. Do not reuse those Microsoft product/server components or marketplace endpoints as part of a third-party SIFO service without a separate legal review.
+- Configure a compatible gallery such as Open VSX only after validating the exact product build's gallery settings, extension compatibility, namespace/publisher identity, and each extension's own license.
+- Keep the SIFO executable-source licensing decision in §6.1 separate from the upstream workbench license.
+
+Evidence: OpenVSCode Server upstream README, LICENSE.txt and product.json; Microsoft VS Code product license and Remote Development FAQ; Eclipse Open VSX project. Re-check these files against the exact pinned release before packaging.
+
+## 6.1 Project software-license release blocker
 
 The repository's `LICENSE.md` currently states that executable application source code has **no declared software license**; its CC BY-SA 4.0 grant is limited to documentation, original written material, comments and UI strings. This is a separate issue from the licenses of any upstream IDE distribution.
 
